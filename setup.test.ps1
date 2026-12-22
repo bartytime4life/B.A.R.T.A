@@ -20,7 +20,9 @@ function Invoke-Setup {
     # An empty line answers the final pause.
     '' | & (Join-Path $desk 'setup.cmd') -NoBrowser | Out-Host
     Assert (Get-Listener) 'Server is not running after setup'
-    Assert ((Get-Scripts 'desktop-monitor.ps1').Count -eq 1) 'Expected one monitor'
+    # Windows PowerShell gives a single CIM object no Count, so keep the array.
+    $monitors = @(Get-Scripts 'desktop-monitor.ps1')
+    Assert ($monitors.Count -eq 1) "Expected one monitor, found $($monitors.Count)"
 }
 try {
     # Behave like a Windows PC that blocks scripts.
@@ -59,7 +61,8 @@ try {
     Assert (Test-Path -LiteralPath (Join-Path $desk 'update-marker.txt')) 'Update was not downloaded'
     Assert ((Get-Listener) -ne $server) 'Server was not restarted'
     Assert ((Get-Scripts 'desktop-monitor.ps1').ProcessId -ne $monitor) 'Monitor was not restarted'
-    Assert (@(Invoke-RestMethod "$url/api/desks").id -contains 'kept') 'Desk data was lost'
+    $desks = Invoke-RestMethod "$url/api/desks"
+    Assert ($desks.id -contains 'kept') 'Desk data was lost'
     Assert (@(Get-ChildItem (Join-Path $desk 'backups') -Filter '*.sqlite').Count) 'No backup after the update'
     Write-Output 'Update without signing out passed'
 
