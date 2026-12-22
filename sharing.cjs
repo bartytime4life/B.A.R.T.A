@@ -123,7 +123,8 @@ async function privateAudit({directory,env,db,graph,report,stopped,desktop}){
   }
 }
 
-function startSharing({db,state,connectors,directory,env={},graph=require("./graph.cjs")(env),notify,clock=Date.now}){
+function startSharing({db,state,connectors,directory,env={},graph=require("./graph.cjs")(env),
+  googleClient=require("./google-permissions.cjs")(env),notify,clock=Date.now}){
   const log=require("./permission-log.cjs")(db);
   const connection=(ok,message)=>{if(!stopped)log.record({scope:"connection",outcome:ok?"connected":"offline",message})};
   function observation(details,desktop,verified,failure,message){
@@ -151,7 +152,9 @@ function startSharing({db,state,connectors,directory,env={},graph=require("./gra
   const savedMinutes=db.prepare("SELECT minutes FROM monitor_settings WHERE slot=1").get()?.minutes;
   let intervalMinutes=intervals.includes(savedMinutes)?savedMinutes:5;
   let resumeVerified=false;
-  const status=()=>({account:graph.account,connecting,privateOnly,resumeVerified,audit,auditing,native,desktopAudit,lastProbe,pausedUntil,profileNames,
+  const googleMonitor=require("./google-monitor.cjs")({db,state,connectors,client:googleClient,log,notify,clock,privateAudit,
+    settings:()=>({minutes:intervalMinutes,paused:!!pausedUntil})});
+  const status=()=>({google:googleMonitor.status(),account:graph.account,connecting,privateOnly,resumeVerified,audit,auditing,native,desktopAudit,lastProbe,pausedUntil,profileNames,
     intervalMinutes,overdue:!!graph.account&&!pausedUntil&&clock()-lastProbe>intervalMinutes*180000,
     checking:busy||requested,page:connecting?graph.page:undefined,error,results:[...results.values()]});
   async function verifyPrivate(desktop=false){
@@ -178,6 +181,7 @@ function startSharing({db,state,connectors,directory,env={},graph=require("./gra
   const google=(data,name)=>require("./core/operations.js").supplierDrive(data,name)==="Google Drive";
   function enqueue(id,name,data=state().find(d=>d.id===id)?.data){
     const key=JSON.stringify([id,name]);
+    if(arguments.length<3)googleMonitor.changed(id,name,google(data,name));
     if(google(data,name)){queue.delete(key);results.delete(key);return}
     results.set(key,{id,name,message:graph.account||native?"Queued":"Connect OneDrive to verify access."});
     queue.add(key);notify();void drain();
@@ -267,6 +271,10 @@ function startSharing({db,state,connectors,directory,env={},graph=require("./gra
     if(!stopped)all();
   }
   async function command({command,id,name,minutes}){
+    if(command?.startsWith("google-")){
+      await googleMonitor.command(command.slice(7));
+      return status();
+    }
     if(command==="interval"){
       check(graph.readOnly&&intervals.includes(minutes),"Invalid monitoring interval.");
       db.prepare("INSERT OR REPLACE INTO monitor_settings VALUES(1,?)").run(minutes);
@@ -309,11 +317,13 @@ function startSharing({db,state,connectors,directory,env={},graph=require("./gra
     return status();
   }
   function poll(){
-    if(stopped||busy||connecting)return;
+    if(stopped)return;
     if(pausedUntil){
       if(clock()<pausedUntil)return;
       pausedUntil=0;requested=true;retryAt=0;notify();
     }
+    void googleMonitor.poll(requested);
+    if(busy||connecting)return;
     if(!graph.account){
       requested=false;
       const prior=saved();
@@ -334,8 +344,9 @@ function startSharing({db,state,connectors,directory,env={},graph=require("./gra
     }
   }
   const timer=setInterval(poll,5000).unref();
+  void googleMonitor.poll();
   if(saved())void connect("resume",saved());
   else if(native)all();
-  return {command,status,enqueue,poll,log,close(){stopped=true;clearInterval(timer);graph.close()}};
+  return {command,status,enqueue,poll,log,close(){stopped=true;clearInterval(timer);googleMonitor.close();graph.close()}};
 }
 module.exports={startSharing,reconcile};

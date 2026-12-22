@@ -17,10 +17,11 @@ function permissionLog(db){
   const open=db.prepare("INSERT OR REPLACE INTO permission_alerts(event,subject,latest) VALUES(?,?,?)");
   const remove=db.prepare("DELETE FROM permission_alerts WHERE subject=?");
   function record({scope,desk="",business="",profile="",supplier="",source="Cloud",outcome,message,at=Date.now()}){
-    const key=JSON.stringify([scope,desk,supplier,scope==="test"?profile:""]);
+    const google=source==="Google Drive";
+    const key=JSON.stringify([scope,desk,supplier,scope==="test"?profile:"",...(google?[source]:[])]);
     const prior=find.get(key);
     const problem=["offline","shared","unknown"].includes(outcome);
-    const clear=prior&&source==="Cloud"&&["private","connected"].includes(outcome);
+    const clear=prior&&(source==="Cloud"||google)&&["private","connected"].includes(outcome);
     const alert=problem&&(!prior||(outcome==="shared"&&prior.outcome!=="shared"));
     const transition=clear?"Recovered":alert?"Alert":problem?"Ongoing":"Check";
     db.exec("SAVEPOINT permission_write");

@@ -51,6 +51,18 @@ if (@(Get-DeskRecoveries $snapshot -1).Count -or @(Get-DeskRecoveries $snapshot 
 if (@(Get-DeskRecoveries $snapshot 17).Count) { throw 'Repeated previously delivered recovery' }
 $cursor = Send-DeskIncidents @() $cursor $short
 if ($cursor -ne 13 -or $sent.Count -ne 3 -or $sent[2] -notmatch 'resolved.*restored') {throw 'Recovered batch failed'}
+$googleAlerts = 1..10 | ForEach-Object { [pscustomobject]@{id=13+$_;outcome='shared';source='Google Drive';acknowledged=$null} }
+$next = Send-DeskIncidents $googleAlerts $cursor
+if ($next -ne 23 -or $sent.Count -ne 4 -or $sent[-1] -notmatch 'Google Drive sharing') {throw 'Google Drive batch failed'}
+$events = @(New-TestEvent 28 'Recovered' 'private' 'film'; New-TestEvent 27 'Alert' 'shared' 'film')
+$events[0] | Add-Member NoteProperty source 'Google Drive'
+$mixed = @{history=$events;more=$false}
+if (@(Get-DeskRecoveries $mixed 23).Count) {throw 'Cross-drive recovery'}
+$events[1] | Add-Member NoteProperty source 'Google Drive'
+$restored = @(Get-DeskRecoveries $mixed 23)
+if ($restored.Count -ne 1 -or $restored[0] -ne 'Google:shared') {throw 'Missing Google recovery'}
+[void](Send-DeskIncidents @() $next $restored)
+if ($sent[-1] -notmatch 'Google Drive privacy restored') {throw 'Missing Google recovery notice'}
 function Show-DeskAlert { throw 'Blocked' }
 try { $cursor = Send-DeskIncidents $alerts 10 } catch { if ($_.Exception.Message -ne 'Blocked') { throw } }
 if ($cursor -ne 13) { throw 'Delivery failed' }

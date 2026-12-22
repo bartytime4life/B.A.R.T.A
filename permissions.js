@@ -4,7 +4,8 @@ if(online)(()=>{
   const settings=$("permissionSettings"),filters=$("historyFilters");
   const pref="desk.alerts.enabled",seen="desk.alerts.latest";
   const profileName=id=>profiles.find(p=>p.id===id)?.name||id||"All profiles";
-  const scope=r=>r.scope==="connection"?"OneDrive":r.scope==="test"?"Profile test":r.business+" · "+r.desk+" / "+r.supplier;
+  const drive=r=>r.source==="Google Drive"?"Google Drive":"OneDrive";
+  const scope=r=>drive(r)+(r.scope==="connection"?"":r.scope==="test"?" · Profile test":" · "+r.business+" · "+r.desk+" / "+r.supplier);
   const when=ms=>new Date(ms).toLocaleString();
   const outcome={offline:"Disconnected",shared:"Sharing detected",unknown:"Check incomplete",connected:"Connected",private:"Private",local:"Windows status"};
   let cursor=[],ticket=0,lastSummary="",lastPanel="";
@@ -51,12 +52,12 @@ if(online)(()=>{
     const signature=JSON.stringify(alerts.map(a=>[a.id,a.acknowledged]));
     if(signature!==lastSummary){
       lastSummary=signature;
-      open.textContent="OneDrive alerts"+(alerts.length?" ("+alerts.length+")":"");
+      open.textContent="Drive alerts"+(alerts.length?" ("+alerts.length+")":"");
       open.classList.toggle("hasAlerts",!!unread.length);
       banner.replaceChildren();banner.hidden=!alerts.length;
       if(alerts.length){
         const first=alerts[0];
-        node(banner,"strong",alerts.length+" open OneDrive "+(alerts.length===1?"alert":"alerts")+" · "+unread.length+" new");
+        node(banner,"strong",alerts.length+" open drive "+(alerts.length===1?"alert":"alerts")+" · "+unread.length+" new");
         node(banner,"span",scope(first)+" · "+first.message);
         button(banner,"Review alerts",show);
       }
@@ -65,7 +66,7 @@ if(online)(()=>{
       const newest=unread[0];
       if(newest.id>Number(localStorage.getItem(seen)||0)){
         try{
-          const n=new Notification("Production Demand Desk",{body:outcome[newest.outcome]+" · "+unread.length+" new OneDrive alerts",tag:"desk-permissions"});
+          const n=new Notification("Production Demand Desk",{body:drive(newest)+" · "+outcome[newest.outcome]+" · "+unread.length+" new alerts",tag:"desk-permissions"});
           n.onclick=()=>{window.focus();show();n.close()};
           localStorage.setItem(seen,String(newest.id));
         }catch{/* The persistent in-app banner remains available. */}
@@ -111,7 +112,7 @@ if(online)(()=>{
       if(dialog.open)panel(data);
     }catch{
       if(request!==ticket)return;
-      lastSummary="";banner.hidden=false;banner.textContent="OneDrive alert history unavailable. Check the desk server.";
+      lastSummary="";banner.hidden=false;banner.textContent="Drive alert history unavailable. Check the desk server.";
     }
   }
   window.refreshPermissions=refresh;

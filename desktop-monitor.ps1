@@ -23,7 +23,7 @@ function Show-DeskAlert([string]$Message) {
     # Windows can create the settings entry only after the first toast.
     if ($sender.Setting -and $sender.Setting -ne 'Enabled') { throw "Notifications $($sender.Setting)" }
     $toast = [Windows.UI.Notifications.ToastNotification]::new($xml)
-    $toast.Group = 'OneDrive'
+    $toast.Group = 'DriveAlerts'
     $sender.Show($toast)
 }
 
@@ -139,9 +139,10 @@ function Get-DeskRecoveries($Snapshot,[long]$After) {
             if ($entry.id -ge $cursor) { throw 'Invalid audit order' }
             $cursor = [long]$entry.id
             $profileKey = if ($entry.scope -eq 'test') { $entry.profile } else { '' }
-            $subject = ConvertTo-Json -Compress -InputObject @($entry.scope,$entry.desk,$entry.supplier,$profileKey)
+            $google = $entry.source -eq 'Google Drive'
+            $subject = ConvertTo-Json -Compress -InputObject @($google,$entry.scope,$entry.desk,$entry.supplier,$profileKey)
             if ($entry.transition -eq 'Alert' -and $next[$subject] -eq 'Recovered') {
-                $entry.outcome
+                if ($google) { "Google:$($entry.outcome)" } else { $entry.outcome }
             }
             $next[$subject] = $entry.transition
         }
@@ -156,21 +157,30 @@ function Send-DeskIncidents($Alerts, [long]$Last, $Recovered=@()) {
     $pending = @($Alerts | Where-Object { $_.id -gt $Last -and $null -eq $_.acknowledged })
     if ($pending.Count -or $Recovered.Count) {
         $messages = @()
+        $g = @($pending | Where-Object { $_.source -eq 'Google Drive' })
+        if ($g.outcome -contains 'offline') { $messages += 'Google Drive disconnected.' }
+        if ($g.outcome -contains 'shared') { $messages += 'Google Drive sharing detected.' }
+        if ($g.outcome -contains 'unknown') { $messages += 'Google Drive privacy check incomplete.' }
+        if ($Recovered -contains 'Google:offline') { $messages += 'Google Drive reconnected.' }
+        if ($Recovered -contains 'Google:shared') { $messages += 'Google Drive privacy restored.' }
+        if ($Recovered -contains 'Google:unknown') { $messages += 'Google Drive check passed.' }
+        $allPending = $pending
+        $pending = @($pending | Where-Object { $_.source -ne 'Google Drive' })
         if ($pending.outcome -contains 'offline') { $messages += 'OneDrive disconnected.' }
-        if ($pending.outcome -contains 'shared') { $messages += 'Sharing detected on a monitored folder or file.' }
+        if ($pending.outcome -contains 'shared') { $messages += 'Sharing detected on OneDrive.' }
         if ($pending.outcome -contains 'unknown') { $messages += 'OneDrive privacy check incomplete.' }
         if ($Recovered -contains 'offline') { $messages += 'A OneDrive disconnect was recorded and resolved.' }
         if ($Recovered -contains 'shared') { $messages += 'Sharing was detected and privacy was restored.' }
         if ($Recovered -contains 'unknown') { $messages += 'A previously incomplete check passed.' }
         Show-DeskAlert (($messages -join ' ') + ' See tray history for details.')
-        if ($pending.Count) { $Last = ($pending | Measure-Object id -Maximum).Maximum }
+        if ($allPending.Count) { $Last = ($allPending | Measure-Object id -Maximum).Maximum }
     }
     return $Last
 }
 
 if ($FunctionsOnly) { return }
 if ($TestAlert) {
-    Show-DeskAlert 'Test notification. Background OneDrive alerts are enabled. No action needed.'
+    Show-DeskAlert 'Test notification for OneDrive and Google Drive alerts. No action needed.'
     return
 }
 $lock = [Threading.Mutex]::new($false,'Local\ProductionDemandDeskMonitor')
@@ -212,13 +222,13 @@ try {
                 $lastChange = if ($data.history.Count) { [long]$data.history[0].id } else { 0L }
             } catch { $delivery = 'Notification failed' }
             if ($cloud.pausedUntil) { $status = 'Paused' }
-            elseif (!$cloud.account) {
-                $status = 'Disconnected'
-                if ($data.alerts.outcome -notcontains 'offline') { throw 'No active connection' }
-            }
-            elseif ($cloud.overdue) {
+            elseif ($cloud.overdue -or $cloud.google.overdue) {
                 $status = 'Stale'
                 throw 'Cloud check overdue'
+            }
+            elseif (!$cloud.account -and !$cloud.google.connected) {
+                $status = 'Disconnected'
+                if ($data.alerts.outcome -notcontains 'offline') { throw 'No active connection' }
             }
             $failures = 0
             $warned = $false
@@ -234,7 +244,7 @@ try {
             }
             if ($failures -ge 5 -and !$warned) {
                 try {
-                    Show-DeskAlert 'OneDrive monitoring is unavailable or overdue. Check Production Demand Desk.'
+                    Show-DeskAlert 'Drive monitoring is unavailable or overdue. Check Production Demand Desk.'
                     $warned = $true
                 } catch { $delivery = 'Notification failed' }
             }

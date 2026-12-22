@@ -4,6 +4,10 @@ backups/
 feeds/*.json
 feeds/*.csv
 feeds/suppliers/
+feeds/permission-review-*/
 node_modules/
 desk-onedrive-*/
 desk-sync-*/
+client_secret*.json
+google-desktop.json
+desk-google-drive.conf*

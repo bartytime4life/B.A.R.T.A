@@ -17,7 +17,7 @@ $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
 $shortcut.TargetPath = $shell
 $shortcut.Arguments = '-NoProfile -NonInteractive -WindowStyle Hidden -File "' + $monitor + '"'
 $shortcut.WorkingDirectory = $folder
-$shortcut.Description = 'Check OneDrive privacy and display local desktop alerts'
+$shortcut.Description = 'Check OneDrive and Google Drive permissions and display local desktop alerts'
 $shortcut.WindowStyle = 7
 $shortcut.Save()
 Start-Process -FilePath $link -WindowStyle Hidden

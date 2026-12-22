@@ -319,7 +319,7 @@ function tracking(open,clock){
     "Open the local server to connect shipment feeds.");
   if(!online)return;
   node(a,"strong","Synced supplier file");
-  node(a,"p","Ready means the CSV is readable locally. Check OneDrive access under Suppliers and Google Drive access in Drive.");
+  node(a,"p","Ready means the CSV is readable locally. Check cloud permissions under Suppliers.");
   node(a,"div","","supplierPath").id="supplierFile";
   node(a,"p","Checking connectors…").id="directStatus";
   node(a,"div").id="connectorChecks";
@@ -377,7 +377,7 @@ async function sharingStatus(){
   if(!host)return;
   const ticket=++sharingTicket;
   try{
-    const {account,error,connecting,page:loginPage,results,privateOnly,resumeVerified,audit=[],auditing,native,desktopAudit,lastProbe,pausedUntil,intervalMinutes}=await (await fetch("/api/sharing")).json();
+    const {google,account,error,connecting,page:loginPage,results,privateOnly,resumeVerified,audit=[],auditing,native,desktopAudit,lastProbe,pausedUntil,intervalMinutes}=await (await fetch("/api/sharing")).json();
     if(!host.isConnected||ticket!==sharingTicket)return;
     host.replaceChildren();
     node(host,"strong",account?"OneDrive · "+account:connecting?"Waiting for Microsoft authorization":native?"OneDrive desktop · Windows status only":"OneDrive cloud monitoring offline");
@@ -406,11 +406,45 @@ async function sharingStatus(){
       if(native)button(host,"Check Windows status",()=>sharingCommand("desktop")).disabled=auditing;
       node(host,"small","Cloud monitoring checks Microsoft sharing permissions. Windows status alone cannot confirm who has access.");
     }
+    const g=$("googleSession");
+    g.replaceChildren();
+    if(google){
+      node(g,"strong","Google Drive · "+(google.busy?"Checking…":google.overdue?"Overdue":google.connected?"Connected":"Offline"));
+      const control=(title,action)=>{button(g,title,()=>sharingCommand("google-"+action)).disabled=google.busy||!!pausedUntil};
+      if(!google.connected){
+        control("Connect Google Drive","authorize");
+        control("Retry saved connection",google.configured?"probe":"connect");
+        if(google.page){
+          const signIn=node(g,"a","Continue to Google ↗");
+          signIn.href=google.page;signIn.target="_blank";signIn.rel="noopener noreferrer";
+        }
+        node(g,"small","Use the desktop account. Approve read-only metadata access only. A ten-profile audit runs after sign-in.");
+      }else{
+        control("Check Google Drive now","probe");
+        control("Check all Google Drive profiles","audit");
+        node(g,"small","Last connection check · "+new Date(google.lastProbe).toLocaleString());
+      }
+      if(google.configured)control("Disconnect Google Drive","disconnect");
+      if(google.error)node(g,"small",google.error);
+      if(google.audit.length){
+        const panel=node(g,"div");panel.style.width="100%";
+        node(panel,"strong",google.audit.filter(r=>r.verified).length+" / "+google.audit.length+" Google Drive profiles verified");
+        table(panel,["Test profile","Google Drive access"],google.audit.map(r=>[r.name,r.message]));
+      }
+    }
     for(const [i,name] of d.suppliers.entries()){
       const entry=d.supplierAccess?.find(e=>e.name===name);
       const r=results.find(v=>v.id===active&&v.name===name);
       const line=$("access"+i);
       if($("verify"+i).hidden)continue;
+      if(Ops.supplierDrive(d,name)==="Google Drive"){
+        const item=google?.results.find(v=>v.id===active&&v.name===name);
+        line.className=google?.connected&&item?.verified?"verified":"";
+        line.textContent=!google?.connected?"Connect Google Drive to verify access.":item?
+          item.message+(item.checked?" · "+new Date(item.checked).toLocaleString():""):"Awaiting Google Drive check";
+        $("verify"+i).disabled=!google?.connected||google.busy||!!pausedUntil;
+        continue;
+      }
       line.className=account&&r?.verified?"verified":"";
       line.textContent=!account&&!native?"Saved locally · Connect for cloud monitoring":!r?"Awaiting verification":!account&&!r.desktop?"Cloud verification offline":r.message+
         (r?.checked?" · "+new Date(r.checked).toLocaleString():"");
@@ -418,9 +452,9 @@ async function sharingStatus(){
     }
   }catch{
     if(!host.isConnected||ticket!==sharingTicket)return;
-    host.textContent="OneDrive status unavailable.";
+    host.textContent="Drive status unavailable.";
+    $("googleSession").replaceChildren();
     d.suppliers.forEach((name,i)=>{
-      if(Ops.supplierDrive(d,name)==="Google Drive")return;
       $("access"+i).textContent="Verification unavailable";
       $("access"+i).className="";
       $("verify"+i).disabled=true;
@@ -436,6 +470,7 @@ function suppliers(){
     return;
   }
   node(a,"div","","driveSession").id="driveSession";
+  node(a,"div","","driveSession").id="googleSession";
   node(a,"small","Monitoring is read-only. Editor addresses stay on the roster. The desk never sends invitations or grants access.");
   const parse=text=>text?text.split(",").map(s=>s.trim()):[];
   const add=form(a,{name:["Supplier name"],drive:["Shipment folder",drives],emails:["Authorized emails (optional)"]},"Add supplier",v=>
@@ -448,15 +483,14 @@ function suppliers(){
     const panel=node(a,"section","","editorPanel");
     node(panel,"strong",name);
     const drive=Ops.supplierDrive(d,name);
-    const line=node(panel,"p",drive==="Google Drive"?"Check access in Google Drive. OneDrive monitoring is off for this supplier.":"Checking access…");
+    const line=node(panel,"p","Checking access…");
     line.id="access"+i;line.setAttribute("role","status");
     const fields=form(panel,{drive:["Shipment folder for "+name,drives,drive],emails:["Editors for "+name,"text",entry?.editors.join(", ")??""]},"Save supplier",
       v=>save({type:"supplierAccess",name,drive:v.drive,editors:parse(v.emails)}));
     fields.emails.required=false;
     fields.emails.placeholder="No authorized editors";
-    const retry=button(fields.emails.form,"Check access",()=>sharingCommand("verify",name));
+    const retry=button(fields.emails.form,"Check access",()=>sharingCommand(drive==="Google Drive"?"google-probe":"verify",name));
     retry.id="verify"+i;retry.disabled=true;
-    retry.hidden=drive==="Google Drive";
     fields.drive.onchange=()=>{
       retry.hidden=true;
       line.textContent="Save to use "+fields.drive.value+". The previous file will stay in place.";

@@ -74,25 +74,27 @@ function Update-DeskTray {
         if (!$cloud.privateOnly -or !$cloud.profileNames -or $null -eq $report.alerts) {throw 'Monitor unavailable'}
         $count = $report.alerts.Count
         $review.Text = "Review alerts ($count)"
-        $lastCheck.Text = 'Last cloud check  ' + (Format-DeskTime $cloud.lastProbe)
-        $coverage.Text = "$(@($cloud.profileNames.psobject.Properties).Count) profiles  /  $($cloud.results.Count) supplier records"
+        $lastCheck.Text = 'OneDrive ' + (Format-DeskTime $cloud.lastProbe) + ' / Google Drive ' + (Format-DeskTime $cloud.google.lastProbe)
+        $coverage.Text = "$(@($cloud.profileNames.psobject.Properties).Count) profiles  /  $($cloud.results.Count + $cloud.google.results.Count) supplier records"
         $toggle.Enabled = $true
         $cadence.Enabled = $null -ne $cloud.intervalMinutes
         $cadence.Text = "Check interval  /  $($cloud.intervalMinutes) min"
         foreach ($option in $cadence.DropDownItems) { $option.Checked = $option.Tag -eq $cloud.intervalMinutes }
         $toggle.Tag = if ($cloud.pausedUntil) {'resume'} else {'pause'}
         $toggle.Text = if ($cloud.pausedUntil) {'Resume monitoring'} else {'Pause monitoring for 30 minutes'}
-        $probe.Enabled = !$cloud.pausedUntil -and !$cloud.checking -and !$cloud.connecting
-        $probe.Text = if ($cloud.checking -or $cloud.connecting) {'Checking...'} else {'Check now'}
+        $probe.Enabled = !$cloud.pausedUntil -and !$cloud.checking -and !$cloud.connecting -and !$cloud.google.busy
+        $probe.Text = if ($cloud.checking -or $cloud.connecting -or $cloud.google.busy) {'Checking...'} else {'Check now'}
+        $googleState = if ($cloud.google.busy) {'Checking'} elseif ($cloud.google.overdue) {'Overdue'} elseif ($cloud.google.connected) {'Connected'} elseif ($cloud.google.configured) {'Disconnected'} else {'Not connected'}
         $state = if ($cloud.connecting) {'Connecting'} elseif (!$cloud.account) {'Disconnected'} elseif ($cloud.overdue) {'Check overdue'} else {'Connected'}
         if ($health -ne 'Active') {
             Set-DeskStatus "Desktop alerts | $health" 'error'
         } elseif ($cloud.pausedUntil) {
             Set-DeskStatus ('Paused until ' + [DateTimeOffset]::FromUnixTimeMilliseconds($cloud.pausedUntil).LocalDateTime.ToString('t')) 'warning'
-        } elseif ($state -ne 'Connected') { Set-DeskStatus "OneDrive $state" 'error' }
+        } elseif ($cloud.google.overdue -or ($cloud.google.configured -and !$cloud.google.connected)) { Set-DeskStatus "Google Drive $googleState" 'error' }
+        elseif ($state -ne 'Connected' -and !$cloud.google.connected) { Set-DeskStatus "OneDrive $state" 'error' }
         elseif ($count) { Set-DeskStatus "Connected | $count open alerts" 'warning' }
-        else { Set-DeskStatus 'OneDrive connected' 'ok' }
-        $summary.Text = "OneDrive $state    |    $($coverage.Text)    |    $($lastCheck.Text)"
+        else { Set-DeskStatus 'Drive monitoring active' 'ok' }
+        $summary.Text = "OneDrive $state  |  Google Drive $googleState  |  $($coverage.Text)"
         $checks.Enabled = $history.Checked
         $export.Visible = $history.Checked
         $ack.Visible = !$history.Checked
@@ -121,10 +123,11 @@ function Update-DeskTray {
                 $item = [Windows.Forms.ListViewItem]::new((Format-DeskTime $row.at))
                 $item.Tag = $row
                 $label = if ($row.profile) { $cloud.profileNames.($row.profile) } else { 'All profiles' }
+                $provider = if ($row.source -eq 'Google Drive') {'Google Drive'} else {'OneDrive'}
                 $subject = switch ($row.scope) {
-                    'connection' {'OneDrive'}
-                    'test' {'Profile test'}
-                    default {"$($row.business) / $($row.supplier)"}
+                    'connection' {$provider}
+                    'test' {"$provider / Profile test"}
+                    default {"$provider / $($row.business) / $($row.supplier)"}
                 }
                 $event = if ($history.Checked) { $row.transition } elseif ($row.acknowledged) {'Seen'} else {'Open'}
                 [void]$item.SubItems.AddRange([string[]]@($label,$subject,"$event - $($row.outcome)"))
@@ -198,7 +201,7 @@ function Start-DeskExport {
     $save = New-Object Windows.Forms.SaveFileDialog
     $save.Filter = 'CSV files (*.csv)|*.csv'
     $save.Title = 'Save all matching history to a new file'
-    $save.FileName = "OneDrive-$name-$mode-$(Get-Date -Format yyyyMMdd-HHmmss).csv"
+    $save.FileName = "DriveAlerts-$name-$mode-$(Get-Date -Format yyyyMMdd-HHmmss).csv"
     $save.OverwritePrompt = $false
     try {
         $save.InitialDirectory = [IO.Directory]::CreateDirectory((Join-Path $env:LOCALAPPDATA 'ProductionDemandDesk\Exports')).FullName
@@ -237,7 +240,7 @@ $icons = @{ok=New-CloudIcon '#049D89';warning=New-CloudIcon '#D98105';error=New-
 $notify = New-Object Windows.Forms.NotifyIcon
 $menu = New-Object Windows.Forms.ContextMenuStrip
 $notify.ContextMenuStrip = $menu
-$headline = $menu.Items.Add('OneDrive')
+$headline = $menu.Items.Add('Drive monitoring')
 $headline.Font = [Drawing.Font]::new($menu.Font,[Drawing.FontStyle]::Bold)
 $lastCheck = $menu.Items.Add('Last check')
 $coverage = $menu.Items.Add('Profiles')
@@ -419,7 +422,7 @@ try {
         if ($notify.Text -notlike '*Monitor overdue') { throw 'Stale monitor should override connected status' }
         $script:fixtureCloud = Get-DeskData '/api/sharing'
         $script:fixtureRows = @(foreach ($p in $fixtureCloud.profileNames.psobject.Properties) {
-            [pscustomobject]@{id=$p.Name;profile=$p.Name;scope='supplier';business='Test';supplier='Sample';outcome='shared';message='Sharing detected';at=1797918620232}
+            [pscustomobject]@{id=$p.Name;profile=$p.Name;scope='supplier';source='Google Drive';business='Test';supplier='Sample';outcome='shared';message='Sharing detected';at=1797918620232}
         })
         function Get-DeskData($path,$body) {
             if ($path -eq '/api/sharing') {

@@ -96,7 +96,7 @@ Automatic scheduling waits for the expected arrival before using those units. A 
 
 ### Live carrier and supplier feeds
 
-Open **Purchasing → Suppliers** for the local contact roster and private OneDrive monitoring. **Connect OneDrive in browser** uses read-only Microsoft access through rclone. See the [connection guide](feeds/README.md#private-monitoring).
+Open **Purchasing → Suppliers** to connect OneDrive and Google Drive separately. Use the account syncing each drive. Google Drive requests read-only metadata access through rclone. Select **Check all Google Drive profiles** to test ten temporary folders and shipment files. **Drive alerts** and the Windows tray show both providers. See the [connection guide](feeds/README.md#private-monitoring).
 
 Under **Purchasing → Suppliers**, choose **OneDrive** or **Google Drive** in **Shipment folder** when adding a supplier. For an existing supplier, change its folder and select **Save supplier**. Existing suppliers default to OneDrive. Check the path under **Synced supplier file** and give the supplier the current location. Switching leaves files and permissions on the previous drive intact. Enter a shipment reference when creating a PO to connect it automatically. See [drive setup](feeds/README.md#google-drive-options), [supplier instructions](feeds/templates/Supplier-instructions.md) and the [example](feeds/templates/example.csv).
 
