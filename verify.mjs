@@ -7,6 +7,7 @@ import { Readable } from "node:stream";
 import { day, lineage, match, payable } from "./model.mjs";
 import { receiveUnits } from "./inventory.mjs";
 import { scorecards, benchmark } from "./performance.mjs";
+import { agreement } from "./sourcing.mjs";
 import { cents } from "./costing.mjs";
 import { calculate } from "./desk/planning.mjs";
 import assert from "node:assert/strict";
@@ -76,6 +77,143 @@ if (!process.argv[2]) {
     auto: true,
   };
   const config = { type: "inventory", data: part };
+  {
+    const sourcing = initial("empty");
+    const org = { name: "Buyer", id: 11, role: "Buyer" };
+    const reviewer = { name: "Independent", id: 12, role: "Approver" };
+    function sourceAction(type, id, data = {}, user = org, extra = {}) {
+      const command = { type, id, data, ...extra };
+      run(sourcing, user, command);
+      return command.result;
+    }
+    const contractTerms = {
+      name: "Castings",
+      supplier: "Mill",
+      value: 100,
+      start: day(),
+      due: day(45),
+      notes: "Terms",
+    };
+    sourceAction("contract", null, contractTerms);
+    const agreementRecord = sourcing.contracts[0],
+      ct = agreementRecord.id;
+    sourceAction("submitContract", ct);
+    assert.throws(
+      () => sourceAction("approveContract", ct, {}, { ...org, role: "Admin" }),
+      /different person/,
+    );
+    sourceAction("rejectContract", ct, { reason: "Revise terms" }, reviewer);
+    sourceAction("contract", ct, contractTerms);
+    sourceAction("submitContract", ct);
+    sourceAction("approveContract", ct, {}, reviewer);
+    sourceAction("signContract", ct, { reason: "Signed #1" });
+    const terms = {
+      supplier: "Mill",
+      category: "Parts",
+      requester: "Buyer",
+      due: day(10),
+      lines: [{ item: "Part", qty: 2, unit: "ea", price: 40 }],
+    };
+    const reqId = sourceAction("document", null, terms, org, { kind: "PR" });
+    const changeStatus = (id, status, user = org) =>
+      sourceAction("transition", id, {}, user, { status });
+    changeStatus(reqId, "Approved", reviewer);
+    const requestForQuote = {
+      suppliers: "Mill\nFoundry",
+      scope: "Drawing A",
+      deadline: day(2),
+    };
+    assert.throws(
+      () => sourceAction("openRFQ", reqId, requestForQuote, w),
+      /role/,
+    );
+    sourceAction("openRFQ", reqId, requestForQuote);
+    const event = sourcing.requests[0].rfq;
+    assert.throws(
+      () =>
+        sourceAction("document", null, terms, org, {
+          kind: "PO",
+          request: reqId,
+        }),
+      /Award/,
+    );
+    const offer = {
+      supplier: "Mill",
+      valid: day(20),
+      lead: 3,
+      freight: 4,
+      terms: "Net 30",
+      reference: "A",
+      p0: 42,
+    };
+    assert.throws(
+      () => sourceAction("bid", reqId, { ...offer, supplier: "Outside" }),
+      /invited/,
+    );
+    sourceAction("bid", reqId, offer);
+    const oldOffer = event.bids[0];
+    assert.throws(() => sourceAction("closeRFQ", reqId), /Wait/);
+    sourceAction("bid", reqId, { ...offer, p0: 40, reference: "A2" });
+    const best = event.bids[0];
+    assert.equal(oldOffer.replaced, best.id);
+    sourceAction("bid", reqId, { ...offer, supplier: "Foundry" });
+    sourceAction("closeRFQ", reqId);
+    assert.throws(() => sourceAction("bid", reqId, offer), /closed/);
+    const decision = {
+      bid: best.id,
+      due: day(8),
+      contract: ct,
+      reason: "Price",
+    };
+    assert.throws(
+      () => sourceAction("awardRFQ", reqId, { ...decision, bid: oldOffer.id }),
+      /valid/,
+    );
+    const awarded = sourceAction("awardRFQ", reqId, decision);
+    assert.equal(sourcing.orders[0].status, "Draft");
+    assert.equal(sourcing.orders[0].lines[1].price, 4);
+    assert.throws(
+      () => sourceAction("awardRFQ", reqId, decision),
+      /unconverted/,
+    );
+    assert.throws(
+      () => sourceAction("document", awarded, terms, org, { kind: "PO" }),
+      /Cancel/,
+    );
+    changeStatus(awarded, "Pending approval");
+    assert.equal(agreement(sourcing, agreementRecord).reserved, 8400);
+    assert.throws(
+      () =>
+        sourceAction("document", null, { ...terms, contract: ct }, org, {
+          kind: "PO",
+        }),
+      /ceiling/,
+    );
+    changeStatus(awarded, "Approved", reviewer);
+    changeStatus(awarded, "Issued");
+    assert.equal(agreement(sourcing, agreementRecord).used, 8400);
+    sourceAction("contract", null, {
+      ...contractTerms,
+      renew: ct,
+      start: day(46),
+      due: day(90),
+    });
+    assert.equal(sourcing.contracts[0].renew, ct);
+    changeStatus(awarded, "Cancelled");
+    assert.equal(event.status, "Closed");
+    assert.equal(agreement(sourcing, agreementRecord).remaining, 10000);
+    sourceAction("terminateContract", ct, { reason: "Retired" });
+    assert.throws(
+      () =>
+        sourceAction("document", null, { ...terms, contract: ct }, org, {
+          kind: "PO",
+        }),
+      /cover/,
+    );
+    console.log(
+      "Competitive bidding, award controls, contract reservations, renewal and termination passed",
+    );
+  }
   const ratings = initial("empty");
   const vendorName = "Supplier A";
   const mk = (id, status, due, received) => ({

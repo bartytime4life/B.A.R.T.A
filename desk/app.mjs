@@ -106,6 +106,12 @@ function render() {
       actions.map((a) => {
         const m = node("span", a.name);
         m.append(node("small", a.supplier, "dim"));
+        for (const rfq of state.sourcing || [])
+          if (
+            rfq.materials.includes(a.id) &&
+            ["Open", "Closed"].includes(rfq.status)
+          )
+            m.append(node("small", rfq.id + " · " + rfq.status, "dim"));
         const vendor = state.suppliers?.find((s) => s.name === a.supplier);
         if (vendor && ["High", "Watch"].includes(vendor.risk))
           m.append(
@@ -243,6 +249,7 @@ function display(data) {
   const ledger = node("div");
   const wasOpen = $("inventoryBins")?.open || false;
   const qualityOpen = $("qualityPanel")?.open || false;
+  const sourcingOpen = $("sourcingPanel")?.open || false;
   const supplierOpen = $("supplierPanel")?.open || false;
   const valueOpen = $("valuePanel")?.open || false;
   const traceOpen = $("tracePanel")?.open || false;
@@ -326,6 +333,45 @@ function display(data) {
       "Quality exceptions",
     );
   }
+  const sourcing = node("details");
+  sourcing.id = "sourcingPanel";
+  sourcing.open = sourcingOpen;
+  const requests = node("div"),
+    agreements = node("div");
+  requests.id = "rfqRows";
+  agreements.id = "agreementRows";
+  sourcing.append(
+    node("summary", "Sourcing and contracts"),
+    requests,
+    agreements,
+  );
+  inventory.append(sourcing);
+  table(
+    "rfqRows",
+    ["RFQ", "Materials", "Closes", "Bids", "Status", "Awarded supplier", "PO"],
+    (data.sourcing || []).map((r) => [
+      r.id,
+      r.materials.join(", "),
+      r.deadline,
+      r.bids,
+      r.status,
+      r.supplier || "—",
+      r.po || "—",
+    ]),
+    "Material sourcing",
+  );
+  table(
+    "agreementRows",
+    ["Contract", "Supplier", "Expires", "Status", "Remaining " + data.currency],
+    (data.contracts || []).map((c) => [
+      c.id,
+      c.supplier,
+      c.due,
+      c.status,
+      (c.remaining / 100).toFixed(2),
+    ]),
+    "Supplier agreements",
+  );
   const vendors = node("details");
   vendors.id = "supplierPanel";
   vendors.open = supplierOpen;

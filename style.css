@@ -672,6 +672,21 @@ dialog {
 dialog:has(.count-summary) {
   width: min(1020px, 96vw);
 }
+dialog:has(.rfq) {
+  width: min(1180px, 96vw);
+}
+.rfq {
+  border-top: 1px solid #dae3e8;
+  margin-top: 18px;
+  padding-top: 12px;
+}
+dialog textarea {
+  font: inherit;
+  padding: 10px;
+  resize: vertical;
+  border-radius: 8px;
+  border: 1px solid #b9c9ce;
+}
 dialog::backdrop {
   background: #0d1a305c;
 }

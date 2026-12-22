@@ -311,10 +311,18 @@ const pending = () => [
   ...db.orders.filter((o) => o.status === "Pending approval"),
 ];
 const late = (o) => open(o) && o.due < day();
-const expiring = (o) => o.due <= day(30);
+const expiring = (o) => o.summary?.status === "Expiring";
 const held = (i) => !match(db, i) && i.status !== "Paid";
 function alerts() {
   return [
+    [
+      "calendar-clock",
+      "RFQs ready to close",
+      db.requests.filter(readyToClose).length,
+      "Sourcing",
+      "Ready to close",
+      "orange",
+    ],
     [
       "clipboard-check",
       "Incoming inspections",
@@ -1808,7 +1816,8 @@ function traceRows(item) {
 const counts = () => db.counts || [];
 const pendingCounts = () =>
   counts().filter((a) => a.status === "Pending approval");
-const pendingTotal = () => pending().length + pendingCounts().length;
+const pendingTotal = () =>
+  pending().length + pendingCounts().length + pendingContracts().length;
 const scopeName = (a) =>
   [a.scope.location || "All warehouses", a.scope.sku]
     .filter(Boolean)
@@ -2629,9 +2638,7 @@ function records(p) {
     case "Requisitions":
       return reqRows(db.requests);
     case "Sourcing":
-      return reqRows(
-        db.requests.filter((o) => ["Approved", "Sourcing"].includes(o.status)),
-      );
+      return sourcingRows();
     case "Approvals":
       return [
         [
@@ -2644,6 +2651,21 @@ function records(p) {
           "Status",
         ],
         [
+          ...pendingContracts().map((c) =>
+            row(
+              [
+                esc(c.id),
+                esc(c.name),
+                supplier(c.supplier),
+                date(c.due),
+                money(c.value),
+                "0 of 1",
+                badge(c.status),
+              ],
+              () => contractDetail(c),
+              c.status,
+            ),
+          ),
           ...pendingCounts().map((a) =>
             row(
               [
@@ -2710,20 +2732,28 @@ function records(p) {
       ];
     case "Contracts":
       return [
-        ["Contract", "Supplier", "Agreement", "Value", "Expires", "Status"],
+        [
+          "Contract",
+          "Supplier",
+          "Agreement",
+          "Ceiling",
+          "Remaining",
+          "Expires",
+          "Status",
+        ],
         db.contracts.map((c) => {
-          let s =
-            c.due < day() ? "Expired" : expiring(c) ? "Expiring" : "Active";
+          const s = c.summary.status;
           return row(
             [
               esc(c.id),
               supplier(c.supplier),
               esc(c.name),
               money(c.value),
+              valueAmount(c.summary.remaining),
               date(c.due),
               badge(s),
             ],
-            () => contractForm(c),
+            () => contractDetail(c),
             s,
             expiring(c) ? "Due within 30 days" : "",
           );
@@ -2853,6 +2883,10 @@ function listing() {
       ? btn(...action, page === "Demand" ? "arrow-up-right" : "plus", "primary")
       : "") +
     "</div></div>" +
+    (page === "Sourcing" ? sourcingOverview() : "") +
+    (page === "Contracts"
+      ? "<p>Submit drafts for independent approval, then record the signed document. Submitted orders reserve contract capacity.</p>"
+      : "") +
     (page === "Quality" ? qualityOverview() : "") +
     (page === "Scorecards" ? scoreOverview() : "") +
     (page === "Valuation" ? valuationOverview() : "") +
@@ -3155,6 +3189,7 @@ function editor(kind, source = {}, edit = false) {
   form(
     (edit ? "Edit " : "New ") + (po ? "purchase order" : "requisition"),
     supplierInput(source.supplier, po) +
+      (po ? contractChoices("", source.contract) : "") +
       field("Category", "category", source.category || "General") +
       field(
         po ? "Expected delivery" : "Needed by",
@@ -3192,6 +3227,7 @@ function editor(kind, source = {}, edit = false) {
         date: edit ? source.date : day(),
         status: po ? "Draft" : "Requested",
         supplier: v.supplier,
+        contract: v.contract,
         category: v.category,
         due: v.due,
         requester: v.requester,
@@ -3274,6 +3310,7 @@ function detail(o) {
     );
   let tools = "";
   if (
+    !o.award &&
     ["Draft", "Rejected"].includes(s) &&
     (can("Buyer") || (!po && can("Requester") && o.author === user.id))
   )
@@ -3282,6 +3319,8 @@ function detail(o) {
       (po && !blocked
         ? transition("Submit for approval", "Pending approval", true)
         : "");
+  if (po && o.award && s === "Draft" && can("Buyer") && !blocked)
+    tools += transition("Submit for approval", "Pending approval", true);
   if (po && can("Buyer") && ["Pending approval", "Approved"].includes(s))
     tools += btn("Return to draft", () => {
       if (confirm("Clear all approvals and return this order to draft?"))
@@ -3296,8 +3335,14 @@ function detail(o) {
     tools +=
       transition("Reject", "Rejected") +
       (blocked ? "" : transition("Approve", "Approved", true));
-  if (!po && can("Buyer") && ["Approved", "Sourcing"].includes(s))
+  if (
+    !po &&
+    can("Buyer") &&
+    (!o.rfq || o.rfq.status === "Cancelled") &&
+    ["Approved", "Sourcing"].includes(s)
+  )
     tools +=
+      btn("Start RFQ", () => startRFQ(o), "send", "primary") +
       btn("RFQ", () => exportRFQ(o), "download") +
       btn("Record quote", () => quote(o), "plus") +
       btn(
@@ -3327,9 +3372,14 @@ function detail(o) {
   if (
     po &&
     can("Buyer") &&
-    ["Draft", "Approved", "Pending approval", "Issued", "In transit"].includes(
-      s,
-    ) &&
+    [
+      "Draft",
+      "Approved",
+      "Rejected",
+      "Pending approval",
+      "Issued",
+      "In transit",
+    ].includes(s) &&
     !db.invoices.some((i) => i.po === o.id)
   )
     tools += btn("Cancel order", () => {
@@ -3383,6 +3433,21 @@ function detail(o) {
       "<h3>Total " +
       money(total(o)) +
       "</h3>" +
+      (o.contract ? "<p>Contract · " + esc(o.contract) + "</p>" : "") +
+      (o.award
+        ? "<p>" +
+          esc(
+            o.award.rfq +
+              " · " +
+              o.award.bid +
+              " · " +
+              o.award.reason +
+              " · Valid through " +
+              o.award.valid,
+          ) +
+          "</p>"
+        : "") +
+      bidPanel(o) +
       (o.quotes?.length
         ? "<h3>Supplier quotes</h3>" +
           table([
@@ -3396,7 +3461,9 @@ function detail(o) {
                   money(total(q)),
                   "Select",
                 ],
-                o.link || !can("Buyer")
+                o.link ||
+                  (o.rfq && o.rfq.status !== "Cancelled") ||
+                  !can("Buyer")
                   ? null
                   : () => editor("PO", { ...o, ...q, requester: db.company }),
               ),
@@ -3548,25 +3615,475 @@ function vendorForm(s) {
     },
   );
 }
-function contractForm(c) {
-  if (!can("Buyer"))
-    return show(
-      c.name,
-      "<p>" +
-        [c.supplier, c.due, money(c.value), c.notes].map(esc).join("<br>") +
-        "</p>",
+const pendingContracts = () =>
+  db.contracts.filter((c) => c.status === "Pending approval");
+const contractChoices = (name, chosen = "") =>
+  '<label>Contract<select name="contract"><option value="">No agreement</option>' +
+  db.contracts
+    .filter(
+      (c) =>
+        (!name || c.supplier === name) &&
+        (["Active", "Expiring"].includes(c.summary.status) || chosen === c.id),
+    )
+    .map(
+      (c) =>
+        '<option value="' +
+        esc(c.id) +
+        '" ' +
+        (chosen === c.id ? "selected" : "") +
+        ">" +
+        esc(
+          c.id +
+            " · " +
+            c.supplier +
+            " · " +
+            c.name +
+            " · " +
+            valueAmount(c.summary.remaining) +
+            " left",
+        ) +
+        "</option>",
+    )
+    .join("") +
+  "</select></label>";
+function contractDetail(c) {
+  const buyer = can("Buyer"),
+    id = c.id,
+    summary = c.summary;
+  const command = (type, data = {}) => change({ type, id, data });
+  const reason = (type, label, prompt) =>
+    form(label + " · " + id, field(prompt, "reason"), label, (v) =>
+      command(type, v),
     );
+  const review =
+    can("Approver") &&
+    c.status === "Pending approval" &&
+    c.submittedBy !== user.id &&
+    !c.authors.includes(user.id);
+  const signed = !c.status || c.status === "Signed";
+  const linked = db.orders.filter((o) => o.contract === id);
+  show(
+    id + " · " + c.name,
+    '<div class="count-summary">' +
+      badge(summary.status) +
+      "<strong>" +
+      esc(c.supplier) +
+      "</strong>" +
+      esc((c.start || "Existing term") + " → " + c.due) +
+      "</div>" +
+      "<p>" +
+      esc(c.notes || "No terms recorded") +
+      "</p><p>Ceiling " +
+      money(c.value) +
+      " · Reserved " +
+      valueAmount(summary.reserved) +
+      " · Committed " +
+      valueAmount(summary.used) +
+      " · Remaining " +
+      valueAmount(summary.remaining) +
+      "</p>" +
+      '<div class="tools">' +
+      (buyer && c.status === "Draft"
+        ? btn("Edit agreement", () => contractForm(c), "pencil") +
+          btn(
+            "Submit contract",
+            () => command("submitContract"),
+            "send",
+            "primary",
+          )
+        : "") +
+      (review
+        ? btn("Return for revision", () =>
+            reason("rejectContract", "Return to draft", "Reason"),
+          ) +
+          btn(
+            "Approve contract",
+            () => command("approveContract"),
+            "check",
+            "primary",
+          )
+        : "") +
+      (buyer && c.status === "Approved"
+        ? btn(
+            "Record signature",
+            () =>
+              reason(
+                "signContract",
+                "Activate agreement",
+                "Signed document reference",
+              ),
+            "file-signature",
+            "primary",
+          )
+        : "") +
+      (buyer && signed && !c.successor
+        ? btn("Renew", () => contractForm(c, true), "refresh-cw")
+        : "") +
+      (buyer && signed && summary.status !== "Expired"
+        ? btn("Terminate", () =>
+            reason(
+              "terminateContract",
+              "Confirm termination",
+              "Reason and authorization",
+            ),
+          )
+        : "") +
+      [c.renew, c.successor]
+        .filter(Boolean)
+        .map((key) =>
+          btn(key, () =>
+            contractDetail(db.contracts.find((a) => a.id === key)),
+          ),
+        )
+        .join("") +
+      "</div>" +
+      "<h3>Linked orders</h3>" +
+      table(orderRows(linked)) +
+      "<h3>Contract history</h3>" +
+      table([
+        ["Date", "By", "Stage", "Reference / terms"],
+        (c.history || []).map((h) =>
+          row([
+            esc(h.time.slice(0, 10)),
+            esc(h.by),
+            esc(h.status),
+            esc(
+              h.terms
+                ? [
+                    h.terms.name,
+                    h.terms.supplier,
+                    h.terms.start,
+                    h.terms.due,
+                    money(h.terms.value),
+                    h.terms.notes,
+                  ].join(" · ")
+                : h.note,
+            ),
+          ]),
+        ),
+      ]),
+  );
+}
+function contractForm(c, renew = false) {
+  const start = renew
+    ? c.due < day()
+      ? day()
+      : shift(c.due, 1)
+    : c?.start || day();
   form(
-    c ? c.id : "New contract",
+    renew ? "Renew " + c.id : c ? c.id : "New contract",
     supplierInput(c?.supplier) +
       field("Agreement", "name", c?.name) +
-      amount("Contract value", "value", c?.value) +
-      field("Expiry", "due", c?.due, "date") +
-      field("Terms / reference", "notes", c?.notes, "text", ""),
+      amount("Spending ceiling", "value", c?.value, 0.01) +
+      field("Term begins", "start", start, "date") +
+      field(
+        "Expiry",
+        "due",
+        renew ? shift(start, 364) : c?.due || day(365),
+        "date",
+      ) +
+      field("Terms / document reference", "notes", c?.notes, "text", ""),
     "Save contract",
-    (v) => {
-      change({ type: "contract", id: c?.id, data: v });
-    },
+    (v) =>
+      change({
+        type: "contract",
+        id: renew ? undefined : c?.id,
+        data: { ...v, renew: renew ? c.id : undefined },
+      }),
+  );
+}
+function readyToClose(o) {
+  const f = o.rfq;
+  return (
+    f?.status === "Open" &&
+    (f.deadline <= day() ||
+      f.suppliers.every((s) => f.bids.some((b) => b.supplier === s)))
+  );
+}
+function sourcingOverview() {
+  const events = db.requests.filter((o) => o.rfq);
+  const awarded = events.filter((o) => o.rfq.status === "Awarded");
+  const orders = db.orders.filter((o) => o.award && o.status !== "Cancelled");
+  const estimate = sum(awarded);
+  return (
+    '<div class="count-summary"><strong>Open RFQs ' +
+    events.filter((o) => o.rfq.status === "Open").length +
+    "</strong><strong>Awaiting award " +
+    events.filter((o) => o.rfq.status === "Closed").length +
+    "</strong><strong>Awarded " +
+    money(sum(orders)) +
+    "</strong><strong>Estimate less awards " +
+    money(estimate - sum(orders)) +
+    '</strong></div><p>Award totals include draft orders and quoted freight. Choose an approved request to invite suppliers or compare offers.</p><div class="tools">' +
+    btn(
+      "Ready to close · " + events.filter(readyToClose).length,
+      () => go("Sourcing", "Ready to close"),
+      "calendar-clock",
+    ) +
+    btn("Awaiting award", () => go("Sourcing", "Closed"), "clipboard-check") +
+    "</div>"
+  );
+}
+function sourcingRows() {
+  const list = db.requests.filter(
+    (o) => o.rfq || ["Approved", "Sourcing"].includes(o.status),
+  );
+  return [
+    [
+      "Request",
+      "Event",
+      "Requirement",
+      "Category",
+      "Estimate",
+      "Needed",
+      "Closes",
+      "Bids / invited",
+      "Award",
+      "Stage",
+    ],
+    list.map((o) => {
+      const f = o.rfq,
+        stage = f?.status || "Ready";
+      return row(
+        [
+          esc(o.id),
+          esc(f?.id || "—"),
+          esc(o.lines[0].item),
+          esc(o.category),
+          money(total(o)),
+          date(o.due),
+          f ? date(f.deadline) : "—",
+          f
+            ? f.bids.filter((b) => !b.replaced).length +
+              " / " +
+              f.suppliers.length
+            : "—",
+          esc(o.link || "—"),
+          badge(stage),
+        ],
+        () => detail(o),
+        stage,
+        [
+          ...o.lines.map((l) => l.sku),
+          ...(f?.suppliers || []),
+          readyToClose(o) ? "Ready to close" : "",
+        ].join(" "),
+      );
+    }),
+  ];
+}
+function startRFQ(o) {
+  form(
+    "Competitive RFQ · " + o.id,
+    field("Bids due", "deadline", day(7), "date") +
+      field("Scope and decision criteria", "scope", o.lines[0].item) +
+      '<label class="wide">Invited suppliers · one per line<textarea required name="suppliers" rows="5">' +
+      esc(o.supplier || "") +
+      '</textarea></label><div class="wide tools">' +
+      db.suppliers
+        .map((s) =>
+          btn(s.name, () => {
+            const input = $("dialog textarea");
+            input.value = [
+              ...new Set([...input.value.split("\n").filter(Boolean), s.name]),
+            ].join("\n");
+          }),
+        )
+        .join("") +
+      '</div><p class="wide">Invite at least two suppliers. Download the RFQ for distribution after opening.</p>',
+    "Open bidding",
+    (data) => change({ type: "openRFQ", id: o.id, data }, true),
+  );
+}
+function bidForm(o) {
+  const f = o.rfq;
+  form(
+    "Record bid · " + f.id,
+    field(
+      "Supplier",
+      "supplier",
+      f.suppliers.find((name) => !f.bids.some((b) => b.supplier === name)),
+      f.suppliers,
+    ) +
+      field("Quote reference", "reference") +
+      whole("Lead days", "lead", 7, 0, 3650) +
+      field("Valid through", "valid", shift(f.deadline, 30), "date") +
+      field("Payment and delivery terms", "terms") +
+      amount("Freight for the order", "freight", 0) +
+      o.lines
+        .map((l, i) =>
+          amount(
+            esc(l.item + " · " + l.qty + " " + l.unit + " · unit price"),
+            "p" + i,
+            "",
+          ),
+        )
+        .join("") +
+      '<p class="wide">A revised offer replaces the current bid from the same supplier. Earlier versions stay in the history.</p>',
+    "Save bid",
+    (data) => change({ type: "bid", id: o.id, data }, true),
+  );
+}
+const bidTotal = (b) =>
+  Math.round(total(b) * 100) + Math.round(b.freight * 100);
+function awardForm(o, b) {
+  const earliest = day(b.lead);
+  form(
+    "Award · " + b.supplier,
+    '<p class="wide">' +
+      esc(b.reference) +
+      " · " +
+      valueAmount(bidTotal(b)) +
+      " including freight · " +
+      esc(b.terms) +
+      "</p>" +
+      field(
+        "Expected delivery",
+        "due",
+        earliest > o.due ? earliest : o.due,
+        "date",
+      ) +
+      contractChoices(b.supplier) +
+      field("Selection rationale", "reason") +
+      '<p class="wide">Award creates a draft PO for the full bid. Freight becomes a separate service line. The PO still requires approval.</p>',
+    "Create awarded draft",
+    (v) =>
+      change({ type: "awardRFQ", id: o.id, data: { ...v, bid: b.id } }, true),
+  );
+}
+function bidPanel(o) {
+  const f = o.rfq;
+  if (!f) return "";
+  const action = (type, data = {}) => change({ type, id: o.id, data }, true);
+  const offers = f.bids
+    .filter((b) => !b.replaced)
+    .sort((a, b) => bidTotal(a) - bidTotal(b));
+  const comparison = [
+    [
+      "Supplier",
+      "Quote",
+      "Goods",
+      "Freight",
+      "Total",
+      "vs estimate",
+      "Lead days",
+      "Earliest",
+      "Valid to",
+      "On time",
+      "Risk",
+      "Terms",
+      "Decision",
+    ],
+    offers.map((b) => {
+      const card = cardFor(b.supplier),
+        eligible = f.status === "Closed" && b.valid >= day() && can("Buyer");
+      return row(
+        [
+          esc(b.supplier),
+          esc(b.reference),
+          money(total(b)),
+          money(b.freight),
+          valueAmount(bidTotal(b)),
+          valueAmount(bidTotal(b) - Math.round(total(o) * 100)),
+          b.lead,
+          esc(day(b.lead)) + (day(b.lead) > o.due ? " · Late" : ""),
+          esc(b.valid),
+          card ? onTime(card) : "—",
+          riskBadge(b.supplier),
+          esc(b.terms),
+          f.award?.bid === b.id
+            ? "Awarded"
+            : b.valid < day()
+              ? "Expired"
+              : eligible
+                ? "Select"
+                : "—",
+        ],
+        eligible ? () => awardForm(o, b) : null,
+      );
+    }),
+  ];
+  const lines = [
+    ["Requirement", "Quantity", ...offers.map((b) => b.supplier)],
+    o.lines.map((l, i) =>
+      row([
+        esc(l.item),
+        esc(l.qty + " " + l.unit),
+        ...offers.map((b) => money(b.lines[i].price)),
+      ]),
+    ),
+  ];
+  const canClose = f.deadline <= day() || offers.length === f.suppliers.length;
+  return (
+    '<section class="rfq"><h3>' +
+    esc(f.id) +
+    " · " +
+    badge(f.status) +
+    "</h3><p>" +
+    esc(f.scope) +
+    " · Bids due " +
+    date(f.deadline) +
+    "</p><p>Invited · " +
+    f.suppliers.map(esc).join(", ") +
+    '</p><div class="tools">' +
+    btn("Download RFQ", () => exportRFQ(o), "download") +
+    (can("Buyer") && f.status === "Open"
+      ? (day() <= f.deadline
+          ? btn("Record bid", () => bidForm(o), "plus", "primary")
+          : "") +
+        (canClose ? btn("Close bidding", () => action("closeRFQ"), "lock") : "")
+      : "") +
+    (can("Buyer") && ["Open", "Closed"].includes(f.status)
+      ? btn("Cancel RFQ", () =>
+          form(
+            "Cancel RFQ",
+            field("Reason", "reason"),
+            "Confirm cancellation",
+            (v) => action("cancelRFQ", v),
+          ),
+        )
+      : "") +
+    (offers.length
+      ? btn(
+          "Export comparison",
+          () => csv(...comparison, f.id + "-comparison"),
+          "download",
+        )
+      : "") +
+    "</div>" +
+    (f.status === "Open" && !canClose
+      ? "<p>Bidding can close after every supplier responds or on the deadline.</p>"
+      : "") +
+    (offers.length
+      ? "<h3>Current offers · lowest total first</h3>" +
+        table(comparison) +
+        "<h3>Unit prices</h3>" +
+        table(lines)
+      : "") +
+    (f.award
+      ? "<p>Award · " +
+        esc(f.award.bid + " · " + f.award.by + " · " + f.award.reason) +
+        "</p>"
+      : "") +
+    (f.cancelled ? "<p>Cancelled · " + esc(f.cancelled.reason) + "</p>" : "") +
+    (f.bids.length
+      ? "<details><summary>Bid history</summary>" +
+        table([
+          ["Bid", "Supplier", "Reference", "Received", "Total", "Replaced by"],
+          f.bids.map((b) =>
+            row([
+              esc(b.id),
+              esc(b.supplier),
+              esc(b.reference),
+              esc(b.time.slice(0, 10)),
+              valueAmount(bidTotal(b)),
+              esc(b.replaced || "—"),
+            ]),
+          ),
+        ]) +
+        "</details>"
+      : "") +
+    "</section>"
   );
 }
 function invoiceForm(i, order) {
@@ -3700,6 +4217,9 @@ function demandDetail(a) {
 function exportRFQ(o) {
   const text = [
     "REQUEST FOR QUOTATION · " + o.id,
+    ...(o.rfq && o.rfq.status !== "Cancelled"
+      ? [o.rfq.id, "Bids due " + o.rfq.deadline, o.rfq.scope]
+      : []),
     db.company,
     "Buyer: " + db.buyer,
     "Required by: " + o.due,
@@ -3709,7 +4229,11 @@ function exportRFQ(o) {
     "",
     "Please provide delivery lead time, freight, taxes, payment terms and quote validity.",
   ];
-  download("RFQ-" + o.id + ".txt", text.join("\r\n"), "text/plain");
+  download(
+    (o.rfq?.id || "RFQ-" + o.id) + ".txt",
+    text.join("\r\n"),
+    "text/plain",
+  );
 }
 function exportPlan() {
   try {

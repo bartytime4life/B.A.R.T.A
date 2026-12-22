@@ -31,6 +31,7 @@ import { countAction } from "./counts.mjs";
 import { cents } from "./costing.mjs";
 import { benchmark } from "./performance.mjs";
 import { qualityAction, receiveGoods } from "./quality.mjs";
+import { contractAction, rfqAction, checkOrder } from "./sourcing.mjs";
 export const roles = [
   "Admin",
   "Buyer",
@@ -232,6 +233,13 @@ export function apply(db, user, c) {
   const v = c.data || {},
     doc = () => byId([...db.orders, ...db.requests], c.id);
   switch (c.type) {
+    case "openRFQ":
+    case "cancelRFQ":
+    case "bid":
+    case "closeRFQ":
+    case "awardRFQ":
+      buyer();
+      return rfqAction(db, user, c, ensure, (cmd) => apply(db, user, cmd));
     case "traceHold":
       allow("Receiver", "Planner");
       return traceHold(db, c, user);
@@ -419,6 +427,16 @@ export function apply(db, user, c) {
         quotes: [],
       };
       check(Number.isSafeInteger(Math.round(total(o) * 100)));
+      check(!prior?.award, "Cancel the awarded order before sourcing again.");
+      if (po) {
+        o.contract = v.contract || "";
+        checkOrder(db, o);
+      }
+      if (parent?.rfq)
+        check(
+          ["Cancelled", "Awarded"].includes(parent.rfq.status),
+          "Award or cancel the RFQ before converting this request.",
+        );
       if (!po) o.requiredReviews = requiredReviews(db, o);
       if (po && !prior && c.request) {
         const req = byId(db.requests, c.request);
@@ -450,6 +468,7 @@ export function apply(db, user, c) {
         db.orders.includes(o) &&
         ["Pending approval", "Approved", "Issued"].includes(t)
       ) {
+        checkOrder(db, o);
         check(
           !exceedsLimit(db, o),
           "Order exceeds the current purchase order limit.",
@@ -497,6 +516,7 @@ export function apply(db, user, c) {
             "Draft",
             "Approved",
             "Pending approval",
+            "Rejected",
             "Issued",
             "In transit",
           ],
@@ -524,6 +544,18 @@ export function apply(db, user, c) {
       }
       if (t === "Issued") benchmark(db, o);
       o.status = t;
+      if (t === "Cancelled" && o.award) {
+        const req = byId(db.requests, o.request);
+        req.rfq.history ??= [];
+        req.rfq.history.unshift({
+          ...req.rfq.award,
+          cancelled: new Date().toISOString(),
+        });
+        delete req.rfq.award;
+        delete req.link;
+        req.rfq.status = "Closed";
+        req.status = "Sourcing";
+      }
       if (["Cancelled", "Rejected"].includes(t)) {
         const paused = [];
         for (const line of o.lines.filter((l) => l.sku)) {
@@ -548,6 +580,10 @@ export function apply(db, user, c) {
       buyer();
       const o = byId(db.requests, c.id);
       check(["Approved", "Sourcing"].includes(o.status));
+      check(
+        !o.rfq || o.rfq.status === "Cancelled",
+        "Use the current RFQ to record bids.",
+      );
       const supplier = label(v.supplier);
       ensure(supplier, o.category);
       o.quotes.push({
@@ -679,20 +715,13 @@ export function apply(db, user, c) {
       else db.suppliers.push(data);
       return name + " saved";
     }
-    case "contract": {
-      buyer();
-      const data = {
-        name: label(v.name),
-        supplier: label(v.supplier),
-        due: date(v.due),
-        value: num(+v.value),
-        notes: label(v.notes, true),
-      };
-      ensure(data.supplier);
-      if (c.id) Object.assign(byId(db.contracts, c.id), data);
-      else db.contracts.unshift({ ...data, id: next("CT") });
-      return data.name + " saved";
-    }
+    case "contract":
+    case "submitContract":
+    case "approveContract":
+    case "rejectContract":
+    case "signContract":
+    case "terminateContract":
+      return contractAction(db, user, c, ensure);
     case "invoice": {
       allow("Finance");
       const o = byId(db.orders, v.po),

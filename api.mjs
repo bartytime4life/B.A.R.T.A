@@ -144,14 +144,44 @@ setInterval(() => {
     console.error("Stock refresh failed", err.message);
   }
 }, 60000).unref();
+import { agreement } from "./sourcing.mjs";
 import { scorecards } from "./performance.mjs";
 function snapshot(user, desk = false) {
   const { revision, data } = get("SELECT * FROM workspace");
   const db = JSON.parse(data);
   if (!db.warehouses) reconcile(db);
   const cards = scorecards(db);
+  for (const contract of db.contracts)
+    contract.summary = agreement(db, contract);
   if (desk)
     return {
+      sourcing: db.requests
+        .filter((r) => r.rfq && r.lines.some((l) => l.sku))
+        .map((r) => ({
+          id: r.rfq.id,
+          request: r.id,
+          materials: r.lines.map((l) => l.sku).filter(Boolean),
+          status: r.rfq.status,
+          deadline: r.rfq.deadline,
+          bids: r.rfq.bids.filter((b) => !b.replaced).length,
+          po: r.link,
+          supplier: r.rfq.award
+            ? db.orders.find((o) => o.id === r.link)?.supplier
+            : undefined,
+        })),
+      contracts: db.contracts
+        .filter((c) =>
+          ["Active", "Scheduled", "Expiring", "Expired", "Terminated"].includes(
+            c.summary.status,
+          ),
+        )
+        .map((c) => ({
+          id: c.id,
+          supplier: c.supplier,
+          status: c.summary.status,
+          due: c.due,
+          remaining: c.summary.remaining,
+        })),
       quality: (db.quality || [])
         .filter(
           (q) =>
@@ -464,6 +494,7 @@ export async function api(req, res, path) {
             "scenario",
             "decision",
             "transition",
+            "awardRFQ",
             "receive",
             "inspect",
             "shipReturn",

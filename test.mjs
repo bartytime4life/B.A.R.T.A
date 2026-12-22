@@ -152,6 +152,28 @@ try {
   await r.keyboard.press("Escape");
   assert.equal((await post(p, self)).status(), 409);
   await p.keyboard.press("Escape");
+  await click(p, "Contracts");
+  await click(p, "New contract");
+  await fill(p, "supplier", "Vendor Test");
+  await fill(p, "name", "Supply terms");
+  await fill(p, "value", "1000000");
+  await click(p, "Save contract");
+  await wait(p, "Supply terms");
+  const ct = (await state(p)).db.contracts[0].id;
+  await click(p, ct);
+  await click(p, "Submit contract");
+  await click(r, ct);
+  await click(r, "Approve contract");
+  await r.waitForSelector("dialog", { state: "hidden" });
+  await p.reload();
+  await click(p, ct);
+  await click(p, "Record signature");
+  await fill(p, "reason", "Signed A");
+  await click(p, "Activate agreement");
+  await desk.waitForFunction(
+    (id) => document.querySelector("#agreementRows")?.textContent.includes(id),
+    ct,
+  );
   await click(p, "Requisitions");
   await p.waitForFunction(() =>
     document.querySelector("tbody tr").innerText.includes("Approved"),
@@ -160,8 +182,32 @@ try {
   await click(p, "Record quote");
   await fill(p, "supplier", "Vendor Test");
   await click(p, "Add quote");
-  await p.getByText("Select", { exact: true }).click();
-  await click(p, "Save draft");
+  await click(p, "Start RFQ");
+  await fill(p, "suppliers", "Vendor Test\nOther supplier");
+  await click(p, "Open bidding");
+  for (const [vendor, price] of [
+    ["Vendor Test", "12"],
+    ["Other supplier", "13"],
+  ]) {
+    await click(p, "Record bid");
+    await p.selectOption("dialog [name=supplier]", vendor);
+    await fill(p, "reference", vendor + " quote");
+    await fill(p, "terms", "Net 30");
+    await fill(p, "p0", price);
+    await click(p, "Save bid");
+  }
+  await click(p, "Close bidding");
+  await p
+    .locator("dialog .rfq tr")
+    .filter({ hasText: "Vendor Test quote" })
+    .getByText("Select", { exact: true })
+    .click();
+  await p.selectOption("dialog [name=contract]", ct);
+  await fill(p, "reason", "Lowest delivered price");
+  await click(p, "Create awarded draft");
+  await desk.waitForFunction(() =>
+    document.querySelector("#rfqRows")?.textContent.includes("Awarded"),
+  );
   await click(p, "Submit for approval");
   await wait(p, "Requires an independent approver.");
   s = await state(p);

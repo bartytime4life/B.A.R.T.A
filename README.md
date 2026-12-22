@@ -29,7 +29,7 @@ Every active member can view purchasing records and export reports. Roles contro
 | Admin | Team, workspace and all workflows, subject to independent approval |
 | Requester | Submit requests and revise own rejected requests |
 | Buyer | Requests, sourcing, quotes, suppliers, contracts, order drafting and issue, demand decisions, return authorizations, supplier responses and CSV import |
-| Approver | Approve or reject requisitions, purchase orders and count adjustments |
+| Approver | Approve or reject requisitions, purchase orders, contracts and count adjustments |
 | Receiver | Record receipts, movements, transfers, cycle counts, physical audits and return shipments |
 | Quality | Inspect deliveries, record supplier responses and verify corrective actions |
 | Finance | Record or correct unpaid invoices, mark matched invoices paid and confirm opening costs and vendor credits |
@@ -48,6 +48,23 @@ Admins can open **Settings → Edit rules**. Both amounts use the workspace curr
 - The review count is set at submission. Previously submitted documents keep their existing requirement. A rejected document must be revised and submitted again.
 - The per-order maximum applies when submitting, approving and issuing a purchase order. An order exactly at the maximum is allowed. Buyers can save larger drafts for revision. **Return to draft** clears reviews and requires a new submission. Existing activity records remain available.
 - These controls apply to each document individually. They do not track cumulative budget usage or convert amounts when the workspace currency changes.
+
+## Strategic sourcing and competitive RFQs
+
+1. Open **Sourcing & RFQs** and select an approved requisition. The quick quote path is still available. For a competitive event, choose **Start RFQ**, enter the scope, selection criteria and closing date, and invite at least two distinct suppliers. Use the exact supplier names from Scorecards.
+2. **Download RFQ** generates a document to distribute externally. Buyers record each supplier's quote reference, validity, lead days, freight, terms and line prices. Supplier communication and receipt of bids happen outside the app. This is an internal bid register. All workspace members can view the bids.
+3. Bids are accepted through the closing date in the server's local time. A revised bid replaces that supplier's previous offer and keeps its history. Prices use the workspace currency. Compare total cost including freight, line prices, earliest delivery, past on-time rates and risk. Export the comparison to CSV. The order of offers reflects total price. The buyer chooses the winner.
+4. Close bidding after all invited suppliers respond or on or after the closing date. Choose **Select** on a valid offer, record the selection rationale and delivery date, and optionally attach a supplier agreement. A single response can be awarded after closing. Cancel the RFQ with a reason to restart if no offer is suitable.
+5. An award creates one draft PO for all lines. Quoted freight becomes a separate service line. Receive that line when applicable and avoid duplicating it in landed charges. Awarded prices and quantities are locked. Submit the PO for independent approval. Issue it before the bid expires. To change the award before receipt, cancel the uninvoiced PO and return to the closed RFQ.
+
+The sourcing summary compares the original requisition estimates with current award totals, including unissued drafts. This difference is a planning measure. The separate PPV report measures received purchases. Demand Desk displays RFQ progress by material, the awarded supplier, the linked PO, and supplier contract balances. Only issued orders enter scheduled supply.
+
+## Contract lifecycle
+
+1. A Buyer or Admin creates a draft in **Contracts** with supplier, effective dates, spending ceiling and document reference. Submit it to **Approvals**. An Approver or Admin who did not prepare or submit that draft can approve it or send it back with a reason.
+2. After approval, record the signed document reference. The actual signature is collected externally. A signed contract becomes available on its start date. Existing contracts from earlier versions are treated as signed. Agreements within 30 days of expiry appear in notifications.
+3. Select a contract on an RFQ award or ordinary PO. Supplier and dates must match. Pending and approved POs reserve capacity. Issued, in-transit, partial and received orders consume their full PO value. Returning to draft, rejection or cancellation releases the reservation. The ceiling applies only to linked orders. Review the linked orders and history from the contract detail.
+4. **Renew** creates a separate draft with its own approval, signature and spending ceiling, starting after the old term. **Terminate** records the reason and blocks new commitments under the agreement. Existing issued orders remain in the receiving workflow.
 
 ## Incoming quality and vendor returns
 
