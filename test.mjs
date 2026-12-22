@@ -478,6 +478,58 @@ try {
   await click(p, "Submit for approval");
   await wait(p, "0 of 2 approvals · Two independent reviewers required.");
   await p.keyboard.press("Escape");
+  const elsewhere = async (x) => {
+    const now = await state(p);
+    const body = { ...x, revision: now.revision, uid: now.user.id };
+    assert.equal((await post(p, body)).status(), 200);
+  };
+  const vendor = (name, terms, id) => ({
+    type: "vendor",
+    id,
+    data: { name, category: "Parts", terms, email: "", contact: "", notes: "" },
+  });
+  await elsewhere(vendor("Shared Vendor", "Net 30"));
+  await p.reload();
+  await click(p, "Suppliers");
+  const openVendor = () =>
+    p.locator("tbody tr").filter({ hasText: "Shared Vendor" }).click();
+  await openVendor();
+  await fill(p, "notes", "Typed notes");
+  await elsewhere(vendor("Unrelated Vendor", "Net 30"));
+  await click(p, "Save supplier");
+  await wait(p, "Shared Vendor saved");
+  const shared = async () =>
+    (await state(p)).db.suppliers.find((v) => v.name === "Shared Vendor");
+  assert.equal((await shared()).notes, "Typed notes");
+  await openVendor();
+  await fill(p, "notes", "Second edit");
+  await elsewhere(vendor("Shared Vendor", "Net 60", "Shared Vendor"));
+  for (let i = 0; i < 2; i++) {
+    await click(p, "Save supplier");
+    await p.getByText(/Someone else changed this record/).waitFor();
+    assert.equal(await p.inputValue("dialog [name=notes]"), "Second edit");
+    assert.equal((await shared()).terms, "Net 60");
+  }
+  let asked = 0;
+  const answer = (accept) =>
+    p.once("dialog", (d) => {
+      asked++;
+      return accept ? d.accept() : d.dismiss();
+    });
+  for (let i = 0; i < 3; i++) {
+    answer(false);
+    await p.keyboard.press("Escape");
+    assert.equal(await p.inputValue("dialog [name=notes]"), "Second edit");
+  }
+  answer(true);
+  await click(p, "Close");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  assert.equal(asked, 4);
+  await openVendor();
+  assert.equal(await p.inputValue("dialog [name=terms]"), "Net 60");
+  await p.keyboard.press("Escape");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  assert.equal(asked, 4);
   await click(p, "Settings");
   await click(p, "Second Reviewer");
   await p.selectOption("[name=active]", "Disabled");
