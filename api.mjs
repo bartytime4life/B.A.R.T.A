@@ -144,12 +144,27 @@ setInterval(() => {
     console.error("Stock refresh failed", err.message);
   }
 }, 60000).unref();
+import { scorecards } from "./performance.mjs";
 function snapshot(user, desk = false) {
   const { revision, data } = get("SELECT * FROM workspace");
   const db = JSON.parse(data);
   if (!db.warehouses) reconcile(db);
+  const cards = scorecards(db);
   if (desk)
     return {
+      suppliers: cards.map(
+        ({ name, materials, rate, risk, overdue, reviewDue, orders }) => ({
+          name,
+          materials,
+          rate,
+          risk,
+          overdue,
+          reviewDue,
+          open: orders
+            .filter((o) => ["Open", "Overdue"].includes(o.outcome))
+            .map((o) => o.id),
+        }),
+      ),
       revision,
       user,
       currency: db.currency,
@@ -229,6 +244,7 @@ function snapshot(user, desk = false) {
           }),
         ),
     };
+  db.scorecards = cards;
   db.buyer = user.name;
   db.history = sql
     .prepare(

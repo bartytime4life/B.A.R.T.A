@@ -272,6 +272,7 @@ const nav = {
   "Purchase orders": "shopping-cart",
   Approvals: "circle-check-big",
   Suppliers: "building-2",
+  Scorecards: "chart-column",
   Contracts: "file-signature",
   Receiving: "package-check",
   Inventory: "boxes",
@@ -312,6 +313,14 @@ const expiring = (o) => o.due <= day(30);
 const held = (i) => !match(db, i) && i.status !== "Paid";
 function alerts() {
   return [
+    [
+      "calendar-clock",
+      "Supplier follow-ups",
+      db.scorecards.filter((s) => s.reviewDue).length,
+      "Scorecards",
+      "Follow-up due",
+      "orange",
+    ],
     [
       "clipboard-check",
       "Pending approvals",
@@ -575,6 +584,7 @@ function dashboard() {
 }
 function badge(s) {
   const c = [
+    "Reviewed",
     "Received",
     "Paid",
     "Matched",
@@ -587,9 +597,16 @@ function badge(s) {
       ? "blue"
       : ["Issued", "Requested"].includes(s)
         ? "purple"
-        : ["Overdue", "On hold", "Expired", "Rejected", "Revised"].includes(s)
+        : [
+              "High",
+              "Overdue",
+              "On hold",
+              "Expired",
+              "Rejected",
+              "Revised",
+            ].includes(s)
           ? "red"
-          : ["Draft", "Cancelled"].includes(s)
+          : ["Unreviewed", "Draft", "Cancelled"].includes(s)
             ? "gray"
             : "orange";
   return '<span class="badge ' + c + '">' + esc(s) + "</span>";
@@ -2068,6 +2085,215 @@ function countOverview() {
     "</div>"
   );
 }
+const cardFor = (name) => db.scorecards.find((s) => s.name === name);
+const onTime = (s) => (s.rate == null ? "—" : s.rate + "%");
+const riskBadge = (name) => {
+  const s = cardFor(name);
+  return s ? badge(s.risk) : "—";
+};
+function scoreRows() {
+  return [
+    [
+      "Supplier",
+      "POs",
+      "Committed",
+      "On time",
+      "Late",
+      "Overdue",
+      "Net PPV",
+      "Follow-up",
+      "Risk",
+    ],
+    db.scorecards.map((s) =>
+      row(
+        [
+          esc(s.name),
+          s.orders.length,
+          valueAmount(s.spend),
+          onTime(s),
+          s.late,
+          s.overdue,
+          s.priced ? valueAmount(s.ppv) : "—",
+          s.review?.due ? date(s.review.due) : "—",
+          badge(s.risk),
+        ],
+        () => scoreDetail(s),
+        s.risk,
+        [
+          ...s.materials,
+          ...s.orders.map((o) => o.id),
+          s.reviewDue ? "Follow-up due" : "",
+        ].join(" "),
+      ),
+    ),
+  ];
+}
+function scoreOverview() {
+  const cards = db.scorecards;
+  const sum = (k) => cards.reduce((t, s) => t + s[k], 0);
+  const measured = sum("onTime") + sum("late") + sum("overdue");
+  return (
+    '<div class="count-summary"><strong>On time ' +
+    sum("onTime") +
+    " / " +
+    measured +
+    "</strong><strong>Overdue " +
+    sum("overdue") +
+    "</strong><strong>Net price variance " +
+    (sum("priced") ? valueAmount(sum("ppv")) : "—") +
+    "</strong><strong>Lines without benchmark " +
+    sum("missing") +
+    "</strong></div>" +
+    "<p>All committed POs. On-time delivery requires full receipt by the due date. Open overdue orders count as misses. Positive purchase price variance (PPV) means PO prices exceeded the benchmark. Choose a supplier to inspect the source orders.</p>" +
+    '<div class="tools">' +
+    ["High", "Watch", "Follow-up due"]
+      .map((k) =>
+        btn(
+          k +
+            " · " +
+            cards.filter((s) =>
+              k === "Follow-up due" ? s.reviewDue : s.risk === k,
+            ).length,
+          () => go("Scorecards", k),
+        ),
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function riskForm(s) {
+  form(
+    "Risk review · " + s.name,
+    field("Assessment", "level", s.review?.level || "Watch", [
+      "Watch",
+      "High",
+      "Reviewed",
+    ]) +
+      field(
+        "Follow-up",
+        "due",
+        s.review?.due >= day() ? s.review.due : day(14),
+        "date",
+      ) +
+      field("Findings and next action", "reason") +
+      '<p class="wide">Reviewed clears the manual flag. Overdue orders still trigger Watch. Risk flags are advisory and do not block orders.</p>',
+    "Save review",
+    (data) => change({ type: "supplierRisk", id: s.name, data }),
+  );
+  const f = $("dialog form").elements;
+  f.level.onchange = () => {
+    f.due.disabled = f.level.value === "Reviewed";
+  };
+  f.level.onchange();
+}
+function scoreDetail(s) {
+  const vendor = db.suppliers.find((v) => v.name === s.name);
+  const orders = new Map(db.orders.map((o) => [o.id, o]));
+  const ppv = [
+    [
+      "Order",
+      "Item",
+      "Received",
+      "Unit",
+      "PO price",
+      "Benchmark",
+      "Source",
+      "PPV (" + esc(db.currency) + ")",
+    ],
+    s.orders.flatMap((o) =>
+      orders
+        .get(o.id)
+        .lines.map((l, i) =>
+          row(
+            [
+              esc(o.id),
+              esc(l.sku || l.item),
+              l.received,
+              esc(l.unit),
+              l.price,
+              l.benchmark?.price ?? "—",
+              esc(l.benchmark?.source || "—"),
+              o.lines[i] == null ? "—" : o.lines[i] / 100,
+            ],
+            () => detail(orders.get(o.id)),
+          ),
+        ),
+    ),
+  ];
+  const delivery = [
+    ["Order", "Due", "Completed", "Delivery", "Committed"],
+    s.orders.map((o) =>
+      row(
+        [
+          esc(o.id),
+          esc(o.due),
+          esc(o.completed || "—"),
+          esc(o.outcome),
+          money(total(orders.get(o.id))),
+        ],
+        () => detail(orders.get(o.id)),
+      ),
+    ),
+  ];
+  show(
+    s.name,
+    '<div class="count-summary">' +
+      badge(s.risk) +
+      "<strong>On time " +
+      onTime(s) +
+      "</strong><strong>Overdue " +
+      s.overdue +
+      "</strong><strong>Net PPV " +
+      (s.priced ? valueAmount(s.ppv) : "—") +
+      "</strong></div>" +
+      "<p>" +
+      s.onTime +
+      " on time · " +
+      s.late +
+      " late · " +
+      s.unknown +
+      " missing completion dates · " +
+      s.missing +
+      " received lines without benchmarks</p>" +
+      (s.materials.length
+        ? "<p>Materials · " + esc(s.materials.join(", ")) + "</p>"
+        : "") +
+      '<div class="tools">' +
+      (can("Buyer")
+        ? btn("Review risk", () => riskForm(s), "shield-check", "primary")
+        : "") +
+      (vendor
+        ? btn("Supplier details", () => vendorForm(vendor), "building-2")
+        : "") +
+      btn(
+        "Export deliveries",
+        () => csv(...delivery, "Deliveries-" + s.name),
+        "download",
+      ) +
+      btn("Export PPV", () => csv(...ppv, "PPV-" + s.name), "download") +
+      "</div>" +
+      "<h3>Risk reviews</h3>" +
+      ((vendor?.riskHistory || [])
+        .map(
+          (h) =>
+            "<p>" +
+            badge(h.level) +
+            " " +
+            esc(h.by) +
+            " · " +
+            esc(h.time.slice(0, 10)) +
+            (h.due ? " · Follow-up " + esc(h.due) : "") +
+            "<br>" +
+            esc(h.reason) +
+            "</p>",
+        )
+        .join("") || "<p>No manual reviews recorded.</p>") +
+      "<h3>Delivery history</h3>" +
+      table(delivery) +
+      "<h3>Purchase price variance</h3><p>Received quantity × (PO price − benchmark at issue). Excludes landed charges and lines without a benchmark.</p>" +
+      table(ppv),
+  );
+}
 function records(p) {
   switch (p) {
     case "Valuation":
@@ -2202,6 +2428,8 @@ function records(p) {
       return orderRows(
         db.orders.filter(committed).sort((a, b) => open(b) - open(a)),
       );
+    case "Scorecards":
+      return scoreRows();
     case "Suppliers":
       return [
         ["Supplier", "Category", "Contact", "Terms", "Committed spend"],
@@ -2344,6 +2572,9 @@ function listing() {
     (["Inventory", "Traceability", "Receiving"].includes(page)
       ? btn("Scan barcode", () => scanner(), "scan-barcode", "primary")
       : "") +
+    (page === "Suppliers"
+      ? btn("View scorecards", () => go("Scorecards"), "chart-column")
+      : "") +
     (page === "Warehouses" && can("Planner")
       ? btn("Add bin", () => locationForm(true), "plus")
       : "") +
@@ -2366,6 +2597,7 @@ function listing() {
       ? btn(...action, page === "Demand" ? "arrow-up-right" : "plus", "primary")
       : "") +
     "</div></div>" +
+    (page === "Scorecards" ? scoreOverview() : "") +
     (page === "Valuation" ? valuationOverview() : "") +
     (page === "Counts" ? countOverview() : "") +
     (page === "Inventory" ? stockOverview() : "") +
@@ -2852,6 +3084,14 @@ function detail(o) {
     o.id,
     '<div class="split"><h3>' +
       esc(o.supplier || "Supplier pending") +
+      (cardFor(o.supplier)
+        ? " " +
+          btn(
+            "Scorecard · " + cardFor(o.supplier).risk,
+            () => scoreDetail(cardFor(o.supplier)),
+            "chart-column",
+          )
+        : "") +
       "</h3>" +
       badge(s) +
       "</div><p>" +
@@ -2889,10 +3129,16 @@ function detail(o) {
       (o.quotes?.length
         ? "<h3>Supplier quotes</h3>" +
           table([
-            ["Supplier", "Lead days", "Total", "Award"],
+            ["Supplier", "Risk", "Lead days", "Total", "Award"],
             o.quotes.map((q) =>
               row(
-                [esc(q.supplier), esc(q.lead), money(total(q)), "Select"],
+                [
+                  esc(q.supplier),
+                  riskBadge(q.supplier),
+                  esc(q.lead),
+                  money(total(q)),
+                  "Select",
+                ],
                 o.link || !can("Buyer")
                   ? null
                   : () => editor("PO", { ...o, ...q, requester: db.company }),

@@ -106,6 +106,15 @@ function render() {
       actions.map((a) => {
         const m = node("span", a.name);
         m.append(node("small", a.supplier, "dim"));
+        const vendor = state.suppliers?.find((s) => s.name === a.supplier);
+        if (vendor && ["High", "Watch"].includes(vendor.risk))
+          m.append(
+            node(
+              "small",
+              vendor.risk + " risk · " + vendor.overdue + " overdue",
+              "risk",
+            ),
+          );
         return [
           m,
           a.date,
@@ -233,6 +242,7 @@ function display(data) {
   }
   const ledger = node("div");
   const wasOpen = $("inventoryBins")?.open || false;
+  const supplierOpen = $("supplierPanel")?.open || false;
   const valueOpen = $("valuePanel")?.open || false;
   const traceOpen = $("tracePanel")?.open || false;
   ledger.id = "balances";
@@ -282,6 +292,38 @@ function display(data) {
       x.summary.waiting || x.summary.hold || x.summary.reason,
     ]),
     "Current inventory",
+  );
+  const vendors = node("details");
+  vendors.id = "supplierPanel";
+  vendors.open = supplierOpen;
+  const supplierTable = node("div");
+  supplierTable.id = "supplierRows";
+  vendors.append(
+    node("summary", "Supplier performance and risk"),
+    supplierTable,
+  );
+  inventory.append(vendors);
+  table(
+    "supplierRows",
+    [
+      "Supplier",
+      "Materials",
+      "On time",
+      "Overdue",
+      "Open orders",
+      "Risk",
+      "Review",
+    ],
+    (data.suppliers || []).map((s) => [
+      s.name,
+      s.materials.join(", ") || "—",
+      s.rate == null ? "—" : s.rate + "%",
+      s.overdue,
+      s.open.join(", ") || "—",
+      s.risk,
+      s.reviewDue ? "Due" : "—",
+    ]),
+    "Supplier delivery performance",
   );
   const values = node("details");
   values.id = "valuePanel";

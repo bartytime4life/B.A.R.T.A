@@ -224,6 +224,24 @@ try {
   assert.equal(s.db.invoices[0].status, "Paid");
   assert.equal(s.db.orders[0].reviewedBy, reviewer.user.id);
   assert.ok(s.db.history.some((e) => e.by.includes("reviewer")));
+  await click(p, "Scorecards");
+  await click(p, "Vendor Test");
+  await wait(p, "Delivery history");
+  const report = p.waitForEvent("download");
+  await click(p, "Export PPV");
+  assert.equal((await report).suggestedFilename(), "PPV-Vendor Test.csv");
+  await click(p, "Review risk");
+  await p.selectOption("dialog [name=level]", "High");
+  await fill(p, "reason", "Check capacity");
+  await click(p, "Save review");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  await desk.waitForFunction(() =>
+    [...document.querySelectorAll("#supplierRows tbody tr")].some(
+      (tr) =>
+        tr.cells[0].textContent === "Vendor Test" &&
+        tr.cells[5].textContent === "High",
+    ),
+  );
   await click(p, "Valuation");
   await click(p, "STEEL");
   await wait(p, "Remaining FIFO layers");

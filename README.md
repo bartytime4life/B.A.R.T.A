@@ -48,6 +48,15 @@ Admins can open **Settings → Edit rules**. Both amounts use the workspace curr
 - The per-order maximum applies when submitting, approving and issuing a purchase order. An order exactly at the maximum is allowed. Buyers can save larger drafts for revision. **Return to draft** clears reviews and requires a new submission. Existing activity records remain available.
 - These controls apply to each document individually. They do not track cumulative budget usage or convert amounts when the workspace currency changes.
 
+## Supplier performance and risk
+
+Open **Scorecards** for all-time metrics by exact supplier name. Search by supplier, material ID or PO number. Select a supplier to inspect delivery history, purchase price variance (PPV) and previous risk reviews. Select an order in either table to review its source document. The list, delivery history and PPV lines have separate CSV exports.
+
+- **On-time rate** divides orders fully received by the due date by all orders completed with known dates plus outstanding overdue orders. An order counts once, even with partial deliveries. A receipt on the due date qualifies. Open orders due today or later, cancellations and completed orders with unknown receipt dates stay outside the denominator. A dash means no eligible observations.
+- **Purchase price variance** uses cumulative received quantity times the difference between PO unit price and the positive SKU estimate captured at issue. If no positive estimate exists, a single matching approved requisition line with a positive price supplies the benchmark. Match by SKU and unit, or item description and unit for non-stock purchases. Later price edits leave the benchmark unchanged. Costs above benchmark are positive. The calculation excludes landed charges and rounds each line to cents. Older orders without benchmarks display a dash and are excluded from net variance.
+- **Risk reviews** are available to Buyers and Admins. Choose Watch or High, record the next action and set a follow-up date. The notification panel links to due reviews. Mark Reviewed to clear a manual flag and preserve the review history. Overdue orders automatically trigger Watch unless the supplier is already High. Unreviewed means no manual assessment has been recorded.
+- **Demand Desk** displays delivery, open PO and risk information under Live inventory. The action queue flags Watch and High suppliers. Risk is advisory. It does not stop replenishment, reject quotes or change lead times. Review notes stay in Purchasing Manager.
+
 ## Inventory and automatic replenishment
 
 Open **Inventory** to add a SKU or load a production plan to create one item per material ID. Each SKU tracks whole units by warehouse and bin. Demand Desk items use the unit `ea`. Other inventory items may use custom units.

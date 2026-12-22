@@ -30,6 +30,7 @@ import {
 import { traceHold } from "./trace.mjs";
 import { countAction } from "./counts.mjs";
 import { cents } from "./costing.mjs";
+import { benchmark } from "./performance.mjs";
 export const roles = [
   "Admin",
   "Buyer",
@@ -520,6 +521,7 @@ export function apply(db, user, c) {
         }
         if (t === "Cancelled") check(!db.invoices.some((i) => i.po === o.id));
       }
+      if (t === "Issued") benchmark(db, o);
       o.status = t;
       if (["Cancelled", "Rejected"].includes(t)) {
         const paused = [];
@@ -616,6 +618,36 @@ export function apply(db, user, c) {
         ? "Received"
         : "Partial";
       return o.id + " · " + o.status;
+    }
+    case "supplierRisk": {
+      buyer();
+      const name = label(c.id);
+      check(
+        db.suppliers.some((s) => s.name === name) ||
+          db.inventory.some((x) => x.supplier === name) ||
+          db.plan?.materials.some((m) => m.supplier === name) ||
+          db.orders.some((o) => o.supplier === name),
+        "Unknown supplier.",
+      );
+      check(
+        ["High", "Watch", "Reviewed"].includes(v.level),
+        "Choose a review level.",
+      );
+      const reason = label(v.reason),
+        due = v.level === "Reviewed" ? "" : date(v.due);
+      check(!due || due >= day(), "Select a follow-up date today or later.");
+      ensure(name);
+      const s = db.suppliers.find((s) => s.name === name);
+      s.riskHistory ??= [];
+      s.riskHistory.unshift({
+        level: v.level,
+        reason,
+        due,
+        by: user.name,
+        uid: user.id,
+        time: new Date().toISOString(),
+      });
+      return name + " · Risk review · " + v.level + (due ? " · " + due : "");
     }
     case "vendor": {
       buyer();

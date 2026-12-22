@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { Readable } from "node:stream";
 import { day, lineage } from "./model.mjs";
 import { receiveUnits } from "./inventory.mjs";
+import { scorecards, benchmark } from "./performance.mjs";
 import { cents } from "./costing.mjs";
 import { calculate } from "./desk/planning.mjs";
 import assert from "node:assert/strict";
@@ -75,6 +76,84 @@ if (!process.argv[2]) {
     auto: true,
   };
   const config = { type: "inventory", data: part };
+  const ratings = initial("empty");
+  const vendorName = "Supplier A";
+  const mk = (id, status, due, received) => ({
+    id,
+    status,
+    due,
+    supplier: vendorName,
+    lines: [{ sku: "A", unit: "ea", price: 6, qty: 4, received }],
+  });
+  ratings.inventory = [{ id: "A", price: 5, supplier: vendorName }];
+  ratings.orders = [
+    mk("1", "Received", day(), 4),
+    mk("2", "Partial", day(-1), 2),
+    mk("3", "Received", day(-2), 4),
+    mk("4", "Received", day(-5), 4),
+    mk("5", "Cancelled", day(-5), 0),
+    mk("6", "Issued", day(1), 0),
+  ];
+  ratings.receipts = [
+    { po: "1", date: day() },
+    { po: "3", date: day(-4) },
+    { po: "3", date: day(-1) },
+  ];
+  for (const o of ratings.orders.slice(0, 3)) benchmark(ratings, o);
+  ratings.inventory[0].price = 9;
+  const rate = () => scorecards(ratings)[0];
+  assert.equal(rate().rate, 33.3);
+  assert.equal(rate().unknown, 1);
+  assert.equal(rate().missing, 1);
+  assert.equal(rate().ppv, 1000);
+  assert.equal(rate().risk, "Watch");
+  const reviewRisk = {
+    type: "supplierRisk",
+    id: vendorName,
+    data: { level: "High", due: day(), reason: "Capacity" },
+  };
+  assert.throws(() => apply(ratings, w, reviewRisk), /role/);
+  apply(ratings, a, reviewRisk);
+  assert.equal(rate().risk, "High");
+  assert.equal(rate().reviewDue, true);
+  apply(ratings, a, {
+    ...reviewRisk,
+    data: { level: "Reviewed", reason: "Resolved" },
+  });
+  assert.equal(rate().risk, "Watch");
+  assert.equal(ratings.suppliers[0].riskHistory.length, 2);
+  const service = {
+    item: "Freight",
+    unit: "trip",
+    qty: 2,
+    received: 1.5,
+    price: 3.99,
+  };
+  const linked = {
+    id: "PO-7",
+    request: "PR-7",
+    supplier: vendorName,
+    status: "Partial",
+    due: day(),
+    lines: [service],
+  };
+  ratings.requests.push({
+    id: "PR-7",
+    link: "PO-7",
+    status: "Converted",
+    lines: [{ ...service, price: 4 }],
+  });
+  ratings.orders.push(linked);
+  benchmark(ratings, linked);
+  assert.equal(service.benchmark.source, "PR-7");
+  assert.equal(rate().ppv, 998);
+  ratings.requests[0].lines.push({ ...service, price: 8 });
+  benchmark(ratings, linked);
+  assert.equal(service.benchmark, undefined);
+  assert.equal(rate().ppv, 1000);
+  console.log(
+    "Partial and missing receipts, on-time rates, frozen price variances and supplier reviews passed",
+  );
   const priced = initial("empty");
   run(priced, p, { ...config, data: { ...part, auto: false, onHand: 10 } });
   const pricedItem = priced.inventory[0];
@@ -801,6 +880,11 @@ if (!process.argv[2]) {
           reason: "Missing box",
         },
       },
+      {
+        type: "supplierRisk",
+        id: "Persistent Vendor",
+        data: { level: "Watch", reason: "Verify capacity", due: day(7) },
+      },
     ])
       await call("change", {
         ...command,
@@ -810,8 +894,10 @@ if (!process.argv[2]) {
   } else {
     const st = await call("login", auth);
     assert.equal(st.db.suppliers[0].name, "Persistent Vendor");
-    assert.equal(st.revision, 6);
-    assert.equal(st.db.history.length, 6);
+    assert.equal(st.revision, 7);
+    assert.equal(st.db.history.length, 7);
+    assert.equal(st.db.scorecards[0].risk, "Watch");
+    assert.equal(st.db.suppliers[0].riskHistory[0].reason, "Verify capacity");
     assert.equal(st.db.inventory[0].cost.fifo, 2000);
     assert.equal(st.db.inventory[0].cost.average, 2000);
     assert.equal(st.db.counts[0].status, "Pending approval");
