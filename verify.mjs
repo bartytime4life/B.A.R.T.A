@@ -6,6 +6,8 @@ import { spawnSync } from "node:child_process";
 import { Readable } from "node:stream";
 import { cashReport } from "./payables.mjs";
 import { ledgerView, ledgerReport } from "./ledger.mjs";
+import { connectors, deliver } from "./connectors.mjs";
+import { DatabaseSync } from "node:sqlite";
 import { day, lineage, match, payable } from "./model.mjs";
 import { receiveUnits } from "./inventory.mjs";
 import { scorecards, benchmark } from "./performance.mjs";
@@ -60,6 +62,119 @@ if (!process.argv[2]) {
     f = { id: 6, role: "Finance" };
   const db = initial("demo");
   const independent = initial("empty");
+  {
+    const store = initial("empty");
+    const post = (type, data = {}, id, actor = f) =>
+      apply(store, actor, { type, data, id, kind: "PO" });
+    const rate = {
+      currency: "EUR",
+      date: day(-2),
+      rate: "1.2",
+      source: "Test bank",
+    };
+    assert.throws(() => post("rate", rate, null, a), /role/);
+    post("rate", rate);
+    assert.throws(() => post("rate", rate), /already/);
+    const lines = [{ item: "Sheet", qty: 2, price: 50, unit: "ea" }];
+    const order = {
+      currency: "EUR",
+      supplier: "Mill",
+      category: "Paper",
+      requester: "Buyer",
+      due: day(),
+      lines,
+    };
+    assert.throws(
+      () => post("document", { ...order, currency: "CAD" }, null, a),
+      /rate/,
+    );
+    post("document", order, null, a);
+    const o = store.orders[0];
+    assert.equal(o.lines[0].price, 60);
+    o.status = "Received";
+    o.lines[0].received = 2;
+    const bill = {
+      po: o.id,
+      id: "F-1",
+      lines,
+      amount: 100,
+      invoiceDate: day(),
+      due: day(),
+    };
+    post("invoice", { ...bill, amount: 120 });
+    assert.throws(() => post("postInvoice", {}, bill.id), /matched/);
+    post("invoice", bill, bill.id);
+    post("postInvoice", {}, bill.id);
+    post("rate", { ...rate, rate: 1.25, date: day() });
+    assert.equal(store.invoices[0].amount, 120);
+    assert.equal(cashReport(store, budgetReport(store)).rows[0].amount, 12500);
+    const statement = {
+      reference: "May",
+      supplier: "Mill",
+      currency: "EUR",
+      rows: "f-1,100.00\nOther\t1.25",
+    };
+    post("statement", statement);
+    assert.equal(store.statements[0].exceptions, 1);
+    assert.equal(store.statements[0].lines[0].status, "Matched");
+    assert.throws(
+      () => post("statement", { ...statement, rows: "f-1,1\nF-1,2" }),
+      /Duplicate/,
+    );
+    post("statement", { ...statement, rows: "" });
+    assert.equal(store.statements[0].lines[0].status, "Books only");
+    post("pay", { amount: 100, date: day(), reference: "Payment" }, bill.id);
+    assert.equal(ledgerReport(store).months[0].fx, 500);
+    assert.equal(store.invoices[0].payment.amount, 12500);
+    const reversal = { reason: "Correction" };
+    assert.throws(() => post("reverse", reversal, "GL-1"), /before/);
+    post("reverse", reversal, "GL-2");
+    assert.equal(ledgerReport(store).months[0].ap, 12000);
+    assert.equal(store.invoices[0].status, "Unpaid");
+    assert.throws(() => post("reverse", reversal, "GL-2"), /current/);
+    post("reverse", reversal, "GL-1");
+    assert.equal(store.invoices[0].journal, undefined);
+    const month = ledgerReport(store).months[0];
+    assert.deepEqual(
+      [month.paid, month.ap, month.fx, month.purchases, month.reversals],
+      [0, 0, 0, 0, 2],
+    );
+    const dir = mkdtempSync(join(tmpdir(), "pm-ledger-"));
+    try {
+      const env = {
+        ACCOUNTING_ENTITY: "TEST",
+        ACCOUNTING_SQLITE: join(dir, "ledger.sqlite"),
+        ACCOUNTING_URL: "https://example.invalid/entries",
+        ACCOUNTING_TOKEN: "test",
+      };
+      const [local, remote] = connectors(env);
+      await deliver(store, local.id, env);
+      await deliver(store, local.id, env);
+      const sql = new DatabaseSync(env.ACCOUNTING_SQLITE);
+      assert.equal(
+        sql.prepare("SELECT COUNT(*) AS n FROM purchasing_journals").get().n,
+        4,
+      );
+      sql.close();
+      await assert.rejects(
+        deliver(store, remote.id, env, async () =>
+          Response.json({ accepted: [] }),
+        ),
+        /acknowledgement/,
+      );
+      const ids = await deliver(store, remote.id, env, async (url, req) => {
+        const keys = JSON.parse(req.body).entries.map((e) => e.key);
+        assert.equal(keys[0], "TEST-GL-1");
+        return Response.json({ accepted: keys });
+      });
+      assert.equal(ids.length, 4);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    console.log(
+      "Currency snapshots, statement exceptions, FX settlement, reversal order and connector retries passed",
+    );
+  }
   {
     const store = initial("empty");
     const post = (type, data = {}, id, actor = f) =>

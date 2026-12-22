@@ -1,5 +1,8 @@
 import {
   day,
+  rateAt,
+  convertCents,
+  vendorBase,
   committed,
   payable,
   invoiceIssues,
@@ -75,7 +78,9 @@ export function payableAction(db, user, c) {
     check(!i?.journal, "Posted invoices cannot be revised.");
     const postingDate = v.postingDate ? date(v.postingDate) : invoiceDate;
     check(
-      postingDate >= invoiceDate && postingDate <= today,
+      postingDate >= (i?.repostFloor || "") &&
+        postingDate >= invoiceDate &&
+        postingDate <= today,
       "Choose a posting date from the invoice date through today.",
     );
     openPeriod(db, postingDate);
@@ -99,6 +104,8 @@ export function payableAction(db, user, c) {
       );
       return { qty, price: cents(l.price) / 100 };
     });
+    const tax = invoiceTax(db, o, v.taxCode),
+      entered = cents(v.amount);
     const data = {
       id,
       po: o.id,
@@ -107,8 +114,12 @@ export function payableAction(db, user, c) {
       postingDate,
       due,
       lines,
-      amount: cents(v.amount) / 100,
-      tax: invoiceTax(db, o, v.taxCode),
+      amount: o.fx
+        ? (Math.round(payable(db, o).amount * 100) + (tax?.amount || 0)) / 100
+        : entered / 100,
+      fx: o.fx,
+      vendorAmount: o.fx ? entered : undefined,
+      tax,
       discount,
       discountBy,
       scheduled: "",
@@ -156,21 +167,34 @@ export function payableAction(db, user, c) {
     reference = label(v.reference),
     amount = cents(v.amount);
   check(
-    paid >= (i.postingDate || i.invoiceDate) && paid <= today,
+    paid >= (i.paymentFloor || "") &&
+      paid >= (i.postingDate || i.invoiceDate) &&
+      paid <= today,
     "Use the actual payment date, no earlier than the posting date and no later than today.",
   );
-  const full = Math.round(i.amount * 100),
-    discount = discountCents(i, paid);
+  const full = i.vendorAmount ?? Math.round(i.amount * 100),
+    discount = discountCents(i, paid, full);
   check(
     amount === full || amount === full - discount,
     "Enter the exact net amount or the eligible discounted amount.",
   );
+  const fx = i.fx ? rateAt(db, i.fx.currency, paid) : null;
+  check(!i.fx || fx, "Record a rate effective on the payment date.");
+  const cash = fx ? convertCents(amount, fx.rate) : amount;
+  check(
+    Number.isSafeInteger(cash) && (!amount || cash > 0),
+    "Check settlement rate and amount.",
+  );
+  const saved = amount === full ? 0 : discountCents(i, paid);
   const payment = {
     ...stamp(user),
     date: paid,
     reference,
-    amount,
-    discount: full - amount,
+    amount: cash,
+    discount: saved,
+    fx,
+    vendorAmount: fx ? amount : undefined,
+    variance: cash + saved - Math.round(i.amount * 100),
   };
   postPayment(db, user, i, payment);
   i.payment = payment;
@@ -222,6 +246,16 @@ export function cashReport(db, budget, today = day()) {
       if (stage === "scheduled")
         discount = discountCents(i, date < today ? today : date);
       amount = Math.round(i.amount * 100) - discount;
+    }
+    if (o.fx && stage !== "paid") {
+      const fx = rateAt(db, o.fx.currency, today) || o.fx;
+      const native = i?.vendorAmount ?? vendorBase(db, o);
+      const reduction =
+        stage === "scheduled"
+          ? discountCents(i, date < today ? today : date, native)
+          : 0;
+      amount = convertCents(native - reduction, fx.rate);
+      discount = convertCents(native, fx.rate) - amount;
     }
     if (date && stage !== "paid" && date < today) date = today;
     if (date) add(date, stage, amount);

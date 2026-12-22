@@ -443,20 +443,50 @@ function display(data) {
       ),
       node(
         "p",
-        "Posted transactions only. AP change is new liabilities less settlements. Landed charges are accrued separately.",
+        "Posted transactions only. AP change is new liabilities less settlements. Positive FX is a loss. Latest statement exceptions: " +
+          (data.ledger.statementExceptions || 0) +
+          ". " +
+          (data.ledger.pending || [])
+            .map((s) => s.name + " pending " + s.count)
+            .join(" · ") +
+          " " +
+          (data.ledger.rates || [])
+            .map(
+              (r) =>
+                r.currency +
+                " = " +
+                r.rate / 1e6 +
+                " " +
+                data.currency +
+                " (" +
+                r.date +
+                ")",
+            )
+            .join(" · "),
       ),
       target,
     );
     $("cashPanel").after(panel);
     table(
       "ledgerMonths",
-      ["Month", "Status", "Purchases", "Tax", "Landed", "Paid", "AP change"],
+      [
+        "Month",
+        "Status",
+        "Purchases",
+        "Tax",
+        "Landed",
+        "Paid",
+        "AP change",
+        "FX variance",
+        "Reversals",
+      ],
       data.ledger.months.map((m) => [
         m.month,
         m.closed ? "Closed" : "Open",
-        ...[m.purchases, m.tax, m.landed, m.paid, m.ap].map((n) =>
+        ...[m.purchases, m.tax, m.landed, m.paid, m.ap, m.fx || 0].map((n) =>
           (n / 100).toFixed(2),
         ),
+        m.reversals || 0,
       ]),
       "Posted purchasing activity",
     );

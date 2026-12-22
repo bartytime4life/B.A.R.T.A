@@ -1,5 +1,8 @@
 import {
   lineage,
+  rateAt,
+  convertCents,
+  vendorBase,
   day,
   total,
   open,
@@ -3657,14 +3660,23 @@ function editor(kind, source = {}, edit = false) {
     field("Item or service", "item", l.item) +
     field("Qty", "qty", l.qty, "number", 'required min="0.001" step="0.001"') +
     field("Unit", "unit", l.unit) +
-    amount("Unit cost", "price", l.price) +
+    amount("Unit cost", "price", source.fx ? l.vendorCents / 100 : l.price) +
     '<button type="button" class="bare remove" aria-label="Remove line">' +
     icon("x") +
     "</button></div>";
   form(
     (edit ? "Edit " : "New ") + (po ? "purchase order" : "requisition"),
     supplierInput(source.supplier, po) +
-      (po ? contractChoices("", source.contract) : "") +
+      (po
+        ? contractChoices("", source.contract) +
+          field(
+            "Supplier currency",
+            "currency",
+            source.fx?.currency || db.currency,
+            currencies(),
+          ) +
+          '<p class="wide" id="fxQuote"></p>'
+        : "") +
       field("Category", "category", source.category || "General") +
       field(
         po ? "Expected delivery" : "Needed by",
@@ -3709,6 +3721,7 @@ function editor(kind, source = {}, edit = false) {
         date: edit ? source.date : day(),
         status: po ? "Draft" : "Requested",
         supplier: v.supplier,
+        currency: v.currency,
         contract: v.contract,
         category: v.category,
         due: v.due,
@@ -3733,6 +3746,22 @@ function editor(kind, source = {}, edit = false) {
     },
   );
   function update() {
+    const unit = modal.querySelector("[name=currency]")?.value || db.currency;
+    const fx = rateAt(db, unit, day());
+    if (po)
+      $("#fxQuote").textContent = fx
+        ? "Enter supplier unit prices in " +
+          unit +
+          ". Saving locks " +
+          fx.rate / 1e6 +
+          " " +
+          db.currency +
+          " per " +
+          unit +
+          " (" +
+          fx.date +
+          ")."
+        : "Prices in " + db.currency;
     $("#total").textContent = money(
       [...modal.querySelectorAll(".line")].reduce(
         (s, r) =>
@@ -3741,6 +3770,8 @@ function editor(kind, source = {}, edit = false) {
             Number(r.querySelector("[name=price]").value),
         0,
       ),
+      2,
+      unit,
     );
   }
   $("#add").onclick = () => {
@@ -3764,13 +3795,23 @@ function editor(kind, source = {}, edit = false) {
     for (const [name, value] of Object.entries({
       item: x.name,
       unit: x.unit,
-      price: x.price,
+      price:
+        modal.querySelector("[name=currency]")?.value &&
+        modal.querySelector("[name=currency]").value !== db.currency
+          ? ""
+          : x.price,
     }))
       r.querySelector("[name=" + name + "]").value = value;
     if (!$("dialog [name=supplier]").value)
       $("dialog [name=supplier]").value = x.supplier;
     update();
   };
+  if (po)
+    $("dialog [name=currency]").onchange = () => {
+      for (const input of modal.querySelectorAll("[name=price]"))
+        input.value = "";
+      update();
+    };
   $("dialog form").oninput = update;
   update();
 }
@@ -3913,6 +3954,22 @@ function detail(o) {
       (o.center ? " · Center " + esc(o.center) : "") +
       "<br>" +
       esc(o.notes) +
+      (o.fx
+        ? "<br>Supplier prices · " +
+          esc(o.fx.currency) +
+          " @ " +
+          o.fx.rate / 1e6 +
+          " " +
+          esc(db.currency) +
+          " · " +
+          esc(o.fx.date) +
+          " · " +
+          money(
+            o.lines.reduce((s, l) => s + (l.qty * l.vendorCents) / 100, 0),
+            2,
+            o.fx.currency,
+          )
+        : "") +
       "</p>" +
       table([
         ["Item", "Qty", "Unit", "Cost", "Received", "Total"],
@@ -3922,7 +3979,10 @@ function detail(o) {
               (l.bin ? "<br><small>" + esc(l.bin) + "</small>" : ""),
             esc(l.qty),
             esc(l.unit),
-            money(l.price),
+            money(l.price) +
+              (o.fx
+                ? "<br>" + money(l.vendorCents / 100, 2, o.fx.currency)
+                : ""),
             esc(l.received),
             money(l.price * l.qty),
           ]),
@@ -4609,7 +4669,10 @@ function invoiceRows() {
           esc(i.id),
           supplier(i.supplier),
           esc(i.po),
-          money(i.amount),
+          money(i.amount) +
+            (i.fx
+              ? "<br>" + money(i.vendorAmount / 100, 2, i.fx.currency)
+              : ""),
           date(i.due),
           i.scheduled && s !== "Paid" ? date(i.scheduled) : "—",
           i.discountBy ? date(i.discountBy) : "—",
@@ -4713,12 +4776,19 @@ function cashFlow() {
       table(items),
   );
 }
+function paymentEstimate(i, date) {
+  const full = i.vendorAmount ?? Math.round(i.amount * 100);
+  const saved = discountCents(i, date, full);
+  const rate = i.fx ? rateAt(db, i.fx.currency, day()).rate : 1000000;
+  const amount = convertCents(full, rate);
+  return { amount, discount: amount - convertCents(full - saved, rate) };
+}
 function schedulePreview() {
   const rows = db.cash.rows.filter((e) => e.stage === "ready");
   if (!rows.length) return toast("No unscheduled matched invoices.");
   const list = rows.map((e) => {
     const i = db.invoices.find((i) => i.id === e.id);
-    return { ...e, discount: discountCents(i, e.suggested) };
+    return { ...e, ...paymentEstimate(i, e.suggested) };
   });
   show(
     "Review payment schedule",
@@ -4744,6 +4814,194 @@ function schedulePreview() {
         "primary",
       ) +
       "</div>",
+  );
+}
+const currencies = () => [
+  db.currency,
+  ...db.ledger.rates.map((r) => r.currency),
+];
+function ratesScreen() {
+  form(
+    "Exchange rates",
+    field(
+      "Currency code",
+      "currency",
+      "",
+      "text",
+      'required pattern="[A-Z]{3}" placeholder="EUR"',
+    ) +
+      field("Effective date", "date", day(), "date") +
+      field(
+        esc(db.currency) + " per supplier unit",
+        "rate",
+        "",
+        "number",
+        'required step="0.000001" min="0.000001"',
+      ) +
+      field("Rate source", "source") +
+      '<p class="wide">One rate per currency per day. Draft saves lock the latest effective rate. Settlement uses the latest rate through the payment date.</p>',
+    "Save rate",
+    (data) => change({ type: "rate", data }),
+    table([
+      ["Currency", "Effective", "Rate", "Source", "By"],
+      (db.rates || []).map((r) =>
+        row([r.currency, r.date, r.rate / 1e6, r.source, r.by].map(esc)),
+      ),
+    ]),
+  );
+}
+function statementsScreen() {
+  const view = (s) => {
+    const value = (n) => (n == null ? "" : (n / 100).toFixed(2));
+    const report = [
+      ["Invoice", "PO", "Statement", "Books", "Difference", "Result"],
+      s.lines.map((l) =>
+        row(
+          [
+            l.id,
+            l.po,
+            value(l.statement),
+            value(l.book),
+            value(l.variance),
+            l.status,
+          ].map(esc),
+        ),
+      ),
+    ];
+    const sum = (k) => value(s.lines.reduce((a, l) => a + (l[k] || 0), 0));
+    show(
+      s.ref + " · " + s.currency,
+      "<p>" +
+        esc(s.supplier + " · " + s.time + " · " + s.by) +
+        "</p><p>Supplier " +
+        sum("statement") +
+        " · Books " +
+        sum("book") +
+        " · Difference " +
+        sum("variance") +
+        "</p>" +
+        btn(
+          "Export comparison",
+          () => csv(...report, "Supplier-comparison"),
+          "download",
+        ) +
+        table(report) +
+        btn("All statements", statementsScreen),
+    );
+  };
+  show(
+    "Supplier statements",
+    btn(
+      "New comparison",
+      () => {
+        if (!db.suppliers.length) return toast("Add a supplier first.");
+        form(
+          "Reconcile open invoices",
+          field(
+            "Supplier",
+            "supplier",
+            "",
+            db.suppliers.map((s) => s.name),
+          ) +
+            field("Currency", "currency", db.currency, currencies()) +
+            field("Statement reference", "reference") +
+            '<label class="wide">Outstanding invoices<textarea rows="7" name="rows" placeholder="INV-103,125.50"></textarea></label><p class="wide">Paste one invoice and outstanding amount per line, separated by a comma or tab. Leave empty for a zero balance. Compares against current open invoices, including holds. Saves a snapshot without changing bills.</p>',
+          "Compare balances",
+          (data) => change({ type: "statement", data }),
+        );
+      },
+      "plus",
+    ) +
+      table([
+        ["Reference", "Supplier", "Currency", "Compared", "Exceptions"],
+        (db.statements || []).map((s) =>
+          row(
+            [
+              s.ref,
+              s.supplier,
+              s.currency,
+              s.time.slice(0, 10),
+              s.exceptions,
+            ].map(esc),
+            () => view(s),
+          ),
+        ),
+      ]),
+  );
+}
+function reversalsScreen() {
+  const available = db.invoices
+    .flatMap((i) => [i.payment?.journal || i.journal])
+    .filter(Boolean);
+  const rows = (db.journals || []).filter((j) => available.includes(j.id));
+  show(
+    "Reverse a journal",
+    "<p>Reverse a recorded payment before its invoice. A reversal posts opposite entries today and reopens the bill. It does not move funds. Receipt costs remain tied to inventory.</p>" +
+      table([
+        ["Journal", "Date", "Type", "Invoice", "Supplier"],
+        rows.map((j) =>
+          row([j.id, j.date, j.kind, j.source, j.supplier].map(esc), () =>
+            form(
+              "Reverse " + j.id,
+              field("Reason", "reason") +
+                '<p class="wide">' +
+                esc(
+                  j.kind +
+                    " · " +
+                    j.source +
+                    " · " +
+                    j.supplier +
+                    " · " +
+                    day(),
+                ) +
+                "</p>",
+              "Confirm reversal",
+              (data) => change({ type: "reverse", id: j.id, data }),
+            ),
+          ),
+        ),
+      ]),
+  );
+}
+function connectorsScreen() {
+  show(
+    "Accounting connectors",
+    "<p>Send up to 50 pending journals in posting order. Each includes account lines, supplier, PO and references. Only send to your configured accounting destination.</p>" +
+      (db.connectors?.length
+        ? db.connectors
+            .map((s) => {
+              const pending = (db.journals?.length || 0) - s.sent;
+              return (
+                "<h3>" +
+                esc(s.name + " · " + s.entity) +
+                "</h3><p>" +
+                s.sent +
+                " acknowledged · " +
+                pending +
+                " pending</p>" +
+                (pending
+                  ? btn("Review " + s.name, () =>
+                      form(
+                        "Send to " + s.name + " · " + s.entity,
+                        '<div class="wide">' +
+                          table([
+                            ["Journal", "Date", "Type", "Source"],
+                            db.journals
+                              .slice(s.sent, s.sent + 50)
+                              .map((j) =>
+                                row([j.id, j.date, j.kind, j.source].map(esc)),
+                              ),
+                          ]) +
+                          "</div>",
+                        "Send journals",
+                        () => change({ type: "deliver", id: s.id }),
+                      ),
+                    )
+                  : "")
+              );
+            })
+            .join("")
+        : "<p>No destination configured. Set ACCOUNTING_ENTITY with ACCOUNTING_SQLITE or ACCOUNTING_URL and ACCOUNTING_TOKEN on the server. See README for the receiver format. Journal CSV is available in General ledger.</p>"),
   );
 }
 function ledgerScreen(period = "All months") {
@@ -4774,6 +5032,11 @@ function ledgerScreen(period = "All months") {
       "Reference",
       "Posted by",
       "Posted at",
+      "Supplier currency",
+      "Supplier amount",
+      "Rate",
+      "Rate date",
+      "Reverses",
     ],
     journals.flatMap((j) =>
       j.lines.map((l) => {
@@ -4803,6 +5066,11 @@ function ledgerScreen(period = "All months") {
             j.reference || "",
             j.by,
             j.time,
+            j.fx?.currency || "",
+            j.fx ? decimal(j.vendorAmount) : "",
+            j.fx ? j.fx.rate / 1e6 : "",
+            j.fx?.date || "",
+            j.reverses || "",
           ].map(esc),
         );
       }),
@@ -4908,6 +5176,10 @@ function ledgerScreen(period = "All months") {
     "<p>" +
       (through ? "Closed through " + esc(through) : "All periods open") +
       ' · Posted purchasing activity only. Payments automatically post matched invoices.</p><div class="tools">' +
+      btn("Exchange rates", ratesScreen) +
+      btn("Statements", statementsScreen) +
+      btn("Reversals", reversalsScreen) +
+      btn("Connectors", connectorsScreen) +
       btn("Accounts", () =>
         db.journals?.length
           ? show(
@@ -5037,7 +5309,7 @@ function apOverview() {
         valueAmount(
           bills
             .filter((i) => !held(i))
-            .reduce((s, i) => s + discountCents(i, day()), 0),
+            .reduce((s, i) => s + paymentEstimate(i, day()).discount, 0),
         ),
       () => go("Invoices", "Discount available"),
     ) +
@@ -5060,13 +5332,15 @@ function scheduleOne(i) {
   );
   const input = $("dialog [name=date]");
   input.oninput = () => {
+    const estimate = paymentEstimate(i, input.value);
     $("#planned").textContent =
-      money(i.amount - discountCents(i, input.value) / 100) +
+      valueAmount(estimate.amount - estimate.discount) +
       (input.value > i.due ? " · After due date" : "");
   };
   input.oninput();
 }
 function settle(i) {
+  const full = i.vendorAmount ?? Math.round(i.amount * 100);
   form(
     "Record payment · " + i.id,
     field(
@@ -5081,15 +5355,33 @@ function settle(i) {
         '"',
     ) +
       amount(
-        "Amount paid",
+        "Amount paid · " + esc(i.fx?.currency || db.currency),
         "amount",
-        (Math.round(i.amount * 100) - discountCents(i, day())) / 100,
+        (full - discountCents(i, day(), full)) / 100,
       ) +
       field("Payment reference", "reference") +
+      '<p class="wide" id="settlement"></p>' +
       '<p class="wide">Confirm an external payment. Enter the full amount or the eligible discounted amount for the actual payment date.</p>',
     "Confirm payment",
     (data) => change({ type: "pay", id: i.id, data }),
   );
+  if (i.fx) {
+    const preview = () => {
+      const r = rateAt(db, i.fx.currency, $("dialog [name=date]").value);
+      const n = Math.round(Number($("dialog [name=amount]").value) * 100);
+      $("#settlement").textContent =
+        r && Number.isSafeInteger(n)
+          ? "Payment rate " +
+            r.rate / 1e6 +
+            " from " +
+            r.date +
+            " · " +
+            valueAmount(convertCents(n, r.rate))
+          : "Check the amount and effective rate.";
+    };
+    $("dialog form").oninput = preview;
+    preview();
+  }
 }
 function invoiceForm(i, order) {
   const eligible = db.orders.filter(
@@ -5101,11 +5393,19 @@ function invoiceForm(i, order) {
   const readOnly = paid || !!i?.journal || !can("Finance");
   const info = (po) => {
     const net = payable(db, po);
+    const unit = po.fx?.currency || db.currency;
     const receipts = db.receipts.filter((r) => r.po === po.id).map((r) => r.id);
     const issues = i && !paid ? invoiceIssues(db, i) : [];
     return (
       "<p>" +
       esc(po.supplier + " · " + po.id) +
+      (po.fx
+        ? " · Supplier invoice in " +
+          esc(unit) +
+          " @ " +
+          po.fx.rate / 1e6 +
+          (i ? " · " + money(i.vendorAmount / 100, 2, unit) : "")
+        : "") +
       " · " +
       money(total(po)) +
       " · Credits " +
@@ -5137,7 +5437,7 @@ function invoiceForm(i, order) {
             esc(l.item),
             l.qty,
             l.received,
-            money(l.price),
+            money(po.fx ? l.vendorCents / 100 : l.price, 2, unit),
             readOnly
               ? (billed?.qty ?? "—")
               : field(
@@ -5149,12 +5449,12 @@ function invoiceForm(i, order) {
                 ),
             readOnly
               ? billed
-                ? money(billed.price)
+                ? money(billed.price, 2, unit)
                 : "—"
               : amount(
                   "Price " + (n + 1),
                   "price" + n,
-                  billed?.price ?? l.price,
+                  billed?.price ?? (po.fx ? l.vendorCents / 100 : l.price),
                 ),
           ]);
         }),
@@ -5188,6 +5488,14 @@ function invoiceForm(i, order) {
         (i.payment
           ? "<p>Paid " +
             valueAmount(i.payment.amount) +
+            (i.payment.fx
+              ? " · " +
+                money(i.payment.vendorAmount / 100, 2, i.fx.currency) +
+                " @ " +
+                i.payment.fx.rate / 1e6 +
+                " · FX variance " +
+                valueAmount(i.payment.variance)
+              : "") +
             " · Discount " +
             valueAmount(i.payment.discount) +
             " · " +
@@ -5224,7 +5532,9 @@ function invoiceForm(i, order) {
       amount(
         "Invoice total including tax after credits",
         "amount",
-        i?.amount ?? payable(db, o).amount,
+        i?.vendorAmount != null
+          ? i.vendorAmount / 100
+          : (i?.amount ?? vendorBase(db, o) / 100),
       ) +
       field("Purchase tax", "taxCode", i?.tax?.code || "None", [
         "None",
@@ -5257,7 +5567,8 @@ function invoiceForm(i, order) {
   function preview(update) {
     const po = eligible.find((o) => o.id === $("dialog [name=po]").value);
     const rule = db.taxCodes?.find((t) => t.code === taxField.value);
-    const base = Math.round(payable(db, po).amount * 100);
+    const base = vendorBase(db, po),
+      unit = po.fx?.currency || db.currency;
     const tax = Number(
       (BigInt(base) * BigInt(rule?.rate || 0) + 5000n) / 10000n,
     );
@@ -5269,9 +5580,9 @@ function invoiceForm(i, order) {
           " · "
         : "") +
       "Tax " +
-      valueAmount(tax) +
+      money(tax / 100, 2, unit) +
       " · Expected total " +
-      valueAmount(base + tax);
+      money((base + tax) / 100, 2, unit);
     if (update) $("dialog [name=amount]").value = (base + tax) / 100;
   }
   preview(false);

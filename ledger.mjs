@@ -11,6 +11,7 @@ const defaults = {
   discounts: "5050",
   inventory: "1300",
   landedClearing: "2150",
+  fxVariance: "7900",
 };
 function check(ok, message) {
   if (!ok) throw Object.assign(Error(message), { status: 400 });
@@ -43,7 +44,7 @@ export function invoiceTax(db, o, key) {
 }
 function journal(db, user, date, kind, order, source, entries, detail = {}) {
   openPeriod(db, date);
-  const accounts = db.accounts || defaults;
+  const accounts = { ...defaults, ...db.accounts };
   const lines = Object.entries(entries).map(([name, value]) => ({
     name,
     account: accounts[name],
@@ -108,7 +109,12 @@ export function postInvoice(db, user, i) {
       ...(tax ? { [i.tax.recoverable ? "inputTax" : "taxExpense"]: tax } : {}),
       payable: -gross,
     },
-    { tax: i.tax, invoiceDate: i.invoiceDate },
+    {
+      tax: i.tax,
+      invoiceDate: i.invoiceDate,
+      fx: i.fx,
+      vendorAmount: i.vendorAmount,
+    },
   );
   return i.id + " posted · " + i.journal;
 }
@@ -124,16 +130,78 @@ export function postPayment(db, user, i, p) {
     o,
     i.id,
     {
-      payable: p.amount + p.discount,
+      payable: Math.round(i.amount * 100),
+      ...(p.variance ? { fxVariance: p.variance } : {}),
       cash: -p.amount,
       discounts: -p.discount,
     },
-    { reference: p.reference },
+    { reference: p.reference, fx: p.fx, vendorAmount: p.vendorAmount },
   );
 }
 export function ledgerAction(db, user, c) {
   const v = c.data || {};
   switch (c.type) {
+    case "reverse": {
+      const original = db.journals?.find((j) => j.id === c.id);
+      check(
+        original &&
+          ["Payment", "Invoice"].includes(original.kind) &&
+          !db.journals.some((j) => j.reverses === original.id),
+        "Select a current invoice or payment journal.",
+      );
+      check(
+        typeof v.reason === "string" &&
+          v.reason.trim() &&
+          v.reason.length <= 250,
+        "Enter the reason for reversal.",
+      );
+      const i = db.invoices.find((i) => i.po === original.po);
+      const payment = original.kind === "Payment";
+      check(
+        i &&
+          (payment
+            ? i.payment?.journal === c.id
+            : i.journal === c.id && i.status === "Unpaid"),
+        "Reverse the payment before the invoice.",
+      );
+      openPeriod(db, day());
+      const id = "GL-" + (db.journals.length + 1);
+      db.journals.push({
+        ...original,
+        id,
+        date: day(),
+        kind: "Reversal",
+        reverses: c.id,
+        reference: c.id + " · " + v.reason.trim(),
+        lines: original.lines.map((l) => ({ ...l, value: -l.value })),
+        tax: original.tax
+          ? {
+              ...original.tax,
+              base: -original.tax.base,
+              amount: -original.tax.amount,
+            }
+          : null,
+        vendorAmount:
+          original.vendorAmount == null ? undefined : -original.vendorAmount,
+        ...stamp(user),
+      });
+      if (payment) {
+        delete i.payment;
+        i.status = "Unpaid";
+        i.paymentFloor = day();
+      } else {
+        delete i.journal;
+        i.postingDate = day();
+        i.repostFloor = day();
+      }
+      i.scheduled = "";
+      (i.history ??= []).unshift({
+        ...stamp(user),
+        event: "Reversed " + c.id,
+        reference: v.reason.trim(),
+      });
+      return id + " reversed " + c.id;
+    }
     case "postInvoice":
       return postInvoice(
         db,
@@ -241,9 +309,13 @@ export function ledgerReport(db) {
         landed: 0,
         paid: 0,
         ap: 0,
+        fx: 0,
+        reversals: 0,
       });
     const m = months.get(month);
+    if (j.reverses) m.reversals++;
     for (const l of j.lines) {
+      if (l.name === "fxVariance") m.fx += l.value;
       if (l.name === "purchases") m.purchases += l.value;
       if (l.name === "payable") m.ap -= l.value;
       if (l.name === "cash") m.paid -= l.value;
@@ -253,9 +325,25 @@ export function ledgerReport(db) {
   }
   return {
     through: locked(db),
+    rates: [...new Set((db.rates || []).map((r) => r.currency))].map(
+      (currency) => {
+        const { date, rate } = db.rates
+          .filter((r) => r.currency === currency)
+          .sort((a, b) => b.date.localeCompare(a.date))[0];
+        return { currency, date, rate };
+      },
+    ),
+    statementExceptions: (db.statements || [])
+      .filter(
+        (s, n, a) =>
+          a.findIndex(
+            (x) => x.currency === s.currency && x.supplier === s.supplier,
+          ) === n,
+      )
+      .reduce((n, s) => n + s.exceptions, 0),
     months: [...months.values()].sort((a, b) => b.month.localeCompare(a.month)),
   };
 }
 export function ledgerView(db) {
-  return { accounts: db.accounts || defaults, ...ledgerReport(db) };
+  return { accounts: { ...defaults, ...db.accounts }, ...ledgerReport(db) };
 }

@@ -11,6 +11,7 @@ import {
   merge,
 } from "./model.mjs";
 import { calculate, validate, shift } from "./desk/planning.mjs";
+import { lockPrices, financeAction } from "./finance.mjs";
 import { ledgerAction, postCharges } from "./ledger.mjs";
 import { payableAction } from "./payables.mjs";
 import { readFileSync } from "node:fs";
@@ -370,8 +371,9 @@ export function apply(db, user, c) {
         "Budget currency cannot be relabeled.",
       );
       check(
-        v.currency === db.currency || !db.journals?.length,
-        "Currency is locked after posting.",
+        v.currency === db.currency ||
+          (!db.journals?.length && !db.rates?.length && !db.orders.length),
+        "Currency is locked after adding rates, orders or journals.",
       );
       db.currency = v.currency;
       db.company = label(v.company);
@@ -452,6 +454,7 @@ export function apply(db, user, c) {
         lines,
         quotes: [],
       };
+      if (po) lockPrices(db, o, v.currency);
       check(Number.isSafeInteger(Math.round(total(o) * 100)));
       const inherited = parent?.center || (prior?.request && prior.center);
       o.center = inherited || v.center || prior?.center || "";
@@ -712,6 +715,7 @@ export function apply(db, user, c) {
                 supplier: o.supplier,
                 receipt,
                 unitCents: cents(l.price),
+                vendorCents: l.vendorCents,
                 landed,
               },
               "Purchase receipt",
@@ -791,6 +795,11 @@ export function apply(db, user, c) {
     case "signContract":
     case "terminateContract":
       return contractAction(db, user, c, ensure);
+    case "rate":
+    case "statement":
+      allow("Finance");
+      return financeAction(db, user, c);
+    case "reverse":
     case "accounts":
     case "postInvoice":
     case "taxCode":

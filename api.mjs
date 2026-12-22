@@ -1,3 +1,4 @@
+import { deliver, queue } from "./connectors.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { day } from "./model.mjs";
 import { calculate } from "./desk/planning.mjs";
@@ -160,7 +161,13 @@ function snapshot(user, desk = false) {
     contract.summary = agreement(db, contract);
   if (desk)
     return {
-      ledger: ledgerReport(db),
+      ledger: {
+        ...ledgerReport(db),
+        pending: queue(db).map((s) => ({
+          name: s.name,
+          count: (db.journals?.length || 0) - s.sent,
+        })),
+      },
       cash: cash.months,
       budget: {
         balances: budget.balances,
@@ -304,6 +311,11 @@ function snapshot(user, desk = false) {
         ),
     };
   db.ledger = ledgerView(db);
+  if (["Admin", "Finance"].includes(user.role)) db.connectors = queue(db);
+  else {
+    delete db.statements;
+    delete db.deliveries;
+  }
   db.cash = cash;
   db.budgetReport = budget;
   db.scorecards = cards;
@@ -451,6 +463,25 @@ export async function api(req, res, path) {
       403,
     );
     delete v.result;
+    let delivered;
+    if (v.type === "deliver") {
+      requireRole(user, "Finance");
+      const record = get("SELECT * FROM workspace");
+      check(
+        record.revision === v.revision && user.id === v.uid,
+        "Refresh before sending.",
+        409,
+      );
+      try {
+        delivered = await deliver(JSON.parse(record.data), v.id);
+      } catch {
+        check(
+          false,
+          "Delivery unconfirmed. Check destination and retry with the same journal keys.",
+          502,
+        );
+      }
+    }
     const message = transact(() => {
       const row = get("SELECT * FROM workspace");
       check(
@@ -461,7 +492,13 @@ export async function api(req, res, path) {
       const db = JSON.parse(row.data);
       if (!db.warehouses) reconcile(db);
       let msg;
-      if (v.type === "invite") {
+      if (delivered) {
+        const deliveries = (db.deliveries ??= {});
+        const log = (deliveries[v.id] ??= []);
+        for (const id of delivered)
+          log.push({ id, by: user.name, time: new Date().toISOString() });
+        msg = "Delivered " + delivered.length + " journals";
+      } else if (v.type === "invite") {
         requireRole(user);
         const u = addUser(v, v.role);
         msg = "Added " + u.login + " · " + u.role;
@@ -515,6 +552,7 @@ export async function api(req, res, path) {
             "approveBudget",
             "budgetControl",
             "vendorCredit",
+            "reverse",
             "pay",
             "receive",
             "inspect",

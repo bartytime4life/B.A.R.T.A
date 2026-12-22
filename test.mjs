@@ -13,6 +13,9 @@ assert.equal(merge(db, list), 0);
 const checkout = process.env.TEST_DESK;
 process.env.PORT = checkout ? "4320" : "4397";
 process.env.PURCHASING_DB = ":memory:";
+process.env.ACCOUNTING_SQLITE = ":memory:";
+process.env.ACCOUNTING_ENTITY = "TEST";
+delete process.env.ACCOUNTING_URL;
 delete process.env.PUBLIC_ORIGIN;
 delete process.env.TLS_CERT;
 delete process.env.TLS_KEY;
@@ -354,7 +357,30 @@ try {
     (await journalDownload).suggestedFilename(),
     "Journals-All months.csv",
   );
-  await p.keyboard.press("Escape");
+  await click(p, "Connectors");
+  await click(p, "Review SQLite");
+  await click(p, "Send journals");
+  await wait(p, "Delivered 3 journals");
+  await click(p, "General ledger");
+  await click(p, "Exchange rates");
+  await fill(p, "currency", "EUR");
+  await fill(p, "rate", "1.2");
+  await fill(p, "source", "Test");
+  await click(p, "Save rate");
+  await wait(p, "EUR exchange rate saved");
+  await click(p, "General ledger");
+  await click(p, "Statements");
+  await click(p, "New comparison");
+  await p.selectOption("dialog [name=supplier]", "Vendor Test");
+  await fill(p, "reference", "Stmt-1");
+  await fill(p, "rows", "TEST-01,1.00");
+  await click(p, "Compare balances");
+  await wait(p, "Stmt-1 reconciled · 1 exceptions");
+  await desk.waitForFunction(() =>
+    ["EUR = 1.2", "exceptions: 1", "SQLite pending 0"].every((t) =>
+      document.querySelector("#ledgerPanel").textContent.includes(t),
+    ),
+  );
   assert.equal(
     s.db.budgetReport.balances[0].paid,
     s.db.invoices[0].payment.amount,

@@ -291,6 +291,30 @@ export function merge(db, actions) {
   }
   return count;
 }
+export function rateAt(db, currency, date) {
+  return db.rates
+    ?.filter((r) => r.currency === currency && r.date <= date)
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+}
+export const convertCents = (amount, rate) =>
+  Number((BigInt(amount) * BigInt(rate) + 500000n) / 1000000n);
+export function vendorBase(db, o) {
+  if (!o.fx) return Math.round(payable(db, o).amount * 100);
+  const gross = o.lines.reduce(
+    (s, l) => s + BigInt(l.vendorCents) * BigInt(Math.round(l.qty * 1000)),
+    0n,
+  );
+  return (
+    Number((gross + 500n) / 1000n) -
+    (db.quality || [])
+      .filter((q) => q.po === o.id && q.credit)
+      .reduce((s, q) => s + q.vendorCents * q.rejected, 0)
+  );
+}
+export function vendorTotal(db, o, taxRate = 0) {
+  const base = vendorBase(db, o);
+  return base + Number((BigInt(base) * BigInt(taxRate) + 5000n) / 10000n);
+}
 export function payable(db, o) {
   const rows = (db.quality || []).filter((q) => q.po === o.id);
   const hold = rows.some((q) => !["Accepted", "Credited"].includes(q.status));
@@ -319,9 +343,11 @@ export function invoiceIssues(db, invoice) {
         issues.push(label + "ordered quantity differs");
       if (billed.qty !== line.received)
         issues.push(label + "received quantity differs");
-      if (billed.price !== line.price)
+      if (billed.price !== (o.fx ? line.vendorCents / 100 : line.price))
         issues.push(label + "unit price differs");
     });
+  if (o.fx && invoice.vendorAmount !== vendorTotal(db, o, invoice.tax?.rate))
+    issues.push("Supplier currency total differs");
   if (invoice.tax && invoice.tax.base !== Math.round(net.amount * 100))
     issues.push("Recalculate tax after credits");
   if (
@@ -334,7 +360,7 @@ export function invoiceIssues(db, invoice) {
 export function match(db, invoice) {
   return !invoiceIssues(db, invoice).length;
 }
-export function discountCents(i, date) {
+export function discountCents(i, date, base = Math.round(i.amount * 100)) {
   if (
     !i.discount ||
     !i.discountBy ||
@@ -342,7 +368,5 @@ export function discountCents(i, date) {
     date < i.invoiceDate
   )
     return 0;
-  return Number(
-    (BigInt(Math.round(i.amount * 100)) * BigInt(i.discount) + 5000n) / 10000n,
-  );
+  return Number((BigInt(base) * BigInt(i.discount) + 5000n) / 10000n);
 }

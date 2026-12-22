@@ -73,6 +73,7 @@ export function receiveGoods(
       qty: m.delta,
       unit: x.unit,
       unitCents: source.unitCents,
+      vendorCents: source.vendorCents,
       trace: m.trace,
       lot: m.lot,
       serial: m.serial,
