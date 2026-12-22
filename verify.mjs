@@ -172,6 +172,61 @@ if (!process.argv[2]) {
   assert.ok(lineage(tracked, y.lots[1].id).components.has(x.lots[1].id));
   assert.ok(lineage(tracked, x.lots[1].id).products.has(y.lots[0].id));
   assert.equal(tracked.movements[0].trace, y.lots[1].id);
+  const audit = structuredClone(tracked);
+  const auditRun = (type, data = {}, user = w) =>
+    run(audit, user, { type, id: audit.counts?.[0]?.id, data });
+  auditRun("startCount", { kind: "Physical audit" });
+  const full = audit.counts[0];
+  const quantities = full.lines.map((l) => l.expected);
+  const serial = full.lines.findIndex((l) => l.serial === "S2");
+  assert.equal(full.lines[serial].bin, "NORTH/GENERAL");
+  const submit = () =>
+    auditRun("submitCount", { values: quantities, reason: "Missing serial" });
+  quantities[serial] = 2;
+  assert.throws(submit, /Serial/);
+  quantities[serial] = 0;
+  submit();
+  assert.equal(full.lines[serial].cents, -400);
+  assert.equal(audit.inventory[1].onHand, 2);
+  auditRun("approveCount", { reason: "Rechecked" }, b);
+  assert.equal(audit.inventory[1].onHand, 1);
+  assert.equal(audit.inventory[1].lots[1].status, "Depleted");
+  assert.equal(audit.movements[0].serial, "S2");
+  const startCycle = () =>
+    auditRun("startCount", {
+      kind: "Cycle count",
+      sku: x.id,
+      location: "MAIN/GENERAL",
+      interval: 30,
+    });
+  startCycle();
+  const cycle = audit.counts[0];
+  const values = cycle.lines.map((l) => l.expected);
+  auditRun("saveCount", { values: values.map(() => null) });
+  auditRun("submitCount", { values, reason: "Matched" });
+  assert.equal(cycle.next, day(30));
+  assert.equal(cycle.status, "Matched");
+  startCycle();
+  values[0]++;
+  auditRun("submitCount", { values, reason: "Found extra" });
+  run(audit, w, {
+    type: "movement",
+    id: x.id,
+    data: { kind: "Issue", qty: 1, reason: "Build" },
+  });
+  const priorCount = audit.inventory[0].onHand;
+  assert.throws(
+    () => auditRun("approveCount", { reason: "Reviewed" }, b),
+    /changed/,
+  );
+  auditRun("rejectCount", { reason: "Recount" }, b);
+  assert.equal(audit.inventory[0].onHand, priorCount);
+  startCycle();
+  auditRun("cancelCount", { reason: "Shift end" });
+  assert.equal(audit.counts[0].status, "Cancelled");
+  console.log(
+    "Physical audits, serial losses, cycles, stale adjustments and rejections passed",
+  );
   const forecastCase = initial("demo").plan;
   const material = forecastCase.materials[0];
   material.stock = 500;
@@ -237,6 +292,22 @@ if (!process.argv[2]) {
     id: itemAt.id,
     data: { bin: westBin, kind: "Count", qty: 12, reason: "Cycle count" },
   });
+  const adjustment = facilities.counts[0];
+  assert.equal(itemAt.onHand, original);
+  assert.equal(facilities.sync.plan.materials[0].stock, original - 5);
+  const approve = {
+    type: "approveCount",
+    id: adjustment.id,
+    data: { reason: "Verified" },
+  };
+  assert.throws(
+    () => run(facilities, { ...w, role: "Admin" }, approve),
+    /different person/,
+  );
+  assert.throws(() => run(facilities, p, approve), /role/);
+  run(facilities, b, approve);
+  assert.throws(() => run(facilities, b, approve), /no longer/);
+  assert.equal(facilities.movements[0].reference, adjustment.id);
   assert.equal(itemAt.onHand, original - 3);
   assert.equal(itemAt.balances[main], original - 20);
   run(facilities, p, {
@@ -529,6 +600,12 @@ if (!process.argv[2]) {
     "warehouse",
     "transfer",
     "traceHold",
+    "startCount",
+    "saveCount",
+    "cancelCount",
+    "submitCount",
+    "approveCount",
+    "rejectCount",
     "movement",
     "policy",
     "settings",
@@ -626,6 +703,16 @@ if (!process.argv[2]) {
           reason: "Restock",
         },
       },
+      {
+        type: "movement",
+        id: "BOX",
+        data: {
+          kind: "Count",
+          bin: "WEST/GENERAL",
+          qty: 5,
+          reason: "Missing box",
+        },
+      },
     ])
       await call("change", {
         ...command,
@@ -635,8 +722,10 @@ if (!process.argv[2]) {
   } else {
     const st = await call("login", auth);
     assert.equal(st.db.suppliers[0].name, "Persistent Vendor");
-    assert.equal(st.revision, 5);
-    assert.equal(st.db.history.length, 5);
+    assert.equal(st.revision, 6);
+    assert.equal(st.db.history.length, 6);
+    assert.equal(st.db.counts[0].status, "Pending approval");
+    assert.equal(st.db.counts[0].lines[0].cents, -200);
     assert.deepEqual(st.db.inventory[0].balances, {
       "MAIN/GENERAL": 4,
       "WEST/GENERAL": 6,

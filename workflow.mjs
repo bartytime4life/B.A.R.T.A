@@ -27,6 +27,7 @@ import {
   availability,
 } from "./inventory.mjs";
 import { traceHold } from "./trace.mjs";
+import { countAction } from "./counts.mjs";
 export const roles = [
   "Admin",
   "Buyer",
@@ -240,7 +241,15 @@ export function apply(db, user, c) {
     case "inventory":
       allow("Buyer", "Planner");
       return configure(db, c, user);
+    case "startCount":
+    case "saveCount":
+    case "submitCount":
+    case "cancelCount":
+    case "approveCount":
+    case "rejectCount":
+      return countAction(db, user, c);
     case "movement":
+      if (v.kind === "Count") return countAction(db, user, c);
       allow("Receiver");
       return adjust(db, c, user);
     case "policy": {

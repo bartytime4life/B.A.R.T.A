@@ -273,14 +273,14 @@ export function adjust(db, c, user) {
     v = c.data;
   valid(
     x &&
-      (["Count", "Issue", "Add"].includes(v.kind) ||
+      (["Issue", "Add"].includes(v.kind) ||
         (tracked(x) && ["Identify", "Dispose"].includes(v.kind))) &&
       typeof v.reason === "string" &&
       v.reason.trim() &&
       v.reason.length <= 250,
     "Choose a movement and give a reason.",
   );
-  const qty = count(v.qty, v.kind === "Count" ? 0 : 1);
+  const qty = count(v.qty, 1);
   const path = v.bin ?? x.defaultBin;
   bin(db, path);
   if (tracked(x)) {
@@ -297,16 +297,6 @@ export function adjust(db, c, user) {
         reason,
         v.kind === "Identify",
       );
-    } else if (v.kind === "Count") {
-      const l = x.lots.find((l) => l.id === v.trace);
-      valid(
-        l && l.bins[path] > 0,
-        "Select a current trace record for this bin.",
-      );
-      valid(!l.serial || qty <= 1, "A serial number represents one unit.");
-      const diff = qty - l.bins[path];
-      move(db, x, diff, reason, user.name, "", path, traceRef(l));
-      l.bins[path] = qty;
     } else {
       const issue = v.kind === "Issue";
       if (issue)
@@ -325,12 +315,7 @@ export function adjust(db, c, user) {
     }
     return x.id + " · " + reason + " · " + qty + " · " + path;
   }
-  const delta =
-    v.kind === "Count"
-      ? qty - (x.balances[path] || 0)
-      : v.kind === "Issue"
-        ? -qty
-        : qty;
+  const delta = v.kind === "Issue" ? -qty : qty;
   valid(x.onHand + delta >= 0, "Insufficient stock for this issue.");
   move(db, x, delta, v.kind + " · " + v.reason.trim(), user.name, "", path);
   return (

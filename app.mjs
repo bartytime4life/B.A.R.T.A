@@ -26,10 +26,10 @@ const esc = (v) =>
         c
       ],
   );
-const money = (n, d = 2) =>
+const money = (n, d = 2, currency = db.currency) =>
   Number(n).toLocaleString("en-US", {
     style: "currency",
-    currency: db.currency,
+    currency,
     minimumFractionDigits: d,
     maximumFractionDigits: d,
   });
@@ -276,6 +276,7 @@ const nav = {
   Receiving: "package-check",
   Inventory: "boxes",
   Traceability: "scan-barcode",
+  Counts: "clipboard-list",
   Warehouses: "warehouse",
   Invoices: "receipt-text",
   Reports: "chart-column",
@@ -313,7 +314,7 @@ function alerts() {
     [
       "clipboard-check",
       "Pending approvals",
-      pending().length,
+      pendingTotal(),
       "Approvals",
       "",
       "orange",
@@ -396,8 +397,8 @@ function render() {
           "<span>" +
           (labels[k] || k) +
           "</span>" +
-          (k === "Approvals" && pending().length
-            ? "<b>" + pending().length + "</b>"
+          (k === "Approvals" && pendingTotal()
+            ? "<b>" + pendingTotal() + "</b>"
             : "") +
           "</button>",
       )
@@ -517,7 +518,7 @@ function dashboard() {
     [
       "clipboard-check",
       "Pending approvals",
-      pending().length,
+      pendingTotal(),
       "orange",
       money(sum(pending()), 0) + " awaiting review",
       "Approvals",
@@ -1324,7 +1325,7 @@ function movement(x, path = x.defaultBin, trace = "") {
         ? '<div id="trackingFields" class="fields wide"></div>'
         : '<p class="wide">Total across all bins ' +
           x.onHand +
-          ". Issue subtracts and Add increases stock. Count replaces only the selected bin balance. Record order deliveries through Receiving.</p>"),
+          ". Issue subtracts and Add increases stock. Count submits a proposed adjustment for independent approval. Record order deliveries through Receiving.</p>"),
     "Post movement",
     (v) =>
       change({
@@ -1351,7 +1352,7 @@ function movement(x, path = x.defaultBin, trace = "") {
             (x.unassigned[bin] || 0),
           Add: "Adds new stock. Use the same build ID as component issues to link a finished product.",
           Count:
-            "Select a record. Count replaces only its quantity in this bin.",
+            "Select a record. Count differences require independent approval.",
           Dispose:
             "Select the exact record to remove, including expired stock.",
           Issue:
@@ -1573,8 +1574,330 @@ function traceRows(item) {
       ),
   ];
 }
+const counts = () => db.counts || [];
+const pendingCounts = () =>
+  counts().filter((a) => a.status === "Pending approval");
+const pendingTotal = () => pending().length + pendingCounts().length;
+const scopeName = (a) =>
+  [a.scope.location || "All warehouses", a.scope.sku]
+    .filter(Boolean)
+    .join(" · ");
+const countMoney = (a, n) => money(n, 2, a.currency);
+const variance = (a, test = () => true) =>
+  a.lines.reduce((s, l) => s + (test(l) ? l.cents || 0 : 0), 0) / 100;
+const countLabel = (l) =>
+  [
+    l.sku,
+    l.name,
+    l.bin,
+    l.lot,
+    l.serial,
+    l.trace,
+    l.tracking !== "Quantity" && !l.trace ? "Unidentified" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+function startSheet(previous) {
+  const all = "All warehouses",
+    every = "All items";
+  form(
+    "Start inventory count",
+    field("Count type", "kind", previous?.kind || "Cycle count", [
+      "Cycle count",
+      "Physical audit",
+    ]) +
+      field("Warehouse or bin", "location", previous?.scope.location || all, [
+        all,
+        ...db.warehouses.map((w) => w.code),
+        ...binList().map((b) => b.path),
+      ]) +
+      field("SKU", "sku", previous?.scope.sku || every, [
+        every,
+        ...db.inventory.map((x) => x.id),
+      ]) +
+      whole(
+        "Repeat after days (0 for one-time)",
+        "interval",
+        previous?.interval || 0,
+        0,
+        365,
+      ) +
+      '<p class="wide">Choose a SKU or location for a cycle count. A physical audit covers all items in one or all warehouses. Pause movements in the selected area until review is complete.</p>',
+    "Start count",
+    (v) =>
+      change({
+        type: "startCount",
+        data: {
+          ...v,
+          location: v.location === all ? "" : v.location,
+          sku: !v.sku || v.sku === every ? "" : v.sku,
+          interval: Number(v.interval || 0),
+        },
+      }),
+  );
+  const f = $("dialog form").elements;
+  f.kind.onchange = () => {
+    const full = f.kind.value === "Physical audit";
+    f.sku.disabled = f.interval.disabled = full;
+    for (const opt of f.location.options)
+      opt.disabled = full && opt.value.includes("/");
+    if (full && f.location.value.includes("/")) f.location.value = all;
+  };
+  f.kind.onchange();
+}
+function countRows() {
+  return [
+    [
+      "Count",
+      "Scope",
+      "Counter",
+      "Started",
+      "Lines counted",
+      "Variances",
+      "Net value",
+      "Next due",
+      "Status",
+    ],
+    counts().map((a) =>
+      row(
+        [
+          esc(a.id),
+          esc(a.kind + " · " + scopeName(a)),
+          esc(a.owner.name),
+          date(a.owner.time.slice(0, 10)),
+          a.lines.filter((l) => l.actual != null).length +
+            " / " +
+            a.lines.length,
+          a.submitted ? a.lines.filter((l) => l.delta).length : "—",
+          a.submitted ? countMoney(a, variance(a)) : "—",
+          a.next ? date(a.next) : "—",
+          badge(a.status),
+        ],
+        () => countDetail(a),
+        a.status,
+        a.lines.map(countLabel).join(" "),
+      ),
+    ),
+  ];
+}
+function countDetail(a) {
+  const id = a.id,
+    editing = a.status === "Counting",
+    owner = a.owner.id === user.id;
+  const intro =
+    '<p class="wide">' +
+    esc(scopeName(a) + " · " + a.owner.name + " · " + a.status) +
+    "</p>";
+  const decide = (type, label) =>
+    form(label + " · " + id, field("Review note", "reason"), label, (data) =>
+      change({ type, id, data }),
+    );
+  const cancel =
+    editing && (owner || can())
+      ? btn("Cancel count", () => decide("cancelCount", "Confirm cancellation"))
+      : "";
+  if (editing && owner && can("Receiver")) {
+    const values = (v) =>
+      a.lines.map((l, i) => (v["n" + i] === "" ? null : Number(v["n" + i])));
+    form(
+      id + " · " + a.kind,
+      intro +
+        '<p class="wide">Enter physical quantities, including zeros. Save partial counts to resume later. Submit all lines with a reason for any differences.</p>' +
+        a.lines
+          .map((l, i) =>
+            field(
+              esc(countLabel(l) + " (" + l.unit + ")"),
+              "n" + i,
+              l.actual ?? "",
+              "number",
+              'min="0" step="1" max="' + (l.serial ? 1 : 1000000) + '"',
+            ),
+          )
+          .join("") +
+        field(
+          "Count notes or variance reason",
+          "reason",
+          a.draftNote || "",
+          "text",
+          'maxlength="250"',
+        ),
+      "Submit count",
+      (v) =>
+        change({
+          type: "submitCount",
+          id,
+          data: { values: values(v), reason: v.reason },
+        }),
+      '<div class="tools">' +
+        btn(
+          "Save progress",
+          () => {
+            const f = $("dialog form");
+            if (!f.reportValidity()) return;
+            const v = Object.fromEntries(new FormData(f));
+            change({
+              type: "saveCount",
+              id,
+              data: { values: values(v), reason: v.reason },
+            });
+          },
+          "save",
+        ) +
+        cancel +
+        "</div>",
+    );
+    return;
+  }
+  const review = a.status === "Pending approval" && !owner && can("Approver");
+  const report = [
+    ["Item / location / trace", "Book", "Counted", "Variance", "Cost", "Value"],
+    a.lines.map((l) =>
+      row([
+        esc(countLabel(l)),
+        l.expected,
+        l.actual ?? "—",
+        l.delta ?? "—",
+        countMoney(a, l.price),
+        l.cents == null ? "—" : countMoney(a, l.cents / 100),
+      ]),
+    ),
+  ];
+  const exportLines = () =>
+    csv(
+      [
+        "Reference",
+        "Status",
+        "Counter",
+        "Submitted",
+        "Reason",
+        "Reviewer",
+        "Decision time",
+        "Review note",
+        "SKU",
+        "Bin",
+        "Trace",
+        "Lot",
+        "Serial",
+        "Expiry",
+        "Unit",
+        "Book",
+        "Counted",
+        "Variance",
+        "Unit cost",
+        "Value",
+        "Currency",
+      ],
+      a.lines.map((l) =>
+        row(
+          [
+            id,
+            a.status,
+            a.owner.name,
+            a.submitted,
+            a.reason,
+            a.review?.name,
+            a.review?.time,
+            a.review?.reason,
+            l.sku,
+            l.bin,
+            l.trace,
+            l.lot,
+            l.serial,
+            l.expiry,
+            l.unit,
+            l.expected,
+            l.actual,
+            l.delta,
+            l.price,
+            l.cents / 100,
+            a.currency,
+          ].map(esc),
+        ),
+      ),
+      id + "-variances",
+    );
+  show(
+    id + " · " + a.kind,
+    intro +
+      (a.submitted
+        ? "<p>" +
+          esc(a.reason) +
+          '</p><div class="count-summary"><strong>Shortage ' +
+          countMoney(
+            a,
+            variance(a, (l) => l.delta < 0),
+          ) +
+          "</strong><strong>Overage " +
+          countMoney(
+            a,
+            variance(a, (l) => l.delta > 0),
+          ) +
+          "</strong><strong>Net " +
+          countMoney(a, variance(a)) +
+          "</strong></div>"
+        : "") +
+      table(report) +
+      (a.review
+        ? "<p>" +
+          esc(a.review.name + " · " + a.review.time + " · " + a.review.reason) +
+          "</p>"
+        : "") +
+      '<div class="controls">' +
+      cancel +
+      (a.submitted ? btn("Export variances", exportLines, "download") : "") +
+      (review
+        ? btn("Reject", () => decide("rejectCount", "Confirm rejection")) +
+          btn(
+            "Approve adjustment",
+            () => decide("approveCount", "Confirm adjustment"),
+            "check",
+            "primary",
+          )
+        : "") +
+      (!editing && can("Receiver")
+        ? btn("Count again", () => startSheet(a), "repeat")
+        : "") +
+      "</div>",
+  );
+}
+function countOverview() {
+  const due = counts().filter(
+    (a, i) =>
+      a.next &&
+      a.next <= day() &&
+      !counts()
+        .slice(0, i)
+        .some(
+          (n) =>
+            n.status !== "Cancelled" &&
+            n.status !== "Rejected" &&
+            n.scope.sku === a.scope.sku &&
+            n.scope.location === a.scope.location &&
+            n.scope.trace === a.scope.trace,
+        ),
+  );
+  return (
+    '<p>Open a count to enter quantities or inspect variances. Only approved adjustments change stock and Demand Desk forecasts.</p><div class="tools">' +
+    ["Counting", "Pending approval", "Approved", "Rejected"]
+      .map((status) =>
+        btn(
+          status + " · " + counts().filter((a) => a.status === status).length,
+          () => go("Counts", status),
+        ),
+      )
+      .join("") +
+    due
+      .map((a) =>
+        btn("Due · " + scopeName(a), () => countDetail(a), "calendar-clock"),
+      )
+      .join("") +
+    "</div>"
+  );
+}
 function records(p) {
   switch (p) {
+    case "Counts":
+      return countRows();
     case "Traceability":
       return traceRows();
     case "Warehouses":
@@ -1664,21 +1987,38 @@ function records(p) {
           "Reviews",
           "Status",
         ],
-        pending().map((o) =>
-          row(
-            [
-              esc(o.id),
-              esc(o.lines[0].item),
-              supplier(o.supplier),
-              date(o.due),
-              money(total(o)),
-              (o.reviews?.length || 0) + " of " + (o.requiredReviews ?? 1),
-              badge(o.status),
-            ],
-            () => detail(o),
-            o.status,
+        [
+          ...pendingCounts().map((a) =>
+            row(
+              [
+                esc(a.id),
+                esc(a.kind + " · " + scopeName(a)),
+                "—",
+                "—",
+                countMoney(a, variance(a)),
+                "0 of 1",
+                badge(a.status),
+              ],
+              () => countDetail(a),
+              a.status,
+            ),
           ),
-        ),
+          ...pending().map((o) =>
+            row(
+              [
+                esc(o.id),
+                esc(o.lines[0].item),
+                supplier(o.supplier),
+                date(o.due),
+                money(total(o)),
+                (o.reviews?.length || 0) + " of " + (o.requiredReviews ?? 1),
+                badge(o.status),
+              ],
+              () => detail(o),
+              o.status,
+            ),
+          ),
+        ],
       ];
     case "Purchase orders":
       return orderRows(db.orders);
@@ -1790,6 +2130,10 @@ function listing() {
   const selectedWarehouse =
     page === "Warehouses" ? $("#siteFilter")?.value || "" : "";
   const create = {
+    Counts:
+      can("Receiver") && db.inventory.length
+        ? ["New count", () => startSheet()]
+        : null,
     Inventory: can("Buyer", "Planner") ? ["Add item", () => stockForm()] : null,
     Warehouses: can("Planner")
       ? ["Add warehouse", () => locationForm(false)]
@@ -1839,6 +2183,7 @@ function listing() {
       ? btn(...action, page === "Demand" ? "arrow-up-right" : "plus", "primary")
       : "") +
     "</div></div>" +
+    (page === "Counts" ? countOverview() : "") +
     (page === "Inventory" ? stockOverview() : "") +
     (page === "Traceability"
       ? '<p>Search a lot, serial, work order, barcode or purchase order. Choose a record to trace movements and related products. Enable tracking under Inventory → Edit rules.</p><div class="tools">' +
@@ -1964,9 +2309,9 @@ function download(name, content, type = "text/csv") {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
-function csv(head, rows) {
+function csv(head, rows, filename = page) {
   download(
-    page + ".csv",
+    filename + ".csv",
     [head, ...rows.map((r) => r.data.map(plain))]
       .map((r) =>
         r
@@ -1974,7 +2319,7 @@ function csv(head, rows) {
             (v) =>
               '"' +
               String(v)
-                .replace(/^(?=\s*[=+@-])/, "'")
+                .replace(/^(?=\s*[=+@-])/, /^-\d+(\.\d+)?$/.test(v) ? "" : "'")
                 .replaceAll('"', '""') +
               '"',
           )

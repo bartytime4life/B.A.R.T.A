@@ -660,6 +660,18 @@ dialog {
   width: min(680px, 95vw);
   max-height: 90vh;
 }
+.count-summary {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: #edf7f5;
+  padding: 16px;
+  border-radius: 10px;
+  margin: 16px 0;
+}
+dialog:has(.count-summary) {
+  width: min(1020px, 96vw);
+}
 dialog::backdrop {
   background: #0d1a305c;
 }

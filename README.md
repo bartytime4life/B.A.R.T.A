@@ -29,8 +29,8 @@ Every active member can view purchasing records and export reports. Roles contro
 | Admin | Team, workspace and all workflows, subject to independent approval |
 | Requester | Submit requests and revise own rejected requests |
 | Buyer | Requests, sourcing, quotes, suppliers, contracts, order drafting and issue, demand decisions and CSV import |
-| Approver | Approve or reject requisitions and purchase orders |
-| Receiver | Record partial and full receipts |
+| Approver | Approve or reject requisitions, purchase orders and count adjustments |
+| Receiver | Record receipts, movements, transfers, cycle counts and physical audits |
 | Finance | Record or correct unpaid invoices and mark matched invoices paid |
 | Planner | Manage base plans, forecast scenarios, demand decisions and CSV import |
 | Viewer | Read only |
@@ -53,7 +53,7 @@ Admins can open **Settings → Edit rules**. Both amounts use the workspace curr
 Open **Inventory** to add a SKU or load a production plan to create one item per material ID. Each SKU tracks whole units by warehouse and bin. Demand Desk items use the unit `ea`. Other inventory items may use custom units.
 
 1. A Buyer, Planner or Admin selects an item and chooses **Edit rules**. Set the supplier, unit cost, safety stock, reorder point, target, lot multiple and lead time in weeks. Keep the point at or above safety stock and the target above the point. Automatic mode requires a positive cost. New items start in manual mode.
-2. A Receiver or Admin uses **Record movement** to issue stock, add stock from outside purchasing, or post a physical count. Count replaces the balance. The exportable ledger records each reason, operator, timestamp and resulting balance. Use **Receiving** for PO deliveries to update both stock and incoming supply.
+2. A Receiver or Admin uses **Record movement** to issue stock, add stock from outside purchasing, or submit a single count for review. The exportable ledger records each posted movement, operator, timestamp and resulting balance. Use **Receiving** for PO deliveries to update both stock and incoming supply.
 3. Select an inventory SKU on each tracked request or order line. Leave untracked lines unassigned. Eligible Demand Desk links from the previous version carry forward automatically.
 4. **Automatic** mode evaluates rules when you save them, post movements, import a plan or change purchasing records. It creates a requisition in Approvals. Buyers still convert approved requests into orders, submit them for independent approval and mark them issued. No supplier messages or payments are sent.
 
@@ -68,11 +68,21 @@ Existing balances, historical stock moves and tracked document lines without a l
 1. An Admin or Planner opens **Warehouses → Add warehouse**. Each warehouse starts with an available GENERAL bin. Choose **Add bin** to add storage locations, including hold bins for inspection. Codes are unique within the warehouse. Filter by warehouse or status, search by SKU and export the filtered list.
 2. Open **Inventory → item → Edit rules** to set the default receiving bin and planning warehouse. The default pools available bins across all warehouses. Choose one warehouse to restrict a material's supply to that site. Its default bin must be available there. A SKU has one planning rule and one production demand stream.
 3. Requests and orders carry a planned receiving bin per tracked line. The receiver can choose another actual bin for each delivery. For split deliveries, record partial receipts into their respective bins. The unreceived quantity remains scheduled at the planned bin.
-4. A Receiver or Admin uses **Inventory → item → Transfer** to move units between bins or warehouses. Posting is immediate. Both movements share a transfer reference and commit together. There is no in-transit stage. Issues and counts affect only the selected bin. A count of zero empties that bin.
+4. A Receiver or Admin uses **Inventory → item → Transfer** to move units between bins or warehouses. Posting is immediate. Both movements share a transfer reference and commit together. There is no in-transit stage. An approved count of zero clears the selected balance.
 
 Demand Desk shows physical totals, available supply, held units and bin-level incoming quantities. Hold bins retain physical stock and its value while excluding it from planning. Transfer stock into an available bin to release it. Orders going to an excluded location are omitted from production supply. External receipts in the base plan have no bin and are treated as available to the selected planning warehouse.
 
 If another warehouse has enough available units to cover the full recommendation, **Transfer available** pauses automatic purchasing for that shortage. A receiver decides whether to move those units. Smaller balances elsewhere remain visible for manual review. Outstanding purchasing documents still block duplicate automatic requests across all sites.
+
+## Cycle counts and physical audits
+
+1. A Receiver or Admin opens **Counts → New count**. Select a SKU, warehouse or bin for a cycle count. A repeat interval adds a due reminder on Counts after a match or approval. Choose **Count again** to take a new snapshot. A physical audit covers every SKU and bin in one warehouse or all warehouses, including hold bins and zero balances.
+2. Open the count number. The creator can **Save progress** and resume. Enter each physical quantity, including zeros. Count each trace record separately. Enter 0 or 1 for each serial. Enter unexpected tracked units in the unidentified row only. After approval, identify them through **Record movement → Identify** before production can use them.
+3. Enter notes and submit. Exact matches close immediately. Open a submitted count for shortages, overages, net value and a line-by-line **Export variances** CSV. Values use the unit costs and currency captured at the start. A zero unit cost produces zero value even when quantities differ.
+4. A different Approver or Admin opens **Approvals**, checks the variance and records a decision with a note. One independent review covers the entire count. Purchase document thresholds apply separately. Rejected counts retain their history. Use **Count again** to recount.
+5. Coordinate a pause in movements within the scope. The app does not lock inventory. Movements during counting or review invalidate the snapshot even if reversed. Cancel a stale draft or reject a stale submission, then recount. Other locations can continue operating during a bin count.
+
+Demand Desk lists open counts for affected plan materials. Approval posts all differences together with the count reference, recalculates eligible supply and runs replenishment. Pending and rejected differences never enter the forecast. Regular receipts, additions, issues, disposals and transfers still post immediately.
 
 ## Lots, serials and product traceability
 

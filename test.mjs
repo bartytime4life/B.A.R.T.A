@@ -169,6 +169,7 @@ try {
   await click(r, id);
   await click(r, "Approve");
   await wait(r, "Approved");
+  await r.keyboard.press("Escape");
   await p.keyboard.press("Escape");
   await click(p, "Purchase orders");
   await p.waitForFunction(() =>
@@ -209,6 +210,34 @@ try {
   assert.equal(s.db.invoices[0].status, "Paid");
   assert.equal(s.db.orders[0].reviewedBy, reviewer.user.id);
   assert.ok(s.db.history.some((e) => e.by.includes("reviewer")));
+  await click(p, "Counts");
+  await click(p, "New count");
+  await p.selectOption("dialog [name=kind]", "Physical audit");
+  await click(p, "Start count");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  const sheet = (await state(p)).db.counts[0];
+  await click(p, sheet.id);
+  await fill(p, "n0", String(sheet.lines[0].expected));
+  await click(p, "Save progress");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  await click(p, sheet.id);
+  assert.equal(
+    await p.inputValue("[name=n0]"),
+    String(sheet.lines[0].expected),
+  );
+  for (const [i, line] of sheet.lines.entries())
+    await fill(p, "n" + i, String(line.expected));
+  await fill(p, "reason", "All verified");
+  await click(p, "Submit count");
+  await wait(p, "Matched");
+  await click(p, sheet.id);
+  const exported = p.waitForEvent("download");
+  await click(p, "Export variances");
+  assert.equal(
+    (await exported).suggestedFilename(),
+    sheet.id + "-variances.csv",
+  );
+  await p.keyboard.press("Escape");
   await click(p, "Inventory");
   await click(p, "STEEL");
   await click(p, "Record movement");
@@ -216,11 +245,24 @@ try {
   await fill(p, "qty", "13");
   await fill(p, "reason", "Cycle count");
   await click(p, "Post movement");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  const adjustment = (await state(p)).db.counts[0];
+  assert.equal(adjustment.status, "Pending approval");
+  await desk.waitForFunction(
+    (id) => document.querySelector("#balances").textContent.includes(id),
+    adjustment.id,
+  );
+  await r.locator("aside [title=Approvals]").click();
+  await click(r, adjustment.id);
+  await click(r, "Approve adjustment");
+  await fill(r, "reason", "Verified count");
+  await click(r, "Confirm adjustment");
   await desk.waitForFunction(
     () =>
       document.querySelector("#balances tbody td:nth-child(2)")?.textContent ===
       "13",
   );
+  await p.reload();
   await click(p, "STEEL");
   await click(p, "Edit rules");
   await fill(p, "price", "2");
@@ -315,13 +357,11 @@ try {
         if (matrix.get(x, y)) ctx.fillRect(x, y, 1, 1);
     return canvas.toDataURL().split(",")[1];
   });
-  await p
-    .locator("#scanFile")
-    .setInputFiles({
-      name: "unit.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(png, "base64"),
-    });
+  await p.locator("#scanFile").setInputFiles({
+    name: "unit.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(png, "base64"),
+  });
   await p.locator("dialog[open] h2").filter({ hasText: "UNIT001" }).waitFor();
   await click(p, "Place hold");
   await fill(p, "reason", "Quality review");

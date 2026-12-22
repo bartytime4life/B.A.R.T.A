@@ -160,6 +160,13 @@ function snapshot(user, desk = false) {
       skipped: db.sync?.skipped,
       included: db.sync?.included,
       warehouses: db.warehouses,
+      counts: (db.counts || [])
+        .filter((a) => ["Pending approval", "Counting"].includes(a.status))
+        .map((a) => ({
+          id: a.id,
+          status: a.status,
+          skus: [...new Set(a.lines.map((l) => l.sku))],
+        })),
       inventory: db.inventory
         .filter((x) => x.summary.planned)
         .map(
@@ -420,6 +427,7 @@ export async function api(req, res, path) {
             "csv",
             "inventory",
             "movement",
+            "approveCount",
             "transfer",
             "traceHold",
             "warehouse",

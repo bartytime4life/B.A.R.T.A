@@ -239,7 +239,7 @@ function display(data) {
     node("h2", "Live inventory"),
     node(
       "p",
-      "Replenishment follows the base forecast. Simulated demand and delays only change the action queue.",
+      "Pending counts leave planning stock unchanged. Replenishment follows the base forecast. Simulated demand and delays only change the action queue.",
     ),
     ledger,
   );
@@ -258,6 +258,7 @@ function display(data) {
       "Reorder at",
       "Suggested",
       "Mode",
+      "Stock counts",
       "Follow-up",
     ],
     (data.inventory || []).map((x) => [
@@ -273,6 +274,10 @@ function display(data) {
       x.point,
       x.summary.qty,
       x.auto ? "Automatic" : "Manual",
+      (data.counts || [])
+        .filter((a) => a.skus.includes(x.id))
+        .map((a) => a.id + " " + a.status)
+        .join(", ") || "—",
       x.summary.waiting || x.summary.hold || x.summary.reason,
     ]),
     "Current inventory",
