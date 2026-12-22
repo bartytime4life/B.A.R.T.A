@@ -2606,7 +2606,7 @@ function detail(o) {
   )
     tools +=
       btn("Edit", () => editor(po ? "PO" : "PR", o, true), "pencil") +
-      (po && !blocked
+      (po && s === "Draft" && !blocked
         ? transition("Submit for approval", "Pending approval", true)
         : "");
   if (po && can("Buyer") && ["Pending approval", "Approved"].includes(s))
@@ -2635,6 +2635,16 @@ function detail(o) {
       );
   if (po && !blocked && can("Buyer") && s === "Approved")
     tools += transition("Mark issued", "Issued", true);
+  if (po && can("Buyer") && s === "Partial")
+    tools += btn("Close short", () =>
+      form(
+        "Close " + o.id + " short",
+        '<p class="wide">Use this when the rest of the order is not coming. The quantities already received become final, and the order total changes to match them. This cannot be undone.</p>' +
+          field("Reason", "reason", "", "text", 'required maxlength="250"'),
+        "Close order",
+        (data) => change({ type: "closeShort", id: o.id, data }, true),
+      ),
+    );
   if (po && can("Buyer") && s === "Issued")
     tools += transition("Mark in transit", "In transit");
   if (open(o) && can("Receiver"))
@@ -2664,6 +2674,16 @@ function detail(o) {
         change({ type: "transition", id: o.id, status: "Cancelled" });
       }
     });
+  const source = db.requests.find((x) => po && x.id === o.request);
+  if (source) tools += btn(source.id, () => detail(source));
+  const linked = db.orders.find((x) => x.id === o.link);
+  if (can("Buyer") && s === "Converted" && linked?.status === "Cancelled")
+    tools += btn(
+      "Reopen request",
+      () => change({ type: "reopen", id: o.id }, true),
+      "",
+      "primary",
+    );
   show(
     o.id,
     '<div class="split"><h3>' +
@@ -2691,7 +2711,8 @@ function detail(o) {
           row([
             esc((l.sku ? l.sku + " · " : "") + l.item) +
               (l.bin ? "<br><small>" + esc(l.bin) + "</small>" : ""),
-            esc(l.qty),
+            esc(l.qty) +
+              (l.ordered ? "<br><small>of " + esc(l.ordered) + "</small>" : ""),
             esc(l.unit),
             money(l.price),
             esc(l.received),
@@ -2748,6 +2769,15 @@ function detail(o) {
           : s === "Draft" && requiredReviews(db, o) === 2
             ? "<p>Two independent reviewers required on submission.</p>"
             : "") +
+      (o.closedShort
+        ? "<p>Closed short · " +
+          esc(o.closedShort.name) +
+          " · " +
+          esc(new Date(o.closedShort.time).toLocaleString()) +
+          " · " +
+          esc(o.closedShort.reason) +
+          "</p>"
+        : "") +
       db.receipts
         .filter((r) => r.po === o.id)
         .map(

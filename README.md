@@ -39,6 +39,8 @@ Requisitions start in the approval queue. A buyer can download an RFQ from an ap
 
 The server validates writes against the current workspace revision. A concurrent save may require reopening the latest record and re-entering edits. While a form is open, the app defers automatic refresh to avoid replacing typed text. The shared database is designed for one small team on one server.
 
+If a supplier will not deliver the rest of a partly received order, a buyer can choose **Close short**. The received quantities become final, the order total and incoming supply follow them, and the original quantities stay visible. For a tracked item in automatic mode, a remaining shortage can create a new request for approval. After an order is cancelled, a buyer can open its request and choose **Reopen request** to order again.
+
 ## Approval rules and spending limits
 
 Admins can open **Settings → Edit rules**. Both amounts use the workspace currency. A blank second-review threshold keeps one independent approval for every submission. A blank order maximum leaves the order size unrestricted.

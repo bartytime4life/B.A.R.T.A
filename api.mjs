@@ -423,6 +423,8 @@ export async function api(req, res, path) {
             "decision",
             "transition",
             "receive",
+            "closeShort",
+            "reopen",
             "document",
             "csv",
             "inventory",
