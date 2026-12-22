@@ -85,7 +85,16 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-click]");
   if (b) actions[b.dataset.click]?.();
   if (e.target === modal && e.clientX < modal.getBoundingClientRect().left)
-    modal.close();
+    dismiss();
+});
+// Ask before closing a form that has unsaved entries.
+let dirty = false;
+const discard = () => !dirty || confirm("Discard what you have typed?");
+function dismiss() {
+  if (discard()) modal.close();
+}
+modal.addEventListener("input", (e) => {
+  if (e.target.closest("form")) dirty = true;
 });
 function toast(s) {
   (modal.open ? modal : document.body).append($("#toast"));
@@ -98,7 +107,9 @@ let user,
   users,
   roles,
   busy = false,
-  stale = false;
+  stale = false,
+  behind = false,
+  opened;
 const can = (...allowed) =>
   user?.role === "Admin" || allowed.includes(user?.role);
 const keyOf = (a) => JSON.stringify([a.id, a.supplier, a.date]);
@@ -127,11 +138,56 @@ function accept(state) {
   document.body.classList.remove("locked");
   render();
 }
+// The records a command edits, without calculated stock figures.
+function edited(command, { db, users }) {
+  if (command.type === "policy") return JSON.stringify(db.policy);
+  if (command.type === "settings")
+    return JSON.stringify([db.company, db.currency]);
+  if (command.type === "decision")
+    return JSON.stringify(db.decisions?.[command.key]);
+  const ids = [command.id, command.request].filter((id) => id != null);
+  return JSON.stringify(
+    [
+      ...db.orders,
+      ...db.requests,
+      ...db.invoices,
+      ...db.contracts,
+      ...db.inventory,
+      ...(db.counts || []),
+      ...db.suppliers,
+      ...users,
+    ]
+      .filter((x) => ids.includes(x.id ?? x.name))
+      .map((x) => ({ ...x, summary: undefined })),
+  );
+}
+// Save an open form over unrelated workspace changes. If someone changed the
+// same record, keep the form open instead of overwriting their work.
+async function save(command) {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await api("change", { ...command, revision, uid: user.id });
+    } catch (e) {
+      if (e.status !== 409 || !modal.querySelector("form")) throw e;
+      const latest = await api("state");
+      if (latest.revision === revision || tries === 3) throw keep(e);
+      if (edited(command, opened) !== edited(command, latest))
+        throw keep(
+          Error(
+            "Someone else changed this record. Your entries are still here. Copy what you need, then close and reopen it.",
+          ),
+        );
+      ({ user, revision, users, roles, db } = latest);
+      behind = true;
+    }
+  }
+}
+const keep = (e) => Object.assign(e, { keep: true });
 async function change(command, follow = false) {
   if (busy) return;
   busy = true;
   try {
-    const state = await api("change", { ...command, revision, uid: user.id });
+    const state = await save(command);
     modal.close();
     accept(state);
     toast(state.message);
@@ -142,7 +198,7 @@ async function change(command, follow = false) {
         ),
       );
   } catch (e) {
-    if (e.status === 409) {
+    if (e.status === 409 && !e.keep) {
       modal.close();
       accept(await api("state"));
     }
@@ -163,7 +219,8 @@ async function refresh() {
     }
     if (r.revision !== revision && !busy) {
       if (modal.open) {
-        if (!stale) toast("Workspace updated. Close to refresh before saving.");
+        if (!stale && !modal.querySelector("form"))
+          toast("Workspace updated. Close to refresh.");
         stale = true;
         return;
       }
@@ -249,6 +306,12 @@ async function start() {
 }
 modal.addEventListener("close", () => {
   if ($("#toast")) document.body.append($("#toast"));
+  if (modal.open) return;
+  dirty = false;
+  if (behind) render();
+});
+modal.addEventListener("cancel", (e) => {
+  if (e.target === modal && !discard()) e.preventDefault();
 });
 function show(title, body) {
   if (!user) return;
@@ -257,9 +320,11 @@ function show(title, body) {
     '<div class="split"><h2>' +
     esc(title) +
     "</h2>" +
-    tool("x", "Close", () => modal.close()) +
+    tool("x", "Close", dismiss) +
     "</div>" +
     body;
+  dirty = false;
+  opened = { db, users };
   if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
   icons();
@@ -369,6 +434,7 @@ function attention() {
 }
 function render() {
   if (!user) return;
+  behind = false;
   actions = [];
   let p = decodeURIComponent(location.hash.slice(1));
   page = Object.hasOwn(nav, p) ? p : "Overview";
@@ -894,11 +960,12 @@ function scanField(label, name, value = "") {
       () =>
         scanner((code) => {
           const input = modal.querySelector('[name="' + name + '"]');
-          if (input)
-            input.value =
-              name.startsWith("serials") && input.value
-                ? input.value + ", " + code
-                : code;
+          if (!input) return;
+          input.value =
+            name.startsWith("serials") && input.value
+              ? input.value + ", " + code
+              : code;
+          dirty = true;
         }),
       "scan-barcode",
       "link",
@@ -2369,9 +2436,16 @@ function search() {
 document.addEventListener("keydown", (e) => {
   if (user && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
     e.preventDefault();
-    search();
+    if (discard()) search();
   }
-  if (e.key === "Escape") document.body.classList.remove("mobile");
+  if (e.key === "Escape") {
+    document.body.classList.remove("mobile");
+    // Handled here because browsers let a repeated Escape skip "cancel".
+    if (dirty && document.querySelectorAll("dialog[open]").length === 1) {
+      e.preventDefault();
+      dismiss();
+    }
+  }
 });
 function field(label, name, value = "", type = "text", opts = "required") {
   return (
