@@ -268,6 +268,38 @@ export function receiveUnits(
       { ...traceRef(l, l.job), assigned: identify ? l.bins[path] : 0 },
     );
 }
+// Take a mistaken purchase receipt back out of stock.
+export function returnUnits(db, receipt, user, reason) {
+  const lines = receipt.lines.filter((l) => l.sku && l.qty);
+  const note = "Receipt undone · " + reason;
+  const used =
+    "Some of this delivery has been used, moved or adjusted. Correct the stock through Inventory instead.";
+  for (const { sku, qty, bin: path } of lines) {
+    const x = stock(db, sku);
+    if (!tracked(x)) {
+      valid((x.balances[path] || 0) >= qty, used);
+      move(db, x, -qty, note, user.name, receipt.po, path);
+    }
+  }
+  for (const sku of new Set(lines.map((l) => l.sku))) {
+    const x = stock(db, sku);
+    if (!tracked(x)) continue;
+    const lots = x.lots.filter((l) => l.source.receipt === receipt.id);
+    const ids = new Set(lots.map((l) => l.id));
+    const events = db.movements.filter(
+      (m) => m.sku === sku && ids.has(m.trace) && m.delta,
+    );
+    valid(events.length === lots.length, used);
+    for (const l of lots)
+      for (const [path, n] of Object.entries(l.bins)) {
+        l.bins[path] = 0;
+        move(db, x, -n, note, user.name, receipt.po, path, traceRef(l));
+      }
+    // Free the lot and serial numbers for a corrected receipt. The movement
+    // history keeps the original identifiers.
+    x.lots = x.lots.filter((l) => !ids.has(l.id));
+  }
+}
 export function adjust(db, c, user) {
   const x = stock(db, c.id),
     v = c.data;
@@ -481,7 +513,7 @@ export function recommendations(db) {
     );
     const req = db.requests.find(
       (o) =>
-        !["Converted", "Rejected"].includes(o.status) &&
+        !["Converted", "Rejected", "Withdrawn"].includes(o.status) &&
         o.lines.some((l) => l.sku === x.id),
     );
     const outstanding = orders

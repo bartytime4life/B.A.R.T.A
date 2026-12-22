@@ -7,8 +7,10 @@ import {
   exceedsLimit,
   open,
   committed,
-  match,
   billed,
+  delivered,
+  invoiceStatus,
+  match,
   parseCSV,
   merge,
 } from "./model.mjs";
@@ -22,6 +24,7 @@ import {
   configure,
   adjust,
   receiveUnits,
+  returnUnits,
   stockLine,
   createLocation,
   transfer,
@@ -222,8 +225,30 @@ export function apply(db, user, c) {
     return x;
   };
   const next = (p) => p + "-" + ++db.seq;
+  // Supplier names that differ only in case or spacing are the same supplier.
+  const plainName = (s) => s.trim().replace(/\s+/g, " ").toLowerCase();
+  const known = (name) =>
+    db.suppliers.find((s) => s.name === name)?.name ??
+    db.suppliers.find((s) => plainName(s.name) === plainName(name))?.name;
+  const vendorName = (value, optional = false) => {
+    const name = label(value, optional);
+    return known(name) ?? name;
+  };
+  const pause = (o) => {
+    const paused = [];
+    for (const line of o.lines.filter((l) => l.sku)) {
+      const x = stock(db, line.sku);
+      if (x?.auto) {
+        x.auto = false;
+        paused.push(x.id);
+      }
+    }
+    return paused.length
+      ? " · Automatic requests paused for " + paused.join(", ")
+      : "";
+  };
   const ensure = (name, category = "General") => {
-    if (name && !db.suppliers.some((s) => s.name === name))
+    if (name && !known(name))
       db.suppliers.push({ name, category, terms: "Net 30", email: "" });
   };
   const v = c.data || {},
@@ -241,6 +266,8 @@ export function apply(db, user, c) {
       return transfer(db, c, user);
     case "inventory":
       allow("Buyer", "Planner");
+      if (typeof v.supplier === "string")
+        v.supplier = vendorName(v.supplier, true);
       return configure(db, c, user);
     case "startCount":
     case "saveCount":
@@ -349,7 +376,7 @@ export function apply(db, user, c) {
         reviews: [],
         date: prior?.date || day(),
         status: po ? "Draft" : "Requested",
-        supplier: label(v.supplier, !po),
+        supplier: vendorName(v.supplier, !po),
         category: label(v.category),
         due: date(v.due),
         requester: label(v.requester),
@@ -463,25 +490,12 @@ export function apply(db, user, c) {
         if (t === "Cancelled") check(!db.invoices.some((i) => i.po === o.id));
       }
       o.status = t;
-      if (["Cancelled", "Rejected"].includes(t)) {
-        const paused = [];
-        for (const line of o.lines.filter((l) => l.sku)) {
-          const x = stock(db, line.sku);
-          if (x?.auto) {
-            x.auto = false;
-            paused.push(x.id);
-          }
-        }
-        if (paused.length)
-          return (
-            o.id +
-            " · " +
-            t +
-            " · Automatic requests paused for " +
-            paused.join(", ")
-          );
-      }
-      return o.id + " · " + t;
+      return (
+        o.id +
+        " · " +
+        t +
+        (["Cancelled", "Rejected"].includes(t) ? pause(o) : "")
+      );
     }
     case "closeShort": {
       buyer();
@@ -512,6 +526,63 @@ export function apply(db, user, c) {
           delete a.link;
       return o.id + " · Closed short · " + reason;
     }
+    case "withdraw": {
+      allow("Buyer", "Requester");
+      const req = byId(db.requests, c.id);
+      check(
+        user.role !== "Requester" || req.author === user.id,
+        "Only the author may withdraw this request.",
+        403,
+      );
+      check(
+        ["Requested", "Rejected", "Approved", "Sourcing"].includes(req.status),
+        "This request already has an order or was withdrawn.",
+        409,
+      );
+      const reason = label(v.reason);
+      req.status = "Withdrawn";
+      req.withdrawn = {
+        id: user.id,
+        name: user.name,
+        reason,
+        time: new Date().toISOString(),
+      };
+      for (const a of db.demand) if (a.link === req.id) delete a.link;
+      return req.id + " · Withdrawn · " + reason + pause(req);
+    }
+    case "undoReceipt": {
+      allow("Receiver");
+      const receipt = byId(db.receipts, c.id),
+        o = byId(db.orders, receipt.po);
+      check(!receipt.undone, "This receipt was already undone.", 409);
+      check(
+        receipt.lines,
+        "This receipt was recorded before undo was available.",
+      );
+      check(!o.closedShort, "This order was closed short.");
+      const reason = label(v.reason);
+      receipt.lines.forEach((l, i) => {
+        o.lines[i].received = +(o.lines[i].received - l.qty).toFixed(3);
+      });
+      const paid = db.invoices
+        .filter((i) => i.po === o.id && i.status === "Paid")
+        .reduce((s, i) => s + i.amount, 0);
+      check(
+        Math.round(paid * 100) <= Math.round(delivered(o) * 100),
+        "An invoice covering this delivery is already paid.",
+      );
+      returnUnits(db, receipt, user, reason);
+      receipt.undone = {
+        id: user.id,
+        name: user.name,
+        reason,
+        time: new Date().toISOString(),
+      };
+      o.status = o.lines.some((l) => l.received) ? "Partial" : "Issued";
+      return (
+        receipt.id + " undone · " + o.id + " · " + o.status + " · " + reason
+      );
+    }
     case "reopen": {
       buyer();
       const req = byId(db.requests, c.id);
@@ -529,7 +600,7 @@ export function apply(db, user, c) {
       buyer();
       const o = byId(db.requests, c.id);
       check(["Approved", "Sourcing"].includes(o.status));
-      const supplier = label(v.supplier);
+      const supplier = vendorName(v.supplier);
       ensure(supplier, o.category);
       o.quotes.push({
         supplier,
@@ -583,7 +654,17 @@ export function apply(db, user, c) {
         })
         .join(", ");
       check(n > 0, "Enter a quantity");
-      db.receipts.unshift({ id: receipt, po: o.id, date: day(), items });
+      db.receipts.unshift({
+        id: receipt,
+        po: o.id,
+        date: day(),
+        items,
+        lines: o.lines.map((l, i) => ({
+          sku: l.sku,
+          qty: +v["q" + i],
+          bin: l.sku ? (v["bin" + i] ?? l.bin) : undefined,
+        })),
+      });
       o.status = o.lines.every((l) => l.received === l.qty)
         ? "Received"
         : "Partial";
@@ -593,7 +674,12 @@ export function apply(db, user, c) {
       buyer();
       const name = label(v.name),
         s = db.suppliers.find((s) => s.name === name);
-      check(c.id ? s && name === c.id : !s, "Check supplier name");
+      check(
+        c.id ? s && name === c.id : !known(name),
+        c.id
+          ? "Check supplier name"
+          : "This supplier is already saved as " + known(name) + ".",
+      );
       const data = {
         name,
         category: label(v.category),
@@ -610,7 +696,7 @@ export function apply(db, user, c) {
       buyer();
       const data = {
         name: label(v.name),
-        supplier: label(v.supplier),
+        supplier: vendorName(v.supplier),
         due: date(v.due),
         value: num(+v.value),
         notes: label(v.notes, true),
@@ -652,7 +738,7 @@ export function apply(db, user, c) {
       );
       if (i) Object.assign(i, data);
       else db.invoices.unshift(data);
-      return data.id + (match(db, i || data) ? " matched" : " on hold");
+      return data.id + " " + invoiceStatus(db, i || data).toLowerCase();
     }
     case "pay": {
       allow("Finance");

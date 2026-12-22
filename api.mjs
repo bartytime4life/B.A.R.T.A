@@ -425,6 +425,8 @@ export async function api(req, res, path) {
             "receive",
             "closeShort",
             "reopen",
+            "withdraw",
+            "undoReceipt",
             "document",
             "csv",
             "inventory",

@@ -6,6 +6,7 @@ import {
   committed,
   parseCSV,
   match,
+  invoiceStatus,
   payable,
   delivered,
   billed,
@@ -148,7 +149,9 @@ function edited(command, { db, users }) {
     return JSON.stringify([db.company, db.currency]);
   if (command.type === "decision")
     return JSON.stringify(db.decisions?.[command.key]);
-  const ids = [command.id, command.request].filter((id) => id != null);
+  const ids = [command.id, command.request, command.order].filter(
+    (id) => id != null,
+  );
   return JSON.stringify(
     [
       ...db.orders,
@@ -197,7 +200,7 @@ async function change(command, follow = false) {
     if (follow)
       detail(
         [...db.orders, ...db.requests].find(
-          (o) => o.id === (state.result || command.id),
+          (o) => o.id === (state.result || command.order || command.id),
         ),
       );
   } catch (e) {
@@ -376,7 +379,7 @@ const pending = () => [
 ];
 const late = (o) => open(o) && o.due < day();
 const expiring = (o) => o.due <= day(30);
-const held = (i) => !match(db, i) && i.status !== "Paid";
+const held = (i) => invoiceStatus(db, i) === "On hold";
 function alerts() {
   return [
     [
@@ -657,7 +660,7 @@ function badge(s) {
         ? "purple"
         : ["Overdue", "On hold", "Expired", "Rejected", "Revised"].includes(s)
           ? "red"
-          : ["Draft", "Cancelled"].includes(s)
+          : ["Draft", "Cancelled", "Withdrawn"].includes(s)
             ? "gray"
             : "orange";
   return '<span class="badge ' + c + '">' + esc(s) + "</span>";
@@ -759,6 +762,7 @@ const reqRows = (list) => [
       ],
       () => detail(o),
       o.status,
+      [...o.lines.map((l) => l.item), o.supplier, o.project].join(" "),
     ),
   ),
 ];
@@ -2143,8 +2147,7 @@ function records(p) {
       return [
         ["Invoice", "Supplier", "Order", "Amount", "Due", "Status"],
         db.invoices.map((i) => {
-          const s =
-            i.status === "Paid" ? "Paid" : held(i) ? "On hold" : "Matched";
+          const s = invoiceStatus(db, i);
           return row(
             [
               esc(i.id),
@@ -2747,6 +2750,20 @@ function detail(o) {
         change({ type: "transition", id: o.id, status: "Cancelled" });
       }
     });
+  if (
+    !po &&
+    ["Requested", "Rejected", "Approved", "Sourcing"].includes(s) &&
+    (can("Buyer") || (can("Requester") && o.author === user.id))
+  )
+    tools += btn("Withdraw request", () =>
+      form(
+        "Withdraw " + o.id,
+        '<p class="wide">The request stays in the list as withdrawn and can no longer be approved or ordered.</p>' +
+          field("Reason", "reason", "", "text", 'required maxlength="250"'),
+        "Withdraw",
+        (data) => change({ type: "withdraw", id: o.id, data }, true),
+      ),
+    );
   const source = db.requests.find((x) => po && x.id === o.request);
   if (source) tools += btn(source.id, () => detail(source));
   const linked = db.orders.find((x) => x.id === o.link);
@@ -2861,6 +2878,14 @@ function detail(o) {
             date(r.date) +
             " · " +
             esc(r.items) +
+            (r.undone
+              ? "<br>Undone · " +
+                esc(r.undone.name) +
+                " · " +
+                esc(r.undone.reason)
+              : r.lines && !o.closedShort && can("Receiver")
+                ? " " + btn("Undo " + r.id, () => undoReceipt(r), "", "link")
+                : "") +
             "</p>",
         )
         .join("") +
@@ -2868,6 +2893,18 @@ function detail(o) {
       tool("printer", "Print / PDF", () => window.print()) +
       tools +
       "</div>",
+  );
+}
+function undoReceipt(r) {
+  form(
+    "Undo " + r.id,
+    '<p class="wide">' +
+      esc(r.items) +
+      '</p><p class="wide">Use this for a delivery recorded by mistake. The units leave stock and the order goes back to waiting for them. Undoing is refused if the stock was used or a paid invoice covers it.</p>' +
+      field("Reason", "reason", "", "text", 'required maxlength="250"'),
+    "Undo receipt",
+    (data) =>
+      change({ type: "undoReceipt", id: r.id, order: r.po, data }, true),
   );
 }
 function quote(o) {
