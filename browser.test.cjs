@@ -52,7 +52,7 @@ const path=require("node:path");
     await drive.selectOption("OneDrive");
     await click("Save supplier");
     await page.getByText(/Saved locally · Connect/).waitFor();
-    await page.getByRole("row").filter({hasText:"Wheel"}).getByRole("button").click();
+    await page.getByRole("row").filter({hasText:"Wheel"}).filter({hasText:/MR-\d{4}/}).getByRole("button").click();
     await fill("Arrival","2026-03-16T09:30");
     await fill("Arrival zone","America/New_York");
     await click("Record PO");
@@ -84,6 +84,9 @@ const path=require("node:path");
       data:{id:"bikes",action:{source:"Counter",item:"Bicycle",qty:1200,week:4,id:"integration",price:20000}}});
     assert.equal(res.status(),200);
     await page.getByRole("cell",{name:"integration"}).waitFor();
+    // The forecast took DS-0001 when the desk was created.
+    await page.getByRole("cell",{name:"DS-0002",exact:true}).waitFor();
+    await page.getByRole("cell",{name:"W4 · 2026-03-23",exact:true}).waitFor();
     for(const tab of ["Bullwhip","Financials","Settings","Overview"])await click(tab);
     await click("Review weekly plan ↗");
     await page.getByText(/Bicycle Works · Snapshot/).waitFor();

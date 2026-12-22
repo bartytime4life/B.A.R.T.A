@@ -79,9 +79,63 @@ const Ops = (() => {
     return s;
   }
   function create(config){
-    const d={config:normalize(config),locations:["Main"],moves:[],suppliers:[],purchases:[],sales:[]};
-    analyze(d);
+    const d={config:structuredClone(normalize(config)),locations:["Main"],moves:[],suppliers:[],purchases:[],sales:[]};
+    return number(d,analyze(d));
+  }
+  // Permanent IDs shared with Purchasing Manager and Ledger, as set out in
+  // docs/alignment/ids.json. A number is never reused, even after a cancellation.
+  function number(d,x){
+    d.counters??={DS:0,MR:0};
+    const issue=prefix=>prefix+"-"+String(++d.counters[prefix]).padStart(4,"0");
+    const items=d.config.items,used=new Set();
+    for(const i of items)if(i.id!==undefined){
+      check(typeof i.id==="string"&&/^[A-Z0-9_-]{1,20}$/.test(i.id),"Item IDs use 1 to 20 capital letters, numbers, hyphens or underscores.");
+      check(!used.has(i.id),"Item ID "+i.id+" is already used.");
+      used.add(i.id);
+    }
+    for(const i of items)if(i.id===undefined){
+      const stem=i.name.normalize("NFKD").replace(/\p{M}/gu,"").toUpperCase().replace(/[^A-Z0-9_]+/g,"-").slice(0,20).replace(/^-+|-+$/g,"")||"ITEM";
+      let id=stem;
+      for(let n=2;used.has(id);n++)id=stem.slice(0,19-String(n).length)+"-"+n;
+      used.add(i.id=id);
+    }
+    // One demand signal per sale, and one per product and week of forecast.
+    for(const s of d.sales)s.signal??=issue("DS");
+    const key=(item,week)=>JSON.stringify([item,week]);
+    d.forecastSignals??=[];
+    const known=new Set(d.forecastSignals.map(f=>key(f.item,f.week)));
+    for(const p of d.config.products)p.forecast.forEach((qty,i)=>{
+      if(qty&&!known.has(key(p.name,i+1)))d.forecastSignals.push({id:issue("DS"),item:p.name,week:i+1});
+    });
+    // One material requirement per purchased item and need week. The plan is rebuilt
+    // on every change, so a need that returns to the same week keeps its number.
+    d.requirements??=[];
+    const rows=new Map(x.result.rows.filter(r=>!r.make).map(r=>[key(r.name,r.week),r]));
+    for(const m of d.requirements){
+      const r=rows.get(key(m.item,m.week));
+      if(r?.net){
+        Object.assign(m,{qty:r.net,release:r.release,status:"open"});
+        rows.delete(key(m.item,m.week));
+      }else if(m.status==="open"&&!(r?.end<0)){
+        // Stock and open purchase orders now meet the need, or the need itself is gone.
+        m.status=r?.qty||items.find(i=>i.name===m.item)?.safety?"covered":"cancelled";
+      }
+    }
+    for(const r of rows.values())if(r.net)
+      d.requirements.push({id:issue("MR"),item:r.name,week:r.week,release:r.release,qty:r.net,status:"open"});
     return d;
+  }
+  // Give a desk saved before IDs existed its numbers. Returns the same object when
+  // there is nothing to add. After a restore, counters continue from the replaced
+  // desk so numbers issued since the backup are not handed out again.
+  function upgrade(saved,counters){
+    const behind=Object.entries(counters??{}).some(([k,n])=>n>(saved.counters?.[k]??0));
+    if(saved.counters&&!behind)return saved;
+    const d=structuredClone(saved);
+    d.config=normalize(d.config);
+    d.counters??={DS:0,MR:0};
+    for(const [k,n] of Object.entries(counters??{}))d.counters[k]=Math.max(n,d.counters[k]??0);
+    return number(d,analyze(d));
   }
   // The ordered quantity is kept for receipt matching. Every total uses this.
   const saleUnits=s=>s.qty-(s.cancelled??0);
@@ -89,7 +143,7 @@ const Ops = (() => {
     return sum(d.moves.filter(m=>m.item===item&&(!location||m.location===location)).map(m=>m.qty));
   }
   function change(original,a){
-    const d=structuredClone(original), c=d.config=normalize(d.config);
+    const d=structuredClone(upgrade(original)), c=d.config=normalize(d.config);
     const item=c.items.find(i=>i.name===a.item);
     const week=n=>num(n,1,c.horizon);
     function move(name,qty,location,reason){
@@ -112,7 +166,9 @@ const Ops = (() => {
         break;
       }
       case "config":{
-        const next=normalize(a.config);
+        const next=structuredClone(normalize(a.config));
+        check(!c.weekStart||next.weekStart,"Keep the Week 1 Monday. Shared dates depend on it.");
+        for(const i of next.items)i.id??=c.items.find(j=>j.name===i.name)?.id;
         if(d.sales.length||d.moves.length||d.purchases.length){
           check(c.currency===next.currency&&
             c.items.every(i=>next.items.some(j=>i.name===j.name&&!!i.center===!!j.center))&&
@@ -237,12 +293,15 @@ const Ops = (() => {
         break;
       }
       case "sale":{
-        const sale={source:label(a.source),id:label(a.id),item:label(a.item),week:num(a.week,1),qty:num(a.qty,1),price:num(a.price)};
+        const sale={source:label(a.source),id:label(a.id),item:label(a.item),week:num(a.date===undefined?a.week:clockFor(c).weekOf(a.date),1),qty:num(a.qty,1),price:num(a.price)};
+        if(a.date!==undefined)sale.date=a.date;
         const old=d.sales.find(s=>s.source===sale.source&&s.id===sale.id);
         if(old){
           // A register may resend a receipt after it was corrected here.
           const booked={...old,...old.booked};
-          check(Object.keys(sale).every(k=>booked[k]===sale[k]),"Conflicting sale ID");
+          // Moving the planning calendar renumbers weeks but not dates.
+          check(Object.keys(sale).every(k=>booked[k]===sale[k]||(k==="week"&&sale.date&&booked.date===sale.date)||
+            (k==="date"&&!booked.date)),"Conflicting sale ID");
           return original;
         }
         // Only new sales must fit today's horizon and catalog.
@@ -290,8 +349,7 @@ const Ops = (() => {
       }
       default: throw Error("Unknown operation");
     }
-    analyze(d);
-    return d;
+    return number(d,analyze(d));
   }
   function analyze(d){
     const c=normalize(d.config);
@@ -386,6 +444,6 @@ const Ops = (() => {
     return {input,result,stats,signals,revenue,margin,inventory,committed,outstanding,proposals,labor,overtimeMinutes,
       budgetLeft:c.budget-committed-proposals};
   }
-  return {create,change,analyze,balance,normalize,resize,supplierDrive,saleUnits};
+  return {create,change,upgrade,analyze,balance,normalize,resize,supplierDrive,saleUnits};
 })();
 if(typeof module!=="undefined") module.exports=Ops;

@@ -42,12 +42,23 @@ function deskClock({weekStart,timeZone="UTC"}={}){
     if(!Number.isInteger(wall)||iso(wall)!==value)throw Error("Enter an arrival date and time to the minute.");
     return resolve(wall,choice,true);
   }
+  // Other modules exchange a week as the date of its Monday, never as a number.
+  function date(week){
+    if(!weekStart)throw Error("Set a planning Monday before sharing dates.");
+    return iso(monday(week)).slice(0,10);
+  }
+  function weekOf(value){
+    const day=/^\d{4}-\d\d-\d\d$/.test(value)?Date.parse(value+"T00:00Z")/minute:NaN;
+    if(!Number.isInteger(day)||iso(day).slice(0,10)!==value)throw Error("Enter a date as YYYY-MM-DD.");
+    if(!weekStart)throw Error("Set a planning Monday before using dates.");
+    return Math.floor((day-anchor)/span)+1;
+  }
   function locate(t){
     if(!Number.isSafeInteger(t)||!weekStart)throw Error("Set a planning Monday before scheduling deliveries.");
     const week=Math.floor((t+offset(t)-anchor)/span)+1;
     return {week,at:t-base(week)};
   }
-  return {base,elapsed,local,arrival,locate,dated:!!weekStart,
+  return {base,elapsed,local,arrival,locate,date,weekOf,dated:!!weekStart,
     wall:(week,value)=>base(week)+value+offset(base(week)+value)-monday(week)};
 }
 if(typeof module!=="undefined")module.exports=deskClock;

@@ -39,7 +39,7 @@ main{min-width:0}
 #context,label,small{color:#506862;font-size:13px;font-weight:600}
 h1{font-size:clamp(28px,3vw,40px);letter-spacing:-.045em;margin:2px 0 20px;line-height:1.2}
 h2{font-size:18px;letter-spacing:-.02em;margin:0 0 13px}
-p{color:#506862;margin:10px 0;max-width:84ch}
+p{color:#506862;margin:10px 0;max-width:84ch;overflow-wrap:anywhere}
 article,.metric{background:white;border:1px solid #dde4da;border-radius:12px;padding:20px;min-width:0}
 article{margin:16px 0}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
