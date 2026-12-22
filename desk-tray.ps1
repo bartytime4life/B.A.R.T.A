@@ -172,6 +172,22 @@ function Invoke-DeskAction($path,$payload) {
     catch { $notify.ShowBalloonTip(4000,'Production Demand Desk','Action failed. Check the connection and try again.',[Windows.Forms.ToolTipIcon]::Warning) }
     Update-DeskTray
 }
+function Confirm-DeskAction($question) {
+    [Windows.Forms.MessageBox]::Show($question,'Production Demand Desk','OKCancel','Question') -eq 'OK'
+}
+function Invoke-DeskCommand([scriptblock]$command,$done,$failed) {
+    try {
+        & $command
+        if ($done) { $notify.ShowBalloonTip(4000,'Production Demand Desk',$done,[Windows.Forms.ToolTipIcon]::Info) }
+    } catch { [void][Windows.Forms.MessageBox]::Show("$failed $($_.Exception.Message)",'Production Demand Desk') }
+}
+function Start-DeskBackup {
+    try {
+        $saved = Get-DeskData '/api/backups' @{command='create'}
+        $message = if ($saved.name) { 'Backup saved.' } else { 'Nothing has changed since the last backup.' }
+        $notify.ShowBalloonTip(4000,'Production Demand Desk',$message,[Windows.Forms.ToolTipIcon]::Info)
+    } catch { $notify.ShowBalloonTip(4000,'Production Demand Desk','The backup failed. See Settings > Backups in the desk.',[Windows.Forms.ToolTipIcon]::Warning) }
+}
 function Show-DeskReview {
     if (!$window.Visible) {
         $supplierSearch.Clear()
@@ -240,8 +256,13 @@ $icons = @{ok=New-CloudIcon '#049D89';warning=New-CloudIcon '#D98105';error=New-
 $notify = New-Object Windows.Forms.NotifyIcon
 $menu = New-Object Windows.Forms.ContextMenuStrip
 $notify.ContextMenuStrip = $menu
+$openDesk = $menu.Items.Add('Open desk')
+$openDesk.Add_Click({Invoke-DeskCommand { Open-Desk } '' 'Could not open the desk.'})
+$backupNow = $menu.Items.Add('Back up now')
+$backupNow.Add_Click({Start-DeskBackup})
+[void]$menu.Items.Add('-')
 $headline = $menu.Items.Add('Drive monitoring')
-$headline.Font = [Drawing.Font]::new($menu.Font,[Drawing.FontStyle]::Bold)
+$openDesk.Font = $headline.Font = [Drawing.Font]::new($menu.Font,[Drawing.FontStyle]::Bold)
 $lastCheck = $menu.Items.Add('Last check')
 $coverage = $menu.Items.Add('Profiles')
 $desktop = $menu.Items.Add('Desktop alerts')
@@ -259,6 +280,23 @@ $testButton = $menu.Items.Add('Test desktop notification')
 $testButton.Add_Click({
     try { Show-DeskAlert 'Test from the Demand Desk tray. No action needed.' }
     catch { [void][Windows.Forms.MessageBox]::Show('Windows could not send the test. Check Settings > System > Notifications > Production Demand Desk.','Desktop alerts') }
+})
+[void]$menu.Items.Add('-')
+$restart = $menu.Items.Add('Restart desk')
+$restart.Add_Click({
+    if (Confirm-DeskAction 'Restart the desk server? Save open edits first.') {
+        Invoke-DeskCommand { Restart-DeskServer } 'The desk restarted.' 'Could not restart the desk.'
+        Update-DeskTray
+    }
+})
+$quit = $menu.Items.Add('Quit')
+$quit.Add_Click({
+    if (Confirm-DeskAction 'Quit the desk? The desk, its feeds, backups and privacy monitoring stop until you open it from the Start menu or sign in again. Save open edits first.') {
+        try { Stop-Desk } catch {
+            [void][Windows.Forms.MessageBox]::Show($_.Exception.Message,'Production Demand Desk')
+        }
+        [Windows.Forms.Application]::Exit()
+    }
 })
 $window = New-Object Windows.Forms.Form
 $window.Font = [Drawing.Font]::new('Segoe UI',10)
@@ -417,6 +455,16 @@ try {
         function Show-DeskAlert($Message) { $script:testMessage = $Message }
         $testButton.PerformClick()
         if ($script:testMessage -notlike 'Test from*') { throw 'Missing test notification' }
+        function Confirm-DeskAction { $script:asked++; return $false }
+        function Restart-DeskServer { throw 'Restarted without confirmation' }
+        function Stop-Desk { $script:stopped = $true }
+        $script:asked = 0
+        $restart.PerformClick()
+        $quit.PerformClick()
+        if ($script:asked -ne 2 -or $script:stopped) { throw 'Restart and Quit must ask first' }
+        function Open-Desk { $script:opened = $true }
+        $openDesk.PerformClick()
+        if (!$script:opened) { throw 'Open desk did nothing' }
         function Get-DeskHealth { return 'Monitor overdue' }
         Update-DeskTray
         if ($notify.Text -notlike '*Monitor overdue') { throw 'Stale monitor should override connected status' }
@@ -425,6 +473,7 @@ try {
             [pscustomobject]@{id=$p.Name;profile=$p.Name;scope='supplier';source='Google Drive';business='Test';supplier='Sample';outcome='shared';message='Sharing detected';at=1797918620232}
         })
         function Get-DeskData($path,$body) {
+            if ($path -eq '/api/backups') { $script:backup = $body.command; return @{name='test'} }
             if ($path -eq '/api/sharing') {
                 if ($body.command -eq 'interval') { $fixtureCloud.intervalMinutes = $body.minutes }
                 return $fixtureCloud
@@ -438,6 +487,8 @@ try {
             $searched = if ($path.Contains('&supplier=Sample%20%26%2010%25_A')) { 'Sample & 10%_A' }
             return @{alerts=$fixtureRows;history=$events;more=($cursor -gt 51);supplier=$searched}
         }
+        $backupNow.PerformClick()
+        if ($script:backup -ne 'create') { throw 'Back up now did nothing' }
         $history.Checked = $false
         foreach ($choice in $cadence.DropDownItems) {
             $choice.PerformClick()

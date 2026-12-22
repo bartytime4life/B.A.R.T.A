@@ -178,6 +178,79 @@ function Send-DeskIncidents($Alerts, [long]$Last, $Recovered=@()) {
     return $Last
 }
 
+function Wait-Desk([scriptblock]$Ready,[int]$Seconds) {
+    $limit = [DateTime]::UtcNow.AddSeconds($Seconds)
+    do {
+        try { if (& $Ready) { return $true } } catch {}
+        Start-Sleep -Milliseconds 500
+    } while ([DateTime]::UtcNow -lt $limit)
+    return $false
+}
+
+function Test-DeskServer {
+    try { return [bool](Get-DeskData '/api/sharing').privateOnly } catch { return $false }
+}
+
+function Get-DeskListener {
+    $listener = Get-NetTCPConnection -LocalPort 4387 -State Listen -ErrorAction SilentlyContinue |
+        Select-Object -First 1 -ExpandProperty OwningProcess
+    if (!$listener) { return }
+    $owner = Get-CimInstance Win32_Process -Filter "ProcessId=$listener"
+    if ($owner -and ($owner.Name -ne 'node.exe' -or $owner.CommandLine -notmatch 'server\.cjs')) {
+        throw "Another program ($($owner.Name), process $listener) is using port 4387. Close it, then try again."
+    }
+    return $listener
+}
+
+function Stop-DeskScript([string]$Path) {
+    foreach ($process in Get-CimInstance Win32_Process -Filter "Name='powershell.exe'") {
+        if ($process.CommandLine -and $process.CommandLine.IndexOf($Path,[StringComparison]::OrdinalIgnoreCase) -ge 0) {
+            Stop-Process -Id $process.ProcessId -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
+function Stop-DeskServer {
+    $listener = Get-DeskListener
+    if (!$listener) { return }
+    # Include connection helpers started by the server.
+    & (Join-Path $env:SystemRoot 'System32\taskkill.exe') /PID $listener /T /F | Out-Null
+    if (!(Wait-Desk { !(Get-DeskListener) } 15)) {
+        throw 'The running desk server could not be stopped. Sign out of Windows, sign in and try again.'
+    }
+}
+
+function Start-DeskServer {
+    $config = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $PSScriptRoot 'monitor-config.json') | ConvertFrom-Json
+    # Starting without the database would create an empty desk.
+    if (![IO.File]::Exists((Join-Path $config.root 'desk.sqlite'))) {
+        throw "No desk data was found in $($config.root). If you moved the desk, run setup.cmd in its new folder."
+    }
+    $env:PORT = '4387'
+    Start-Process -FilePath $config.node -WorkingDirectory $config.root -ArgumentList 'server.cjs' -WindowStyle Hidden
+}
+
+function Restart-DeskServer {
+    Stop-DeskServer
+    # The monitor may start the server first. A second one exits because the port is in use.
+    if (!(Test-DeskServer)) { Start-DeskServer }
+    if (!(Wait-Desk { Test-DeskServer } 30)) { throw 'The desk server did not start. Run setup.cmd in the desk folder.' }
+}
+
+function Open-Desk([switch]$NoBrowser) {
+    if (!(Test-DeskServer)) {
+        if (!(Get-DeskListener)) { Start-DeskServer }
+        if (!(Wait-Desk { Test-DeskServer } 30)) { throw 'The desk server did not start. Run setup.cmd in the desk folder.' }
+    }
+    if (!$NoBrowser) { Start-Process "$base/operations.html" }
+}
+
+function Stop-Desk {
+    # The monitor goes first because it restarts the others.
+    Stop-DeskScript (Join-Path $PSScriptRoot 'desktop-monitor.ps1')
+    Stop-DeskServer
+}
+
 if ($FunctionsOnly) { return }
 if ($TestAlert) {
     Show-DeskAlert 'Test notification for OneDrive and Google Drive alerts. No action needed.'
@@ -187,7 +260,6 @@ $lock = [Threading.Mutex]::new($false,'Local\ProductionDemandDeskMonitor')
 try { $acquired = $lock.WaitOne(0) } catch [Threading.AbandonedMutexException] { $acquired = $true }
 if (!$acquired) { $lock.Dispose(); return }
 try {
-    $config = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot 'monitor-config.json') | ConvertFrom-Json
     $last = 0L
     $lastChange = -1L
     $warned = $false
@@ -200,7 +272,6 @@ try {
         } catch {}
     }
     $failures = 0
-    $env:PORT = '4387'
     $tray = $null
     while ($true) {
         if (!$tray -or $tray.HasExited) {
@@ -236,9 +307,9 @@ try {
             $failures++
             $cause = $_.Exception.GetBaseException()
             if ($cause -is [Net.Sockets.SocketException] -and $cause.SocketErrorCode -eq 'ConnectionRefused' -and
-                ($failures % 4 -eq 1) -and [IO.File]::Exists((Join-Path $config.root 'desk.sqlite'))) {
+                ($failures % 4 -eq 1)) {
                 try {
-                    Start-Process -FilePath $config.node -WorkingDirectory $config.root -ArgumentList 'server.cjs' -WindowStyle Hidden
+                    Start-DeskServer
                     $status = 'Starting'
                 } catch {}
             }
