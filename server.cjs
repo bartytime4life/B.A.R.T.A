@@ -1,3 +1,4 @@
+if(require.main===module&&process.env.DESK_LOG)require("./log.cjs")(process.env.DESK_LOG);
 const http=require("node:http");
 const {DatabaseSync}=require("node:sqlite");
 const fs=require("node:fs");

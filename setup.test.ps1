@@ -53,6 +53,9 @@ try {
     $null = Invoke-RestMethod "$url/api/desks" -Method Post -Headers @{Origin=$url} -ContentType 'application/json' -Body $body
     $server = Get-Listener
     $monitor = (Get-Scripts 'desktop-monitor.ps1').ProcessId
+    Assert ((Get-Content -Raw -LiteralPath (Join-Path $local 'server.log')) -match 'INFO Production Demand Desk http') 'Server log is missing'
+    $beat = Get-Content -Raw -Encoding UTF8 (Join-Path $local 'monitor-status.json') | ConvertFrom-Json
+    Assert ($beat.status -eq 'Running') "A desk without a drive reported $($beat.status)"
     Write-Output 'First install passed'
 
     Set-Content -LiteralPath (Join-Path $source 'update-marker.txt') 'new version'
@@ -67,8 +70,9 @@ try {
     Assert (@(Get-ChildItem (Join-Path $desk 'backups') -Filter '*.sqlite').Count) 'No backup after the update'
     Write-Output 'Update without signing out passed'
 
-    & $shell -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $local 'desk-tray.ps1') -SmokeTest | Out-Host
+    & $shell -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $local 'desk-tray.ps1') -SmokeTest | Tee-Object -Variable tray | Out-Host
     Assert (!$LASTEXITCODE) 'Tray window check failed'
+    Assert (($tray -join ' ') -match 'Desk running \| no drive connected') 'Tray is red without a drive'
     Write-Output 'Tray window passed'
 
     . (Join-Path $local 'desktop-monitor.ps1') -FunctionsOnly

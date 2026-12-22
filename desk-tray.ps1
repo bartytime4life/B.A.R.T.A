@@ -73,6 +73,7 @@ function Update-DeskTray {
         if ($history.Checked -and $term -and $report.supplier -cne $term) { throw 'Supplier filter unavailable' }
         if (!$cloud.privateOnly -or !$cloud.profileNames -or $null -eq $report.alerts) {throw 'Monitor unavailable'}
         $count = $report.alerts.Count
+        $backups = Get-DeskData '/api/backups'
         $review.Text = "Review alerts ($count)"
         $lastCheck.Text = 'OneDrive ' + (Format-DeskTime $cloud.lastProbe) + ' / Google Drive ' + (Format-DeskTime $cloud.google.lastProbe)
         $coverage.Text = "$(@($cloud.profileNames.psobject.Properties).Count) profiles  /  $($cloud.results.Count + $cloud.google.results.Count) supplier records"
@@ -90,6 +91,10 @@ function Update-DeskTray {
             Set-DeskStatus "Desktop alerts | $health" 'error'
         } elseif ($cloud.pausedUntil) {
             Set-DeskStatus ('Paused until ' + [DateTimeOffset]::FromUnixTimeMilliseconds($cloud.pausedUntil).LocalDateTime.ToString('t')) 'warning'
+        } elseif ($backups.error) {
+            Set-DeskStatus 'Backup failed | see Settings, Backups' 'warning'
+        } elseif (!$count -and (Test-DriveUnused $cloud $report.alerts)) {
+            Set-DeskStatus 'Desk running | no drive connected' 'ok'
         } elseif ($cloud.google.overdue -or ($cloud.google.configured -and !$cloud.google.connected)) { Set-DeskStatus "Google Drive $googleState" 'error' }
         elseif ($state -ne 'Connected' -and !$cloud.google.connected) { Set-DeskStatus "OneDrive $state" 'error' }
         elseif ($count) { Set-DeskStatus "Connected | $count open alerts" 'warning' }
@@ -288,6 +293,11 @@ $restart.Add_Click({
         Invoke-DeskCommand { Restart-DeskServer } 'The desk restarted.' 'Could not restart the desk.'
         Update-DeskTray
     }
+})
+$openLog = $menu.Items.Add('Open server log')
+$openLog.Add_Click({
+    $file = Join-Path $env:LOCALAPPDATA 'ProductionDemandDesk\server.log'
+    Invoke-DeskCommand { Start-Process notepad.exe ('"' + $file + '"') } '' 'Could not open the log.'
 })
 $quit = $menu.Items.Add('Quit')
 $quit.Add_Click({
