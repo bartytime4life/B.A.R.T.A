@@ -186,6 +186,16 @@ function startSharing({db,state,connectors,directory,env={},graph=require("./gra
     results.set(key,{id,name,message:graph.account||native?"Queued":"Connect OneDrive to verify access."});
     queue.add(key);notify();void drain();
   }
+  // A restore can add, drop or move suppliers without a supplier edit.
+  function refresh(id){
+    const data=state().find(d=>d.id===id)?.data;
+    const names=data?.suppliers??data?.supplierAccess?.map(e=>e.name)??[];
+    for(const key of new Set([...results.keys(),...queue])){
+      const [desk,name]=JSON.parse(key);
+      if(desk===id&&!names.includes(name)){results.delete(key);queue.delete(key)}
+    }
+    for(const name of names)enqueue(id,name,data);
+  }
   function all(){
     for(const {id,data} of state())for(const name of data.suppliers??data.supplierAccess?.map(e=>e.name)??[])enqueue(id,name,data);
   }
@@ -347,6 +357,6 @@ function startSharing({db,state,connectors,directory,env={},graph=require("./gra
   void googleMonitor.poll();
   if(saved())void connect("resume",saved());
   else if(native)all();
-  return {command,status,enqueue,poll,log,close(){stopped=true;clearInterval(timer);googleMonitor.close();graph.close()}};
+  return {command,status,enqueue,refresh,poll,log,close(){stopped=true;clearInterval(timer);googleMonitor.close();graph.close()}};
 }
 module.exports={startSharing,reconcile};

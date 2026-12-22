@@ -9,7 +9,7 @@ const HOUR=3600000, pattern=/^desk-(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)-(\d{3}
 
 function startBackups({db,directory,recent=24,days=30,now=Date.now}){
   if(!directory)return {status:()=>({enabled:false,files:[]}),create(){throw Error("Backups are off")},restore(){throw Error("Backups are off")},close(){}};
-  let error=null,saved=null;
+  let error=null,saved={};
   const print=source=>createHash("sha256").update(JSON.stringify(
     source.prepare("SELECT id,version,data FROM desk ORDER BY id").all())).digest("hex");
   function open(name){
@@ -39,10 +39,12 @@ function startBackups({db,directory,recent=24,days=30,now=Date.now}){
     const mark=print(db);
     if(!db.prepare("SELECT 1 FROM desk").get())return null;
     const latest=list()[0];
-    if(latest&&saved===null){
-      try{const copy=open(latest.name);try{saved=print(copy)}finally{copy.close()}}catch{saved=""}
+    // The remembered contents only count while that file is still the newest copy.
+    if(latest&&saved.name!==latest.name){
+      saved={name:latest.name};
+      try{const copy=open(latest.name);try{saved.mark=print(copy)}finally{copy.close()}}catch{}
     }
-    if(latest&&saved===mark)return null;
+    if(latest&&saved.mark===mark)return null;
     fs.mkdirSync(directory,{recursive:true});
     const at=Math.max(now(),(latest?.at??0)+1);
     const name="desk-"+new Date(at).toISOString().replace(/[:.]/g,"-")+".sqlite";
@@ -54,7 +56,7 @@ function startBackups({db,directory,recent=24,days=30,now=Date.now}){
       try{if(print(copy)!==mark)throw Error("Backup does not match the desk data")}finally{copy.close()}
       fs.renameSync(target,path.join(directory,name));
     }catch(e){fs.rmSync(target,{force:true});throw e}
-    saved=mark;
+    saved={name,mark};
     prune();
     return name;
   }
