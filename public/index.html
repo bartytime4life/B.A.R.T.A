@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Production Demand Desk</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.mjs"></script></head>
+<body><main><header><p class="eyebrow">OPERATIONS / BUYER WORKBENCH</p><h1>Production Demand Desk</h1><p>Read the forecast. Find the material gap. Decide what to do before production slips.</p><span id="badge" class="badge">SYNTHETIC TRAINING DATA</span></header>
+<section class="card" aria-labelledby="scenario"><div class="split"><h2 id="scenario">01 / Scenario controls</h2><button id="reset" type="button">Reload demo</button></div>
+<div class="controls"><label>Forecast increase <select id="uplift"><option value="0">None</option><option value="10">+10%</option><option value="25">+25%</option><option value="50">+50%</option></select></label><label>Delay scheduled receipts <select id="delay"><option value="0">None</option><option value="1">1 week</option><option value="2">2 weeks</option></select></label><label>Load plan JSON<input type="file" id="file" accept=".json,application/json"></label></div><p id="status" role="status"></p></section>
+<section class="cards" id="metrics" aria-label="Plan summary"></section>
+<section class="card"><div class="split"><h2>02 / Buyer action queue</h2><button id="download" type="button">Export CSV</button></div><p>Prioritized by release date. Record your decision and export the queue before closing the page. Nothing is sent to suppliers.</p><div id="actions"></div></section>
+<section class="card"><h2>03 / Material outlook</h2><p>Projected ending stock with scheduled receipts only. Negative means unmet demand; the preview does not assume suggested orders arrive.</p><div id="outlook"></div></section>
+<section class="card"><h2>04 / Demand drivers</h2><p>Planned build = higher of forecast and firm orders for each product and week. Orders consume forecast in their own week.</p><div id="drivers"></div></section>
+<footer>Weekly buckets · Single-level bill of materials · No ERP or supplier connection</footer></main></body></html>
