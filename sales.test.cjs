@@ -70,6 +70,21 @@ test("corrections keep fulfilled units, history and receipt matching",()=>{
   assert.equal(Ops.analyze(act(next,"correctSale",plus)).stats[1].sold[2],10);
   assert.throws(()=>act(Ops.change(stocked(),{type:"config",config:two}),"correctSale",plus),/Return the fulfilled/);
 });
+test("a resent receipt matches after its original week leaves the horizon",()=>{
+  let d=act(booked(),"correctSale",{item:"Kit",week:2,qty:10,price:2000});
+  d=Ops.change(d,{type:"config",config:{...Ops.resize(d.config,2)}});
+  assert.equal(Ops.change(d,sale),d);
+  assert.throws(()=>Ops.change(d,{...sale,id:"new"}),/1 to 2/);
+  assert.throws(()=>Ops.change(d,{...sale,id:"new",week:1,item:"Part"}),/finished product/);
+});
+test("a fully cancelled sale can be corrected without reopening demand",()=>{
+  const fix={item:"Kit",week:4,qty:0,price:2000};
+  const d=act(act(booked(),"cancelSale",{qty:10}),"correctSale",fix);
+  assert.equal(d.sales[0].week,4);
+  assert.equal(Ops.saleUnits(d.sales[0]),0);
+  assert.equal(Ops.analyze(d).revenue,0);
+  assert.throws(()=>act(booked(),"correctSale",fix));
+});
 test("the POS endpoint can only book, and a resent receipt stays a duplicate",async t=>{
   const server=start(":memory:",0,"test-only");
   await once(server,"listening");

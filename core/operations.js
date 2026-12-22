@@ -237,8 +237,7 @@ const Ops = (() => {
         break;
       }
       case "sale":{
-        const sale={source:label(a.source),id:label(a.id),item:label(a.item),week:week(a.week),qty:num(a.qty,1),price:num(a.price)};
-        check(c.products.some(p=>p.name===a.item),"Sale must match a finished product");
+        const sale={source:label(a.source),id:label(a.id),item:label(a.item),week:num(a.week,1),qty:num(a.qty,1),price:num(a.price)};
         const old=d.sales.find(s=>s.source===sale.source&&s.id===sale.id);
         if(old){
           // A register may resend a receipt after it was corrected here.
@@ -246,6 +245,9 @@ const Ops = (() => {
           check(Object.keys(sale).every(k=>booked[k]===sale[k]),"Conflicting sale ID");
           return original;
         }
+        // Only new sales must fit today's horizon and catalog.
+        week(sale.week);
+        check(c.products.some(p=>p.name===sale.item),"Sale must match a finished product");
         d.sales.push({...sale,filled:0});
         break;
       }
@@ -275,7 +277,7 @@ const Ops = (() => {
           if(c.products.find(p=>p.name===s.item).stocked)move(s.item,entry.qty,a.location,"Return "+s.source+" "+s.id);
         }else{
           const before={item:s.item,week:s.week,qty:saleUnits(s),price:s.price};
-          const after={item:label(a.item),week:week(a.week),qty:num(a.qty,Math.max(1,s.filled)),price:num(a.price)};
+          const after={item:label(a.item),week:week(a.week),qty:num(a.qty,before.qty?Math.max(1,s.filled):0),price:num(a.price)};
           check(c.products.some(p=>p.name===after.item),"Sale must match a finished product");
           check(after.item===s.item||!s.filled,"Return the fulfilled units before changing the product.");
           check(Object.keys(after).some(k=>after[k]!==before[k]),"Change at least one value");
