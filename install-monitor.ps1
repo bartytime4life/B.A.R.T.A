@@ -31,7 +31,7 @@ if (Test-Path -LiteralPath $configFile) {
     }
 }
 # Fails if another program uses the port.
-$null = Get-DeskListener
+$null = Get-VerifiedDeskListener
 
 Write-Host 'Stopping the running desk, if any...'
 # The monitor goes first because it restarts the others.

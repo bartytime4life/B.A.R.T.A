@@ -210,8 +210,17 @@ function Stop-DeskScript([string]$Path) {
     }
 }
 
-function Stop-DeskServer {
+function Get-VerifiedDeskListener {
+    # Another project can also run server.cjs, so the desk must answer before it is stopped.
     $listener = Get-DeskListener
+    if ($listener -and !(Wait-Desk { Test-DeskServer } 10)) {
+        throw "Process $listener is using port 4387 but does not answer as the desk. Close it, or sign out of Windows if it is the desk, then try again."
+    }
+    return $listener
+}
+
+function Stop-DeskServer {
+    $listener = Get-VerifiedDeskListener
     if (!$listener) { return }
     # Include connection helpers started by the server.
     & (Join-Path $env:SystemRoot 'System32\taskkill.exe') /PID $listener /T /F | Out-Null
@@ -225,6 +234,12 @@ function Start-DeskServer {
     # Starting without the database would create an empty desk.
     if (![IO.File]::Exists((Join-Path $config.root 'desk.sqlite'))) {
         throw "No desk data was found in $($config.root). If you moved the desk, run setup.cmd in its new folder."
+    }
+    # Pick up settings saved in Windows since this script started.
+    foreach ($scope in 'Machine','User') {
+        foreach ($setting in [Environment]::GetEnvironmentVariables($scope).GetEnumerator()) {
+            if ($setting.Key -like 'DESK_*') { Set-Item -LiteralPath "Env:$($setting.Key)" -Value $setting.Value }
+        }
     }
     $env:PORT = '4387'
     Start-Process -FilePath $config.node -WorkingDirectory $config.root -ArgumentList 'server.cjs' -WindowStyle Hidden

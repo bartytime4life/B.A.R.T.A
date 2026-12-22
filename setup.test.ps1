@@ -73,12 +73,29 @@ try {
 
     . (Join-Path $local 'desktop-monitor.ps1') -FunctionsOnly
     $server = Get-Listener
+    $saved = Join-Path $work 'saved backups'
+    [Environment]::SetEnvironmentVariable('DESK_BACKUP_DIR',$saved,'User')
     Restart-DeskServer
     Assert ((Get-Listener) -and (Get-Listener) -ne $server) 'Restart kept the old server'
+    Assert ((Invoke-RestMethod "$url/api/backups").directory -eq $saved) 'Restart ignored a saved Windows setting'
     Stop-Desk
     Start-Sleep -Seconds 2
     Assert (!(Get-Listener)) 'Quit left the server running'
     Assert (!(Get-Scripts 'desktop-monitor.ps1')) 'Quit left the monitor running'
+
+    $foreign = Join-Path $work 'server.cjs'
+    Set-Content -LiteralPath $foreign "require('node:http').createServer((q,r)=>r.end('other')).listen(4387,'127.0.0.1')"
+    $program = Start-Process node.exe -WorkingDirectory $work -ArgumentList 'server.cjs' -WindowStyle Hidden -PassThru
+    Assert (Wait-Desk { Get-Listener } 15) 'Other program did not start'
+    $ErrorActionPreference = 'Continue'
+    $message = & $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $desk 'setup.ps1') -NoUpdate -NoBrowser 2>&1 | Out-String
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    Assert ($code -ne 0 -and !$program.HasExited) "Setup stopped another program: $message"
+    Stop-Process -Id $program.Id -Force
+    Assert (Wait-Desk { !(Get-Listener) } 15) 'Other program did not stop'
+    Write-Output 'Other server.cjs left running'
+
     Assert ((New-Object -ComObject WScript.Shell).CreateShortcut($menuLink).Arguments -like '*desk-open.ps1*') 'Start menu shortcut is missing'
     & $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $local 'desk-open.ps1') -NoBrowser
     Assert (!$LASTEXITCODE -and (Test-DeskServer)) 'Start menu shortcut did not start the server'
@@ -96,6 +113,7 @@ try {
     Assert ((Get-Listener) -eq $server) 'Refused setup still stopped the desk'
     Write-Output 'Empty copy refused, running desk untouched'
 } finally {
+    [Environment]::SetEnvironmentVariable('DESK_BACKUP_DIR',$null,'User')
     Get-Scripts 'desktop-monitor.ps1' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
     Get-Scripts 'desk-tray.ps1' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
     $listener = Get-Listener

@@ -12,6 +12,8 @@ Double-click `setup.cmd` in this folder. Use it for the first install, for every
 
 The first start creates `desk.sqlite` and later starts back it up. If your desk data is in the previously installed folder and the new folder has none, setup stops without changing anything. To install without downloading, run `setup.cmd -NoUpdate`.
 
+Setup and **Restart desk** start the server again without anything you set only in a terminal. Save settings such as `DESK_POS_TOKEN` and `DESK_BACKUP_DIR` as Windows user variables instead: search Start for **Edit environment variables for your account**, add them under **User variables**, then choose **Restart desk**.
+
 Setup allows its own scripts to run without changing the Windows script policy. A policy set by an organization can still block them.
 
 ### Windows background monitoring
