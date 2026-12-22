@@ -482,6 +482,48 @@ export function apply(db, user, c) {
       }
       return o.id + " · " + t;
     }
+    case "closeShort": {
+      buyer();
+      const o = byId(db.orders, c.id);
+      check(
+        o.status === "Partial",
+        "Only a partly received order can be closed short.",
+        409,
+      );
+      const reason = label(v.reason);
+      // Keep the approved quantity in ordered. The received quantity becomes
+      // final, so totals, invoice matching and incoming supply all follow it.
+      const short = o.lines.filter((l) => l.received < l.qty);
+      for (const l of short) {
+        l.ordered = l.qty;
+        l.qty = l.received;
+      }
+      o.closedShort = {
+        id: user.id,
+        name: user.name,
+        reason,
+        time: new Date().toISOString(),
+      };
+      o.status = "Received";
+      // Let the remaining demand be requested again.
+      for (const a of db.demand)
+        if (a.link && a.link === o.request && short.some((l) => l.sku === a.id))
+          delete a.link;
+      return o.id + " · Closed short · " + reason;
+    }
+    case "reopen": {
+      buyer();
+      const req = byId(db.requests, c.id);
+      check(
+        req.status === "Converted" &&
+          db.orders.find((o) => o.id === req.link)?.status === "Cancelled",
+        "Only a request with a cancelled order can be reopened.",
+        409,
+      );
+      delete req.link;
+      req.status = req.quotes?.length ? "Sourcing" : "Approved";
+      return req.id + " · Reopened";
+    }
     case "quote": {
       buyer();
       const o = byId(db.requests, c.id);

@@ -382,6 +382,67 @@ try {
       document.querySelector("#balances tbody td:nth-child(4)")?.textContent ===
       "2",
   );
+  const command = async (page, x) => {
+    const now = await state(page);
+    const body = { ...x, revision: now.revision, uid: now.user.id };
+    assert.equal((await post(page, body)).status(), 200);
+    return (await state(page)).db;
+  };
+  const line = { item: "Cable", qty: 10, unit: "ea", price: 5 };
+  const paper = {
+    supplier: "Example",
+    category: "General",
+    due: "2099-01-01",
+    requester: "Test Admin",
+    lines: [line],
+  };
+  const pr = (await command(p, { type: "document", kind: "PR", data: paper }))
+    .requests[0].id;
+  const review = (id, status) => command(r, { type: "transition", id, status });
+  await review(pr, "Approved");
+  const draft = async () =>
+    (
+      await command(p, {
+        type: "document",
+        kind: "PO",
+        data: paper,
+        request: pr,
+      })
+    ).orders[0].id;
+  const doomed = await draft();
+  const send = (id, status) => command(p, { type: "transition", id, status });
+  await send(doomed, "Cancelled");
+  await p.reload();
+  await click(p, "Requisitions");
+  await click(p, pr);
+  await click(p, "Reopen request");
+  await wait(p, "Create purchase order");
+  const partial = await draft();
+  await send(partial, "Pending approval");
+  await review(partial, "Rejected");
+  await p.reload();
+  await click(p, "Purchase orders");
+  await click(p, partial);
+  await wait(p, "Edit");
+  assert.equal(
+    await p.getByRole("button", { name: "Submit for approval" }).count(),
+    0,
+  );
+  await click(p, "Edit");
+  await click(p, "Save draft");
+  await click(p, "Submit for approval");
+  await wait(p, "Requires an independent approver.");
+  await review(partial, "Approved");
+  await send(partial, "Issued");
+  await command(p, { type: "receive", id: partial, data: { q0: 8 } });
+  await p.reload();
+  await click(p, partial);
+  await click(p, "Close short");
+  await fill(p, "reason", "Supplier discontinued it");
+  await click(p, "Close order");
+  await wait(p, "Total $40.00");
+  await wait(p, "of 10");
+  await p.keyboard.press("Escape");
   await click(p, "Settings");
   await click(p, "Edit rules");
   await fill(p, "second", "100");

@@ -618,6 +618,8 @@ if (!process.argv[2]) {
     "contract",
     "vendor",
     "receive",
+    "closeShort",
+    "reopen",
     "quote",
     "invoice",
     "csv",
@@ -626,6 +628,70 @@ if (!process.argv[2]) {
       () => cmd({ role: "Viewer" }, type, { id, status: "Issued" }),
       (e) => e.status === 403,
     );
+  policy(null, null);
+  const recovery = initial("demo");
+  const act = (u, type, rest = {}) => {
+    const c = { type, ...rest };
+    apply(recovery, u, c);
+    reconcile(recovery);
+    return c.result;
+  };
+  const move = (u, id, status) => act(u, "transition", { id, status });
+  const need = recovery.demand.find((d) => d.proposed > 1);
+  const wanted = {
+    ...data,
+    supplier: need.supplier,
+    due: need.date,
+    lines: [{ item: need.name, qty: need.proposed, unit: "ea", price: 3 }],
+  };
+  const ask = act(r, "document", {
+    kind: "PR",
+    data: wanted,
+    demand: demandKey(need),
+  });
+  move(b, ask, "Approved");
+  const orderIt = () =>
+    act(a, "document", { kind: "PO", data: wanted, request: ask });
+  const dropped = orderIt();
+  assert.throws(() => act(a, "reopen", { id: ask }), /cancelled order/);
+  move(a, dropped, "Cancelled");
+  assert.throws(orderIt, /approved/);
+  act(a, "reopen", { id: ask });
+  assert.equal(recovery.requests[0].status, "Approved");
+  assert.throws(() => act(a, "reopen", { id: ask }), /cancelled order/);
+  const short = orderIt();
+  move(a, short, "Pending approval");
+  move(b, short, "Approved");
+  move(a, short, "Issued");
+  const close = (u, reason = "Discontinued") =>
+    act(u, "closeShort", { id: short, data: { reason } });
+  assert.throws(() => close(a), /partly received/);
+  act(w, "receive", { id: short, data: { q0: 1 } });
+  assert.throws(
+    () => close(w),
+    (e) => e.status === 403,
+  );
+  assert.throws(() => close(a, " "));
+  const linkedDemand = () => recovery.demand.filter((d) => d.link === ask);
+  assert.equal(linkedDemand().length, 1);
+  close(a);
+  const closed = recovery.orders[0];
+  assert.equal(closed.status, "Received");
+  assert.equal(closed.lines[0].qty, 1);
+  assert.equal(closed.lines[0].ordered, need.proposed);
+  assert.equal(closed.closedShort.reason, "Discontinued");
+  assert.equal(linkedDemand().length, 0);
+  assert.equal(
+    recovery.inventory.find((i) => i.id === need.id).summary.incoming,
+    0,
+  );
+  act(f, "invoice", {
+    data: { id: "SHORT", amount: 3, po: short, due: need.date },
+  });
+  act(f, "pay", { id: "SHORT" });
+  assert.equal(recovery.invoices[0].status, "Paid");
+  assert.throws(() => close(a), /partly received/);
+  console.log("Short closing and cancelled order recovery passed");
   console.log(
     "Role, approval, receipt, payment and reconciliation checks passed",
   );
