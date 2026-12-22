@@ -1,5 +1,5 @@
 // All dates are relative week numbers. Negative offsets remain visible.
-function plan({items,capacity,forecast,orders,strategy,approved,policy={},calendars=[],locks=[],weekStart,timeZone,
+function plan({items,capacity,forecast,orders,strategy,approved,policy={},calendars=[],locks=[],weekStart,timeZone,currentWeek=1,
   products=[{name:items[0].name,forecast,orders,strategy,approved}],
   horizon=products[0]?.forecast?.length}) {
   function count(n) {
@@ -7,6 +7,9 @@ function plan({items,capacity,forecast,orders,strategy,approved,policy={},calend
     return n;
   }
   if(!Number.isInteger(horizon)||horizon<1||horizon>520) throw Error("Choose 1–520 weeks.");
+  if(!Number.isInteger(currentWeek)||currentWeek<1||currentWeek>horizon) throw Error("Choose a current week inside the planning horizon.");
+  for(const l of locks)if(l.finish<currentWeek)
+    throw Error("Record any output from "+l.id+" and unlock it before planning from Week "+currentWeek+".");
   if(!["due","orders","priority","review"].includes(policy.rule??"due")||
      !["planned","firm"].includes(policy.supply??"planned"))throw Error("Unknown scheduling policy");
   const index=new Map(items.map(i=>[i.name,i]));
@@ -127,7 +130,9 @@ function plan({items,capacity,forecast,orders,strategy,approved,policy={},calend
       stock=count(available+required-qty);
       projected=end;
       // Forecast components only. Confirmed assembly consumes that forecast.
-      const base=product?.strategy==="ATO"?net+Math.max(0,product.forecast[week-1]-required):net;
+      // A locked run that started before this week has already drawn its parts.
+      const consuming=release<currentWeek?net-locked:net;
+      const base=product?.strategy==="ATO"?consuming+Math.max(0,product.forecast[week-1]-required):consuming;
       for(const [child,n] of Object.entries(item.parts??{})){
         if(!base) continue;
         const bucket=needs.get(child);
@@ -148,6 +153,6 @@ function plan({items,capacity,forecast,orders,strategy,approved,policy={},calend
   const baseline={hold,demand,schedules,rows,loads:[...prior,...review.loads()].sort((a,b)=>a.week-b.week)};
   if(policy.rule==="review")return baseline;
   const level=typeof require==="function"?require("./level.js"):levelPlan;
-  return level({baseline,sorted,active,roots,index,capacity,horizon,policy,calendar,locks});
+  return level({baseline,sorted,active,roots,index,capacity,horizon,policy,calendar,locks,currentWeek});
 }
 if(typeof module!=="undefined") module.exports=plan;

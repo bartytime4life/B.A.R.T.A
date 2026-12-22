@@ -1,10 +1,13 @@
 // Finite weekly scheduling. The unconstrained MRP supplies the original
 // finished-product requirements, never the dates of component orders.
 function levelPlan(context,retry){
-  const {baseline,sorted,active,roots,index,capacity,horizon,policy}=context;
+  const {baseline,sorted,active,roots,index,capacity,horizon,policy,currentWeek}=context;
   const {rule="due",supply="planned"}=policy;
   const zeros=()=>Array(horizon+1).fill(0);
   const calendar=context.calendar(),locks=context.locks,conflicts=[];
+  // Opening stock is on hand now. Nothing new can start or be ordered in
+  // a week that has already passed.
+  const open=week=>week>=currentWeek;
   function room(item,week){
     return calendar.get(item.center,week).blocks.reduce((n,b)=>n+Math.max(0,b.limit-b.used),0);
   }
@@ -41,11 +44,11 @@ function levelPlan(context,retry){
     // Withhold the buffer once per component, even when many parents share it.
     let buffer=item.safety??0;
     for(const lot of lots){
-      if(lot.date>1)break;
+      if(lot.date>currentWeek)break;
       const taken=Math.min(buffer,lot.qty);
       lot.qty-=taken;buffer-=taken;
     }
-    job(item,buffer,1,"Safety",0);
+    job(item,buffer,currentWeek,"Safety",0);
   }
   for(const row of baseline.rows){
     const p=roots.get(row.name);
@@ -94,11 +97,11 @@ function levelPlan(context,retry){
     if(days.has(by))return days.get(by);
     let available=0;
     for(const lot of ledgerFor(item).lots)if(lot.date<=by)available+=lot.qty;
-    if(by>item.lead){
+    if(open(by-item.lead)){
       if(item.center){
         const cutoff=by-item.lead;
         let units=0;
-        for(let w=1;w<=cutoff;w++)units+=Math.floor(room(item,w)/item.minutes);
+        for(let w=currentWeek;w<=cutoff;w++)units+=Math.floor(room(item,w)/item.minutes);
         for(const [name,n] of Object.entries(item.parts??{}))
           units=Math.min(units,Math.floor(possible(index.get(name),cutoff,memo)/n));
         available+=units;
@@ -128,7 +131,7 @@ function levelPlan(context,retry){
   function provide(item,qty,by,gate){
     // Purchases within lead time can cover any residual shortage. Leave
     // existing supply available for earlier, more constrained releases.
-    const canBuy=!item.center&&!item.tracked&&supply==="planned"&&by>item.lead;
+    const canBuy=!item.center&&!item.tracked&&supply==="planned"&&open(by-item.lead);
     if(canBuy&&!item.arrivals?.length)return true;
     const {lots}=ledgerFor(item);
     // Use the latest eligible receipt first to preserve earlier availability.
@@ -143,18 +146,18 @@ function levelPlan(context,retry){
     if(!qty||canBuy)return true;
     if(!item.center)return fail(item.name+(item.tracked||supply==="firm"?" awaiting supply":" supplier lead time"));
     if(possible(item,by,new Map())<qty)return fail(item.name+" supply or production capacity");
-    for(let finish=by;finish>item.lead&&qty;finish--){
+    for(let finish=by;open(finish-item.lead)&&qty;finish--){
       const take=fit(item,qty,finish,"Build");
       qty-=take;
     }
-    if(qty&&by<=item.lead)return fail(item.name+" production lead time");
+    if(qty&&!open(by-item.lead))return fail(item.name+" production lead time");
     return !qty;
   }
   function reserve(item,qty,finish,kind){
     if(kind==="Parts")return parts(item,qty,finish);
     if(kind==="Safety")return provide(item,qty,finish);
     const start=finish-item.lead;
-    if(start<1)return fail(item.name+" production lead time");
+    if(!open(start))return fail(item.name+" production lead time");
     const gate={ready:0};
     if(!parts(item,qty,start,gate))return false;
     if(calendar.place(item,start,qty,undo,null,false,Math.max(gate.ready,readyAt(item,start)))!==qty)
@@ -165,7 +168,7 @@ function levelPlan(context,retry){
   function fit(item,qty,finish,kind){
     let limit=qty;
     if(kind!=="Parts"&&kind!=="Safety"){
-      if(finish<=item.lead){fail(item.name+" production lead time");return 0}
+      if(!open(finish-item.lead)){fail(item.name+" production lead time");return 0}
       limit=Math.min(qty,Math.floor(room(item,finish-item.lead)/item.minutes));
       if(limit<qty)blocker=item.center+" capacity";
     }
@@ -220,6 +223,7 @@ function levelPlan(context,retry){
   // Fixed orders have first claim on parts. Flag missing inputs without
   // releasing their capacity or moving their completion dates.
   for(const l of [...locks].sort((a,b)=>a.start-b.start)){
+    if(!open(l.start))continue; // Started runs have already drawn their parts.
     const fixed=calendar.get(l.center,l.start).blocks.find(b=>b.name===l.shift).runs.find(r=>r.lock===l.id);
     for(const [name,units] of Object.entries(index.get(l.item).parts??{})){
       const child=index.get(name),requested=units*l.qty;
@@ -227,7 +231,7 @@ function levelPlan(context,retry){
       const gate={ready:0};
       let reserved;
       if(child.arrivals?.length){
-        reserved=!child.tracked&&supply==="planned"&&l.start>child.lead?requested:Math.min(requested,
+        reserved=!child.tracked&&supply==="planned"&&open(l.start-child.lead)?requested:Math.min(requested,
           ledgerFor(child).lots.reduce((n,lot)=>n+(lot.date<=l.start?lot.qty:0),0));
         provide(child,reserved,l.start,gate);
       }else reserved=fit(child,requested,l.start,"Safety");
@@ -241,14 +245,14 @@ function levelPlan(context,retry){
   // Prefer the latest on-time completion. Only after protecting on-time
   // slots try late work, in the same business order.
   for(const j of jobs){
-    for(let w=j.due;w>=1&&j.remaining;w--){
+    for(let w=j.due;open(w)&&j.remaining;w--){
       assign(j,w);
-      if(j.kind!=="Parts"&&j.kind!=="Safety"&&w<=j.item.lead)break;
+      if(j.kind!=="Parts"&&j.kind!=="Safety"&&!open(w-j.item.lead))break;
     }
-    if(j.due<1)j.reason="Before planning horizon";
+    if(!open(j.due))j.reason=currentWeek===1?"Before planning horizon":"Due before current week";
   }
   for(const j of jobs){
-    for(let w=Math.max(1,j.due+1);w<=horizon&&j.remaining;w++)assign(j,w);
+    for(let w=Math.max(currentWeek,j.due+1);w<=horizon&&j.remaining;w++)assign(j,w);
     if(j.remaining)allocations.push({name:j.item.name,due:j.due,finish:null,qty:j.remaining,
       kind:j.kind,priority:j.priority,reason:j.reason||"Outside horizon",status:"Unscheduled"});
   }
@@ -284,7 +288,7 @@ function levelPlan(context,retry){
     let stock=item.stock??0;
     for(let week=1;week<=horizon;week++){
       const qty=gross[week],inbound=item.receipts?.[week]??0;
-      const net=!item.center&&!item.tracked&&supply==="planned"&&week>item.lead
+      const net=!item.center&&!item.tracked&&supply==="planned"&&open(week-item.lead)
         ?Math.max(0,qty+(item.safety??0)-stock-inbound):planned[week];
       const end=stock+inbound+net-qty,release=week-item.lead;
       if(qty||net||inbound||roots.has(item.name))

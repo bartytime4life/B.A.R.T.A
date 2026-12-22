@@ -125,6 +125,9 @@ const Ops = (() => {
         d.config=next;
         break;
       }
+      case "week":
+        c.currentWeek=week(a.week);
+        break;
       case "location":
         check(!d.locations.includes(label(a.name)),"Location already exists");
         d.locations.push(a.name); break;
@@ -258,6 +261,7 @@ const Ops = (() => {
     const c=normalize(d.config);
     const horizon=num(c.horizon,1,520);
     const weeks=Array.from({length:horizon},(_,i)=>i+1);
+    const current=num(c.currentWeek??1,1,horizon);
     for(const field of ["name","profile"]) label(c[field]);
     check(/^[A-Z]{3}$/.test(c.currency),"Check currency");
     num(c.budget);num(c.rate);num(c.observed,1,horizon);
@@ -273,7 +277,8 @@ const Ops = (() => {
       const sold=weeks.map(()=>0),filled=weeks.map(()=>0);
       for(const s of sales){sold[s.week-1]+=s.qty;filled[s.week-1]+=s.filled}
       const orders=sold.map((v,i)=>v-filled[i]);
-      const forecast=p.forecast.map((v,i)=>Math.max(0,v-filled[i]));
+      // Unsold forecast lapses once its week has passed. Booked orders stay due.
+      const forecast=p.forecast.map((v,i)=>i+1<current?0:Math.max(0,v-filled[i]));
       return {name:p.name,sold,filled,revenue:sum(sales.map(s=>s.qty*s.price)),input:{...p,orders,forecast}};
     });
     const open=p=>p.cancelled?0:p.qty-p.received;
@@ -288,14 +293,16 @@ const Ops = (() => {
         if(p.item===i.name&&open(p)){
           if(Object.keys(p.tracking??{}).length||p.pendingETA)tracked=true;
           if(p.pendingETA||p.due>horizon)continue;
-          receipts[p.due]=(receipts[p.due]??0)+open(p);
-          if(p.arrivalMinute!=null)arrivals.push({...clock.locate(p.arrivalMinute),qty:open(p)});
+          // An overdue delivery cannot arrive before the current week.
+          const due=Math.max(p.due,current);
+          receipts[due]=(receipts[due]??0)+open(p);
+          if(p.arrivalMinute!=null&&p.due>=current)arrivals.push({...clock.locate(p.arrivalMinute),qty:open(p)});
         }
       }
       return {...i,stock:balance(d,i.name),receipts,arrivals,tracked};
     });
     const input={items,capacity:c.capacity,horizon,policy:c.policy??{},products:stats.map(s=>s.input),
-      calendars:c.calendars??[],locks:d.locks??[],timeZone:c.timeZone,weekStart:c.weekStart};
+      calendars:c.calendars??[],locks:d.locks??[],timeZone:c.timeZone,weekStart:c.weekStart,currentWeek:current};
     if(stats.length===1) Object.assign(input,{orders:stats[0].input.orders,forecast:stats[0].input.forecast,
       strategy:stats[0].input.strategy,approved:stats[0].input.approved});
     const result=schedule(input);
