@@ -303,10 +303,11 @@ export const billed = (db, o, except) =>
 // Items are payable once received. Paid and earlier invoices use up the
 // delivered value first. Invoices for extra charges alone need no receipt.
 // New invoices are stored at the front of the list.
-export function match(db, invoice) {
+export function invoiceStatus(db, invoice) {
+  if (invoice.status === "Paid") return "Paid";
   const o = db.orders.find((o) => o.id === invoice.po);
-  if (!o || !committed(o)) return false;
-  if (!invoice.amount) return true;
+  if (!o || !committed(o)) return "On hold";
+  if (!invoice.amount) return "Matched";
   const at = db.invoices.indexOf(invoice);
   const used = db.invoices.reduce(
     (s, i, n) =>
@@ -315,5 +316,11 @@ export function match(db, invoice) {
         : s,
     0,
   );
-  return used + cents(invoice.amount) <= cents(delivered(o));
+  const claimed = used + cents(invoice.amount);
+  if (claimed <= cents(delivered(o))) return "Matched";
+  return open(o) && claimed <= cents(total(o))
+    ? "Awaiting delivery"
+    : "On hold";
 }
+export const match = (db, invoice) =>
+  ["Matched", "Paid"].includes(invoiceStatus(db, invoice));

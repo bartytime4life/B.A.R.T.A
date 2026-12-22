@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { Readable } from "node:stream";
-import { day, lineage } from "./model.mjs";
+import { day, lineage, invoiceStatus } from "./model.mjs";
 import { calculate } from "./desk/planning.mjs";
 import assert from "node:assert/strict";
 import {
@@ -662,6 +662,8 @@ if (!process.argv[2]) {
     "receive",
     "closeShort",
     "reopen",
+    "withdraw",
+    "undoReceipt",
     "quote",
     "invoice",
     "csv",
@@ -734,6 +736,137 @@ if (!process.argv[2]) {
   assert.equal(recovery.invoices[0].status, "Paid");
   assert.throws(() => close(a), /partly received/);
   console.log("Short closing and cancelled order recovery passed");
+  const undoing = initial("empty");
+  const go = (u, type, rest = {}) => {
+    const c = { type, ...rest };
+    run(undoing, u, c);
+    return c.result;
+  };
+  for (const [sku, tracking] of [
+    ["PLAIN", "Quantity"],
+    ["TRACED", "Lot + serial"],
+  ])
+    go(p, "inventory", {
+      data: { ...part, id: sku, name: sku, tracking, onHand: 0, auto: false },
+    });
+  const goods = {
+    ...data,
+    supplier: "  supplier ",
+    lines: ["PLAIN", "TRACED"].map((sku) => ({
+      sku,
+      item: sku,
+      qty: 2,
+      unit: "ea",
+      price: 5,
+    })),
+  };
+  const addVendor = (name) =>
+    go(a, "vendor", {
+      data: {
+        name,
+        category: "Parts",
+        terms: "Net 30",
+        email: "",
+        contact: "",
+        notes: "",
+      },
+    });
+  addVendor("Supplier");
+  const buy = go(a, "document", { kind: "PO", data: goods });
+  assert.equal(undoing.orders[0].supplier, "Supplier");
+  assert.equal(undoing.suppliers.length, 1);
+  assert.throws(() => addVendor("SUPPLIER"), /already saved as Supplier/);
+  for (const [u, status] of [
+    [a, "Pending approval"],
+    [b, "Approved"],
+    [a, "Issued"],
+  ])
+    go(u, "transition", { id: buy, status });
+  const bills = (number, amount) =>
+    go(f, "invoice", {
+      data: { id: number, amount, po: buy, due: action.date },
+    });
+  bills("U-1", 20);
+  assert.equal(
+    invoiceStatus(undoing, undoing.invoices[0]),
+    "Awaiting delivery",
+  );
+  go(f, "invoice", {
+    id: "U-1",
+    data: { id: "U-1", amount: 20.01, po: buy, due: action.date },
+  });
+  assert.equal(invoiceStatus(undoing, undoing.invoices[0]), "On hold");
+  go(f, "invoice", {
+    id: "U-1",
+    data: { id: "U-1", amount: 20, po: buy, due: action.date },
+  });
+  const deliver = () => {
+    go(w, "receive", {
+      id: buy,
+      data: { q0: 2, q1: 2, lot1: "L1", serials1: "A,B" },
+    });
+    return undoing.receipts[0].id;
+  };
+  const undo = (id, u = w) =>
+    go(u, "undoReceipt", { id, data: { reason: "Wrong order" } });
+  // The server rolls back a refused command. Mirror that for direct calls.
+  const refuse = (fn, error) => {
+    const before = structuredClone(undoing);
+    assert.throws(fn, error);
+    for (const k of Object.keys(undoing)) delete undoing[k];
+    Object.assign(undoing, before);
+  };
+  const first = deliver();
+  refuse(
+    () => undo(first, a),
+    (e) => e.status === 403,
+  );
+  undo(first);
+  assert.equal(undoing.orders[0].status, "Issued");
+  assert.deepEqual(
+    undoing.inventory.map((i) => [i.onHand, i.lots.length, i.summary.incoming]),
+    [
+      [0, 0, 2],
+      [0, 0, 2],
+    ],
+  );
+  refuse(() => undo(first), /already undone/);
+  const again = deliver();
+  go(w, "movement", {
+    id: "TRACED",
+    data: { kind: "Issue", qty: 1, reason: "Used" },
+  });
+  refuse(() => undo(again), /used, moved or adjusted/);
+  assert.equal(undoing.inventory[0].onHand, 2);
+  go(f, "pay", { id: "U-1" });
+  refuse(() => undo(again), /already paid/);
+  const wish = (u) =>
+    go(u, "document", {
+      kind: "PR",
+      data: { ...goods, lines: [{ ...goods.lines[0], sku: "" }] },
+    });
+  const withdraw = (u, id) =>
+    go(u, "withdraw", { id, data: { reason: "Not needed" } });
+  const mine = wish(r);
+  assert.throws(
+    () => withdraw({ ...r, id: 99 }, mine),
+    (e) => e.status === 403,
+  );
+  withdraw(r, mine);
+  assert.equal(undoing.requests[0].status, "Withdrawn");
+  assert.throws(() => withdraw(r, mine), /withdrawn/);
+  assert.throws(() => go(b, "transition", { id: mine, status: "Approved" }));
+  go(p, "inventory", {
+    id: "PLAIN",
+    data: { ...undoing.inventory[0], auto: true },
+  });
+  const automatic = undoing.requests[0];
+  assert.ok(automatic.automatic);
+  withdraw(a, automatic.id);
+  assert.equal(undoing.inventory[0].auto, false);
+  assert.equal(undoing.requests[0].id, automatic.id);
+  assert.equal(undoing.inventory[0].summary.waiting, undefined);
+  console.log("Withdrawn requests, undone receipts and supplier names passed");
   console.log(
     "Role, approval, receipt, payment and reconciliation checks passed",
   );

@@ -861,7 +861,7 @@ dialog h2 {
   }
 }
 @media print {
-  body:has(dialog[open]) :is(aside, #shell, .controls, .bare, #toast) {
+  body:has(dialog[open]) :is(aside, #shell, .controls, .bare, .link, #toast) {
     display: none;
   }
   dialog[open] {

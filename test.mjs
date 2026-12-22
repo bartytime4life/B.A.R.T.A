@@ -455,6 +455,42 @@ try {
   await wait(p, "Total $40.00");
   await wait(p, "of 10");
   await p.keyboard.press("Escape");
+  const extra = { ...line, item: "Second item", qty: 1 };
+  const oops = (
+    await command(p, {
+      type: "document",
+      kind: "PO",
+      data: { ...paper, lines: [line, extra] },
+    })
+  ).orders[0].id;
+  await send(oops, "Pending approval");
+  await review(oops, "Approved");
+  await send(oops, "Issued");
+  await command(p, { type: "receive", id: oops, data: { q0: 10, q1: 0 } });
+  await p.reload();
+  await click(p, oops);
+  await p.getByRole("button", { name: /^Undo GR-/ }).click();
+  await fill(p, "reason", "Counted the wrong box");
+  await click(p, "Undo receipt");
+  await p.getByText(/^GR-.*Undone/).waitFor();
+  await wait(p, "Issued");
+  await p.keyboard.press("Escape");
+  const unwanted = (
+    await command(p, {
+      type: "document",
+      kind: "PR",
+      data: { ...paper, lines: [line, extra] },
+    })
+  ).requests[0].id;
+  await p.reload();
+  await click(p, "Requisitions");
+  await p.locator("#q").fill("second item");
+  await click(p, unwanted);
+  await click(p, "Withdraw request");
+  await fill(p, "reason", "Changed my mind");
+  await click(p, "Withdraw");
+  await wait(p, "Withdrawn");
+  await p.keyboard.press("Escape");
   await click(p, "Settings");
   await click(p, "Edit rules");
   await fill(p, "second", "100");

@@ -41,6 +41,10 @@ The server validates writes against the current workspace revision. A form saves
 
 If a supplier will not deliver the rest of a partly received order, a buyer can choose **Close short**. The received quantities become final, the order total and incoming supply follow them, and the original quantities stay visible. For a tracked item in automatic mode, a remaining shortage can create a new request for approval. After an order is cancelled, a buyer can open its request and choose **Reopen request** to order again.
 
+Requesters can withdraw their own requests, and buyers can withdraw any request that has no order yet. A receiver can undo a delivery recorded by mistake from the order. Its units leave stock and the order waits for them again. Undo is refused after the stock has been used or moved, after a paid invoice covers it, or for receipts recorded before this option was added.
+
+An invoice for goods that have not arrived shows as **Awaiting delivery**. **On hold** means it claims more than the order allows. Supplier names that differ only in capitals or spacing are treated as the same supplier.
+
 ## Approval rules and spending limits
 
 Admins can open **Settings → Edit rules**. Both amounts use the workspace currency. A blank second-review threshold keeps one independent approval for every submission. A blank order maximum leaves the order size unrestricted.
