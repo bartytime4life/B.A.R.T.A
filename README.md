@@ -165,7 +165,7 @@ The Windows tray and monitor keep working without a password. They use a key tha
 
 ### Shared IDs and dates
 
-The desk gives its records permanent IDs so Purchasing Manager and Ledger can refer to them. The formats come from the [alignment spec](docs/alignment/README.md). [Export files](#export-files-for-purchasing-manager-and-ledger) share the records with them. The desk can also [read stock and orders from Purchasing Manager](#stock-and-orders-from-purchasing-manager).
+The desk gives its records permanent IDs so Purchasing Manager and Ledger can refer to them. The formats come from the [alignment spec](docs/alignment/README.md). [Export files](#export-files-for-purchasing-manager-and-ledger) share the records with them, and the desk can [read stock and orders from Purchasing Manager](#stock-and-orders-from-purchasing-manager).
 
 | ID | Given to | Where you see it |
 | --- | --- | --- |
@@ -196,7 +196,7 @@ If a file is missing or was altered, the desk keeps the last figures it could tr
 
 ### Export files for Purchasing Manager and Ledger
 
-The desk can publish its demand and material requirements as files that Purchasing Manager and Ledger read. It is off until you turn it on. Neither program imports the files yet, and the desk does not read theirs yet.
+The desk can publish its demand and material requirements as files that Purchasing Manager and Ledger read. It is off until you turn it on. Neither program imports the files yet.
 
 1. Set up the [shared data folder](#shared-data-folder) and put a `site.json` in it. Copy [the example](docs/alignment/site.example.json) and change the site, name, currency and time zone. The desk's currency and time zone must match.
 2. In **Settings → Export files**, a site admin selects **Turn on**. One desk can publish for a site, and it cannot be switched later, because two desks would use the same `DS-` and `MR-` numbers.

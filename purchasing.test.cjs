@@ -154,7 +154,7 @@ test("another currency and a desk without a calendar are refused",t=>{
 test("the server connects one desk, follows new files and keeps the last figures on a problem",async t=>{
   const root=folder(t),dir=path.join(root,"outbox","purchasing");
   t.mock.method(console,"error",()=>{});
-  const server=start(":memory:",0,"pos",{root});
+  const server=start(":memory:",0,"pos",{dataRoot:root});
   await once(server,"listening");
   t.after(()=>{server.closeAllConnections();server.close()});
   const origin="http://127.0.0.1:"+server.address().port;
@@ -195,6 +195,24 @@ test("the server connects one desk, follows new files and keeps the last figures
   const entries=changes.filter(e=>e.action==="purchasing");
   assert.deepEqual(entries.map(e=>[e.user_name,e.source.kind]),[["Purchasing Manager","import_file"],["Not signed in","screen"]]);
   assert.deepEqual(entries[0].after.shared.items,{"WHEEL-26":{stock:12}});
+  // With export files on, new stock changes the requirement the desk publishes.
+  const wanted=()=>{
+    const out=path.join(root,"outbox","desk");
+    return fs.readdirSync(out).filter(n=>n.includes("material_requirement")).sort()
+      .flatMap(n=>fs.readFileSync(path.join(out,n),"utf8").trimEnd().split("\n").map(JSON.parse)).filter(r=>r.record.item==="WHEEL-26").at(-1).record.qty;
+  };
+  const files=async command=>{
+    const r=await fetch(origin+"/api/outbox",{method:"POST",headers:{"Content-Type":"application/json",origin},body:JSON.stringify({command,id:"a"})});
+    assert.equal(r.status,200,await r.clone().text());
+  };
+  await files("enable");
+  assert.equal(wanted(),188);
+  fs.rmSync(dir,{recursive:true});
+  const newer=publisher(dir);
+  newer("item",wheel);newer("stock_balance",stock(30));
+  await post("a",{type:"config",config:{...saved.data.config,budget:7}});
+  await files("publish");
+  assert.equal(wanted(),170);
   // A new item ID takes effect with the same save.
   fs.rmSync(dir,{recursive:true});
   const again=publisher(dir);

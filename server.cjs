@@ -62,11 +62,11 @@ function start(file,port,token,options={}){
   const state=()=>db.prepare("SELECT * FROM desk ORDER BY rowid").all().map(r=>({...r,data:JSON.parse(r.data)}));
   const connectors=require("./connectors.cjs").startConnectors({...options,state,db,notify,apply:applyDelivery});
   connectors.wake();
-  const purchasing=require("./purchasing.cjs").startPurchasing({root:options.root,desks:state,write(row,data){
+  const purchasing=require("./purchasing.cjs").startPurchasing({root:options.dataRoot,desks:state,write(row,data){
     accounts.transaction(()=>{
       if(!db.prepare("UPDATE desk SET data=?,version=version+1 WHERE id=? AND version=?")
         .run(JSON.stringify(data),row.id,row.version).changes)throw Error("The desk changed. Trying again shortly.");
-      accounts.recordDesk({id:null,name:"Purchasing Manager"},row.id,{type:"purchasing"},row.data,data,{source:{kind:"import_file",name:"purchasing"}});
+      recordDesk({id:null,name:"Purchasing Manager"},row.id,{type:"purchasing"},row.data,data,{source:{kind:"import_file",name:"purchasing"}});
     });
     notify();
   }});
