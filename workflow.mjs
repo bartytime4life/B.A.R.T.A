@@ -708,6 +708,7 @@ export function apply(db, user, c) {
       db.receipts.unshift({
         id: receipt,
         po: o.id,
+        by: user.id,
         date: day(),
         items,
         lines: o.lines.map((l, i) => ({

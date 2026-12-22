@@ -16,7 +16,8 @@ import {
   requireRole,
   roles,
 } from "./workflow.mjs";
-import { dailyBackup, database } from "./snapshot.mjs";
+import { dailyBackup, database, outboxPlace } from "./snapshot.mjs";
+import { createOutbox, numberSuppliers } from "./outbox.mjs";
 const sql = new DatabaseSync(database);
 sql.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT NOT NULL,login TEXT UNIQUE NOT NULL,role TEXT NOT NULL,hash TEXT NOT NULL,active INTEGER DEFAULT 1);
@@ -109,6 +110,80 @@ function session(res, user, secure) {
       (secure ? "; Secure" : ""),
   );
 }
+// Records shared with Ledger and the Demand Desk. A problem there must not stop
+// anyone's work: the change is saved, Settings shows the reason, and the next
+// save or check catches up.
+const outbox =
+  outboxPlace?.site && createOutbox(sql, outboxPlace.dir, outboxPlace.site);
+let shared =
+  outboxPlace &&
+  (outbox
+    ? { files: 0, folder: outboxPlace.dir, held: 0, reasons: [] }
+    : { off: "There is no site.json in the data folder." });
+let held = [];
+let staged = false;
+function shareFailed(err) {
+  if (shared?.error !== err.message)
+    console.error("Sharing records failed", err.message);
+  shared = { error: err.message };
+}
+// Call inside the transaction that saves the workspace.
+function stage(db, user) {
+  if (!outbox) return;
+  if (db.demo) {
+    shared = { off: "Demo data is not shared." };
+    return;
+  }
+  sql.exec("SAVEPOINT outbox");
+  try {
+    held = outbox.stage(db, user);
+    staged = true;
+  } catch (err) {
+    sql.exec("ROLLBACK TO outbox");
+    staged = false;
+    shareFailed(err);
+  }
+  sql.exec("RELEASE outbox");
+}
+// Call after that transaction has been committed.
+function share(full = false) {
+  if (!staged) return;
+  try {
+    outbox.flush(full || !!shared.error);
+    shared = {
+      ...outbox.summary(),
+      folder: outboxPlace.dir,
+      held: held.length,
+      reasons: held.slice(0, 5).map((h) => h.id + ": " + h.reason),
+    };
+  } catch (err) {
+    shareFailed(err);
+  }
+}
+function save(db, user) {
+  numberSuppliers(db);
+  run(
+    "UPDATE workspace SET revision=revision+1,data=? WHERE id=1",
+    JSON.stringify(db),
+  );
+  stage(db, user);
+}
+// At start, number the suppliers of an older workspace and share anything not
+// shared yet. Later checks only retry after a failure.
+function catchUp() {
+  if (staged) return share(true);
+  const system = { id: 0 };
+  transact(() => {
+    const row = get("SELECT data FROM workspace");
+    if (!row) return;
+    const db = JSON.parse(row.data);
+    const old = !db.warehouses;
+    if (old) reconcile(db);
+    if (numberSuppliers(db) || old) save(db, system);
+    else stage(db, system);
+  });
+  share(true);
+}
 const attempts = new Map();
 let lastCheck;
 function refreshExpiry() {
@@ -126,11 +201,9 @@ function refreshExpiry() {
         { id: 0, name: "Replenishment", login: "system" },
         "Daily stock review · " + generated.join(", "),
       );
-    run(
-      "UPDATE workspace SET revision=revision+1,data=? WHERE id=1",
-      JSON.stringify(db),
-    );
+    save(db, { id: 0 });
   });
+  share();
   lastCheck = today;
 }
 // A failed backup must not stop the app. Settings shows the problem instead,
@@ -152,12 +225,18 @@ function saveBackup() {
 }
 saveBackup();
 refreshExpiry();
+catchUp();
 setInterval(() => {
   saveBackup();
   try {
     refreshExpiry();
   } catch (err) {
     console.error("Stock refresh failed", err.message);
+  }
+  try {
+    if (outbox && !shared.off) catchUp();
+  } catch (err) {
+    shareFailed(err);
   }
 }, 60000).unref();
 function snapshot(user, desk = false) {
@@ -249,6 +328,7 @@ function snapshot(user, desk = false) {
     db,
     roles,
     backup: user.role === "Admin" ? backup : null,
+    shared: user.role === "Admin" ? shared : null,
     users:
       user.role === "Admin"
         ? sql.prepare("SELECT " + fields + " FROM users ORDER BY name").all()
@@ -333,10 +413,13 @@ export async function api(req, res, path) {
         if (v.solo === true)
           db.policy = { second: null, maximum: null, solo: true };
         if (v.company?.trim()) db.company = v.company.trim();
+        numberSuppliers(db);
         run("INSERT INTO workspace VALUES(1,1,?)", JSON.stringify(db));
+        stage(db, u);
         audit(u, "Workspace initialized · " + v.mode);
         return u;
       });
+      share();
       session(res, admin, false);
       return send(200, snapshot(admin));
     }
@@ -364,7 +447,7 @@ export async function api(req, res, path) {
       return send(200, {
         revision: exists.revision,
         uid: user.id,
-        ...(user.role === "Admin" && !desk ? { backup } : {}),
+        ...(user.role === "Admin" && !desk ? { backup, shared } : {}),
       });
     if (!post && ["/api/state", "/api/desk/state"].includes(path))
       return send(200, snapshot(user, desk));
@@ -474,12 +557,10 @@ export async function api(req, res, path) {
       }
       for (const step of v.steps || []) audit(user, step);
       audit(user, msg);
-      run(
-        "UPDATE workspace SET revision=revision+1,data=? WHERE id=1",
-        JSON.stringify(db),
-      );
+      save(db, user);
       return msg;
     });
+    share();
     return send(200, { ...snapshot(user, desk), message, result: v.result });
   } catch (e) {
     send(e.status || 400, {
