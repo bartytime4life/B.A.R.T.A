@@ -11,6 +11,7 @@ import {
   merge,
 } from "./model.mjs";
 import { calculate, validate, shift } from "./desk/planning.mjs";
+import { ledgerAction, postCharges } from "./ledger.mjs";
 import { payableAction } from "./payables.mjs";
 import { readFileSync } from "node:fs";
 import {
@@ -368,6 +369,10 @@ export function apply(db, user, c) {
         v.currency === db.currency || !db.budgets?.length,
         "Budget currency cannot be relabeled.",
       );
+      check(
+        v.currency === db.currency || !db.journals?.length,
+        "Currency is locked after posting.",
+      );
       db.currency = v.currency;
       db.company = label(v.company);
       return "Workspace updated";
@@ -657,6 +662,7 @@ export function apply(db, user, c) {
       const o = byId(db.orders, c.id);
       check(open(o));
       const receipt = next("GR");
+      const charges = [];
       let n = 0;
       const items = o.lines
         .map((l, i) => {
@@ -669,7 +675,19 @@ export function apply(db, user, c) {
             );
           l.received = +(l.received + q).toFixed(3);
           check(l.received <= l.qty, "Receipt exceeds remaining quantity");
-          const landed = cents(v["landed" + i] ?? 0);
+          const freight = cents(v["landed" + i] ?? 0),
+            duty = cents(v["duty" + i] ?? 0),
+            other = cents(v["other" + i] ?? 0);
+          const landed = freight + duty + other;
+          if (landed)
+            charges.push({
+              sku: l.sku,
+              line: i + 1,
+              qty: q,
+              freight,
+              duty,
+              other,
+            });
           check(
             !landed || (l.sku && q),
             "Allocate landed charges only to inventory received now.",
@@ -712,6 +730,7 @@ export function apply(db, user, c) {
         })
         .join(", ");
       check(n > 0, "Enter a quantity");
+      postCharges(db, user, o, receipt, charges);
       db.receipts.unshift({ id: receipt, po: o.id, date: day(), items });
       o.status = o.lines.every((l) => l.received === l.qty)
         ? "Received"
@@ -772,6 +791,12 @@ export function apply(db, user, c) {
     case "signContract":
     case "terminateContract":
       return contractAction(db, user, c, ensure);
+    case "accounts":
+    case "postInvoice":
+    case "taxCode":
+    case "closePeriod":
+      allow("Finance");
+      return ledgerAction(db, user, c);
     case "invoice":
     case "schedulePayment":
     case "scheduleBatch":

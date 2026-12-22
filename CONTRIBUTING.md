@@ -17,6 +17,7 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 | sourcing.mjs | RFQ deadlines, offer revisions, full-order awards, agreement lifecycle and contract capacity checks |
 | budgets.mjs | Cost centers, departmental limits, independent budget reviews, document commitments and production forecasts |
 | payables.mjs | Invoice recording, schedule proposals, payment records, early discounts and monthly cash projections |
+| ledger.mjs | Purchase tax, account mappings, balanced invoice, payment and receipt journals, monthly summaries and cumulative closes |
 | trace.mjs | Lot and serial identities, receipt metadata, holds and rotation |
 | model.mjs | Shared calculations, CSV handling and synthetic data |
 | index.html, app.mjs, style.css | Purchasing interface |

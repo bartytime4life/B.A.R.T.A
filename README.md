@@ -49,6 +49,17 @@ Admins can open **Settings → Edit rules**. Both amounts use the workspace curr
 - The per-order maximum applies when submitting, approving and issuing a purchase order. An order exactly at the maximum is allowed. Buyers can save larger drafts for revision. **Return to draft** clears reviews and requires a new submission. Existing activity records remain available.
 - These controls apply to each document individually. They do not track cumulative budget usage or convert amounts when the workspace currency changes.
 
+## Purchasing ledger and month-end close
+
+Use **Invoices → General ledger** as Finance or Admin. This is a purchasing subledger in workspace currency. It exchanges journals with external accounting systems by CSV. It does not send entries to a hosted ERP or include opening balances, sales, payroll, inventory consumption or manufacturing journals.
+
+1. **Before posting**, review **Accounts** against your chart. Codes must be distinct. The first journal (including a receipt carrying charges) locks the mapping and currency. Assign the PO cost center before that PO's first journal. Existing paid bills and historical receipts are not automatically posted. Reconcile those separately at cutover.
+2. **Tax codes** stores a percentage with up to two decimal places and a recoverable or expense treatment. Create a new code for a rate change. None means no tax. The selected rate applies once to the entire PO after confirmed credits, rounded to cents. Verify the proposed gross amount against the supplier bill. Tax enters the budget commitment, and posting checks available funding for taxed bills. There is no automatic jurisdiction selection, mixed line taxation, tax filing or discount-related tax adjustment.
+3. **Receiving** records freight, duty and other charges allocated manually per inventory line for that delivery. They increase both inventory cost books and post a separate debit to inventory and credit to landed clearing on receipt. Do not enter freight already billed as a PO line again. Reconcile the clearing account with separate carrier and customs bills externally. These accruals do not create extra supplier payments or PO budget commitments.
+4. **Post invoice** locks a matched bill. Enter an open posting date for a late bill, keeping the original invoice date. Posting debits purchases and the applicable tax account and credits AP. **Mark paid** posts the invoice first if necessary, then debits AP and credits cash and any early discount. Discounts use the gross bill. Check the account mapping and tax treatment before posting. Posted documents cannot be edited or reversed in this version.
+5. Select a month to review account activity and export CSV journals, tax details and landed charges. Amounts use decimal currency units. Import each journal once as a group, preserving all lines and the journal ID. Exports can overlap. **Production Demand Desk → Live inventory → Purchasing ledger** shows posted monthly purchases, taxes, charges, payments, net AP movement and close status. Only aggregate ledger data is sent to that panel.
+6. **Close period** permanently locks purchasing postings through a completed calendar month. Review open receipts, legacy records, unposted bills, clearing accounts and external reconciliation first. Back up the database. Supply a reconciliation reference. The server verifies balanced cumulative totals and rejects undated unpaid bills or unposted bills due for posting through the cutoff. Close history retains the user, timestamp, reference, journal count and cumulative totals. Closing does not freeze production planning or operational stock movements.
+
 ## Accounts payable and payment planning
 
 1. In **Invoices → Record invoice**, select a committed PO. Finance or Admin checks the supplier document against the prefilled PO quantities and prices. Enter the supplier invoice date, invoice number, amount after confirmed credits and payment due date. One invoice covers the whole PO. Use the original quantities before credits. If applicable, enter the early payment percentage and last eligible date.
@@ -132,7 +143,7 @@ Outstanding requests, drafts and open orders for the SKU block duplicate automat
 4. Manual additions and approved count gains use the estimated price. Issues, disposals and approved losses consume the oldest financial layers for FIFO and a proportional share of pooled value for weighted average. The last unit clears residual cents. Bin transfers and assigning trace identities leave both values unchanged. FIFO financial layers are independent of physical FEFO or FIFO picks.
 5. Check **Zero cost** and **Includes estimates** before relying on totals. These flags remain while a pooled average could include those inputs. Count reports retain their original estimated variance. Use the count reference in the cost ledger for the two posted valuations.
 
-These operational reports do not post general ledger entries, allocate manufacturing overhead, or calculate impairment or write-downs.
+Receipt charges create purchasing journals. The valuation reports themselves do not allocate manufacturing overhead or calculate impairment or write-downs.
 
 ## Warehouses and bins
 

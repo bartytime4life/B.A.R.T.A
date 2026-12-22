@@ -322,7 +322,12 @@ export function invoiceIssues(db, invoice) {
       if (billed.price !== line.price)
         issues.push(label + "unit price differs");
     });
-  if (Math.round(invoice.amount * 100) !== Math.round(net.amount * 100))
+  if (invoice.tax && invoice.tax.base !== Math.round(net.amount * 100))
+    issues.push("Recalculate tax after credits");
+  if (
+    Math.round(invoice.amount * 100) !==
+    Math.round(net.amount * 100) + (invoice.tax?.amount || 0)
+  )
     issues.push("Net amount differs");
   return issues;
 }

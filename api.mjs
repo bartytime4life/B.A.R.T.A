@@ -144,6 +144,7 @@ setInterval(() => {
     console.error("Stock refresh failed", err.message);
   }
 }, 60000).unref();
+import { ledgerReport, ledgerView } from "./ledger.mjs";
 import { cashReport } from "./payables.mjs";
 import { budgetReport } from "./budgets.mjs";
 import { agreement } from "./sourcing.mjs";
@@ -159,6 +160,7 @@ function snapshot(user, desk = false) {
     contract.summary = agreement(db, contract);
   if (desk)
     return {
+      ledger: ledgerReport(db),
       cash: cash.months,
       budget: {
         balances: budget.balances,
@@ -301,6 +303,7 @@ function snapshot(user, desk = false) {
           }),
         ),
     };
+  db.ledger = ledgerView(db);
   db.cash = cash;
   db.budgetReport = budget;
   db.scorecards = cards;

@@ -5,6 +5,7 @@ import {
   invoiceIssues,
   discountCents,
 } from "./model.mjs";
+import { invoiceTax, openPeriod, postPayment } from "./ledger.mjs";
 import { shift } from "./desk/planning.mjs";
 import { cents } from "./costing.mjs";
 
@@ -71,6 +72,14 @@ export function payableAction(db, user, c) {
       invoiceDate <= today && due >= invoiceDate,
       "Check invoice and due dates.",
     );
+    check(!i?.journal, "Posted invoices cannot be revised.");
+    const postingDate = v.postingDate ? date(v.postingDate) : invoiceDate;
+    check(
+      postingDate >= invoiceDate && postingDate <= today,
+      "Choose a posting date from the invoice date through today.",
+    );
+    openPeriod(db, postingDate);
+    if (i?.invoiceDate) openPeriod(db, i.postingDate || i.invoiceDate);
     const discount = cents(v.discount || 0),
       discountBy = discount ? date(v.discountBy) : "";
     check(
@@ -95,9 +104,11 @@ export function payableAction(db, user, c) {
       po: o.id,
       supplier: o.supplier,
       invoiceDate,
+      postingDate,
       due,
       lines,
       amount: cents(v.amount) / 100,
+      tax: invoiceTax(db, o, v.taxCode),
       discount,
       discountBy,
       scheduled: "",
@@ -145,8 +156,8 @@ export function payableAction(db, user, c) {
     reference = label(v.reference),
     amount = cents(v.amount);
   check(
-    paid >= i.invoiceDate && paid <= today,
-    "Use the actual payment date, no earlier than the invoice and no later than today.",
+    paid >= (i.postingDate || i.invoiceDate) && paid <= today,
+    "Use the actual payment date, no earlier than the posting date and no later than today.",
   );
   const full = Math.round(i.amount * 100),
     discount = discountCents(i, paid);
@@ -154,13 +165,15 @@ export function payableAction(db, user, c) {
     amount === full || amount === full - discount,
     "Enter the exact net amount or the eligible discounted amount.",
   );
-  i.payment = {
+  const payment = {
     ...stamp(user),
     date: paid,
     reference,
     amount,
     discount: full - amount,
   };
+  postPayment(db, user, i, payment);
+  i.payment = payment;
   i.status = "Paid";
   return i.id + " marked paid";
 }

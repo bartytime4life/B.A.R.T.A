@@ -4063,13 +4063,12 @@ function receive(o) {
           (l.sku ? chooseBin("Receive into", "bin" + i, l.bin) : "") +
           (l.sku && remain
             ? amount(
-                esc(l.sku) +
-                  " · Landed charges for this delivery (" +
-                  esc(db.currency) +
-                  ")",
+                esc(l.sku) + " · Freight (" + esc(db.currency) + ")",
                 "landed" + i,
                 0,
-              )
+              ) +
+              amount(esc(l.sku) + " · Duty", "duty" + i, 0) +
+              amount(esc(l.sku) + " · Other landed costs", "other" + i, 0)
             : "") +
           (tracked(x) && remain
             ? '<div class="wide fields"><strong class="wide">' +
@@ -4747,11 +4746,281 @@ function schedulePreview() {
       "</div>",
   );
 }
+function ledgerScreen(period = "All months") {
+  const { through, months, accounts } = db.ledger;
+  const journals = (db.journals || [])
+    .filter((j) => period === "All months" || j.date.startsWith(period))
+    .reverse();
+  const pending = db.invoices.filter(
+    (i) => !i.journal && i.status === "Unpaid",
+  );
+  const decimal = (n) => (n / 100).toFixed(2);
+  const balances = new Map();
+  const gl = [
+    [
+      "Journal",
+      "Posting date",
+      "Invoice date",
+      "Type",
+      "Source",
+      "PO",
+      "Supplier",
+      "Center",
+      "Account",
+      "Purpose",
+      "Debit",
+      "Credit",
+      "Currency",
+      "Reference",
+      "Posted by",
+      "Posted at",
+    ],
+    journals.flatMap((j) =>
+      j.lines.map((l) => {
+        const b = balances.get(l.account) || {
+          debit: 0,
+          credit: 0,
+          name: l.name,
+        };
+        b.debit += Math.max(l.value, 0);
+        b.credit += Math.max(-l.value, 0);
+        balances.set(l.account, b);
+        return row(
+          [
+            j.id,
+            j.date,
+            j.invoiceDate || "",
+            j.kind,
+            j.source,
+            j.po,
+            j.supplier,
+            j.center,
+            l.account,
+            l.name,
+            decimal(Math.max(l.value, 0)),
+            decimal(Math.max(-l.value, 0)),
+            db.currency,
+            j.reference || "",
+            j.by,
+            j.time,
+          ].map(esc),
+        );
+      }),
+    ),
+  ];
+  const trial = [
+    ["Account", "Purpose", "Debits", "Credits", "Net debit"],
+    [...balances]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, b]) =>
+        row([
+          esc(k),
+          esc(b.name),
+          decimal(b.debit),
+          decimal(b.credit),
+          decimal(b.debit - b.credit),
+        ]),
+      ),
+  ];
+  const taxes = [
+    [
+      "Journal",
+      "Invoice",
+      "Date",
+      "Supplier",
+      "Code",
+      "Rate %",
+      "Treatment",
+      "Base",
+      "Tax",
+      "Currency",
+    ],
+    journals
+      .filter((j) => j.tax)
+      .map((j) =>
+        row(
+          [
+            j.id,
+            j.source,
+            j.date,
+            j.supplier,
+            j.tax.code,
+            decimal(j.tax.rate),
+            j.tax.recoverable ? "Recoverable" : "Expense",
+            decimal(j.tax.base),
+            decimal(j.tax.amount),
+            db.currency,
+          ].map(esc),
+        ),
+      ),
+  ];
+  const landed = [
+    [
+      "Journal",
+      "Receipt",
+      "Date",
+      "PO",
+      "Line",
+      "SKU",
+      "Units",
+      "Freight",
+      "Duty",
+      "Other",
+      "Total",
+      "Currency",
+    ],
+    journals.flatMap((j) =>
+      (j.charges || []).map((c) =>
+        row(
+          [
+            j.id,
+            j.source,
+            j.date,
+            j.po,
+            c.line,
+            c.sku,
+            c.qty,
+            ...[c.freight, c.duty, c.other, c.freight + c.duty + c.other].map(
+              decimal,
+            ),
+            db.currency,
+          ].map(esc),
+        ),
+      ),
+    ),
+  ];
+  const report = (label, data) =>
+    "<h3>" +
+    label +
+    "</h3>" +
+    btn(
+      "Export " + label,
+      () => csv(...data, label + "-" + period),
+      "download",
+    ) +
+    table(data);
+  const accountFields = Object.entries(accounts)
+    .map(([name, value]) => field(name, name, value))
+    .join("");
+  const save = (type) => (data) => change({ type, data });
+  show(
+    "General ledger · " + db.currency,
+    "<p>" +
+      (through ? "Closed through " + esc(through) : "All periods open") +
+      ' · Posted purchasing activity only. Payments automatically post matched invoices.</p><div class="tools">' +
+      btn("Accounts", () =>
+        db.journals?.length
+          ? show(
+              "Account mapping",
+              "<p>Locked after first posting</p>" +
+                table([
+                  ["Purpose", "Code"],
+                  Object.entries(accounts).map((pair) => row(pair.map(esc))),
+                ]),
+            )
+          : form(
+              "Account mapping",
+              accountFields,
+              "Save accounts",
+              save("accounts"),
+            ),
+      ) +
+      btn("Tax codes", () =>
+        form(
+          "Purchase tax codes",
+          field("New code", "code") +
+            amount("Rate (%)", "rate", 0) +
+            field("Treatment", "treatment", "Recoverable", [
+              "Recoverable",
+              "Expense",
+            ]) +
+            '<p class="wide">Applied to the whole order after credits. Use a new code for a new rate.</p>',
+          "Add code",
+          save("taxCode"),
+          table([
+            ["Code", "Rate", "Treatment"],
+            (db.taxCodes || []).map((t) =>
+              row([
+                esc(t.code),
+                decimal(t.rate) + "%",
+                t.recoverable ? "Recoverable" : "Expense",
+              ]),
+            ),
+          ]),
+        ),
+      ) +
+      btn("Close period", () =>
+        form(
+          "Close through month",
+          '<p class="wide">Permanently lock all purchasing journals through this month. Review clearing balances, missing bills and prior records before closing.</p>' +
+            field("Completed month", "month", "", "month") +
+            field("Reconciliation reference", "reason"),
+          "Confirm close",
+          save("closePeriod"),
+        ),
+      ) +
+      "</div><h3>Awaiting posting · " +
+      pending.length +
+      "</h3>" +
+      table([
+        ["Invoice", "Date", "Supplier", "Match"],
+        pending.map((i) =>
+          row(
+            [
+              esc(i.id),
+              esc(i.invoiceDate || "Review date"),
+              esc(i.supplier),
+              match(db, i) ? "Ready" : "On hold",
+            ],
+            () => invoiceForm(i),
+          ),
+        ),
+      ]) +
+      field("Report period", "ledgerPeriod", period, [
+        "All months",
+        ...months.map((m) => m.month),
+      ]) +
+      report("Account activity", trial) +
+      report("Journals", gl) +
+      report("Tax register", taxes) +
+      report("Landed costs", landed) +
+      "<h3>Close history · cumulative</h3>" +
+      table([
+        [
+          "Through",
+          "Journals",
+          "Debits",
+          "Credits",
+          "Reference",
+          "By",
+          "Timestamp",
+        ],
+        (db.closes || []).map((c) =>
+          row(
+            [
+              c.month,
+              c.count,
+              decimal(c.debit),
+              decimal(c.credit),
+              c.reason,
+              c.by,
+              c.time,
+            ].map(esc),
+          ),
+        ),
+      ]),
+  );
+  $("dialog [name=ledgerPeriod]").onchange = (e) =>
+    ledgerScreen(e.target.value);
+}
 function apOverview() {
   const bills = db.invoices.filter((i) => i.status !== "Paid");
   return (
     '<div class="tools">' +
     btn("Cash forecast", cashFlow, "chart-column") +
+    (can("Finance")
+      ? btn("General ledger", () => ledgerScreen(), "book-open")
+      : "") +
     (can("Finance")
       ? btn("Plan payments", schedulePreview, "calendar-clock")
       : "") +
@@ -4805,7 +5074,11 @@ function settle(i) {
       "date",
       day(),
       "date",
-      'required min="' + i.invoiceDate + '" max="' + day() + '"',
+      'required min="' +
+        (i.postingDate || i.invoiceDate) +
+        '" max="' +
+        day() +
+        '"',
     ) +
       amount(
         "Amount paid",
@@ -4825,7 +5098,7 @@ function invoiceForm(i, order) {
   const o = order || eligible.find((o) => o.id === i?.po) || eligible[0];
   if (!o) return toast("Issue an order without an invoice first.");
   const paid = i?.status === "Paid";
-  const readOnly = paid || !can("Finance");
+  const readOnly = paid || !!i?.journal || !can("Finance");
   const info = (po) => {
     const net = payable(db, po);
     const receipts = db.receipts.filter((r) => r.po === po.id).map((r) => r.id);
@@ -4841,6 +5114,10 @@ function invoiceForm(i, order) {
       money(net.amount) +
       "<br>Receipts · " +
       esc(receipts.join(", ") || "No receipt references") +
+      (i?.tax
+        ? "<br>Tax · " + esc(i.tax.code) + " · " + valueAmount(i.tax.amount)
+        : "") +
+      (i?.journal ? "<br>Posted · " + esc(i.journal) : "") +
       "</p>" +
       (issues.length
         ? '<p class="danger">' + issues.map(esc).join("<br>") + "</p>"
@@ -4898,10 +5175,13 @@ function invoiceForm(i, order) {
         ),
       ])
     : "";
+  const controls =
+    i && !paid && can("Finance") && match(db, i) ? paymentControls(i) : "";
   if (readOnly)
     return show(
       i.id,
       info(o) +
+        controls +
         badge(i.status) +
         " " +
         money(i.amount) +
@@ -4933,12 +5213,24 @@ function invoiceForm(i, order) {
     ) +
       field("Invoice number", "id", i?.id) +
       field("Invoice date", "invoiceDate", i?.invoiceDate || day(), "date") +
+      field(
+        "Posting date (defaults to invoice date)",
+        "postingDate",
+        i?.postingDate || "",
+        "date",
+        "",
+      ) +
       field("Payment due", "due", i?.due || day(30), "date") +
       amount(
-        "Net amount after credits",
+        "Invoice total including tax after credits",
         "amount",
         i?.amount ?? payable(db, o).amount,
       ) +
+      field("Purchase tax", "taxCode", i?.tax?.code || "None", [
+        "None",
+        ...(db.taxCodes || []).map((t) => t.code),
+      ]) +
+      '<p class="wide" id="taxPreview"></p>' +
       amount("Early discount (%)", "discount", discount / 100) +
       field(
         "Discount deadline",
@@ -4959,27 +5251,68 @@ function invoiceForm(i, order) {
       }));
       change({ type: "invoice", id: i?.id, data: { ...v, lines } });
     },
-    (i && match(db, i)
-      ? '<div class="tools">' +
-        btn(
-          i.scheduled ? "Reschedule" : "Schedule payment",
-          () => scheduleOne(i),
-          "calendar-clock",
-        ) +
-        (i.scheduled
-          ? btn("Remove schedule", () =>
-              change({ type: "unschedule", id: i.id }),
-            )
-          : "") +
-        btn("Mark paid", () => settle(i), "check") +
-        "</div>"
-      : "") + history,
+    controls + history,
   );
+  const taxField = $("dialog [name=taxCode]");
+  function preview(update) {
+    const po = eligible.find((o) => o.id === $("dialog [name=po]").value);
+    const rule = db.taxCodes?.find((t) => t.code === taxField.value);
+    const base = Math.round(payable(db, po).amount * 100);
+    const tax = Number(
+      (BigInt(base) * BigInt(rule?.rate || 0) + 5000n) / 10000n,
+    );
+    $("#taxPreview").textContent =
+      (rule
+        ? rule.rate / 100 +
+          "% · " +
+          (rule.recoverable ? "Recoverable" : "Expense") +
+          " · "
+        : "") +
+      "Tax " +
+      valueAmount(tax) +
+      " · Expected total " +
+      valueAmount(base + tax);
+    if (update) $("dialog [name=amount]").value = (base + tax) / 100;
+  }
+  preview(false);
+  taxField.onchange = () => preview(true);
   $("dialog [name=po]").onchange = (e) => {
     const next = eligible.find((o) => o.id === e.target.value);
     $("#info").innerHTML = info(next);
-    $("dialog [name=amount]").value = payable(db, next).amount;
+    preview(true);
   };
+}
+function paymentControls(i) {
+  return (
+    '<div class="tools">' +
+    (!i.journal
+      ? btn(
+          "Post invoice",
+          () =>
+            form(
+              "Post " + i.id,
+              "<p class=wide>Lock this invoice and post " +
+                money(i.amount) +
+                " on " +
+                esc(i.postingDate || i.invoiceDate) +
+                ". This cannot be undone.</p>",
+              "Confirm posting",
+              () => change({ type: "postInvoice", id: i.id }),
+            ),
+          "book-open",
+        )
+      : "") +
+    btn(
+      i.scheduled ? "Reschedule" : "Schedule payment",
+      () => scheduleOne(i),
+      "calendar-clock",
+    ) +
+    (i.scheduled
+      ? btn("Remove schedule", () => change({ type: "unschedule", id: i.id }))
+      : "") +
+    btn("Mark paid", () => settle(i), "check") +
+    "</div>"
+  );
 }
 function demandDetail(a) {
   show(

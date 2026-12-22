@@ -249,6 +249,7 @@ function display(data) {
   const ledger = node("div");
   const wasOpen = $("inventoryBins")?.open || false;
   const qualityOpen = $("qualityPanel")?.open || false;
+  const ledgerOpen = $("ledgerPanel")?.open || false;
   const cashOpen = $("cashPanel")?.open || false;
   const fundingOpen = $("fundingPanel")?.open || false;
   const sourcingOpen = $("sourcingPanel")?.open || false;
@@ -422,6 +423,42 @@ function display(data) {
         ];
       }),
       "Projected purchasing cash outflows",
+    );
+  }
+  if (data.ledger) {
+    const panel = node("details"),
+      target = node("div");
+    panel.id = "ledgerPanel";
+    panel.open = ledgerOpen;
+    target.id = "ledgerMonths";
+    panel.append(
+      node(
+        "summary",
+        "Purchasing ledger · " +
+          data.currency +
+          " · " +
+          (data.ledger.through
+            ? "Closed through " + data.ledger.through
+            : "Open"),
+      ),
+      node(
+        "p",
+        "Posted transactions only. AP change is new liabilities less settlements. Landed charges are accrued separately.",
+      ),
+      target,
+    );
+    $("cashPanel").after(panel);
+    table(
+      "ledgerMonths",
+      ["Month", "Status", "Purchases", "Tax", "Landed", "Paid", "AP change"],
+      data.ledger.months.map((m) => [
+        m.month,
+        m.closed ? "Closed" : "Open",
+        ...[m.purchases, m.tax, m.landed, m.paid, m.ap].map((n) =>
+          (n / 100).toFixed(2),
+        ),
+      ]),
+      "Posted purchasing activity",
     );
   }
   const qc = data.quality || [];

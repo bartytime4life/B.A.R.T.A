@@ -315,6 +315,10 @@ try {
   await wait(p, "TEST-01 matched");
   await click(p, "Invoices");
   await click(p, "TEST-01");
+  await click(p, "Post invoice");
+  await click(p, "Confirm posting");
+  await wait(p, "TEST-01 posted · GL-2");
+  await click(p, "TEST-01");
   await click(p, "Schedule payment");
   await click(p, "Save payment date");
   await wait(p, "Scheduled");
@@ -335,6 +339,22 @@ try {
   await wait(p, "TEST-01");
   s = await state(p);
   assert.equal(s.db.invoices[0].status, "Paid");
+  assert.equal(s.db.journals.length, 3);
+  await desk.waitForFunction(() =>
+    [...document.querySelectorAll("#ledgerMonths tbody tr")].some(
+      (tr) =>
+        Number(tr.cells[4].textContent) === 3.25 &&
+        Number(tr.cells[5].textContent) > 0,
+    ),
+  );
+  await click(p, "General ledger");
+  const journalDownload = p.waitForEvent("download");
+  await click(p, "Export Journals");
+  assert.equal(
+    (await journalDownload).suggestedFilename(),
+    "Journals-All months.csv",
+  );
+  await p.keyboard.press("Escape");
   assert.equal(
     s.db.budgetReport.balances[0].paid,
     s.db.invoices[0].payment.amount,

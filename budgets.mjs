@@ -43,7 +43,9 @@ const active = (db) =>
 const value = (db, o) =>
   committed(o)
     ? (db.invoices.find((i) => i.po === o.id && i.status === "Paid")?.payment
-        ?.amount ?? Math.round(payable(db, o).amount * 100))
+        ?.amount ??
+      Math.round(payable(db, o).amount * 100) +
+        (db.invoices.find((i) => i.po === o.id)?.tax?.amount || 0))
     : Math.round(total(o) * 100);
 const funding = (db, code, due) =>
   approved(db).find(
@@ -142,6 +144,10 @@ export function budgetAction(db, user, c) {
     check(
       o && !o.center && center(db, v.center),
       "Only an unassigned document can be allocated.",
+    );
+    check(
+      !db.journals?.some((j) => j.po === o.id),
+      "Cost center is locked after posting.",
     );
     checkBudget(db, { ...o, center: v.center });
     o.center = v.center;

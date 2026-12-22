@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { Readable } from "node:stream";
 import { cashReport } from "./payables.mjs";
+import { ledgerView, ledgerReport } from "./ledger.mjs";
 import { day, lineage, match, payable } from "./model.mjs";
 import { receiveUnits } from "./inventory.mjs";
 import { scorecards, benchmark } from "./performance.mjs";
@@ -59,6 +60,78 @@ if (!process.argv[2]) {
     f = { id: 6, role: "Finance" };
   const db = initial("demo");
   const independent = initial("empty");
+  {
+    const store = initial("empty");
+    const post = (type, data = {}, id, actor = f) =>
+      run(store, actor, { type, data, id });
+    const date = day(-45),
+      month = date.slice(0, 7);
+    const close = { month, reason: "Statement reconciled" };
+    const tax = { code: "TEST", rate: 7.5, treatment: "Recoverable" };
+    assert.throws(() => post("taxCode", tax, null, w), /role/);
+    post("taxCode", tax);
+    assert.throws(() => post("taxCode", tax), /new tax code/);
+    const mapping = { ...ledgerView(store).accounts, purchases: "EXP-01" };
+    post("accounts", mapping);
+    const bill = {
+      po: "PO-GL",
+      id: "B-1",
+      lines: [{ qty: 1, price: 10.2 }],
+      amount: 10.97,
+      taxCode: "TEST",
+      invoiceDate: date,
+      due: day(),
+    };
+    store.orders.push({
+      id: bill.po,
+      supplier: "Mill",
+      status: "Received",
+      due: day(),
+      lines: [{ ...bill.lines[0], received: 1, item: "Test" }],
+    });
+    post("invoice", { ...bill, amount: 10.2 });
+    assert.throws(() => post("postInvoice", {}, bill.id), /matched/);
+    assert.throws(() => post("closePeriod", close), /post invoices/);
+    post("invoice", bill, bill.id);
+    post("postInvoice", {}, bill.id);
+    assert.equal(store.journals[0].lines[0].account, "EXP-01");
+    assert.deepEqual(
+      store.journals[0].lines.map((l) => l.value),
+      [1020, 77, -1097],
+    );
+    assert.throws(() => post("accounts", mapping), /locked/);
+    assert.throws(() => post("postInvoice", {}, bill.id), /unposted/);
+    assert.throws(() => post("invoice", bill, bill.id), /Posted/);
+    assert.throws(() => post("closePeriod", close, null, a), /role/);
+    assert.throws(
+      () => post("closePeriod", { ...close, month: day().slice(0, 7) }),
+      /completed/,
+    );
+    post("closePeriod", close);
+    assert.equal(store.closes[0].debit, 1097);
+    assert.throws(() => post("closePeriod", close), /completed/);
+    const settlement = { date, reference: "Bank-1", amount: 10.97 };
+    assert.throws(() => post("pay", settlement, bill.id), /closed/);
+    post("pay", { ...settlement, date: day() }, bill.id);
+    const report = ledgerReport(store);
+    assert.equal(report.months[1].closed, true);
+    assert.equal(report.months[1].tax, 77);
+    assert.equal(report.months[0].ap, -1097);
+    assert.equal(report.months[0].paid, 1097);
+    assert.equal(store.journals.length, 2);
+    store.orders.push({ ...store.orders[0], id: "PO-2" });
+    assert.throws(
+      () => post("invoice", { ...bill, id: "B-2", po: "PO-2" }),
+      /closed/,
+    );
+    post("invoice", { ...bill, id: "B-2", po: "PO-2", postingDate: day() });
+    post("postInvoice", {}, "B-2");
+    assert.equal(store.journals[2].date, day());
+    assert.equal(store.journals[2].invoiceDate, date);
+    console.log(
+      "Ledger mapping, tax rounding, invoice locks, close and subsequent settlement passed",
+    );
+  }
   function run(store, user, command) {
     apply(store, user, command);
     reconcile(store);
@@ -1087,8 +1160,21 @@ if (!process.argv[2]) {
   run(mixed, w, {
     type: "receive",
     id: draft.result,
-    data: { q0: 2, q1: 5, lot0: "INBOUND", landed0: "3.01", landed1: "1.50" },
+    data: {
+      q0: 2,
+      q1: 5,
+      lot0: "INBOUND",
+      landed0: "2.01",
+      duty0: "0.75",
+      other0: "0.25",
+      landed1: "1.50",
+    },
   });
+  assert.equal(mixed.journals.at(-1).charges[0].duty, 75);
+  assert.deepEqual(
+    mixed.journals.at(-1).lines.map((l) => l.value),
+    [451, -451],
+  );
   assert.equal(tracks[0].cost.layers.at(-1).value, 701);
   assert.equal(tracks[1].cost.layers.at(-1).value, 1150);
   assert.equal(tracks[0].lots[1].source.receipt, mixed.receipts[0].id);
