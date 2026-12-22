@@ -1,0 +1,73 @@
+# Purchasing Manager for teams
+
+Manage requisitions, quotes, approvals, purchase orders, deliveries and invoices in one shared workspace. The included Production Demand Desk keeps material demand and scheduled receipts in sync.
+
+## Run from GitHub
+
+```sh
+git clone https://github.com/bartytime4life/purchasing-manager.git
+cd purchasing-manager
+npm start
+```
+
+Use Node.js 24 or later. The app serves its own frontend and API. It needs a persistent disk for SQLite. GitHub Pages cannot run the server. See [Contributing](CONTRIBUTING.md) for development, tests and release checks.
+
+## Start here
+
+Use Node.js 24. On Windows run Launch.cmd or run `node server.mjs` in this folder. Open [Purchasing Manager](http://127.0.0.1:4320/) using the same browser profile as the earlier app. Node serves the app and manages a single shared SQLite database. The packaged runtime needs no npm install.
+
+1. On first launch, create the initial Admin on the host PC. Choose an empty workspace, demo records, or **Import this browser’s records** if the old app saved data in this browser. Import copies the local records into the shared database and leaves the original browser storage in place. Only import data intended for the entire team. This option is available during first setup. Historical approvals and receipts are carried over as existing records without new reviewer identities.
+2. Open **Settings → Add member**. Create at least one other Approver or Admin. Choose a unique login and an initial password of at least 12 characters. Share it privately. Each user can set a new password from Settings.
+3. Open a separate browser profile for each simultaneous account on the same PC. Tabs in one profile share the session. Select the avatar to sign out. Sessions expire after eight hours. Administrators can change another member’s role, disable access or reset a password in Settings. These changes revoke that member’s sessions.
+
+## Permissions
+
+Every active member can view purchasing records and export reports. Roles control changes. There is one organization, one workspace currency and one shared production plan.
+
+| Role | Permitted changes |
+| --- | --- |
+| Admin | Team, workspace and all workflows, subject to independent approval |
+| Requester | Submit requests and revise own rejected requests |
+| Buyer | Requests, sourcing, quotes, suppliers, contracts, order drafting and issue, demand decisions and CSV import |
+| Approver | Approve or reject requisitions and purchase orders |
+| Receiver | Record partial and full receipts |
+| Finance | Record or correct unpaid invoices and mark matched invoices paid |
+| Planner | Manage base plans, forecast scenarios, demand decisions and CSV import |
+| Viewer | Read only |
+
+Requisitions start in the approval queue. A buyer can download an RFQ from an approved request, compare quotes and create a PO. A PO draft requires submission and independent review before issue. The author, most recent editor and submitter cannot review their own document, including Admins. Rejected documents can be revised. Review actions appear in Activity. A payment requires a fully received order and one matching invoice. Sending orders to vendors and actual funds transfers remain external.
+
+The server validates writes against the current workspace revision. A concurrent save may require reopening the latest record and re-entering edits. While a form is open, the app defers automatic refresh to avoid replacing typed text. The shared database is designed for one small team on one server.
+
+## Live Production Demand Desk
+
+Open Demand Desk from the sidebar. The bundled version works on the shared server. The separate [Production Demand Desk](http://127.0.0.1:3000/) checkout on this PC also has the connector installed. Run `node server.mjs` in that checkout after restarting the PC if using the separate version. Sign in at 127.0.0.1 on port 4320 first and open or reload port 3000 using that same hostname and browser profile. The separate app retains its original offline mode without a session. Standalone edits made before connecting do not merge automatically.
+
+To connect another copy of the original project, stop its server and run `node connect-desk.mjs "path-to-production-demand-desk"` from this folder. This installs two client scripts and updates the checkout’s HTML and static server. Restart both applications. The standard separate connector uses local ports 3000 and 4320. Remote teams should use the bundled /desk/ route on the team host.
+
+- An Admin or Planner loads a base plan JSON or the demo. Forecast uplift and delivery delay apply to all users. Changing the title or start date starts a new plan and retires the previous live links. Keep the same title, start and material identities for updates to the same plan. The base plan must exclude receipts and stock changes managed by this app.
+- The clients check for updates about every 1.3 seconds while active. Decisions are shared in both directions by material ID, supplier and need week. A CSV import is available for offline records. Live demand takes precedence.
+- Open a material in Purchasing Manager, create a requisition and convert it into an order after approval. Issuing the linked order adds scheduled units to the corresponding week. Cancellation removes them. Partial and full deliveries move received units into stock. The server rebuilds this view from the unchanged base plan after each relevant change. No export or manual refresh is needed.
+- Automatic planning covers a linked single line with the original material name or ID, whole units in ea and a due date within the planning horizon. Review skipped orders on both screens. Orders entered independently of a demand request do not affect the plan. A covered demand remains visible for reference. Review revised demand against the linked request before ordering more. Do not load exported scheduled receipts as the original base plan.
+
+## Access from other devices
+
+The default listener is restricted to this PC. Complete local administrator setup first. Use one server and one database. Do not place the live SQLite file on a shared network drive.
+
+For HTTPS on a private network, stop the previous server and configure these environment variables with your actual server address and certificate files. The example uses PowerShell.
+
+```powershell
+$env:PUBLIC_ORIGIN = "https://purchasing.example.com:8443"
+$env:TEAM_IP = "192.168.1.10"
+$env:TLS_CERT = "C:\certs\fullchain.pem"
+$env:TLS_KEY = "C:\certs\private-key.pem"
+node server.mjs
+```
+
+Use a certificate trusted by team devices for the configured hostname and restrict network access to authorized devices. For an existing HTTPS reverse proxy on this PC, set just PUBLIC_ORIGIN to the exact HTTPS origin without a trailing slash and proxy to 127.0.0.1:4320. Keep the browser Origin header intact. No external address or firewall rule is provisioned by the installer.
+
+## Backups and testing
+
+The default database is purchasing.sqlite beside server.mjs. PURCHASING_DB can specify an alternate path. Run `node backup.mjs` to create a timestamped checked SQLite snapshot without active sessions. Protect backups as they contain account password hashes and business records. To restore, stop the server, preserve the current database and its sidecar files, and start with PURCHASING_DB set to a working copy of the snapshot. Settings → Export records exports purchasing data only.
+
+Run `node verify.mjs` for role, workflow, database restart and backup tests. With Chrome installed, `npm ci` and `npm test` also run two-session browser tests on port 4397 using an isolated in-memory database. The optional TEST_DESK environment variable selects a connected checkout for the browser test and requires ports 3000 and 4320 to be free. Lucide and Inter license files are included in assets.

@@ -1,0 +1,486 @@
+import {
+  blank,
+  seed,
+  day,
+  total,
+  open,
+  committed,
+  match,
+  parseCSV,
+  merge,
+} from "./model.mjs";
+import { calculate, validate, shift } from "./desk/planning.mjs";
+import { readFileSync } from "node:fs";
+export const roles = [
+  "Admin",
+  "Buyer",
+  "Requester",
+  "Approver",
+  "Receiver",
+  "Finance",
+  "Planner",
+  "Viewer",
+];
+export const demandKey = (a) => JSON.stringify([a.id, a.supplier, a.date]);
+export function check(ok, message = "Invalid entry", status = 400) {
+  if (!ok) throw Object.assign(Error(message), { status });
+}
+export function requireRole(user, ...allowed) {
+  check(
+    user.role === "Admin" || allowed.includes(user.role),
+    "Your role cannot perform this action.",
+    403,
+  );
+}
+const label = (v, optional = false) => {
+  check(typeof v === "string" && v.length <= 1000 && (optional || v.trim()));
+  return v.trim();
+};
+const num = (v, min = 0) => {
+  check(
+    Number.isFinite(v) && v >= min && v <= 1e10,
+    "Invalid amount or quantity",
+  );
+  return v;
+};
+const date = (v) => {
+  check(
+    typeof v === "string" && /^\d{4}-\d\d-\d\d$/.test(v) && shift(v, 0) === v,
+    "Invalid date",
+  );
+  return v;
+};
+const decisions = [
+  "Open",
+  "Expedite",
+  "Resequence",
+  "Confirm inbound",
+  "Plan PO",
+  "Accept buffer risk",
+];
+export function initial(mode, legacy) {
+  const db = mode === "demo" ? seed() : blank();
+  if (mode === "demo")
+    db.plan = JSON.parse(
+      readFileSync(new URL("./desk/demo.json", import.meta.url)),
+    );
+  if (mode === "legacy") {
+    check(
+      legacy &&
+        Object.keys(blank()).every((k) =>
+          Array.isArray(db[k])
+            ? Array.isArray(legacy[k])
+            : typeof db[k] === typeof legacy[k],
+        ),
+      "Invalid legacy data",
+    );
+    check(
+      Number.isSafeInteger(legacy.seq) && /^[A-Z]{3}$/.test(legacy.currency),
+    );
+    for (const o of [...legacy.orders, ...legacy.requests]) {
+      check(
+        typeof o.id === "string" &&
+          o.lines?.length &&
+          o.lines.every((l) =>
+            [l.qty, l.price, l.received].every(Number.isFinite),
+          ),
+      );
+      delete o.author;
+      delete o.submittedBy;
+      delete o.reviewedBy;
+    }
+    for (const k of Object.keys(db)) db[k] = legacy[k];
+    if (legacy.plan) db.plan = validate(legacy.plan);
+  }
+  db.scenario = { uplift: 0, delay: 0 };
+  db.decisions = {};
+  db.planEpoch = 1;
+  for (const a of db.demand) {
+    if (a.link) {
+      a.epoch = 1;
+      a.original = a.proposed;
+    }
+    db.decisions[demandKey(a)] = a.decision || "Open";
+  }
+  reconcile(db);
+  return db;
+}
+// Rebuild from the unchanged base plan. Received units move to stock once.
+export function reconcile(db) {
+  if (!db.plan) return;
+  const plan = structuredClone(db.plan),
+    included = [],
+    skipped = [];
+  for (const a of db.demand.filter((a) => a.link && a.epoch === db.planEpoch)) {
+    const o = db.orders.find((o) => o.request === a.link && committed(o));
+    if (!o) continue;
+    const m = plan.materials.find((m) => m.id === a.id),
+      l = o.lines[0];
+    const index = Math.floor(
+      (Date.parse(o.due) - Date.parse(plan.start)) / 604800000,
+    );
+    if (
+      !m ||
+      plan.purchasingOrders?.includes(o.id) ||
+      o.lines.length !== 1 ||
+      ![a.id, a.name].includes(l.item) ||
+      l.unit !== "ea" ||
+      !Number.isSafeInteger(l.qty) ||
+      !Number.isSafeInteger(l.received)
+    ) {
+      skipped.push(o.id);
+      continue;
+    }
+    const qty = l.qty - l.received;
+    if (
+      m.stock + l.received > 1000000 ||
+      (qty &&
+        index >= 0 &&
+        index < plan.weeks &&
+        m.receipt[index] + qty > 1000000)
+    ) {
+      skipped.push(o.id);
+      continue;
+    }
+    m.stock += l.received;
+    if (qty && (index < 0 || index >= plan.weeks)) {
+      skipped.push(o.id);
+      continue;
+    }
+    if (qty) m.receipt[index] += qty;
+    included.push({
+      id: o.id,
+      material: m.id,
+      qty,
+      date: o.due,
+      received: l.received,
+    });
+  }
+  plan.purchasingOrders = [
+    ...(plan.purchasingOrders || []),
+    ...included.map((x) => x.id),
+  ];
+  const actions = calculate(plan, db.scenario).actions;
+  const old = new Map(
+    db.demand
+      .filter((a) => a.live || a.epoch === db.planEpoch)
+      .map((a) => [demandKey(a), a]),
+  );
+  const fresh = actions.map((a) => {
+    const k = demandKey(a),
+      prev = old.get(k);
+    old.delete(k);
+    return {
+      ...a,
+      live: true,
+      epoch: db.planEpoch,
+      decision: db.decisions[k] || "Open",
+      link: prev?.link,
+      original: prev?.original,
+      revised:
+        prev?.link && prev.original !== a.proposed ? a.proposed : undefined,
+    };
+  });
+  const other = db.demand.filter(
+    (a) =>
+      !a.live &&
+      a.epoch !== db.planEpoch &&
+      !fresh.some((b) => demandKey(a) === demandKey(b)),
+  );
+  db.demand = [
+    ...fresh,
+    ...[...old.values()]
+      .filter((a) => a.link)
+      .map((a) => ({
+        ...a,
+        covered: true,
+        revised: undefined,
+        decision: db.decisions[demandKey(a)] || a.decision,
+      })),
+    ...other,
+  ];
+  db.sync = { plan, included, skipped };
+}
+export function apply(db, user, c) {
+  const allow = (...r) => requireRole(user, ...r),
+    buyer = () => allow("Buyer");
+  const byId = (list, id) => {
+    const x = list.find((o) => o.id === id);
+    check(x, "Record unavailable", 409);
+    return x;
+  };
+  const next = (p) => p + "-" + ++db.seq;
+  const ensure = (name, category = "General") => {
+    if (name && !db.suppliers.some((s) => s.name === name))
+      db.suppliers.push({ name, category, terms: "Net 30", email: "" });
+  };
+  const v = c.data || {},
+    doc = () => byId([...db.orders, ...db.requests], c.id);
+  switch (c.type) {
+    case "settings":
+      allow();
+      check(typeof v.currency === "string" && /^[A-Z]{3}$/.test(v.currency));
+      db.currency = v.currency;
+      db.company = label(v.company);
+      return "Workspace updated";
+    case "document": {
+      const po = c.kind === "PO";
+      if (po) buyer();
+      else allow("Buyer", "Requester");
+      const list = po ? db.orders : db.requests;
+      const prior = c.id ? byId(list, c.id) : null;
+      if (prior) {
+        check(["Draft", "Rejected"].includes(prior.status));
+        if (user.role === "Requester")
+          check(
+            prior.author === user.id,
+            "Only the author may edit this request",
+            403,
+          );
+      }
+      check(
+        Array.isArray(v.lines) && v.lines.length > 0 && v.lines.length <= 250,
+      );
+      const lines = v.lines.map((l) => ({
+        item: label(l.item),
+        unit: label(l.unit),
+        qty: num(l.qty, 0.001),
+        price: num(l.price),
+        received: 0,
+      }));
+      check(
+        lines.every(
+          (l) => +l.qty.toFixed(3) === l.qty && +l.price.toFixed(2) === l.price,
+        ),
+        "Check quantity and price precision",
+      );
+      const o = {
+        id: prior?.id || next(po ? "PO" : "PR"),
+        author: prior?.author || user.id,
+        editor: user.id,
+        submittedBy: po ? null : user.id,
+        reviewedBy: null,
+        date: prior?.date || day(),
+        status: po ? "Draft" : "Requested",
+        supplier: label(v.supplier, !po),
+        category: label(v.category),
+        due: date(v.due),
+        requester: label(v.requester),
+        project: label(v.project || "", true),
+        notes: label(v.notes || "", true),
+        lines,
+        quotes: [],
+      };
+      check(Number.isSafeInteger(Math.round(total(o) * 100)));
+      if (po && !prior && c.request) {
+        const req = byId(db.requests, c.request);
+        check(
+          ["Approved", "Sourcing"].includes(req.status) && !req.link,
+          "Request must be approved",
+        );
+        req.link = o.id;
+        req.status = "Converted";
+        o.request = req.id;
+      }
+      if (!po && !prior && c.demand) {
+        const a = db.demand.find((a) => demandKey(a) === c.demand);
+        check(a && !a.link && !a.covered, "Demand already linked");
+        a.link = o.id;
+        a.original = a.proposed;
+      }
+      if (prior) Object.assign(prior, o);
+      else list.unshift(o);
+      if (user.role !== "Requester") ensure(o.supplier, o.category);
+      c.result = o.id;
+      return o.id + (po ? " draft saved" : " submitted");
+    }
+    case "transition": {
+      const o = doc(),
+        s = o.status,
+        t = c.status;
+      if (["Approved", "Rejected"].includes(t)) {
+        allow("Approver");
+        check(
+          ["Requested", "Pending approval"].includes(s),
+          "Already reviewed",
+          409,
+        );
+        check(
+          ![o.author, o.editor, o.submittedBy].includes(user.id),
+          "Another person must review this submission.",
+          403,
+        );
+        o.reviewedBy = user.id;
+        o.reviewer = user.name;
+        o.reviewedAt = new Date().toISOString();
+      } else {
+        buyer();
+        check(db.orders.includes(o));
+        const allowed = {
+          "Pending approval": ["Draft"],
+          Issued: ["Approved"],
+          "In transit": ["Issued"],
+          Cancelled: [
+            "Draft",
+            "Approved",
+            "Pending approval",
+            "Issued",
+            "In transit",
+          ],
+        };
+        check(
+          Object.hasOwn(allowed, t) && allowed[t].includes(s),
+          "Invalid order transition",
+        );
+        if (t === "Pending approval") o.submittedBy = user.id;
+        if (t === "Cancelled") check(!db.invoices.some((i) => i.po === o.id));
+      }
+      o.status = t;
+      return o.id + " · " + t;
+    }
+    case "quote": {
+      buyer();
+      const o = byId(db.requests, c.id);
+      check(["Approved", "Sourcing"].includes(o.status));
+      const supplier = label(v.supplier);
+      ensure(supplier, o.category);
+      o.quotes.push({
+        supplier,
+        lead: num(+v.lead),
+        lines: o.lines.map((l, i) => ({ ...l, price: num(+v["p" + i]) })),
+      });
+      o.quotes.sort((a, b) => total(a) - total(b));
+      o.status = "Sourcing";
+      return o.id + " quote recorded";
+    }
+    case "receive": {
+      allow("Receiver");
+      const o = byId(db.orders, c.id);
+      check(open(o));
+      let n = 0;
+      const items = o.lines
+        .map((l, i) => {
+          const q = num(+v["q" + i]);
+          check(+q.toFixed(3) === q);
+          l.received = +(l.received + q).toFixed(3);
+          check(l.received <= l.qty, "Receipt exceeds remaining quantity");
+          n += q;
+          return l.item + " × " + q;
+        })
+        .join(", ");
+      check(n > 0, "Enter a quantity");
+      db.receipts.unshift({ id: next("GR"), po: o.id, date: day(), items });
+      o.status = o.lines.every((l) => l.received === l.qty)
+        ? "Received"
+        : "Partial";
+      return o.id + " · " + o.status;
+    }
+    case "vendor": {
+      buyer();
+      const name = label(v.name),
+        s = db.suppliers.find((s) => s.name === name);
+      check(c.id ? s && name === c.id : !s, "Check supplier name");
+      const data = {
+        name,
+        category: label(v.category),
+        terms: label(v.terms),
+        email: label(v.email, true),
+        contact: label(v.contact, true),
+        notes: label(v.notes, true),
+      };
+      if (s) Object.assign(s, data);
+      else db.suppliers.push(data);
+      return name + " saved";
+    }
+    case "contract": {
+      buyer();
+      const data = {
+        name: label(v.name),
+        supplier: label(v.supplier),
+        due: date(v.due),
+        value: num(+v.value),
+        notes: label(v.notes, true),
+      };
+      ensure(data.supplier);
+      if (c.id) Object.assign(byId(db.contracts, c.id), data);
+      else db.contracts.unshift({ ...data, id: next("CT") });
+      return data.name + " saved";
+    }
+    case "invoice": {
+      allow("Finance");
+      const o = byId(db.orders, v.po),
+        i = c.id ? byId(db.invoices, c.id) : null;
+      const data = {
+        id: label(v.id),
+        po: o.id,
+        supplier: o.supplier,
+        due: date(v.due),
+        amount: num(+v.amount),
+        status: "Unpaid",
+      };
+      check(
+        committed(o) &&
+          (!i || (i.po === o.id && i.status !== "Paid")) &&
+          !db.invoices.some(
+            (j) => j !== i && (j.po === o.id || j.id === data.id),
+          ),
+        "Check invoice number and order",
+      );
+      if (i) Object.assign(i, data);
+      else db.invoices.unshift(data);
+      return data.id + (match(db, data) ? " matched" : " on hold");
+    }
+    case "pay": {
+      allow("Finance");
+      const i = byId(db.invoices, c.id);
+      check(
+        i.status === "Unpaid" && match(db, i),
+        "Fully receive and match before payment",
+      );
+      i.status = "Paid";
+      return i.id + " marked paid";
+    }
+    case "csv": {
+      allow("Buyer", "Planner");
+      const list = parseCSV(c.csv).filter(
+        (a) => !db.demand.some((b) => b.live && demandKey(b) === demandKey(a)),
+      );
+      return merge(db, list) + " CSV actions added";
+    }
+    case "plan": {
+      allow("Planner");
+      const p = validate(c.plan);
+      check(
+        !p.purchasingOrders?.length,
+        "Use the original base plan without exported purchase orders.",
+      );
+      if (db.plan && (db.plan.start !== p.start || db.plan.title !== p.title)) {
+        db.planEpoch++;
+        db.demand = db.demand.filter((a) => !a.live);
+        db.decisions = {};
+      }
+      db.plan = p;
+      db.scenario = { uplift: 0, delay: 0 };
+      return "Plan loaded · " + p.title;
+    }
+    case "scenario":
+      allow("Planner");
+      check(
+        db.plan &&
+          [0, 10, 25, 50].includes(c.uplift) &&
+          [0, 1, 2].includes(c.delay),
+      );
+      db.scenario = { uplift: c.uplift, delay: c.delay };
+      return "Forecast +" + c.uplift + "% · delay " + c.delay + " weeks";
+    case "decision": {
+      allow("Planner", "Buyer");
+      const a = db.demand.find((a) => demandKey(a) === c.key);
+      check(a && decisions.includes(c.value));
+      a.decision = c.value;
+      db.decisions[c.key] = c.value;
+      return a.id + " · " + c.value;
+    }
+    default:
+      check(false, "Unknown action");
+  }
+}

@@ -1,0 +1,1762 @@
+import { day, total, open, committed, parseCSV, match } from "./model.mjs";
+import { shift } from "./desk/planning.mjs";
+const $ = (s) => document.querySelector(s),
+  modal = $("dialog"),
+  key = "purchasing-v1";
+let db = null,
+  period = 30,
+  filter = "",
+  query = "",
+  timer;
+const esc = (v) =>
+  String(v ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const money = (n, d = 2) =>
+  Number(n).toLocaleString("en-US", {
+    style: "currency",
+    currency: db.currency,
+    minimumFractionDigits: d,
+    maximumFractionDigits: d,
+  });
+const date = (v) =>
+  new Date(v + "T12:00").toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+const sum = (a) => a.reduce((s, o) => s + total(o), 0);
+const icon = (n) => '<i data-lucide="' + n + '"></i>',
+  icons = () => lucide.createIcons();
+let actions = [],
+  page;
+function act(fn) {
+  return 'data-click="' + (actions.push(fn) - 1) + '"';
+}
+function btn(label, fn, ic = "", cls = "") {
+  if (
+    (["New purchase order", "Add supplier", "New contract"].includes(label) &&
+      !can("Buyer")) ||
+    (["New requisition", "Create requisition"].includes(label) &&
+      !can("Buyer", "Requester")) ||
+    (label === "Record invoice" && !can("Finance")) ||
+    (label === "Import CSV" && !can("Planner", "Buyer"))
+  )
+    return "";
+  return (
+    '<button type="button" class="' +
+    cls +
+    '" ' +
+    act(fn) +
+    ">" +
+    (ic ? icon(ic) : "") +
+    esc(label) +
+    "</button>"
+  );
+}
+function tool(ic, title, fn) {
+  return (
+    '<button class="bare" title="' +
+    title +
+    '" aria-label="' +
+    title +
+    '" ' +
+    act(fn) +
+    ">" +
+    icon(ic) +
+    "</button>"
+  );
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-click]");
+  if (b) actions[b.dataset.click]?.();
+  if (e.target === modal && e.clientX < modal.getBoundingClientRect().left)
+    modal.close();
+});
+function toast(s) {
+  (modal.open ? modal : document.body).append($("#toast"));
+  $("#toast").textContent = s;
+  clearTimeout(timer);
+  timer = setTimeout(() => ($("#toast").textContent = ""), 4200);
+}
+let user,
+  revision,
+  users,
+  roles,
+  busy = false,
+  stale = false;
+const can = (...allowed) =>
+  user?.role === "Admin" || allowed.includes(user?.role);
+const keyOf = (a) => JSON.stringify([a.id, a.supplier, a.date]);
+async function api(path, body) {
+  const r = await fetch(
+    "/api/" + path,
+    body
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }
+      : { cache: "no-store" },
+  );
+  const data = await r.json();
+  if (!r.ok) {
+    if (r.status === 401 && user) location.reload();
+    throw Object.assign(Error(data.error), { status: r.status });
+  }
+  return data;
+}
+function accept(state) {
+  if (revision > state.revision) return;
+  ({ user, revision, users, roles, db } = state);
+  stale = false;
+  document.body.classList.remove("locked");
+  render();
+}
+async function change(command, follow = false) {
+  if (busy) return;
+  busy = true;
+  try {
+    const state = await api("change", { ...command, revision, uid: user.id });
+    modal.close();
+    accept(state);
+    toast(state.message);
+    if (follow)
+      detail(
+        [...db.orders, ...db.requests].find(
+          (o) => o.id === (state.result || command.id),
+        ),
+      );
+  } catch (e) {
+    if (e.status === 409) {
+      modal.close();
+      accept(await api("state"));
+    }
+    toast(e.message);
+  } finally {
+    busy = false;
+  }
+}
+async function refresh() {
+  if (!user || busy) return;
+  try {
+    const r = await api("revision");
+    if (r.uid !== user.id) return location.reload();
+    const status = $("#network");
+    if (status) {
+      status.textContent = "Live";
+      status.classList.remove("offline");
+    }
+    if (r.revision !== revision && !busy) {
+      if (modal.open) {
+        if (!stale) toast("Workspace updated. Close to refresh before saving.");
+        stale = true;
+        return;
+      }
+      const s = await api("state");
+      if (!busy && !modal.open && s.revision > revision) accept(s);
+    }
+  } catch {
+    const el = $("#network");
+    if (el) {
+      el.textContent = "Reconnecting";
+      el.classList.add("offline");
+    }
+  }
+}
+function lock(setup) {
+  document.body.classList.add("locked");
+  const hasLegacy = setup && localStorage.getItem(key);
+  $("main").innerHTML =
+    '<section class="card auth"><div class="authbrand">' +
+    icon("layers") +
+    " Purchasing Manager</div><h1>" +
+    (setup ? "Set up your team" : "Welcome back") +
+    "</h1><p>" +
+    (setup
+      ? "Create the first administrator for this shared workspace."
+      : "Sign in to your shared purchasing workspace.") +
+    '</p><form id="auth">' +
+    (setup
+      ? field("Your name", "name") +
+        field("Company", "company") +
+        field("Starting data", "mode", "", [
+          "Empty workspace",
+          ...(hasLegacy ? ["Import this browser’s records"] : []),
+          "Demo workspace",
+        ])
+      : "") +
+    field("Login", "login", "", "text", 'required autocomplete="username"') +
+    field(
+      setup ? "Password · at least 12 characters" : "Password",
+      "password",
+      "",
+      "password",
+      'required autocomplete="' +
+        (setup ? "new-password" : "current-password") +
+        '"',
+    ) +
+    '<button class="primary">' +
+    (setup ? "Create workspace" : "Sign in") +
+    '</button><div id="error" role="alert"></div></form></section>';
+  icons();
+  $("#auth").onsubmit = async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.target));
+    const submit = $("#auth button");
+    submit.disabled = true;
+    try {
+      if (setup) {
+        data.mode = data.mode.startsWith("Import")
+          ? "legacy"
+          : data.mode.startsWith("Demo")
+            ? "demo"
+            : "empty";
+        if (data.mode === "legacy")
+          data.legacy = JSON.parse(localStorage.getItem(key));
+      }
+      accept(await api(setup ? "setup" : "login", data));
+    } catch (err) {
+      $("#error").textContent = err.message;
+      submit.disabled = false;
+    }
+  };
+}
+async function start() {
+  try {
+    const status = await api("session");
+    if (status.user) accept(await api("state"));
+    else lock(status.setup);
+    setInterval(refresh, 1300);
+  } catch {
+    $("main").textContent =
+      "Cannot connect to the shared server. Restart Purchasing Manager, then reload.";
+  }
+}
+modal.addEventListener("close", () => {
+  if ($("#toast")) document.body.append($("#toast"));
+});
+function show(title, body) {
+  if (!user) return;
+  document.body.append($("#toast"));
+  modal.innerHTML =
+    '<div class="split"><h2>' +
+    esc(title) +
+    "</h2>" +
+    tool("x", "Close", () => modal.close()) +
+    "</div>" +
+    body;
+  if (!modal.open) modal.showModal();
+  modal.scrollTop = 0;
+  icons();
+}
+const nav = {
+  Overview: "layout-dashboard",
+  Demand: "layers",
+  Requisitions: "clipboard-list",
+  Sourcing: "git-compare-arrows",
+  "Purchase orders": "shopping-cart",
+  Approvals: "circle-check-big",
+  Suppliers: "building-2",
+  Contracts: "file-signature",
+  Receiving: "package-check",
+  Invoices: "receipt-text",
+  Reports: "chart-column",
+  Activity: "history",
+  Settings: "settings",
+};
+const labels = {
+  Demand: "Demand Desk",
+  Sourcing: "Sourcing & RFQs",
+  Overview: "Overview",
+};
+function go(p, f = "") {
+  filter = f;
+  query = "";
+  modal.close();
+  document.body.classList.remove("mobile");
+  history.pushState({}, "", "#" + encodeURIComponent(p));
+  render();
+  scrollTo(0, 0);
+}
+window.onpopstate = () => {
+  filter = query = "";
+  modal.close();
+  render();
+};
+const pending = () => [
+  ...db.requests.filter((o) => o.status === "Requested"),
+  ...db.orders.filter((o) => o.status === "Pending approval"),
+];
+const late = (o) => open(o) && o.due < day();
+const expiring = (o) => o.due <= day(30);
+const held = (i) => !match(db, i) && i.status !== "Paid";
+function alerts() {
+  return [
+    [
+      "clipboard-check",
+      "Pending approvals",
+      pending().length,
+      "Approvals",
+      "",
+      "orange",
+    ],
+    [
+      "truck",
+      "Overdue deliveries",
+      db.orders.filter(late).length,
+      "Receiving",
+      "Overdue",
+      "red",
+    ],
+    [
+      "file-warning",
+      "Invoice discrepancies",
+      db.invoices.filter(held).length,
+      "Invoices",
+      "On hold",
+      "purple",
+    ],
+    [
+      "calendar-clock",
+      "Contracts expiring",
+      db.contracts.filter(expiring).length,
+      "Contracts",
+      "Due within 30 days",
+      "blue",
+    ],
+  ];
+}
+function attention() {
+  return alerts()
+    .map(
+      ([ic, s, n, p, f, c]) =>
+        '<button class="alert" ' +
+        act(() => go(p, f)) +
+        '><span class="tile ' +
+        c +
+        '">' +
+        icon(ic) +
+        "</span>" +
+        s +
+        '<b class="' +
+        c +
+        '">' +
+        n +
+        "</b>" +
+        icon("chevron-right") +
+        "</button>",
+    )
+    .join("");
+}
+function render() {
+  if (!user) return;
+  actions = [];
+  let p = decodeURIComponent(location.hash.slice(1));
+  page = Object.hasOwn(nav, p) ? p : "Overview";
+  const title = labels[page] || page;
+  document.title = title + " · Purchasing Manager";
+  $("aside").innerHTML =
+    `<div class="brand"><svg width="36" height="39" viewBox="0 0 36 39"><path fill="#36d6bc" d="M1 10 18 1l17 9-17 9z"/><path fill="#14ad9d" d="M1 14l17 9 17-9v6l-17 9-17-9z"/><path fill="#83f1d6" d="M1 24l17 9 17-9v5l-17 9-17-9z"/></svg><strong>Purchasing<small>MANAGER</small></strong></div><nav>` +
+    Object.entries(nav)
+      .map(
+        ([k, ic]) =>
+          (({
+            Overview: "<h6>Workspace</h6>",
+            Requisitions: "<h6>Procurement</h6>",
+            Receiving: "<h6>Operations</h6>",
+            Reports: "<h6>Insights</h6>",
+            Settings: '</nav><div class="foot">',
+          })[k] || "") +
+          '<button title="' +
+          k +
+          '" class="' +
+          (k === page ? "active" : "") +
+          '" ' +
+          act(() => go(k)) +
+          ">" +
+          icon(ic) +
+          "<span>" +
+          (labels[k] || k) +
+          "</span>" +
+          (k === "Approvals" && pending().length
+            ? "<b>" + pending().length + "</b>"
+            : "") +
+          "</button>",
+      )
+      .join("") +
+    '<button class="org" ' +
+    act(settings) +
+    ">" +
+    icon("building-2") +
+    "<span>" +
+    esc(db.company) +
+    "<small>" +
+    (db.demo ? "Demo workspace" : esc(user.role)) +
+    "</small></span>" +
+    icon("chevrons-up-down") +
+    "</button></div>";
+  $("header").innerHTML =
+    tool("panel-left", "Toggle navigation", () =>
+      document.body.classList.toggle(innerWidth <= 850 ? "mobile" : "mini"),
+    ) +
+    '<span class="crumb">Workspace ' +
+    icon("chevron-right") +
+    "</span>" +
+    title +
+    '<button class="search" ' +
+    act(search) +
+    ">" +
+    icon("search") +
+    '<span>Search anything...</span><kbd>Ctrl K</kbd></button><div class="bell">' +
+    tool("bell", "Notifications", () => show("Needs attention", attention())) +
+    (alerts().some((a) => a[2]) ? "<em></em>" : "") +
+    '</div><span id="network">Live</span><button class="avatar" title="' +
+    esc(user.name) +
+    " · " +
+    esc(user.role) +
+    '" ' +
+    act(settings) +
+    ">" +
+    esc(
+      db.buyer
+        .split(" ")
+        .map((x) => x[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase(),
+    ) +
+    "</button>";
+  if (page === "Settings")
+    $("main").innerHTML = "<h1>Settings</h1>" + settingsBody();
+  else if (page === "Overview") dashboard();
+  else if (page === "Reports") reports();
+  else listing();
+  icons();
+}
+function curve(vals, w, h, max) {
+  let prev = 0;
+  return vals
+    .map((v, i) => {
+      const x = (w * i) / (vals.length - 1),
+        y = h - (h * v) / max,
+        mid = x - w / (vals.length - 1) / 2;
+      const d = i
+        ? " C" + mid + " " + prev + " " + mid + " " + y + " " + x + " " + y
+        : "M0 " + y;
+      prev = y;
+      return d;
+    })
+    .join("");
+}
+function series(vals, c, id, w, h, max, prev) {
+  const d = curve(vals, w, h, max);
+  return `<svg class="series" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${c}" stop-opacity=".2"/><stop offset="1" stop-color="${c}" stop-opacity=".01"/></linearGradient></defs><path d="${d} L${w} ${h} H0Z" fill="url(#${id})"/>${prev ? '<path d="' + curve(prev, w, h, max) + '" fill="none" stroke="#a3b2c6" stroke-dasharray="5 5" stroke-width="2"/>' : ""}<path d="${d}" fill="none" stroke="${c}" stroke-width="${prev ? 2.8 : 2}" stroke-linecap="round"/></svg>`;
+}
+function dashboard() {
+  const orders = db.orders.filter(committed);
+  const buckets = Array.from({ length: period * 2 }, (_, i) =>
+    orders.filter((o) => o.date === day(i - period * 2 + 1)),
+  );
+  const curr = buckets.slice(period).flat(),
+    past = buckets.slice(0, period).flat();
+  const group = period >= 90 ? 5 : period === 30 ? 2 : 1;
+  function amounts(start) {
+    return Array.from({ length: period / group }, (_, i) =>
+      sum(buckets.slice(start + i * group, start + (i + 1) * group).flat()),
+    );
+  }
+  const vals = amounts(period),
+    prev = amounts(0),
+    raw = Math.max(1, ...vals, ...prev);
+  const unit = 10 ** Math.floor(Math.log10(raw / 4)),
+    max = Math.ceil(raw / 4 / unit) * unit * 4;
+  const change =
+    past.length && sum(past) ? (sum(curr) / sum(past) - 1) * 100 : null;
+  const metrics = [
+    [
+      "wallet",
+      "Total spend",
+      money(sum(curr), 0),
+      "teal",
+      change === null
+        ? "No previous spend"
+        : (change >= 0 ? "↗ +" : "↘ ") +
+          change.toFixed(1) +
+          "% vs prior period",
+      "Reports",
+      "",
+    ],
+    [
+      "shopping-cart",
+      "Open orders",
+      db.orders.filter(open).length,
+      "blue",
+      db.orders.filter((o) => open(o) && o.due >= day() && o.due <= day(7))
+        .length + " due in 7 days",
+      "Purchase orders",
+      "Open",
+    ],
+    [
+      "clipboard-check",
+      "Pending approvals",
+      pending().length,
+      "orange",
+      money(sum(pending()), 0) + " awaiting review",
+      "Approvals",
+      "",
+    ],
+    [
+      "truck",
+      "Overdue deliveries",
+      db.orders.filter(late).length,
+      "red",
+      db.orders.filter(late).length ? "Requires follow-up" : "All on schedule",
+      "Receiving",
+      "Overdue",
+    ],
+  ];
+  $("main").innerHTML =
+    `<div class="heading"><h1>Purchasing overview</h1><div class="tools"><label class="picker">${icon("calendar-days")}<select id="period">${[7, 30, 90, 365].map((n) => '<option value="' + n + '" ' + (period === n ? "selected" : "") + ">Last " + n + " days</option>").join("")}</select>${icon("chevron-down")}</label>${btn("New purchase order", () => editor("PO"), "plus", "primary")}</div></div>
+ <div class="metrics">${metrics.map(([ic, label, n, c, note, p, f]) => `<button class="card metric" ${act(() => go(p, f))}><div><span class="tile ${c}">${icon(ic)}</span>${label}</div><strong>${n}</strong><small>${esc(note)}</small></button>`).join("")}</div>
+ <div class="charts"><section class="card"><div class="split"><h2>Spend trend</h2>${btn("View report", () => go("Reports"), "arrow-up-right", "link")}</div><div class="legend"><span>Current period</span><span>Previous period</span></div>
+ <div class="plot">${Array.from({ length: 5 }, (_, i) => '<div class="gridline" style="top:' + 25 * i + '%"><small>' + new Intl.NumberFormat("en-US", { notation: "compact", currency: db.currency, style: "currency", maximumFractionDigits: 2 }).format((max * (4 - i)) / 4) + "</small></div>").join("")}
+ ${series(vals, "#079987", "area", 600, 165, max, prev)}
+ <div class="axis">${Array.from({ length: 6 }, (_, i) => "<small>" + date(day(1 - period + Math.round((i * (period - 1)) / 5))).split(",")[0] + "</small>").join("")}</div>
+ <div id="tip"></div></div></section>
+ <section class="card attention"><h2>Needs attention</h2>${attention()}</section></div>
+ <section class="card table"><div class="split"><h2>Recent purchase orders</h2>${btn("View all", () => go("Purchase orders"), "arrow-right", "link")}</div>${table(orderRows(db.orders.slice(0, 6)))}</section>`;
+  $("#period").onchange = (e) => {
+    period = +e.target.value;
+    render();
+  };
+  $(".plot").onmousemove = (e) => {
+    const i = Math.max(
+      0,
+      Math.min(
+        vals.length - 1,
+        Math.round(
+          ((e.clientX - e.currentTarget.getBoundingClientRect().left) /
+            e.currentTarget.clientWidth) *
+            (vals.length - 1),
+        ),
+      ),
+    );
+    $("#tip").style.left = Math.min(65, (i * 100) / (vals.length - 1)) + "%";
+    $("#tip").textContent =
+      date(day(1 - period + i * group)).split(",")[0] +
+      (group > 1
+        ? " – " + date(day(-period + (i + 1) * group)).split(",")[0]
+        : "") +
+      " · " +
+      money(vals[i], 0) +
+      " / " +
+      money(prev[i], 0);
+  };
+}
+function badge(s) {
+  const c = [
+    "Received",
+    "Paid",
+    "Matched",
+    "Active",
+    "Approved",
+    "Converted",
+  ].includes(s)
+    ? "green"
+    : ["In transit", "Sourcing"].includes(s)
+      ? "blue"
+      : ["Issued", "Requested"].includes(s)
+        ? "purple"
+        : ["Overdue", "On hold", "Expired", "Rejected", "Revised"].includes(s)
+          ? "red"
+          : ["Draft", "Cancelled"].includes(s)
+            ? "gray"
+            : "orange";
+  return '<span class="badge ' + c + '">' + esc(s) + "</span>";
+}
+function supplier(s) {
+  const i =
+    Math.max(
+      0,
+      db.suppliers.findIndex((v) => v.name === s),
+    ) % 5;
+  return (
+    '<span class="vendor"><b class="' +
+    ["blue", "orange", "purple", "gray", "green"][i] +
+    '">' +
+    icon(["triangle", "box", "hexagon", "layers", "leaf"][i]) +
+    "</b>" +
+    esc(s || "Unassigned") +
+    "</span>"
+  );
+}
+const row = (data, fn, status = "", extra = "") => ({
+  data,
+  fn,
+  status,
+  extra,
+});
+function orderRows(list) {
+  return [
+    [
+      "Order number",
+      "Supplier",
+      "Order date",
+      "Total amount",
+      "Status",
+      "Expected delivery",
+    ],
+    list.map((o) =>
+      row(
+        [
+          esc(o.id),
+          supplier(o.supplier),
+          date(o.date),
+          money(total(o)),
+          badge(o.status),
+          late(o)
+            ? '<span class="danger">' + date(o.due) + "</span>"
+            : date(o.due),
+        ],
+        () => detail(o),
+        o.status,
+        o.lines.map((l) => l.item).join(" ") +
+          (open(o) ? " Open" : "") +
+          (late(o) ? " Overdue" : ""),
+      ),
+    ),
+  ];
+}
+function table([head, rows]) {
+  return (
+    '<div class="scroll"><table><thead><tr>' +
+    head.map((s) => "<th>" + esc(s) + "</th>").join("") +
+    "<th></th></tr></thead><tbody>" +
+    rows
+      .map(
+        (r) =>
+          "<tr " +
+          (r.fn ? act(r.fn) : "") +
+          ">" +
+          r.data
+            .map(
+              (d, i) =>
+                "<td>" +
+                (i === 0 && r.fn
+                  ? '<button class="text">' + d + "</button>"
+                  : d) +
+                "</td>",
+            )
+            .join("") +
+          "<td>" +
+          (r.fn ? icon("chevron-right") : "") +
+          "</td></tr>",
+      )
+      .join("") +
+    "</tbody></table></div>" +
+    (!rows.length ? '<p class="empty">No records to show.</p>' : "")
+  );
+}
+const reqRows = (list) => [
+  ["Request", "Description", "Requester", "Needed by", "Estimate", "Status"],
+  list.map((o) =>
+    row(
+      [
+        esc(o.id),
+        esc(o.lines[0].item),
+        esc(o.requester),
+        date(o.due),
+        money(total(o)),
+        badge(o.status),
+      ],
+      () => detail(o),
+      o.status,
+    ),
+  ),
+];
+function records(p) {
+  switch (p) {
+    case "Requisitions":
+      return reqRows(db.requests);
+    case "Sourcing":
+      return reqRows(
+        db.requests.filter((o) => ["Approved", "Sourcing"].includes(o.status)),
+      );
+    case "Approvals":
+      return [
+        ["Reference", "Description", "Supplier", "Due", "Value", "Status"],
+        pending().map((o) =>
+          row(
+            [
+              esc(o.id),
+              esc(o.lines[0].item),
+              supplier(o.supplier),
+              date(o.due),
+              money(total(o)),
+              badge(o.status),
+            ],
+            () => detail(o),
+            o.status,
+          ),
+        ),
+      ];
+    case "Purchase orders":
+      return orderRows(db.orders);
+    case "Receiving":
+      return orderRows(
+        db.orders.filter(committed).sort((a, b) => open(b) - open(a)),
+      );
+    case "Suppliers":
+      return [
+        ["Supplier", "Category", "Contact", "Terms", "Committed spend"],
+        db.suppliers.map((s) =>
+          row(
+            [
+              supplier(s.name),
+              esc(s.category),
+              esc(s.email),
+              esc(s.terms),
+              money(
+                sum(
+                  db.orders.filter(
+                    (o) => committed(o) && o.supplier === s.name,
+                  ),
+                ),
+              ),
+            ],
+            () => vendorForm(s),
+          ),
+        ),
+      ];
+    case "Contracts":
+      return [
+        ["Contract", "Supplier", "Agreement", "Value", "Expires", "Status"],
+        db.contracts.map((c) => {
+          let s =
+            c.due < day() ? "Expired" : expiring(c) ? "Expiring" : "Active";
+          return row(
+            [
+              esc(c.id),
+              supplier(c.supplier),
+              esc(c.name),
+              money(c.value),
+              date(c.due),
+              badge(s),
+            ],
+            () => contractForm(c),
+            s,
+            expiring(c) ? "Due within 30 days" : "",
+          );
+        }),
+      ];
+    case "Invoices":
+      return [
+        ["Invoice", "Supplier", "Order", "Amount", "Due", "Status"],
+        db.invoices.map((i) => {
+          const s =
+            i.status === "Paid" ? "Paid" : held(i) ? "On hold" : "Matched";
+          return row(
+            [
+              esc(i.id),
+              supplier(i.supplier),
+              esc(i.po),
+              money(i.amount),
+              date(i.due),
+              badge(s),
+            ],
+            () => invoiceForm(i),
+            s,
+          );
+        }),
+      ];
+    case "Activity":
+      return [
+        ["Event", "Buyer", "Recorded"],
+        db.history.map((a) => row([esc(a.event), esc(a.by), esc(a.time)])),
+      ];
+    case "Demand":
+      return [
+        [
+          "Material",
+          "Supplier",
+          "Need week",
+          "Release by",
+          "Units",
+          "Decision",
+          "Request",
+        ],
+        db.demand.map((a) =>
+          row(
+            [
+              esc(a.id),
+              supplier(a.supplier),
+              date(a.date),
+              date(a.release),
+              esc(a.proposed),
+              esc(a.decision),
+              a.covered
+                ? badge("Covered")
+                : a.revised
+                  ? badge("Revised")
+                  : esc(a.link || (can("Buyer", "Requester") ? "Create" : "—")),
+            ],
+            () => demandDetail(a),
+          ),
+        ),
+      ];
+  }
+}
+function listing() {
+  const create = {
+    Requisitions: ["New requisition", () => editor("PR")],
+    Sourcing: ["New requisition", () => editor("PR")],
+    "Purchase orders": ["New purchase order", () => editor("PO")],
+    Suppliers: ["Add supplier", () => vendorForm()],
+    Contracts: ["New contract", () => contractForm()],
+    Invoices: ["Record invoice", () => invoiceForm()],
+    Demand: ["Open Demand Desk", () => (location.href = "/desk/")],
+  };
+  const action = create[page],
+    [head, rows] = records(page);
+  const options = [
+    ...new Set(
+      [
+        ...rows.map((r) => r.status).filter(Boolean),
+        ...({
+          Receiving: ["Overdue", "Open"],
+          "Purchase orders": ["Open"],
+          Contracts: ["Due within 30 days"],
+        }[page] || []),
+        filter,
+      ].filter(Boolean),
+    ),
+  ];
+  $("main").innerHTML =
+    '<div class="heading"><h1>' +
+    (labels[page] || page) +
+    '</h1><div class="tools">' +
+    (page === "Demand"
+      ? (db.plan ? btn("Export plan", exportPlan, "download") : "") +
+        btn("Import CSV", () => $("#file").click(), "upload") +
+        '<input hidden id="file" type="file" accept=".csv">'
+      : "") +
+    (action
+      ? btn(...action, page === "Demand" ? "arrow-up-right" : "plus", "primary")
+      : "") +
+    "</div></div>" +
+    (page === "Demand"
+      ? "<p>" +
+        (db.sync
+          ? esc(db.plan.title) +
+            " · " +
+            db.sync.included.length +
+            " linked orders · Forecast +" +
+            db.scenario.uplift +
+            "% · Delay " +
+            db.scenario.delay +
+            " weeks" +
+            (db.sync.skipped.length
+              ? " · Review exclusions " + esc(db.sync.skipped.join(", "))
+              : "")
+          : "Open Demand Desk to load a shared plan.") +
+        "<br>Demand updates automatically. Select a material to review it or create a requisition.</p>"
+      : "") +
+    '<section class="card table"><div class="toolbar"><input id="q" placeholder="Search ' +
+    page.toLowerCase() +
+    '…" value="' +
+    esc(query) +
+    '">' +
+    (options.length
+      ? '<select aria-label="Status" id="filter"><option value="">All statuses</option>' +
+        options
+          .map(
+            (s) =>
+              "<option " +
+              (filter === s ? "selected" : "") +
+              ">" +
+              esc(s) +
+              "</option>",
+          )
+          .join("") +
+        "</select>"
+      : "") +
+    btn("Export", () => csv(head, filtered()), "download") +
+    '</div><div id="rows"></div></section>';
+  const filtered = () =>
+    rows.filter(
+      (r) =>
+        (!filter || r.status === filter || r.extra.includes(filter)) &&
+        (plain(r.data.join(" ")) + " " + r.extra)
+          .toLowerCase()
+          .includes(query.toLowerCase()),
+    );
+  const offset = actions.length;
+  function refresh() {
+    actions.length = offset;
+    $("#rows").innerHTML = table([head, filtered()]);
+    icons();
+  }
+  $("#q").oninput = (e) => {
+    query = e.target.value;
+    refresh();
+  };
+  if ($("#filter"))
+    $("#filter").onchange = (e) => {
+      filter = e.target.value;
+      refresh();
+    };
+  if ($("#file"))
+    $("#file").onchange = async (e) => {
+      try {
+        const csv = await e.target.files[0].text();
+        review(parseCSV(csv), false, csv);
+      } catch (err) {
+        toast(err.message);
+      }
+      e.target.value = "";
+    };
+  refresh();
+}
+function plain(html) {
+  const el = document.createElement("div");
+  el.innerHTML = html;
+  return el.textContent;
+}
+function download(name, content, type = "text/csv") {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([content], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+function csv(head, rows) {
+  download(
+    page + ".csv",
+    [head, ...rows.map((r) => r.data.map(plain))]
+      .map((r) =>
+        r
+          .map(
+            (v) =>
+              '"' +
+              String(v)
+                .replace(/^(?=\s*[=+@-])/, "'")
+                .replaceAll('"', '""') +
+              '"',
+          )
+          .join(","),
+      )
+      .join("\r\n"),
+  );
+}
+function search() {
+  show(
+    "Search workspace",
+    '<input id="global" placeholder="Search orders, items, suppliers…" autofocus><div id="results"></div>',
+  );
+  const all = [
+    "Purchase orders",
+    "Requisitions",
+    "Suppliers",
+    "Invoices",
+    "Contracts",
+    "Demand",
+  ].flatMap((p) => records(p)[1].map((r) => ({ ...r, p })));
+  const update = () => {
+    $("#results").innerHTML =
+      all
+        .filter((r) =>
+          (plain(r.data.join(" ")) + " " + r.extra)
+            .toLowerCase()
+            .includes($("#global").value.toLowerCase()),
+        )
+        .slice(0, 10)
+        .map((r) =>
+          btn(
+            r.p + " · " + plain(r.data.slice(0, 2).join("  ")),
+            r.fn,
+            nav[r.p],
+            "result",
+          ),
+        )
+        .join("") || "<p>No matches</p>";
+    icons();
+  };
+  $("#global").oninput = update;
+  update();
+}
+document.addEventListener("keydown", (e) => {
+  if (user && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    search();
+  }
+  if (e.key === "Escape") document.body.classList.remove("mobile");
+});
+function field(label, name, value = "", type = "text", opts = "required") {
+  return (
+    "<label>" +
+    label +
+    (Array.isArray(type)
+      ? '<select name="' +
+        name +
+        '" ' +
+        opts +
+        ">" +
+        type
+          .map(
+            (s) =>
+              "<option " +
+              (value === s ? "selected" : "") +
+              ">" +
+              esc(s) +
+              "</option>",
+          )
+          .join("") +
+        "</select>"
+      : '<input name="' +
+        name +
+        '" type="' +
+        type +
+        '" value="' +
+        esc(value) +
+        '" ' +
+        opts +
+        ">") +
+    "</label>"
+  );
+}
+const amount = (label, name, v, min = 0) =>
+  field(label, name, v, "number", 'required min="' + min + '" step="0.01"');
+const vendors = () =>
+  '<datalist id="vendors">' +
+  db.suppliers.map((v) => '<option value="' + esc(v.name) + '">').join("") +
+  "</datalist>";
+const supplierInput = (s, required = true) =>
+  field(
+    "Supplier",
+    "supplier",
+    s,
+    "text",
+    'list="vendors" ' + (required ? "required" : ""),
+  ) + vendors();
+function form(title, body, label, submit, other = "") {
+  show(
+    title,
+    '<form><div class="fields">' +
+      body +
+      '</div><div class="controls"><button class="primary" type="submit">' +
+      label +
+      "</button></div></form>" +
+      other,
+  );
+  $("dialog form").onsubmit = (e) => {
+    e.preventDefault();
+    const values = Object.fromEntries(
+      [...new FormData(e.target)].map(([k, v]) => [
+        k,
+        ["current", "password"].includes(k) ? v : v.trim(),
+      ]),
+    );
+    if ([...e.target.elements].some((x) => x.required && !x.value.trim()))
+      return toast("Complete all required fields.");
+    submit(values, e.target);
+  };
+}
+function editor(kind, source = {}, edit = false) {
+  const po = kind === "PO",
+    lines = source.lines || [{ qty: 1, unit: "ea" }];
+  const line = (l) =>
+    '<div class="line">' +
+    field("Item or service", "item", l.item) +
+    field("Qty", "qty", l.qty, "number", 'required min="0.001" step="0.001"') +
+    field("Unit", "unit", l.unit) +
+    amount("Unit cost", "price", l.price) +
+    '<button type="button" class="bare remove" aria-label="Remove line">' +
+    icon("x") +
+    "</button></div>";
+  form(
+    (edit ? "Edit " : "New ") + (po ? "purchase order" : "requisition"),
+    supplierInput(source.supplier, po) +
+      field("Category", "category", source.category || "General") +
+      field(
+        po ? "Expected delivery" : "Needed by",
+        "due",
+        source.due || day(7),
+        "date",
+      ) +
+      field(
+        po ? "Deliver to" : "Requester",
+        "requester",
+        source.requester || (po ? db.company : db.buyer),
+      ) +
+      field("Cost center / project", "project", source.project, "text", "") +
+      field("Notes / terms", "notes", source.notes, "text", "") +
+      '<div class="wide" id="lines">' +
+      lines.map(line).join("") +
+      '</div><div class="wide split"><button type="button" id="add">+ Add line</button><strong id="total"></strong></div>',
+    po ? "Save draft" : "Submit request",
+    (v, f) => {
+      const data = [...f.querySelectorAll(".line")].map((div) => {
+        const [item, qty, unit, price] = [...div.querySelectorAll("input")].map(
+          (x) => x.value.trim(),
+        );
+        return { item, qty: +qty, unit, price: +price, received: 0 };
+      });
+      const o = {
+        date: edit ? source.date : day(),
+        status: po ? "Draft" : "Requested",
+        supplier: v.supplier,
+        category: v.category,
+        due: v.due,
+        requester: v.requester,
+        project: v.project,
+        notes: v.notes,
+        lines: data,
+        quotes: [],
+      };
+      change(
+        {
+          type: "document",
+          kind,
+          id: edit ? source.id : null,
+          request: po && !edit ? source.id : null,
+          demand: source.demand ? keyOf(source.demand) : null,
+          data: o,
+        },
+        true,
+      );
+    },
+  );
+  function update() {
+    $("#total").textContent = money(
+      [...modal.querySelectorAll(".line")].reduce(
+        (s, r) =>
+          s +
+          Number(r.querySelector("[name=qty]").value) *
+            Number(r.querySelector("[name=price]").value),
+        0,
+      ),
+    );
+  }
+  $("#add").onclick = () => {
+    $("#lines").insertAdjacentHTML("beforeend", line({ qty: 1, unit: "ea" }));
+    icons();
+    update();
+  };
+  $("#lines").onclick = (e) => {
+    if (e.target.closest(".remove") && $("#lines").children.length > 1) {
+      e.target.closest(".line").remove();
+      update();
+    }
+  };
+  $("dialog form").oninput = update;
+  update();
+}
+function detail(o) {
+  const po = o.id.startsWith("PO-"),
+    s = o.status;
+  const transition = (label, status, primary = false) =>
+    btn(
+      label,
+      () => {
+        change({ type: "transition", id: o.id, status }, true);
+      },
+      "",
+      primary ? "primary" : "",
+    );
+  let tools = "";
+  if (
+    ["Draft", "Rejected"].includes(s) &&
+    (can("Buyer") || (!po && can("Requester") && o.author === user.id))
+  )
+    tools +=
+      btn("Edit", () => editor(po ? "PO" : "PR", o, true), "pencil") +
+      (po ? transition("Submit for approval", "Pending approval", true) : "");
+  if (
+    ["Requested", "Pending approval"].includes(s) &&
+    can("Approver") &&
+    ![o.author, o.editor, o.submittedBy].includes(user.id)
+  )
+    tools +=
+      transition("Reject", "Rejected") +
+      transition("Approve", "Approved", true);
+  if (!po && can("Buyer") && ["Approved", "Sourcing"].includes(s))
+    tools +=
+      btn("RFQ", () => exportRFQ(o), "download") +
+      btn("Record quote", () => quote(o), "plus") +
+      btn(
+        "Create purchase order",
+        () => editor("PO", { ...o, requester: db.company }),
+        "shopping-cart",
+        "primary",
+      );
+  if (po && can("Buyer") && s === "Approved")
+    tools += transition("Mark issued", "Issued", true);
+  if (po && can("Buyer") && s === "Issued")
+    tools += transition("Mark in transit", "In transit");
+  if (open(o) && can("Receiver"))
+    tools += btn("Receive items", () => receive(o), "package-check", "primary");
+  if (po && committed(o) && can("Finance"))
+    tools += btn(
+      "Invoice",
+      () =>
+        invoiceForm(
+          db.invoices.find((i) => i.po === o.id),
+          o,
+        ),
+      "receipt-text",
+    );
+  if (o.link)
+    tools += btn(o.link, () => detail(db.orders.find((x) => x.id === o.link)));
+  if (
+    po &&
+    can("Buyer") &&
+    ["Draft", "Approved", "Pending approval", "Issued", "In transit"].includes(
+      s,
+    ) &&
+    !db.invoices.some((i) => i.po === o.id)
+  )
+    tools += btn("Cancel order", () => {
+      if (confirm("Cancel " + o.id + "?")) {
+        change({ type: "transition", id: o.id, status: "Cancelled" });
+      }
+    });
+  show(
+    o.id,
+    '<div class="split"><h3>' +
+      esc(o.supplier || "Supplier pending") +
+      "</h3>" +
+      badge(s) +
+      "</div><p>" +
+      esc(db.company) +
+      " · " +
+      esc(o.category) +
+      " · " +
+      date(o.date) +
+      "<br>Due " +
+      date(o.due) +
+      " · " +
+      esc(o.requester) +
+      " " +
+      esc(o.project) +
+      "<br>" +
+      esc(o.notes) +
+      "</p>" +
+      table([
+        ["Item", "Qty", "Unit", "Cost", "Received", "Total"],
+        o.lines.map((l) =>
+          row([
+            esc(l.item),
+            esc(l.qty),
+            esc(l.unit),
+            money(l.price),
+            esc(l.received),
+            money(l.price * l.qty),
+          ]),
+        ),
+      ]) +
+      "<h3>Total " +
+      money(total(o)) +
+      "</h3>" +
+      (o.quotes?.length
+        ? "<h3>Supplier quotes</h3>" +
+          table([
+            ["Supplier", "Lead days", "Total", "Award"],
+            o.quotes.map((q) =>
+              row(
+                [esc(q.supplier), esc(q.lead), money(total(q)), "Select"],
+                o.link || !can("Buyer")
+                  ? null
+                  : () => editor("PO", { ...o, ...q, requester: db.company }),
+              ),
+            ),
+          ])
+        : "") +
+      (o.reviewedBy
+        ? "<p>Reviewed by " +
+          esc(o.reviewer) +
+          " · " +
+          esc(o.reviewedAt) +
+          "</p>"
+        : ["Requested", "Pending approval"].includes(s)
+          ? "<p>Requires an independent approver.</p>"
+          : "") +
+      db.receipts
+        .filter((r) => r.po === o.id)
+        .map(
+          (r) =>
+            "<p>" +
+            esc(r.id) +
+            " · " +
+            date(r.date) +
+            " · " +
+            esc(r.items) +
+            "</p>",
+        )
+        .join("") +
+      '<div class="controls">' +
+      tool("printer", "Print / PDF", () => window.print()) +
+      tools +
+      "</div>",
+  );
+}
+function quote(o) {
+  form(
+    "Record supplier quote",
+    supplierInput("") +
+      field("Lead time in days", "lead", 7, "number", 'required min="0"') +
+      o.lines
+        .map((l, i) => amount(esc(l.item) + " · unit price", "p" + i, l.price))
+        .join(""),
+    "Add quote",
+    (v) => {
+      change({ type: "quote", id: o.id, data: v }, true);
+    },
+  );
+}
+function receive(o) {
+  form(
+    "Receive against " + o.id,
+    o.lines
+      .map((l, i) => {
+        const remain = +(l.qty - l.received).toFixed(3);
+        return field(
+          esc(l.item) + " (" + esc(l.unit) + ")",
+          "q" + i,
+          remain,
+          "number",
+          'required step="0.001" min="0" max="' + remain + '"',
+        );
+      })
+      .join(""),
+    "Record receipt",
+    (v) => {
+      if (!Object.values(v).some(Number))
+        return toast("Enter a received quantity.");
+      change({ type: "receive", id: o.id, data: v }, true);
+    },
+  );
+}
+function vendorForm(s) {
+  if (!can("Buyer"))
+    return show(
+      s.name,
+      "<p>" +
+        [s.category, s.email, s.terms, s.contact, s.notes]
+          .map(esc)
+          .join("<br>") +
+        "</p>",
+    );
+  form(
+    s ? "Supplier details" : "Add supplier",
+    field("Name", "name", s?.name, "text", s ? "readonly" : "required") +
+      field("Category", "category", s?.category || "General") +
+      field("Email", "email", s?.email, "email", "") +
+      field("Payment terms", "terms", s?.terms || "Net 30") +
+      field("Contact / phone", "contact", s?.contact, "text", "") +
+      field("Notes", "notes", s?.notes, "text", ""),
+    "Save supplier",
+    (v) => {
+      change({ type: "vendor", id: s?.name, data: v });
+    },
+  );
+}
+function contractForm(c) {
+  if (!can("Buyer"))
+    return show(
+      c.name,
+      "<p>" +
+        [c.supplier, c.due, money(c.value), c.notes].map(esc).join("<br>") +
+        "</p>",
+    );
+  form(
+    c ? c.id : "New contract",
+    supplierInput(c?.supplier) +
+      field("Agreement", "name", c?.name) +
+      amount("Contract value", "value", c?.value) +
+      field("Expiry", "due", c?.due, "date") +
+      field("Terms / reference", "notes", c?.notes, "text", ""),
+    "Save contract",
+    (v) => {
+      change({ type: "contract", id: c?.id, data: v });
+    },
+  );
+}
+function invoiceForm(i, order) {
+  const eligible = db.orders.filter(
+    (o) => committed(o) && !db.invoices.some((a) => a.po === o.id && i !== a),
+  );
+  const o = order || eligible.find((o) => o.id === i?.po) || eligible[0];
+  if (!o) return toast("Issue an order without an invoice first.");
+  const info = (o) =>
+    '<p class="wide">' +
+    esc(o.supplier) +
+    " · " +
+    money(total(o)) +
+    " · " +
+    esc(o.status) +
+    "<br>Full receipt and an exact total are required to mark paid.</p>";
+  if (!can("Finance")) return show(i.id, info(o) + money(i.amount));
+  if (i?.status === "Paid")
+    return show(i.id, info(o) + badge("Paid") + " " + money(i.amount));
+  form(
+    i ? "Invoice · " + i.id : "Record invoice",
+    field(
+      "Purchase order",
+      "po",
+      o.id,
+      i ? [o.id] : eligible.map((o) => o.id),
+    ) +
+      field("Invoice number", "id", i?.id) +
+      amount("Amount", "amount", i?.amount ?? total(o)) +
+      field("Payment due", "due", i?.due || day(30), "date") +
+      '<div class="wide" id="info">' +
+      info(o) +
+      "</div>",
+    "Save invoice",
+    (v) => {
+      change({ type: "invoice", id: i?.id, data: v });
+    },
+    i && match(db, i)
+      ? btn(
+          "Mark paid",
+          () => {
+            change({ type: "pay", id: i.id });
+          },
+          "check",
+        )
+      : "",
+  );
+  $("dialog [name=po]").onchange = (e) => {
+    const next = eligible.find((o) => o.id === e.target.value);
+    $("#info").innerHTML = info(next);
+    $("dialog [name=amount]").value = total(next);
+  };
+}
+function demandDetail(a) {
+  show(
+    a.name || a.id,
+    "<p>" +
+      esc(a.id) +
+      " · " +
+      esc(a.supplier) +
+      "<br>" +
+      esc(a.action) +
+      " · " +
+      esc(a.decision) +
+      "<br>Release by " +
+      date(a.release) +
+      " for " +
+      date(a.date) +
+      "<br>Proposed quantity " +
+      esc(a.proposed) +
+      (a.revised
+        ? " · Original request " +
+          esc(a.original) +
+          ". Review the linked request."
+        : "") +
+      "</p>" +
+      (a.live && can("Planner", "Buyer") && !a.covered
+        ? btn(
+            "Update decision",
+            () =>
+              form(
+                "Buyer decision",
+                field("Decision", "choice", a.decision, [
+                  "Open",
+                  "Expedite",
+                  "Resequence",
+                  "Confirm inbound",
+                  "Plan PO",
+                  "Accept buffer risk",
+                ]),
+                "Save decision",
+                (v) =>
+                  change({ type: "decision", key: keyOf(a), value: v.choice }),
+              ),
+            "check",
+          )
+        : "") +
+      (a.link
+        ? btn("View " + a.link, () =>
+            detail(db.requests.find((o) => o.id === a.link)),
+          )
+        : btn(
+            "Create requisition",
+            () =>
+              editor("PR", {
+                demand: a,
+                supplier: a.supplier,
+                due: a.date,
+                category: "Materials",
+                notes: "Demand Desk · " + a.id + " · release by " + a.release,
+                lines: [{ item: a.name || a.id, qty: a.proposed, unit: "ea" }],
+              }),
+            "plus",
+            "primary",
+          )),
+  );
+}
+function exportRFQ(o) {
+  const text = [
+    "REQUEST FOR QUOTATION · " + o.id,
+    db.company,
+    "Buyer: " + db.buyer,
+    "Required by: " + o.due,
+    "",
+    "Item / Service | Quantity | Unit | Unit price (" + db.currency + ")",
+    ...o.lines.map((l) => [l.item, l.qty, l.unit, "________"].join(" | ")),
+    "",
+    "Please provide delivery lead time, freight, taxes, payment terms and quote validity.",
+  ];
+  download("RFQ-" + o.id + ".txt", text.join("\r\n"), "text/plain");
+}
+function exportPlan() {
+  try {
+    const { plan, included, skipped } = db.sync;
+    show(
+      "Scheduled receipts",
+      "<p>" +
+        esc(plan.title) +
+        " · Base plan, without scenario adjustments. Confirm these orders are not already in the receipt schedule. Load the downloaded JSON in Demand Desk.</p>" +
+        table([
+          ["Order", "Material", "Open units", "Due"],
+          included.map((r) =>
+            row([esc(r.id), esc(r.material), r.qty, date(r.date)]),
+          ),
+        ]) +
+        (skipped.length
+          ? "<p>Excluded linked orders outside the plan, already added or requiring manual review: " +
+            esc(skipped.join(", ")) +
+            "</p>"
+          : "") +
+        btn(
+          "Download plan",
+          () =>
+            download(
+              "scheduled-plan.json",
+              JSON.stringify(plan, null, 2),
+              "application/json",
+            ),
+          "download",
+          "primary",
+        ),
+    );
+  } catch (e) {
+    show("Plan unavailable", "<p>" + esc(e.message) + "</p>");
+  }
+}
+function review(list, demo, csv) {
+  show(
+    "Import buyer actions",
+    "<p>" +
+      (demo ? "Synthetic training data. " : "") +
+      list.length +
+      " actions. Matching material, supplier and need week will update existing demand. Linked requests stay unchanged.</p>" +
+      btn(
+        "Import actions",
+        () => {
+          change({ type: "csv", csv });
+        },
+        "download",
+        "primary",
+      ),
+  );
+}
+function reports() {
+  const list = db.orders.filter(
+    (o) => committed(o) && o.date >= day(1 - period) && o.date <= day(),
+  );
+  const group = (k) =>
+    [...new Set(list.map((o) => o[k]))]
+      .map((v) => {
+        const entries = list.filter((o) => o[k] === v);
+        return [v, entries.length, sum(entries)];
+      })
+      .sort((a, b) => b[2] - a[2]);
+  const head = ["Group", "Orders", "Spend"],
+    rows = (k) => group(k).map(([v, n, t]) => row([esc(v), n, money(t)]));
+  $("main").innerHTML =
+    '<div class="heading"><h1>Spend reports</h1><div class="tools">' +
+    [7, 30, 90, 365]
+      .map((n) =>
+        btn(
+          n + " days",
+          () => {
+            period = n;
+            reports();
+            icons();
+          },
+          "",
+          period === n ? "primary" : "",
+        ),
+      )
+      .join("") +
+    "</div></div><p>Issued through received · " +
+    date(day(1 - period)) +
+    " – " +
+    date(day()) +
+    "</p><h2>" +
+    money(sum(list)) +
+    " committed</h2>" +
+    ["supplier", "category", "project"]
+      .map(
+        (k) =>
+          '<section class="card table"><div class="split"><h2>By ' +
+          k +
+          "</h2>" +
+          btn("Export", () => csv(head, rows(k)), "download") +
+          "</div>" +
+          table([head, rows(k)]) +
+          "</section>",
+      )
+      .join("");
+}
+function settingsBody() {
+  const members = can()
+    ? '<section class="card table"><div class="split"><h2>Team members</h2>' +
+      btn("Add member", () => member(), "user-plus", "primary") +
+      "</div>" +
+      table([
+        ["Name", "Login", "Role", "Access"],
+        users.map((u) =>
+          row(
+            [
+              esc(u.name),
+              esc(u.login),
+              esc(u.role),
+              badge(u.active ? "Active" : "Disabled"),
+            ],
+            u.id === user.id ? null : () => member(u),
+          ),
+        ),
+      ]) +
+      "</section><p>All members can read purchasing records. A separate Approver or Admin must review each submission. Changing access signs that member out.</p>"
+    : "";
+  return (
+    '<section class="card settings"><div class="split"><h2>' +
+    esc(db.company) +
+    "</h2>" +
+    btn("Sign out", logout, "log-out") +
+    "</div><p>" +
+    esc(user.name) +
+    " · " +
+    esc(user.role) +
+    " · " +
+    esc(db.currency) +
+    (db.demo ? " · Demo data" : "") +
+    '</p><div class="tools">' +
+    btn("Change password", password, "key-round") +
+    (can()
+      ? btn("Edit workspace", workspace, "settings") +
+        btn(
+          "Export records",
+          () =>
+            download("purchasing.json", JSON.stringify(db), "application/json"),
+          "download",
+        )
+      : "") +
+    "</div></section>" +
+    members
+  );
+}
+function settings() {
+  show(
+    user.name,
+    "<p>" +
+      esc(user.login) +
+      " · " +
+      esc(user.role) +
+      '</p><div class="tools">' +
+      btn(
+        can() ? "Team & settings" : "Settings",
+        () => go("Settings"),
+        "settings",
+      ) +
+      btn("Change password", password, "key-round") +
+      btn("Sign out", logout, "log-out") +
+      "</div>",
+  );
+}
+async function logout() {
+  try {
+    await api("logout", {});
+    location.reload();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+function member(u) {
+  form(
+    u ? "Edit " + u.login : "Add member",
+    (u ? "" : field("Name", "name") + field("Login", "login")) +
+      field("Role", "role", u?.role || "Viewer", roles) +
+      (u
+        ? field("Access", "active", u.active ? "Active" : "Disabled", [
+            "Active",
+            "Disabled",
+          ])
+        : "") +
+      field(
+        u ? "New password · optional" : "Initial password · 12+ characters",
+        "password",
+        "",
+        "password",
+        (u ? "" : "required ") + 'autocomplete="new-password" minlength="12"',
+      ) +
+      '<p class="wide">Requesters submit requests. Buyers manage sourcing, suppliers and orders. Approvers review submissions. Receivers record deliveries. Finance manages invoices. Planners update demand. Viewers have read access. Admins manage the team and all workflows.</p>',
+    u ? "Save access" : "Create account",
+    (v) =>
+      change({
+        ...v,
+        type: u ? "account" : "invite",
+        id: u?.id,
+        active: v.active === "Active",
+      }),
+  );
+}
+function password() {
+  form(
+    "Change password",
+    field("Current password", "current", "", "password") +
+      field(
+        "New password · 12+ characters",
+        "password",
+        "",
+        "password",
+        'required minlength="12" autocomplete="new-password"',
+      ),
+    "Update password",
+    (v) => change({ type: "password", ...v }),
+  );
+}
+function workspace() {
+  form(
+    "Edit workspace",
+    field("Company", "company", db.company) +
+      field("Currency · no conversion", "currency", db.currency, [
+        "USD",
+        "CAD",
+        "EUR",
+        "GBP",
+        "INR",
+        "AUD",
+        "JPY",
+        "MXN",
+        "BRL",
+        "ZAR",
+        "CHF",
+        "CNY",
+        "AED",
+        "NZD",
+        "SGD",
+      ]),
+    "Save settings",
+    (data) => change({ type: "settings", data }),
+  );
+}
+start();

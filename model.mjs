@@ -1,0 +1,259 @@
+import { shift, validate } from "./desk/planning.mjs";
+export function schedule(db) {
+  const plan = structuredClone(validate(db.plan));
+  const included = [],
+    skipped = [];
+  const previous = plan.purchasingOrders || [];
+  for (const a of db.demand) {
+    const o = db.orders.find((o) => a.link && o.request === a.link && open(o));
+    if (!o) continue;
+    const material = plan.materials.find((m) => m.id === a.id);
+    const index = Math.floor(
+      (Date.parse(o.due) - Date.parse(plan.start)) / 604800000,
+    );
+    const l = o.lines[0],
+      qty = l.qty - l.received;
+    if (
+      !material ||
+      index < 0 ||
+      index >= plan.weeks ||
+      previous.includes(o.id) ||
+      o.lines.length !== 1 ||
+      !Number.isSafeInteger(qty) ||
+      qty <= 0 ||
+      l.unit !== "ea" ||
+      ![a.id, a.name].includes(l.item)
+    ) {
+      skipped.push(o.id);
+      continue;
+    }
+    material.receipt[index] += qty;
+    included.push({ id: o.id, material: a.id, qty, date: o.due });
+  }
+  plan.purchasingOrders = [...previous, ...included.map((r) => r.id)];
+  return { plan: validate(plan), included, skipped };
+}
+export function day(n = 0) {
+  const now = new Date();
+  return shift(
+    new Date(+now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10),
+    n,
+  );
+}
+export const total = (o) =>
+  Math.round(o.lines.reduce((s, l) => s + l.qty * l.price, 0) * 100) / 100;
+export const open = (o) =>
+  ["Issued", "In transit", "Partial"].includes(o.status);
+export const committed = (o) => open(o) || o.status === "Received";
+export const blank = () => ({
+  company: "My company",
+  buyer: "Alex Morgan",
+  currency: "USD",
+  demo: false,
+  orders: [],
+  requests: [],
+  suppliers: [],
+  contracts: [],
+  invoices: [],
+  receipts: [],
+  demand: [],
+  history: [],
+  seq: 1000,
+});
+export function seed() {
+  const db = { ...blank(), company: "Atlas Industries", demo: true, seq: 1050 };
+  const names = [
+    "Apex Industrial",
+    "Summit Packaging",
+    "Meridian Tech",
+    "Pacific Metals",
+    "Evergreen Supply",
+    "Vector Logistics",
+    "Horizon Medical",
+    "Fieldstone Foods",
+    "Cobalt Energy",
+    "Northline Tools",
+  ];
+  const items = [
+    "Drive assembly",
+    "Shipping cartons",
+    "Cloud subscription",
+    "Steel plate",
+    "Filter cartridges",
+    "Freight service",
+    "Sterile kits",
+    "Bulk ingredients",
+    "Power supply",
+    "Drill bits",
+  ];
+  const cats = [
+    "Machinery",
+    "Packaging",
+    "IT services",
+    "Raw materials",
+    "Maintenance",
+    "Logistics",
+    "Healthcare",
+    "Food",
+    "Electrical",
+    "Tools",
+  ];
+  db.suppliers = names.map((name, i) => ({
+    name,
+    category: cats[i],
+    terms: "Net 30",
+    email: "sales@vendor" + i + ".example",
+  }));
+  function make(id, i, date, status, amount, due) {
+    return {
+      id: "PO-" + id,
+      supplier: names[i],
+      category: cats[i],
+      date: day(date),
+      due: day(due),
+      status,
+      lines: [
+        {
+          item: items[i],
+          qty: 10,
+          price: amount / 10,
+          unit: i === 2 ? "month" : i === 5 ? "trip" : "ea",
+          received: status === "Received" ? 10 : 0,
+        },
+      ],
+    };
+  }
+  const amounts = [
+    6, 10, 7, 14, 12, 16, 11, 9, 18, 16, 22, 19, 24, 18, 21, 14, 13, 19, 16, 22,
+    17, 23, 27, 21, 19, 25, 21, 28, 24, 31,
+  ];
+  for (let n = 0; n < 90; n++) {
+    const i = n % 10;
+    const status =
+      ["In transit", "Pending approval", "Received", "Issued", "Draft"][n] ||
+      (n < 17 ? (n % 3 ? "Issued" : "In transit") : "Received");
+    db.orders.push(
+      make(
+        1049 - n,
+        i,
+        -n,
+        status,
+        n < 5
+          ? [12450, 3820, 8750, 21600, 4260][n]
+          : n < 30
+            ? amounts[29 - n] * 810
+            : Math.round((9 + 6 * Math.sin(n * 1.6) + (n % 7)) * 810),
+        n < 17
+          ? [3, 8, 0, 6, 9, 1, -1, 2, 5, 7, -3, 1, 4, 2, 6, 7, 8][n]
+          : 5 - n,
+      ),
+    );
+  }
+  db.requests = [1, 6, 2, 5].map((i, j) => ({
+    ...make(
+      910 + j,
+      i,
+      -j,
+      j === 3 ? "Sourcing" : "Requested",
+      2000 + j * 450,
+      8 + j,
+    ),
+    id: "PR-" + (910 + j),
+    requester: "Jordan Lee",
+    quotes: [],
+  }));
+  db.contracts = [0, 1, 3].map((i, j) => ({
+    id: "CT-" + (712 + j),
+    supplier: names[i],
+    name: cats[i] + " agreement",
+    due: day([9, 24, 145][j]),
+    value: 50000,
+  }));
+  db.invoices = [2, 18, 19].map((i, j) => ({
+    id: "INV-" + (801 + j),
+    po: db.orders[i].id,
+    supplier: names[i],
+    amount: total(db.orders[i]) + (j === 1 ? 125 : 0),
+    due: day(12 + j),
+    status: "Unpaid",
+  }));
+  return db;
+}
+export function parseCSV(input) {
+  const rows = [],
+    row = [];
+  let field = "",
+    quoted = false;
+  for (let i = 0; i < input.length; i++) {
+    const c = input[i];
+    if (c === '"') {
+      if (quoted && input[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else quoted = !quoted;
+    } else if (!quoted && (c === "," || c === "\n" || c === "\r")) {
+      row.push(field);
+      field = "";
+      if (c !== ",") {
+        if (row.length > 1 || row[0]) rows.push(row.slice());
+        row.length = 0;
+        if (c === "\r" && input[i + 1] === "\n") i++;
+      }
+    } else field += c;
+  }
+  if (quoted) throw Error("Unclosed quote");
+  if (field || row.length) rows.push([...row, field]);
+  if (
+    rows.shift()?.join(",").trim() !==
+    "Material,Supplier,Need week,Release by,Short units,Proposed units,Suggested action,Buyer decision"
+  )
+    throw Error("Select a Production Demand Desk buyer-actions.csv export.");
+  return rows.map((r) => {
+    const [id, supplier, date, release, short, qty, action, decision] = r;
+    if (
+      r.length !== 8 ||
+      !id ||
+      !supplier ||
+      ![date, release].every(
+        (v) => /^\d{4}-\d\d-\d\d$/.test(v) && shift(v, 0) === v,
+      ) ||
+      !Number.isSafeInteger(+qty) ||
+      +qty <= 0
+    )
+      throw Error("Invalid demand row");
+    return {
+      id,
+      supplier,
+      date,
+      release,
+      short,
+      proposed: +qty,
+      action,
+      decision,
+    };
+  });
+}
+export function merge(db, actions) {
+  let count = 0;
+  for (const a of actions) {
+    const prev = db.demand.find(
+      (b) => b.id === a.id && b.date === a.date && b.supplier === a.supplier,
+    );
+    if (prev) {
+      if (!prev.link) Object.assign(prev, a);
+      else if (prev.proposed !== a.proposed) prev.revised = a.proposed;
+      else delete prev.revised;
+    } else {
+      db.demand.push({ ...a });
+      count++;
+    }
+  }
+  return count;
+}
+export function match(db, invoice) {
+  const o = db.orders.find((o) => o.id === invoice.po);
+  return (
+    o?.status === "Received" &&
+    Math.round(invoice.amount * 100) === Math.round(total(o) * 100)
+  );
+}

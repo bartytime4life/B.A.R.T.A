@@ -1,0 +1,223 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { calculate, exportActions } from "./desk/planning.mjs";
+import { parseCSV, blank, merge } from "./model.mjs";
+import { readFileSync } from "node:fs";
+const list = calculate(JSON.parse(readFileSync("desk/demo.json"))).actions;
+const db = blank();
+assert.equal(merge(db, parseCSV(exportActions(list))), list.length);
+assert.equal(merge(db, list), 0);
+const checkout = process.env.TEST_DESK;
+process.env.PORT = checkout ? "4320" : "4397";
+process.env.PURCHASING_DB = ":memory:";
+delete process.env.PUBLIC_ORIGIN;
+delete process.env.TLS_CERT;
+delete process.env.TLS_KEY;
+const base = "http://127.0.0.1:" + process.env.PORT;
+const { server } = await import("./server.mjs");
+let other;
+if (checkout) {
+  const { createServer } = await import(
+    pathToFileURL(join(checkout, "server.mjs"))
+  );
+  other = createServer();
+  await new Promise((ok) => other.listen(3000, "127.0.0.1", ok));
+}
+const browser = await chromium.launch({
+  channel: "chrome",
+  args: ["--disable-gpu"],
+});
+const errors = [];
+function watch(p) {
+  p.setDefaultTimeout(6500);
+  p.on("pageerror", (e) => {
+    console.log(e);
+    errors.push(e);
+  });
+  p.on("console", (m) => {
+    if (m.type() === "error") console.log(m.text().slice(0, 160));
+  });
+  return p;
+}
+const click = (p, name) =>
+  p.getByRole("button", { name, exact: true }).first().click();
+const fill = (p, n, v) =>
+  p
+    .locator("[name=" + n + "]")
+    .first()
+    .fill(v);
+const wait = (p, s) =>
+  p.getByText(s, { exact: true }).filter({ visible: true }).first().waitFor();
+const post = (p, x) =>
+  p.request.post(base + "/api/change", { headers: { origin: base }, data: x });
+const state = async (p) => (await p.request.get(base + "/api/state")).json();
+const pass = randomUUID();
+try {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 960 },
+  });
+  const p = watch(await context.newPage());
+  await p.goto(base);
+  await fill(p, "name", "Test Admin");
+  await fill(p, "company", "Atlas Industries");
+  await fill(p, "login", "admin");
+  await fill(p, "password", pass);
+  await p.selectOption("[name=mode]", "Demo workspace");
+  await click(p, "Create workspace");
+  await wait(p, "Purchasing overview");
+  await p.screenshot({ path: "desktop.png" });
+  await click(p, "Settings");
+  await click(p, "Add member");
+  await fill(p, "name", "Second Reviewer");
+  await fill(p, "login", "reviewer");
+  await fill(p, "password", pass);
+  await p.selectOption("[name=role]", "Approver");
+  await click(p, "Create account");
+  await wait(p, "Second Reviewer");
+  const r = watch(await browser.newPage());
+  await r.goto(base);
+  await fill(r, "login", "reviewer");
+  await fill(r, "password", pass);
+  await click(r, "Sign in");
+  await wait(r, "Purchasing overview");
+  await r.locator("aside [title=Approvals]").click();
+  await click(p, "Demand Desk");
+  const desk = watch(await p.context().newPage());
+  await desk.goto(checkout ? "http://127.0.0.1:3000/" : base + "/desk/");
+  await desk.waitForSelector("#actions select");
+  await desk.selectOption("#uplift", "10");
+  await desk.waitForFunction(
+    () => document.querySelector("#uplift").value === "10",
+  );
+  await p.waitForTimeout(1800);
+  assert.equal((await state(p)).db.scenario.uplift, 10);
+  await desk.locator("#actions select").first().selectOption("Plan PO");
+  await wait(p, "Plan PO");
+  await p.locator("tbody tr").first().click();
+  await click(p, "Update decision");
+  await p.selectOption("[name=choice]", "Expedite");
+  await click(p, "Save decision");
+  await desk.waitForFunction(
+    () => document.querySelector("#actions select").value === "Expedite",
+  );
+  await p.locator("tbody tr").first().click();
+  await click(p, "Create requisition");
+  await fill(p, "price", "12");
+  await click(p, "Submit request");
+  await wait(p, "Requires an independent approver.");
+  assert.equal(
+    await p.getByRole("button", { name: "Approve", exact: true }).count(),
+    0,
+  );
+  let s = await state(p);
+  const req = s.db.requests[0].id;
+  const self = {
+    revision: s.revision,
+    uid: s.user.id,
+    type: "transition",
+    id: req,
+    status: "Approved",
+  };
+  assert.equal((await post(p, self)).status(), 403);
+  const reviewer = await state(r);
+  assert.equal(
+    (
+      await post(r, {
+        ...self,
+        uid: reviewer.user.id,
+        type: "settings",
+        data: { company: "X", currency: "USD" },
+      })
+    ).status(),
+    403,
+  );
+  await click(r, req);
+  await click(r, "Approve");
+  await wait(r, "Approved");
+  await r.keyboard.press("Escape");
+  assert.equal((await post(p, self)).status(), 409);
+  await p.keyboard.press("Escape");
+  await click(p, "Requisitions");
+  await p.waitForFunction(() =>
+    document.querySelector("tbody tr").innerText.includes("Approved"),
+  );
+  await click(p, req);
+  await click(p, "Record quote");
+  await fill(p, "supplier", "Vendor Test");
+  await click(p, "Add quote");
+  await p.getByText("Select", { exact: true }).click();
+  await click(p, "Save draft");
+  await click(p, "Submit for approval");
+  await wait(p, "Requires an independent approver.");
+  s = await state(p);
+  const id = s.db.orders[0].id;
+  await click(r, id);
+  await click(r, "Approve");
+  await wait(r, "Approved");
+  await p.keyboard.press("Escape");
+  await click(p, "Purchase orders");
+  await p.waitForFunction(() =>
+    document.querySelector("tbody tr").innerText.includes("Approved"),
+  );
+  await click(p, id);
+  await click(p, "Mark issued");
+  await wait(desk, id);
+  const n = (await state(p)).db.sync.included[0].qty;
+  await click(p, "Receive items");
+  await fill(p, "q0", "1");
+  await click(p, "Record receipt");
+  await wait(p, "Partial");
+  await desk.waitForFunction(
+    (n) =>
+      document.querySelector("#schedule tbody td:nth-child(4)")?.textContent ===
+      String(n - 1),
+    n,
+  );
+  await click(p, "Receive items");
+  await click(p, "Record receipt");
+  await desk.waitForFunction(
+    () =>
+      document.querySelector("#schedule tbody td:nth-child(4)")?.textContent ===
+      "0",
+  );
+  await click(p, "Invoice");
+  await fill(p, "id", "TEST-01");
+  await click(p, "Save invoice");
+  await wait(p, "TEST-01 matched");
+  await click(p, "Invoices");
+  await click(p, "TEST-01");
+  await click(p, "Mark paid");
+  await wait(p, "TEST-01 marked paid");
+  await p.reload();
+  await wait(p, "TEST-01");
+  s = await state(p);
+  assert.equal(s.db.invoices[0].status, "Paid");
+  assert.equal(s.db.orders[0].reviewedBy, reviewer.user.id);
+  assert.ok(s.db.history.some((e) => e.by.includes("reviewer")));
+  await click(p, "Settings");
+  await click(p, "Second Reviewer");
+  await p.selectOption("[name=active]", "Disabled");
+  await click(p, "Save access");
+  await wait(p, "Disabled");
+  await wait(r, "Sign in");
+  assert.equal((await r.request.get(base + "/api/state")).status(), 401);
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.goto(base + "/#Overview");
+  await wait(p, "Purchasing overview");
+  await p.screenshot({ path: "mobile.png", fullPage: true });
+  assert.deepEqual(errors, []);
+  console.log(
+    "Passed across two signed-in sessions and " +
+      (checkout ? "separate" : "bundled") +
+      " Demand Desk",
+  );
+} finally {
+  await browser.close();
+  server.close();
+  server.closeAllConnections();
+  other?.close();
+  other?.closeAllConnections();
+}

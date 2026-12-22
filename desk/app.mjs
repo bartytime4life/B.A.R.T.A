@@ -1,0 +1,330 @@
+import { calculate, validate, exportActions } from "./planning.mjs";
+const $ = (id) => document.getElementById(id);
+const number = new Intl.NumberFormat("en-US");
+const demo = async () => {
+  const r = await fetch("./demo.json");
+  if (!r.ok) throw Error("Demo unavailable");
+  return validate(await r.json());
+};
+let plan, result;
+const decisions = new Map();
+const decisionKey = (a) => JSON.stringify([a.id, a.supplier, a.date]);
+function buyerDecision(a) {
+  const key = decisionKey(a),
+    s = node("select");
+  s.setAttribute("aria-label", "Decision for " + a.name + " due " + a.date);
+  for (const value of [
+    "Open",
+    "Expedite",
+    "Resequence",
+    "Confirm inbound",
+    "Plan PO",
+    "Accept buffer risk",
+  ]) {
+    const option = node("option", value);
+    option.value = value;
+    s.append(option);
+  }
+  s.value = decisions.get(key) ?? "Open";
+  s.disabled = !["Admin", "Buyer", "Planner"].includes(state.user.role);
+  s.addEventListener("change", () =>
+    commit({ type: "decision", key, value: s.value }),
+  );
+  return s;
+}
+function node(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function table(target, heads, rows, label) {
+  let wrap = node("div", undefined, "scroll");
+  wrap.tabIndex = 0;
+  wrap.setAttribute("role", "region");
+  wrap.setAttribute("aria-label", label);
+  const t = node("table"),
+    hr = t.createTHead().insertRow();
+  for (const h of heads) {
+    let th = node("th", h);
+    th.scope = "col";
+    hr.append(th);
+  }
+  const body = t.createTBody();
+  for (const row of rows) {
+    const tr = body.insertRow();
+    row.forEach((v, i) => {
+      const td = node(i ? "td" : "th");
+      if (!i) td.scope = "row";
+      td.append(v instanceof Node ? v : document.createTextNode(String(v)));
+      tr.append(td);
+    });
+  }
+  wrap.append(t);
+  $(target).replaceChildren(wrap);
+}
+function render() {
+  result = calculate(plan, {
+    uplift: +$("uplift").value,
+    delay: +$("delay").value,
+  });
+  const { weeks, actions, materials, products } = result;
+  const atRisk = materials.filter((m) =>
+    m.buckets.some((b) => b.baseline < 0),
+  ).length;
+  const first =
+    weeks.find((_, i) => materials.some((m) => m.buckets[i].baseline < 0)) ??
+    "None";
+  $("metrics").replaceChildren(
+    ...[
+      [atRisk, "Materials with projected stockouts"],
+      [first, "First projected shortage week"],
+      [
+        actions.filter((a) => a.pastDue).length,
+        "Actions inside supplier lead time",
+      ],
+    ].map(([v, k]) => {
+      const d = node("div", undefined, "metric");
+      d.append(node("strong", v), node("span", k));
+      return d;
+    }),
+  );
+  if (actions.length)
+    table(
+      "actions",
+      [
+        "Material",
+        "Need week",
+        "Release by",
+        "Short",
+        "Proposed",
+        "Suggested action",
+        "Buyer decision",
+      ],
+      actions.map((a) => {
+        const m = node("span", a.name);
+        m.append(node("small", a.supplier, "dim"));
+        return [
+          m,
+          a.date,
+          node("span", a.release, a.pastDue ? "risk" : ""),
+          number.format(a.short),
+          number.format(a.proposed),
+          a.action,
+          buyerDecision(a),
+        ];
+      }),
+      "Buyer action queue",
+    );
+  else
+    $("actions").replaceChildren(
+      node(
+        "p",
+        "No shortages or safety-stock replenishments in this scenario.",
+      ),
+    );
+  table(
+    "outlook",
+    ["Material", ...weeks],
+    materials.map((m) => [
+      m.name,
+      ...m.buckets.map((b) => {
+        const s = node(
+          "span",
+          number.format(b.baseline),
+          b.baseline < 0 ? "risk" : "",
+        );
+        s.append(
+          node(
+            "small",
+            "Need " +
+              number.format(b.demand) +
+              " · Due " +
+              number.format(b.receipt),
+            "dim",
+          ),
+        );
+        return s;
+      }),
+    ]),
+    "Material outlook by week",
+  );
+  table(
+    "drivers",
+    ["Product", ...weeks],
+    products.map((p) => [
+      p.name,
+      ...p.build.map((b, i) => {
+        const s = node("span", number.format(b));
+        s.append(
+          node(
+            "small",
+            "Forecast " + p.forecast[i] + " · Firm " + p.orders[i],
+            "dim",
+          ),
+        );
+        return s;
+      }),
+    ]),
+    "Production demand by week",
+  );
+}
+const base =
+  document.querySelector('meta[name="purchasing"]')?.content || location.origin;
+let state,
+  busy = false;
+const transfer = $("transfer") || node("button", "Purchasing Manager");
+if (!transfer.parentNode) $("download").before(transfer);
+transfer.onclick = () => (location.href = base + "/#Demand");
+async function api(path, command) {
+  const r = await fetch(base + "/api/desk/" + path, {
+    credentials: "include",
+    ...(command
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...command,
+            uid: state.user.id,
+            revision: state.revision,
+          }),
+        }
+      : {}),
+  });
+  if (r.status === 401) {
+    location.replace(base + "/#Demand");
+    throw Error("Sign in to Purchasing Manager");
+  }
+  const result = await r.json();
+  if (!r.ok) throw Error(result.error);
+  return result;
+}
+function display(data) {
+  if (state && data.revision < state.revision) return;
+  state = data;
+  const edit = ["Admin", "Planner"].includes(data.user.role);
+  for (const id of ["uplift", "delay", "file", "reset"]) $(id).disabled = !edit;
+  $("badge").textContent = "LIVE · " + data.user.name + " · " + data.user.role;
+  $("uplift").value = data.scenario.uplift;
+  $("delay").value = data.scenario.delay;
+  plan = data.plan;
+  decisions.clear();
+  for (const [k, v] of Object.entries(data.decisions)) decisions.set(k, v);
+  if (!plan) {
+    $("status").textContent =
+      "No shared plan. An administrator or planner can load a plan or demo.";
+    return;
+  }
+  $("status").textContent =
+    plan.title +
+    " · " +
+    data.included.length +
+    " linked orders" +
+    (data.skipped.length ? " · Check " + data.skipped.join(", ") : "");
+  render();
+  let summary = $("purchases");
+  if (!summary) {
+    summary = node("section", undefined, "card");
+    summary.id = "purchases";
+    $("metrics").after(summary);
+  }
+  summary.replaceChildren(node("h2", "Linked purchase orders"));
+  if (data.included.length) {
+    const target = node("div");
+    target.id = "schedule";
+    summary.append(target);
+    table(
+      "schedule",
+      ["Order", "Material", "Due", "Scheduled", "Received"],
+      data.included.map((o) => [o.id, o.material, o.date, o.qty, o.received]),
+      "Linked purchase orders",
+    );
+  } else
+    summary.append(
+      node("p", "Issued purchase orders linked to this plan will appear here."),
+    );
+}
+async function commit(command) {
+  if (busy) return;
+  busy = true;
+  try {
+    display(await api("change", command));
+  } catch (e) {
+    try {
+      display(await api("state"));
+    } catch {}
+    $("status").textContent = e.message;
+  } finally {
+    busy = false;
+  }
+}
+async function load(p) {
+  if (
+    state.plan &&
+    !confirm(
+      "Replace the shared base plan and reset scenario controls? A different title or start date begins a new plan.",
+    )
+  )
+    return;
+  await commit({ type: "plan", plan: p });
+}
+$("reset").onclick = async () => load(await demo());
+for (const id of ["uplift", "delay"])
+  $(id).onchange = () =>
+    commit({
+      type: "scenario",
+      uplift: +$("uplift").value,
+      delay: +$("delay").value,
+    });
+$("file").onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    if (f.size > 256 * 1024) throw Error("Plan exceeds 256 KiB");
+    await load(validate(JSON.parse(await f.text())));
+  } catch (err) {
+    $("status").textContent = err.message;
+  }
+  e.target.value = "";
+};
+$("download").onclick = () => {
+  if (!result) return;
+  const url = URL.createObjectURL(
+    new Blob(
+      [
+        exportActions(
+          result.actions.map((a) => ({
+            ...a,
+            decision: decisions.get(decisionKey(a)) ?? "Open",
+          })),
+        ),
+      ],
+      { type: "text/csv;charset=utf-8" },
+    ),
+  );
+  const a = node("a");
+  a.href = url;
+  a.download = "buyer-actions.csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+async function poll() {
+  if (busy) return;
+  try {
+    const r = await api("revision");
+    if (state && r.uid !== state.user.id) return location.reload();
+    if (
+      !busy &&
+      (!state ||
+        r.revision !== state.revision ||
+        $("badge").textContent === "RECONNECTING")
+    ) {
+      const s = await api("state");
+      if (!busy) display(s);
+    }
+  } catch {
+    $("badge").textContent = "RECONNECTING";
+  }
+}
+await poll();
+setInterval(poll, 1300);

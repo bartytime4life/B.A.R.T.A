@@ -1,0 +1,28 @@
+# Working on Purchasing Manager
+
+Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The server itself runs without third-party dependencies.
+
+## Project map
+
+| Path | Responsibility |
+| --- | --- |
+| server.mjs | Local HTTP and optional team HTTPS listeners |
+| api.mjs | Accounts, sessions, SQLite transactions, revisions and audit events |
+| workflow.mjs | Permissions, order state changes and demand reconciliation |
+| model.mjs | Shared calculations, CSV handling and synthetic data |
+| index.html, app.mjs, style.css | Purchasing interface |
+| desk/ | Bundled Demand Desk client and planning logic |
+| connect-desk.mjs | Installs the optional connector into a separate checkout |
+| assets/ | Offline font and icons with their licenses |
+| backup.mjs | Checked database snapshots |
+
+## Change and test
+
+1. Pull the latest main branch with `git pull --ff-only` and create a branch with `git switch -c feature/short-description`.
+2. Use a separate development checkout and sample data. Set PORT to an unused port if another server already uses 4320. Use a different PURCHASING_DB path for each environment.
+3. Run `npm run verify` for isolated database and workflow tests. Run `npm run test:browser` for the two-user Chrome test on port 4397. Run both with `npm test`. Leave TEST_DESK unset unless deliberately testing a separate Demand Desk checkout.
+4. Review `git diff` and `git status --short`, stage the intended files and open a pull request. GitHub Actions repeats both test suites.
+
+## Deploy an update
+
+Run `npm run backup` from the live installation before updating it. Keep a protected copy outside the repository. Stop the app, update the source, retain the database and environment settings, then restart and verify the workflow with test accounts. Never commit a production database, exports, private keys or real user data.
