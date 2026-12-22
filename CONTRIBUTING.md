@@ -18,6 +18,7 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 | connect-desk.mjs | Installs the optional connector into a separate checkout |
 | assets/ | Offline font, icons and ZXing barcode decoder with their licenses |
 | snapshot.mjs, backup.mjs | Checked database snapshots, daily and on demand |
+| dataroot.mjs, dataroot.test.mjs | Shared data folder: placement, synced-folder refusal and `site.json` checks |
 | docs/alignment/, alignment.test.mjs | Shared contract with Ledger and Production Demand Desk, identical in all three repositories, and its check |
 
 ## Change and test
