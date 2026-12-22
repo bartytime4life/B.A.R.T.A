@@ -150,23 +150,30 @@ function edited(command, { db, users }) {
     return JSON.stringify([db.company, db.currency]);
   if (command.type === "decision")
     return JSON.stringify(db.decisions?.[command.key]);
+  // Invoice numbers, SKUs and supplier names are typed in, so they can match an
+  // ID from another list. Look only at the kind of record being edited.
+  const lists = {
+    vendor: db.suppliers,
+    contract: db.contracts,
+    invoice: db.invoices,
+    pay: db.invoices,
+    account: users,
+    inventory: db.inventory,
+    movement: db.inventory,
+    transfer: db.inventory,
+    traceHold: db.inventory,
+  };
   const ids = [command.id, command.request, command.order].filter(
     (id) => id != null,
   );
-  return JSON.stringify(
-    [
-      ...db.orders,
-      ...db.requests,
-      ...db.invoices,
-      ...db.contracts,
-      ...db.inventory,
-      ...(db.counts || []),
-      ...db.suppliers,
-      ...users,
-    ]
-      .filter((x) => ids.includes(x.id ?? x.name))
-      .map((x) => ({ ...x, summary: undefined })),
-  );
+  const records = (
+    lists[command.type] || [...db.orders, ...db.requests, ...(db.counts || [])]
+  )
+    .filter((x) => ids.includes(x.id ?? x.name))
+    .map((x) => ({ ...x, summary: undefined }));
+  const demand =
+    command.demand && db.demand.find((a) => keyOf(a) === command.demand);
+  return JSON.stringify([records, demand && [demand.proposed, demand.link]]);
 }
 // Save an open form over unrelated workspace changes. If someone changed the
 // same record, keep the form open instead of overwriting their work.
@@ -177,7 +184,18 @@ async function save(command) {
     } catch (e) {
       if (e.status !== 409 || !modal.querySelector("form")) throw e;
       const latest = await api("state");
+      if (latest.user.id !== user.id) {
+        location.reload();
+        throw keep(Error("A different account is signed in."));
+      }
       if (latest.revision === revision || tries === 3) throw keep(e);
+      // Password changes are not visible here, so never retry over one.
+      if (command.type === "account" && command.password)
+        throw keep(
+          Error(
+            "The workspace changed while this was open. Close and reopen this member before resetting the password.",
+          ),
+        );
       if (edited(command, opened) !== edited(command, latest))
         throw keep(
           Error(
@@ -2639,12 +2657,14 @@ function editor(kind, source = {}, edit = false) {
   }
   $("#add").onclick = () => {
     $("#lines").insertAdjacentHTML("beforeend", line({ qty: 1, unit: "ea" }));
+    dirty = true;
     icons();
     update();
   };
   $("#lines").onclick = (e) => {
     if (e.target.closest(".remove") && $("#lines").children.length > 1) {
       e.target.closest(".line").remove();
+      dirty = true;
       update();
     }
   };

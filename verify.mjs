@@ -838,6 +838,18 @@ if (!process.argv[2]) {
   });
   refuse(() => undo(again), /used, moved or adjusted/);
   assert.equal(undoing.inventory[0].onHand, 2);
+  const switched = structuredClone(undoing);
+  switched.inventory[1].lots = [];
+  switched.movements = switched.movements.filter((m) => !m.trace);
+  assert.throws(
+    () =>
+      apply(switched, w, {
+        type: "undoReceipt",
+        id: again,
+        data: { reason: "Tracking came later" },
+      }),
+    /used, moved or adjusted/,
+  );
   go(f, "pay", { id: "U-1" });
   refuse(() => undo(again), /already paid/);
   const wish = (u) =>

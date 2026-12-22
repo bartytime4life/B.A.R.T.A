@@ -546,6 +546,40 @@ try {
     assert.equal(await p.inputValue("dialog [name=notes]"), "Second edit");
     assert.equal((await shared()).terms, "Net 60");
   }
+  p.once("dialog", (d) => d.accept());
+  await click(p, "Close");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  // An unrelated record with the same ID as this invoice must not block it.
+  const now = (await state(p)).db;
+  const target = now.orders.find((o) => o.status === "Issued" && !o.request);
+  const twin = now.orders.find((o) => o.status === "Draft").id;
+  await elsewhere({
+    type: "invoice",
+    data: { id: twin, po: target.id, amount: 1, due: "2099-01-01" },
+  });
+  await p.reload();
+  await click(p, "Invoices");
+  await click(p, twin);
+  await fill(p, "extras", "2");
+  await elsewhere({ type: "transition", id: twin, status: "Cancelled" });
+  await click(p, "Save invoice");
+  await p
+    .getByText(new RegExp("^" + twin + " (awaiting|matched|on hold)"))
+    .waitFor();
+  await click(p, "Purchase orders");
+  await click(p, "New purchase order");
+  await click(p, "+ Add line");
+  let warned = false;
+  p.once("dialog", (d) => {
+    warned = true;
+    return d.accept();
+  });
+  await p.keyboard.press("Escape");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  assert.ok(warned);
+  await click(p, "Suppliers");
+  await openVendor();
+  await fill(p, "notes", "Second edit");
   let asked = 0;
   const answer = (accept) =>
     p.once("dialog", (d) => {
