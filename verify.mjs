@@ -1,10 +1,18 @@
-import { mkdtempSync, rmSync, readdirSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import {
+  mkdtempSync,
+  rmSync,
+  readdirSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { Readable } from "node:stream";
 import { day, lineage, invoiceStatus } from "./model.mjs";
+import { dailyBackup } from "./snapshot.mjs";
 import { calculate } from "./desk/planning.mjs";
 import assert from "node:assert/strict";
 import {
@@ -1076,6 +1084,50 @@ if (!process.argv[2]) {
   console.log(
     "Role, approval, receipt, payment and reconciliation checks passed",
   );
+  const place = mkdtempSync(join(tmpdir(), "pm-backup-"));
+  try {
+    const source = join(place, "live.sqlite");
+    const live = new DatabaseSync(source);
+    live.exec(
+      "CREATE TABLE sessions(token TEXT); INSERT INTO sessions VALUES('x'); CREATE TABLE note(n INTEGER); INSERT INTO note VALUES(1)",
+    );
+    const folder = join(place, "backups");
+    const files = () => readdirSync(folder).sort();
+    const count = (file, table) => {
+      const copy = new DatabaseSync(file, { readOnly: true });
+      const { n } = copy.prepare("SELECT COUNT(*) AS n FROM " + table).get();
+      copy.close();
+      return n;
+    };
+    const first = dailyBackup(source, "2026-01-01");
+    assert.equal(count(first.file, "note"), 1);
+    assert.equal(count(first.file, "sessions"), 0);
+    assert.equal(count(source, "sessions"), 1);
+    live.exec("INSERT INTO note VALUES(2)");
+    dailyBackup(source, "2026-01-01");
+    assert.equal(count(first.file, "note"), 1);
+    const past = new Date(Date.now() - 2 * 3600000);
+    utimesSync(first.file, past, past);
+    dailyBackup(source, "2026-01-01");
+    assert.equal(count(first.file, "note"), 2);
+    // Only this database's dated copies are cleared out.
+    const others = ["live.sqlite.123.sqlite", "other.sqlite.2020-01-01.sqlite"];
+    for (const name of others) writeFileSync(join(folder, name), "");
+    for (let d = 2; d <= 16; d++)
+      dailyBackup(source, "2026-01-" + String(d).padStart(2, "0"));
+    const dated = files().filter((f) => !others.includes(f));
+    assert.equal(dated.length, 14);
+    assert.equal(dated[0], "live.sqlite.2026-01-03.sqlite");
+    assert.ok(others.every((f) => files().includes(f)));
+    assert.equal(dailyBackup(":memory:"), null);
+    live.close();
+    writeFileSync(source, "not a database, just text that is long enough");
+    assert.throws(() => dailyBackup(source, "2026-02-01"));
+    assert.equal(files().length, 16);
+  } finally {
+    rmSync(place, { recursive: true, force: true });
+  }
+  console.log("Daily backups, refresh and clean-up passed");
 } else {
   const { api } = await import("./api.mjs");
   let cookie = "";

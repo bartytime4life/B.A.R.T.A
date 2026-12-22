@@ -16,11 +16,8 @@ import {
   requireRole,
   roles,
 } from "./workflow.mjs";
-import { fileURLToPath } from "node:url";
-const sql = new DatabaseSync(
-  process.env.PURCHASING_DB ||
-    fileURLToPath(new URL("purchasing.sqlite", import.meta.url)),
-);
+import { dailyBackup, database } from "./snapshot.mjs";
+const sql = new DatabaseSync(database);
 sql.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT NOT NULL,login TEXT UNIQUE NOT NULL,role TEXT NOT NULL,hash TEXT NOT NULL,active INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER,expires INTEGER);
@@ -136,8 +133,27 @@ function refreshExpiry() {
   });
   lastCheck = today;
 }
+// A failed backup must not stop the app. Settings shows the problem instead,
+// and the next check tries again.
+let backup = null;
+let copied;
+function saveBackup() {
+  try {
+    const row = get("SELECT revision FROM workspace");
+    if (!row || (row.revision === copied && backup?.day === day())) return;
+    const latest = dailyBackup(database);
+    backup = latest && { ...latest, day: day() };
+    // A copy left by an earlier run may be older than the current records.
+    if (!latest || latest.fresh) copied = row.revision;
+  } catch (err) {
+    if (!backup?.error) console.error("Daily backup failed", err.message);
+    backup = { error: err.message };
+  }
+}
+saveBackup();
 refreshExpiry();
 setInterval(() => {
+  saveBackup();
   try {
     refreshExpiry();
   } catch (err) {
@@ -232,6 +248,7 @@ function snapshot(user, desk = false) {
     user,
     db,
     roles,
+    backup: user.role === "Admin" ? backup : null,
     users:
       user.role === "Admin"
         ? sql.prepare("SELECT " + fields + " FROM users ORDER BY name").all()

@@ -18,7 +18,8 @@ import { shift } from "./desk/planning.mjs";
 const $ = (s) => document.querySelector(s),
   modal = $("dialog"),
   key = "purchasing-v1";
-let db = null,
+let backup = null,
+  db = null,
   period = 30,
   filter = "",
   query = "",
@@ -138,7 +139,7 @@ async function api(path, body) {
 }
 function accept(state) {
   if (revision > state.revision) return;
-  ({ user, revision, users, roles, db } = state);
+  ({ user, revision, users, roles, db, backup } = state);
   stale = false;
   document.body.classList.remove("locked");
   render();
@@ -204,7 +205,7 @@ async function save(command) {
             "Someone else changed this record. Your entries are still here. Copy what you need, then close and reopen it.",
           ),
         );
-      ({ user, revision, users, roles, db } = latest);
+      ({ user, revision, users, roles, db, backup } = latest);
       behind = true;
     }
   }
@@ -3414,7 +3415,19 @@ function settingsBody() {
           "download",
         )
       : "") +
-    '</div></section><section class="card table"><div class="split"><h2>Approval rules</h2>' +
+    "</div>" +
+    (backup?.error
+      ? '<p class="danger">Automatic backup failed: ' +
+        esc(backup.error) +
+        "</p>"
+      : backup
+        ? "<p>Last automatic backup " +
+          esc(new Date(backup.time).toLocaleString()) +
+          "<br><small>" +
+          esc(backup.file) +
+          "</small></p>"
+        : "") +
+    '</section><section class="card table"><div class="split"><h2>Approval rules</h2>' +
     (can() ? btn("Edit rules", policyForm, "sliders-horizontal") : "") +
     '</div><div class="toolbar">' +
     (db.policy?.second
