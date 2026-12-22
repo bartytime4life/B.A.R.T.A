@@ -115,8 +115,18 @@ Changes to demand, stock, orders or settings regenerate the plan. This does not 
 1. **Settings** sets weekly forecasts, strategy, engineering approval, lead times, safety quantities, minutes and capacity. Advanced JSON supports extra BOM levels, cost rates and changing the finished output. Reference components by name. The starter input is illustrative. Set stocked to false for services completed without inventory. Production and distribution templates start with stock tracking. Change the template values to match the business.
 2. **Inventory** records opening balances, issues, completions and transfers. All locations count as available. Post production inputs and finished output separately. No automatic material consumption occurs.
 3. **Purchasing** lets you register suppliers and prepare internal orders from MRP recommendations. Review the price, placement and arrival weeks, especially overdue suggestions. Only the remaining open quantity counts as inbound. Receiving posts stock immediately. Closing an order preserves prior receipts. No vendor message is sent.
-4. **Sales & POS** records gross sales. Fulfill partially or fully to consume remaining demand and, for stocked outputs, finished goods at a specific location. For an immediate retail sale, record fulfillment as well. The adapter accepts new bookings only. Refunds, cancellations of sales and automatic checkout deductions are outside this version.
+4. **Sales & POS** records gross sales. Fulfill partially or fully to consume remaining demand and, for stocked outputs, finished goods at a specific location. For an immediate retail sale, record fulfillment as well. Use **Change a sale** to cancel open units, record a return or correct a mistake. See [Changing a sale](#changing-a-sale). The adapter accepts new bookings only. Automatic checkout deductions are outside this version.
 5. **Overview** recalculates after changes. **Weekly planner** opens a simulation snapshot of the current desk. Return to Operations to change the saved plan.
+
+### Changing a sale
+
+Each change needs a reason and appears under **Sale changes**. Demand, purchasing proposals, revenue and margin recalculate immediately. No payment is refunded and nothing is sent to a register.
+
+- **Cancel open units** removes units that have not been fulfilled. Fulfilled units stay on the sale.
+- **Return fulfilled units** reverses a fulfillment and, for stocked products, puts the units back at the chosen location. Choose **Refunded** to take them off the sale, or **Still owed to customer** to reopen them as demand, for example when a fulfillment was posted by mistake. The units count as usable stock, so post a stock movement out for damaged ones.
+- **Correct a mistake** changes the product, week, units or price. Units cannot go below the fulfilled quantity. Return fulfilled units before changing the product.
+
+A register can safely resend the original receipt after a change. It is still recognized as a duplicate and does not undo the change.
 
 ### POS connector
 

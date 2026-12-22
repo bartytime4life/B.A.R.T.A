@@ -83,6 +83,8 @@ const Ops = (() => {
     analyze(d);
     return d;
   }
+  // The ordered quantity is kept for receipt matching. Every total uses this.
+  const saleUnits=s=>s.qty-(s.cancelled??0);
   function balance(d,item,location){
     return sum(d.moves.filter(m=>m.item===item&&(!location||m.location===location)).map(m=>m.qty));
   }
@@ -235,21 +237,55 @@ const Ops = (() => {
         break;
       }
       case "sale":{
-        const sale={source:label(a.source),id:label(a.id),item:label(a.item),week:week(a.week),qty:num(a.qty,1),price:num(a.price)};
-        check(c.products.some(p=>p.name===a.item),"Sale must match a finished product");
+        const sale={source:label(a.source),id:label(a.id),item:label(a.item),week:num(a.week,1),qty:num(a.qty,1),price:num(a.price)};
         const old=d.sales.find(s=>s.source===sale.source&&s.id===sale.id);
         if(old){
-          check(Object.keys(sale).every(k=>old[k]===sale[k]),"Conflicting sale ID");
+          // A register may resend a receipt after it was corrected here.
+          const booked={...old,...old.booked};
+          check(Object.keys(sale).every(k=>booked[k]===sale[k]),"Conflicting sale ID");
           return original;
         }
+        // Only new sales must fit today's horizon and catalog.
+        week(sale.week);
+        check(c.products.some(p=>p.name===sale.item),"Sale must match a finished product");
         d.sales.push({...sale,filled:0});
         break;
       }
       case "fill":{
         const s=d.sales.find(s=>s.id===a.id&&s.source===a.source);
         check(s,"Unknown sale");
-        s.filled+=num(a.qty,1,s.qty-s.filled);
+        check(saleUnits(s)>s.filled,"No open units on this sale");
+        s.filled+=num(a.qty,1,saleUnits(s)-s.filled);
         if(c.products.find(p=>p.name===s.item).stocked) move(s.item,-a.qty,a.location,s.source+" "+s.id);
+        break;
+      }
+      case "cancelSale": case "returnSale": case "correctSale":{
+        const s=d.sales.find(s=>s.id===a.id&&s.source===a.source);
+        check(s,"Unknown sale");
+        const entry={type:a.type,time:new Date().toISOString(),reason:label(a.reason)};
+        if(a.type==="cancelSale"){
+          check(saleUnits(s)>s.filled,"No open units to cancel. Record a return for fulfilled units.");
+          entry.qty=num(a.qty,1,saleUnits(s)-s.filled);
+          s.cancelled=(s.cancelled??0)+entry.qty;
+        }else if(a.type==="returnSale"){
+          check(s.filled>0,"No fulfilled units to return");
+          check(typeof a.refund==="boolean","Choose whether the units are refunded or still owed");
+          entry.qty=num(a.qty,1,s.filled);
+          entry.refund=a.refund;
+          s.filled-=entry.qty;
+          if(a.refund)s.cancelled=(s.cancelled??0)+entry.qty;
+          if(c.products.find(p=>p.name===s.item).stocked)move(s.item,entry.qty,a.location,"Return "+s.source+" "+s.id);
+        }else{
+          const before={item:s.item,week:s.week,qty:saleUnits(s),price:s.price};
+          const after={item:label(a.item),week:week(a.week),qty:num(a.qty,before.qty?Math.max(1,s.filled):0),price:num(a.price)};
+          check(c.products.some(p=>p.name===after.item),"Sale must match a finished product");
+          check(after.item===s.item||!s.filled,"Return the fulfilled units before changing the product.");
+          check(Object.keys(after).some(k=>after[k]!==before[k]),"Change at least one value");
+          s.booked??={item:s.item,week:s.week,qty:s.qty,price:s.price};
+          Object.assign(s,after,{qty:num(after.qty+(s.cancelled??0))});
+          Object.assign(entry,{before,after});
+        }
+        (s.changes??=[]).push(entry);
         break;
       }
       default: throw Error("Unknown operation");
@@ -275,11 +311,11 @@ const Ops = (() => {
       p.forecast.forEach(n=>num(n));
       const sales=d.sales.filter(s=>s.item===p.name);
       const sold=weeks.map(()=>0),filled=weeks.map(()=>0);
-      for(const s of sales){sold[s.week-1]+=s.qty;filled[s.week-1]+=s.filled}
+      for(const s of sales){sold[s.week-1]+=saleUnits(s);filled[s.week-1]+=s.filled}
       const orders=sold.map((v,i)=>v-filled[i]);
       // Unsold forecast lapses once its week has passed. Booked orders stay due.
       const forecast=p.forecast.map((v,i)=>i+1<current?0:Math.max(0,v-filled[i]));
-      return {name:p.name,sold,filled,revenue:sum(sales.map(s=>s.qty*s.price)),input:{...p,orders,forecast}};
+      return {name:p.name,sold,filled,revenue:sum(sales.map(s=>saleUnits(s)*s.price)),input:{...p,orders,forecast}};
     });
     const open=p=>p.cancelled?0:p.qty-p.received;
     const clock=clockFor(c);
@@ -316,7 +352,7 @@ const Ops = (() => {
       product.standard=cost(items.find(i=>i.name===product.name));
       product.margin=product.revenue-product.standard*sum(product.sold);
     }
-    const revenue=sum(d.sales.map(s=>s.price*s.qty));
+    const revenue=sum(d.sales.map(s=>s.price*saleUnits(s)));
     const committed=sum(d.purchases.map(p=>(open(p)+p.received)*p.price));
     const outstanding=sum(d.purchases.map(p=>open(p)*p.price));
     const proposals=sum(result.rows.filter(r=>!r.make).map(r=>r.net*costs.get(r.name)));
@@ -350,6 +386,6 @@ const Ops = (() => {
     return {input,result,stats,signals,revenue,margin,inventory,committed,outstanding,proposals,labor,overtimeMinutes,
       budgetLeft:c.budget-committed-proposals};
   }
-  return {create,change,analyze,balance,normalize,resize,supplierDrive};
+  return {create,change,analyze,balance,normalize,resize,supplierDrive,saleUnits};
 })();
 if(typeof module!=="undefined") module.exports=Ops;
