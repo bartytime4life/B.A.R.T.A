@@ -32,6 +32,7 @@ import { cents } from "./costing.mjs";
 import { benchmark } from "./performance.mjs";
 import { qualityAction, receiveGoods } from "./quality.mjs";
 import { contractAction, rfqAction, checkOrder } from "./sourcing.mjs";
+import { budgetAction, budgetProblem, checkBudget } from "./budgets.mjs";
 export const roles = [
   "Admin",
   "Buyer",
@@ -191,6 +192,7 @@ export function replenish(db) {
         supplier: x.supplier,
         due,
         requester: "Automatic replenishment",
+        center: x.center || "",
         notes:
           x.id +
           " · " +
@@ -202,6 +204,11 @@ export function replenish(db) {
         lines: [{ sku: x.id, item: x.name, qty, price: x.price, unit: x.unit }],
       },
     };
+    const fundingIssue = budgetProblem(db, c.data);
+    if (fundingIssue) {
+      x.summary.hold = fundingIssue;
+      continue;
+    }
     apply(db, { id: 0, name: "Replenishment", role: "Buyer" }, c);
     const req = db.requests[0];
     req.automatic = true;
@@ -233,6 +240,14 @@ export function apply(db, user, c) {
   const v = c.data || {},
     doc = () => byId([...db.orders, ...db.requests], c.id);
   switch (c.type) {
+    case "costCenter":
+    case "assignCenter":
+    case "fundDocument":
+    case "proposeBudget":
+    case "approveBudget":
+    case "rejectBudget":
+    case "budgetControl":
+      return budgetAction(db, user, c);
     case "openRFQ":
     case "cancelRFQ":
     case "bid":
@@ -349,6 +364,10 @@ export function apply(db, user, c) {
           ),
         "Changing currency would relabel existing inventory values.",
       );
+      check(
+        v.currency === db.currency || !db.budgets?.length,
+        "Budget currency cannot be relabeled.",
+      );
       db.currency = v.currency;
       db.company = label(v.company);
       return "Workspace updated";
@@ -378,7 +397,9 @@ export function apply(db, user, c) {
         received: 0,
       }));
       const parent =
-        po && c.request ? db.requests.find((r) => r.id === c.request) : null;
+        po && !prior && c.request
+          ? db.requests.find((r) => r.id === c.request)
+          : null;
       const demand =
         !po && c.demand
           ? db.demand.find((a) => demandKey(a) === c.demand && a.live)
@@ -427,6 +448,18 @@ export function apply(db, user, c) {
         quotes: [],
       };
       check(Number.isSafeInteger(Math.round(total(o) * 100)));
+      const inherited = parent?.center || (prior?.request && prior.center);
+      o.center = inherited || v.center || prior?.center || "";
+      check(
+        !inherited || !v.center || v.center === inherited,
+        "Keep the approved cost center.",
+      );
+      checkBudget(
+        db,
+        o,
+        parent ? [parent.id] : [],
+        inherited ? undefined : user,
+      );
       check(!prior?.award, "Cancel the awarded order before sourcing again.");
       if (po) {
         o.contract = v.contract || "";
@@ -464,6 +497,8 @@ export function apply(db, user, c) {
       const o = doc(),
         s = o.status,
         t = c.status;
+      if (["Pending approval", "Approved", "Issued"].includes(t))
+        checkBudget(db, o);
       if (
         db.orders.includes(o) &&
         ["Pending approval", "Approved", "Issued"].includes(t)
@@ -555,6 +590,21 @@ export function apply(db, user, c) {
         delete req.link;
         req.rfq.status = "Closed";
         req.status = "Sourcing";
+        // A later purchase may already have used the savings from this award.
+        // Allow cancellation without silently restoring a now-unfunded reservation.
+        const hold = budgetProblem(db, req);
+        if (hold) {
+          req.status = "Rejected";
+          req.rfq.status = "Cancelled";
+          req.rfq.cancelled = {
+            reason: hold,
+            by: user.name,
+            time: new Date().toISOString(),
+          };
+          return (
+            o.id + " · Cancelled · " + req.id + " requires revision · " + hold
+          );
+        }
       }
       if (["Cancelled", "Rejected"].includes(t)) {
         const paused = [];

@@ -29,10 +29,10 @@ Every active member can view purchasing records and export reports. Roles contro
 | Admin | Team, workspace and all workflows, subject to independent approval |
 | Requester | Submit requests and revise own rejected requests |
 | Buyer | Requests, sourcing, quotes, suppliers, contracts, order drafting and issue, demand decisions, return authorizations, supplier responses and CSV import |
-| Approver | Approve or reject requisitions, purchase orders, contracts and count adjustments |
+| Approver | Approve or reject budgets, requisitions, purchase orders, contracts and count adjustments |
 | Receiver | Record receipts, movements, transfers, cycle counts, physical audits and return shipments |
 | Quality | Inspect deliveries, record supplier responses and verify corrective actions |
-| Finance | Record or correct unpaid invoices, mark matched invoices paid and confirm opening costs and vendor credits |
+| Finance | Manage cost centers, propose budgets, assign funding, manage invoices, confirm opening costs and vendor credits |
 | Planner | Manage base plans, forecast scenarios, demand decisions and CSV import |
 | Viewer | Read only |
 
@@ -48,6 +48,20 @@ Admins can open **Settings → Edit rules**. Both amounts use the workspace curr
 - The review count is set at submission. Previously submitted documents keep their existing requirement. A rejected document must be revised and submitted again.
 - The per-order maximum applies when submitting, approving and issuing a purchase order. An order exactly at the maximum is allowed. Buyers can save larger drafts for revision. **Return to draft** clears reviews and requires a new submission. Existing activity records remain available.
 - These controls apply to each document individually. They do not track cumulative budget usage or convert amounts when the workspace currency changes.
+
+## Department budgets and production forecasts
+
+1. In **Budgets → Cost centers**, Finance or Admin creates a code, department and name for each center. Codes are unique. The optional purchaser list accepts comma-separated account logins. Blank allows all Buyers and Requesters. Admins and automatic requests can charge a center without being listed. A buyer converting an approved request retains its funding. Spending limits still apply.
+2. Under **New budget**, choose a department, inclusive start and end dates, a shared ceiling and limits for each center. The center limits can sum to more than the shared ceiling. Both checks apply. A zero limit stops new positive charges. Use separate periods for different fiscal years. A new center needs an allocation in each applicable period.
+3. A different Approver or Admin reviews the proposal in **Approvals**. Rejections require a note. To change an approved period, open it and choose **Revise budget**. The prior version stays in force until approval. Revisions cannot reduce a limit below existing usage. Overlapping periods for the same department are blocked.
+4. Assign SKUs under **Budgets → Cost centers → Replenishment funding**. Assign existing records under **Unfunded documents**. Requisitions and orders each use one center. The needed-by or delivery date selects the period. The project field remains free text.
+5. Assigned purchases require an approved budget. To require a center for every new request or order, an Admin selects **Budget controls → Required**. This also checks unassigned approvals and issues. The default is Optional so earlier workspaces continue to operate. Automatic requests without sufficient funding show a hold on the item. Review unassigned legacy purchases before relying on department totals.
+
+**Balances.** Submitted requests and unissued PO drafts reserve funds. A linked PO, including an RFQ award, replaces its request. An issued order becomes a commitment until its matched invoice is marked paid. Confirmed supplier credits reduce the order amount. An invoice on hold leaves the commitment in place. Rejection and cancellation release funds. Cancelling an RFQ award restores its original request only if sufficient funding remains. Available funds equal the limit less reservations, outstanding commitments and paid purchases. The funding ledger links back to each record.
+
+**Financial forecast.** The monthly export uses requested delivery dates, including for payments. It is a purchasing forecast, not a bank cash-flow statement. Each projection adds remaining production needs to existing purchases. Base and scenario are alternatives. Demand Desk already includes scheduled issued orders. Eligible unissued SKU quantities offset planned needs once, from their delivery week forward. Remaining units use the item's estimated unit price and default funding center. Missing prices contribute zero and are flagged. Unfunded needs appear in the forecast but do not consume an approved budget. Forecasts alone do not reserve funds.
+
+Open **Production Demand Desk → Live inventory → Procurement budget** to compare department and center balances with production needs. Adjusting the Demand Desk scenario updates the projection in both applications. Only the base plan drives automatic purchasing.
 
 ## Strategic sourcing and competitive RFQs
 

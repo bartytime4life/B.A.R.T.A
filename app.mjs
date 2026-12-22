@@ -283,6 +283,7 @@ const nav = {
   Valuation: "calculator",
   Warehouses: "warehouse",
   Invoices: "receipt-text",
+  Budgets: "wallet",
   Reports: "chart-column",
   Activity: "history",
   Settings: "settings",
@@ -1703,6 +1704,19 @@ function stockDetail(x, path = x.defaultBin) {
         : "") +
       '<div class="tools">' +
       btn("View valuation", () => valueDetail(x), "calculator") +
+      (centers().length && can("Finance")
+        ? btn(
+            "Funding · " + (x.center || "Unassigned"),
+            () =>
+              form(
+                "Replenishment funding",
+                fundingSelect(x.center),
+                "Save funding",
+                (data) => change({ type: "assignCenter", id: x.id, data }),
+              ),
+            "wallet",
+          )
+        : "") +
       (can("Buyer", "Planner")
         ? btn("Edit rules", () => stockForm(x), "settings")
         : "") +
@@ -1813,11 +1827,453 @@ function traceRows(item) {
       ),
   ];
 }
+const centers = () => db.centers || [];
+const budgets = () => db.budgets || [];
+const pendingBudgets = () =>
+  budgets().filter((b) => b.status === "Pending approval");
+const balanceFor = (b) => db.budgetReport.balances.find((r) => r.id === b.id);
+const fundingSelect = (selected = "", locked = false) =>
+  '<label>Cost center<select name="center" ' +
+  (locked ? "disabled" : "") +
+  '><option value="">Unassigned</option>' +
+  centers()
+    .map(
+      (c) =>
+        '<option value="' +
+        esc(c.code) +
+        '" ' +
+        (selected === c.code ? "selected" : "") +
+        ">" +
+        esc(c.code + " · " + c.department + " · " + c.name) +
+        "</option>",
+    )
+    .join("") +
+  "</select></label>";
+function centerForm(c) {
+  form(
+    c ? "Edit " + c.code : "New cost center",
+    field(
+      "Code",
+      "code",
+      c?.code,
+      "text",
+      c ? "readonly" : "required maxlength=20",
+    ) +
+      field(
+        "Department",
+        "department",
+        c?.department,
+        "text",
+        c ? "readonly" : "required",
+      ) +
+      field("Center name", "name", c?.name) +
+      field(
+        "Allowed purchaser logins",
+        "buyers",
+        c?.buyers.join(", "),
+        "text",
+        "",
+      ) +
+      '<p class="wide">Separate logins with commas. Leave blank for all Buyers and Requesters. Admins and automatic replenishment use the same spending limits.</p>',
+    "Save center",
+    (data) => change({ type: "costCenter", id: c?.code, data }),
+  );
+}
+function centersPanel() {
+  const manage = can("Finance");
+  show(
+    "Cost centers",
+    table([
+      ["Code", "Department", "Name", "Allowed purchasers"],
+      centers().map((c) =>
+        row(
+          [
+            esc(c.code),
+            esc(c.department),
+            esc(c.name),
+            esc(c.buyers.join(", ") || "All"),
+          ],
+          manage ? () => centerForm(c) : null,
+        ),
+      ),
+    ]) +
+      (manage
+        ? btn("Add cost center", () => centerForm(), "plus", "primary")
+        : "") +
+      "<h3>Replenishment funding</h3>" +
+      table([
+        ["SKU", "Material", "Center", "Estimated cost"],
+        db.inventory.map((x) =>
+          row(
+            [
+              esc(x.id),
+              esc(x.name),
+              esc(x.center || "Unassigned"),
+              money(x.price),
+            ],
+            manage
+              ? () =>
+                  form(
+                    "Funding · " + x.id,
+                    fundingSelect(x.center),
+                    "Save funding",
+                    (data) => change({ type: "assignCenter", id: x.id, data }),
+                  )
+              : null,
+          ),
+        ),
+      ]),
+  );
+}
+function budgetForm(prior) {
+  if (!centers().length) return centerForm();
+  const departments = [...new Set(centers().map((c) => c.department))];
+  form(
+    prior ? "Revise " + prior.id : "New budget",
+    field(
+      "Department",
+      "department",
+      prior?.department,
+      prior ? [prior.department] : departments,
+    ) +
+      amount(
+        "Department ceiling",
+        "limit",
+        prior ? prior.limit / 100 : "",
+        0.01,
+      ) +
+      field(
+        "From",
+        "start",
+        prior?.start || day().slice(0, 4) + "-01-01",
+        "date",
+        prior ? "readonly" : "required",
+      ) +
+      field(
+        "Through",
+        "end",
+        prior?.end || day().slice(0, 4) + "-12-31",
+        "date",
+        prior ? "readonly" : "required",
+      ) +
+      '<p class="wide">Center limits share the department ceiling. Use zero to block spending at a center. Approval replaces the prior version for the entire period.</p><div class="fields wide" id="allocations"></div>' +
+      field("Business justification", "reason"),
+    "Submit budget",
+    (v) => {
+      const allocations = Object.fromEntries(
+        centers()
+          .filter((c) => c.department === v.department)
+          .map((c) => [c.code, v["limit_" + c.code]]),
+      );
+      change({
+        type: "proposeBudget",
+        id: prior?.id,
+        data: {
+          department: v.department,
+          start: v.start,
+          end: v.end,
+          limit: v.limit,
+          reason: v.reason,
+          allocations,
+        },
+      });
+    },
+  );
+  const select = $("dialog [name=department]");
+  select.onchange = () => {
+    $("#allocations").innerHTML = centers()
+      .filter((c) => c.department === select.value)
+      .map((c) =>
+        amount(
+          esc(c.code + " · " + c.name),
+          "limit_" + c.code,
+          (prior?.allocations.find((a) => a.code === c.code)?.limit || 0) / 100,
+        ),
+      )
+      .join("");
+  };
+  select.onchange();
+}
+const budgetFigures = (s) =>
+  [
+    s.limit,
+    s.reserved,
+    s.committed,
+    s.paid,
+    s.free,
+    s.base,
+    s.scenario,
+    s.free - s.scenario,
+  ].map(valueAmount);
+const budgetHeads = [
+  "Limit",
+  "Reserved",
+  "Committed",
+  "Paid",
+  "Available",
+  "Base needs",
+  "Scenario needs",
+  "Projected balance",
+];
+function budgetRows() {
+  return [
+    ["Budget", "Department", "Period", ...budgetHeads, "Status"],
+    budgets().map((b) => {
+      const s = balanceFor(b);
+      return row(
+        [
+          esc(b.id),
+          esc(b.department),
+          esc(b.start + " → " + b.end),
+          ...(s
+            ? budgetFigures(s)
+            : [valueAmount(b.limit), ...Array(7).fill("—")]),
+          badge(b.status),
+        ],
+        () => budgetDetail(b),
+        b.status,
+        b.allocations.map((a) => a.code).join(" "),
+      );
+    }),
+  ];
+}
+function fundingRows(list) {
+  return [
+    ["Document", "Center", "Supplier", "Delivery", "Stage", "Amount"],
+    list.map((e) =>
+      row(
+        [
+          esc(e.id),
+          esc(e.center || "Unassigned"),
+          esc(e.supplier),
+          esc(e.due),
+          esc(e.stage),
+          valueAmount(e.amount),
+        ],
+        () => detail([...db.requests, ...db.orders].find((o) => o.id === e.id)),
+      ),
+    ),
+  ];
+}
+function budgetDetail(b) {
+  const s = balanceFor(b),
+    canReview =
+      b.status === "Pending approval" &&
+      can("Approver") &&
+      b.author.uid !== user.id;
+  const decide = (type, label) =>
+    form(label + " · " + b.id, field("Review note", "reason"), label, (data) =>
+      change({ type, id: b.id, data }),
+    );
+  const allocations = [
+    ["Center", ...budgetHeads],
+    (s || b).allocations.map((a) =>
+      row([
+        esc(a.code),
+        ...(s
+          ? budgetFigures(a)
+          : [valueAmount(a.limit), ...Array(7).fill("—")]),
+      ]),
+    ),
+  ];
+  const docs = fundingRows(
+    db.budgetReport.entries.filter((e) => e.budget === b.id),
+  );
+  show(
+    b.id + " · " + b.department,
+    '<div class="count-summary">' +
+      badge(b.status) +
+      "<strong>" +
+      valueAmount(b.limit) +
+      "</strong>" +
+      esc(b.start + " → " + b.end) +
+      "</div><p>" +
+      esc(b.author.by + " · " + b.reason) +
+      (b.prior ? " · Revises " + esc(b.prior) : "") +
+      "</p>" +
+      (b.review
+        ? "<p>" +
+          esc(
+            b.review.by +
+              " · " +
+              b.review.reason +
+              " · " +
+              b.review.time.slice(0, 10),
+          ) +
+          "</p>"
+        : "") +
+      table(allocations) +
+      '<div class="tools">' +
+      (canReview
+        ? btn("Reject budget", () =>
+            decide("rejectBudget", "Confirm rejection"),
+          ) +
+          btn(
+            "Approve budget",
+            () => decide("approveBudget", "Confirm approval"),
+            "check",
+            "primary",
+          )
+        : "") +
+      (s && can("Finance")
+        ? btn("Revise budget", () => budgetForm(b), "pencil")
+        : "") +
+      (s
+        ? btn(
+            "Export centers",
+            () => csv(...allocations, b.id + "-centers"),
+            "download",
+          ) +
+          btn(
+            "Export documents",
+            () => csv(...docs, b.id + "-documents"),
+            "download",
+          )
+        : "") +
+      "</div>" +
+      (s ? "<h3>Funding ledger</h3>" + table(docs) : ""),
+  );
+}
+function budgetForecast() {
+  const { entries, forecast } = db.budgetReport;
+  const months = new Map();
+  function add(e, key) {
+    const date = e.due.slice(0, 7);
+    if (!months.has(date))
+      months.set(date, {
+        reserved: 0,
+        committed: 0,
+        paid: 0,
+        base: 0,
+        scenario: 0,
+      });
+    months.get(date)[key] += e.amount;
+  }
+  entries.forEach((e) => add(e, e.stage));
+  forecast.forEach((e) => add(e, e.mode));
+  const monthly = [
+    [
+      "Delivery month",
+      "Reserved",
+      "Committed",
+      "Paid",
+      "Base total",
+      "Scenario total",
+    ],
+    [...months.keys()].sort().map((m) => {
+      const e = months.get(m),
+        funded = e.reserved + e.committed + e.paid;
+      return row([
+        m,
+        ...[
+          e.reserved,
+          e.committed,
+          e.paid,
+          funded + e.base,
+          funded + e.scenario,
+        ].map(valueAmount),
+      ]);
+    }),
+  ];
+  const items = [
+    [
+      "Plan",
+      "Need date",
+      "SKU",
+      "Center",
+      "Budget",
+      "Units",
+      "Unit cost",
+      "Value",
+    ],
+    forecast.map((e) =>
+      row([
+        e.mode,
+        e.due,
+        esc(e.sku),
+        esc(e.center || "Unassigned"),
+        esc(e.budget || "Unfunded"),
+        e.qty,
+        e.price || "Missing",
+        e.price ? e.amount / 100 : "—",
+      ]),
+    ),
+  ];
+  show(
+    "Financial forecast",
+    "<p>All delivery months, including unassigned documents. Each total combines documents with the remaining production needs for that scenario. Missing prices contribute zero.</p>" +
+      table(monthly) +
+      '<div class="controls">' +
+      btn(
+        "Export months",
+        () => csv(...monthly, "Monthly-forecast"),
+        "download",
+      ) +
+      btn("Export needs", () => csv(...items, "Production-needs"), "download") +
+      "</div><h3>Additional production needs</h3>" +
+      table(items),
+  );
+}
+function budgetOverview() {
+  const { balances, forecast, entries } = db.budgetReport;
+  const noBudget = entries.filter((e) => !e.budget);
+  const risk = balances.filter((b) =>
+    [b, ...b.allocations].some((a) => a.free < a.scenario),
+  );
+  const control = () =>
+    form(
+      "Budget controls",
+      field(
+        "Cost center on new purchases",
+        "mode",
+        db.enforceBudgets ? "Required" : "Optional",
+        ["Required", "Optional"],
+      ) +
+        '<p class="wide">Assigned purchases always follow approved limits. Required also blocks unassigned submissions, approvals, issues and automatic requests.</p>',
+      "Save controls",
+      (v) =>
+        change({
+          type: "budgetControl",
+          data: { enabled: v.mode === "Required" },
+        }),
+    );
+  return (
+    '<div class="tools">' +
+    btn("Cost centers", centersPanel, "building-2") +
+    btn("Financial forecast", budgetForecast, "chart-column") +
+    btn(
+      "Unfunded documents · " + noBudget.length,
+      () => show("Unfunded documents", table(fundingRows(noBudget))),
+      "file-text",
+    ) +
+    (can() ? btn("Budget controls", control, "settings") : "") +
+    "</div>" +
+    "<p>Cost centers are " +
+    (db.enforceBudgets ? "required" : "optional") +
+    ". Open a department budget for center balances and source documents. Available funds exclude reservations, commitments and payments.</p>" +
+    '<div class="count-summary"><strong>Approved periods ' +
+    balances.length +
+    "</strong><strong>At risk " +
+    risk.length +
+    "</strong><strong>Unfunded scenario needs " +
+    valueAmount(
+      forecast
+        .filter((e) => e.mode === "scenario" && !e.budget)
+        .reduce((s, e) => s + e.amount, 0),
+    ) +
+    "</strong><strong>Missing prices " +
+    new Set(forecast.filter((e) => !e.price).map((e) => e.sku)).size +
+    "</strong></div>"
+  );
+}
 const counts = () => db.counts || [];
 const pendingCounts = () =>
   counts().filter((a) => a.status === "Pending approval");
 const pendingTotal = () =>
-  pending().length + pendingCounts().length + pendingContracts().length;
+  pending().length +
+  pendingCounts().length +
+  pendingContracts().length +
+  pendingBudgets().length;
 const scopeName = (a) =>
   [a.scope.location || "All warehouses", a.scope.sku]
     .filter(Boolean)
@@ -2639,6 +3095,8 @@ function records(p) {
       return reqRows(db.requests);
     case "Sourcing":
       return sourcingRows();
+    case "Budgets":
+      return budgetRows();
     case "Approvals":
       return [
         [
@@ -2651,6 +3109,21 @@ function records(p) {
           "Status",
         ],
         [
+          ...pendingBudgets().map((b) =>
+            row(
+              [
+                esc(b.id),
+                esc(b.department),
+                "—",
+                date(b.end),
+                valueAmount(b.limit),
+                "0 of 1",
+                badge(b.status),
+              ],
+              () => budgetDetail(b),
+              b.status,
+            ),
+          ),
           ...pendingContracts().map((c) =>
             row(
               [
@@ -2820,6 +3293,12 @@ function listing() {
   const selectedWarehouse =
     page === "Warehouses" ? $("#siteFilter")?.value || "" : "";
   const create = {
+    Budgets:
+      can("Finance") && centers().length
+        ? ["New budget", () => budgetForm()]
+        : can("Finance")
+          ? ["New cost center", () => centerForm()]
+          : null,
     Counts:
       can("Receiver") && db.inventory.length
         ? ["New count", () => startSheet()]
@@ -2883,6 +3362,7 @@ function listing() {
       ? btn(...action, page === "Demand" ? "arrow-up-right" : "plus", "primary")
       : "") +
     "</div></div>" +
+    (page === "Budgets" ? budgetOverview() : "") +
     (page === "Sourcing" ? sourcingOverview() : "") +
     (page === "Contracts"
       ? "<p>Submit drafts for independent approval, then record the signed document. Submitted orders reserve contract capacity.</p>"
@@ -3202,7 +3682,14 @@ function editor(kind, source = {}, edit = false) {
         "requester",
         source.requester || (po ? db.company : db.buyer),
       ) +
-      field("Cost center / project", "project", source.project, "text", "") +
+      (centers().length
+        ? fundingSelect(
+            source.center ||
+              db.inventory.find((x) => x.id === lines[0]?.sku)?.center,
+            !!(po && source.center && (source.request || (!edit && source.id))),
+          )
+        : "") +
+      field("Project", "project", source.project, "text", "") +
       field("Notes / terms", "notes", source.notes, "text", "") +
       '<div class="wide" id="lines">' +
       lines.map(line).join("") +
@@ -3232,6 +3719,7 @@ function editor(kind, source = {}, edit = false) {
         due: v.due,
         requester: v.requester,
         project: v.project,
+        center: v.center || source.center || "",
         notes: v.notes,
         lines: data,
         quotes: [],
@@ -3351,6 +3839,20 @@ function detail(o) {
         "shopping-cart",
         "primary",
       );
+  if (
+    !o.center &&
+    centers().length &&
+    can("Finance") &&
+    db.budgetReport.entries.some((e) => e.id === o.id)
+  )
+    tools += btn(
+      "Assign funding",
+      () =>
+        form("Fund " + o.id, fundingSelect(), "Assign center", (data) =>
+          change({ type: "fundDocument", id: o.id, data }, true),
+        ),
+      "wallet",
+    );
   if (po && !blocked && can("Buyer") && s === "Approved")
     tools += transition("Mark issued", "Issued", true);
   if (po && can("Buyer") && s === "Issued")
@@ -3413,6 +3915,7 @@ function detail(o) {
       esc(o.requester) +
       " " +
       esc(o.project) +
+      (o.center ? " · Center " + esc(o.center) : "") +
       "<br>" +
       esc(o.notes) +
       "</p>" +

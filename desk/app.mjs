@@ -249,6 +249,7 @@ function display(data) {
   const ledger = node("div");
   const wasOpen = $("inventoryBins")?.open || false;
   const qualityOpen = $("qualityPanel")?.open || false;
+  const fundingOpen = $("fundingPanel")?.open || false;
   const sourcingOpen = $("sourcingPanel")?.open || false;
   const supplierOpen = $("supplierPanel")?.open || false;
   const valueOpen = $("valuePanel")?.open || false;
@@ -301,6 +302,80 @@ function display(data) {
     ]),
     "Current inventory",
   );
+  if (data.budget) {
+    const panel = node("details");
+    panel.open = fundingOpen;
+    panel.id = "fundingPanel";
+    const totals = node("div"),
+      needs = node("div");
+    totals.id = "budgetTotals";
+    needs.id = "budgetNeeds";
+    const fmt = (n) => (n / 100).toFixed(2);
+    panel.append(
+      node("summary", "Procurement budget · " + data.currency),
+      node(
+        "p",
+        "Additional production needs after existing reservations. Negative projected balances indicate funding gaps.",
+      ),
+      totals,
+      needs,
+    );
+    inventory.append(panel);
+    table(
+      "budgetTotals",
+      [
+        "Department / center",
+        "Period",
+        "Ceiling",
+        "Reserved",
+        "Committed",
+        "Paid",
+        "Available",
+        "Base needs",
+        "Scenario needs",
+        "Projected balance",
+      ],
+      data.budget.balances.flatMap((b) =>
+        [b, ...b.allocations].map((a) => [
+          a.code || b.department,
+          b.start + " — " + b.end,
+          ...[
+            a.limit,
+            a.reserved,
+            a.committed,
+            a.paid,
+            a.free,
+            a.base,
+            a.scenario,
+            a.free - a.scenario,
+          ].map(fmt),
+        ]),
+      ),
+      "Approved purchasing budgets",
+    );
+    table(
+      "budgetNeeds",
+      [
+        "Need date",
+        "SKU",
+        "Center",
+        "Budget",
+        "Scenario units",
+        "Estimated cost",
+      ],
+      data.budget.forecast
+        .filter((e) => e.mode === "scenario")
+        .map((e) => [
+          e.due,
+          e.sku,
+          e.center || "Unassigned",
+          e.budget || "Unfunded",
+          e.qty,
+          e.price ? fmt(e.amount) : "Missing price",
+        ]),
+      "Production spending forecast",
+    );
+  }
   const qc = data.quality || [];
   if (qc.length) {
     const quality = node("details");

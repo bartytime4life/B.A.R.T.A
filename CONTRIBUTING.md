@@ -15,6 +15,7 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 | performance.mjs | Price benchmarks at issue, receipt-based price variance, delivery outcomes and supplier risk |
 | quality.mjs | Protected inbound quarantine, inspection decisions, returns, vendor credits and corrective action verification |
 | sourcing.mjs | RFQ deadlines, offer revisions, full-order awards, agreement lifecycle and contract capacity checks |
+| budgets.mjs | Cost centers, departmental limits, independent budget reviews, document commitments and production forecasts |
 | trace.mjs | Lot and serial identities, receipt metadata, holds and rotation |
 | model.mjs | Shared calculations, CSV handling and synthetic data |
 | index.html, app.mjs, style.css | Purchasing interface |

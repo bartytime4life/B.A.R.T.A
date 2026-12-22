@@ -7,6 +7,7 @@ import { Readable } from "node:stream";
 import { day, lineage, match, payable } from "./model.mjs";
 import { receiveUnits } from "./inventory.mjs";
 import { scorecards, benchmark } from "./performance.mjs";
+import { budgetReport } from "./budgets.mjs";
 import { agreement } from "./sourcing.mjs";
 import { cents } from "./costing.mjs";
 import { calculate } from "./desk/planning.mjs";
@@ -77,6 +78,138 @@ if (!process.argv[2]) {
     auto: true,
   };
   const config = { type: "inventory", data: part };
+  {
+    const store = initial("empty"),
+      admin = { id: 10, role: "Admin", name: "Admin" };
+    const save = (user, type, data, id, extra = {}) => {
+      const command = { type, id, data, ...extra };
+      run(store, user, command);
+      return command.result;
+    };
+    const ops = {
+      department: "Ops",
+      code: "FAB",
+      name: "Production",
+      buyers: "fab.manager",
+    };
+    assert.throws(() => save(a, "costCenter", ops), /role/);
+    save(f, "costCenter", ops);
+    save(f, "costCenter", {
+      ...ops,
+      code: "WH",
+      name: "Warehouse",
+      buyers: "",
+    });
+    const limits = {
+      department: "OPS",
+      limit: 100,
+      start: day(-30),
+      end: day(90),
+      allocations: { FAB: 90, WH: 50 },
+      reason: "Annual budget",
+    };
+    save(f, "proposeBudget", limits);
+    const id = store.budgets[0].id,
+      review = { reason: "Checked" };
+    assert.throws(
+      () => save({ ...f, role: "Admin" }, "approveBudget", review, id),
+      /different/,
+    );
+    save(b, "approveBudget", review, id);
+    assert.throws(() => save(f, "proposeBudget", limits), /overlap/);
+    save(admin, "budgetControl", { enabled: true });
+    const doc = {
+      supplier: "Gasket Co",
+      requester: "Staff",
+      category: "Parts",
+      due: day(10),
+      lines: [{ item: "Part", qty: 1, unit: "ea", price: 80 }],
+    };
+    const pr = (u, center, price) =>
+      save(
+        u,
+        "document",
+        { ...doc, center, lines: [{ ...doc.lines[0], price }] },
+        null,
+        { kind: "PR" },
+      );
+    assert.throws(() => pr(r, "", 5), /Assign/);
+    assert.throws(() => pr(r, "FAB", 5), /cannot charge/);
+    assert.throws(() => pr(r, "WH", 51), /Cost center/);
+    const request = pr({ ...r, login: "fab.manager" }, "FAB", 80);
+    const summary = () => budgetReport(store).balances[0];
+    assert.equal(summary().free, 2000);
+    assert.throws(() => pr(a, "WH", 21), /Department/);
+    const transition = (u, id, status) =>
+      save(u, "transition", {}, id, { status });
+    transition(b, request, "Approved");
+    const po = save(a, "document", doc, null, { kind: "PO", request });
+    assert.equal(summary().reserved, 8000);
+    transition(a, po, "Pending approval");
+    transition(b, po, "Approved");
+    transition(a, po, "Issued");
+    assert.equal(summary().reserved, 0);
+    assert.equal(summary().committed, 8000);
+    const released = structuredClone(store);
+    run(released, a, { type: "transition", id: po, status: "Cancelled" });
+    assert.equal(budgetReport(released).balances[0].free, 10000);
+    const credited = structuredClone(store);
+    credited.quality = [{ po, status: "Credited", credit: { cents: 1750 } }];
+    assert.equal(budgetReport(credited).balances[0].committed, 6250);
+    assert.equal(budgetReport(credited).balances[0].free, 3750);
+    save(
+      f,
+      "proposeBudget",
+      { ...limits, allocations: { FAB: 70, WH: 50 } },
+      id,
+    );
+    const revision = store.budgets[0].id;
+    assert.throws(() => save(b, "approveBudget", review, revision), /below/);
+    save(b, "rejectBudget", review, revision);
+    save(w, "receive", { q0: 1 }, po);
+    save(f, "invoice", { id: "BILL", po, amount: 80, due: day(15) });
+    save(f, "pay", {}, "BILL");
+    assert.equal(summary().paid, 8000);
+    assert.equal(summary().committed, 0);
+    assert.equal(summary().free, 2000);
+    save(p, "inventory", { ...part, onHand: 0 });
+    assert.match(store.inventory[0].summary.hold, /Assign/);
+    save(f, "assignCenter", { center: "WH" }, part.id);
+    assert.match(store.inventory[0].summary.hold, /exceed/);
+    save(
+      f,
+      "proposeBudget",
+      { ...limits, limit: 300, allocations: { FAB: 90, WH: 200 } },
+      id,
+    );
+    save(b, "approveBudget", review, store.budgets[0].id);
+    assert.equal(store.requests[0].center, "WH");
+    assert.equal(summary().reserved, 16000);
+    const planned = initial("demo");
+    for (const x of planned.inventory) x.price = 2;
+    const estimate = (mode) =>
+      budgetReport(planned)
+        .forecast.filter((e) => e.mode === mode)
+        .reduce((n, e) => n + e.amount, 0);
+    const base = estimate("base");
+    assert.ok(base > 0);
+    planned.scenario = { uplift: 25, delay: 1 };
+    assert.equal(estimate("base"), base);
+    assert.ok(estimate("scenario") > base);
+    const need = budgetReport(planned).forecast.find((e) => e.mode === "base");
+    planned.requests.push({
+      id: "PR-T",
+      status: "Requested",
+      due: "2099-12-31",
+      lines: [{ sku: need.sku, bin: "MAIN/GENERAL", qty: 1, price: 2 }],
+    });
+    assert.equal(estimate("base"), base);
+    planned.requests.at(-1).due = need.due;
+    assert.equal(estimate("base"), base - 200);
+    console.log(
+      "Department and center limits, funding approvals, commitments, payments and scenario forecasts passed",
+    );
+  }
   {
     const sourcing = initial("empty");
     const org = { name: "Buyer", id: 11, role: "Buyer" };
@@ -1135,6 +1268,21 @@ if (!process.argv[2]) {
         id: "Persistent Vendor",
         data: { level: "Watch", reason: "Verify capacity", due: day(7) },
       },
+      {
+        type: "costCenter",
+        data: { code: "OPS", department: "Operations", name: "Delivery" },
+      },
+      {
+        type: "proposeBudget",
+        data: {
+          department: "Operations",
+          limit: 100,
+          start: day(),
+          end: day(60),
+          reason: "Buy boxes",
+          allocations: { OPS: 80 },
+        },
+      },
     ])
       await call("change", {
         ...command,
@@ -1144,8 +1292,10 @@ if (!process.argv[2]) {
   } else {
     const st = await call("login", auth);
     assert.equal(st.db.suppliers[0].name, "Persistent Vendor");
-    assert.equal(st.revision, 7);
-    assert.equal(st.db.history.length, 7);
+    assert.equal(st.revision, 9);
+    assert.equal(st.db.history.length, 9);
+    assert.equal(st.db.budgets[0].allocations[0].limit, 8000);
+    assert.equal(st.db.budgets[0].status, "Pending approval");
     assert.equal(st.db.scorecards[0].risk, "Watch");
     assert.equal(st.db.suppliers[0].riskHistory[0].reason, "Verify capacity");
     assert.equal(st.db.inventory[0].cost.fifo, 2000);

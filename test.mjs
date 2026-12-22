@@ -100,6 +100,36 @@ try {
   const desk = watch(await p.context().newPage());
   await desk.goto(checkout ? "http://127.0.0.1:3000/" : base + "/desk/");
   await desk.waitForSelector("#actions select");
+  await click(p, "Budgets");
+  await click(p, "New cost center");
+  await fill(p, "code", "FAB");
+  await fill(p, "department", "Operations");
+  await fill(p, "name", "Fabrication");
+  await click(p, "Save center");
+  await click(p, "New budget");
+  await fill(p, "start", "2025-01-01");
+  await fill(p, "end", "2032-12-31");
+  await fill(p, "limit", "1000000");
+  await fill(p, "limit_FAB", "950000");
+  await fill(p, "reason", "Annual purchases");
+  await click(p, "Submit budget");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  const budget = (await state(p)).db.budgets[0];
+  await click(r, budget.id);
+  await click(r, "Approve budget");
+  await fill(r, "reason", "Reviewed limits");
+  await click(r, "Confirm approval");
+  await desk.waitForFunction(() =>
+    document.querySelector("#budgetTotals")?.textContent.includes("FAB"),
+  );
+  await p.reload();
+  await click(p, budget.id);
+  await wait(p, "Funding ledger");
+  await p.keyboard.press("Escape");
+  await click(p, "Financial forecast");
+  await wait(p, "Additional production needs");
+  await p.keyboard.press("Escape");
+  await click(p, "Demand Desk");
   await desk.selectOption("#uplift", "10");
   await desk.waitForFunction(
     () => document.querySelector("#uplift").value === "10",
@@ -118,6 +148,7 @@ try {
   await p.locator("tbody tr").first().click();
   await click(p, "Create requisition");
   await fill(p, "price", "12");
+  await p.selectOption("dialog [name=center]", "FAB");
   await click(p, "Submit request");
   await wait(p, "Requires an independent approver.");
   assert.equal(
@@ -212,6 +243,11 @@ try {
   await wait(p, "Requires an independent approver.");
   s = await state(p);
   const id = s.db.orders[0].id;
+  assert.equal(s.db.orders[0].center, "FAB");
+  assert.equal(
+    s.db.budgetReport.balances[0].reserved,
+    s.db.orders[0].lines[0].qty * 1200,
+  );
   await click(r, id);
   await click(r, "Approve");
   await wait(r, "Approved");
@@ -283,6 +319,11 @@ try {
   await wait(p, "TEST-01");
   s = await state(p);
   assert.equal(s.db.invoices[0].status, "Paid");
+  assert.equal(
+    s.db.budgetReport.balances[0].paid,
+    Math.round(s.db.invoices[0].amount * 100),
+  );
+  assert.equal(s.db.budgetReport.balances[0].committed, 0);
   assert.equal(s.db.orders[0].reviewedBy, reviewer.user.id);
   assert.ok(s.db.history.some((e) => e.by.includes("reviewer")));
   await click(p, "Scorecards");

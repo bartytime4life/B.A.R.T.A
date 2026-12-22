@@ -144,6 +144,7 @@ setInterval(() => {
     console.error("Stock refresh failed", err.message);
   }
 }, 60000).unref();
+import { budgetReport } from "./budgets.mjs";
 import { agreement } from "./sourcing.mjs";
 import { scorecards } from "./performance.mjs";
 function snapshot(user, desk = false) {
@@ -151,10 +152,16 @@ function snapshot(user, desk = false) {
   const db = JSON.parse(data);
   if (!db.warehouses) reconcile(db);
   const cards = scorecards(db);
+  const budget = budgetReport(db);
   for (const contract of db.contracts)
     contract.summary = agreement(db, contract);
   if (desk)
     return {
+      budget: {
+        balances: budget.balances,
+        forecast: budget.forecast,
+        enforced: !!db.enforceBudgets,
+      },
       sourcing: db.requests
         .filter((r) => r.rfq && r.lines.some((l) => l.sku))
         .map((r) => ({
@@ -291,6 +298,7 @@ function snapshot(user, desk = false) {
           }),
         ),
     };
+  db.budgetReport = budget;
   db.scorecards = cards;
   db.buyer = user.name;
   db.history = sql
@@ -495,6 +503,12 @@ export async function api(req, res, path) {
             "decision",
             "transition",
             "awardRFQ",
+            "assignCenter",
+            "fundDocument",
+            "approveBudget",
+            "budgetControl",
+            "vendorCredit",
+            "pay",
             "receive",
             "inspect",
             "shipReturn",
