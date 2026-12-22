@@ -6,6 +6,9 @@ import {
   committed,
   parseCSV,
   match,
+  payable,
+  delivered,
+  billed,
   requiredReviews,
   exceedsLimit,
 } from "./model.mjs";
@@ -2080,7 +2083,7 @@ function records(p) {
               esc(i.id),
               supplier(i.supplier),
               esc(i.po),
-              money(i.amount),
+              money(payable(i)),
               date(i.due),
               badge(s),
             ],
@@ -2649,16 +2652,12 @@ function detail(o) {
     tools += transition("Mark in transit", "In transit");
   if (open(o) && can("Receiver"))
     tools += btn("Receive items", () => receive(o), "package-check", "primary");
-  if (po && committed(o) && can("Finance"))
-    tools += btn(
-      "Invoice",
-      () =>
-        invoiceForm(
-          db.invoices.find((i) => i.po === o.id),
-          o,
-        ),
-      "receipt-text",
-    );
+  if (po && committed(o)) {
+    for (const i of db.invoices.filter((i) => i.po === o.id))
+      tools += btn(i.id, () => invoiceForm(i), "receipt-text");
+    if (can("Finance"))
+      tools += btn("Invoice", () => invoiceForm(null, o), "receipt-text");
+  }
   if (o.link)
     tools += btn(o.link, () => detail(db.orders.find((x) => x.id === o.link)));
   if (
@@ -2896,10 +2895,11 @@ function contractForm(c) {
 }
 function invoiceForm(i, order) {
   const eligible = db.orders.filter(
-    (o) => committed(o) && !db.invoices.some((a) => a.po === o.id && i !== a),
+    (o) => committed(o) && billed(db, o) < total(o),
   );
-  const o = order || eligible.find((o) => o.id === i?.po) || eligible[0];
-  if (!o) return toast("Issue an order without an invoice first.");
+  const o = i ? db.orders.find((o) => o.id === i.po) : order || eligible[0];
+  if (o && !eligible.includes(o)) eligible.unshift(o);
+  if (!o) return toast("There are no issued orders left to invoice.");
   const info = (o) =>
     '<p class="wide">' +
     esc(o.supplier) +
@@ -2907,10 +2907,29 @@ function invoiceForm(i, order) {
     money(total(o)) +
     " · " +
     esc(o.status) +
-    "<br>Full receipt and an exact total are required to mark paid.</p>";
-  if (!can("Finance")) return show(i.id, info(o) + money(i.amount));
+    "<br>Received so far " +
+    money(delivered(o)) +
+    " · On other invoices " +
+    money(billed(db, o, i)) +
+    "<br>An invoice can be paid once the items on it have been received. Shipping, tax and other charges are recorded but not checked against the order.</p>";
+  const suggest = (o) => {
+    const rest = (n) => Math.round((n - billed(db, o)) * 100) / 100;
+    return rest(delivered(o)) > 0
+      ? rest(delivered(o))
+      : Math.max(0, rest(total(o)));
+  };
+  const charges = () =>
+    money(payable(i)) +
+    (i.extras
+      ? "<p>Items " +
+        money(i.amount) +
+        " · Shipping, tax and other charges " +
+        money(i.extras) +
+        "</p>"
+      : "");
+  if (!can("Finance")) return show(i.id, info(o) + charges());
   if (i?.status === "Paid")
-    return show(i.id, info(o) + badge("Paid") + " " + money(i.amount));
+    return show(i.id, info(o) + badge("Paid") + " " + charges());
   form(
     i ? "Invoice · " + i.id : "Record invoice",
     field(
@@ -2920,7 +2939,8 @@ function invoiceForm(i, order) {
       i ? [o.id] : eligible.map((o) => o.id),
     ) +
       field("Invoice number", "id", i?.id) +
-      amount("Amount", "amount", i?.amount ?? total(o)) +
+      amount("Items amount", "amount", i?.amount ?? suggest(o)) +
+      amount("Shipping, tax and other charges", "extras", i?.extras ?? 0) +
       field("Payment due", "due", i?.due || day(30), "date") +
       '<div class="wide" id="info">' +
       info(o) +
@@ -2942,7 +2962,7 @@ function invoiceForm(i, order) {
   $("dialog [name=po]").onchange = (e) => {
     const next = eligible.find((o) => o.id === e.target.value);
     $("#info").innerHTML = info(next);
-    $("dialog [name=amount]").value = total(next);
+    $("dialog [name=amount]").value = suggest(next);
   };
 }
 function demandDetail(a) {

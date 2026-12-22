@@ -198,6 +198,7 @@ try {
   );
   await click(p, "Invoice");
   await fill(p, "id", "TEST-01");
+  await fill(p, "extras", "8.50");
   await click(p, "Save invoice");
   await wait(p, "TEST-01 matched");
   await click(p, "Invoices");
@@ -208,6 +209,17 @@ try {
   await wait(p, "TEST-01");
   s = await state(p);
   assert.equal(s.db.invoices[0].status, "Paid");
+  assert.equal(s.db.invoices[0].extras, 8.5);
+  await click(p, "TEST-01");
+  await p.getByText(/other charges \$8\.50/).waitFor();
+  await p.keyboard.press("Escape");
+  await click(p, "Purchase orders");
+  await click(p, id);
+  await click(p, "Invoice");
+  assert.equal(await p.inputValue("dialog [name=po]"), id);
+  assert.equal(await p.inputValue("dialog [name=amount]"), "0");
+  await p.keyboard.press("Escape");
+  await click(p, "Invoices");
   assert.equal(s.db.orders[0].reviewedBy, reviewer.user.id);
   assert.ok(s.db.history.some((e) => e.by.includes("reviewer")));
   await click(p, "Counts");
