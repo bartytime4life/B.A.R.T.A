@@ -173,7 +173,8 @@ function edited(command, { db, users }) {
   const records = (
     lists[command.type] || [...db.orders, ...db.requests, ...(db.counts || [])]
   )
-    .filter((x) => ids.includes(x.id ?? x.name))
+    // A supplier is edited by name. Its number is only for other modules.
+    .filter((x) => ids.includes(command.type === "vendor" ? x.name : x.id))
     .map((x) => ({ ...x, summary: undefined }));
   const demand =
     command.demand && db.demand.find((a) => keyOf(a) === command.demand);
