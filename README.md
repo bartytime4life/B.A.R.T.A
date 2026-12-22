@@ -136,7 +136,17 @@ The outer ID selects the desk. The item must match a product name. Use a distinc
 
 ### Storage and tests
 
-Server mode saves versioned desk state in the desk table linked to business in `desk.sqlite`. This is a local single-operator tool. Any local user with access to the service can see all desks. Keep the server private and stop it before copying the database for backup. The folder may sync via OneDrive. Avoid running multiple copies on a synced database. The original work and booking tables remain an independent prototype.
+Server mode saves versioned desk state in the desk table linked to business in `desk.sqlite`. This is a local single-operator tool. Any local user with access to the service can see all desks. Keep the server private. The folder may sync via OneDrive. Avoid running multiple copies on a synced database. The original work and booking tables remain an independent prototype.
+
+#### Backups
+
+The server saves a copy of the whole database when it starts and every hour if a desk has changed. Each copy is checked before it is kept. It retains the newest 24 copies plus the last copy from each of the 30 most recent days with a backup. If a backup fails, Overview shows a warning.
+
+Copies go to the `backups` folder next to the server. If the project is in OneDrive, they sync with it. To use another drive, set `DESK_BACKUP_DIR` before starting the server. Backups contain business data and are excluded from Git.
+
+Under **Settings → Backups**, select **Back up now** at any time. **Restore this desk** replaces only the active desk with the chosen copy, after backing up the current version. Other desks and OneDrive alert history are unchanged. Sales, receipts and other entries made after the chosen copy are removed from that desk. Files already in supplier folders are not changed.
+
+If `desk.sqlite` itself is lost or damaged, stop the monitor and server, move aside any remaining `desk.sqlite` files, copy the newest backup into the project folder as `desk.sqlite`, then start the server.
 
 Opening [operations.html](operations.html) directly uses separate browser storage with no live adapter or SQLite synchronization. Prefer server mode for reliable cross-page snapshots. Browser storage behavior for local files varies.
 

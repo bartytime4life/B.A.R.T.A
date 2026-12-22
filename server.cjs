@@ -13,6 +13,7 @@ function start(file,port,token,options={}){
     CREATE TABLE IF NOT EXISTS desk(
       id TEXT PRIMARY KEY REFERENCES business(id), version INTEGER NOT NULL, data TEXT NOT NULL
     ) STRICT;`);
+  const backups=require("./backups.cjs").startBackups({db,directory:options.backups});
   const clients=new Set();
   const notify=()=>{for(const c of clients)c.write("data: sync\n\n")};
   function applyDelivery(event){
@@ -51,6 +52,7 @@ function start(file,port,token,options={}){
       if(req.method==="GET"){
         if(req.url==="/api/desks") return reply(200,state());
         if(req.url==="/api/sharing")return reply(200,sharing.status());
+        if(req.url==="/api/backups")return reply(200,backups.status());
         if(req.url.split("?")[0]==="/api/permissions"){
           const q=new URL(req.url,"http://"+host).searchParams;
           return reply(200,sharing.log.view({profile:q.get("profile"),desk:q.get("desk"),supplier:q.get("supplier"),before:q.get("before"),changes:q.get("changes")==="1",from:q.get("from"),until:q.get("until")}));
@@ -68,7 +70,7 @@ function start(file,port,token,options={}){
         return res.end(content);
       }
       const pos=req.url==="/api/pos",delivery=req.url==="/api/deliveries";
-      if(req.method!=="POST"||(!delivery&&!pos&&req.url!=="/api/desks"&&req.url!=="/api/sharing"&&req.url!=="/api/permissions/ack")) return reply(404,"Not found");
+      if(req.method!=="POST"||(!delivery&&!pos&&req.url!=="/api/desks"&&req.url!=="/api/sharing"&&req.url!=="/api/backups"&&req.url!=="/api/permissions/ack")) return reply(404,"Not found");
       if(delivery&&(!deliveryToken||req.headers.authorization!=="Bearer "+deliveryToken))return reply(401,"Delivery feed disabled or unauthorized");
       if(pos && (!token||req.headers.authorization!=="Bearer "+token)) return reply(401,"POS adapter disabled or unauthorized");
       if(!delivery&&!pos && req.headers.origin!=="http://"+host) return reply(403,"Use the local desk");
@@ -83,6 +85,13 @@ function start(file,port,token,options={}){
         return reply(200,{changed});
       }
       if(req.url==="/api/sharing")return reply(200,await sharing.command(payload));
+      if(req.url==="/api/backups"){
+        if(payload.command==="create")return reply(200,{name:backups.create()});
+        if(payload.command!=="restore")return reply(400,"Unknown backup command");
+        const version=backups.restore(payload.name,payload.id,payload.version);
+        notify();connectors.wake();
+        return reply(200,{version});
+      }
       if(delivery)return reply(200,external(payload));
       const {id,version,action}=payload;
       if(action.type==="delivery")return reply(403,"Use authenticated delivery endpoint");
@@ -111,12 +120,13 @@ function start(file,port,token,options={}){
       reply(200,{version:(row?.version??0)+1});
     }catch(e){reply(400,e.message)}
   });
-  server.on("close",()=>{sharing.close();connectors.close();feeds.close();db.close()});
+  server.on("close",()=>{backups.close();sharing.close();connectors.close();feeds.close();db.close()});
   server.listen(port,"127.0.0.1",()=>console.log("Production Demand Desk http://127.0.0.1:"+server.address().port));
   return server;
 }
 if(require.main===module) start(path.resolve(__dirname,"desk.sqlite"),Number(process.env.PORT||4387),process.env.DESK_POS_TOKEN,
   {directory:process.env.DESK_FEED_DIR||path.join(__dirname,"feeds"),provision:true,
+    backups:process.env.DESK_BACKUP_DIR||path.join(__dirname,"backups"),
     env:{...process.env,DESK_GOOGLE_DRIVE_DIR:process.env.DESK_GOOGLE_DRIVE_DIR||
       (process.platform==="win32"?"G:/My Drive/Production Demand Desk":undefined)}});
 module.exports=start;
