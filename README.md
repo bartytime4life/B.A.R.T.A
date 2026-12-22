@@ -28,10 +28,11 @@ Every active member can view purchasing records and export reports. Roles contro
 | --- | --- |
 | Admin | Team, workspace and all workflows, subject to independent approval |
 | Requester | Submit requests and revise own rejected requests |
-| Buyer | Requests, sourcing, quotes, suppliers, contracts, order drafting and issue, demand decisions and CSV import |
+| Buyer | Requests, sourcing, quotes, suppliers, contracts, order drafting and issue, demand decisions, return authorizations, supplier responses and CSV import |
 | Approver | Approve or reject requisitions, purchase orders and count adjustments |
-| Receiver | Record receipts, movements, transfers, cycle counts and physical audits |
-| Finance | Record or correct unpaid invoices, mark matched invoices paid and confirm opening costs |
+| Receiver | Record receipts, movements, transfers, cycle counts, physical audits and return shipments |
+| Quality | Inspect deliveries, record supplier responses and verify corrective actions |
+| Finance | Record or correct unpaid invoices, mark matched invoices paid and confirm opening costs and vendor credits |
 | Planner | Manage base plans, forecast scenarios, demand decisions and CSV import |
 | Viewer | Read only |
 
@@ -47,6 +48,16 @@ Admins can open **Settings → Edit rules**. Both amounts use the workspace curr
 - The review count is set at submission. Previously submitted documents keep their existing requirement. A rejected document must be revised and submitted again.
 - The per-order maximum applies when submitting, approving and issuing a purchase order. An order exactly at the maximum is allowed. Buyers can save larger drafts for revision. **Return to draft** clears reviews and requires a new submission. Existing activity records remain available.
 - These controls apply to each document individually. They do not track cumulative budget usage or convert amounts when the workspace currency changes.
+
+## Incoming quality and vendor returns
+
+1. Under **Inventory → Edit rules**, set **Incoming inspection** to Required for items that must be checked. Existing SKUs default to Optional. A Receiver can select Inspect when receiving any inventory line. Services without a SKU go through normal receiving.
+2. The app records physical receipt and value immediately. Inspected deliveries enter a protected QC bin at the destination warehouse. The app creates one inspection per receipt line or serial. Counts can verify those balances, but transfers, direct movements and count adjustments cannot change them. Demand Desk excludes quarantined units from available stock. New automatic requests for the SKU pause until pending inspections are decided.
+3. Under **Quality**, open the inspection and enter the accepted quantity and findings. This decision is final. Accepted units move to the selected destination. Normal hold, expiration and warehouse rules still apply. The balance is rejected and stays quarantined. Each rejection creates a return-to-vendor record and a supplier corrective action due in 14 calendar days.
+4. A Buyer records the vendor's return authorization. A Receiver enters the shipment reference after dispatch. Dispatch removes the rejected quantity from inventory using normal costing rules. Finance confirms a credit memo for the rejected quantity at the PO unit price, excluding landed charges. Payment requires full physical receipt, no unresolved inspections or returns and a matching invoice net of confirmed credits. Correct an existing unpaid invoice if necessary. Replacements require a separate order.
+5. A Buyer or Quality team member records the supplier's root cause and corrective action. Quality records effectiveness evidence to close it. An open corrective action triggers Watch unless a High assessment applies. Verification and vendor credit are tracked separately.
+
+Use the Quality filters for upcoming work and export the filtered list. Demand Desk shows outstanding inspections, returns awaiting dispatch and open corrective actions. The app records references only. Supplier correspondence, shipping and actual credit settlement take place outside it.
 
 ## Supplier performance and risk
 

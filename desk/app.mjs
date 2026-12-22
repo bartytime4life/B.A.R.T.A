@@ -242,6 +242,7 @@ function display(data) {
   }
   const ledger = node("div");
   const wasOpen = $("inventoryBins")?.open || false;
+  const qualityOpen = $("qualityPanel")?.open || false;
   const supplierOpen = $("supplierPanel")?.open || false;
   const valueOpen = $("valuePanel")?.open || false;
   const traceOpen = $("tracePanel")?.open || false;
@@ -293,6 +294,38 @@ function display(data) {
     ]),
     "Current inventory",
   );
+  const qc = data.quality || [];
+  if (qc.length) {
+    const quality = node("details");
+    quality.id = "qualityPanel";
+    quality.open = qualityOpen;
+    const rows = node("div");
+    rows.id = "qualityRows";
+    quality.append(node("summary", "Quality exceptions · " + qc.length), rows);
+    inventory.append(quality);
+    table(
+      "qualityRows",
+      [
+        "Inspection",
+        "SKU",
+        "Order",
+        "Supplier",
+        "Quarantined",
+        "Status",
+        "Corrective action",
+      ],
+      qc.map((q) => [
+        q.id,
+        q.sku,
+        q.po,
+        q.supplier,
+        q.held,
+        q.status,
+        q.scar || "—",
+      ]),
+      "Quality exceptions",
+    );
+  }
   const vendors = node("details");
   vendors.id = "supplierPanel";
   vendors.open = supplierOpen;

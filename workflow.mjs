@@ -21,7 +21,6 @@ import {
   stock,
   configure,
   adjust,
-  receiveUnits,
   stockLine,
   createLocation,
   transfer,
@@ -31,12 +30,14 @@ import { traceHold } from "./trace.mjs";
 import { countAction } from "./counts.mjs";
 import { cents } from "./costing.mjs";
 import { benchmark } from "./performance.mjs";
+import { qualityAction, receiveGoods } from "./quality.mjs";
 export const roles = [
   "Admin",
   "Buyer",
   "Requester",
   "Approver",
   "Receiver",
+  "Quality",
   "Finance",
   "Planner",
   "Viewer",
@@ -558,6 +559,13 @@ export function apply(db, user, c) {
       o.status = "Sourcing";
       return o.id + " quote recorded";
     }
+    case "inspect":
+    case "authorizeReturn":
+    case "shipReturn":
+    case "vendorCredit":
+    case "supplierResponse":
+    case "verifyResponse":
+      return qualityAction(db, user, c);
     case "receive": {
       allow("Receiver");
       const o = byId(db.orders, c.id);
@@ -581,12 +589,13 @@ export function apply(db, user, c) {
             "Allocate landed charges only to inventory received now.",
           );
           if (l.sku && q)
-            receiveUnits(
+            receiveGoods(
               db,
               stock(db, l.sku),
               q,
               v["bin" + i] ?? l.bin,
               {
+                inspect: v["inspect" + i] === "Inspect",
                 lot: v["lot" + i],
                 serials: v["serials" + i],
                 expiry: v["expiry" + i],
@@ -608,7 +617,11 @@ export function apply(db, user, c) {
             l.item +
             " × " +
             q +
-            (l.sku && q ? " → " + (v["bin" + i] ?? l.bin) : "")
+            (l.sku && q
+              ? (stock(db, l.sku).inspection || v["inspect" + i] === "Inspect"
+                  ? " · Quarantine → "
+                  : " → ") + (v["bin" + i] ?? l.bin)
+              : "")
           );
         })
         .join(", ");

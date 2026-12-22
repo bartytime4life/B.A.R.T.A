@@ -53,6 +53,7 @@ export function scorecards(db, today = day()) {
         missing: 0,
         ppv: 0,
         spend: 0,
+        corrective: 0,
       });
     return suppliers.get(name);
   }
@@ -64,6 +65,8 @@ export function scorecards(db, today = day()) {
       const ids = get(m.supplier).materials;
       if (!ids.includes(m.id)) ids.push(m.id);
     }
+  for (const q of db.quality || [])
+    if (q.scar && q.scar.status !== "Closed") get(q.supplier).corrective++;
   const last = new Map();
   for (const receipt of db.receipts) {
     if (receipt.date > (last.get(receipt.po) || ""))
@@ -102,7 +105,7 @@ export function scorecards(db, today = day()) {
     s.risk =
       s.review?.level === "High"
         ? "High"
-        : s.overdue || s.review?.level === "Watch"
+        : s.overdue || s.corrective || s.review?.level === "Watch"
           ? "Watch"
           : s.review
             ? "Reviewed"

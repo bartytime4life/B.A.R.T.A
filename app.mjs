@@ -6,6 +6,7 @@ import {
   committed,
   parseCSV,
   match,
+  payable,
   requiredReviews,
   exceedsLimit,
 } from "./model.mjs";
@@ -275,6 +276,7 @@ const nav = {
   Scorecards: "chart-column",
   Contracts: "file-signature",
   Receiving: "package-check",
+  Quality: "clipboard-check",
   Inventory: "boxes",
   Traceability: "scan-barcode",
   Counts: "clipboard-list",
@@ -313,6 +315,22 @@ const expiring = (o) => o.due <= day(30);
 const held = (i) => !match(db, i) && i.status !== "Paid";
 function alerts() {
   return [
+    [
+      "clipboard-check",
+      "Incoming inspections",
+      inspections().filter(pendingQuality).length,
+      "Quality",
+      "Pending inspection",
+      "orange",
+    ],
+    [
+      "calendar-clock",
+      "Corrective actions due",
+      inspections().filter((q) => scarOpen(q) && q.scar.due <= day()).length,
+      "Quality",
+      "Follow-up due",
+      "red",
+    ],
     [
       "calendar-clock",
       "Supplier follow-ups",
@@ -728,6 +746,7 @@ function chooseBin(title, name, selected, x, locations = binList()) {
     name +
     '">' +
     locations
+      .filter((b) => !b.quality)
       .map(
         (b) =>
           '<option value="' +
@@ -994,6 +1013,10 @@ function traceDetail(x, l) {
     ),
   ];
   const bins = Object.entries(l.bins).filter(([, q]) => q);
+  const movable = bins.find(
+    ([path]) => !binList().some((b) => b.quality && b.path === path),
+  );
+  const inspection = inspections().find((q) => q.trace === l.id);
   const order = db.orders.find((o) => o.id === l.source.po);
   show(
     traceLabel(l),
@@ -1047,17 +1070,26 @@ function traceDetail(x, l) {
             "shield",
           )
         : "") +
-      (can("Receiver") && bins.length
+      (inspection
+        ? btn(
+            "Inspection " + inspection.id,
+            () => qualityDetail(inspection),
+            "clipboard-check",
+          )
+        : "") +
+      (can("Receiver") && movable
         ? btn(
             "Record movement",
-            () => movement(x, bins[0][0], l.id),
+            () => movement(x, movable[0], l.id),
             "clipboard-list",
           )
         : "") +
-      (can("Receiver") && bins.length && binList().length > 1
+      (can("Receiver") &&
+      movable &&
+      binList().filter((b) => !b.quality).length > 1
         ? btn(
             "Transfer",
-            () => transferForm(x, bins[0][0], l.id),
+            () => transferForm(x, movable[0], l.id),
             "arrow-left-right",
           )
         : "") +
@@ -1119,8 +1151,8 @@ function traceDetail(x, l) {
   );
 }
 function transferForm(x, from, trace) {
-  const sources = binList().filter((b) => x.balances[b.path] > 0);
-  const source = from || sources[0]?.path;
+  const sources = binList().filter((b) => !b.quality && x.balances[b.path] > 0);
+  const source = sources.find((b) => b.path === from)?.path || sources[0]?.path;
   form(
     "Transfer · " + x.id,
     chooseBin("From bin", "from", source, x, sources) +
@@ -1184,11 +1216,11 @@ function binDetail(b) {
               x.balances[b.path] || 0,
               x.summary.byBin[b.path] || 0,
             ],
-            () => stockDetail(x, b.path),
+            () => (b.quality ? go("Quality", b.path) : stockDetail(x, b.path)),
           ),
         ),
       ]) +
-      (can("Receiver") && db.inventory.length
+      (can("Receiver") && !b.quality && db.inventory.length
         ? "<h3>Record stock in this bin</h3>" +
           db.inventory
             .map((x) =>
@@ -1437,6 +1469,12 @@ function stockForm(x) {
           ? [x.tracking]
           : ["Quantity", "Lot", "Serial", "Lot + serial"],
       ) +
+      field(
+        "Incoming inspection",
+        "inspection",
+        x?.inspection ? "Required" : "Optional",
+        ["Optional", "Required"],
+      ) +
       field("Rotation", "rotation", x?.rotation || "FIFO", ["FIFO", "FEFO"]) +
       scanField("Item barcode", "barcode", x?.barcode) +
       '<p class="wide">After enabling tracking, identify opening stock before use. Tracking mode locks after the first record.</p>' +
@@ -1469,6 +1507,7 @@ function stockForm(x) {
         ...v,
         site: v.site === "All warehouses" ? "" : v.site,
         auto: v.mode === "Automatic",
+        inspection: v.inspection === "Required",
       };
       for (const k of [
         "price",
@@ -1661,7 +1700,8 @@ function stockDetail(x, path = x.defaultBin) {
         : "") +
       (can("Receiver")
         ? btn("Record movement", () => movement(x, path), "clipboard-list") +
-          (x.onHand && binList().length > 1
+          (binList().some((b) => !b.quality && x.balances[b.path] > 0) &&
+          binList().filter((b) => !b.quality).length > 1
             ? btn(
                 "Transfer",
                 () => transferForm(x, x.balances[path] ? path : null),
@@ -2100,6 +2140,7 @@ function scoreRows() {
       "On time",
       "Late",
       "Overdue",
+      "Open corrective actions",
       "Net PPV",
       "Follow-up",
       "Risk",
@@ -2113,6 +2154,7 @@ function scoreRows() {
           onTime(s),
           s.late,
           s.overdue,
+          s.corrective,
           s.priced ? valueAmount(s.ppv) : "—",
           s.review?.due ? date(s.review.due) : "—",
           badge(s.risk),
@@ -2294,6 +2336,218 @@ function scoreDetail(s) {
       table(ppv),
   );
 }
+const inspections = () => db.quality || [];
+const pendingQuality = (q) => q.status === "Pending inspection";
+const scarOpen = (q) => q.scar && q.scar.status !== "Closed";
+const heldQuality = (q) => (q.shipment ? 0 : (q.rejected ?? q.qty));
+function qualityRows() {
+  return [
+    [
+      "Inspection",
+      "Receipt",
+      "PO",
+      "Supplier",
+      "SKU",
+      "Lot / serial",
+      "Received",
+      "Accepted",
+      "Rejected",
+      "Quarantined",
+      "Status",
+      "Return",
+      "Corrective action",
+      "Target",
+    ],
+    inspections().map((q) =>
+      row(
+        [
+          esc(q.id),
+          esc(q.receipt),
+          esc(q.po),
+          esc(q.supplier),
+          esc(q.sku),
+          esc([q.lot, q.serial].filter(Boolean).join(" / ") || "—"),
+          q.qty,
+          q.accepted ?? "—",
+          q.rejected ?? "—",
+          heldQuality(q),
+          badge(q.status),
+          esc(q.rtv || "—"),
+          q.scar ? esc(q.scar.id + " · " + q.scar.status) : "—",
+          esc(q.scar?.due || "—"),
+        ],
+        () => qualityDetail(q),
+        q.status,
+        [
+          q.path,
+          q.destination,
+          q.sku,
+          q.trace,
+          q.authorization?.reference,
+          q.shipment?.reference,
+          q.credit?.reference,
+          scarOpen(q) ? "Corrective actions" : "",
+          scarOpen(q) && q.scar.due <= day() ? "Follow-up due" : "",
+        ].join(" "),
+      ),
+    ),
+  ];
+}
+function qualityOverview() {
+  const groups = [
+    ["Pending inspection", pendingQuality],
+    ["Rejected", (q) => q.status === "Rejected"],
+    ["Return authorized", (q) => q.status === "Return authorized"],
+    ["Awaiting credit", (q) => q.status === "Awaiting credit"],
+    ["Corrective actions", scarOpen],
+    ["Follow-up due", (q) => scarOpen(q) && q.scar.due <= day()],
+  ];
+  return (
+    '<p>Choose Inspect during receiving or require it under Inventory → Edit rules. Quarantine keeps units out of production until accepted. Open a record to inspect, return, or verify corrective action.</p><div class="tools">' +
+    groups
+      .map(([label, test]) =>
+        btn(label + " · " + inspections().filter(test).length, () =>
+          go("Quality", label),
+        ),
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function qualityDetail(q) {
+  const id = q.id,
+    credit = valueAmount((q.rejected || 0) * q.unitCents);
+  const submit = (type, label, body) =>
+    form(label + " · " + id, body, label, (v) =>
+      change({
+        type,
+        id,
+        data: type === "inspect" ? { ...v, accepted: Number(v.accepted) } : v,
+      }),
+    );
+  const action = (type, label, body) =>
+    btn(label, () => submit(type, label, body), "check", "primary");
+  const history = [
+    ["Received", q.received],
+    ["Inspection", q.inspected],
+    ["Authorization", q.authorization],
+    ["Shipment", q.shipment],
+    ["Credit", q.credit],
+    ["Supplier response", q.scar?.response],
+    ["Verification", q.scar?.verification],
+  ]
+    .filter(([, v]) => v)
+    .map(([label, v]) =>
+      row([
+        label,
+        esc(v.by),
+        esc(v.time.slice(0, 10)),
+        esc(
+          [v.reference, v.findings, v.cause, v.action, v.evidence]
+            .filter(Boolean)
+            .join(" · "),
+        ),
+      ]),
+    );
+  show(
+    q.id + " · " + q.sku,
+    '<div class="count-summary">' +
+      badge(q.status) +
+      "<strong>" +
+      esc(q.supplier) +
+      "</strong>" +
+      esc(q.po + " · " + q.receipt) +
+      "</div><p>" +
+      esc([q.trace, q.lot, q.serial].filter(Boolean).join(" · ")) +
+      "</p><p>" +
+      esc(q.path + " → " + q.destination) +
+      " · " +
+      q.qty +
+      " " +
+      esc(q.unit) +
+      " received · " +
+      heldQuality(q) +
+      " in quarantine</p>" +
+      (q.inspected
+        ? "<p>" + q.accepted + " accepted · " + q.rejected + " rejected</p>"
+        : "") +
+      '<div class="tools">' +
+      (pendingQuality(q) && can("Quality")
+        ? action(
+            "inspect",
+            "Record inspection",
+            whole("Accepted units", "accepted", "", 0, q.qty) +
+              field("Findings or test reference", "findings") +
+              '<p class="wide">All remaining units will be rejected and held for return. This decision is final.</p>',
+          )
+        : "") +
+      btn(
+        "View order",
+        () => detail(db.orders.find((o) => o.id === q.po)),
+        "file-text",
+      ) +
+      "</div>" +
+      (q.scar
+        ? "<h3>" +
+          esc(q.rtv) +
+          " · " +
+          credit +
+          '</h3><div class="tools">' +
+          (q.status === "Rejected" && can("Buyer")
+            ? action(
+                "authorizeReturn",
+                "Authorize return",
+                field("Supplier authorization or RMA", "reference"),
+              )
+            : "") +
+          (q.status === "Return authorized" && can("Receiver")
+            ? action(
+                "shipReturn",
+                "Record shipment",
+                field("Carrier / tracking reference", "reference") +
+                  '<p class="wide">This removes ' +
+                  q.rejected +
+                  " rejected units from physical stock.</p>",
+              )
+            : "") +
+          (q.status === "Awaiting credit" && can("Finance")
+            ? action(
+                "vendorCredit",
+                "Confirm credit",
+                field("Credit memo reference", "reference") +
+                  '<p class="wide">Confirm a supplier credit for ' +
+                  credit +
+                  " at the PO price. Enter the net invoice separately.</p>",
+              )
+            : "") +
+          "</div>" +
+          "<h3>" +
+          esc(q.scar.id) +
+          " · " +
+          badge(q.scar.status) +
+          "</h3><p>Corrective action due " +
+          date(q.scar.due) +
+          "</p>" +
+          (q.scar.status === "Open" && can("Buyer", "Quality")
+            ? action(
+                "supplierResponse",
+                "Record response",
+                field("Root cause", "cause") +
+                  field("Corrective action", "action"),
+              )
+            : "") +
+          (q.scar.status === "Verify" && can("Quality")
+            ? action(
+                "verifyResponse",
+                "Verify action",
+                field("Effectiveness evidence", "evidence"),
+              )
+            : "")
+        : "") +
+      "<h3>History</h3>" +
+      table([["Step", "By", "Date", "Details"], history]),
+  );
+}
 function records(p) {
   switch (p) {
     case "Valuation":
@@ -2428,6 +2682,8 @@ function records(p) {
       return orderRows(
         db.orders.filter(committed).sort((a, b) => open(b) - open(a)),
       );
+    case "Quality":
+      return qualityRows();
     case "Scorecards":
       return scoreRows();
     case "Suppliers":
@@ -2597,6 +2853,7 @@ function listing() {
       ? btn(...action, page === "Demand" ? "arrow-up-right" : "plus", "primary")
       : "") +
     "</div></div>" +
+    (page === "Quality" ? qualityOverview() : "") +
     (page === "Scorecards" ? scoreOverview() : "") +
     (page === "Valuation" ? valuationOverview() : "") +
     (page === "Counts" ? countOverview() : "") +
@@ -3230,6 +3487,14 @@ function receive(o) {
               remain +
               '"',
           ) +
+          (l.sku && remain
+            ? field(
+                esc(l.sku) + " · Quality",
+                "inspect" + i,
+                x.inspection ? "Inspect" : "Direct",
+                x.inspection ? ["Inspect"] : ["Direct", "Inspect"],
+              )
+            : "") +
           (l.sku ? chooseBin("Receive into", "bin" + i, l.bin) : "") +
           (l.sku && remain
             ? amount(
@@ -3317,7 +3582,12 @@ function invoiceForm(i, order) {
     money(total(o)) +
     " · " +
     esc(o.status) +
-    "<br>Full receipt and an exact total are required to mark paid.</p>";
+    "<br>Supplier credits " +
+    money(payable(db, o).credit) +
+    " · Net " +
+    money(payable(db, o).amount) +
+    (payable(db, o).hold ? " · Quality hold" : "") +
+    "<br>Full receipt, quality clearance and an exact net total are required to mark paid.</p>";
   if (!can("Finance")) return show(i.id, info(o) + money(i.amount));
   if (i?.status === "Paid")
     return show(i.id, info(o) + badge("Paid") + " " + money(i.amount));
@@ -3330,7 +3600,7 @@ function invoiceForm(i, order) {
       i ? [o.id] : eligible.map((o) => o.id),
     ) +
       field("Invoice number", "id", i?.id) +
-      amount("Amount", "amount", i?.amount ?? total(o)) +
+      amount("Amount", "amount", i?.amount ?? payable(db, o).amount) +
       field("Payment due", "due", i?.due || day(30), "date") +
       '<div class="wide" id="info">' +
       info(o) +
@@ -3352,7 +3622,7 @@ function invoiceForm(i, order) {
   $("dialog [name=po]").onchange = (e) => {
     const next = eligible.find((o) => o.id === e.target.value);
     $("#info").innerHTML = info(next);
-    $("dialog [name=amount]").value = total(next);
+    $("dialog [name=amount]").value = payable(db, next).amount;
   };
 }
 function demandDetail(a) {
@@ -3674,7 +3944,7 @@ function member(u) {
         "password",
         (u ? "" : "required ") + 'autocomplete="new-password" minlength="12"',
       ) +
-      '<p class="wide">Requesters submit requests. Buyers manage sourcing, suppliers and orders. Approvers review submissions. Receivers record deliveries. Finance manages invoices. Planners update demand. Viewers have read access. Admins manage the team and all workflows.</p>',
+      '<p class="wide">Requesters submit requests. Buyers manage sourcing, suppliers and orders. Approvers review submissions. Receivers record deliveries and returns. Quality inspects stock and verifies corrective actions. Finance manages invoices. Planners update demand. Viewers have read access. Admins manage the team and all workflows.</p>',
     u ? "Save access" : "Create account",
     (v) =>
       change({

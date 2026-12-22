@@ -24,7 +24,7 @@ function count(n, min = 0, max = 1000000) {
 }
 export const stock = (db, id) => db.inventory.find((x) => x.id === id);
 const home = "MAIN/GENERAL";
-function bin(db, path) {
+export function bin(db, path) {
   valid(typeof path === "string", "Select a warehouse and bin.");
   const [site, code] = path.split("/");
   const found = db.warehouses
@@ -86,7 +86,10 @@ export function move(
   details = {},
 ) {
   locate(item);
-  bin(db, path);
+  valid(
+    !bin(db, path).quality || details.quality,
+    "Only Quality and vendor return workflows can move quarantined stock.",
+  );
   const next = (item.balances[path] || 0) + delta;
   valid(next >= 0, "Insufficient stock in " + path + ".");
   count(item.onHand + delta);
@@ -198,6 +201,7 @@ export function configure(db, c, user) {
   };
   const values = {
     ...configureTrace(current, v),
+    inspection: v.inspection ?? current?.inspection ?? false,
     site: v.site ?? current?.site ?? "",
     defaultBin: v.defaultBin ?? current?.defaultBin ?? home,
     name: label(v.name),
@@ -228,6 +232,18 @@ export function configure(db, c, user) {
       (!v.auto || v.price > 0),
     "Enter a positive unit cost for automatic requests.",
   );
+  valid(typeof values.inspection === "boolean", "Check the inspection rule.");
+  if (current && current.tracking !== values.tracking)
+    valid(
+      !db.quality?.some(
+        (q) =>
+          q.sku === id &&
+          ["Pending inspection", "Rejected", "Return authorized"].includes(
+            q.status,
+          ),
+      ),
+      "Resolve quarantined units before changing tracking.",
+    );
   if (current) Object.assign(current, values);
   else {
     const x = { ...values, id, onHand: 0 };
@@ -259,7 +275,12 @@ export function receiveUnits(
     const landed = share(charges, n, remaining);
     remaining -= n;
     charges -= landed;
-    return { landed, unitCents: source.unitCents, receipt: source.receipt };
+    return {
+      landed,
+      unitCents: source.unitCents,
+      receipt: source.receipt,
+      quality: !!source.quality,
+    };
   };
   if (!tracked(x)) {
     move(db, x, qty, reason, user.name, source.po || "", path, pricing(qty));
@@ -404,7 +425,10 @@ export function stockLine(db, line, sku, path) {
   count(line.qty, 1);
   line.sku = sku;
   line.bin = path ?? x.defaultBin;
-  bin(db, line.bin);
+  valid(
+    !bin(db, line.bin).quality,
+    "Select a receiving bin outside quarantine.",
+  );
 }
 export function supply(db) {
   const plan = structuredClone(db.plan),
@@ -529,17 +553,23 @@ export function recommendations(db) {
       : low
         ? "Reorder point"
         : "Stock covered";
-    const hold = x.pending
-      ? "Identify stock"
-      : qty && x.elsewhere >= qty
-        ? "Transfer available"
-        : qty && (qty > 1000000 || x.onHand + qty > 1000000)
-          ? "Review quantity"
-          : qty &&
-              db.policy?.maximum != null &&
-              Math.round(x.price * qty * 100) / 100 > db.policy.maximum
-            ? "Over order limit"
-            : "";
+    const hold =
+      qty &&
+      db.quality?.some(
+        (q) => q.sku === x.id && q.status === "Pending inspection",
+      )
+        ? "Inspection pending"
+        : x.pending
+          ? "Identify stock"
+          : qty && x.elsewhere >= qty
+            ? "Transfer available"
+            : qty && (qty > 1000000 || x.onHand + qty > 1000000)
+              ? "Review quantity"
+              : qty &&
+                  db.policy?.maximum != null &&
+                  Math.round(x.price * qty * 100) / 100 > db.policy.maximum
+                ? "Over order limit"
+                : "";
     x.summary = {
       position,
       external,

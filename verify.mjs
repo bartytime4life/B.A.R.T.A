@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { Readable } from "node:stream";
-import { day, lineage } from "./model.mjs";
+import { day, lineage, match, payable } from "./model.mjs";
 import { receiveUnits } from "./inventory.mjs";
 import { scorecards, benchmark } from "./performance.mjs";
 import { cents } from "./costing.mjs";
@@ -598,6 +598,118 @@ if (!process.argv[2]) {
     [a, "Issued"],
   ])
     run(mixed, actor, { type: "transition", id: draft.result, status });
+  const qaDb = structuredClone(mixed),
+    inspector = { id: 99, name: "Inspector", role: "Quality" };
+  const serialQA = structuredClone(mixed);
+  const serialSKU = serialQA.inventory[1];
+  run(serialQA, p, {
+    type: "inventory",
+    id: serialSKU.id,
+    data: { ...serialSKU, tracking: "Serial" },
+  });
+  run(serialQA, w, {
+    type: "receive",
+    id: draft.result,
+    data: {
+      q0: 0,
+      q1: 2,
+      inspect1: "Inspect",
+      serials1: "QC-A,QC-B",
+      landed1: "0.01",
+    },
+  });
+  assert.equal(serialQA.quality.length, 2);
+  for (const row of serialQA.quality) {
+    run(serialQA, inspector, {
+      type: "inspect",
+      id: row.id,
+      data: {
+        accepted: row.serial === "QC-A" ? 1 : 0,
+        findings: "Serial inspection",
+      },
+    });
+  }
+  assert.equal(serialSKU.available, 1);
+  assert.equal(serialSKU.held, 1);
+  assert.equal(serialSKU.lots.find((l) => l.serial === "QC-A").bins[main], 1);
+  assert.equal(
+    serialSKU.lots.find((l) => l.serial === "QC-B").bins[
+      serialQA.quality[0].path
+    ],
+    1,
+  );
+  const checkedItem = qaDb.inventory[0];
+  run(qaDb, p, {
+    type: "inventory",
+    id: checkedItem.id,
+    data: { ...checkedItem, inspection: true },
+  });
+  run(qaDb, w, {
+    type: "receive",
+    id: draft.result,
+    data: { q0: 8, q1: 8, inspect0: "Direct", lot0: "INSPECT" },
+  });
+  const qc = qaDb.quality[0],
+    po = qaDb.orders.find((o) => o.id === qc.po);
+  const qcRun = (actor, type, data = { reference: "123" }) =>
+    run(qaDb, actor, { type, id: qc.id, data });
+  assert.equal(checkedItem.available, before[0]);
+  assert.equal(qaDb.sync.plan.materials[0].stock, before[0]);
+  assert.equal(checkedItem.held, 8);
+  assert.equal(match(qaDb, { po: qc.po, amount: 32 }), false);
+  assert.throws(
+    () =>
+      run(structuredClone(qaDb), w, {
+        type: "transfer",
+        id: qc.sku,
+        data: {
+          from: qc.path,
+          to: main,
+          qty: 1,
+          trace: qc.trace,
+          reason: "Move",
+        },
+      }),
+    /quarantined/,
+  );
+  assert.throws(
+    () => qcRun(w, "inspect", { accepted: 8, findings: "OK" }),
+    /role/,
+  );
+  assert.throws(
+    () => qcRun(inspector, "inspect", { accepted: 9, findings: "OK" }),
+    /quantity/,
+  );
+  const priorValue = checkedItem.cost.fifo;
+  qcRun(inspector, "inspect", { accepted: 5, findings: "Three damaged" });
+  assert.equal(checkedItem.cost.fifo, priorValue);
+  assert.equal(checkedItem.held, 3);
+  assert.equal(qaDb.sync.plan.materials[0].stock, before[0] + 5);
+  assert.equal(
+    scorecards(qaDb).find((s) => s.name === qc.supplier).corrective,
+    1,
+  );
+  assert.throws(() => qcRun(w, "shipReturn"), /advanced/);
+  qcRun(a, "authorizeReturn");
+  qcRun(w, "shipReturn");
+  assert.throws(() => qcRun(w, "shipReturn"), /advanced/);
+  assert.equal(checkedItem.onHand, before[0] + 5);
+  assert.equal(checkedItem.lots.at(-1).bins[qc.path], 0);
+  assert.equal(checkedItem.lots.at(-1).bins[main], 5);
+  assert.equal(qaDb.movements[0].reference, qc.rtv);
+  assert.equal(payable(qaDb, po).hold, true);
+  qcRun(f, "vendorCredit");
+  assert.equal(match(qaDb, { po: qc.po, amount: 26 }), true);
+  assert.equal(match(qaDb, { po: qc.po, amount: 32 }), false);
+  qcRun(a, "supplierResponse", { cause: "Packaging", action: "Change liner" });
+  qcRun(inspector, "verifyResponse", { evidence: "Audit passed" });
+  assert.equal(
+    scorecards(qaDb).find((s) => s.name === qc.supplier).corrective,
+    0,
+  );
+  console.log(
+    "Quarantine, partial acceptance, protected bins, returns, credits and corrective actions passed",
+  );
   run(mixed, w, {
     type: "receive",
     id: draft.result,

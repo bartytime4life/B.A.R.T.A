@@ -291,10 +291,21 @@ export function merge(db, actions) {
   }
   return count;
 }
+export function payable(db, o) {
+  const rows = (db.quality || []).filter((q) => q.po === o.id);
+  const hold = rows.some((q) => !["Accepted", "Credited"].includes(q.status));
+  const credit = rows.reduce((s, q) => s + (q.credit?.cents || 0), 0);
+  return {
+    hold,
+    credit: credit / 100,
+    amount: (Math.round(total(o) * 100) - credit) / 100,
+  };
+}
 export function match(db, invoice) {
   const o = db.orders.find((o) => o.id === invoice.po);
   return (
     o?.status === "Received" &&
-    Math.round(invoice.amount * 100) === Math.round(total(o) * 100)
+    !payable(db, o).hold &&
+    Math.round(invoice.amount * 100) === Math.round(payable(db, o).amount * 100)
   );
 }

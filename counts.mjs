@@ -196,6 +196,13 @@ export function countAction(db, user, c) {
       l.actual = n;
       if (submit) {
         l.delta = n - l.expected;
+        requireCount(
+          !l.delta ||
+            !db.warehouses.some((w) =>
+              w.bins.some((b) => b.quality && w.code + "/" + b.code === l.bin),
+            ),
+          "Quarantine discrepancy. Recheck the inspection record before submitting.",
+        );
         l.cents = l.delta * Math.round(l.price * 100);
       }
     }

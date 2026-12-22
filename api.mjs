@@ -152,6 +152,23 @@ function snapshot(user, desk = false) {
   const cards = scorecards(db);
   if (desk)
     return {
+      quality: (db.quality || [])
+        .filter(
+          (q) =>
+            q.status === "Pending inspection" ||
+            q.status === "Rejected" ||
+            q.status === "Return authorized" ||
+            (q.scar && q.scar.status !== "Closed"),
+        )
+        .map((q) => ({
+          id: q.id,
+          po: q.po,
+          sku: q.sku,
+          supplier: q.supplier,
+          status: q.status,
+          held: q.shipment ? 0 : (q.rejected ?? q.qty),
+          scar: q.scar?.status,
+        })),
       suppliers: cards.map(
         ({ name, materials, rate, risk, overdue, reviewDue, orders }) => ({
           name,
@@ -448,6 +465,8 @@ export async function api(req, res, path) {
             "decision",
             "transition",
             "receive",
+            "inspect",
+            "shipReturn",
             "document",
             "csv",
             "inventory",

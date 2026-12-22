@@ -182,6 +182,7 @@ try {
   await click(p, "Receive items");
   await fill(p, "q0", "1");
   await fill(p, "landed0", "3.25");
+  await p.selectOption("dialog [name=inspect0]", "Inspect");
   await click(p, "Record receipt");
   await wait(p, "Partial");
   const receiptEvent = (await state(p)).db.movements[0];
@@ -210,6 +211,20 @@ try {
       document.querySelector("#schedule tbody td:nth-child(4)")?.textContent ===
       "0",
   );
+  await desk.waitForSelector("#qualityRows", { state: "attached" });
+  const qc = (await state(p)).db.quality[0];
+  assert.equal(qc.status, "Pending inspection");
+  await p.keyboard.press("Escape");
+  await click(p, "Quality");
+  await click(p, qc.id);
+  await click(p, "Record inspection");
+  await fill(p, "accepted", "1");
+  await fill(p, "findings", "Checked dimensions");
+  await click(p, "Record inspection");
+  await wait(p, "Accepted");
+  await desk.waitForSelector("#qualityRows", { state: "detached" });
+  await click(p, qc.id);
+  await click(p, "View order");
   await click(p, "Invoice");
   await fill(p, "id", "TEST-01");
   await click(p, "Save invoice");
