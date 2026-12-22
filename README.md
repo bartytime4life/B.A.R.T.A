@@ -145,6 +145,24 @@ Each change needs a reason and appears under **Sale changes**. Demand, purchasin
 
 A register can safely resend the original receipt after a change. It is still recognized as a duplicate and does not undo the change.
 
+### Sign-in and the change record
+
+Sign-in is off until you create the first account. To turn it on, select **Turn on sign-in** at the top of Operations and choose a name and a password of at least 10 characters. From then on, everyone has to sign in. The first account is both Planner and Site admin.
+
+| Role | Can do |
+| --- | --- |
+| Planner | Change plans, stock, sales, suppliers and purchasing |
+| Buyer, Receiver | View only. Ordering and receiving move to Purchasing Manager |
+| Site admin | Add people, change roles, reset passwords, restore backups and connect drives. Does not include Planner unless you give both |
+
+Add people under **People & changes**. Accounts are closed, not deleted, so the record keeps their names. A session ends after 12 hours without use, when the password changes and when the server restarts. If it ends while you are editing, sign in again on the same page and your edits are still there.
+
+**If a site admin forgets the password,** another site admin can reset it. Otherwise, run `node accounts.cjs reset "Name"` in this folder on the desk's computer. It prints a new password. Anyone who can use that Windows account can do this, so protect the Windows account too.
+
+**People & changes** also lists every saved change to the desk with the time, the person, and the values before and after. This works with sign-in off too, but without names. Registers, delivery feeds and the Windows tray are listed under their own names. The desk cannot edit or delete an entry, and restoring a desk from a backup does not remove any. Material requirements and ID numbers follow from other changes, so they are not listed separately.
+
+The Windows tray and monitor keep working without a password. They use a key that the server writes to `%LOCALAPPDATA%\ProductionDemandDesk\desk.key` at each start. It only reaches drive alerts and backups. The desk database and its backups contain scrambled (hashed) passwords, so keep them private.
+
 ### Shared IDs and dates
 
 The desk gives its records permanent IDs so Purchasing Manager and Ledger can refer to them. The formats come from the [alignment spec](docs/alignment/README.md). The desk does not send anything to the other two yet.
@@ -177,7 +195,7 @@ The outer ID selects the desk. The item must match a product name. Use a distinc
 
 ### Storage and tests
 
-Server mode saves versioned desk state in the desk table linked to business in `desk.sqlite`. This is a local single-operator tool. Any local user with access to the service can see all desks. Keep the server private. The folder may sync via OneDrive, but a synced live database is at risk: set `DESK_DATA_ROOT` (below) to keep the database outside it. Avoid running multiple copies on a synced database. The original work and booking tables remain an independent prototype.
+Server mode saves versioned desk state in the desk table linked to business in `desk.sqlite`. This is a local single-operator tool. Until [sign-in](#sign-in-and-the-change-record) is on, any local user with access to the service can see and change all desks. Keep the server private. The folder may sync via OneDrive, but a synced live database is at risk: set `DESK_DATA_ROOT` (below) to keep the database outside it. Avoid running multiple copies on a synced database. The original work and booking tables remain an independent prototype.
 
 #### Backups
 

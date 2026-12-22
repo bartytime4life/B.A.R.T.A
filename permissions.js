@@ -44,7 +44,7 @@ if(online)(()=>{
   $("closePermissions").onclick=()=>dialog.close();
   dialog.onclose=()=>{if(location.hash==="#permissions")history.replaceState(null,"",location.pathname)};
   async function acknowledge(id){
-    const res=await fetch("/api/permissions/ack",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+    const res=await api("/api/permissions/ack",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
     if(res.ok)refresh();else notice("Could not acknowledge alert.");
   }
   function summary(alerts){
@@ -100,11 +100,12 @@ if(online)(()=>{
     if(more)button(pages,"Older",()=>{cursor.push(rows.at(-1).id);refresh()});
   }
   async function refresh(){
+    if(signedOut())return;
     const request=++ticket;
     for(const r of records)if(![...desk.options].some(o=>o.value===r.id))desk.add(new Option(r.data.config.name+" · "+r.id,r.id));
     const params=new URLSearchParams({profile:profile.value,desk:desk.value,changes:mode.value,before:cursor.at(-1)||""});
     try{
-      const res=await fetch("/api/permissions?"+params);
+      const res=await api("/api/permissions?"+params);
       if(!res.ok)throw Error();
       const data=await res.json();
       if(request!==ticket)return;

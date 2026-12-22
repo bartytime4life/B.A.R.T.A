@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Stop'
 $appId = 'ProductionDemandDesk.Monitor'
 $base = 'http://127.0.0.1:4387'
 $stateFile = Join-Path $PSScriptRoot 'monitor-status.json'
+$keyFile = Join-Path $PSScriptRoot 'desk.key'
 
 function Get-DeskHealth($heartbeat, $now=[DateTimeOffset]::UtcNow) {
     if (!$heartbeat.checked) { return 'Waiting for monitor' }
@@ -33,6 +34,8 @@ function Get-DeskData([string]$Path, $Body=$null) {
     $request.AllowAutoRedirect = $false
     $request.Timeout = 5000
     $request.ReadWriteTimeout = 5000
+    # The server writes a new key at each start. It matters once the desk asks people to sign in.
+    if ([IO.File]::Exists($keyFile)) { $request.Headers.Add('X-Desk-Key',[IO.File]::ReadAllText($keyFile).Trim()) }
     if ($null -ne $Body) {
         $request.Method = 'POST'
         $request.Headers.Add('Origin',$base)
@@ -199,6 +202,8 @@ function Wait-Desk([scriptblock]$Ready,[int]$Seconds) {
 }
 
 function Test-DeskServer {
+    try { if ((Get-DeskData '/api/session').desk) { return $true } } catch {}
+    # A version from before sign-in, still running during an update.
     try { return [bool](Get-DeskData '/api/sharing').privateOnly } catch { return $false }
 }
 

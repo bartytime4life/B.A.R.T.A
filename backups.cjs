@@ -10,8 +10,11 @@ const HOUR=3600000, pattern=/^desk-(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)-(\d{3}
 function startBackups({db,directory,recent=24,days=30,now=Date.now}){
   if(!directory)return {status:()=>({enabled:false,files:[]}),create(){throw Error("Backups are off")},restore(){throw Error("Backups are off")},close(){}};
   let error=null,saved={};
-  const print=source=>createHash("sha256").update(JSON.stringify(
-    source.prepare("SELECT id,version,data FROM desk ORDER BY id").all())).digest("hex");
+  // Every account change also adds a change record, so the last one stands for them.
+  const print=source=>createHash("sha256").update(JSON.stringify([
+    source.prepare("SELECT id,version,data FROM desk ORDER BY id").all(),
+    source.prepare("SELECT 1 FROM sqlite_master WHERE name='change_record'").get()?
+      source.prepare("SELECT max(id) AS last FROM change_record").get().last:null])).digest("hex");
   function open(name){
     const copy=new DatabaseSync(path.join(directory,name),{readOnly:true});
     try{
@@ -64,7 +67,7 @@ function startBackups({db,directory,recent=24,days=30,now=Date.now}){
     try{const name=write();error=null;return name}
     catch(e){error=e.message;throw e}
   }
-  function restore(name,id,version){
+  function restore(name,id,version,record=()=>{}){
     if(!list().some(f=>f.name===name))throw Error("Unknown backup");
     const row=db.prepare("SELECT version,data FROM desk WHERE id=?").get(id);
     if(!row)throw Error("Unknown desk");
@@ -84,6 +87,7 @@ function startBackups({db,directory,recent=24,days=30,now=Date.now}){
       if(!db.prepare("UPDATE desk SET data=?,version=version+1 WHERE id=? AND version=?").run(data,id,version).changes)
         throw Error("Desk changed. Refresh and retry.");
       db.prepare("UPDATE business SET name=? WHERE id=?").run(next.config.name,id);
+      record(JSON.parse(row.data),next);
       db.exec("COMMIT");
     }catch(e){db.exec("ROLLBACK");throw e}
     return version+1;

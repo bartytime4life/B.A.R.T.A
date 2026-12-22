@@ -200,6 +200,46 @@ const path=require("node:path");
       await click("Create desk");
       await page.getByRole("heading",{name:"Overview"}).waitFor();
     }
+    // Sign-in: turn it on, add a viewer, and keep unsaved edits when a session ends.
+    await click("Turn on sign-in");
+    await fill("Your name","Pat");
+    await fill("Password (10 or more characters)","correct horse battery");
+    await fill("Repeat the password","correct horse battery");
+    await click("Create account and require sign-in");
+    await page.getByText("Sign-in is on. You are signed in as Pat.").waitFor();
+    await fill("Name","Rex");
+    await page.getByLabel("Role",{exact:true}).selectOption("Receiver (view only)");
+    await fill("First password (10 or more characters)","receiver password");
+    await click("Add person");
+    await page.getByText("Rex can now sign in.").waitFor();
+    await page.getByRole("cell",{name:"Pat",exact:true}).first().waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+    await click("Inventory");
+    await fill("Warehouse or location","Annex");
+    await page.context().clearCookies();
+    await click("Add location");
+    await page.getByRole("heading",{name:"Sign in"}).waitFor();
+    const enter=async password=>{
+      await fill("Password",password);
+      await page.locator("#signIn").getByRole("button",{name:"Sign in"}).click();
+    };
+    await enter("wrong password");
+    await page.getByText("The name or password is not right.").waitFor();
+    await enter("correct horse battery");
+    await page.locator("#signIn").waitFor({state:"hidden"});
+    assert.equal(await page.getByLabel("Warehouse or location").inputValue(),"Annex");
+    await click("Add location");
+    await page.getByRole("columnheader",{name:"Annex"}).waitFor();
+    await click("Pat · Sign out");
+    await page.getByRole("heading",{name:"Sign in"}).waitFor();
+    assert.equal(await page.getByRole("heading",{name:"Overview"}).count(),0);
+    await fill("Your name","Rex");
+    await enter("receiver password");
+    await page.getByRole("button",{name:"Rex · Sign out"}).waitFor();
+    await click("Inventory");
+    assert.equal(await page.getByRole("button",{name:"Add location"}).isDisabled(),true);
+    await click("People & changes");
+    await page.getByRole("cell",{name:"location · Annex"}).waitFor();
     assert.deepEqual(errors,[]);
     console.log("Desktop workflow and mobile widths passed");
   }finally{
