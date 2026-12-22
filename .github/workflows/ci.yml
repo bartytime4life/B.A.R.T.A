@@ -13,3 +13,4 @@ jobs:
           node-version: 24
       - run: npm test
       - run: npm run test:monitor
+      - run: npm run test:setup

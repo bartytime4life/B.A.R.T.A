@@ -8,6 +8,7 @@
     "start": "node server.cjs",
     "test": "node scripts/check.cjs",
     "test:monitor": "powershell.exe -NoProfile -File ./desktop-monitor.test.ps1",
+    "test:setup": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./setup.test.ps1",
     "test:browser": "node browser.test.cjs",
     "test:onedrive": "node scripts/check.cjs --onedrive",
     "test:google-drive": "node scripts/check.cjs --google-drive"

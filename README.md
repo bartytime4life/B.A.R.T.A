@@ -2,13 +2,25 @@
 
 ## Run the integrated desk
 
+### Install or update on Windows
+
+Double-click `setup.cmd` in this folder. Use it for the first install, for every update and after moving the desk. You do not need to sign out of Windows.
+
+1. If the folder is a Git checkout on `main`, setup downloads the latest version. Otherwise it installs the version already in the folder. To update a folder without Git, copy the new files over the old ones and run setup. Keep `desk.sqlite`, `backups` and `feeds`.
+2. It checks for Node 24 or newer. If Node is missing, run `winget install OpenJS.NodeJS.LTS` and then setup again.
+3. It stops the running desk, installs the background monitor, starts the server and opens Operations. Save open edits first. On a first install, choose **Create desk** there.
+
+The first start creates `desk.sqlite` and later starts back it up. If your desk data is in the previously installed folder and the new folder has none, setup stops without changing anything. To install without downloading, run `setup.cmd -NoUpdate`.
+
+Setup allows its own scripts to run without changing the Windows script policy. A policy set by an organization can still block them.
+
 ### Windows background monitoring
 
-Run `./install-monitor.ps1` in PowerShell from this folder once after setting up OneDrive. It installs a shortcut named **Production Demand Desk Monitor** in your Windows Startup folder and starts it immediately. When installed, open [Operations](http://127.0.0.1:4387/operations.html#permissions) directly. The background process starts the regular desk server on port 4387 if needed, including its configured feeds. It checks for new alerts every 15 seconds. OneDrive checks normally run every five minutes for saved suppliers across all profiles. No browser is required.
+Setup installs a shortcut named **Production Demand Desk Monitor** in your Windows Startup folder and starts it immediately. When installed, open [Operations](http://127.0.0.1:4387/operations.html#permissions) directly. The background process starts the regular desk server on port 4387 if needed, including its configured feeds. It checks for new alerts every 15 seconds. OneDrive checks normally run every five minutes for saved suppliers across all profiles. No browser is required.
 
 Windows desktop alerts use **Production Demand Desk** in Settings > System > Notifications. Banners depend on your notification and Do Not Disturb settings. The alerts omit supplier names. Check Operations for details. The monitor retries failed notification submissions and warns when the desk is unavailable for about a minute or a connected cloud probe is more than three check intervals old. No invitations are sent.
 
-Keep the project available locally in OneDrive. The monitor runs in your signed-in session, including when locked. It pauses during sleep and stops at sign-out. To disable future launches, open **Win+R**, enter `shell:startup`, and remove **Production Demand Desk Monitor**. Sign out to end the running monitor and server. For troubleshooting, see `%LOCALAPPDATA%\ProductionDemandDesk\monitor-status.json` for the latest heartbeat. After updating the monitor or moving the desk, rerun the installer and sign out and back in.
+Keep the project available locally in OneDrive. The monitor runs in your signed-in session, including when locked. It pauses during sleep and stops at sign-out. To disable future launches, open **Win+R**, enter `shell:startup`, and remove **Production Demand Desk Monitor**. Sign out to end the running monitor and server. For troubleshooting, see `%LOCALAPPDATA%\ProductionDemandDesk\monitor-status.json` for the latest heartbeat. After updating or moving the desk, run `setup.cmd` again.
 
 ### Windows tray controls
 
@@ -160,10 +172,11 @@ If `desk.sqlite` itself is lost or damaged, stop the monitor and server, move as
 
 Opening [operations.html](operations.html) directly uses separate browser storage with no live adapter or SQLite synchronization. Prefer server mode for reliable cross-page snapshots. Browser storage behavior for local files varies.
 
-Use Node 24. No package installation is needed for the default tests. GitHub Actions runs both of these commands on Windows for pushes and pull requests.
+Use Node 24. No package installation is needed for the default tests. GitHub Actions runs these commands on Windows for pushes and pull requests.
 
 - `npm test` runs the Node suite with temporary files, local servers and simulated cloud services. It disables live OneDrive test modes.
 - `npm run test:monitor` runs the Windows desktop alert checks.
+- `npm run test:setup` installs and updates a temporary desk. It only runs in CI because it replaces the installed desk.
 
 Additional checks run on demand.
 

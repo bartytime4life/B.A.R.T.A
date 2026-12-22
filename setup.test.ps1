@@ -1,0 +1,81 @@
+# Installs the desk for the current Windows account, so it only runs on a disposable CI machine.
+$ErrorActionPreference = 'Stop'
+if (!$env:CI) { throw 'This test replaces the installed desk. It only runs in CI.' }
+$url = 'http://127.0.0.1:4387'
+$work = Join-Path ([IO.Path]::GetTempPath()) ('desk setup ' + [guid]::NewGuid())
+$source = Join-Path $work 'source'
+$desk = Join-Path $work 'my desk'
+$other = Join-Path $work 'other copy'
+$local = Join-Path $env:LOCALAPPDATA 'ProductionDemandDesk'
+$link = Join-Path ([Environment]::GetFolderPath('Startup')) 'Production Demand Desk Monitor.lnk'
+$shell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+
+function Assert($Condition,[string]$Message) { if (!$Condition) { throw $Message } }
+function Invoke-Git { & git -c user.name=test -c user.email=test@example.invalid -c core.autocrlf=false @args; Assert (!$LASTEXITCODE) "git $args" }
+function Get-Listener { (Get-NetTCPConnection -LocalPort 4387 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess }
+function Get-Scripts($Name) {
+    @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like "*ProductionDemandDesk*$Name*" })
+}
+function Invoke-Setup {
+    # An empty line answers the final pause.
+    '' | & (Join-Path $desk 'setup.cmd') -NoBrowser | Out-Host
+    Assert (Get-Listener) 'Server is not running after setup'
+    Assert ((Get-Scripts 'desktop-monitor.ps1').Count -eq 1) 'Expected one monitor'
+}
+try {
+    # Behave like a Windows PC that blocks scripts.
+    try { Set-ExecutionPolicy Restricted -Scope CurrentUser -Force } catch {}
+    Remove-Item Env:PSExecutionPolicyPreference -ErrorAction SilentlyContinue
+
+    New-Item -ItemType Directory $source | Out-Null
+    foreach ($file in & git -C $PSScriptRoot ls-files) {
+        $target = Join-Path $source $file
+        New-Item -ItemType Directory (Split-Path $target) -Force | Out-Null
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) $target
+    }
+    Invoke-Git -C $source init -q -b main
+    Invoke-Git -C $source add -A
+    Invoke-Git -C $source commit -q -m first
+    Invoke-Git clone -q $source $desk
+    Copy-Item $source $other -Recurse
+
+    Invoke-Setup
+    Assert (Test-Path -LiteralPath (Join-Path $desk 'desk.sqlite')) 'First install created no database'
+    $arguments = (New-Object -ComObject WScript.Shell).CreateShortcut($link).Arguments
+    Assert ($arguments -like '*-ExecutionPolicy Bypass*') 'Startup shortcut would be blocked by Windows'
+    $config = @{name='Kept';unit='unit';profile='manufacture';stocked=$true;currency='USD';observed=4;threshold=1.5
+        strategy='MTO';approved=$false;budget=1000000;rate=6000;forecast=@(0,0,0,0);capacity=@{Shop=1000}
+        items=@(@{name='Kit';lead=0;minutes=10;center='Shop';parts=@{}})}
+    $body = @{id='kept';version=0;action=@{type='create';config=$config}} | ConvertTo-Json -Depth 8
+    $null = Invoke-RestMethod "$url/api/desks" -Method Post -ContentType 'application/json' -Body $body
+    $server = Get-Listener
+    $monitor = (Get-Scripts 'desktop-monitor.ps1').ProcessId
+    Write-Output 'First install passed'
+
+    Set-Content -LiteralPath (Join-Path $source 'update-marker.txt') 'new version'
+    Invoke-Git -C $source add -A
+    Invoke-Git -C $source commit -q -m second
+    Invoke-Setup
+    Assert (Test-Path -LiteralPath (Join-Path $desk 'update-marker.txt')) 'Update was not downloaded'
+    Assert ((Get-Listener) -ne $server) 'Server was not restarted'
+    Assert ((Get-Scripts 'desktop-monitor.ps1').ProcessId -ne $monitor) 'Monitor was not restarted'
+    Assert (@(Invoke-RestMethod "$url/api/desks").id -contains 'kept') 'Desk data was lost'
+    Assert (@(Get-ChildItem (Join-Path $desk 'backups') -Filter '*.sqlite').Count) 'No backup after the update'
+    Write-Output 'Update without signing out passed'
+
+    $server = Get-Listener
+    $ErrorActionPreference = 'Continue'
+    $message = & $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $other 'setup.ps1') -NoUpdate -NoBrowser 2>&1 | Out-String
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    Assert ($code -ne 0 -and ($message -replace '\s+',' ') -match 'Your desk data is in') "Empty copy replaced a desk with data: $message"
+    Assert ((Get-Listener) -eq $server) 'Refused setup still stopped the desk'
+    Write-Output 'Empty copy refused, running desk untouched'
+} finally {
+    Get-Scripts 'desktop-monitor.ps1' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+    Get-Scripts 'desk-tray.ps1' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+    $listener = Get-Listener
+    if ($listener) { Stop-Process -Id $listener -Force }
+    Remove-Item -LiteralPath $link -ErrorAction SilentlyContinue
+    try { Set-ExecutionPolicy Undefined -Scope CurrentUser -Force } catch {}
+}

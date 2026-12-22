@@ -205,7 +205,7 @@ try {
     while ($true) {
         if (!$tray -or $tray.HasExited) {
             try {
-                $tray = Start-Process -FilePath "$PSHOME\powershell.exe" -ArgumentList ('-NoProfile -STA -NonInteractive -WindowStyle Hidden -File "' + (Join-Path $PSScriptRoot 'desk-tray.ps1') + '"') -WindowStyle Hidden -PassThru
+                $tray = Start-Process -FilePath "$PSHOME\powershell.exe" -ArgumentList ('-NoProfile -STA -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + (Join-Path $PSScriptRoot 'desk-tray.ps1') + '"') -WindowStyle Hidden -PassThru
             } catch { $tray = $null }
         }
         $status = 'Unavailable'
