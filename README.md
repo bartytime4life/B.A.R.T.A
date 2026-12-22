@@ -163,13 +163,21 @@ The outer ID selects the desk. The item must match a product name. Use a distinc
 
 ### Storage and tests
 
-Server mode saves versioned desk state in the desk table linked to business in `desk.sqlite`. This is a local single-operator tool. Any local user with access to the service can see all desks. Keep the server private. The folder may sync via OneDrive. Avoid running multiple copies on a synced database. The original work and booking tables remain an independent prototype.
+Server mode saves versioned desk state in the desk table linked to business in `desk.sqlite`. This is a local single-operator tool. Any local user with access to the service can see all desks. Keep the server private. The folder may sync via OneDrive, but a synced live database is at risk: set `DESK_DATA_ROOT` (below) to keep the database outside it. Avoid running multiple copies on a synced database. The original work and booking tables remain an independent prototype.
 
 #### Backups
 
 The server saves a copy of the whole database when it starts and every hour if a desk has changed. Each copy is checked before it is kept. It retains the newest 24 copies plus the last copy from each of the 30 most recent days with a backup. If a backup fails, Overview shows a warning, the tray icon turns amber and the Windows monitor sends one desktop alert.
 
 Copies go to the `backups` folder next to the server. If the project is in OneDrive, they sync with it. To use another drive, set `DESK_BACKUP_DIR` before starting the server. Backups contain business data and are excluded from Git.
+
+#### Shared data folder
+
+To keep the desk's data beside Purchasing Manager's and Ledger's, set `DESK_DATA_ROOT` to one folder that all three use. The database then lives at `desk\desk.sqlite` inside it and backups in `snapshots\desk`. `DESK_DB` (a full path to the database file) and `DESK_BACKUP_DIR` still win when set, and without `DESK_DATA_ROOT` nothing changes. On Windows, save it as a user variable as described under setup.
+
+The folder must be on the computer's own disk. The server refuses to start if it is inside a Dropbox, OneDrive or Google Drive folder, because syncing a live database can damage it or split it into conflicted copies. The program folder can stay in OneDrive for supplier folders; only the database moves out. To move an existing desk: choose **Quit** in the tray menu, make sure a recent backup exists, move `desk.sqlite` into the `desk` folder inside the data folder, save `DESK_DATA_ROOT` as a Windows user variable, then open **Production Demand Desk** from the Start menu. The server and the monitor refuse to start an empty desk while `desk.sqlite` is still beside the server or missing from the new place. An optional `site.json` in the folder names the site, currency and time zone, and the server refuses one that breaks the shared rules. See [docs/alignment/data-root.md](docs/alignment/data-root.md).
+
+On a computer without Windows, start the desk with `node server.cjs`. The monitor, tray and installer are Windows only.
 
 Under **Settings → Backups**, select **Back up now** at any time. **Restore this desk** replaces only the active desk with the chosen copy, after backing up the current version. Other desks and OneDrive alert history are unchanged. Sales, receipts and other entries made after the chosen copy are removed from that desk. Files already in supplier folders are not changed.
 

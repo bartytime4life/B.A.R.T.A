@@ -22,7 +22,9 @@ if (!$node) { throw "Node 24 or newer is required and was not found. $install" }
 $version = [string](& $node --version)
 if ($version -notmatch '^v(\d+)\.' -or [int]$Matches[1] -lt 24) { throw "Node 24 or newer is required. Found $version. $install" }
 
-$database = Join-Path $PSScriptRoot 'desk.sqlite'
+# A saved DESK_DATA_ROOT or DESK_DB decides where the database is, so read saved settings first.
+Update-DeskSettings
+$database = Get-DeskDatabase $PSScriptRoot
 if (Test-Path -LiteralPath $configFile) {
     $previous = (Get-Content -Raw -Encoding UTF8 -LiteralPath $configFile | ConvertFrom-Json).root
     if ($previous -and $previous -ne $PSScriptRoot -and !(Test-Path -LiteralPath $database) -and
