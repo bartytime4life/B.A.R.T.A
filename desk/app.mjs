@@ -439,6 +439,110 @@ function continuityPanel(inventory, data, expanded) {
     );
   }
 }
+function displayForecast(data, edit) {
+  const t = data.projection;
+  let panel = $("forecastPanel");
+  if (!t) {
+    panel?.remove();
+    return;
+  }
+  if (!panel) {
+    panel = node("details", undefined, "card");
+    panel.id = "forecastPanel";
+    $("metrics").after(panel);
+  }
+  const products = node("div"),
+    materials = node("div");
+  products.id = "sensedProducts";
+  materials.id = "supplyPreview";
+  panel.replaceChildren(
+    node(
+      "summary",
+      "Demand intelligence · " +
+        (t.live ? t.live + " live" : "Original plan") +
+        (t.pending ? " · " + t.pending + " pending" : ""),
+    ),
+    node(
+      "p",
+      "Preview uses completed demand, firm orders and eligible supply. Scenario sliders are excluded. Review and publish in Purchasing Manager.",
+    ),
+    products,
+    node("h3", "Proposed supply plan"),
+    materials,
+  );
+  table(
+    products.id,
+    ["Product", "Model", "Recent shift", ...t.dates],
+    t.products.map((p) => [
+      p.id,
+      p.reason || p.model,
+      p.signal == null ? "—" : p.signal + "%",
+      ...p.forecast,
+    ]),
+    "Sensed demand",
+  );
+  table(
+    materials.id,
+    [
+      "Material",
+      "Safety",
+      "Total proposed",
+      "First release",
+      "First need",
+      "Recommendation",
+    ],
+    t.materials.map((m) => [
+      m.id,
+      m.safety,
+      m.qty,
+      m.release || "—",
+      m.due || "—",
+      m.advice,
+    ]),
+    "Supply preview",
+  );
+  const open = node("button", "Open demand intelligence");
+  open.onclick = () => (location.href = base + "/#Forecast");
+  panel.append(open);
+  if (edit) {
+    const file = node("input");
+    file.type = "file";
+    file.accept = ".csv";
+    file.hidden = true;
+    const upload = node("button", "Import weekly actuals");
+    upload.onclick = () => file.click();
+    file.onchange = async () => {
+      const f = file.files[0];
+      if (
+        f &&
+        confirm(
+          "Import completed product weeks? Matching product and week values will be replaced.",
+        )
+      )
+        await commit({ type: "actualDemand", data: { csv: await f.text() } });
+    };
+    panel.append(
+      node(
+        "p",
+        "CSV columns · Product,Week,Actual. Monday dates, whole units, one row per completed week.",
+      ),
+      file,
+      upload,
+    );
+    if (t.products.some((p) => !p.reason)) {
+      const send = node("button", "Submit supply plan");
+      send.onclick = () => {
+        if (
+          confirm(
+            "Submit this preview for independent approval? This replaces any pending submission.",
+          )
+        )
+          commit({ type: "submitForecast" });
+      };
+      panel.append(send);
+    }
+  }
+}
 function displayTower(data) {
   let panel = $("towerPanel");
   if (!data.tower) {
@@ -576,6 +680,7 @@ function display(data) {
   $("uplift").value = data.scenario.uplift;
   $("delay").value = data.scenario.delay;
   displayTower(data);
+  displayForecast(data, edit);
   plan = data.plan;
   decisions.clear();
   for (const [k, v] of Object.entries(data.decisions)) decisions.set(k, v);
@@ -1197,7 +1302,7 @@ async function load(p) {
   if (
     state.plan &&
     !confirm(
-      "Replace the shared base plan and reset scenario controls? A different title or start date begins a new plan.",
+      "Replace the shared base plan, retire any published forecast and reset scenario controls? A different title or start date begins a new plan.",
     )
   )
     return;

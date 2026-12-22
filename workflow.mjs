@@ -43,6 +43,7 @@ import {
   continuityAction,
   linkRecovery,
 } from "./continuity.mjs";
+import { forecastActions, forecastAction, publishInto } from "./forecast.mjs";
 import { towerActions, towerAction } from "./tower.mjs";
 import { twinActions, twinAction } from "./twin-plans.mjs";
 import { networkActions, changeNetwork } from "./network.mjs";
@@ -157,6 +158,7 @@ export function reconcile(db) {
     return;
   }
   const { plan, included, skipped } = supply(db);
+  publishInto(db, plan);
   const actions = calculate(plan, db.scenario).actions;
   const old = new Map(
     db.demand
@@ -258,6 +260,7 @@ export function replenish(db) {
   return generated;
 }
 export function apply(db, user, c) {
+  if (forecastActions.includes(c.type)) return forecastAction(db, user, c);
   if (towerActions.includes(c.type)) return towerAction(db, user, c);
   if (twinActions.includes(c.type)) return twinAction(db, user, c);
   if (networkActions.includes(c.type)) return changeNetwork(db, user, c);
@@ -915,6 +918,12 @@ function internalAction(db, user, c) {
         db.planEpoch++;
         db.demand = db.demand.filter((a) => !a.live);
         db.decisions = {};
+      }
+      if (db.prediction) {
+        delete db.prediction.live;
+        delete db.prediction.signals;
+        for (const r of db.prediction.runs)
+          if (r.status === "Pending") r.status = "Superseded";
       }
       db.plan = p;
       db.scenario = { uplift: 0, delay: 0 };

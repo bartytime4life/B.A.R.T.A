@@ -147,6 +147,7 @@ function session(res, user, secure) {
   );
 }
 const attempts = new Map();
+import { accuracy, outlook as forecastOutlook } from "./forecast.mjs";
 import { monitorTower } from "./tower.mjs";
 function serializeWorkspace(db) {
   monitorTower(db);
@@ -315,6 +316,11 @@ function snapshot(user, desk = false) {
     if (outlook.elevated && r.risk === "Low") r.risk = "Watch";
   }
   const networkSites = networkSummary(db, risks);
+  const forecastAccess = ["Admin", "Planner", "Buyer", "Approver"].includes(
+    user.role,
+  );
+  const projection = forecastAccess ? forecastOutlook(db) : null;
+  if (!forecastAccess) delete db.prediction;
   const budget = budgetReport(db);
   const cash = cashReport(db, budget);
   const treasury = treasuryReport(db, cash);
@@ -322,6 +328,34 @@ function snapshot(user, desk = false) {
     contract.summary = agreement(db, contract);
   if (desk)
     return {
+      projection: projection
+        ? {
+            live: db.prediction?.live?.id,
+            pending: db.prediction?.runs.find((r) => r.status === "Pending")
+              ?.id,
+            dates: projection.dates,
+            products: projection.products.map(
+              ({ id, count, model, signal, reason, forecast, signals }) => ({
+                id,
+                count,
+                model: model + (signals.length ? " + adjustment" : ""),
+                signal,
+                reason: signals.length ? "" : reason,
+                forecast,
+              }),
+            ),
+            materials: projection.materials.map(
+              ({ id, safety, qty, due, release, advice }) => ({
+                id,
+                safety,
+                qty,
+                due,
+                release,
+                advice,
+              }),
+            ),
+          }
+        : null,
       tower:
         continuityRoles.includes(user.role) && db.tower
           ? {
@@ -547,6 +581,10 @@ function snapshot(user, desk = false) {
   db.budgetReport = budget;
   db.scorecards = cards;
   db.exposure = risks;
+  db.projection = projection;
+  if (db.prediction)
+    for (const run of db.prediction.runs)
+      run.accuracy = accuracy(db.prediction, run);
   if (!continuityRoles.includes(user.role)) {
     delete db.tower;
     delete db.twinPlans;
@@ -737,6 +775,8 @@ export async function api(req, res, path) {
           "reportDisruption",
           "plantLoss",
           "captureTwin",
+          "actualDemand",
+          "submitForecast",
           "claimException",
         ].includes(v.type),
       "Desk action required",
@@ -931,7 +971,9 @@ export async function api(req, res, path) {
             "warehouse",
             "bin",
             "policy",
-          ].includes(v.type)
+          ].includes(v.type) ||
+          v.type === "restoreForecast" ||
+          (v.type === "reviewForecast" && v.data?.decision === "Publish")
         ) {
           reconcile(db);
           const generated = replenish(db);

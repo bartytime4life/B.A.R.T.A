@@ -105,6 +105,102 @@ try {
   const desk = watch(await p.context().newPage());
   await desk.goto(checkout ? "http://127.0.0.1:3000/" : base + "/desk/");
   await desk.waitForSelector("#actions select");
+  {
+    const demoPlan = (await state(p)).db.plan;
+    const replacePlan = async (plan) => {
+      const snapshot = await state(p);
+      assert.equal(
+        (
+          await post(p, {
+            type: "plan",
+            plan,
+            uid: snapshot.user.id,
+            revision: snapshot.revision,
+          })
+        ).status(),
+        200,
+      );
+      await p.reload();
+    };
+    // Keep this exercise in the forecast horizon even as the fixed demo ages.
+    const original = {
+      ...demoPlan,
+      start: day(7 - ((new Date(day() + "T00:00:00Z").getUTCDay() + 6) % 7)),
+    };
+    await replacePlan(original);
+    const anchor = Math.min(Date.parse(original.start), Date.parse(day()));
+    const monday = anchor - ((new Date(anchor).getUTCDay() + 6) % 7) * 86400000;
+    const actuals = [
+      "Product,Week,Actual",
+      ...["FRAME", "DECK"].flatMap((id, k) =>
+        Array.from({ length: 32 }, (_, i) =>
+          [
+            id,
+            new Date(monday - (32 - i) * 604800000).toISOString().slice(0, 10),
+            k
+              ? 12 + Math.floor(i * 0.7) + [2, 8, 6, 3, 1][i % 5]
+              : 30 + i + [0, 7, 11, 4][i % 4],
+          ].join(","),
+        ),
+      ),
+    ].join("\n");
+    await click(p, "Demand intelligence");
+    await click(p, "Import weekly actuals");
+    await fill(p, "csv", actuals);
+    await click(p, "Import actuals");
+    await wait(p, "64 actuals imported");
+    await click(p, "Demand signal");
+    await fill(p, "delta", "20");
+    await fill(p, "notes", "Extra production run");
+    await click(p, "Update signal");
+    await wait(p, "Demand signals");
+    await desk.locator("#forecastPanel summary").click();
+    await desk
+      .locator("#sensedProducts")
+      .getByText(/adjustment/)
+      .first()
+      .waitFor();
+    await desk
+      .getByRole("button", { name: "Submit supply plan", exact: true })
+      .waitFor();
+    desk.once("dialog", (d) => d.accept());
+    await click(desk, "Submit supply plan");
+    await desk
+      .locator("#forecastPanel summary")
+      .filter({ hasText: "FC-1 pending" })
+      .waitFor();
+    await r.reload();
+    await click(r, "Demand intelligence");
+    await click(r, "FC-1");
+    await click(r, "Review supply plan");
+    await fill(r, "notes", "Weekly requirements checked");
+    await click(r, "Record forecast review");
+    await wait(r, "FC-1 · Published");
+    await desk
+      .locator("#forecastPanel summary")
+      .filter({ hasText: "FC-1 live" })
+      .waitFor();
+    const live = (await state(p)).db;
+    assert.deepEqual(live.plan, original);
+    assert.notDeepEqual(
+      live.sync.plan.products[0].forecast,
+      original.products[0].forecast,
+    );
+    await p.reload();
+    await click(p, "Demand intelligence");
+    p.once("dialog", (d) => d.accept());
+    await click(p, "Restore original");
+    await wait(p, "Original forecast restored");
+    assert.deepEqual((await state(p)).db.sync.plan.products, original.products);
+    await desk
+      .locator("#forecastPanel summary")
+      .filter({ hasText: "Original plan" })
+      .waitFor();
+    await desk.locator("#forecastPanel summary").click();
+    await replacePlan(demoPlan);
+    await r.locator("aside [title=Approvals]").click();
+    await p.reload();
+  }
   const firstCase = (await state(p)).db.tower.cases.find((c) => !c.closed);
   assert.ok(firstCase);
   await click(p, "Control tower");

@@ -276,6 +276,7 @@ const nav = {
   Overview: "layout-dashboard",
   "Control tower": "radio",
   Demand: "layers",
+  Forecast: "chart-column",
   Requisitions: "clipboard-list",
   Sourcing: "git-compare-arrows",
   "Purchase orders": "shopping-cart",
@@ -298,6 +299,7 @@ const nav = {
 };
 const labels = {
   Demand: "Demand Desk",
+  Forecast: "Demand intelligence",
   Sourcing: "Sourcing & RFQs",
   Overview: "Overview",
 };
@@ -362,6 +364,19 @@ function alerts() {
     (c) => c.status === "New" && c.severity === "Critical",
   ).length;
   return [
+    ...(can("Approver") &&
+    db.prediction?.runs.some((r) => r.status === "Pending" && r.uid !== user.id)
+      ? [
+          [
+            "chart-column",
+            "Supply plan awaiting review",
+            1,
+            "Forecast",
+            "",
+            "blue",
+          ],
+        ]
+      : []),
     ...(responses
       ? [
           [
@@ -580,7 +595,9 @@ function render() {
   if (user.role === "Supplier") return renderSupplier();
   let p = decodeURIComponent(location.hash.slice(1));
   page =
-    Object.hasOwn(nav, p) && (p !== "Control tower" || db.tower)
+    Object.hasOwn(nav, p) &&
+    (p !== "Control tower" || db.tower) &&
+    (p !== "Forecast" || forecastAccess())
       ? p
       : "Overview";
   const title = labels[page] || page;
@@ -588,7 +605,11 @@ function render() {
   $("aside").innerHTML =
     `<div class="brand"><svg width="36" height="39" viewBox="0 0 36 39"><path fill="#36d6bc" d="M1 10 18 1l17 9-17 9z"/><path fill="#14ad9d" d="M1 14l17 9 17-9v6l-17 9-17-9z"/><path fill="#83f1d6" d="M1 24l17 9 17-9v5l-17 9-17-9z"/></svg><strong>Purchasing<small>MANAGER</small></strong></div><nav>` +
     Object.entries(nav)
-      .filter(([k]) => k !== "Control tower" || db.tower)
+      .filter(
+        ([k]) =>
+          (k !== "Control tower" || db.tower) &&
+          (k !== "Forecast" || forecastAccess()),
+      )
       .map(
         ([k, ic]) =>
           (({
@@ -659,6 +680,7 @@ function render() {
     "</button>";
   if (page === "Settings")
     $("main").innerHTML = "<h1>Settings</h1>" + settingsBody();
+  else if (page === "Forecast") forecastDashboard();
   else if (page === "Control tower") towerDashboard();
   else if (page === "Overview") dashboard();
   else if (page === "Reports") reports();
@@ -5326,6 +5348,518 @@ function towerExecutive() {
     '<section class="card towerList"><h2>Daily operations</h2><p>Latest snapshot per recorded day. Today is still in progress.</p>' +
     table(history) +
     "</section>";
+}
+const forecastAccess = () => can("Planner", "Buyer", "Approver");
+function importActuals() {
+  const p = db.projection;
+  form(
+    "Import weekly actuals",
+    '<p class="wide">Use completed Monday–Sunday weeks. Matching product and week values will be replaced. Import at least 12 consecutive weeks per product. Enter zero for weeks with no demand. Products · ' +
+      esc(p.products.map((x) => x.id).join(", ")) +
+      '</p><label class="wide">CSV file<input type="file" accept=".csv" id="actualFile"></label><label class="wide">Paste or check CSV<textarea name="csv" rows="9" required placeholder="Product,Week,Actual"></textarea></label>',
+    "Import actuals",
+    (data) => change({ type: "actualDemand", data }),
+  );
+  $("#actualFile").onchange = async (e) => {
+    const f = e.target.files[0];
+    if (f) $("dialog textarea").value = await f.text();
+  };
+}
+function forecastPolicy() {
+  const { weight, service } = db.projection.policy;
+  form(
+    "Planning policy",
+    field("Model weight %", "weight", String(weight), [
+      "25",
+      "50",
+      "70",
+      "100",
+    ]) +
+      field("Buffer percentile", "service", String(service), [
+        "90",
+        "95",
+        "99",
+      ]) +
+      '<p class="wide">The remaining weight comes from the original plan. Safety stock uses historical lead-time errors and never falls below inventory policy. Changes affect the preview until published.</p>',
+    "Update policy",
+    (v) =>
+      change({
+        type: "forecastPolicy",
+        data: { weight: +v.weight, service: +v.service },
+      }),
+  );
+}
+const forecastTotal = (xs) => xs.reduce((a, b) => a + b, 0);
+function forecastChart(t) {
+  const rows = t.dates.map((d, i) => ({
+    d,
+    base: forecastTotal(
+      t.products.map((p) => Math.max(p.base[i], p.orders[i])),
+    ),
+    forecast: forecastTotal(t.products.map((p) => p.forecast[i])),
+    orders: forecastTotal(t.products.map((p) => p.orders[i])),
+  }));
+  const high = Math.max(1, ...rows.flatMap((x) => [x.base, x.forecast]));
+  return (
+    '<div class="networkKey"><span style="--mark:#64748b">Original with firm orders</span><span style="--mark:#00856d">Proposed</span><span style="--mark:#c47710">Firm orders</span></div><div class="twinWeeks">' +
+    rows
+      .map(
+        (x) =>
+          "<div><strong>" +
+          x.base +
+          " → " +
+          x.forecast +
+          '</strong><div class="twinBars">' +
+          [
+            [x.base, "#64748b"],
+            [x.forecast, "#00856d"],
+            [x.orders, "#c47710"],
+          ]
+            .map(
+              ([n, color]) =>
+                '<span title="' +
+                n +
+                ' units" style="background:' +
+                color +
+                ";height:" +
+                (100 * n) / high +
+                '%"></span>',
+            )
+            .join("") +
+          "</div><small>" +
+          x.d +
+          "</small></div>",
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function productForecast(p, t) {
+  const scores = p.scores.map((x) => row([esc(x.name), x.mae]));
+  show(
+    p.id + " · " + p.name,
+    "<p>" +
+      esc(
+        p.reason ||
+          p.model +
+            " · " +
+            p.count +
+            " consecutive weeks through " +
+            p.last +
+            " · " +
+            p.gap +
+            " intervening weeks",
+      ) +
+      "</p><p>Recent shift compares the last two completed weeks with the prior six. The capped adjustment decays each week. Firm orders set the minimum.</p>" +
+      table([
+        ["Week", "Original", "Orders", "Signal", "Proposed"],
+        t.dates.map((d, i) =>
+          row([
+            d,
+            p.base[i],
+            p.orders[i],
+            p.signals.find((s) => s.week === d)?.delta ?? "—",
+            p.forecast[i],
+          ]),
+        ),
+      ]) +
+      (scores.length
+        ? "<h3>One-week backtest · " +
+          p.errors.length +
+          " forecasts</h3><p>Lower mean absolute error is better. Each prediction uses only earlier observations.</p>" +
+          table([["Candidate", "Mean absolute error · units"], scores]) +
+          table([
+            ["Week", "Actual minus model"],
+            p.errors.map((e) => row([e.week, e.delta])),
+          ])
+        : ""),
+  );
+}
+function materialForecast(m, t) {
+  const action = db.demand.find(
+    (a) => a.live && !a.covered && a.id === m.id && a.date === m.due,
+  );
+  show(
+    m.id + " · " + m.name,
+    "<p>" +
+      esc(m.supplier + " · " + m.advice + " · " + m.lead + " weeks lead time") +
+      "</p><p>Safety stock " +
+      m.base +
+      " → " +
+      m.safety +
+      " · " +
+      m.windows +
+      " aligned historical windows. " +
+      (m.windows < 4
+        ? "Inventory safety stock retained."
+        : "Buffer uses the " +
+          t.policy.service +
+          "th percentile of lead-time errors.") +
+      "</p>" +
+      "<p>First planned lot " +
+      m.firstQty +
+      " · " +
+      esc(
+        m.price
+          ? money(m.firstQty * m.price, 2, t.currency)
+          : "Price unavailable",
+      ) +
+      " · " +
+      (m.auto ? "Automatic replenishment enabled" : "Manual purchasing") +
+      "</p><p>" +
+      esc(
+        "Eligible stock " +
+          m.stock +
+          " · order multiple " +
+          m.multiple +
+          " · replenishment including reorder policy " +
+          m.replenish +
+          " · peak shortfall " +
+          m.peak,
+      ) +
+      (m.hold ? " · " + esc(m.hold) : "") +
+      (m.exposed.length
+        ? "</p><p>" +
+          esc(m.atRisk + " receipt units exposed · " + m.exposed.join(", "))
+        : "") +
+      (m.alternate
+        ? "</p><p>" +
+          esc(
+            "Independent alternate for the first lot · " +
+              m.alternate.supplier +
+              " · " +
+              m.alternate.lead +
+              " days · capacity " +
+              m.alternate.capacity +
+              ". Confirm terms and availability.",
+          )
+        : "") +
+      "</p>" +
+      table([
+        [
+          "Week",
+          "Demand",
+          "Receipts",
+          "Expired",
+          "Without new supply",
+          "Proposed lot",
+          "Release by",
+        ],
+        m.weeks.map((w) =>
+          row([
+            w.date,
+            w.demand,
+            w.receipt,
+            w.expired,
+            w.baseline,
+            w.proposed,
+            w.proposed ? w.release : "—",
+          ]),
+        ),
+      ]) +
+      (action
+        ? btn("Inspect live demand", () => demandDetail(action), "layers")
+        : "") +
+      btn("Inventory", () => go("Inventory"), "boxes"),
+  );
+}
+function forecastTables(t) {
+  const signals = t.products.flatMap((p) =>
+    p.signals.map((s) =>
+      row([esc(s.id), s.week, s.delta, esc(s.by), esc(s.notes)]),
+    ),
+  );
+  const products = [
+    [
+      "Product",
+      "Weeks",
+      "Selected model",
+      "Recent shift",
+      "Error · units",
+      "Firm orders",
+      "Proposed units",
+    ],
+    t.products.map((p) =>
+      row(
+        [
+          esc(p.id),
+          p.count,
+          esc(p.reason || p.model),
+          p.signal == null ? "—" : (p.signal > 0 ? "+" : "") + p.signal + "%",
+          p.scores[0]?.mae ?? "—",
+          forecastTotal(p.orders),
+          forecastTotal(p.forecast),
+        ],
+        () => productForecast(p, t),
+      ),
+    ),
+  ];
+  const materials = [
+    [
+      "Material",
+      "Supplier",
+      "Safety → target",
+      "Live → proposed",
+      "First release",
+      "First need",
+      "Recommendation",
+    ],
+    [...t.materials]
+      .sort((a, b) => (a.release || "z").localeCompare(b.release || "z"))
+      .map((m) =>
+        row(
+          [
+            esc(m.id),
+            esc(m.supplier),
+            m.base + " → " + m.safety,
+            m.previous + " → " + m.qty,
+            m.release || "—",
+            m.due || "—",
+            esc(m.advice),
+          ],
+          () => materialForecast(m, t),
+        ),
+      ),
+  ];
+  return (
+    (signals.length
+      ? '<section class="card towerList"><h2>Demand signals</h2>' +
+        table([
+          ["Product", "Week", "Adjustment", "Planner", "Reason"],
+          signals,
+        ]) +
+        "</section>"
+      : "") +
+    '<section class="card towerList"><h2>Weekly production · units</h2>' +
+    forecastChart(t) +
+    '</section><section class="card towerList"><h2>Demand sensing</h2><p>Select a product for weekly quantities and model comparisons.</p>' +
+    table(products) +
+    '</section><section class="card towerList"><div class="split"><h2>Purchasing recommendations</h2>' +
+    btn(
+      "Export supply plan",
+      () =>
+        csv(
+          [
+            "Material",
+            "Supplier",
+            "Week",
+            "Demand",
+            "Receipts",
+            "Expired",
+            "Safety",
+            "Lot",
+            "Release",
+            "Action",
+          ],
+          t.materials.flatMap((m) =>
+            m.weeks.map((w) =>
+              row([
+                esc(m.id),
+                esc(m.supplier),
+                w.date,
+                w.demand,
+                w.receipt,
+                w.expired,
+                m.safety,
+                w.proposed,
+                w.proposed ? w.release : "",
+                esc(m.advice),
+              ]),
+            ),
+          ),
+          "Supply-plan",
+        ),
+      "download",
+    ) +
+    "</div><p>Totals span the plan horizon. Select a material for lot sizes, expected receipts and release dates.</p>" +
+    table(materials) +
+    "</section>"
+  );
+}
+function forecastRun(r) {
+  const t = r.result;
+  const review = r.status === "Pending" && can("Approver") && r.uid !== user.id;
+  show(
+    r.id + " · " + r.status,
+    "<p>" +
+      esc(
+        t.title +
+          " · " +
+          t.start +
+          " · " +
+          r.by +
+          " · " +
+          t.policy.weight +
+          "% model weight · P" +
+          t.policy.service,
+      ) +
+      "</p>" +
+      (r.review
+        ? "<p>" + esc(r.review.by + " · " + r.review.notes) + "</p>"
+        : "") +
+      (review
+        ? btn(
+            "Review supply plan",
+            () =>
+              form(
+                "Review supply plan",
+                field("Decision", "decision", "Publish", [
+                  "Publish",
+                  "Return",
+                ]) +
+                  field("Review notes", "notes") +
+                  '<p class="wide">Publishing updates shared demand and planning buffers. Enabled replenishment rules can submit requisitions for normal approval. Existing orders stay unchanged.</p>',
+                "Record forecast review",
+                (data) => change({ type: "reviewForecast", id: r.id, data }),
+              ),
+            "clipboard-check",
+            "primary",
+          )
+        : "") +
+      (r.accuracy?.length
+        ? "<h3>Published forecast vs completed demand</h3><p>Errors and bias are in units. Positive bias means the forecast was high. WAPE divides total absolute error by actual volume.</p>" +
+          table([
+            [
+              "Product",
+              "Weeks",
+              "Original MAE",
+              "Published MAE",
+              "Bias",
+              "WAPE",
+            ],
+            r.accuracy.map((a) =>
+              row([
+                esc(a.id),
+                a.count,
+                a.baseMae,
+                a.mae,
+                a.bias,
+                a.wape == null ? "—" : a.wape + "%",
+              ]),
+            ),
+          ])
+        : r.status === "Published"
+          ? "<p>Import actuals for completed forecast weeks to measure accuracy.</p>"
+          : "") +
+      forecastTables(t),
+  );
+}
+function demandSignal(t) {
+  const weeks = t.dates.filter((d) => shift(d, 7) > day());
+  const products = t.products.map((p) => p.id);
+  form(
+    "Demand signal",
+    field("Product", "id", products[0], products) +
+      field("Week", "week", weeks[0], weeks) +
+      whole("Adjustment · units", "delta", 0, -1000000, 1000000) +
+      field("Reason", "notes") +
+      '<p class="wide">Use positive units for additional demand or negative units for a reduction. Each entry replaces the prior adjustment for this week. Zero removes it. Firm orders remain the minimum. Publication requires approval.</p>',
+    "Update signal",
+    (v) => change({ type: "demandSignal", data: { ...v, delta: +v.delta } }),
+  );
+  const fields = $("dialog form").elements;
+  const loadSignal = () => {
+    const s = t.products
+      .find((p) => p.id === fields.id.value)
+      .signals.find((s) => s.week === fields.week.value);
+    fields.delta.value = s?.delta || 0;
+    fields.notes.value = s?.notes || "";
+  };
+  fields.id.onchange = fields.week.onchange = loadSignal;
+  loadSignal();
+}
+function forecastDashboard() {
+  const t = db.projection,
+    state = db.prediction;
+  if (!t) {
+    $("main").innerHTML =
+      "<h1>Demand intelligence</h1><p>Load a shared production plan to start forecasting.</p>" +
+      btn("Open Demand Desk", () => (location.href = "/desk/"));
+    return;
+  }
+  const trained = t.products.filter((p) => !p.reason).length;
+  const adjusted = t.products.some((p) => p.signals.length);
+  const edit = can("Planner");
+  const runRows = (state?.runs || []).map((r) =>
+    row(
+      [
+        r.id,
+        esc(r.result.title),
+        esc(r.by),
+        esc(new Date(r.time).toLocaleString()),
+        r.status + (r.id === state.live?.id ? " · Live" : ""),
+      ],
+      () => forecastRun(r),
+    ),
+  );
+  const history = Object.entries(state?.history || {}).flatMap(([id, items]) =>
+    items.map((h) => row([esc(id), h.week, h.qty])),
+  );
+  const submit = () => {
+    if (
+      confirm(
+        "Submit this forecast and buffer proposal for independent review? Any pending forecast will be superseded.",
+      )
+    )
+      change({ type: "submitForecast" });
+  };
+  const restore = () => {
+    if (
+      confirm(
+        "Restore the original forecast and inventory buffers? This recalculates demand and enabled replenishment rules. Existing documents stay unchanged.",
+      )
+    )
+      change({ type: "restoreForecast" });
+  };
+  $("main").innerHTML =
+    '<div class="heading"><h1>Demand intelligence</h1><div class="tools">' +
+    (history.length
+      ? btn(
+          "Actuals CSV",
+          () => csv(["Product", "Week", "Actual"], history, "Product-demand"),
+          "download",
+        )
+      : "") +
+    (edit
+      ? btn("Import weekly actuals", importActuals, "upload") +
+        btn("Planning policy", forecastPolicy, "settings") +
+        (state?.live ? btn("Restore original", restore, "history") : "") +
+        (t.dates.some((d) => shift(d, 7) > day())
+          ? btn("Demand signal", () => demandSignal(t), "radio")
+          : "") +
+        (trained || adjusted
+          ? btn("Submit supply plan", submit, "send", "primary")
+          : "")
+      : "") +
+    "</div></div>" +
+    '<p class="towerStamp">' +
+    esc(
+      t.title +
+        " · " +
+        t.start +
+        " · Live basis " +
+        (state?.live?.id || "original plan"),
+    ) +
+    "</p>" +
+    '<section class="card towerList"><h2>Planning preview</h2><p>' +
+    trained +
+    " of " +
+    t.products.length +
+    " products modeled · " +
+    t.policy.weight +
+    "% model weight · P" +
+    t.policy.service +
+    " buffer · " +
+    t.materials.filter((m) => m.qty).length +
+    " materials need supply</p><p>Uses the original plan, completed demand and eligible receipts. Scenario sliders are excluded. Publication requires independent approval.</p>" +
+    (!trained
+      ? "<p>Import 12 or more consecutive completed weeks per product. Products without recent data use the original plan, adjustments and firm orders.</p>"
+      : "") +
+    (runRows.length
+      ? table([["Run", "Plan", "Submitted by", "Time", "Status"], runRows])
+      : "") +
+    "</section>" +
+    forecastTables(t);
 }
 function towerDashboard() {
   if (filter === "Executive") return towerExecutive();

@@ -43,7 +43,8 @@ import {
 import { budgetReport } from "./budgets.mjs";
 import { agreement } from "./sourcing.mjs";
 import { cents } from "./costing.mjs";
-import { calculate } from "./desk/planning.mjs";
+import { calculate, shift } from "./desk/planning.mjs";
+import { outlook, accuracy } from "./forecast.mjs";
 import assert from "node:assert/strict";
 import {
   initial,
@@ -91,6 +92,167 @@ if (!process.argv[2]) {
     f = { id: 6, role: "Finance" };
   const db = initial("demo");
   const independent = initial("empty");
+  {
+    const db = initial("empty");
+    const monday = day(-((new Date(day() + "T00:00:00Z").getUTCDay() + 6) % 7));
+    db.plan = {
+      title: "Forecast trial",
+      start: monday,
+      weeks: 4,
+      products: [
+        {
+          id: "P",
+          name: "Part",
+          bom: { X: 2 },
+          forecast: [10, 10, 10, 10],
+          orders: [150, 0, 0, 0],
+        },
+      ],
+      materials: [
+        {
+          id: "X",
+          name: "Material",
+          supplier: "Mill",
+          stock: 25,
+          safety: 2,
+          multiple: 10,
+          lead: 2,
+          receipt: [0, 50, 0, 0],
+        },
+      ],
+    };
+    reconcile(db);
+    db.inventory[0].price = 3;
+    const baseline = structuredClone(db.plan);
+    const act = (type, data, user = p, id) =>
+      apply(db, user, { type, data, id });
+    const upload = (csv, user = p) => act("actualDemand", { csv }, user);
+    const history = Array.from({ length: 32 }, (_, i) =>
+      [
+        '"P"',
+        '"' + shift(monday, -7 * (32 - i)) + '"',
+        '"' + (20 + i + [0, 3, 7, 1][i % 4]) + '"',
+      ].join(","),
+    );
+    assert.equal(
+      outlook(db).products[0].reason,
+      "Need 12 consecutive completed weeks",
+    );
+    assert.throws(() => act("submitForecast"), /Import/);
+    const signal = (delta, user = p) =>
+      act(
+        "demandSignal",
+        { id: "P", week: monday, delta, notes: "Extra shift" },
+        user,
+      );
+    assert.throws(() => signal(50, a), /denied/);
+    assert.throws(() => signal(0.5), /whole/);
+    signal(200);
+    assert.equal(outlook(db).products[0].forecast[0], 210);
+    signal(-200);
+    assert.equal(outlook(db).products[0].forecast[0], 150);
+    signal(0);
+    assert.equal(outlook(db).products[0].signals.length, 0);
+    assert.throws(() => upload(history[0], a), /denied/);
+    assert.throws(() => upload("P," + monday + ",4"), /completed/);
+    assert.throws(() => upload(history[0] + "\n" + history[0]), /Duplicate/);
+    assert.throws(
+      () => upload("Z," + shift(monday, -7) + ",4"),
+      /Expected product/,
+    );
+    assert.throws(
+      () => upload("P," + shift(monday, -7) + ",-1"),
+      /Expected product/,
+    );
+    upload('"Product","Week","Actual"\r\n' + history.join("\r\n"));
+    upload(history[0]);
+    assert.equal(db.prediction.history.P.length, 32);
+    const before = JSON.stringify(db);
+    const projection = outlook(db),
+      product = projection.products[0],
+      m = projection.materials[0];
+    assert.equal(JSON.stringify(db), before);
+    assert.equal(product.count, 32);
+    assert.equal(product.errors.length, 16);
+    assert.equal(product.scores.length, 4);
+    assert.equal(product.scores[0].name, product.model);
+    assert.ok(product.scores.every((x) => x.mae >= product.scores[0].mae));
+    assert.equal(product.forecast[0], 150);
+    assert.ok(product.forecast[1] > 10);
+    assert.ok(m.safety >= 2);
+    assert.equal(m.windows, 15);
+    assert.equal(m.weeks[0].demand, 300);
+    assert.equal(m.weeks[1].receipt, 50);
+    assert.ok(m.weeks.every((x) => x.proposed % 10 === 0));
+    assert.equal(m.release, shift(monday, -14));
+    db.enforceBudgets = true;
+    assert.match(outlook(db).materials[0].hold, /cost center/);
+    db.enforceBudgets = false;
+    db.scenario = { uplift: 50, delay: 1 };
+    assert.deepEqual(outlook(db), projection);
+    act("submitForecast");
+    const review = (id, user = b, decision = "Publish") =>
+      act("reviewForecast", { decision, notes: "Reviewed" }, user, id);
+    assert.throws(() => review("FC-1", { ...p, role: "Admin" }), /Independent/);
+    assert.throws(() => review("FC-1", a), /denied/);
+    act("forecastPolicy", { weight: 100, service: 99 });
+    assert.throws(() => review("FC-1"), /Inputs changed/);
+    review("FC-1", b, "Return");
+    assert.equal(db.prediction.runs[0].status, "Returned");
+    act("submitForecast");
+    review("FC-2");
+    reconcile(db);
+    assert.equal(db.prediction.live.id, "FC-2");
+    assert.deepEqual(db.plan, baseline);
+    assert.equal(
+      calculate(db.sync.plan, db.scenario).products[0].build[0],
+      150,
+    );
+    assert.equal(
+      db.sync.plan.materials[0].safety,
+      db.prediction.runs[0].result.materials[0].safety,
+    );
+    assert.equal(db.requests.length, 0);
+    const forecast = db.sync.plan.products[0].forecast.slice();
+    reconcile(db);
+    assert.deepEqual(db.sync.plan.products[0].forecast, forecast);
+    assert.deepEqual(outlook(db).products[0].unconstrained, forecast);
+    const run = db.prediction.runs[0];
+    const future = structuredClone(db.prediction);
+    future.history.P.push(
+      { week: monday, qty: 100 },
+      { week: shift(monday, 7), qty: 0 },
+    );
+    const metrics = accuracy(future, { ...run, review: { date: monday } })[0];
+    assert.equal(metrics.count, 2);
+    assert.equal(metrics.bias, (50 + forecast[1]) / 2);
+    assert.equal(metrics.wape, 50 + forecast[1]);
+    assert.equal(
+      accuracy(future, { ...run, review: { date: shift(monday, 1) } })[0].wape,
+      null,
+    );
+    db.inventory[0].auto = true;
+    assert.equal(replenish(db).length, 1);
+    assert.equal(db.requests[0].status, "Requested");
+    reconcile(db);
+    assert.equal(replenish(db).length, 0);
+    assert.equal(outlook(db).materials[0].waiting, db.requests[0].id);
+    act("restoreForecast");
+    reconcile(db);
+    assert.deepEqual(db.sync.plan.products, baseline.products);
+    assert.equal(db.sync.plan.materials[0].safety, 2);
+    assert.equal(db.requests.length, 1);
+    assert.equal(db.orders.length, 0);
+    act("submitForecast");
+    apply(db, p, { type: "plan", plan: baseline });
+    assert.equal(db.prediction.runs[0].status, "Superseded");
+    db.prediction.history.P.splice(-4, 1);
+    assert.equal(outlook(db).products[0].count, 3);
+    assert.equal(outlook(db).materials[0].safety, 2);
+    console.log(
+      "Forecast validation, rolling tests, order floor, policy, holds, accuracy, publication and duplicate prevention passed",
+    );
+  }
   {
     const db = initial("demo"),
       before = JSON.stringify(db.orders);

@@ -13,6 +13,7 @@ backups/
 data/
 exports/
 *.csv
+!/demo-weekly-demand.csv
 *.log
 desktop.png
 mobile.png
