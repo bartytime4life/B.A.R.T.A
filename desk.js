@@ -458,18 +458,63 @@ function purchasing(){
   }
   if(open.length)form(log,{id:["PO number",open.map(p=>p.id)],location:["Receive at",d.locations],qty:["Units","number",1]},"Receive",v=>save({...v,id:+v.id,type:"receive"}));
 }
+function saleChanges(open){
+  if(!d.sales.length)return;
+  const names=list=>list.map((s,i)=>(i+1)+" · "+s.item+" · "+s.source+" / "+s.id);
+  const a=card("Change a sale","The plan recalculates after each change. No payment is refunded and nothing is sent to the register.");
+  if(open.length){
+    node(a,"strong","Cancel open units");
+    const list=names(open),left=s=>Ops.saleUnits(s)-s.filled;
+    const f=form(a,{sale:["Sale to cancel",list],qty:["Units to cancel","number",left(open[0])],reason:["Cancellation reason"]},"Cancel units",v=>{
+      const s=open[list.indexOf(v.sale)];
+      save({type:"cancelSale",source:s.source,id:s.id,qty:v.qty,reason:v.reason});
+    });
+    f.sale.onchange=()=>f.qty.value=left(open[list.indexOf(f.sale.value)]);
+  }
+  const filled=d.sales.filter(s=>s.filled);
+  if(filled.length){
+    node(a,"strong","Return fulfilled units");
+    node(a,"p","Stocked products go back to the location you choose. Post a stock movement out for damaged units.");
+    const list=names(filled),outcomes=["Refunded","Still owed to customer"];
+    form(a,{sale:["Sale to return",list],qty:["Units returned","number",1],outcome:["Outcome",outcomes],
+      ...(filled.some(s=>c.products.find(p=>p.name===s.item).stocked)?{location:["Return to",d.locations]}:{}),reason:["Return reason"]},"Record return",v=>{
+      const s=filled[list.indexOf(v.sale)];
+      save({type:"returnSale",source:s.source,id:s.id,qty:v.qty,refund:v.outcome===outcomes[0],location:v.location,reason:v.reason});
+    });
+  }
+  node(a,"strong","Correct a mistake");
+  const all=d.sales.slice().reverse(),list=names(all);
+  const f=form(a,{sale:["Sale to correct",list],item:["Correct product",c.products.map(p=>p.name)],week:["Correct week",weeks],
+    qty:["Correct units","number"],price:["Correct price × 100","number"],reason:["Correction reason"]},"Save correction",v=>{
+    const s=all[list.indexOf(v.sale)];
+    save({type:"correctSale",source:s.source,id:s.id,item:v.item,week:+v.week,qty:v.qty,price:v.price,reason:v.reason});
+  });
+  f.sale.onchange=()=>{
+    const s=all[list.indexOf(f.sale.value)];
+    f.item.value=s.item;f.week.value=s.week;f.qty.value=Ops.saleUnits(s);f.price.value=s.price;
+  };
+  f.sale.onchange();
+  const history=d.sales.flatMap(s=>(s.changes??[]).map(e=>({...e,sale:s.source+" / "+s.id}))).sort((p,q)=>q.time.localeCompare(p.time));
+  const describe=e=>e.type==="cancelSale"?"Cancelled "+n(e.qty):e.type==="returnSale"?"Returned "+n(e.qty)+(e.refund?" · Refunded":" · Still owed"):
+    Object.keys(e.after).filter(k=>e.after[k]!==e.before[k]).map(k=>{
+      const show=v=>k==="price"?cash(v):k==="week"?"W"+v:typeof v==="number"?n(v):v;
+      return ({item:"Product",week:"Week",qty:"Units",price:"Price"})[k]+" "+show(e.before[k])+" → "+show(e.after[k]);
+    }).join(", ");
+  if(history.length)table(card("Sale changes"),["Time","Sale","Change","Reason"],history.map(e=>[new Date(e.time).toLocaleString(),e.sale,describe(e),e.reason]));
+}
 function sales(){
   const a=card("Record sale","Sales are confirmed demand until fulfilled. Use a unique receipt ID per source. Prices are in hundredths of "+c.currency+".");
   form(a,{item:["Product",c.products.map(p=>p.name),selected],source:["Channel",null,"Store"],id:["Receipt ID"],week:["Demand week",weeks,now],qty:["Units","number",1],price:["Unit price × 100","number"]},"Book sale",v=>save({...v,week:+v.week,type:"sale"}));
   const log=card("Sales register","Only stocked products draw inventory at fulfillment.");
-  table(log,["Channel","Receipt","Product","Week","Units","Filled","Value"],d.sales.slice().reverse().map(s=>[s.source,s.id,s.item,s.week,s.qty,s.filled,cash(s.price*s.qty)]));
-  const open=d.sales.filter(s=>s.filled<s.qty);
+  table(log,["Channel","Receipt","Product","Week","Units","Filled","Cancelled","Value"],d.sales.slice().reverse().map(s=>[s.source,s.id,s.item,s.week,Ops.saleUnits(s),s.filled,s.cancelled??0,cash(s.price*Ops.saleUnits(s))]));
+  const open=d.sales.filter(s=>s.filled<Ops.saleUnits(s));
   if(open.length){
     const names=open.map((s,i)=>(i+1)+" · "+s.item+" · "+s.source+" / "+s.id);
     form(log,{sale:["Sale",names],...(c.products.some(p=>p.stocked)?{location:["From",d.locations]}:{}),qty:["Units","number",1]},"Fulfill",v=>{
       const s=open[names.indexOf(v.sale)];save({type:"fill",id:s.id,source:s.source,qty:v.qty,location:v.location});
     });
   }
+  saleChanges(open);
   const b=card("POS adapter",online?"POST /api/pos with a configured bearer token. A local connector must map transactions to this format.":"Start node server.cjs for live POS intake.");
   node(b,"p",JSON.stringify({id:active,action:{source:"Counter",id:"sale-001",item:selected,qty:1,price:1200,week:1}}));
 }
