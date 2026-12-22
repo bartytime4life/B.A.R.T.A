@@ -8,6 +8,7 @@ $desk = Join-Path $work 'my desk'
 $other = Join-Path $work 'other copy'
 $local = Join-Path $env:LOCALAPPDATA 'ProductionDemandDesk'
 $link = Join-Path ([Environment]::GetFolderPath('Startup')) 'Production Demand Desk Monitor.lnk'
+$menuLink = Join-Path ([Environment]::GetFolderPath('Programs')) 'Production Demand Desk.lnk'
 $shell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 
 function Assert($Condition,[string]$Message) { if (!$Condition) { throw $Message } }
@@ -66,6 +67,43 @@ try {
     Assert (@(Get-ChildItem (Join-Path $desk 'backups') -Filter '*.sqlite').Count) 'No backup after the update'
     Write-Output 'Update without signing out passed'
 
+    & $shell -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $local 'desk-tray.ps1') -SmokeTest | Out-Host
+    Assert (!$LASTEXITCODE) 'Tray window check failed'
+    Write-Output 'Tray window passed'
+
+    . (Join-Path $local 'desktop-monitor.ps1') -FunctionsOnly
+    $server = Get-Listener
+    $saved = Join-Path $work 'saved backups'
+    [Environment]::SetEnvironmentVariable('DESK_BACKUP_DIR',$saved,'User')
+    Restart-DeskServer
+    Assert ((Get-Listener) -and (Get-Listener) -ne $server) 'Restart kept the old server'
+    Assert ((Invoke-RestMethod "$url/api/backups").directory -eq $saved) 'Restart ignored a saved Windows setting'
+    Stop-Desk
+    Start-Sleep -Seconds 2
+    Assert (!(Get-Listener)) 'Quit left the server running'
+    Assert (!(Get-Scripts 'desktop-monitor.ps1')) 'Quit left the monitor running'
+
+    $foreign = Join-Path $work 'server.cjs'
+    Set-Content -LiteralPath $foreign "require('node:http').createServer((q,r)=>r.end('other')).listen(4387,'127.0.0.1')"
+    $program = Start-Process node.exe -WorkingDirectory $work -ArgumentList 'server.cjs' -WindowStyle Hidden -PassThru
+    Assert (Wait-Desk { Get-Listener } 15) 'Other program did not start'
+    $ErrorActionPreference = 'Continue'
+    $message = & $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $desk 'setup.ps1') -NoUpdate -NoBrowser 2>&1 | Out-String
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    Assert ($code -ne 0 -and !$program.HasExited) "Setup stopped another program: $message"
+    Stop-Process -Id $program.Id -Force
+    Assert (Wait-Desk { !(Get-Listener) } 15) 'Other program did not stop'
+    Write-Output 'Other server.cjs left running'
+
+    Assert ((New-Object -ComObject WScript.Shell).CreateShortcut($menuLink).Arguments -like '*desk-open.ps1*') 'Start menu shortcut is missing'
+    & $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $local 'desk-open.ps1') -NoBrowser
+    Assert (!$LASTEXITCODE -and (Test-DeskServer)) 'Start menu shortcut did not start the server'
+    Assert (Wait-Desk { @(Get-Scripts 'desktop-monitor.ps1').Count -eq 1 } 15) 'Start menu shortcut did not start the monitor'
+    $desks = Invoke-RestMethod "$url/api/desks"
+    Assert ($desks.id -contains 'kept') 'Desk data was lost after quitting'
+    Write-Output 'Restart, quit and reopen passed'
+
     $server = Get-Listener
     $ErrorActionPreference = 'Continue'
     $message = & $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $other 'setup.ps1') -NoUpdate -NoBrowser 2>&1 | Out-String
@@ -75,10 +113,11 @@ try {
     Assert ((Get-Listener) -eq $server) 'Refused setup still stopped the desk'
     Write-Output 'Empty copy refused, running desk untouched'
 } finally {
+    [Environment]::SetEnvironmentVariable('DESK_BACKUP_DIR',$null,'User')
     Get-Scripts 'desktop-monitor.ps1' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
     Get-Scripts 'desk-tray.ps1' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
     $listener = Get-Listener
     if ($listener) { Stop-Process -Id $listener -Force }
-    Remove-Item -LiteralPath $link -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $link,$menuLink -ErrorAction SilentlyContinue
     try { Set-ExecutionPolicy Undefined -Scope CurrentUser -Force } catch {}
 }

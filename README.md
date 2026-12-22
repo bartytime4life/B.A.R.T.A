@@ -12,15 +12,17 @@ Double-click `setup.cmd` in this folder. Use it for the first install, for every
 
 The first start creates `desk.sqlite` and later starts back it up. If your desk data is in the previously installed folder and the new folder has none, setup stops without changing anything. To install without downloading, run `setup.cmd -NoUpdate`.
 
+Setup and **Restart desk** start the server again without anything you set only in a terminal. Save settings such as `DESK_POS_TOKEN` and `DESK_BACKUP_DIR` as Windows user variables instead: search Start for **Edit environment variables for your account**, add them under **User variables**, then choose **Restart desk**.
+
 Setup allows its own scripts to run without changing the Windows script policy. A policy set by an organization can still block them.
 
 ### Windows background monitoring
 
-Setup installs a shortcut named **Production Demand Desk Monitor** in your Windows Startup folder and starts it immediately. When installed, open [Operations](http://127.0.0.1:4387/operations.html#permissions) directly. The background process starts the regular desk server on port 4387 if needed, including its configured feeds. It checks for new alerts every 15 seconds. OneDrive checks normally run every five minutes for saved suppliers across all profiles. No browser is required.
+Setup adds **Production Demand Desk** to the Start menu. It also installs a shortcut named **Production Demand Desk Monitor** in your Windows Startup folder and starts it immediately. When installed, open [Operations](http://127.0.0.1:4387/operations.html#permissions) directly. The background process starts the regular desk server on port 4387 if needed, including its configured feeds. It checks for new alerts every 15 seconds. OneDrive checks normally run every five minutes for saved suppliers across all profiles. No browser is required.
 
 Windows desktop alerts use **Production Demand Desk** in Settings > System > Notifications. Banners depend on your notification and Do Not Disturb settings. The alerts omit supplier names. Check Operations for details. The monitor retries failed notification submissions and warns when the desk is unavailable for about a minute or a connected cloud probe is more than three check intervals old. No invitations are sent.
 
-Keep the project available locally in OneDrive. The monitor runs in your signed-in session, including when locked. It pauses during sleep and stops at sign-out. To disable future launches, open **Win+R**, enter `shell:startup`, and remove **Production Demand Desk Monitor**. Sign out to end the running monitor and server. For troubleshooting, see `%LOCALAPPDATA%\ProductionDemandDesk\monitor-status.json` for the latest heartbeat. After updating or moving the desk, run `setup.cmd` again.
+Keep the project available locally in OneDrive. The monitor runs in your signed-in session, including when locked. It pauses during sleep and stops at sign-out. To disable future launches, open **Win+R**, enter `shell:startup`, and remove **Production Demand Desk Monitor**. Choose **Quit** in the tray menu to end the running monitor and server. For troubleshooting, see `%LOCALAPPDATA%\ProductionDemandDesk\monitor-status.json` for the latest heartbeat. After updating or moving the desk, run `setup.cmd` again.
 
 ### Windows tray controls
 
@@ -30,6 +32,9 @@ If an incident opens and clears between successful desktop checks, Windows sends
 
 Look for the **Demand Desk** cloud near the clock or under the hidden icons arrow. Teal with a check means connected with no open alerts. Amber means paused or alerts need review. Red means the connection or monitor needs attention. The icon refreshes every 15 seconds.
 
+- **Open desk** opens Operations in your browser and starts the server if it is not running. **Production Demand Desk** in the Start menu does the same and also starts the monitor.
+- **Back up now** saves a copy if anything changed since the last one.
+- **Restart desk** restarts only the server. **Quit** stops the server, feeds, backups and monitoring until you open the desk from the Start menu or sign in again. Both ask first. Save open edits before confirming.
 - **Left-click** to review alerts across all profiles. Filter by business profile to see its supplier issues alongside any global OneDrive warnings. Select a row to read the details or acknowledge it. Acknowledgment leaves the issue open until cloud verification succeeds. Closing the window leaves monitoring running. Reopening it restores all open alerts.
 - **History** shows alerts, acknowledgments and recoveries. Select **Include routine checks** to see every recorded check. **Older** and **Newer** move through 50 entries at a time. Select **All profiles** for connection history. The overall open count always includes every profile.
 - **Limit history to local dates** includes both dates in your Windows time zone. The suggested range covers today and the previous six days. Clear the checkbox for all dates. Date filters apply only to history and its export.
