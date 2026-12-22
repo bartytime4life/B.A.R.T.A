@@ -274,6 +274,7 @@ const nav = {
   Contracts: "file-signature",
   Receiving: "package-check",
   Inventory: "boxes",
+  Warehouses: "warehouse",
   Invoices: "receipt-text",
   Reports: "chart-column",
   Activity: "history",
@@ -689,6 +690,156 @@ const reqRows = (list) => [
     ),
   ),
 ];
+const binList = () =>
+  db.warehouses.flatMap((w) =>
+    w.bins.map((b) => ({
+      ...b,
+      site: w.code,
+      warehouse: w.name,
+      path: w.code + "/" + b.code,
+    })),
+  );
+function chooseBin(title, name, selected, x, locations = binList()) {
+  return (
+    "<label>" +
+    title +
+    '<select required name="' +
+    name +
+    '">' +
+    locations
+      .map(
+        (b) =>
+          '<option value="' +
+          esc(b.path) +
+          '" ' +
+          (selected === b.path ? "selected" : "") +
+          ">" +
+          esc(
+            b.path +
+              (b.available ? "" : " · Hold") +
+              (x ? " · " + (x.balances[b.path] || 0) + " " + x.unit : ""),
+          ) +
+          "</option>",
+      )
+      .join("") +
+    "</select></label>"
+  );
+}
+function locationForm(isBin) {
+  form(
+    isBin ? "Add bin" : "Add warehouse",
+    (isBin
+      ? field(
+          "Warehouse",
+          "site",
+          "",
+          db.warehouses.map((w) => w.code),
+        )
+      : field("Warehouse name", "name")) +
+      field(
+        isBin ? "Bin code" : "Warehouse code",
+        "code",
+        "",
+        "text",
+        'required maxlength="20"',
+      ) +
+      (isBin
+        ? field("Planning availability", "availability", "Available", [
+            "Available",
+            "Hold",
+          ]) +
+          '<p class="wide">Hold bins count toward physical stock only. Transfer stock out of hold to release it.</p>'
+        : '<p class="wide">Every warehouse starts with an available GENERAL bin.</p>'),
+    isBin ? "Save bin" : "Save warehouse",
+    (v) =>
+      change({
+        type: isBin ? "bin" : "warehouse",
+        data: { ...v, available: v.availability === "Available" },
+      }),
+  );
+}
+function transferForm(x, from) {
+  const sources = binList().filter((b) => x.balances[b.path] > 0);
+  const source = from || sources[0]?.path;
+  form(
+    "Transfer · " + x.id,
+    chooseBin("From bin", "from", source, x, sources) +
+      chooseBin(
+        "To bin",
+        "to",
+        null,
+        x,
+        binList().filter((b) => b.path !== source),
+      ) +
+      whole(
+        "Quantity (" + esc(x.unit) + ")",
+        "qty",
+        "",
+        1,
+        x.balances[source],
+      ) +
+      field("Reason or reference", "reason") +
+      '<p class="wide">Posting moves stock immediately. Moving into a hold bin or outside the planning warehouse reduces supply available to production.</p>',
+    "Post transfer",
+    (v) =>
+      change({
+        type: "transfer",
+        id: x.id,
+        data: { ...v, qty: Number(v.qty) },
+      }),
+  );
+  $("dialog [name=from]").onchange = (e) => {
+    const src = e.target.value;
+    $("dialog [name=qty]").max = x.balances[src];
+    $("dialog [name=to]").parentElement.outerHTML = chooseBin(
+      "To bin",
+      "to",
+      null,
+      x,
+      binList().filter((b) => b.path !== src),
+    );
+  };
+}
+function binDetail(b) {
+  const rows = db.inventory.filter(
+    (x) => x.balances[b.path] || x.summary.byBin[b.path],
+  );
+  show(
+    b.path,
+    "<p>" +
+      esc(b.warehouse) +
+      " · " +
+      (b.available ? "Available" : "Hold") +
+      "</p>" +
+      table([
+        ["SKU", "Item", "On hand", "Incoming"],
+        rows.map((x) =>
+          row(
+            [
+              esc(x.id),
+              esc(x.name),
+              x.balances[b.path] || 0,
+              x.summary.byBin[b.path] || 0,
+            ],
+            () => stockDetail(x, b.path),
+          ),
+        ),
+      ]) +
+      (can("Receiver") && db.inventory.length
+        ? "<h3>Record stock in this bin</h3>" +
+          db.inventory
+            .map((x) =>
+              btn(
+                x.id + " · " + x.name,
+                () => movement(x, b.path),
+                "package",
+                "result",
+              ),
+            )
+            .join("")
+        : ""),
+  );
+}
 function stockOverview() {
   const items = db.inventory;
   const cards = [
@@ -743,6 +894,17 @@ function stockForm(x) {
         field("Unit", "unit", "ea") +
         whole("Opening stock", "onHand", 0)) +
       field("Item name", "name", x?.name) +
+      field("Planning warehouse", "site", x?.site || "All warehouses", [
+        "All warehouses",
+        ...db.warehouses.map((w) => w.code),
+      ]) +
+      chooseBin(
+        "Default receiving bin",
+        "defaultBin",
+        x?.defaultBin,
+        null,
+        binList().filter((b) => b.available && (!x?.site || b.site === x.site)),
+      ) +
       supplierInput(x?.supplier) +
       amount("Estimated unit cost", "price", x?.price ?? 0) +
       whole("Safety stock", "safety", x?.safety ?? 0) +
@@ -757,7 +919,11 @@ function stockForm(x) {
       '<p class="wide">Automatic mode submits a requisition for approval when stock reaches the reorder point or the base forecast predicts a shortage. Existing requests and orders block repeats.</p>',
     "Save item",
     (v) => {
-      const data = { ...v, auto: v.mode === "Automatic" };
+      const data = {
+        ...v,
+        site: v.site === "All warehouses" ? "" : v.site,
+        auto: v.mode === "Automatic",
+      };
       for (const k of [
         "price",
         "onHand",
@@ -771,16 +937,30 @@ function stockForm(x) {
       change({ type: "inventory", id: x?.id, data });
     },
   );
+  $("dialog [name=site]").onchange = (e) => {
+    $("dialog [name=defaultBin]").parentElement.outerHTML = chooseBin(
+      "Default receiving bin",
+      "defaultBin",
+      x?.defaultBin,
+      null,
+      binList().filter(
+        (b) =>
+          b.available &&
+          (e.target.value === "All warehouses" || b.site === e.target.value),
+      ),
+    );
+  };
 }
-function movement(x) {
+function movement(x, path = x.defaultBin) {
   form(
     "Record movement · " + x.id,
-    field("Movement", "kind", "Issue", ["Issue", "Add", "Count"]) +
+    chooseBin("Bin and current stock", "bin", path, x) +
+      field("Movement", "kind", "Issue", ["Issue", "Add", "Count"]) +
       whole("Quantity (" + esc(x.unit) + ")", "qty", "") +
       field("Reason or reference", "reason") +
-      '<p class="wide">On hand ' +
+      '<p class="wide">Total across all bins ' +
       x.onHand +
-      ". Issue subtracts and Add increases stock. Count replaces the balance. Record order deliveries through Receiving.</p>",
+      ". Issue subtracts and Add increases stock. Count replaces only the selected bin balance. Record order deliveries through Receiving.</p>",
     "Post movement",
     (v) =>
       change({
@@ -790,16 +970,27 @@ function movement(x) {
       }),
   );
 }
-function stockDetail(x) {
+function stockDetail(x, path = x.defaultBin) {
   const s = x.summary,
     doc = [...db.orders, ...db.requests].find((o) => o.id === s.waiting);
   const moves = db.movements.filter((m) => m.sku === x.id);
   const history = [
-    ["Date", "Change", "Balance", "Reason", "Reference", "By"],
+    [
+      "Date",
+      "Bin",
+      "Change",
+      "Bin balance",
+      "Total",
+      "Reason",
+      "Reference",
+      "By",
+    ],
     moves.map((m) =>
       row([
         esc(new Date(m.time).toLocaleString()),
+        esc(m.bin),
         (m.delta > 0 ? "+" : "") + m.delta,
+        m.binBalance,
         m.balance,
         esc(m.reason),
         esc(m.reference),
@@ -816,6 +1007,14 @@ function stockDetail(x) {
       x.onHand +
       " " +
       esc(x.unit) +
+      "<br>Available for production " +
+      x.available +
+      " · " +
+      esc(x.site || "All warehouses") +
+      " · Elsewhere " +
+      x.elsewhere +
+      " · On hold " +
+      x.held +
       " · On order " +
       s.incoming +
       " · Other scheduled receipts " +
@@ -860,7 +1059,14 @@ function stockDetail(x) {
         ? btn("Edit rules", () => stockForm(x), "settings")
         : "") +
       (can("Receiver")
-        ? btn("Record movement", () => movement(x), "arrow-left-right")
+        ? btn("Record movement", () => movement(x, path), "clipboard-list") +
+          (x.onHand && binList().length > 1
+            ? btn(
+                "Transfer",
+                () => transferForm(x, x.balances[path] ? path : null),
+                "arrow-left-right",
+              )
+            : "")
         : "") +
       (doc
         ? btn("View " + doc.id, () => detail(doc), "file-text", "primary")
@@ -884,7 +1090,28 @@ function stockDetail(x) {
             "plus",
             "primary",
           )) +
-      '</div><div class="split"><h3>Stock movements</h3>' +
+      "</div><h3>Bin balances</h3>" +
+      table([
+        ["Bin", "On hand", "Incoming", "Planning"],
+        binList()
+          .filter(
+            (b) =>
+              b.path === x.defaultBin || x.balances[b.path] || s.byBin[b.path],
+          )
+          .map((b) =>
+            row([
+              esc(b.path),
+              x.balances[b.path] || 0,
+              s.byBin[b.path] || 0,
+              b.available
+                ? !x.site || x.site === b.site
+                  ? "Available"
+                  : "Other warehouse"
+                : "Hold",
+            ]),
+          ),
+      ]) +
+      '<div class="split"><h3>Stock movements</h3>' +
       btn("Export", () => csv(...history), "download", "link") +
       "</div>" +
       table(history),
@@ -892,12 +1119,47 @@ function stockDetail(x) {
 }
 function records(p) {
   switch (p) {
+    case "Warehouses":
+      return [
+        [
+          "Warehouse",
+          "Bin",
+          "SKU",
+          "Item",
+          "On hand",
+          "Incoming",
+          "Bin status",
+        ],
+        binList().flatMap((b) => {
+          const items = db.inventory.filter(
+            (x) => x.balances[b.path] || x.summary.byBin[b.path],
+          );
+          const status = b.available ? "Available" : "On hold";
+          return (items.length ? items : [null]).map((x) =>
+            row(
+              [
+                esc(b.site + " · " + b.warehouse),
+                esc(b.code),
+                esc(x?.id || "—"),
+                esc(x?.name || "Empty bin"),
+                x ? (x.balances[b.path] || 0) + " " + esc(x.unit) : 0,
+                x?.summary.byBin[b.path] || 0,
+                badge(status),
+              ],
+              () => binDetail(b),
+              status,
+              b.path,
+            ),
+          );
+        }),
+      ];
     case "Inventory":
       return [
         [
           "SKU",
           "Item",
           "On hand",
+          "Available",
           "On order",
           "Reorder at",
           "Suggested",
@@ -914,6 +1176,7 @@ function records(p) {
               esc(x.id),
               esc(x.name),
               x.onHand + " " + esc(x.unit),
+              x.available,
               s.incoming,
               x.point,
               s.qty,
@@ -1066,8 +1329,13 @@ function records(p) {
   }
 }
 function listing() {
+  const selectedWarehouse =
+    page === "Warehouses" ? $("#siteFilter")?.value || "" : "";
   const create = {
     Inventory: can("Buyer", "Planner") ? ["Add item", () => stockForm()] : null,
+    Warehouses: can("Planner")
+      ? ["Add warehouse", () => locationForm(false)]
+      : null,
     Requisitions: ["New requisition", () => editor("PR")],
     Sourcing: ["New requisition", () => editor("PR")],
     "Purchase orders": ["New purchase order", () => editor("PO")],
@@ -1095,6 +1363,12 @@ function listing() {
     '<div class="heading"><h1>' +
     (labels[page] || page) +
     '</h1><div class="tools">' +
+    (page === "Warehouses" && can("Planner")
+      ? btn("Add bin", () => locationForm(true), "plus")
+      : "") +
+    (page === "Inventory"
+      ? btn("View warehouses", () => go("Warehouses"), "warehouse")
+      : "") +
     (page === "Demand"
       ? (db.plan ? btn("Export plan", exportPlan, "download") : "") +
         btn("Import CSV", () => $("#file").click(), "upload") +
@@ -1105,6 +1379,13 @@ function listing() {
       : "") +
     "</div></div>" +
     (page === "Inventory" ? stockOverview() : "") +
+    (page === "Warehouses"
+      ? "<p>" +
+        db.warehouses.length +
+        " warehouses · " +
+        binList().length +
+        " bins · Select a row to view its contents or record stock.</p>"
+      : "") +
     (page === "Demand"
       ? "<p>" +
         (db.sync
@@ -1127,6 +1408,22 @@ function listing() {
     '…" value="' +
     esc(query) +
     '">' +
+    (page === "Warehouses"
+      ? '<select id="siteFilter" aria-label="Warehouse"><option value="">All warehouses</option>' +
+        db.warehouses
+          .map(
+            (w) =>
+              '<option value="' +
+              esc(w.code) +
+              '" ' +
+              (w.code === selectedWarehouse ? "selected" : "") +
+              ">" +
+              esc(w.code) +
+              "</option>",
+          )
+          .join("") +
+        "</select>"
+      : "") +
     (options.length
       ? '<select aria-label="Status" id="filter"><option value="">All statuses</option>' +
         options
@@ -1146,6 +1443,8 @@ function listing() {
   const filtered = () =>
     rows.filter(
       (r) =>
+        (!$("#siteFilter")?.value ||
+          r.extra.startsWith($("#siteFilter").value + "/")) &&
         (!filter || r.status === filter || r.extra.includes(filter)) &&
         (plain(r.data.join(" ")) + " " + r.extra)
           .toLowerCase()
@@ -1157,6 +1456,7 @@ function listing() {
     $("#rows").innerHTML = table([head, filtered()]);
     icons();
   }
+  if ($("#siteFilter")) $("#siteFilter").onchange = refresh;
   $("#q").oninput = (e) => {
     query = e.target.value;
     refresh();
@@ -1342,7 +1642,15 @@ function editor(kind, source = {}, edit = false) {
               "</option>",
           )
           .join("") +
-        "</select></label>"
+        '</select></label><div class="wide destination" ' +
+        (l.sku ? "" : "hidden") +
+        ">" +
+        chooseBin(
+          "Planned receiving bin",
+          "destination",
+          l.bin || db.inventory.find((x) => x.id === l.sku)?.defaultBin,
+        ) +
+        "</div>"
       : "") +
     field("Item or service", "item", l.item) +
     field("Qty", "qty", l.qty, "number", 'required min="0.001" step="0.001"') +
@@ -1383,7 +1691,8 @@ function editor(kind, source = {}, edit = false) {
           unit,
           price: +price,
           received: 0,
-          sku: div.querySelector("select")?.value,
+          sku: div.querySelector("[name=sku]")?.value,
+          bin: div.querySelector("[name=destination]")?.value,
         };
       });
       const o = {
@@ -1436,8 +1745,10 @@ function editor(kind, source = {}, edit = false) {
   $("#lines").onchange = (e) => {
     if (e.target.name !== "sku") return;
     const x = db.inventory.find((a) => a.id === e.target.value);
-    if (!x) return;
     const r = e.target.closest(".line");
+    r.querySelector(".destination").hidden = !x;
+    if (!x) return;
+    r.querySelector("[name=destination]").value = x.defaultBin;
     for (const [name, value] of Object.entries({
       item: x.name,
       unit: x.unit,
@@ -1558,7 +1869,8 @@ function detail(o) {
         ["Item", "Qty", "Unit", "Cost", "Received", "Total"],
         o.lines.map((l) =>
           row([
-            esc((l.sku ? l.sku + " · " : "") + l.item),
+            esc((l.sku ? l.sku + " · " : "") + l.item) +
+              (l.bin ? "<br><small>" + esc(l.bin) + "</small>" : ""),
             esc(l.qty),
             esc(l.unit),
             money(l.price),
@@ -1655,12 +1967,18 @@ function receive(o) {
     o.lines
       .map((l, i) => {
         const remain = +(l.qty - l.received).toFixed(3);
-        return field(
-          esc(l.item) + " (" + esc(l.unit) + ")",
-          "q" + i,
-          remain,
-          "number",
-          'required step="0.001" min="0" max="' + remain + '"',
+        return (
+          field(
+            esc(l.item) + " (" + esc(l.unit) + ")",
+            "q" + i,
+            remain,
+            "number",
+            'required step="' +
+              (l.sku ? "1" : "0.001") +
+              '" min="0" max="' +
+              remain +
+              '"',
+          ) + (l.sku ? chooseBin("Receive into", "bin" + i, l.bin) : "")
         );
       })
       .join(""),

@@ -9,7 +9,7 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 | server.mjs | Local HTTP and optional team HTTPS listeners |
 | api.mjs | Accounts, sessions, SQLite transactions, revisions and audit events |
 | workflow.mjs | Permissions, order state changes and demand reconciliation |
-| inventory.mjs | SKU settings, movements, incoming supply and replenishment calculations |
+| inventory.mjs | SKU and bin balances, transfers, warehouse eligibility, incoming supply and replenishment calculations |
 | model.mjs | Shared calculations, CSV handling and synthetic data |
 | index.html, app.mjs, style.css | Purchasing interface |
 | desk/ | Bundled Demand Desk client and planning logic |

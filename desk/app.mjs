@@ -229,6 +229,7 @@ function display(data) {
     $("metrics").after(inventory);
   }
   const ledger = node("div");
+  const wasOpen = $("inventoryBins")?.open || false;
   ledger.id = "balances";
   inventory.replaceChildren(
     node("h2", "Live inventory"),
@@ -243,6 +244,9 @@ function display(data) {
     [
       "SKU",
       "On hand",
+      "Production supply",
+      "Available",
+      "Held",
       "On order",
       "Reorder at",
       "Suggested",
@@ -252,6 +256,9 @@ function display(data) {
     (data.inventory || []).map((x) => [
       x.id,
       x.onHand,
+      x.site || "All warehouses",
+      x.available,
+      x.held,
       x.summary.incoming,
       x.point,
       x.summary.qty,
@@ -259,6 +266,40 @@ function display(data) {
       x.summary.waiting || x.summary.hold || x.summary.reason,
     ]),
     "Current inventory",
+  );
+  const locations = (data.warehouses || []).flatMap((w) =>
+    w.bins.map((b) => ({
+      path: w.code + "/" + b.code,
+      site: w.code,
+      available: b.available,
+    })),
+  );
+  const expand = node("details");
+  expand.open = wasOpen;
+  expand.id = "inventoryBins";
+  const target = node("div");
+  target.id = "binStock";
+  expand.append(node("summary", "Warehouse and bin balances"), target);
+  inventory.append(expand);
+  table(
+    "binStock",
+    ["SKU", "Bin", "On hand", "Incoming", "Planning"],
+    (data.inventory || []).flatMap((x) =>
+      locations
+        .filter((b) => x.balances[b.path] != null || x.summary.byBin[b.path])
+        .map((b) => [
+          x.id,
+          b.path,
+          x.balances[b.path] || 0,
+          x.summary.byBin[b.path] || 0,
+          !b.available
+            ? "Hold"
+            : x.site && x.site !== b.site
+              ? "Other warehouse"
+              : "Available",
+        ]),
+    ),
+    "Warehouse balances",
   );
   let summary = $("purchases");
   if (!summary) {
@@ -273,8 +314,15 @@ function display(data) {
     summary.append(target);
     table(
       "schedule",
-      ["Order", "Material", "Due", "Scheduled", "Received"],
-      data.included.map((o) => [o.id, o.material, o.date, o.qty, o.received]),
+      ["Order", "Material", "Due", "Scheduled", "Received", "Planned bin"],
+      data.included.map((o) => [
+        o.id,
+        o.material,
+        o.date,
+        o.qty,
+        o.received,
+        o.bin,
+      ]),
       "Linked purchase orders",
     );
   } else

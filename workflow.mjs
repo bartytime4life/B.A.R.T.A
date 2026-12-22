@@ -22,6 +22,9 @@ import {
   adjust,
   move,
   stockLine,
+  createLocation,
+  transfer,
+  availability,
 } from "./inventory.mjs";
 export const roles = [
   "Admin",
@@ -119,6 +122,7 @@ export function initial(mode, legacy) {
 }
 export function reconcile(db) {
   prepare(db);
+  availability(db);
   if (!db.plan) {
     recommendations(db);
     return;
@@ -221,6 +225,13 @@ export function apply(db, user, c) {
   const v = c.data || {},
     doc = () => byId([...db.orders, ...db.requests], c.id);
   switch (c.type) {
+    case "warehouse":
+    case "bin":
+      allow("Planner");
+      return createLocation(db, c);
+    case "transfer":
+      allow("Receiver");
+      return transfer(db, c, user);
     case "inventory":
       allow("Buyer", "Planner");
       return configure(db, c, user);
@@ -296,6 +307,7 @@ export function apply(db, user, c) {
           v.lines[i].sku ||
             (!i && demand?.id) ||
             (prior || parent)?.lines[i]?.sku,
+          v.lines[i].bin ?? (prior || parent)?.lines[i]?.bin,
         ),
       );
       for (const existing of (prior || parent)?.lines || []) {
@@ -488,9 +500,22 @@ export function apply(db, user, c) {
           l.received = +(l.received + q).toFixed(3);
           check(l.received <= l.qty, "Receipt exceeds remaining quantity");
           if (l.sku && q)
-            move(db, stock(db, l.sku), q, "Purchase receipt", user.name, o.id);
+            move(
+              db,
+              stock(db, l.sku),
+              q,
+              "Purchase receipt",
+              user.name,
+              o.id,
+              v["bin" + i] ?? l.bin,
+            );
           n += q;
-          return l.item + " × " + q;
+          return (
+            l.item +
+            " × " +
+            q +
+            (l.sku && q ? " → " + (v["bin" + i] ?? l.bin) : "")
+          );
         })
         .join(", ");
       check(n > 0, "Enter a quantity");

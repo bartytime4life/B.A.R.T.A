@@ -71,6 +71,99 @@ if (!process.argv[2]) {
     auto: true,
   };
   const config = { type: "inventory", data: part };
+  const facilities = initial("demo");
+  const itemAt = facilities.inventory[0];
+  const original = itemAt.onHand;
+  const west = {
+    type: "warehouse",
+    data: { code: "WEST", name: "Western depot" },
+  };
+  const holdBin = {
+    type: "bin",
+    data: { site: "WEST", code: "QA", available: false },
+  };
+  const transfer = (from, to, qty) => ({
+    type: "transfer",
+    id: itemAt.id,
+    data: { from, to, qty, reason: "Relocation" },
+  });
+  const main = "MAIN/GENERAL",
+    westBin = "WEST/GENERAL",
+    qa = "WEST/QA";
+  assert.throws(
+    () => run(facilities, w, west),
+    (e) => e.status === 403,
+  );
+  run(facilities, p, west);
+  run(facilities, p, holdBin);
+  assert.throws(() => run(facilities, p, holdBin), /unique bin/);
+  assert.throws(
+    () => run(facilities, p, transfer(main, qa, 1)),
+    (e) => e.status === 403,
+  );
+  run(facilities, w, transfer(main, westBin, 20));
+  assert.equal(itemAt.onHand, original);
+  assert.equal(facilities.sync.plan.materials[0].stock, original);
+  assert.equal(
+    facilities.movements[0].reference,
+    facilities.movements[1].reference,
+  );
+  const priorMoves = facilities.movements.length;
+  assert.throws(
+    () => run(facilities, w, transfer(westBin, main, 21)),
+    /Insufficient/,
+  );
+  assert.throws(() => run(facilities, w, transfer(main, main, 1)), /different/);
+  assert.throws(
+    () => run(facilities, w, transfer(main, "WEST/NONE", 1)),
+    /Unknown/,
+  );
+  assert.equal(facilities.movements.length, priorMoves);
+  run(facilities, w, transfer(westBin, qa, 5));
+  assert.equal(facilities.sync.plan.materials[0].stock, original - 5);
+  run(facilities, w, {
+    type: "movement",
+    id: itemAt.id,
+    data: { bin: westBin, kind: "Count", qty: 12, reason: "Cycle count" },
+  });
+  assert.equal(itemAt.onHand, original - 3);
+  assert.equal(itemAt.balances[main], original - 20);
+  run(facilities, p, {
+    type: "inventory",
+    id: itemAt.id,
+    data: { ...itemAt, site: "WEST", defaultBin: westBin },
+  });
+  assert.equal(facilities.sync.plan.materials[0].stock, 12);
+  assert.equal(itemAt.held, 5);
+  assert.equal(itemAt.elsewhere, original - 20);
+  run(facilities, w, transfer(qa, westBin, 5));
+  assert.equal(facilities.sync.plan.materials[0].stock, 17);
+  const pooled = initial("empty");
+  run(pooled, p, west);
+  run(pooled, p, { ...config, data: { ...part, onHand: 50, site: "MAIN" } });
+  const relocation = transfer(main, westBin, 50);
+  relocation.id = part.id;
+  assert.equal(run(pooled, w, relocation).length, 0);
+  assert.equal(pooled.inventory[0].summary.hold, "Transfer available");
+  run(pooled, w, {
+    type: "movement",
+    id: part.id,
+    data: { kind: "Issue", bin: westBin, qty: 50, reason: "Dispatch" },
+  });
+  assert.equal(pooled.requests[0].lines[0].bin, main);
+  const migration = initial("demo");
+  delete migration.warehouses;
+  for (const x of migration.inventory) {
+    delete x.balances;
+    delete x.defaultBin;
+    delete x.site;
+  }
+  reconcile(migration);
+  reconcile(migration);
+  assert.deepEqual(migration.inventory[0].balances, { [main]: original });
+  console.log(
+    "Warehouse migration, hold bins, transfers, location counts and scoped planning passed",
+  );
   assert.throws(
     () => run(independent, w, config),
     (e) => e.status === 403,
@@ -153,6 +246,17 @@ if (!process.argv[2]) {
     [6, 3],
   );
   assert.deepEqual(mixed.sync.plan.purchasingOrders, [draft.result]);
+  run(mixed, p, west);
+  run(mixed, p, holdBin);
+  run(mixed, w, {
+    type: "receive",
+    id: draft.result,
+    data: { q0: 3, q1: 0, bin0: qa },
+  });
+  assert.equal(tracks[0].balances[qa], 3);
+  assert.equal(tracks[0].summary.byBin[main], 3);
+  assert.equal(mixed.sync.plan.materials[0].stock, before[0] + 2);
+  assert.equal(mixed.sync.included[0].qty, 3);
   console.log(
     "Inventory, automatic requests, mixed receipts and order limits passed",
   );
@@ -289,6 +393,9 @@ if (!process.argv[2]) {
   assert.equal(db.requests[0].status, "Approved");
   for (const type of [
     "inventory",
+    "bin",
+    "warehouse",
+    "transfer",
     "movement",
     "policy",
     "settings",
@@ -356,11 +463,52 @@ if (!process.argv[2]) {
       revision: st.revision,
       uid: st.user.id,
     });
+    let revision = 2;
+    for (const command of [
+      { type: "warehouse", data: { code: "WEST", name: "West" } },
+      {
+        type: "inventory",
+        data: {
+          id: "BOX",
+          name: "Box",
+          unit: "ea",
+          supplier: "Persistent Vendor",
+          onHand: 10,
+          point: 2,
+          safety: 1,
+          target: 12,
+          lead: 1,
+          multiple: 1,
+          price: 2,
+          auto: false,
+        },
+      },
+      {
+        type: "transfer",
+        id: "BOX",
+        data: {
+          from: "MAIN/GENERAL",
+          to: "WEST/GENERAL",
+          qty: 6,
+          reason: "Restock",
+        },
+      },
+    ])
+      await call("change", {
+        ...command,
+        revision: revision++,
+        uid: st.user.id,
+      });
   } else {
     const st = await call("login", auth);
     assert.equal(st.db.suppliers[0].name, "Persistent Vendor");
-    assert.equal(st.revision, 2);
-    assert.equal(st.db.history.length, 2);
+    assert.equal(st.revision, 5);
+    assert.equal(st.db.history.length, 5);
+    assert.deepEqual(st.db.inventory[0].balances, {
+      "MAIN/GENERAL": 4,
+      "WEST/GENERAL": 6,
+    });
+    assert.equal(st.db.movements[0].reference, st.db.movements[1].reference);
     console.log("Accounts, records and activity survived a database restart");
   }
 }

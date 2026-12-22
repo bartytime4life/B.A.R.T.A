@@ -237,6 +237,38 @@ try {
   assert.equal(stocked.requests.filter((x) => x.automatic).length, 1);
   assert.equal(stocked.requests[0].status, "Requested");
   assert.equal(stocked.inventory.find((x) => x.id === "STEEL").onHand, 13);
+  await click(p, "View warehouses");
+  await click(p, "Add warehouse");
+  await fill(p, "code", "WEST");
+  await fill(p, "name", "West dock");
+  await click(p, "Save warehouse");
+  await wait(p, "WEST · West dock");
+  await click(p, "Add bin");
+  await p.selectOption("dialog [name=site]", "WEST");
+  await fill(p, "code", "QA");
+  await p.selectOption("dialog [name=availability]", "Hold");
+  await click(p, "Save bin");
+  await wait(p, "QA");
+  await click(p, "Inventory");
+  await click(p, "STEEL");
+  await click(p, "Transfer");
+  await p.selectOption("dialog [name=to]", "WEST/QA");
+  await fill(p, "qty", "4");
+  await fill(p, "reason", "Inspection");
+  await click(p, "Post transfer");
+  await desk.waitForFunction(
+    () =>
+      document.querySelector("#balances tbody td:nth-child(4)")?.textContent ===
+      "9",
+  );
+  await desk.locator("#inventoryBins summary").click();
+  await wait(desk, "WEST/QA");
+  const moved = (await state(p)).db;
+  const steel = moved.inventory.find((x) => x.id === "STEEL");
+  assert.deepEqual(steel.balances, { "MAIN/GENERAL": 9, "WEST/QA": 4 });
+  assert.equal(steel.onHand, 13);
+  assert.equal(moved.requests.filter((x) => x.automatic).length, 1);
+  assert.equal(moved.movements[0].reference, moved.movements[1].reference);
   await click(p, "Settings");
   await click(p, "Edit rules");
   await fill(p, "second", "100");

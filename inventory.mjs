@@ -12,11 +12,77 @@ function count(n, min = 0, max = 1000000) {
   return n;
 }
 export const stock = (db, id) => db.inventory.find((x) => x.id === id);
-export function move(db, item, delta, reason, by, reference = "") {
+const home = "MAIN/GENERAL";
+function bin(db, path) {
+  valid(typeof path === "string", "Select a warehouse and bin.");
+  const [site, code] = path.split("/");
+  const found = db.warehouses
+    .find((w) => w.code === site)
+    ?.bins.find((b) => b.code === code);
+  valid(found && path === site + "/" + code, "Unknown warehouse or bin.");
+  return found;
+}
+function usable(db, x, path) {
+  return bin(db, path).available && (!x.site || path.split("/")[0] === x.site);
+}
+function locate(x) {
+  x.defaultBin ??= home;
+  x.site ??= "";
+  x.balances ??= { [x.defaultBin]: x.onHand };
+}
+export function createLocation(db, c) {
+  const code = String(c.data.code ?? "")
+    .trim()
+    .toUpperCase();
+  valid(
+    /^[A-Z0-9_-]{1,20}$/.test(code),
+    "Use 1–20 letters, numbers, hyphens or underscores.",
+  );
+  if (c.type === "warehouse") {
+    const name = String(c.data.name ?? "").trim();
+    valid(
+      name && name.length <= 80 && !db.warehouses.some((w) => w.code === code),
+      "Enter a name and unique warehouse code.",
+    );
+    db.warehouses.push({
+      code,
+      name,
+      bins: [{ code: "GENERAL", available: true }],
+    });
+    return "Warehouse created · " + code + " · " + name;
+  }
+  const w = db.warehouses.find((w) => w.code === c.data.site);
+  valid(
+    w &&
+      typeof c.data.available === "boolean" &&
+      !w.bins.some((b) => b.code === code),
+    "Select a warehouse and a unique bin code.",
+  );
+  w.bins.push({ code, available: c.data.available });
+  return (
+    "Bin created · " + w.code + "/" + code + (c.data.available ? "" : " · Hold")
+  );
+}
+export function move(
+  db,
+  item,
+  delta,
+  reason,
+  by,
+  reference = "",
+  path = item.defaultBin || home,
+) {
+  locate(item);
+  bin(db, path);
+  const next = (item.balances[path] || 0) + delta;
+  valid(next >= 0, "Insufficient stock in " + path + ".");
   count(item.onHand + delta);
+  item.balances[path] = count(next);
   item.onHand += delta;
   db.movements.unshift({
     sku: item.id,
+    bin: path,
+    binBalance: next,
     delta,
     balance: item.onHand,
     reason,
@@ -28,6 +94,22 @@ export function move(db, item, delta, reason, by, reference = "") {
 export function prepare(db) {
   db.inventory ??= [];
   db.movements ??= [];
+  db.warehouses ??= [
+    {
+      code: "MAIN",
+      name: "Main warehouse",
+      bins: [{ code: "GENERAL", available: true }],
+    },
+  ];
+  for (const x of db.inventory) locate(x);
+  for (const m of db.movements) {
+    if (!m.bin) {
+      m.bin = home;
+      m.binBalance = m.balance;
+    }
+  }
+  for (const doc of [...db.orders, ...db.requests])
+    for (const l of doc.lines) if (l.sku) l.bin ??= home;
   for (const m of db.plan?.materials || []) {
     if (stock(db, m.id)) continue;
     const x = {
@@ -65,6 +147,7 @@ export function prepare(db) {
         )
           continue;
         l.sku = x.id;
+        l.bin = home;
         if (
           doc === order &&
           l.received &&
@@ -95,6 +178,8 @@ export function configure(db, c, user) {
     return s.trim();
   };
   const values = {
+    site: v.site ?? current?.site ?? "",
+    defaultBin: v.defaultBin ?? current?.defaultBin ?? home,
     name: label(v.name),
     supplier: label(v.supplier),
     unit: current?.unit || label(v.unit),
@@ -106,6 +191,10 @@ export function configure(db, c, user) {
     price: v.price,
     auto: v.auto,
   };
+  valid(
+    usable(db, values, values.defaultBin),
+    "Choose an available default bin within the planning warehouse.",
+  );
   valid(
     values.point >= values.safety && values.target > values.point,
     "Reorder point must cover safety stock. Target must exceed the reorder point.",
@@ -143,13 +232,46 @@ export function adjust(db, c, user) {
     "Choose a movement and give a reason.",
   );
   const qty = count(v.qty, v.kind === "Count" ? 0 : 1);
+  const path = v.bin ?? x.defaultBin;
+  bin(db, path);
   const delta =
-    v.kind === "Count" ? qty - x.onHand : v.kind === "Issue" ? -qty : qty;
+    v.kind === "Count"
+      ? qty - (x.balances[path] || 0)
+      : v.kind === "Issue"
+        ? -qty
+        : qty;
   valid(x.onHand + delta >= 0, "Insufficient stock for this issue.");
-  move(db, x, delta, v.kind + " · " + v.reason.trim(), user.name);
-  return x.id + " · " + v.kind + " " + qty + " · Balance " + x.onHand;
+  move(db, x, delta, v.kind + " · " + v.reason.trim(), user.name, "", path);
+  return (
+    x.id +
+    " · " +
+    v.kind +
+    " " +
+    qty +
+    " · " +
+    path +
+    " · Bin balance " +
+    x.balances[path]
+  );
 }
-export function stockLine(db, line, sku) {
+export function transfer(db, c, user) {
+  const x = stock(db, c.id),
+    { from, to, qty, reason } = c.data;
+  bin(db, from);
+  bin(db, to);
+  count(qty, 1);
+  valid(x && from !== to, "Choose two different bins.");
+  valid(
+    typeof reason === "string" && reason.trim() && reason.length <= 250,
+    "Enter the transfer reason.",
+  );
+  valid(x.balances[from] >= qty, "Insufficient stock in " + from + ".");
+  const ref = "TR-" + ++db.seq;
+  move(db, x, -qty, "To " + to + " · " + reason.trim(), user.name, ref, from);
+  move(db, x, qty, "From " + from + " · " + reason.trim(), user.name, ref, to);
+  return ref + " · " + x.id + " × " + qty + " · " + from + " → " + to;
+}
+export function stockLine(db, line, sku, path) {
   if (!sku) return;
   const x = stock(db, sku);
   valid(
@@ -158,6 +280,8 @@ export function stockLine(db, line, sku) {
   );
   count(line.qty, 1);
   line.sku = sku;
+  line.bin = path ?? x.defaultBin;
+  bin(db, line.bin);
 }
 export function supply(db) {
   const plan = structuredClone(db.plan),
@@ -167,7 +291,7 @@ export function supply(db) {
     const x = stock(db, m.id);
     valid(x.unit === "ea", "Demand Desk material " + x.id + " must use ea.");
     Object.assign(m, {
-      stock: x.onHand,
+      stock: x.available,
       safety: x.safety,
       lead: x.lead,
       multiple: x.multiple,
@@ -182,6 +306,10 @@ export function supply(db) {
       const m = plan.materials.find((m) => m.id === l.sku);
       if (!m) continue;
       const qty = l.qty - l.received;
+      if (!usable(db, stock(db, l.sku), l.bin)) {
+        if (qty) skipped.push(o.id);
+        continue;
+      }
       if (
         qty &&
         (index < 0 || index >= plan.weeks || m.receipt[index] + qty > 1000000)
@@ -196,6 +324,7 @@ export function supply(db) {
         qty,
         date: o.due,
         received: l.received,
+        bin: l.bin,
       });
     }
   }
@@ -206,6 +335,18 @@ export function supply(db) {
     ]),
   ];
   return { plan, included, skipped: [...new Set(skipped)] };
+}
+export function availability(db) {
+  for (const x of db.inventory) {
+    x.available = 0;
+    x.elsewhere = 0;
+    x.held = 0;
+    for (const [path, n] of Object.entries(x.balances)) {
+      if (usable(db, x, path)) x.available += n;
+      else if (bin(db, path).available) x.elsewhere += n;
+      else x.held += n;
+    }
+  }
 }
 export function recommendations(db) {
   const forecast = db.sync ? calculate(db.sync.plan).materials : [];
@@ -221,16 +362,21 @@ export function recommendations(db) {
         !["Converted", "Rejected"].includes(o.status) &&
         o.lines.some((l) => l.sku === x.id),
     );
-    const incoming = orders
+    const outstanding = orders
       .filter(open)
       .flatMap((o) => o.lines)
-      .filter((l) => l.sku === x.id)
+      .filter((l) => l.sku === x.id);
+    const incoming = outstanding
+      .filter((l) => usable(db, x, l.bin))
       .reduce((s, l) => s + l.qty - l.received, 0);
+    const byBin = {};
+    for (const l of outstanding)
+      byBin[l.bin] = (byBin[l.bin] || 0) + l.qty - l.received;
     const external =
       db.plan?.materials
         .find((a) => a.id === x.id)
         ?.receipt.reduce((n, q) => n + q, 0) || 0;
-    const position = x.onHand + incoming + external;
+    const position = x.available + incoming + external;
     const low = position <= x.point ? x.target - position : 0;
     const first = m?.buckets.find((b) => b.proposed);
     const need = m?.buckets.reduce((sum, b) => sum + b.proposed, 0) || 0;
@@ -243,17 +389,20 @@ export function recommendations(db) {
         ? "Reorder point"
         : "Stock covered";
     const hold =
-      qty && (qty > 1000000 || x.onHand + qty > 1000000)
-        ? "Review quantity"
-        : qty &&
-            db.policy?.maximum != null &&
-            Math.round(x.price * qty * 100) / 100 > db.policy.maximum
-          ? "Over order limit"
-          : "";
+      qty && x.elsewhere >= qty
+        ? "Transfer available"
+        : qty && (qty > 1000000 || x.onHand + qty > 1000000)
+          ? "Review quantity"
+          : qty &&
+              db.policy?.maximum != null &&
+              Math.round(x.price * qty * 100) / 100 > db.policy.maximum
+            ? "Over order limit"
+            : "";
     x.summary = {
       position,
       external,
       incoming,
+      byBin,
       qty,
       due,
       release: shift(due, -7 * x.lead),

@@ -114,7 +114,7 @@ const attempts = new Map();
 function snapshot(user, desk = false) {
   const { revision, data } = get("SELECT * FROM workspace");
   const db = JSON.parse(data);
-  if (!db.inventory) reconcile(db);
+  if (!db.warehouses) reconcile(db);
   if (desk)
     return {
       revision,
@@ -124,16 +124,36 @@ function snapshot(user, desk = false) {
       decisions: db.decisions,
       skipped: db.sync?.skipped,
       included: db.sync?.included,
+      warehouses: db.warehouses,
       inventory: db.inventory
         .filter((x) => x.summary.planned)
-        .map(({ id, onHand, point, target, auto, summary }) => ({
-          id,
-          onHand,
-          point,
-          target,
-          auto,
-          summary,
-        })),
+        .map(
+          ({
+            id,
+            onHand,
+            point,
+            target,
+            auto,
+            summary,
+            site,
+            available,
+            balances,
+            held,
+            elsewhere,
+          }) => ({
+            site,
+            available,
+            balances,
+            held,
+            elsewhere,
+            id,
+            onHand,
+            point,
+            target,
+            auto,
+            summary,
+          }),
+        ),
     };
   db.buyer = user.name;
   db.history = sql
@@ -286,7 +306,7 @@ export async function api(req, res, path) {
         409,
       );
       const db = JSON.parse(row.data);
-      if (!db.inventory) reconcile(db);
+      if (!db.warehouses) reconcile(db);
       let msg;
       if (v.type === "invite") {
         requireRole(user);
@@ -341,6 +361,9 @@ export async function api(req, res, path) {
             "csv",
             "inventory",
             "movement",
+            "transfer",
+            "warehouse",
+            "bin",
             "policy",
           ].includes(v.type)
         ) {
