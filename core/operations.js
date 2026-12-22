@@ -82,6 +82,13 @@ const Ops = (() => {
     const d={config:structuredClone(normalize(config)),locations:["Main"],moves:[],suppliers:[],purchases:[],sales:[]};
     return number(d,analyze(d));
   }
+  // Purchase orders in these states are on their way. Earlier states still need approval.
+  const inbound=["issued","in_transit","partially_received"];
+  // What Purchasing Manager holds for a purchased item, when this desk is connected and the
+  // item IDs match. Its stock and orders then replace the desk's own for that item.
+  function linked(d,item){
+    return item&&!item.center&&d.shared&&Object.hasOwn(d.shared.items,item.id)?d.shared.items[item.id]:null;
+  }
   // Permanent IDs shared with Purchasing Manager and Ledger, as set out in
   // docs/alignment/ids.json. A number is never reused, even after a cancellation.
   function number(d,x){
@@ -146,6 +153,8 @@ const Ops = (() => {
     const d=structuredClone(upgrade(original)), c=d.config=normalize(d.config);
     const item=c.items.find(i=>i.name===a.item);
     const week=n=>num(n,1,c.horizon);
+    const own=name=>check(!linked(d,c.items.find(i=>i.name===name)),
+      name+" is kept in Purchasing Manager. Record its stock and orders there.");
     function move(name,qty,location,reason){
       check(d.locations.includes(location),"Unknown location");
       check(balance(d,name,location)+qty>=0,"Insufficient stock here");
@@ -169,7 +178,7 @@ const Ops = (() => {
         const next=structuredClone(normalize(a.config));
         check(!c.weekStart||next.weekStart,"Keep the Week 1 Monday. Shared dates depend on it.");
         for(const i of next.items)i.id??=c.items.find(j=>j.name===i.name)?.id;
-        if(d.sales.length||d.moves.length||d.purchases.length){
+        if(d.sales.length||d.moves.length||d.purchases.length||d.shared){
           check(c.currency===next.currency&&
             c.items.every(i=>next.items.some(j=>i.name===j.name&&!!i.center===!!j.center))&&
             c.products.every(p=>next.products.some(q=>p.name===q.name&&p.unit===q.unit&&p.stocked===q.stocked)),
@@ -186,11 +195,22 @@ const Ops = (() => {
       case "week":
         c.currentWeek=week(a.week);
         break;
+      case "purchasing":
+        if(!a.shared){
+          check(d.shared,"This desk does not use Purchasing Manager.");
+          delete d.shared;
+          break;
+        }
+        check(c.weekStart,"Set the Week 1 Monday in Settings first.");
+        if(JSON.stringify(d.shared)===JSON.stringify(a.shared))return original;
+        d.shared=structuredClone(a.shared);
+        break;
       case "location":
         check(!d.locations.includes(label(a.name)),"Location already exists");
         d.locations.push(a.name); break;
       case "adjust": case "transfer":{
         check(item,"Unknown item");
+        own(item.name);
         const qty=num(a.qty,1);
         if(a.type==="transfer"){
           check(a.location!==a.to,"Choose different locations");
@@ -227,6 +247,7 @@ const Ops = (() => {
         const po=d.purchases.find(p=>p.id===a.id);
         check(po&&!po.cancelled&&po.received<po.qty,"Choose an open purchase order.");
         check(c.weekStart,"Set a planning Monday and time zone in Settings first.");
+        if(!a.remove)own(po.item);
         const source=a.source;
         check(["supplier","carrier"].includes(source),"Choose a feed type.");
         if(!po.tracking)po.tracking={};
@@ -263,6 +284,7 @@ const Ops = (() => {
       case "arrival":{
         const po=d.purchases.find(p=>p.id===a.id);
         check(po&&!po.cancelled&&po.received<po.qty&&a.arrival,"Choose an open order and delivery time.");
+        own(po.item);
         setArrival(po,a,c);
         po.pendingETA=false;
         if(po.tracking)po.lastUpdate=Date.now();
@@ -270,6 +292,7 @@ const Ops = (() => {
       }
       case "purchase":
         check(item&&!item.center&&d.suppliers.includes(a.supplier),"Choose a purchased item and supplier");
+        own(item.name);
         week(a.placed);
         if(!a.arrival)check(a.placed<=week(a.due),"Delivery cannot precede placement");
         check(c.products.some(p=>(p.strategy!=="ETO"||p.approved)&&uses(c,p.name,item.name)),"Engineering approval pending");
@@ -287,6 +310,7 @@ const Ops = (() => {
         check(po&&!po.cancelled&&po.received<po.qty,"No open order");
         if(a.type==="cancel") po.cancelled=true;
         else{
+          own(po.item);
           po.received+=num(a.qty,1,po.qty-po.received);
           move(po.item,a.qty,a.location,"PO "+po.id);
         }
@@ -377,13 +401,26 @@ const Ops = (() => {
     });
     const open=p=>p.cancelled?0:p.qty-p.received;
     const clock=clockFor(c);
+    // Orders the plan and budget count: Purchasing Manager's for its items, the desk's for the rest.
+    const sharedOrders=c.items.flatMap(i=>linked(d,i)?.orders??[]);
+    const isLinked=new Set(c.items.filter(i=>linked(d,i)).map(i=>i.name));
+    const purchases=d.purchases.filter(p=>!isLinked.has(p.item));
     const items=c.items.map(i=>{
       label(i.name);
       check(!("stock" in i||"receipts" in i),"Use inventory movements and purchase orders for supply");
       if(!i.center) num(i.cost);
       const receipts={},arrivals=[];
       let tracked=false;
-      for(const p of d.purchases){
+      const shared=linked(d,i);
+      for(const o of shared?.orders??[]){
+        const qty=o.qty-o.received,week=clock.weekOf(o.due);
+        if(!inbound.includes(o.status)||qty<=0||week>horizon)continue;
+        const due=Math.max(week,current);
+        receipts[due]=(receipts[due]??0)+qty;
+        // Expected from the start of its due date, unless that week has passed.
+        if(week>=current)arrivals.push({week,at:clock.elapsed(week,(Date.parse(o.due)-Date.parse(clock.date(week)))/60000),qty});
+      }
+      for(const p of purchases){
         if(p.item===i.name&&open(p)){
           if(Object.keys(p.tracking??{}).length||p.pendingETA)tracked=true;
           if(p.pendingETA||p.due>horizon)continue;
@@ -393,7 +430,7 @@ const Ops = (() => {
           if(p.arrivalMinute!=null&&p.due>=current)arrivals.push({...clock.locate(p.arrivalMinute),qty:open(p)});
         }
       }
-      return {...i,stock:balance(d,i.name),receipts,arrivals,tracked};
+      return {...i,stock:shared?shared.stock:balance(d,i.name),receipts,arrivals,tracked};
     });
     const input={items,capacity:c.capacity,horizon,policy:c.policy??{},products:stats.map(s=>s.input),
       calendars:c.calendars??[],locks:d.locks??[],timeZone:c.timeZone,weekStart:c.weekStart,currentWeek:current};
@@ -411,8 +448,9 @@ const Ops = (() => {
       product.margin=product.revenue-product.standard*sum(product.sold);
     }
     const revenue=sum(d.sales.map(s=>s.price*saleUnits(s)));
-    const committed=sum(d.purchases.map(p=>(open(p)+p.received)*p.price));
-    const outstanding=sum(d.purchases.map(p=>open(p)*p.price));
+    const due=o=>inbound.includes(o.status)?Math.max(0,o.qty-o.received):0;
+    const committed=sum(purchases.map(p=>(open(p)+p.received)*p.price))+sum(sharedOrders.map(o=>(due(o)+o.received)*o.price));
+    const outstanding=sum(purchases.map(p=>open(p)*p.price))+sum(sharedOrders.map(o=>due(o)*o.price));
     const proposals=sum(result.rows.filter(r=>!r.make).map(r=>r.net*costs.get(r.name)));
     const overtimeMinutes=sum(result.loads.map(l=>l.overtime??0));
     const overtimeRate=num(c.overtimeRate??c.rate);
@@ -437,6 +475,8 @@ const Ops = (() => {
       const downstream=weeks.map((_,w)=>sum(stats.map((p,j)=>p.sold[w]*factors[j])));
       const upstream=weeks.map(()=>0);
       for(const p of d.purchases)if(p.item===i.name)upstream[p.placed-1]+=p.received+open(p);
+      // The shared files give due dates but not the week an order was placed.
+      if(isLinked.has(i.name))return {name:i.name,downstream,upstream:weeks.map(()=>0),ratio:null,alert:false,linked:true};
       const base=variance(downstream), actual=variance(upstream);
       const ratio=base?actual/base:null;
       return {name:i.name,downstream,upstream,ratio,alert:ratio===null?actual>0:ratio>=c.threshold};
@@ -444,6 +484,6 @@ const Ops = (() => {
     return {input,result,stats,signals,revenue,margin,inventory,committed,outstanding,proposals,labor,overtimeMinutes,
       budgetLeft:c.budget-committed-proposals};
   }
-  return {create,change,upgrade,analyze,balance,normalize,resize,supplierDrive,saleUnits};
+  return {inbound,linked,create,change,upgrade,analyze,balance,normalize,resize,supplierDrive,saleUnits};
 })();
 if(typeof module!=="undefined") module.exports=Ops;
