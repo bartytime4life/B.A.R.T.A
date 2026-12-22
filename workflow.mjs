@@ -8,6 +8,7 @@ import {
   open,
   committed,
   match,
+  billed,
   parseCSV,
   merge,
 } from "./model.mjs";
@@ -587,26 +588,36 @@ export function apply(db, user, c) {
         supplier: o.supplier,
         due: date(v.due),
         amount: num(+v.amount),
+        extras: num(+(v.extras || 0)),
         status: "Unpaid",
       };
       check(
-        committed(o) &&
-          (!i || (i.po === o.id && i.status !== "Paid")) &&
-          !db.invoices.some(
-            (j) => j !== i && (j.po === o.id || j.id === data.id),
-          ),
-        "Check invoice number and order",
+        [data.amount, data.extras].every((n) => +n.toFixed(2) === n) &&
+          data.amount + data.extras > 0,
+        "Enter an amount above zero with up to two decimal places.",
+      );
+      check(
+        committed(o) && (!i || (i.po === o.id && i.status !== "Paid")),
+        "Check the invoice and its order.",
+      );
+      check(
+        !db.invoices.some((j) => j !== i && j.id === data.id),
+        "That invoice number is already recorded.",
+      );
+      check(
+        i || !data.amount || billed(db, o) < total(o),
+        "Other invoices already cover every item on this order. Enter only extra charges.",
       );
       if (i) Object.assign(i, data);
       else db.invoices.unshift(data);
-      return data.id + (match(db, data) ? " matched" : " on hold");
+      return data.id + (match(db, i || data) ? " matched" : " on hold");
     }
     case "pay": {
       allow("Finance");
       const i = byId(db.invoices, c.id);
       check(
         i.status === "Unpaid" && match(db, i),
-        "Fully receive and match before payment",
+        "Receive the invoiced items before payment.",
       );
       i.status = "Paid";
       return i.id + " marked paid";
