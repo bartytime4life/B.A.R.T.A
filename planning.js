@@ -182,7 +182,9 @@ if(typeof location!=="undefined" && location.hash==="#desk"){
       const stream=new EventSource("/api/events");
       stream.onmessage=async()=>{
         try{
-          const latest=(await (await fetch("/api/desks")).json()).find(r=>r.id===initial.deskId);
+          const response=await fetch("/api/desks");
+          if(!response.ok)throw Error();
+          const latest=(await response.json()).find(r=>r.id===initial.deskId);
           if(!latest||latest.version<=version)return;
           const next={...Ops.analyze(latest.data).input,name:latest.data.config.name,deskId:latest.id,version:latest.version,selected:products[current].name};
           version=latest.version;

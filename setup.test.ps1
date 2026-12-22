@@ -108,6 +108,19 @@ try {
     Assert ($desks.id -contains 'kept') 'Desk data was lost after quitting'
     Write-Output 'Restart, quit and reopen passed'
 
+    $body = @{command='create';name='Pat';password='correct horse battery'} | ConvertTo-Json
+    $null = Invoke-RestMethod "$url/api/accounts" -Method Post -Headers @{Origin=$url} -ContentType 'application/json' -Body $body
+    $blocked = $false
+    try { $null = Get-DeskData '/api/desks' } catch { $blocked = $true }
+    Assert $blocked 'The desk opened without signing in'
+    Assert ((Get-DeskData '/api/sharing').privateOnly) 'The monitor lost access after sign-in was turned on'
+    Restart-DeskServer
+    Assert (Test-DeskServer) 'The desk was not recognized after a restart with sign-in on'
+    Assert ($null -ne (Get-DeskData '/api/backups').enabled) 'The monitor did not pick up the new key'
+    & $shell -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $local 'desk-tray.ps1') -SmokeTest | Out-Host
+    Assert (!$LASTEXITCODE) 'Tray window check failed with sign-in on'
+    Write-Output 'Tray and monitor with sign-in on passed'
+
     $server = Get-Listener
     $ErrorActionPreference = 'Continue'
     $message = & $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $other 'setup.ps1') -NoUpdate -NoBrowser 2>&1 | Out-String

@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);
 const online=location.protocol==="http:", key="pdd.desks.v1";
-const pages=["Overview","Inventory","Purchasing","Sales & POS","Bullwhip","Financials","Settings","Shift calendar"];
+const pages=["Overview","Inventory","Purchasing","Sales & POS","Bullwhip","Financials","Settings","Shift calendar","People & changes"];
 let records=[],active=localStorage.getItem("deskId")||"",page=0,d,c,x,dirty=false,seq=0;
 let weeks=[],now=1,selected='';
 const sum=xs=>xs.reduce((a,b)=>a+b,0);
@@ -69,8 +69,9 @@ $("new").onclick=()=>go(-1);
 $("desk").onchange=()=>{active=$("desk").value;go(0)};
 $("content").oninput=()=>{dirty=true};
 async function refresh(force=false){
+  if(signedOut())return;
   const ticket=++seq;
-  const list=online?await (await fetch("/api/desks")).json():JSON.parse(localStorage.getItem(key)||"[]");
+  const list=online?await answer(await api("/api/desks")):JSON.parse(localStorage.getItem(key)||"[]");
   if(ticket!==seq)return;
   if(!force&&JSON.stringify(list)===JSON.stringify(records))return;
   if(!force&&dirty){notice("New data available. Finish or discard edits, then reload before saving.");return}
@@ -84,7 +85,7 @@ async function save(action,id=active){
     if(action.type==="create"&&version)throw Error("Choose a different desk ID");
     let duplicate;
     if(online){
-      const response=await fetch("/api/desks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,version,action})});
+      const response=await api("/api/desks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,version,action})});
       const result=await response.json();
       if(!response.ok)throw Error(result);
       duplicate=result.duplicate;
@@ -219,7 +220,7 @@ function currentWeek(){
 }
 const size=bytes=>bytes<1048576?Math.max(1,Math.round(bytes/1024))+" KB":(bytes/1048576).toFixed(1)+" MB";
 async function backupCommand(body){
-  const response=await fetch("/api/backups",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const response=await api("/api/backups",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   const result=await response.json();
   if(!response.ok)throw Error(result);
   return result;
@@ -227,7 +228,7 @@ async function backupCommand(body){
 function backupWarning(){
   if(!online)return;
   const host=node($("content"),"div");
-  fetch("/api/backups").then(r=>r.json()).then(({error})=>{
+  api("/api/backups").then(r=>r.json()).then(({error})=>{
     if(error&&host.isConnected)node(host,"p","Automatic backup failed · "+error+". See Backups in Settings.","warn");
   }).catch(()=>{});
 }
@@ -239,7 +240,7 @@ function backups(){
     try{await work();window.scrollTo(0,0)}catch(e){notice(e.message);window.scrollTo(0,0)}
   };
   async function show(){
-    const {enabled,directory,error,files}=await (await fetch("/api/backups")).json();
+    const {enabled,directory,error,files}=await (await api("/api/backups")).json();
     if(!host.isConnected)return;
     host.replaceChildren();
     if(!enabled){node(host,"p","Backups are off for this server.");return}
@@ -300,7 +301,7 @@ function feedStatus(){
   const host=$("feedHealth");
   if(!host||!online)return;
   sharingStatus();
-  fetch("/api/feeds").then(r=>r.json()).then(data=>{
+  api("/api/feeds").then(r=>r.json()).then(data=>{
     if(!host.isConnected)return;
     const {enabled,checks,files=[]}=data.connectors;
     const list=$("supplierFile");
@@ -372,7 +373,7 @@ function tracking(open,clock){
 }
 async function sharingCommand(command,name){
   try{
-    const response=await fetch("/api/sharing",{method:"POST",headers:{"Content-Type":"application/json"},
+    const response=await api("/api/sharing",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({command,id:active,name})});
     const result=await response.json();
     if(!response.ok)throw Error(result);
@@ -386,7 +387,7 @@ async function sharingStatus(){
   if(!host)return;
   const ticket=++sharingTicket;
   try{
-    const {google,account,error,connecting,page:loginPage,results,privateOnly,resumeVerified,audit=[],auditing,native,desktopAudit,lastProbe,pausedUntil,intervalMinutes}=await (await fetch("/api/sharing")).json();
+    const {google,account,error,connecting,page:loginPage,results,privateOnly,resumeVerified,audit=[],auditing,native,desktopAudit,lastProbe,pausedUntil,intervalMinutes}=await (await api("/api/sharing")).json();
     if(!host.isConnected||ticket!==sharingTicket)return;
     host.replaceChildren();
     node(host,"strong",account?"OneDrive · "+account:connecting?"Waiting for Microsoft authorization":native?"OneDrive desktop · Windows status only":"OneDrive cloud monitoring offline");
@@ -800,19 +801,28 @@ function render(){
   }
   $("desk").replaceChildren();$("nav").replaceChildren();$("content").replaceChildren();
   records.forEach(r=>$("desk").add(new Option(r.data.config.name+" · "+r.id,r.id,false,r.id===active)));
-  if(d)pages.forEach((title,i)=>button($("nav"),title,()=>go(i)).className=i===page?"active":"");
+  if(d)pages.forEach((title,i)=>{if(online||i<8)button($("nav"),title,()=>go(i)).className=i===page?"active":""});
   $("title").textContent=pages[page]||"New business";
   $("context").textContent=page===-1?"WORKSPACE SETUP":c.name+" · "+c.profile+" · "+c.horizon+" weeks"+" · "+c.currency;
-  if(page===-1)setup();else [overview,inventory,purchasing,sales,signals,finance,settings,shiftCalendar][page]();
+  if(page===-1)setup();else [overview,inventory,purchasing,sales,signals,finance,settings,shiftCalendar,people][page]();
+  // The page behind this button needs a desk to show.
+  if(online&&!session.required)$("account").hidden=!d;
+  if(viewOnly()&&page!==8){
+    for(const b of $("content").querySelectorAll("button[type=submit]")){b.disabled=true;b.title="Your role can view the desk but not change it."}
+  }
 }
 function sync(){refresh().catch(e=>notice(e.message))}
 $("connection").textContent=online?"Connecting…":"Browser storage only";
 if(location.hash==="#suppliers")page=pages.indexOf("Purchasing");
-refresh(true).then(()=>{
+startSession().then(()=>refresh(true)).then(()=>{
   if(online){
     setInterval(()=>{if(!document.hidden&&$("feedHealth"))feedStatus()},15000);
-    const stream=new EventSource("/api/events");
-    stream.onmessage=()=>{$("connection").textContent="Live · Local server";sync();feedStatus();window.refreshPermissions?.()};
-    stream.onerror=()=>{$("connection").textContent="Reconnecting…"};
+    listen=()=>{
+      const stream=new EventSource("/api/events");
+      stream.onmessage=()=>{$("connection").textContent="Live · Local server";sync();feedStatus();window.refreshPermissions?.()};
+      // A closed stream means the session ended. The next request asks the person to sign in.
+      stream.onerror=()=>{$("connection").textContent="Reconnecting…";if(stream.readyState===2)sync()};
+    };
+    listen();
   }else window.addEventListener("storage",sync);
 }).catch(e=>notice(e.message));

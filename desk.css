@@ -24,6 +24,12 @@ button:disabled{opacity:.55;cursor:default}
 .forecast{display:flex;gap:10px;flex:1 0 100%;min-width:0;overflow:auto;padding-bottom:10px}
 .forecast label{flex:0 0 104px}
 body{margin:0;background:#f4f5ef;color:#183736;font:15px/1.5 system-ui}
+#signIn{width:min(420px,92vw);border:0;border-radius:14px;color:inherit;padding:22px}
+#signIn::backdrop{background:#0a2426ee}
+#signIn form{display:grid}
+#signInError:not(:empty){color:#854011}
+#account{color:#183736}
+.change{max-width:420px;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
 header{display:flex;align-items:center;gap:24px;background:#103637;color:white;padding:18px 4%;flex-wrap:wrap}
 header strong{font-size:18px;margin-right:auto;letter-spacing:-.5px}
 a,header span{color:#bcf0d6;font-size:14px}
