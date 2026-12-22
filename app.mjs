@@ -1,4 +1,13 @@
-import { day, total, open, committed, parseCSV, match } from "./model.mjs";
+import {
+  day,
+  total,
+  open,
+  committed,
+  parseCSV,
+  match,
+  requiredReviews,
+  exceedsLimit,
+} from "./model.mjs";
 import { shift } from "./desk/planning.mjs";
 const $ = (s) => document.querySelector(s),
   modal = $("dialog"),
@@ -689,7 +698,15 @@ function records(p) {
       );
     case "Approvals":
       return [
-        ["Reference", "Description", "Supplier", "Due", "Value", "Status"],
+        [
+          "Reference",
+          "Description",
+          "Supplier",
+          "Due",
+          "Value",
+          "Reviews",
+          "Status",
+        ],
         pending().map((o) =>
           row(
             [
@@ -698,6 +715,7 @@ function records(p) {
               supplier(o.supplier),
               date(o.due),
               money(total(o)),
+              (o.reviews?.length || 0) + " of " + (o.requiredReviews ?? 1),
               badge(o.status),
             ],
             () => detail(o),
@@ -1159,6 +1177,11 @@ function editor(kind, source = {}, edit = false) {
 function detail(o) {
   const po = o.id.startsWith("PO-"),
     s = o.status;
+  const blocked =
+    po &&
+    ["Draft", "Pending approval", "Approved"].includes(s) &&
+    exceedsLimit(db, o);
+  const reviews = o.reviews || [];
   const transition = (label, status, primary = false) =>
     btn(
       label,
@@ -1175,15 +1198,23 @@ function detail(o) {
   )
     tools +=
       btn("Edit", () => editor(po ? "PO" : "PR", o, true), "pencil") +
-      (po ? transition("Submit for approval", "Pending approval", true) : "");
+      (po && !blocked
+        ? transition("Submit for approval", "Pending approval", true)
+        : "");
+  if (po && can("Buyer") && ["Pending approval", "Approved"].includes(s))
+    tools += btn("Return to draft", () => {
+      if (confirm("Clear all approvals and return this order to draft?"))
+        change({ type: "transition", id: o.id, status: "Draft" }, true);
+    });
   if (
     ["Requested", "Pending approval"].includes(s) &&
     can("Approver") &&
+    !reviews.some((r) => r.id === user.id) &&
     ![o.author, o.editor, o.submittedBy].includes(user.id)
   )
     tools +=
       transition("Reject", "Rejected") +
-      transition("Approve", "Approved", true);
+      (blocked ? "" : transition("Approve", "Approved", true));
   if (!po && can("Buyer") && ["Approved", "Sourcing"].includes(s))
     tools +=
       btn("RFQ", () => exportRFQ(o), "download") +
@@ -1194,7 +1225,7 @@ function detail(o) {
         "shopping-cart",
         "primary",
       );
-  if (po && can("Buyer") && s === "Approved")
+  if (po && !blocked && can("Buyer") && s === "Approved")
     tools += transition("Mark issued", "Issued", true);
   if (po && can("Buyer") && s === "Issued")
     tools += transition("Mark in transit", "In transit");
@@ -1276,15 +1307,38 @@ function detail(o) {
             ),
           ])
         : "") +
-      (o.reviewedBy
+      (blocked
+        ? '<p class="danger">Above the current order limit of ' +
+          money(db.policy.maximum) +
+          ". Reduce the draft total before submitting.</p>"
+        : "") +
+      reviews
+        .map(
+          (r) =>
+            "<p>" +
+            esc(r.decision) +
+            " · " +
+            esc(r.name) +
+            " · " +
+            esc(new Date(r.time).toLocaleString()) +
+            "</p>",
+        )
+        .join("") +
+      (o.reviewedBy && !reviews.length
         ? "<p>Reviewed by " +
           esc(o.reviewer) +
           " · " +
           esc(o.reviewedAt) +
           "</p>"
         : ["Requested", "Pending approval"].includes(s)
-          ? "<p>Requires an independent approver.</p>"
-          : "") +
+          ? o.requiredReviews === 2
+            ? "<p>" +
+              reviews.length +
+              " of 2 approvals · Two independent reviewers required.</p>"
+            : "<p>Requires an independent approver.</p>"
+          : s === "Draft" && requiredReviews(db, o) === 2
+            ? "<p>Two independent reviewers required on submission.</p>"
+            : "") +
       db.receipts
         .filter((r) => r.po === o.id)
         .map(
@@ -1616,6 +1670,36 @@ function reports() {
       )
       .join("");
 }
+function policyForm() {
+  const opts = 'min="0.01" max="10000000000" step="0.01"';
+  form(
+    "Approval rules",
+    field(
+      "Second approval at or above (" + db.currency + ")",
+      "second",
+      db.policy?.second ?? "",
+      "number",
+      opts,
+    ) +
+      field(
+        "Maximum per purchase order (" + db.currency + ")",
+        "maximum",
+        db.policy?.maximum ?? "",
+        "number",
+        opts,
+      ) +
+      '<p class="wide">Leave either amount blank to turn that rule off. The review count is set when a request or order is submitted. Two reviews require two eligible people besides the submitter. The order maximum also applies to pending approvals and orders awaiting issue.</p>',
+    "Save rules",
+    (v) =>
+      change({
+        type: "policy",
+        data: {
+          second: v.second ? Number(v.second) : null,
+          maximum: v.maximum ? Number(v.maximum) : null,
+        },
+      }),
+  );
+}
 function settingsBody() {
   const members = can()
     ? '<section class="card table"><div class="split"><h2>Team members</h2>' +
@@ -1660,6 +1744,16 @@ function settingsBody() {
           "download",
         )
       : "") +
+    '</div></section><section class="card table"><div class="split"><h2>Approval rules</h2>' +
+    (can() ? btn("Edit rules", policyForm, "sliders-horizontal") : "") +
+    '</div><div class="toolbar">' +
+    (db.policy?.second
+      ? "Two reviewers from " + money(db.policy.second)
+      : "One independent reviewer") +
+    " · " +
+    (db.policy?.maximum
+      ? "Maximum per order " + money(db.policy.maximum)
+      : "No order maximum") +
     "</div></section>" +
     members
   );

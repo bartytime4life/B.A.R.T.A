@@ -97,7 +97,42 @@ if (!process.argv[2]) {
   cmd(f, "pay", { id: "SAMPLE" });
   assert.equal(db.invoices[0].status, "Paid");
   cmd(p, "scenario", { uplift: 10, delay: 1 });
+  const admin = { id: 7, role: "Admin", name: "Taylor" };
+  const policy = (second, maximum) =>
+    cmd(admin, "policy", { data: { second, maximum } });
+  assert.throws(() => policy(-1, null));
+  policy(100, 500);
+  const create = (price, kind = "PO") =>
+    cmd(a, "document", {
+      kind,
+      data: { ...data, lines: [{ item: "Test", unit: "ea", qty: 1, price }] },
+    });
+  const high = create(500.01);
+  assert.throws(() => transition(a, high, "Pending approval"), /exceeds/);
+  const edge = create(500);
+  transition(a, edge, "Pending approval");
+  transition(b, edge, "Approved");
+  assert.equal(db.orders[0].status, "Pending approval");
+  assert.throws(() => transition(b, edge, "Approved"), /different reviewer/);
+  assert.throws(() => transition(a, edge, "Issued"));
+  transition(admin, edge, "Approved");
+  policy(null, 499);
+  assert.throws(() => transition(a, edge, "Issued"), /exceeds/);
+  transition(a, edge, "Draft");
+  assert.deepEqual(db.orders[0].reviews, []);
+  policy(100, 500);
+  const at = create(100, "PR");
+  policy(null, null);
+  transition(b, at, "Approved");
+  assert.equal(db.requests[0].status, "Requested");
+  transition(admin, at, "Rejected");
+  assert.equal(db.requests[0].status, "Rejected");
+  policy(100, 500);
+  const low = create(99.99, "PR");
+  transition(b, low, "Approved");
+  assert.equal(db.requests[0].status, "Approved");
   for (const type of [
+    "policy",
     "settings",
     "scenario",
     "document",

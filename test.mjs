@@ -198,6 +198,29 @@ try {
   assert.equal(s.db.orders[0].reviewedBy, reviewer.user.id);
   assert.ok(s.db.history.some((e) => e.by.includes("reviewer")));
   await click(p, "Settings");
+  await click(p, "Edit rules");
+  await fill(p, "second", "100");
+  await fill(p, "maximum", "500");
+  await click(p, "Save rules");
+  await p.getByText(/Two reviewers from/).waitFor();
+  await click(p, "Purchase orders");
+  await click(p, "New purchase order");
+  await fill(p, "supplier", "Example");
+  await fill(p, "item", "Service");
+  await fill(p, "price", "501");
+  await click(p, "Save draft");
+  await p.getByText(/Above the current order limit/).waitFor();
+  assert.equal(
+    await p.getByRole("button", { name: "Submit for approval" }).count(),
+    0,
+  );
+  await click(p, "Edit");
+  await fill(p, "price", "100");
+  await click(p, "Save draft");
+  await click(p, "Submit for approval");
+  await wait(p, "0 of 2 approvals · Two independent reviewers required.");
+  await p.keyboard.press("Escape");
+  await click(p, "Settings");
   await click(p, "Second Reviewer");
   await p.selectOption("[name=active]", "Disabled");
   await click(p, "Save access");

@@ -3,6 +3,8 @@ import {
   seed,
   day,
   total,
+  requiredReviews,
+  exceedsLimit,
   open,
   committed,
   match,
@@ -217,6 +219,31 @@ export function apply(db, user, c) {
   const v = c.data || {},
     doc = () => byId([...db.orders, ...db.requests], c.id);
   switch (c.type) {
+    case "policy": {
+      allow();
+      function amount(value) {
+        if (value === null) return null;
+        check(
+          typeof value === "number" &&
+            value > 0 &&
+            value <= 1e10 &&
+            +value.toFixed(2) === value,
+          "Enter positive amounts with up to two decimal places.",
+        );
+        return value;
+      }
+      const second = amount(v.second),
+        maximum = amount(v.maximum);
+      db.policy = { second, maximum };
+      return (
+        "Approval rules · " +
+        db.currency +
+        " · Second review " +
+        (second ?? "off") +
+        " · PO maximum " +
+        (maximum ?? "off")
+      );
+    }
     case "settings":
       allow();
       check(typeof v.currency === "string" && /^[A-Z]{3}$/.test(v.currency));
@@ -260,6 +287,9 @@ export function apply(db, user, c) {
         editor: user.id,
         submittedBy: po ? null : user.id,
         reviewedBy: null,
+        reviewer: null,
+        reviewedAt: null,
+        reviews: [],
         date: prior?.date || day(),
         status: po ? "Draft" : "Requested",
         supplier: label(v.supplier, !po),
@@ -272,6 +302,7 @@ export function apply(db, user, c) {
         quotes: [],
       };
       check(Number.isSafeInteger(Math.round(total(o) * 100)));
+      if (!po) o.requiredReviews = requiredReviews(db, o);
       if (po && !prior && c.request) {
         const req = byId(db.requests, c.request);
         check(
@@ -298,6 +329,15 @@ export function apply(db, user, c) {
       const o = doc(),
         s = o.status,
         t = c.status;
+      if (
+        db.orders.includes(o) &&
+        ["Pending approval", "Approved", "Issued"].includes(t)
+      ) {
+        check(
+          !exceedsLimit(db, o),
+          "Order exceeds the current purchase order limit.",
+        );
+      }
       if (["Approved", "Rejected"].includes(t)) {
         allow("Approver");
         check(
@@ -310,6 +350,21 @@ export function apply(db, user, c) {
           "Another person must review this submission.",
           403,
         );
+        o.reviews ??= [];
+        check(
+          !o.reviews.some((r) => r.id === user.id),
+          "A different reviewer must make the next decision.",
+          403,
+        );
+        o.reviews.push({
+          id: user.id,
+          name: user.name,
+          decision: t,
+          time: new Date().toISOString(),
+        });
+        if (t === "Approved" && o.reviews.length < (o.requiredReviews ?? 1)) {
+          return o.id + " · First approval recorded, second review required";
+        }
         o.reviewedBy = user.id;
         o.reviewer = user.name;
         o.reviewedAt = new Date().toISOString();
@@ -317,6 +372,7 @@ export function apply(db, user, c) {
         buyer();
         check(db.orders.includes(o));
         const allowed = {
+          Draft: ["Pending approval", "Approved"],
           "Pending approval": ["Draft"],
           Issued: ["Approved"],
           "In transit": ["Issued"],
@@ -332,7 +388,21 @@ export function apply(db, user, c) {
           Object.hasOwn(allowed, t) && allowed[t].includes(s),
           "Invalid order transition",
         );
-        if (t === "Pending approval") o.submittedBy = user.id;
+        if (t === "Draft") {
+          Object.assign(o, {
+            reviews: [],
+            reviewedBy: null,
+            reviewer: null,
+            reviewedAt: null,
+            submittedBy: null,
+            requiredReviews: null,
+          });
+        }
+        if (t === "Pending approval") {
+          o.submittedBy = user.id;
+          o.requiredReviews = requiredReviews(db, o);
+          o.reviews = [];
+        }
         if (t === "Cancelled") check(!db.invoices.some((i) => i.po === o.id));
       }
       o.status = t;

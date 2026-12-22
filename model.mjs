@@ -42,6 +42,12 @@ export function day(n = 0) {
 }
 export const total = (o) =>
   Math.round(o.lines.reduce((s, l) => s + l.qty * l.price, 0) * 100) / 100;
+export function requiredReviews(db, o) {
+  return db.policy?.second != null && total(o) >= db.policy.second ? 2 : 1;
+}
+export function exceedsLimit(db, o) {
+  return db.policy?.maximum != null && total(o) > db.policy.maximum;
+}
 export const open = (o) =>
   ["Issued", "In transit", "Partial"].includes(o.status);
 export const committed = (o) => open(o) || o.status === "Received";

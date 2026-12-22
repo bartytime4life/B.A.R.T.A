@@ -39,6 +39,15 @@ Requisitions start in the approval queue. A buyer can download an RFQ from an ap
 
 The server validates writes against the current workspace revision. A concurrent save may require reopening the latest record and re-entering edits. While a form is open, the app defers automatic refresh to avoid replacing typed text. The shared database is designed for one small team on one server.
 
+## Approval rules and spending limits
+
+Admins can open **Settings → Edit rules**. Both amounts use the workspace currency. A blank second-review threshold keeps one independent approval for every submission. A blank order maximum leaves the order size unrestricted.
+
+- At or above the second-review threshold, a requisition or purchase order needs two different independent reviewers. Allow for at least three accounts including the submitter. The first approval leaves the document in the approval queue. Either reviewer can reject the document before final approval.
+- The review count is set at submission. Previously submitted documents keep their existing requirement. A rejected document must be revised and submitted again.
+- The per-order maximum applies when submitting, approving and issuing a purchase order. An order exactly at the maximum is allowed. Buyers can save larger drafts for revision. **Return to draft** clears reviews and requires a new submission. Existing activity records remain available.
+- These controls apply to each document individually. They do not track cumulative budget usage or convert amounts when the workspace currency changes.
+
 ## Live Production Demand Desk
 
 Open Demand Desk from the sidebar. The bundled version works on the shared server. The separate [Production Demand Desk](http://127.0.0.1:3000/) checkout on this PC also has the connector installed. Run `node server.mjs` in that checkout after restarting the PC if using the separate version. Sign in at 127.0.0.1 on port 4320 first and open or reload port 3000 using that same hostname and browser profile. The separate app retains its original offline mode without a session. Standalone edits made before connecting do not merge automatically.
