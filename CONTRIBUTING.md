@@ -9,6 +9,7 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 | server.mjs | Local HTTP and optional team HTTPS listeners |
 | api.mjs | Accounts, sessions, SQLite transactions, revisions and audit events |
 | workflow.mjs | Permissions, order state changes and demand reconciliation |
+| compliance.mjs | Supplier enrollment, document review, qualification gates and renewal reminders |
 | inventory.mjs | SKU and bin balances, transfers, warehouse eligibility, incoming supply and replenishment calculations |
 | counts.mjs | Count snapshots, saved sheets, stale checks, variance valuation and independent posting |
 | costing.mjs | Perpetual weighted-average and FIFO inventory values, receipt cost allocation and opening estimates |

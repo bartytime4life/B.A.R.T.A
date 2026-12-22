@@ -20,7 +20,30 @@ export function supplierNotifications(sql, env = process.env, send = fetch) {
     const counts = new Map(
       db.orders.map((o) => [o.id, o.portal?.messages.length || 0]),
     );
+    const prior = new Map(
+      db.suppliers.map((s) => [s.name, s.compliance?.notices.length || 0]),
+    );
     return () => {
+      for (const s of db.suppliers) {
+        const notices = s.compliance?.notices || [];
+        const added = notices.length - (prior.get(s.name) || 0);
+        if (added <= 0 || !active.get(s.name)) continue;
+        for (const notice of notices.slice(0, added).reverse()) {
+          const id = randomUUID();
+          insert.run(
+            id,
+            s.name,
+            JSON.stringify({
+              id,
+              supplier: s.name,
+              company: db.company,
+              from: "Compliance",
+              message: notice.body,
+              time: notice.time,
+            }),
+          );
+        }
+      }
       for (const o of db.orders) {
         const messages = o.portal?.messages || [];
         const added = messages.length - (counts.get(o.id) || 0);

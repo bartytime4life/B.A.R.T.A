@@ -1,3 +1,4 @@
+import { assessment } from "./compliance.mjs";
 import { committed, day, open, total } from "./model.mjs";
 
 // Freeze the comparison at issue. Never infer a historical price from today's rules.
@@ -102,14 +103,55 @@ export function scorecards(db, today = day()) {
     const measured = s.onTime + s.late + s.overdue;
     s.rate = measured ? Math.round((1000 * s.onTime) / measured) / 10 : null;
     s.reviewDue = !!s.review?.due && s.review.due <= today;
+    const q = assessment(
+      db.suppliers.find((v) => v.name === s.name),
+      db.requireQualification,
+      today,
+    );
+    s.qualification = q;
+    s.signals = [
+      ...q.reasons,
+      ...(q.warning ? ["Renewal due " + q.next] : []),
+      ...(s.overdue ? ["Overdue deliveries"] : []),
+      ...(s.corrective ? ["Open corrective actions"] : []),
+      ...(s.reviewDue ? ["Risk review due"] : []),
+      ...(["High", "Watch"].includes(s.review?.level)
+        ? ["Buyer risk rating"]
+        : []),
+    ];
     s.risk =
+      q.checks.some((c) => c.state === "Expired" || c.state === "Revoked") ||
+      ["Suspended", "Rejected", "Lapsed"].includes(q.status) ||
       s.review?.level === "High"
         ? "High"
-        : s.overdue || s.corrective || s.review?.level === "Watch"
+        : q.warning ||
+            q.blocked ||
+            s.reviewDue ||
+            s.overdue ||
+            s.corrective ||
+            s.review?.level === "Watch"
           ? "Watch"
           : s.review
             ? "Reviewed"
             : "Unreviewed";
   }
   return [...suppliers.values()];
+}
+
+// Persist transitions only. Repeated dashboard reads never add history.
+export function monitorRisk(db, today = day()) {
+  if (!db.suppliers.some((s) => s.compliance)) return 0;
+  let count = 0;
+  for (const card of scorecards(db, today)) {
+    const file = db.suppliers.find((s) => s.name === card.name)?.compliance;
+    if (!file) continue;
+    const { risk, signals, overdue, corrective } = card;
+    const { status, blocked } = card.qualification;
+    const item = { risk, signals, overdue, corrective, status, blocked };
+    const log = (file.riskLog ??= []);
+    if (JSON.stringify(log[0]?.item) === JSON.stringify(item)) continue;
+    log.unshift({ date: today, time: new Date().toISOString(), item });
+    count++;
+  }
+  return count;
 }

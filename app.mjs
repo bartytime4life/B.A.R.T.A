@@ -322,6 +322,16 @@ const held = (i) => !match(db, i) && i.status !== "Paid";
 function alerts() {
   return [
     [
+      "shield-alert",
+      "Supplier compliance alerts",
+      db.scorecards.filter(
+        (s) => s.qualification.blocked || s.qualification.warning,
+      ).length,
+      "Scorecards",
+      "Compliance alert",
+      "orange",
+    ],
+    [
       "calendar-clock",
       "Scheduled payments due",
       db.invoices.filter(
@@ -2625,6 +2635,8 @@ function scoreRows() {
       "Net PPV",
       "Follow-up",
       "Risk",
+      "Qualification",
+      "Renewal",
     ],
     db.scorecards.map((s) =>
       row(
@@ -2639,6 +2651,8 @@ function scoreRows() {
           s.priced ? valueAmount(s.ppv) : "—",
           s.review?.due ? date(s.review.due) : "—",
           badge(s.risk),
+          esc(s.qualification.status),
+          esc(s.qualification.next || "—"),
         ],
         () => scoreDetail(s),
         s.risk,
@@ -2646,6 +2660,9 @@ function scoreRows() {
           ...s.materials,
           ...s.orders.map((o) => o.id),
           s.reviewDue ? "Follow-up due" : "",
+          s.qualification.blocked || s.qualification.warning
+            ? "Compliance alert"
+            : "",
         ].join(" "),
       ),
     ),
@@ -2778,6 +2795,16 @@ function scoreDetail(s) {
       " missing completion dates · " +
       s.missing +
       " received lines without benchmarks</p>" +
+      (s.signals.length
+        ? "<p>Risk signals · " + esc(s.signals.join(" · ")) + "</p>"
+        : "") +
+      (vendor && can("Buyer", "Quality", "Approver")
+        ? btn(
+            "Qualification file",
+            () => qualificationFile(vendor.name),
+            "shield-check",
+          )
+        : "") +
       (s.materials.length
         ? "<p>Materials · " + esc(s.materials.join(", ")) + "</p>"
         : "") +
@@ -3332,6 +3359,10 @@ function listing() {
     '<div class="heading"><h1>' +
     (labels[page] || page) +
     '</h1><div class="tools">' +
+    (["Suppliers", "Scorecards"].includes(page) &&
+    can("Buyer", "Quality", "Approver")
+      ? btn("Qualification", qualificationList, "shield-check")
+      : "") +
     (["Inventory", "Traceability", "Receiving"].includes(page)
       ? btn("Scan barcode", () => scanner(), "scan-barcode", "primary")
       : "") +
@@ -4111,6 +4142,341 @@ let supplierFilter = "All orders";
 const transit = (o) =>
   (o.portal?.shipments || []).filter((s) => s.status === "In transit");
 const portalBill = (o) => o.portal?.bills[0];
+function qualificationList() {
+  const records = db.suppliers.map((s) => ({
+    name: s.name,
+    card: cardFor(s.name),
+  }));
+  const report = [
+    [
+      "Supplier",
+      "Qualification",
+      "New business",
+      "Pending files",
+      "Next renewal",
+      "Risk",
+    ],
+    records.map(({ name, card }) => {
+      const q = card.qualification;
+      return row(
+        [
+          esc(name),
+          esc(q.status),
+          q.blocked ? "Hold" : "Allowed",
+          q.checks.filter((c) => c.pending).length,
+          esc(q.next || "—"),
+          esc(card.risk),
+        ],
+        () => qualificationFile(name),
+      );
+    }),
+  ];
+  show(
+    "Supplier qualification",
+    '<div class="count-summary"><strong>' +
+      records.filter((r) => r.card.qualification.blocked).length +
+      " on hold</strong><strong>" +
+      records.filter((r) => r.card.qualification.warning).length +
+      " due within 30 days</strong></div><p>Qualification required for " +
+      (db.requireQualification ? "all" : "enrolled") +
+      ' suppliers. Select a supplier to manage onboarding.</p><div class="tools">' +
+      (can()
+        ? btn("Qualification policy", () =>
+            form(
+              "Qualification policy",
+              field(
+                "Require approval for",
+                "scope",
+                db.requireQualification
+                  ? "All suppliers"
+                  : "Enrolled suppliers",
+                ["Enrolled suppliers", "All suppliers"],
+              ) +
+                '<p class="wide">Applies to new awards, contract signatures, PO submissions, approvals and issue. Existing deliveries and payments continue.</p>',
+              "Save policy",
+              (v) =>
+                change({
+                  type: "requireQualification",
+                  data: { enabled: v.scope === "All suppliers" },
+                }),
+            ),
+          )
+        : "") +
+      btn(
+        "Export status",
+        () => csv(...report, "Supplier-qualification"),
+        "download",
+      ) +
+      "</div>" +
+      table(report),
+  );
+}
+function qualificationFile(name) {
+  const external = user.role === "Supplier";
+  const file = external
+    ? db.compliance
+    : db.suppliers.find((s) => s.name === name)?.compliance;
+  const q = external ? file.summary : cardFor(name).qualification;
+  const submit = (type) => (data) => change({ type, id: name, data });
+  const enroll = () =>
+    form(
+      "Start onboarding · " + name,
+      '<label class="wide">Required certificates · one per line<textarea name="certificates" placeholder="Quality management certificate"></textarea></label>' +
+        '<label class="wide">Other documents · one per line<textarea name="documents" placeholder="Business registration"></textarea></label>' +
+        field("Insurance type", "insurance", "", "text", "") +
+        amount("Minimum coverage · " + esc(db.currency), "minimum", 0) +
+        '<p class="wide">Specify at least one requirement. Starting onboarding blocks new commitments until approval. Requirements are fixed for this file.</p>',
+      "Start onboarding",
+      submit("enrollSupplier"),
+    );
+  if (!file)
+    return show(
+      name,
+      "<p>This supplier has no qualification file.</p>" +
+        (can("Buyer", "Quality")
+          ? btn("Start onboarding", enroll, "clipboard-list", "primary")
+          : ""),
+    );
+  const profile = file.profile;
+  const edit = () =>
+    form(
+      "Business profile",
+      field("Legal business name", "legal", profile?.legal || name) +
+        field("Registration reference", "registration", profile?.registration) +
+        field("Business address", "address", profile?.address) +
+        field("Primary contact", "contact", profile?.contact) +
+        field("Business email", "email", profile?.email, "email"),
+      "Submit profile",
+      submit("supplierProfile"),
+    );
+  const upload = (req) =>
+    form(
+      "Upload · " + req.label,
+      field(
+        req.kind === "Insurance" ? "Insurer" : "Issuing organization",
+        "issuer",
+      ) +
+        field(
+          req.kind === "Insurance" ? "Policy number" : "Document reference",
+          "reference",
+        ) +
+        field("Effective date", "start", day(), "date") +
+        field(
+          "Valid through",
+          "expiry",
+          "",
+          "date",
+          req.kind === "Document" ? "" : "required",
+        ) +
+        (req.kind === "Insurance"
+          ? amount("Coverage · " + esc(db.currency), "limit", "", 0.01)
+          : "") +
+        '<label class="wide">PDF, PNG or JPEG · up to 3 MiB<input id="evidenceFile" type="file" accept=".pdf,.png,.jpg,.jpeg" required></label>',
+      "Submit evidence",
+      (v, f) => {
+        const attachment = $("#evidenceFile").files[0];
+        if (!attachment || attachment.size > 3145728)
+          return toast("Choose a file up to 3 MiB.");
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (modal.open && f.isConnected)
+            submit("supplierEvidence")({
+              ...v,
+              key: req.key,
+              file: reader.result.split(",")[1],
+            });
+        };
+        reader.onerror = () => toast("Cannot read attachment.");
+        reader.readAsDataURL(attachment);
+      },
+    );
+  const review = (d, req, state) =>
+    form(
+      state + " · " + req.label,
+      field("Feedback shared with supplier", "feedback") +
+        (state === "Verified" && req.kind === "Insurance"
+          ? field("Confirmation date", "checked", day(), "date") +
+            field(
+              "Insurer or broker confirmation reference · internal",
+              "confirmation",
+            ) +
+            '<p class="wide">Confirm policy status, insured legal name, coverage and dates directly with the insurer or broker before verifying.</p>'
+          : ""),
+      state === "Verified" ? "Confirm verification" : "Save review",
+      (v) => submit("reviewEvidence")({ ...v, state, document: d.id }),
+    );
+  const decision = (status) =>
+    form(
+      status + " · " + name,
+      field("Reason shared with supplier", "reason") +
+        (status === "Qualified"
+          ? field("Qualified through", "until", day(365), "date")
+          : ""),
+      "Record decision",
+      (v) => submit("supplierDecision")({ ...v, status }),
+    );
+  const controls =
+    (external || can("Buyer")) &&
+    (!profile ||
+      (file.decisions?.[0]?.status !== "Qualified" &&
+        q.status !== "Qualified" &&
+        q.status !== "Lapsed"))
+      ? btn(profile ? "Edit profile" : "Complete profile", edit, "building-2")
+      : "";
+  show(
+    name + " · " + q.status,
+    "<p>" +
+      esc(
+        [
+          q.blocked
+            ? "New commitments on hold"
+            : "Qualified through " + q.until,
+          ...q.reasons,
+          q.warning ? "Renewal due " + q.next : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      ) +
+      "</p>" +
+      (profile
+        ? "<p>" +
+          esc(
+            [
+              profile.legal,
+              profile.registration,
+              profile.address,
+              profile.contact,
+              profile.email,
+            ].join(" · "),
+          ) +
+          "</p>"
+        : "") +
+      '<div class="tools">' +
+      controls +
+      (can("Approver")
+        ? (q.ready
+            ? btn(
+                "Qualify supplier",
+                () => decision("Qualified"),
+                "check",
+                "primary",
+              )
+            : "") +
+          btn("Suspend", () => decision("Suspended")) +
+          btn("Reject", () => decision("Rejected"))
+        : "") +
+      "</div>" +
+      q.checks
+        .map(
+          (req) =>
+            "<h3>" +
+            esc(req.label) +
+            " · " +
+            esc(req.state) +
+            "</h3><p>" +
+            esc(req.kind) +
+            (req.kind === "Insurance"
+              ? " · Minimum " + valueAmount(req.minimum)
+              : "") +
+            (req.pending ? " · Awaiting review" : "") +
+            "</p>" +
+            (profile && !req.pending && (external || can("Buyer"))
+              ? btn("Upload " + req.label, () => upload(req), "upload")
+              : "") +
+            file.documents
+              .filter((d) => d.key === req.key)
+              .map(
+                (d) =>
+                  '<div class="orderNote"><p><a download href="/api/evidence/' +
+                  encodeURIComponent(d.id) +
+                  '">' +
+                  esc(d.filename) +
+                  "</a> · " +
+                  esc(
+                    [
+                      d.state,
+                      d.issuer,
+                      d.reference,
+                      d.start,
+                      d.expiry || "No expiry",
+                      d.feedback,
+                    ]
+                      .filter(Boolean)
+                      .join(" · "),
+                  ) +
+                  (d.limit ? " · " + valueAmount(d.limit) : "") +
+                  "</p>" +
+                  (d.history || [])
+                    .map(
+                      (h) =>
+                        "<p>" +
+                        esc(
+                          [
+                            h.state,
+                            h.by,
+                            h.time.slice(0, 10),
+                            h.checked,
+                            h.confirmation,
+                            h.feedback,
+                          ]
+                            .filter(Boolean)
+                            .join(" · "),
+                        ) +
+                        "</p>",
+                    )
+                    .join("") +
+                  (can("Quality") && user.id !== d.uid
+                    ? d.state === "Submitted"
+                      ? btn("Verify", () => review(d, req, "Verified")) +
+                        btn("Return", () => review(d, req, "Returned"))
+                      : d.state === "Verified"
+                        ? btn("Revoke", () => review(d, req, "Revoked"))
+                        : ""
+                    : "") +
+                  "</div>",
+              )
+              .join(""),
+        )
+        .join("") +
+      (external
+        ? "<h3>Updates</h3>" +
+          file.notices
+            .map(
+              (n) => "<p>" + esc(n.time.slice(0, 10) + " · " + n.body) + "</p>",
+            )
+            .join("")
+        : "<h3>Risk history</h3>" +
+          table([
+            ["Date", "Risk", "Qualification", "Signals"],
+            (file.riskLog || []).map((h) =>
+              row(
+                [
+                  h.date,
+                  h.item.risk,
+                  h.item.status,
+                  h.item.signals.join(" · ") || "Clear",
+                ].map(esc),
+              ),
+            ),
+          ]) +
+          "<h3>Qualification history</h3>" +
+          table([
+            ["Decision", "By", "Date", "Through", "Reason", "Evidence"],
+            file.decisions.map((d) =>
+              row(
+                [
+                  d.status,
+                  d.by,
+                  d.time.slice(0, 10),
+                  d.until || "—",
+                  d.reason,
+                  d.evidence?.join(", ") || "—",
+                ].map(esc),
+              ),
+            ),
+          ])),
+  );
+}
 function renderSupplier() {
   document.title = "Supplier portal · " + db.company;
   document.body.classList.add("supplierPortal");
@@ -4141,6 +4507,20 @@ function renderSupplier() {
     esc(user.login) +
     "</p></div>" +
     btn("Change password", password, "key-round") +
+    (db.compliance
+      ? '</div><section class="card settings"><div class="split"><h2>Onboarding · ' +
+        esc(db.compliance.summary.status) +
+        "</h2>" +
+        btn(
+          "Compliance documents",
+          () => qualificationFile(db.supplier),
+          "shield-check",
+          "primary",
+        ) +
+        "</div><p>" +
+        esc(db.compliance.notices[0]?.body) +
+        "</p></section><div>"
+      : "") +
     '</div><div class="tools">' +
     Object.entries(views)
       .map(([label, select]) =>

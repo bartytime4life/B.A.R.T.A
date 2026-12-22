@@ -41,6 +41,19 @@ Requisitions start in the approval queue. A buyer can download an RFQ from an ap
 
 The server validates writes against the current workspace revision. A concurrent save may require reopening the latest record and re-entering edits. While a form is open, the app defers automatic refresh to avoid replacing typed text. The shared database is designed for one small team on one server.
 
+## Supplier onboarding and qualification
+
+1. Open **Suppliers → Qualification** as a Buyer, Quality user or Admin. Enroll a registered supplier. Choose 1–20 distinct requirements, including any certificates, general documents and up to one insurance coverage with a minimum limit. Check these carefully before saving. Requirements are fixed at enrollment.
+2. The linked supplier can open **Compliance documents** in the portal. Complete the business profile and upload a PDF, PNG or JPEG up to 3 MiB per submission. A Buyer or Admin can enter this information on the supplier's behalf. Certificates and insurance require expiration dates. Upload replacements as new versions.
+3. A Quality user or Admin other than the uploader reviews each file. Confirm coverage with the insurer or broker independently, then record the check date and private confirmation reference. The app checks dates and minimum coverage. It does not contact insurers, authenticate certificates or scan attachments for malware. Return incomplete submissions with feedback or revoke invalid evidence.
+4. An Approver or Admin independent of the submissions can qualify the supplier once all requirements are current. Record a reason and next review date. Suspend a qualified supplier before editing its profile. Changing legal identity requires fresh evidence.
+
+Enrollment immediately blocks new PO submissions, approvals, issues, RFQ awards and contract signatures until qualification. Admins can extend this rule to all suppliers under **Qualification policy**. Existing receipts and payments can continue. Verified evidence remains valid through its expiry date while a replacement awaits review. A missing current document or overdue qualification review causes a lapse.
+
+The server checks internal risk signals after changes and on its daily check. Review changes in **Risk history**. Portal notices cover onboarding and decisions, with renewal reminders at 30 days, 7 days, on the due date and after expiry. The optional supplier webhook also relays these notices without a PO number. Demand Desk shows qualification, next renewal and holds on new commitments. Evidence and private verification details stay in Purchasing Manager.
+
+Use a full SQLite backup to retain uploaded files. JSON exports omit the attachment bytes. Protect the database and backups as confidential supplier records.
+
 ## Supplier portal
 
 1. A Buyer creates a supplier. In **Settings → Add member**, an Admin chooses **Supplier** and the exact supplier organization. Create a separate account for each contact. Give the contact the HTTPS workspace address and initial credentials through a secure channel. The same login opens the portal automatically. Localhost is only reachable on the host PC.
@@ -184,7 +197,7 @@ Open **Scorecards** for all-time metrics by exact supplier name. Search by suppl
 - **On-time rate** divides orders fully received by the due date by all orders completed with known dates plus outstanding overdue orders. An order counts once, even with partial deliveries. A receipt on the due date qualifies. Open orders due today or later, cancellations and completed orders with unknown receipt dates stay outside the denominator. A dash means no eligible observations.
 - **Purchase price variance** uses cumulative received quantity times the difference between PO unit price and the positive SKU estimate captured at issue. If no positive estimate exists, a single matching approved requisition line with a positive price supplies the benchmark. Match by SKU and unit, or item description and unit for non-stock purchases. Later price edits leave the benchmark unchanged. Costs above benchmark are positive. The calculation excludes landed charges and rounds each line to cents. Older orders without benchmarks display a dash and are excluded from net variance.
 - **Risk reviews** are available to Buyers and Admins. Choose Watch or High, record the next action and set a follow-up date. The notification panel links to due reviews. Mark Reviewed to clear a manual flag and preserve the review history. Overdue orders automatically trigger Watch unless the supplier is already High. Unreviewed means no manual assessment has been recorded.
-- **Demand Desk** displays delivery, open PO and risk information under Live inventory. The action queue flags Watch and High suppliers. Risk is advisory. It does not stop replenishment, reject quotes or change lead times. Review notes stay in Purchasing Manager.
+- **Demand Desk** displays delivery, open PO and risk information under Live inventory. The action queue flags Watch and High suppliers. Risk ratings are advisory. Qualification holds separately restrict new commitments. Review notes stay in Purchasing Manager.
 
 ## Inventory and automatic replenishment
 

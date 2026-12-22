@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { calculate, exportActions } from "./desk/planning.mjs";
-import { parseCSV, blank, merge } from "./model.mjs";
+import { parseCSV, blank, merge, day } from "./model.mjs";
 import { readFileSync } from "node:fs";
 const list = calculate(JSON.parse(readFileSync("desk/demo.json"))).actions;
 const db = blank();
@@ -484,6 +484,74 @@ try {
       (tr) =>
         tr.cells[0].textContent === "Vendor Test" &&
         tr.cells[5].textContent === "High",
+    ),
+  );
+  const openQualification = async () => {
+    await click(p, "Qualification");
+    await p
+      .locator("dialog")
+      .getByRole("button", { name: "Vendor Test", exact: true })
+      .click();
+  };
+  await openQualification();
+  await click(p, "Start onboarding");
+  await fill(p, "insurance", "Liability");
+  await fill(p, "minimum", "1000");
+  await click(p, "Start onboarding");
+  await wait(p, "Vendor Test · Onboarding started");
+  await desk.waitForFunction(() =>
+    document.querySelector("#supplierRows").textContent.includes("On hold"),
+  );
+  await vendor.reload();
+  await click(vendor, "Compliance documents");
+  await click(vendor, "Complete profile");
+  await fill(vendor, "contact", "Shipping");
+  await fill(vendor, "registration", "REG-001");
+  await fill(vendor, "address", "Test address");
+  await fill(vendor, "email", "test@example.invalid");
+  await click(vendor, "Submit profile");
+  await wait(vendor, "Vendor Test · Profile submitted");
+  await click(vendor, "Compliance documents");
+  await click(vendor, "Upload Liability");
+  await fill(vendor, "issuer", "Example Insurance");
+  await fill(vendor, "reference", "POL-1");
+  await fill(vendor, "expiry", day(25));
+  await fill(vendor, "limit", "2000");
+  const bytes = readFileSync("desktop.png");
+  await vendor.setInputFiles("#evidenceFile", {
+    name: "test.png",
+    mimeType: "image/png",
+    buffer: bytes,
+  });
+  await click(vendor, "Submit evidence");
+  await vendor.waitForSelector("dialog", { state: "hidden" });
+  const doc = (await state(vendor)).db.compliance.documents[0];
+  await p.reload();
+  await openQualification();
+  const dl = p.waitForEvent("download");
+  await p.locator("dialog a[download]").first().click();
+  assert.deepEqual(readFileSync(await (await dl).path()), bytes);
+  await click(p, "Verify");
+  await fill(p, "confirmation", "Private verification reference");
+  await fill(p, "feedback", "Confirmed");
+  await click(p, "Confirm verification");
+  await wait(p, "Vendor Test · " + doc.id + " Verified");
+  assert.ok(
+    !JSON.stringify(await state(vendor)).includes(
+      "Private verification reference",
+    ),
+  );
+  await openQualification();
+  await click(p, "Qualify supplier");
+  await fill(p, "reason", "Approved scope");
+  await click(p, "Record decision");
+  await wait(p, "Vendor Test · Qualified");
+  await desk.waitForFunction(() =>
+    [...document.querySelectorAll("#supplierRows tbody tr")].some(
+      (tr) =>
+        tr.cells[0].textContent === "Vendor Test" &&
+        tr.cells[7].textContent === "Qualified" &&
+        tr.cells[9].textContent === "Allowed",
     ),
   );
   await click(p, "Valuation");

@@ -11,6 +11,11 @@ import {
   merge,
 } from "./model.mjs";
 import { calculate, validate, shift } from "./desk/planning.mjs";
+import {
+  complianceActions,
+  complianceAction,
+  requireQualified,
+} from "./compliance.mjs";
 import { portalAction, updateOrder, priorBills } from "./portal.mjs";
 import { treasuryAction } from "./treasury.mjs";
 import { lockPrices, financeAction } from "./finance.mjs";
@@ -230,6 +235,7 @@ export function replenish(db) {
   return generated;
 }
 export function apply(db, user, c) {
+  if (complianceActions.includes(c.type)) return complianceAction(db, user, c);
   if (
     user.role === "Supplier" ||
     ["reviewAck", "reviewBill", "portalMessage"].includes(c.type)
@@ -394,7 +400,8 @@ function internalAction(db, user, c) {
       );
       check(
         v.currency === db.currency ||
-          (!db.banks?.length &&
+          (!db.suppliers.some((s) => s.compliance) &&
+            !db.banks?.length &&
             !db.feed?.length &&
             !db.journals?.length &&
             !db.rates?.length &&
@@ -537,6 +544,7 @@ function internalAction(db, user, c) {
         db.orders.includes(o) &&
         ["Pending approval", "Approved", "Issued"].includes(t)
       ) {
+        requireQualified(db, o.supplier);
         checkOrder(db, o);
         check(
           !exceedsLimit(db, o),

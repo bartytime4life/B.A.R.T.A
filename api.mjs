@@ -7,8 +7,15 @@ import {
 import { deliver, queue } from "./connectors.mjs";
 import { fetchRates, applyRates } from "./providers.mjs";
 import { treasuryReport } from "./treasury.mjs";
+import {
+  submissions,
+  reviewers,
+  supplierCompliance,
+  monitorCompliance,
+} from "./compliance.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { supplierNotifications } from "./notifications.mjs";
+import { monitorRisk } from "./performance.mjs";
 import { day } from "./model.mjs";
 import { calculate } from "./desk/planning.mjs";
 import {
@@ -35,6 +42,7 @@ sql.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT NOT NULL,login TEXT UNIQUE NOT NULL,role TEXT NOT NULL,hash TEXT NOT NULL,active INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER,expires INTEGER);
 CREATE TABLE IF NOT EXISTS workspace(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL,data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS evidence(id TEXT PRIMARY KEY,supplier TEXT NOT NULL,filename TEXT NOT NULL,bytes BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS outbound(site TEXT PRIMARY KEY,journal TEXT,stamp TEXT);
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,uid INTEGER,actor TEXT,event TEXT,stamp TEXT);`);
 const get = (s, ...p) => sql.prepare(s).get(...p),
@@ -148,7 +156,7 @@ function refreshExpiry() {
     if (!row) return;
     const db = JSON.parse(row.data);
     const recordAlerts = alerts.watch(db);
-    const notices = reminders(db);
+    const notices = reminders(db) + monitorCompliance(db) + monitorRisk(db);
     recordAlerts();
     if (!notices && db.asOf === today && db.inventory?.every((x) => x.cost))
       return;
@@ -225,7 +233,14 @@ function snapshot(user, desk = false) {
   const db = JSON.parse(data);
   if (user.role === "Supplier") {
     check(!desk && user.supplier, "Supplier portal access only.", 403);
-    return { revision, user, db: supplierView(db, user.supplier) };
+    return {
+      revision,
+      user,
+      db: {
+        ...supplierView(db, user.supplier),
+        compliance: supplierCompliance(db, user.supplier),
+      },
+    };
   }
   if (!db.warehouses) reconcile(db);
   const cards = scorecards(db);
@@ -297,7 +312,19 @@ function snapshot(user, desk = false) {
           scar: q.scar?.status,
         })),
       suppliers: cards.map(
-        ({ name, materials, rate, risk, overdue, reviewDue, orders }) => ({
+        ({
+          name,
+          materials,
+          rate,
+          risk,
+          overdue,
+          reviewDue,
+          orders,
+          qualification: q,
+        }) => ({
+          qualification: q.status,
+          blocked: q.blocked,
+          renewal: q.next,
           name,
           materials,
           rate,
@@ -388,6 +415,8 @@ function snapshot(user, desk = false) {
           }),
         ),
     };
+  if (!reviewers.includes(user.role))
+    for (const s of db.suppliers) delete s.compliance;
   db.ledger = ledgerView(db);
   db.treasury = treasury;
   if (["Admin", "Finance"].includes(user.role))
@@ -530,10 +559,28 @@ export async function api(req, res, path) {
       check(!desk, "Supplier portal access only.", 403);
       if (post && path === "/api/change")
         check(
-          [...externalActions, "password"].includes(v.type),
+          [...externalActions, ...submissions, "password"].includes(v.type),
           "Supplier portal access only.",
           403,
         );
+    }
+    if (!post && path.startsWith("/api/evidence/")) {
+      const row = get("SELECT * FROM evidence WHERE id=?", path.slice(14));
+      check(
+        row &&
+          (reviewers.includes(user.role) ||
+            (user.role === "Supplier" && user.supplier === row.supplier)),
+        "Document unavailable.",
+        404,
+      );
+      res.writeHead(200, {
+        "Content-Type": "application/octet-stream",
+        "Content-Disposition": 'attachment; filename="' + row.filename + '"',
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      });
+      res.end(row.bytes);
+      return;
     }
     if (!post && ["/api/revision", "/api/desk/revision"].includes(path))
       return send(200, { revision: exists.revision, uid: user.id });
@@ -696,6 +743,19 @@ export async function api(req, res, path) {
       } else {
         const recordAlerts = alerts.watch(db);
         msg = apply(db, user, v);
+        if (v.type === "supplierEvidence") {
+          const doc = db.suppliers.find((s) => s.name === v.id).compliance
+            .documents[0];
+          run(
+            "INSERT INTO evidence VALUES(?,?,?,?)",
+            doc.id,
+            v.id,
+            doc.filename,
+            Buffer.from(v.data.file, "base64"),
+          );
+        }
+        monitorCompliance(db);
+        monitorRisk(db);
         recordAlerts();
         if (
           [

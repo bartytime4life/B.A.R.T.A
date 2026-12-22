@@ -117,7 +117,11 @@ function render() {
           m.append(
             node(
               "small",
-              vendor.risk + " risk · " + vendor.overdue + " overdue",
+              vendor.risk +
+                " risk · " +
+                vendor.overdue +
+                " overdue" +
+                (vendor.blocked ? " · Qualification hold" : ""),
               "risk",
             ),
           );
@@ -607,6 +611,9 @@ function display(data) {
       "Open orders",
       "Risk",
       "Review",
+      "Qualification",
+      "Next renewal",
+      "New commitments",
     ],
     (data.suppliers || []).map((s) => [
       s.name,
@@ -616,6 +623,9 @@ function display(data) {
       s.open.join(", ") || "—",
       s.risk,
       s.reviewDue ? "Due" : "—",
+      s.qualification || "—",
+      s.renewal || "—",
+      s.blocked ? "On hold" : "Allowed",
     ]),
     "Supplier delivery performance",
   );

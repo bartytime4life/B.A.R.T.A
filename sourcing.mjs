@@ -49,6 +49,7 @@ export function agreement(db, c) {
     remaining: Math.round(c.value * 100) - used - reserved,
   };
 }
+import { requireQualified } from "./compliance.mjs";
 export function checkOrder(db, o) {
   if (o.award)
     check(
@@ -141,6 +142,7 @@ export function contractAction(db, u, c, ensure) {
         a.status === "Approved" && a.due >= day(),
         "Approval and a valid term are required.",
       );
+      requireQualified(db, a.supplier);
       a.status = "Signed";
     } else if (c.type === "terminateContract") {
       check(
@@ -269,6 +271,7 @@ export function rfqAction(db, u, c, ensure, create) {
       f.status === "Closed" && bid && bid.valid >= day(),
       "Close bidding and select a valid current offer.",
     );
+    requireQualified(db, bid.supplier);
     const lines = structuredClone(bid.lines);
     if (bid.freight)
       lines.push({

@@ -20,7 +20,13 @@ import { supplierView, reminders, supplierSummary } from "./portal.mjs";
 import { supplierNotifications } from "./notifications.mjs";
 import { day, lineage, match, payable } from "./model.mjs";
 import { receiveUnits } from "./inventory.mjs";
-import { scorecards, benchmark } from "./performance.mjs";
+import { scorecards, benchmark, monitorRisk } from "./performance.mjs";
+import {
+  assessment,
+  monitorCompliance,
+  requireQualified,
+  supplierCompliance,
+} from "./compliance.mjs";
 import { budgetReport } from "./budgets.mjs";
 import { agreement } from "./sourcing.mjs";
 import { cents } from "./costing.mjs";
@@ -72,6 +78,141 @@ if (!process.argv[2]) {
     f = { id: 6, role: "Finance" };
   const db = initial("demo");
   const independent = initial("empty");
+  {
+    const store = initial("empty"),
+      supplier = { name: "Mill" };
+    store.suppliers.push(supplier);
+    const vendor = {
+      role: "Supplier",
+      name: "Shipping",
+      supplier: "Mill",
+      id: 31,
+    };
+    const quality = { role: "Quality", name: "Quality", id: 32 };
+    const admin = { role: "Admin", name: "Admin", id: 33 };
+    const save = (user, type, data) =>
+      apply(store, user, { type, id: "Mill", data });
+    const summary = (d = day()) => assessment(supplier, false, d);
+    requireQualified(store, "Mill");
+    save(admin, "requireQualification", { enabled: true });
+    assert.throws(() => requireQualified(store, "Other"), /Not enrolled/);
+    save(a, "enrollSupplier", {
+      certificates: "Safety",
+      insurance: "Liability",
+      minimum: 2000,
+    });
+    store.orders.push({
+      id: "PO-1",
+      status: "Draft",
+      supplier: "Mill",
+      lines: [{ item: "X", qty: 1, price: 1 }],
+    });
+    assert.throws(
+      () =>
+        apply(store, a, {
+          type: "transition",
+          id: "PO-1",
+          status: "Pending approval",
+        }),
+      /qualification/,
+    );
+    store.orders.pop();
+    const profile = {
+      legal: "Mill",
+      registration: "A",
+      contact: "Pat",
+      email: "pat@example.invalid",
+      address: "Test",
+    };
+    assert.throws(
+      () => save({ ...vendor, supplier: "Other" }, "supplierProfile", profile),
+      /denied/,
+    );
+    save(vendor, "supplierProfile", profile);
+    const doc = {
+      key: "R1",
+      start: day(),
+      expiry: day(30),
+      issuer: "Test",
+      reference: "C1",
+      file: Buffer.from("%PDF-1.4 test").toString("base64"),
+    };
+    assert.throws(
+      () => save(vendor, "supplierEvidence", { ...doc, file: "bad" }),
+      /attachment/,
+    );
+    save(vendor, "supplierEvidence", doc);
+    const review = (state, extra = {}) =>
+      save(quality, "reviewEvidence", {
+        state,
+        feedback: "Reviewed",
+        document: supplier.compliance.documents[0].id,
+        ...extra,
+      });
+    assert.throws(
+      () =>
+        save({ ...vendor, role: "Admin" }, "reviewEvidence", {
+          document: supplier.compliance.documents[0].id,
+          state: "Verified",
+        }),
+      /Another person/,
+    );
+    review("Verified");
+    const insurance = { ...doc, key: "R2", expiry: day(120), limit: 1000 };
+    save(vendor, "supplierEvidence", insurance);
+    assert.throws(() => review("Verified"), /minimum/);
+    review("Returned");
+    save(vendor, "supplierEvidence", { ...insurance, limit: 2000 });
+    assert.throws(() => review("Verified"), /Enter a value/);
+    review("Verified", { checked: day(), confirmation: "internal source" });
+    assert.ok(
+      !JSON.stringify(supplierCompliance(store, "Mill")).includes(
+        "internal source",
+      ),
+    );
+    assert.equal(summary().status, "Ready for approval");
+    assert.throws(() => requireQualified(store, "Mill"), /qualification/);
+    const approve = { status: "Qualified", reason: "Verified", until: day(90) };
+    assert.throws(
+      () => save({ ...vendor, role: "Approver" }, "supplierDecision", approve),
+      /independent/,
+    );
+    save(b, "supplierDecision", approve);
+    requireQualified(store, "Mill");
+    const revoked = structuredClone(store);
+    apply(revoked, quality, {
+      type: "reviewEvidence",
+      id: "Mill",
+      data: {
+        document: supplier.compliance.documents[0].id,
+        state: "Revoked",
+        feedback: "Policy withdrawn",
+      },
+    });
+    assert.throws(() => requireQualified(revoked, "Mill"), /Lapsed/);
+    assert.equal(monitorCompliance(store), 1);
+    assert.equal(monitorCompliance(store), 0);
+    assert.equal(monitorCompliance(store, day(23)), 1);
+    assert.equal(summary(day(30)).blocked, false);
+    assert.equal(summary(day(31)).status, "Lapsed");
+    assert.equal(monitorRisk(store), 1);
+    assert.equal(monitorRisk(store), 0);
+    assert.equal(monitorRisk(store, day(31)), 1);
+    assert.equal(supplier.compliance.riskLog[0].item.risk, "High");
+    save(vendor, "supplierEvidence", { ...doc, expiry: day(150) });
+    assert.equal(summary().status, "Qualified");
+    assert.equal(summary(day(31)).blocked, true);
+    review("Verified");
+    assert.equal(summary(day(31)).blocked, false);
+    assert.equal(summary(day(91)).blocked, true);
+    save(b, "supplierDecision", { status: "Suspended", reason: "Review" });
+    assert.throws(() => requireQualified(store, "Mill"), /Suspended/);
+    save(vendor, "supplierProfile", { ...profile, registration: "Changed" });
+    assert.equal(summary().ready, false);
+    console.log(
+      "Onboarding, insurance limits, independent review, renewal warnings, expiry and risk history passed",
+    );
+  }
   {
     const store = initial("empty");
     const post = (type, data = {}, id, actor = f) =>
