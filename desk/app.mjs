@@ -429,6 +429,30 @@ function display(data) {
     const panel = node("details"),
       target = node("div");
     panel.id = "ledgerPanel";
+    const t = data.ledger.treasury;
+    if (t) {
+      const info = node(
+        "p",
+        "Treasury · " +
+          t.accounts +
+          " accounts · " +
+          t.pending +
+          " runs awaiting approval · approved " +
+          (t.approved / 100).toFixed(2) +
+          " · " +
+          t.unmatched +
+          " unmatched payments · " +
+          t.exceptions +
+          " open bank transactions" +
+          (t.accounts
+            ? " · 30-day headroom " + (t.headroom / 100).toFixed(2)
+            : "") +
+          " · " +
+          (data.ledger.feedStatus || "Manual rates"),
+      );
+      info.id = "treasurySummary";
+      panel.append(info);
+    }
     panel.open = ledgerOpen;
     target.id = "ledgerMonths";
     panel.append(

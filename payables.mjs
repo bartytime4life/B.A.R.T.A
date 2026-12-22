@@ -51,10 +51,14 @@ function schedule(db, user, i, when) {
     reference: when,
   });
 }
-export function payableAction(db, user, c) {
+export function payableAction(db, user, c, runId) {
   const v = c.data || {},
     i = db.invoices.find((a) => a.id === c.id),
     today = day();
+  check(
+    !i?.run || i.run === runId,
+    "Cancel or complete the payment run first.",
+  );
   if (c.type === "invoice") {
     const o = db.orders.find((o) => o.id === v.po),
       id = label(v.id);
@@ -180,7 +184,17 @@ export function payableAction(db, user, c) {
   );
   const fx = i.fx ? rateAt(db, i.fx.currency, paid) : null;
   check(!i.fx || fx, "Record a rate effective on the payment date.");
-  const cash = fx ? convertCents(amount, fx.rate) : amount;
+  const cash = fx
+    ? v.actual !== undefined && v.actual !== ""
+      ? cents(v.actual)
+      : convertCents(amount, fx.rate)
+    : amount;
+  check(
+    !fx ||
+      fx.source !== "ECB reference" ||
+      (v.actual !== undefined && v.actual !== ""),
+    "Confirm the actual bank debit for an ECB estimate.",
+  );
   check(
     Number.isSafeInteger(cash) && (!amount || cash > 0),
     "Check settlement rate and amount.",

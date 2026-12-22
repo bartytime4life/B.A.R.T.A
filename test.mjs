@@ -16,6 +16,8 @@ process.env.PURCHASING_DB = ":memory:";
 process.env.ACCOUNTING_SQLITE = ":memory:";
 process.env.ACCOUNTING_ENTITY = "TEST";
 delete process.env.ACCOUNTING_URL;
+delete process.env.QBO_REALM;
+delete process.env.XERO_TENANT;
 delete process.env.PUBLIC_ORIGIN;
 delete process.env.TLS_CERT;
 delete process.env.TLS_KEY;
@@ -349,6 +351,17 @@ try {
         Number(tr.cells[4].textContent) === 3.25 &&
         Number(tr.cells[5].textContent) > 0,
     ),
+  );
+  await click(p, "Treasury");
+  await click(p, "Add account");
+  await fill(p, "name", "Operating");
+  await fill(p, "balance", "250000");
+  await click(p, "Save account");
+  await wait(p, "Added account Operating");
+  await desk.waitForFunction(() =>
+    document
+      .querySelector("#treasurySummary")
+      ?.textContent.includes("1 accounts"),
   );
   await click(p, "General ledger");
   const journalDownload = p.waitForEvent("download");

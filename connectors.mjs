@@ -1,3 +1,4 @@
+import { nativeSites, sendNative } from "./providers.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 
@@ -8,13 +9,22 @@ export function connectors(env = process.env) {
   for (const [name, target] of [
     ["SQLite", env.ACCOUNTING_SQLITE],
     ["HTTPS", env.ACCOUNTING_URL],
+    ...nativeSites(env),
   ]) {
     if (!target || (name === "HTTPS" && !env.ACCOUNTING_TOKEN)) continue;
     const entity = env.ACCOUNTING_ENTITY;
     const id = createHash("sha256")
       .update(JSON.stringify([entity, name, target]))
       .digest("hex");
-    sites.push({ name, id, entity });
+    const native = ["Xero", "QuickBooks"].includes(name);
+    sites.push({
+      name,
+      id,
+      entity,
+      native,
+      limit: native ? 1 : 50,
+      ...(native ? { destination: target } : {}),
+    });
   }
   return sites;
 }
@@ -28,7 +38,7 @@ export async function deliver(db, siteId, env = process.env, send = fetch) {
   const site = connectors(env).find((s) => s.id === siteId);
   if (!site) throw Error("Destination unavailable");
   const start = db.deliveries?.[site.id]?.length || 0;
-  const rows = (db.journals || []).slice(start, start + 50);
+  const rows = (db.journals || []).slice(start, start + site.limit);
   if (!rows.length) throw Error("No pending entries");
   const batch = rows.map((journal) => ({
     key: site.entity + "-" + journal.id,
@@ -36,6 +46,10 @@ export async function deliver(db, siteId, env = process.env, send = fetch) {
     entity: site.entity,
     journal,
   }));
+  if (site.native) {
+    const remote = await sendNative(site, batch[0], env, send);
+    return [{ id: rows[0].id, remote }];
+  }
   if (site.name === "SQLite") {
     const sql = new DatabaseSync(env.ACCOUNTING_SQLITE);
     try {

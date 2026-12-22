@@ -157,6 +157,19 @@ export function ledgerAction(db, user, c) {
       );
       const i = db.invoices.find((i) => i.po === original.po);
       const payment = original.kind === "Payment";
+      check(!i?.run, "Cancel the run first.");
+      check(
+        !db.banks?.some((b) =>
+          b.rows.some(
+            (r) => r.journal === original.id || r.group?.includes(original.id),
+          ),
+        ),
+        "Reopen the bank match first.",
+      );
+      if (payment && i?.payment?.run) {
+        const previous = db.runs.find((r) => r.id === i.payment.run);
+        (previous.reversed ??= []).push(c.id);
+      }
       check(
         i &&
           (payment

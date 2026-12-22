@@ -1,4 +1,12 @@
-import { mkdtempSync, rmSync, readdirSync } from "node:fs";
+import {
+  mkdtempSync,
+  rmSync,
+  readdirSync,
+  writeFileSync,
+  readFileSync,
+} from "node:fs";
+import { applyRates, fetchRates } from "./providers.mjs";
+import { treasuryReport } from "./treasury.mjs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
@@ -108,6 +116,91 @@ if (!process.argv[2]) {
     post("rate", { ...rate, rate: 1.25, date: day() });
     assert.equal(store.invoices[0].amount, 120);
     assert.equal(cashReport(store, budgetReport(store)).rows[0].amount, 12500);
+    {
+      const team = structuredClone(store);
+      const action = (type, data = {}, id, actor = f) =>
+        apply(team, actor, { type, data, id });
+      const plan = () =>
+        treasuryReport(team, cashReport(team, budgetReport(team)));
+      const bank = "Operating";
+      action("bank", { name: bank, date: day(-1), balance: 150, reserve: 40 });
+      action("schedulePayment", { date: day() }, bill.id);
+      action("createRun", { date: day(), ids: [bill.id], bank });
+      assert.throws(() => action("unschedule", {}, bill.id), /run/);
+      assert.throws(() => action("approveRun", {}, "RUN-1"), /independent/);
+      assert.throws(() => action("approveRun", {}, "RUN-1", b), /reserve/);
+      action("reserve", { bank, reserve: 10 });
+      action("approveRun", {}, "RUN-1", b);
+      assert.equal(plan().headroom, 1500);
+      assert.equal(plan().approved, 12500);
+      action("settleRun", { reference: "batch", actual: [124.55] }, "RUN-1");
+      assert.equal(plan().outstanding, 12455);
+      assert.equal(plan().headroom, 1545);
+      const statement = {
+        bank,
+        through: day(),
+        rows: day() + ",Tx1,-124.55",
+        closing: 25.45,
+      };
+      assert.throws(
+        () => action("bankImport", { ...statement, closing: 999 }),
+        /balance/,
+      );
+      action("bankImport", statement);
+      const match = { bank, ref: "Tx1", journal: "GL-2" };
+      action("bankMatch", match);
+      assert.equal(plan().headroom, 1545);
+      assert.equal(plan().exceptions, 0);
+      assert.throws(() => action("bankMatch", match), /Already/);
+      assert.throws(
+        () => action("reverse", { reason: "Test" }, "GL-2"),
+        /bank match/,
+      );
+      action("bankUndo", match);
+      assert.equal(plan().unmatched, 1);
+      const grouped = structuredClone(team);
+      grouped.runs[0].items.push({ ...grouped.runs[0].items[0], id: "F-2" });
+      const second = structuredClone(grouped.invoices[0]);
+      second.id = "F-2";
+      second.payment.journal = "GL-4";
+      second.payment.amount = 345;
+      grouped.invoices.push(second);
+      grouped.banks[0].rows[0].amount = -12800;
+      apply(grouped, f, {
+        type: "bankMatch",
+        data: { bank, ref: "Tx1", batch: "RUN-1" },
+      });
+      assert.equal(treasuryReport(grouped, { rows: [] }).unmatched, 0);
+      assert.throws(
+        () =>
+          apply(grouped, f, {
+            type: "reverse",
+            id: "GL-2",
+            data: { reason: "Review" },
+          }),
+        /bank match/,
+      );
+      action("feed", { codes: "EUR GBP" });
+      const feed = await fetchRates(
+        async () =>
+          new Response(
+            "<Cube time='" +
+              day() +
+              "'><Cube currency='USD' rate='1.20'/><Cube currency='GBP' rate='0.80'/></Cube>",
+          ),
+      );
+      assert.equal(applyRates(team, feed), 1);
+      assert.equal(team.rates[0].rate, 1500000);
+      assert.equal(applyRates(team, feed), 0);
+      assert.equal(team.rates.find((r) => r.currency === "EUR").rate, 1250000);
+      await assert.rejects(
+        fetchRates(async () => new Response("<Cube time='" + day(-10) + "'/>")),
+        /Stale/,
+      );
+      console.log(
+        "Independent run approval, reserve controls, bank reconciliation and ECB cross rates passed",
+      );
+    }
     const statement = {
       reference: "May",
       supplier: "Mill",
@@ -148,6 +241,75 @@ if (!process.argv[2]) {
         ACCOUNTING_TOKEN: "test",
       };
       const [local, remote] = connectors(env);
+      const accounts = JSON.stringify({ 5000: "41", 2100: "42" });
+      const oauth = join(dir, "test.json");
+      writeFileSync(oauth, JSON.stringify({ refresh_token: "simulated" }));
+      const provider = {
+        ACCOUNTING_ENTITY: "Book",
+        QBO_REALM: "123",
+        QBO_CLIENT_ID: "test",
+        QBO_CLIENT_SECRET: "test",
+        QBO_OAUTH_FILE: oauth,
+        QBO_ACCOUNTS: accounts,
+        QBO_CURRENCY: "USD",
+        QBO_VENDORS: '{"Mill":"11"}',
+        XERO_TENANT: "test",
+        XERO_TOKEN: "test",
+        XERO_CURRENCY: "USD",
+        XERO_ACCOUNTS: accounts,
+      };
+      const [qb, xero] = connectors(provider);
+      const sent = await deliver(
+        store,
+        qb.id,
+        provider,
+        async (url, request) => {
+          if (url.includes("oauth.platform"))
+            return Response.json({
+              access_token: "sample",
+              expires_in: 3600,
+              refresh_token: "rotated",
+            });
+          assert.ok(
+            url.startsWith(
+              "https://sandbox-quickbooks.api.intuit.com/v3/company/123/journalentry?requestid=",
+            ),
+          );
+          const body = JSON.parse(request.body);
+          assert.equal(
+            body.Line[1].JournalEntryLineDetail.Entity.EntityRef.value,
+            "11",
+          );
+          assert.equal(body.Line[0].Amount, 120);
+          assert.equal(
+            body.Line[0].JournalEntryLineDetail.PostingType,
+            "Debit",
+          );
+          return Response.json({ JournalEntry: { Id: "abc" } });
+        },
+      );
+      assert.equal(sent[0].remote, "abc");
+      assert.equal(JSON.parse(readFileSync(oauth)).refresh_token, "rotated");
+      await deliver(store, xero.id, provider, async (url, request) => {
+        assert.ok(url.endsWith("/ManualJournals"));
+        assert.ok(request.headers["Idempotency-Key"]);
+        const body = JSON.parse(request.body).ManualJournals[0];
+        assert.equal(body.Status, "DRAFT");
+        assert.deepEqual(
+          body.JournalLines.map((l) => l.LineAmount),
+          [120, -120],
+        );
+        return Response.json({ ManualJournals: [{ ManualJournalID: "x1" }] });
+      });
+      await assert.rejects(
+        deliver(store, xero.id, provider, async () =>
+          Response.json({ ManualJournals: [{ HasErrors: true }] }),
+        ),
+        /Unconfirmed/,
+      );
+      console.log(
+        "QuickBooks and Xero journal payloads, OAuth rotation and failed acknowledgments passed",
+      );
       await deliver(store, local.id, env);
       await deliver(store, local.id, env);
       const sql = new DatabaseSync(env.ACCOUNTING_SQLITE);

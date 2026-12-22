@@ -20,6 +20,8 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 | ledger.mjs | Purchase tax, account mappings, balanced invoice, payment and receipt journals, monthly summaries and cumulative closes |
 | finance.mjs | Order currency snapshots, rate validation and supplier statement comparisons |
 | connectors.mjs | Configured HTTPS and SQLite delivery, batch acknowledgments and replay protection |
+| providers.mjs | QuickBooks Online and Xero posting, OAuth refresh and ECB reference rates |
+| treasury.mjs | Bank statements, payment runs, matching and liquidity estimates |
 | trace.mjs | Lot and serial identities, receipt metadata, holds and rotation |
 | model.mjs | Shared calculations, CSV handling and synthetic data |
 | index.html, app.mjs, style.css | Purchasing interface |

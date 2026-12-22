@@ -148,7 +148,7 @@ async function change(command, follow = false) {
         ),
       );
   } catch (e) {
-    if (e.status === 409) {
+    if (e.status === 409 || (command.type === "deliver" && e.status === 502)) {
       modal.close();
       accept(await api("state"));
     }
@@ -4973,35 +4973,101 @@ function connectorsScreen() {
               const pending = (db.journals?.length || 0) - s.sent;
               return (
                 "<h3>" +
-                esc(s.name + " · " + s.entity) +
+                esc(
+                  s.name +
+                    " · " +
+                    s.entity +
+                    (s.native ? " · " + s.destination : ""),
+                ) +
                 "</h3><p>" +
                 s.sent +
                 " acknowledged · " +
                 pending +
                 " pending</p>" +
-                (pending
-                  ? btn("Review " + s.name, () =>
-                      form(
-                        "Send to " + s.name + " · " + s.entity,
-                        '<div class="wide">' +
-                          table([
-                            ["Journal", "Date", "Type", "Source"],
-                            db.journals
-                              .slice(s.sent, s.sent + 50)
-                              .map((j) =>
-                                row([j.id, j.date, j.kind, j.source].map(esc)),
-                              ),
-                          ]) +
-                          "</div>",
-                        "Send journals",
-                        () => change({ type: "deliver", id: s.id }),
+                (s.native && s.sent
+                  ? btn("Delivery receipts", () =>
+                      show(
+                        "Confirmed · " + s.name,
+                        table([
+                          ["Journal", "Provider ID", "Confirmed by", "Time"],
+                          db.deliveries[s.id].map((r) =>
+                            row([r.id, r.remote, r.by, r.time].map(esc)),
+                          ),
+                        ]),
                       ),
                     )
-                  : "")
+                  : "") +
+                (s.uncertain
+                  ? btn("Resolve " + s.uncertain.journal, () =>
+                      form(
+                        "Check " + s.name,
+                        '<p class="wide">Check the destination for ' +
+                          esc(s.uncertain.journal) +
+                          ". Record the remote journal ID if found. Only enter ABSENT after confirming no entry was created.</p>" +
+                          field("Provider ID or ABSENT", "remote"),
+                        "Record review",
+                        (data) =>
+                          change({ type: "resolveDelivery", id: s.id, data }),
+                      ),
+                    )
+                  : pending
+                    ? btn("Review " + s.name, () =>
+                        form(
+                          "Send to " +
+                            s.name +
+                            " · " +
+                            s.entity +
+                            (s.native ? " · " + s.destination : ""),
+                          '<div class="wide">' +
+                            (s.native
+                              ? "<p>" +
+                                (s.name === "QuickBooks"
+                                  ? "Post this journal to QuickBooks Online."
+                                  : "Create a draft manual journal in Xero.") +
+                                " Review the destination and debit total before sending.</p>"
+                              : "") +
+                            table([
+                              [
+                                "Journal",
+                                "Date",
+                                "Type",
+                                "Source",
+                                "Debit total",
+                              ],
+                              db.journals
+                                .slice(s.sent, s.sent + s.limit)
+                                .map((j) =>
+                                  row(
+                                    [
+                                      j.id,
+                                      j.date,
+                                      j.kind,
+                                      j.source,
+                                      valueAmount(
+                                        j.lines.reduce(
+                                          (sum, l) =>
+                                            sum + Math.max(0, l.value),
+                                          0,
+                                        ),
+                                      ),
+                                    ].map(esc),
+                                  ),
+                                ),
+                            ]) +
+                            "</div>",
+                          s.name === "Xero"
+                            ? "Create draft"
+                            : s.name === "QuickBooks"
+                              ? "Post journal"
+                              : "Send journals",
+                          () => change({ type: "deliver", id: s.id }),
+                        ),
+                      )
+                    : "")
               );
             })
             .join("")
-        : "<p>No destination configured. Set ACCOUNTING_ENTITY with ACCOUNTING_SQLITE or ACCOUNTING_URL and ACCOUNTING_TOKEN on the server. See README for the receiver format. Journal CSV is available in General ledger.</p>"),
+        : "<p>No destination configured. See README for QuickBooks Online, Xero, SQLite and HTTPS server configuration. Journal CSV is available in General ledger.</p>"),
   );
 }
 function ledgerScreen(period = "All months") {
@@ -5177,6 +5243,7 @@ function ledgerScreen(period = "All months") {
       (through ? "Closed through " + esc(through) : "All periods open") +
       ' · Posted purchasing activity only. Payments automatically post matched invoices.</p><div class="tools">' +
       btn("Exchange rates", ratesScreen) +
+      btn("Automatic rates", feedScreen) +
       btn("Statements", statementsScreen) +
       btn("Reversals", reversalsScreen) +
       btn("Connectors", connectorsScreen) +
@@ -5285,11 +5352,449 @@ function ledgerScreen(period = "All months") {
   $("dialog [name=ledgerPeriod]").onchange = (e) =>
     ledgerScreen(e.target.value);
 }
+function feedScreen() {
+  form(
+    "Automatic rates",
+    field(
+      "Supplier currency codes",
+      "codes",
+      (db.feed || []).join(", "),
+      "text",
+      'placeholder="EUR, CAD, GBP"',
+    ) +
+      '<p class="wide">' +
+      esc(db.feedStatus || "Disabled") +
+      ". The server checks ECB reference rates hourly and preserves existing dates. Use these rates for estimates. Verify actual bank debits at settlement. Clear codes to disable.</p>",
+    "Save feed",
+    (data) => change({ type: "feed", data }),
+  );
+}
+function runsScreen() {
+  const create = () => {
+    if (!db.banks?.length) return toast("Add an account under Treasury first.");
+    const eligible = db.invoices.filter(
+      (i) =>
+        i.status === "Unpaid" &&
+        i.journal &&
+        !i.run &&
+        i.scheduled >= day() &&
+        !invoiceIssues(db, i).length,
+    );
+    if (!eligible.length)
+      return toast("Post and schedule matched invoices first.");
+    form(
+      "Prepare payment run",
+      field(
+        "Pay from",
+        "bank",
+        "",
+        db.banks.map((b) => b.id),
+      ) +
+        field("Scheduled date", "date", eligible[0].scheduled, [
+          ...new Set(eligible.map((i) => i.scheduled)),
+        ]) +
+        '<div class="wide" id="runItems"></div>',
+      "Submit run",
+      (v, f) =>
+        change({
+          type: "createRun",
+          data: {
+            bank: v.bank,
+            date: v.date,
+            ids: [...f.querySelectorAll("input:checked")].map((e) => e.value),
+          },
+        }),
+    );
+    const input = $("dialog [name=date]");
+    input.onchange = () => {
+      $("#runItems").innerHTML = eligible
+        .filter((i) => i.scheduled === input.value)
+        .map((i) => {
+          const n = i.vendorAmount ?? Math.round(i.amount * 100);
+          return (
+            '<label><input type="checkbox" value="' +
+            esc(i.id) +
+            '"> ' +
+            esc(i.id + " · " + i.supplier) +
+            " · " +
+            money(
+              (n - discountCents(i, input.value, n)) / 100,
+              2,
+              i.fx?.currency || db.currency,
+            ) +
+            "</label>"
+          );
+        })
+        .join("");
+    };
+    input.onchange();
+  };
+  function view(r) {
+    const id = r.id,
+      approved = r.status === "Approved",
+      finance = can("Finance");
+    const report = [
+      [
+        "Run",
+        "Date",
+        "Bank",
+        "Invoice",
+        "Supplier",
+        "Currency",
+        "Amount",
+        "Estimated " + db.currency,
+      ],
+      r.items.map((i) =>
+        row(
+          [
+            id,
+            r.date,
+            r.bank,
+            i.id,
+            i.supplier,
+            i.currency,
+            (i.amount / 100).toFixed(2),
+            (i.base / 100).toFixed(2),
+          ].map(esc),
+        ),
+      ),
+    ];
+    show(
+      id + " · " + r.status,
+      "<p>" +
+        esc(
+          r.bank +
+            " · " +
+            r.date +
+            " · Prepared by " +
+            r.by +
+            (r.approval ? " · Approved by " + r.approval.by : ""),
+        ) +
+        " · " +
+        valueAmount(r.total) +
+        "</p>" +
+        table(report) +
+        (r.status === "Pending" && user.id !== r.uid
+          ? btn(
+              "Approve run",
+              () => change({ type: "approveRun", id }),
+              "check",
+            )
+          : "") +
+        (approved && finance
+          ? btn(
+              "Export payment instructions",
+              () => csv(...report, id),
+              "download",
+            )
+          : "") +
+        (approved && finance && r.date <= day()
+          ? btn("Record settlement", () =>
+              form(
+                "Confirm external settlement",
+                '<p class="wide">Confirm all payments were made on ' +
+                  esc(r.date) +
+                  " and verify individual debits in " +
+                  esc(db.currency) +
+                  ". No money is sent.</p>" +
+                  field("Bank batch reference", "reference") +
+                  r.items
+                    .map((i, n) =>
+                      amount(
+                        esc(i.id + " · " + i.supplier),
+                        "actual" + n,
+                        i.currency === db.currency ? i.amount / 100 : "",
+                        0.01,
+                      ),
+                    )
+                    .join(""),
+                "Confirm settlement",
+                (v) =>
+                  change({
+                    type: "settleRun",
+                    id,
+                    data: {
+                      reference: v.reference,
+                      actual: r.items.map((_, n) => v["actual" + n]),
+                    },
+                  }),
+              ),
+            )
+          : "") +
+        (finance && (approved || r.status === "Pending")
+          ? btn("Cancel run", () =>
+              form(
+                "Release invoices",
+                field("Reason", "reason"),
+                "Confirm cancellation",
+                (data) => change({ type: "cancelRun", id, data }),
+              ),
+            )
+          : "") +
+        (r.settlement
+          ? "<p>" +
+            esc(r.settlement.reference + " · " + r.settlement.by) +
+            " · Actual " +
+            valueAmount(r.settlement.actual.reduce((a, b) => a + b, 0)) +
+            "</p>"
+          : "") +
+        (r.reversed
+          ? "<p>Reversed journals · " + esc(r.reversed.join(", ")) + "</p>"
+          : "") +
+        (r.cancelled ? "<p>" + esc(r.cancelled.reason) + "</p>" : ""),
+    );
+  }
+  show(
+    "Supplier payment runs",
+    "<p>Group posted invoices scheduled for the same date. A second person approves before export. Payments are made externally.</p>" +
+      (can("Finance") ? btn("New run", create, "plus") : "") +
+      table([
+        ["Run", "Date", "Account", "Invoices", "Estimated", "Status"],
+        (db.runs || []).map((r) =>
+          row(
+            [
+              esc(r.id),
+              esc(r.date),
+              esc(r.bank),
+              r.items.length,
+              valueAmount(r.total),
+              esc(r.status),
+            ],
+            () => view(r),
+          ),
+        ),
+      ]),
+  );
+}
+function treasuryScreen() {
+  const t = db.treasury;
+  const create = () =>
+    form(
+      "Add treasury account",
+      field("Account label", "name") +
+        field("Opening date · end of day", "date", day(-1), "date") +
+        field(
+          "Opening balance",
+          "balance",
+          0,
+          "number",
+          'required step="0.01"',
+        ) +
+        amount("Minimum reserve", "reserve", 0),
+      "Save account",
+      (data) => change({ type: "bank", data }),
+    );
+  const used = new Set(
+    (db.banks || []).flatMap((b) =>
+      b.rows.flatMap((r) => r.group || [r.journal]),
+    ),
+  );
+  const pending = db.invoices.filter(
+    (i) => i.payment?.journal && !used.has(i.payment.journal),
+  );
+  function view(b) {
+    const save = (type) => (data) =>
+      change({ type, data: { ...data, bank: b.id } });
+    const upload = () =>
+      form(
+        "Import statement",
+        field("End date", "through", day(), "date") +
+          field(
+            "Closing balance",
+            "closing",
+            "",
+            "number",
+            'required step="0.01"',
+          ) +
+          '<label class="wide">Transactions after ' +
+          esc(b.through) +
+          ' · date, unique ID, signed amount<textarea name="rows" rows="7" placeholder="2026-01-02,TX100,-125.50"></textarea></label><p class="wide">Paste comma or tab separated rows without headers. Debits are negative. Imported balances are permanent.</p>',
+        "Import transactions",
+        save("bankImport"),
+      );
+    function matchBank(r) {
+      const submit = (type, data) => save(type)({ ...data, ref: r.ref });
+      const choices = pending.filter(
+        (i) =>
+          (!i.payment.bank || i.payment.bank === b.id) &&
+          i.payment.amount === -r.amount,
+      );
+      show(
+        r.ref + " · " + valueAmount(r.amount),
+        r.note || r.journal
+          ? "<p>" +
+              esc(r.note || r.journal) +
+              "</p>" +
+              btn("Reopen transaction", () => submit("bankUndo", {}))
+          : "<p>Select an equal payment after checking its date and reference.</p>" +
+              table([
+                ["Payment", "Invoice", "Supplier", "Date", "Reference"],
+                choices.map((i) =>
+                  row(
+                    [
+                      i.payment.journal,
+                      i.id,
+                      i.supplier,
+                      i.payment.date,
+                      i.payment.reference,
+                    ].map(esc),
+                    () =>
+                      form(
+                        "Match " + i.payment.journal,
+                        "<p>" +
+                          esc(i.id + " · " + r.ref) +
+                          " · " +
+                          valueAmount(r.amount) +
+                          "</p>",
+                        "Confirm match",
+                        () =>
+                          submit("bankMatch", { journal: i.payment.journal }),
+                      ),
+                  ),
+                ),
+              ]) +
+              (db.runs || [])
+                .filter((batch) => {
+                  const items = pending.filter(
+                    (i) => i.payment.run === batch.id,
+                  );
+                  return (
+                    batch.status === "Settled" &&
+                    batch.bank === b.id &&
+                    items.length > 1 &&
+                    items.length === batch.items.length &&
+                    items.reduce((s, i) => s + i.payment.amount, 0) ===
+                      -r.amount
+                  );
+                })
+                .map((batch) =>
+                  btn("Match " + batch.id, () =>
+                    form(
+                      "Match batch debit",
+                      "<p>" +
+                        esc(
+                          batch.id +
+                            " · " +
+                            batch.settlement.reference +
+                            " · " +
+                            r.ref,
+                        ) +
+                        " · " +
+                        valueAmount(r.amount) +
+                        "</p>",
+                      "Confirm batch match",
+                      () => submit("bankMatch", { batch: batch.id }),
+                    ),
+                  ),
+                )
+                .join("") +
+              btn("Other bank activity", () =>
+                form(
+                  "Explain transaction",
+                  field("Reconciliation note", "note"),
+                  "Save note",
+                  (data) => submit("bankMatch", data),
+                ),
+              ),
+      );
+    }
+    show(
+      b.id + " · " + valueAmount(b.balance),
+      "<p>Through " +
+        esc(b.through) +
+        " · Reserve " +
+        valueAmount(b.reserve) +
+        "</p>" +
+        btn("Import statement", upload) +
+        btn("Edit reserve", () =>
+          form(
+            "Change reserve",
+            amount("Minimum reserve", "reserve", b.reserve / 100),
+            "Save reserve",
+            save("reserve"),
+          ),
+        ) +
+        table([
+          ["Transaction", "Date", "Amount", "Matched to"],
+          b.rows.map((r) =>
+            row(
+              [
+                esc(r.ref),
+                esc(r.date),
+                valueAmount(r.amount),
+                esc(r.journal || r.note || "Open"),
+              ],
+              () => matchBank(r),
+            ),
+          ),
+        ]) +
+        table([
+          ["Through", "Opening", "Closing", "By"],
+          b.statements.map((s) =>
+            row([
+              esc(s.through),
+              valueAmount(s.opening),
+              valueAmount(s.closing),
+              esc(s.by),
+            ]),
+          ),
+        ]),
+    );
+  }
+  show(
+    "Treasury · " + db.currency,
+    "<p>Statement balances " +
+      valueAmount(t.balance) +
+      " · Reserves " +
+      valueAmount(t.reserve) +
+      " · Unmatched payments " +
+      valueAmount(t.outstanding) +
+      " · 30-day forecast " +
+      valueAmount(t.scheduled) +
+      "</p><h3>Projected headroom " +
+      valueAmount(t.headroom) +
+      "</h3><p>Subtracts reserves, unmatched payments and upcoming purchases. Reconcile posted payments already reflected in balances to avoid double counting. Excludes future deposits and held bills.</p>" +
+      btn("Add account", create, "plus") +
+      btn("Payment runs", runsScreen) +
+      table([
+        ["Account", "Through", "Balance", "Reserve", "Open transactions"],
+        (db.banks || []).map((b) =>
+          row(
+            [
+              esc(b.id),
+              esc(b.through),
+              valueAmount(b.balance),
+              valueAmount(b.reserve),
+              b.rows.filter((r) => !r.note && !r.journal).length,
+            ],
+            () => view(b),
+          ),
+        ),
+      ]) +
+      "<h3>Unmatched payments</h3>" +
+      table([
+        ["Journal", "Account", "Date", "Reference", "Amount"],
+        pending.map((i) =>
+          row([
+            esc(i.payment.journal),
+            esc(i.payment.bank || "Unassigned"),
+            esc(i.payment.date),
+            esc(i.payment.reference),
+            valueAmount(i.payment.amount),
+          ]),
+        ),
+      ]),
+  );
+}
 function apOverview() {
   const bills = db.invoices.filter((i) => i.status !== "Paid");
   return (
     '<div class="tools">' +
     btn("Cash forecast", cashFlow, "chart-column") +
+    (can("Finance", "Approver")
+      ? btn("Payment runs", runsScreen, "list-checks")
+      : "") +
+    (can("Finance") ? btn("Treasury", treasuryScreen, "landmark") : "") +
     (can("Finance")
       ? btn("General ledger", () => ledgerScreen(), "book-open")
       : "") +
@@ -5359,6 +5864,9 @@ function settle(i) {
         "amount",
         (full - discountCents(i, day(), full)) / 100,
       ) +
+      (i.fx
+        ? amount("Actual bank debit · " + esc(db.currency), "actual", "", 0.01)
+        : "") +
       field("Payment reference", "reference") +
       '<p class="wide" id="settlement"></p>' +
       '<p class="wide">Confirm an external payment. Enter the full amount or the eligible discounted amount for the actual payment date.</p>',
@@ -5594,6 +6102,7 @@ function invoiceForm(i, order) {
   };
 }
 function paymentControls(i) {
+  if (i.run) return "<p>Reserved by " + esc(i.run) + "</p>";
   return (
     '<div class="tools">' +
     (!i.journal

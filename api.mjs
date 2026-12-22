@@ -1,4 +1,6 @@
 import { deliver, queue } from "./connectors.mjs";
+import { fetchRates, applyRates } from "./providers.mjs";
+import { treasuryReport } from "./treasury.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { day } from "./model.mjs";
 import { calculate } from "./desk/planning.mjs";
@@ -26,6 +28,7 @@ sql.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT NOT NULL,login TEXT UNIQUE NOT NULL,role TEXT NOT NULL,hash TEXT NOT NULL,active INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER,expires INTEGER);
 CREATE TABLE IF NOT EXISTS workspace(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL,data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS outbound(site TEXT PRIMARY KEY,journal TEXT,stamp TEXT);
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,uid INTEGER,actor TEXT,event TEXT,stamp TEXT);`);
 const get = (s, ...p) => sql.prepare(s).get(...p),
   run = (s, ...p) => sql.prepare(s).run(...p);
@@ -150,6 +153,47 @@ import { cashReport } from "./payables.mjs";
 import { budgetReport } from "./budgets.mjs";
 import { agreement } from "./sourcing.mjs";
 import { scorecards } from "./performance.mjs";
+let refreshing = false;
+async function refreshFeed() {
+  if (refreshing) return;
+  const row = get("SELECT data FROM workspace");
+  if (!row || !JSON.parse(row.data).feed?.length) return;
+  refreshing = true;
+  try {
+    const rates = await fetchRates().catch(() => null);
+    transact(() => {
+      const db = JSON.parse(get("SELECT data FROM workspace").data);
+      if (!db.feed?.length) return;
+      const old = db.feedStatus;
+      let count = 0;
+      try {
+        if (!rates) throw Error();
+        count = applyRates(db, rates);
+      } catch {
+        db.feedStatus =
+          "ECB refresh failed. Check codes, network and last rate dates.";
+      }
+      if (!count && old === db.feedStatus) return;
+      audit(
+        { name: "Rate feed", login: "system", id: 0 },
+        db.feedStatus + " · " + count + " new rates",
+      );
+      run(
+        "UPDATE workspace SET revision=revision+1,data=? WHERE id=1",
+        JSON.stringify(db),
+      );
+    });
+  } finally {
+    refreshing = false;
+  }
+}
+const pollFeed = () =>
+  refreshFeed().catch(() => console.error("Exchange rate refresh failed"));
+if (process.env.PURCHASING_DB !== ":memory:") {
+  pollFeed();
+  setInterval(pollFeed, 3600000).unref();
+}
+const sending = new Set();
 function snapshot(user, desk = false) {
   const { revision, data } = get("SELECT * FROM workspace");
   const db = JSON.parse(data);
@@ -157,11 +201,14 @@ function snapshot(user, desk = false) {
   const cards = scorecards(db);
   const budget = budgetReport(db);
   const cash = cashReport(db, budget);
+  const treasury = treasuryReport(db, cash);
   for (const contract of db.contracts)
     contract.summary = agreement(db, contract);
   if (desk)
     return {
       ledger: {
+        treasury,
+        feedStatus: db.feedStatus,
         ...ledgerReport(db),
         pending: queue(db).map((s) => ({
           name: s.name,
@@ -311,8 +358,15 @@ function snapshot(user, desk = false) {
         ),
     };
   db.ledger = ledgerView(db);
-  if (["Admin", "Finance"].includes(user.role)) db.connectors = queue(db);
+  db.treasury = treasury;
+  if (["Admin", "Finance"].includes(user.role))
+    db.connectors = queue(db).map((s) => ({
+      ...s,
+      uncertain: get("SELECT journal,stamp FROM outbound WHERE site=?", s.id),
+    }));
   else {
+    delete db.banks;
+    if (user.role !== "Approver") delete db.runs;
     delete db.statements;
     delete db.deliveries;
   }
@@ -463,7 +517,7 @@ export async function api(req, res, path) {
       403,
     );
     delete v.result;
-    let delivered;
+    let delivered, native;
     if (v.type === "deliver") {
       requireRole(user, "Finance");
       const record = get("SELECT * FROM workspace");
@@ -472,14 +526,37 @@ export async function api(req, res, path) {
         "Refresh before sending.",
         409,
       );
+      const data = JSON.parse(record.data);
+      const site = queue(data).find((s) => s.id === v.id);
+      check(site, "Unknown destination");
+      if (site.native) {
+        const journal = data.journals?.[site.sent];
+        check(journal, "No pending journal");
+        check(
+          !get("SELECT site FROM outbound WHERE site=?", site.id),
+          "Review previous delivery before retrying.",
+        );
+        run(
+          "INSERT INTO outbound VALUES(?,?,?)",
+          site.id,
+          journal.id,
+          new Date().toISOString(),
+        );
+        sending.add(site.id);
+        native = true;
+      }
       try {
-        delivered = await deliver(JSON.parse(record.data), v.id);
+        delivered = await deliver(data, v.id);
       } catch {
         check(
           false,
-          "Delivery unconfirmed. Check destination and retry with the same journal keys.",
+          native
+            ? "Unconfirmed. Reopen Connectors and check the provider before retrying."
+            : "Delivery unconfirmed. Check destination and retry with the same journal keys.",
           502,
         );
+      } finally {
+        sending.delete(site.id);
       }
     }
     const message = transact(() => {
@@ -492,12 +569,43 @@ export async function api(req, res, path) {
       const db = JSON.parse(row.data);
       if (!db.warehouses) reconcile(db);
       let msg;
+      if (v.type === "resolveDelivery") {
+        requireRole(user, "Finance");
+        const site = queue(db).find((s) => s.native && s.id === v.id);
+        const pending =
+          site && get("SELECT * FROM outbound WHERE site=?", site.id);
+        check(
+          pending &&
+            !sending.has(v.id) &&
+            pending.journal === db.journals?.[site.sent]?.id,
+          "No unresolved delivery available.",
+        );
+        const remote = v.data?.remote;
+        check(
+          typeof remote === "string" && remote.trim() && remote.length <= 120,
+          "Record provider ID or ABSENT after checking.",
+        );
+        if (remote.trim() !== "ABSENT")
+          delivered = [{ id: pending.journal, remote: remote.trim() }];
+        run("DELETE FROM outbound WHERE site=?", v.id);
+        msg =
+          site.name + " " + pending.journal + " reviewed · " + remote.trim();
+      }
       if (delivered) {
         const deliveries = (db.deliveries ??= {});
         const log = (deliveries[v.id] ??= []);
-        for (const id of delivered)
-          log.push({ id, by: user.name, time: new Date().toISOString() });
-        msg = "Delivered " + delivered.length + " journals";
+        for (const entry of delivered)
+          log.push({
+            ...(typeof entry === "string" ? { id: entry } : entry),
+            by: user.name,
+            time: new Date().toISOString(),
+          });
+        if (native) run("DELETE FROM outbound WHERE site=?", v.id);
+        msg ??= native
+          ? "Confirmed " + delivered[0].id + " · " + delivered[0].remote
+          : "Delivered " + delivered.length + " journals";
+      } else if (v.type === "resolveDelivery") {
+        // Absence confirmed by Finance, so the next send may retry this journal.
       } else if (v.type === "invite") {
         requireRole(user);
         const u = addUser(v, v.role);
@@ -553,6 +661,7 @@ export async function api(req, res, path) {
             "budgetControl",
             "vendorCredit",
             "reverse",
+            "settleRun",
             "pay",
             "receive",
             "inspect",
@@ -582,6 +691,7 @@ export async function api(req, res, path) {
       );
       return msg;
     });
+    if (v.type === "feed") setImmediate(pollFeed);
     return send(200, { ...snapshot(user, desk), message, result: v.result });
   } catch (e) {
     send(e.status || 400, {

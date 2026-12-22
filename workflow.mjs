@@ -11,6 +11,7 @@ import {
   merge,
 } from "./model.mjs";
 import { calculate, validate, shift } from "./desk/planning.mjs";
+import { treasuryAction } from "./treasury.mjs";
 import { lockPrices, financeAction } from "./finance.mjs";
 import { ledgerAction, postCharges } from "./ledger.mjs";
 import { payableAction } from "./payables.mjs";
@@ -372,7 +373,11 @@ export function apply(db, user, c) {
       );
       check(
         v.currency === db.currency ||
-          (!db.journals?.length && !db.rates?.length && !db.orders.length),
+          (!db.banks?.length &&
+            !db.feed?.length &&
+            !db.journals?.length &&
+            !db.rates?.length &&
+            !db.orders.length),
         "Currency is locked after adding rates, orders or journals.",
       );
       db.currency = v.currency;
@@ -795,6 +800,20 @@ export function apply(db, user, c) {
     case "signContract":
     case "terminateContract":
       return contractAction(db, user, c, ensure);
+    case "approveRun":
+      allow("Approver", "Finance");
+      return treasuryAction(db, user, c);
+    case "feed":
+    case "bank":
+    case "reserve":
+    case "bankImport":
+    case "bankMatch":
+    case "bankUndo":
+    case "createRun":
+    case "cancelRun":
+    case "settleRun":
+      allow("Finance");
+      return treasuryAction(db, user, c);
     case "rate":
     case "statement":
       allow("Finance");
