@@ -313,6 +313,8 @@ export async function api(req, res, path) {
       const admin = transact(() => {
         const u = addUser(v, "Admin");
         const db = initial(v.mode, v.legacy);
+        if (v.solo === true)
+          db.policy = { second: null, maximum: null, solo: true };
         if (v.company?.trim()) db.company = v.company.trim();
         run("INSERT INTO workspace VALUES(1,1,?)", JSON.stringify(db));
         audit(u, "Workspace initialized · " + v.mode);

@@ -289,7 +289,15 @@ export function returnUnits(db, receipt, user, reason) {
     const events = db.movements.filter(
       (m) => m.sku === sku && ids.has(m.trace) && m.delta,
     );
-    valid(events.length === lots.length, used);
+    const total = (list, n) => list.reduce((s, x) => s + n(x), 0);
+    valid(
+      total(lots, (l) => total(Object.values(l.bins), Number)) ===
+        total(
+          lines.filter((l) => l.sku === sku),
+          (l) => l.qty,
+        ) && events.length === lots.length,
+      used,
+    );
     for (const l of lots)
       for (const [path, n] of Object.entries(l.bins)) {
         l.bins[path] = 0;

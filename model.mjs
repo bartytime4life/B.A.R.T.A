@@ -77,6 +77,9 @@ export function day(n = 0) {
 }
 export const total = (o) =>
   Math.round(o.lines.reduce((s, l) => s + l.qty * l.price, 0) * 100) / 100;
+// With single-user approvals on, an Admin may review their own submissions.
+export const selfReview = (db, user) =>
+  db.policy?.solo === true && user?.role === "Admin";
 export function requiredReviews(db, o) {
   return db.policy?.second != null && total(o) >= db.policy.second ? 2 : 1;
 }

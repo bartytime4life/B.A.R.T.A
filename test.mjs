@@ -546,6 +546,40 @@ try {
     assert.equal(await p.inputValue("dialog [name=notes]"), "Second edit");
     assert.equal((await shared()).terms, "Net 60");
   }
+  p.once("dialog", (d) => d.accept());
+  await click(p, "Close");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  // An unrelated record with the same ID as this invoice must not block it.
+  const now = (await state(p)).db;
+  const target = now.orders.find((o) => o.status === "Issued" && !o.request);
+  const twin = now.orders.find((o) => o.status === "Draft").id;
+  await elsewhere({
+    type: "invoice",
+    data: { id: twin, po: target.id, amount: 1, due: "2099-01-01" },
+  });
+  await p.reload();
+  await click(p, "Invoices");
+  await click(p, twin);
+  await fill(p, "extras", "2");
+  await elsewhere({ type: "transition", id: twin, status: "Cancelled" });
+  await click(p, "Save invoice");
+  await p
+    .getByText(new RegExp("^" + twin + " (awaiting|matched|on hold)"))
+    .waitFor();
+  await click(p, "Purchase orders");
+  await click(p, "New purchase order");
+  await click(p, "+ Add line");
+  let warned = false;
+  p.once("dialog", (d) => {
+    warned = true;
+    return d.accept();
+  });
+  await p.keyboard.press("Escape");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  assert.ok(warned);
+  await click(p, "Suppliers");
+  await openVendor();
+  await fill(p, "notes", "Second edit");
   let asked = 0;
   const answer = (accept) =>
     p.once("dialog", (d) => {
@@ -576,6 +610,27 @@ try {
     await r.evaluate(async () => (await fetch("/api/state")).status),
     401,
   );
+  await click(p, "Edit rules");
+  await p.selectOption("[name=approver]", "Admins can approve their own");
+  await fill(p, "second", "");
+  await click(p, "Save rules");
+  await p.getByText(/Admins can approve their own submissions/).waitFor();
+  await click(p, "Requisitions");
+  await click(p, "New requisition");
+  await fill(p, "item", "Own request");
+  await fill(p, "price", "5");
+  await click(p, "Submit request");
+  await click(p, "Approve");
+  await wait(p, "Create purchase order");
+  await p.keyboard.press("Escape");
+  await click(p, "Invoices");
+  await click(p, "Record invoice");
+  assert.ok(
+    await p
+      .locator("dialog [name=po] option")
+      .evaluateAll((all, id) => all.some((o) => o.value === id), id),
+  );
+  await p.keyboard.press("Escape");
   await p.setViewportSize({ width: 390, height: 844 });
   await p.goto(base + "/#Overview");
   await wait(p, "Purchasing overview");

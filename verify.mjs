@@ -838,6 +838,18 @@ if (!process.argv[2]) {
   });
   refuse(() => undo(again), /used, moved or adjusted/);
   assert.equal(undoing.inventory[0].onHand, 2);
+  const switched = structuredClone(undoing);
+  switched.inventory[1].lots = [];
+  switched.movements = switched.movements.filter((m) => !m.trace);
+  assert.throws(
+    () =>
+      apply(switched, w, {
+        type: "undoReceipt",
+        id: again,
+        data: { reason: "Tracking came later" },
+      }),
+    /used, moved or adjusted/,
+  );
   go(f, "pay", { id: "U-1" });
   refuse(() => undo(again), /already paid/);
   const wish = (u) =>
@@ -867,6 +879,62 @@ if (!process.argv[2]) {
   assert.equal(undoing.requests[0].id, automatic.id);
   assert.equal(undoing.inventory[0].summary.waiting, undefined);
   console.log("Withdrawn requests, undone receipts and supplier names passed");
+  const single = initial("empty");
+  const owner = { id: 1, role: "Admin", name: "Sole user" };
+  const by = (u, type, rest = {}) => {
+    const c = { type, ...rest };
+    run(single, u, c);
+    return c.result;
+  };
+  const rules = (rest) =>
+    by(owner, "policy", { data: { second: null, maximum: null, ...rest } });
+  const plain = {
+    ...data,
+    lines: [{ item: "Desk", unit: "ea", qty: 1, price: 50 }],
+  };
+  const own = by(owner, "document", { kind: "PR", data: plain });
+  const accept = (id, u = owner) =>
+    by(u, "transition", { id, status: "Approved" });
+  assert.throws(() => accept(own), /Another person/);
+  assert.throws(() => rules({ solo: true, second: 10 }), /second approval/);
+  assert.throws(() => rules({ solo: "yes" }), /Choose/);
+  rules({ second: 10 });
+  const two = by(owner, "document", { kind: "PR", data: plain });
+  rules({ solo: true });
+  accept(own);
+  accept(two);
+  assert.ok(single.requests.every((q) => q.status === "Approved"));
+  const both = { id: 8, role: "Approver", name: "Approver" };
+  single.requests[0].status = "Requested";
+  single.requests[0].author = both.id;
+  assert.throws(() => accept(two, both), /Another person/);
+  accept(two);
+  const solo = by(owner, "document", { kind: "PO", data: plain, request: own });
+  by(owner, "transition", { id: solo, status: "Pending approval" });
+  accept(solo);
+  by(owner, "transition", { id: solo, status: "Issued" });
+  by(owner, "receive", { id: solo, data: { q0: 1 } });
+  by(owner, "invoice", {
+    data: { id: "ONE", amount: 50, extras: 4, po: solo, due: action.date },
+  });
+  by(owner, "pay", { id: "ONE" });
+  assert.equal(single.invoices[0].status, "Paid");
+  by(owner, "inventory", { data: { ...part, auto: false } });
+  by(owner, "movement", {
+    id: part.id,
+    data: { kind: "Count", qty: 9, reason: "Recount" },
+  });
+  const approveOwn = () =>
+    by(owner, "approveCount", {
+      id: single.counts[0].id,
+      data: { reason: "Checked" },
+    });
+  rules({ solo: false });
+  assert.throws(approveOwn, /different person/);
+  rules({ solo: true });
+  approveOwn();
+  assert.equal(single.inventory[0].onHand, 9);
+  console.log("Single-user approvals passed");
   console.log(
     "Role, approval, receipt, payment and reconciliation checks passed",
   );

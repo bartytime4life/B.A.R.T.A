@@ -17,7 +17,7 @@ Use Node.js 24 or later. The app serves its own frontend and API. It needs a per
 Use Node.js 24. On Windows run Launch.cmd or run `node server.mjs` in this folder. Open [Purchasing Manager](http://127.0.0.1:4320/) using the same browser profile as the earlier app. Node serves the app and manages a single shared SQLite database. The packaged runtime needs no npm install.
 
 1. On first launch, create the initial Admin on the host PC. Choose an empty workspace, demo records, or **Import this browser’s records** if the old app saved data in this browser. Import copies the local records into the shared database and leaves the original browser storage in place. Only import data intended for the entire team. This option is available during first setup. Historical approvals and receipts are carried over as existing records without new reviewer identities.
-2. Open **Settings → Add member**. Create at least one other Approver or Admin. Choose a unique login and an initial password of at least 12 characters. Share it privately. Each user can set a new password from Settings.
+2. If you work alone, skip this and see [Working alone](#working-alone). Otherwise, open **Settings → Add member**. Create at least one other Approver or Admin. Choose a unique login and an initial password of at least 12 characters. Share it privately. Each user can set a new password from Settings.
 3. Open a separate browser profile for each simultaneous account on the same PC. Tabs in one profile share the session. Select the avatar to sign out. Sessions expire after eight hours. Administrators can change another member’s role, disable access or reset a password in Settings. These changes revoke that member’s sessions.
 
 ## Permissions
@@ -26,7 +26,7 @@ Every active member can view purchasing records and export reports. Roles contro
 
 | Role | Permitted changes |
 | --- | --- |
-| Admin | Team, workspace and all workflows, subject to independent approval |
+| Admin | Team, workspace and all workflows, subject to independent approval unless [working alone](#working-alone) |
 | Requester | Submit requests and revise own rejected requests |
 | Buyer | Requests, sourcing, quotes, suppliers, contracts, order drafting and issue, demand decisions and CSV import |
 | Approver | Approve or reject requisitions, purchase orders and count adjustments |
@@ -53,6 +53,10 @@ Admins can open **Settings → Edit rules**. Both amounts use the workspace curr
 - The review count is set at submission. Previously submitted documents keep their existing requirement. A rejected document must be revised and submitted again.
 - The per-order maximum applies when submitting, approving and issuing a purchase order. An order exactly at the maximum is allowed. Buyers can save larger drafts for revision. **Return to draft** clears reviews and requires a new submission. Existing activity records remain available.
 - These controls apply to each document individually. They do not track cumulative budget usage or convert amounts when the workspace currency changes.
+
+### Working alone
+
+By default another person must approve everything you submit. If you are the only user, choose **Just me** when you create the workspace, or open **Settings → Edit rules** and choose **Admins can approve their own**. Admins can then approve their own requests, orders and count adjustments. You still press Approve at each step, and Activity records who approved. Other roles still need another reviewer. This setting cannot be combined with a second approval. Choose **Another person** to return to independent review if others join.
 
 ## Inventory and automatic replenishment
 
