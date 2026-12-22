@@ -576,6 +576,27 @@ try {
     await r.evaluate(async () => (await fetch("/api/state")).status),
     401,
   );
+  await click(p, "Edit rules");
+  await p.selectOption("[name=approver]", "Admins can approve their own");
+  await fill(p, "second", "");
+  await click(p, "Save rules");
+  await p.getByText(/Admins can approve their own submissions/).waitFor();
+  await click(p, "Requisitions");
+  await click(p, "New requisition");
+  await fill(p, "item", "Own request");
+  await fill(p, "price", "5");
+  await click(p, "Submit request");
+  await click(p, "Approve");
+  await wait(p, "Create purchase order");
+  await p.keyboard.press("Escape");
+  await click(p, "Invoices");
+  await click(p, "Record invoice");
+  assert.ok(
+    await p
+      .locator("dialog [name=po] option")
+      .evaluateAll((all, id) => all.some((o) => o.value === id), id),
+  );
+  await p.keyboard.press("Escape");
   await p.setViewportSize({ width: 390, height: 844 });
   await p.goto(base + "/#Overview");
   await wait(p, "Purchasing overview");

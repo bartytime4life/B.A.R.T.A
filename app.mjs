@@ -11,6 +11,7 @@ import {
   delivered,
   billed,
   requiredReviews,
+  selfReview,
   exceedsLimit,
 } from "./model.mjs";
 import { shift } from "./desk/planning.mjs";
@@ -248,7 +249,7 @@ function lock(setup) {
     '<section class="card auth"><div class="authbrand">' +
     icon("layers") +
     " Purchasing Manager</div><h1>" +
-    (setup ? "Set up your team" : "Welcome back") +
+    (setup ? "Set up your workspace" : "Welcome back") +
     "</h1><p>" +
     (setup
       ? "Create the first administrator for this shared workspace."
@@ -257,6 +258,7 @@ function lock(setup) {
     (setup
       ? field("Your name", "name") +
         field("Company", "company") +
+        field("Who will use this?", "people", "", ["A team", "Just me"]) +
         field("Starting data", "mode", "", [
           "Empty workspace",
           ...(hasLegacy ? ["Import this browser’s records"] : []),
@@ -284,6 +286,8 @@ function lock(setup) {
     submit.disabled = true;
     try {
       if (setup) {
+        data.solo = data.people === "Just me";
+        delete data.people;
         data.mode = data.mode.startsWith("Import")
           ? "legacy"
           : data.mode.startsWith("Demo")
@@ -1399,7 +1403,7 @@ function movement(x, path = x.defaultBin, trace = "") {
         ? '<div id="trackingFields" class="fields wide"></div>'
         : '<p class="wide">Total across all bins ' +
           x.onHand +
-          ". Issue subtracts and Add increases stock. Count submits a proposed adjustment for independent approval. Record order deliveries through Receiving.</p>"),
+          ". Issue subtracts and Add increases stock. Count submits a proposed adjustment for approval. Record order deliveries through Receiving.</p>"),
     "Post movement",
     (v) =>
       change({
@@ -1425,8 +1429,7 @@ function movement(x, path = x.defaultBin, trace = "") {
             "Assign existing units without increasing stock. Unidentified here " +
             (x.unassigned[bin] || 0),
           Add: "Adds new stock. Use the same build ID as component issues to link a finished product.",
-          Count:
-            "Select a record. Count differences require independent approval.",
+          Count: "Select a record. Count differences require approval.",
           Dispose:
             "Select the exact record to remove, including expired stock.",
           Issue:
@@ -1822,7 +1825,10 @@ function countDetail(a) {
     );
     return;
   }
-  const review = a.status === "Pending approval" && !owner && can("Approver");
+  const review =
+    a.status === "Pending approval" &&
+    (!owner || selfReview(db, user)) &&
+    can("Approver");
   const report = [
     ["Item / location / trace", "Book", "Counted", "Variance", "Cost", "Value"],
     a.lines.map((l) =>
@@ -2697,8 +2703,9 @@ function detail(o) {
   if (
     ["Requested", "Pending approval"].includes(s) &&
     can("Approver") &&
-    !reviews.some((r) => r.id === user.id) &&
-    ![o.author, o.editor, o.submittedBy].includes(user.id)
+    (selfReview(db, user) ||
+      (!reviews.some((r) => r.id === user.id) &&
+        ![o.author, o.editor, o.submittedBy].includes(user.id)))
   )
     tools +=
       transition("Reject", "Rejected") +
@@ -2855,7 +2862,9 @@ function detail(o) {
             ? "<p>" +
               reviews.length +
               " of 2 approvals · Two independent reviewers required.</p>"
-            : "<p>Requires an independent approver.</p>"
+            : selfReview(db, user)
+              ? "<p>Waiting for approval. You can approve this yourself.</p>"
+              : "<p>Requires an independent approver.</p>"
           : s === "Draft" && requiredReviews(db, o) === 2
             ? "<p>Two independent reviewers required on submission.</p>"
             : "") +
@@ -3005,11 +3014,12 @@ function contractForm(c) {
   );
 }
 function invoiceForm(i, order) {
-  const eligible = db.orders.filter(
-    (o) => committed(o) && billed(db, o) < total(o),
-  );
+  // Fully invoiced orders come last. They can still take extra charges.
+  const covered = (o) => billed(db, o) >= total(o);
+  const eligible = db.orders
+    .filter(committed)
+    .sort((a, b) => covered(a) - covered(b));
   const o = i ? db.orders.find((o) => o.id === i.po) : order || eligible[0];
-  if (o && !eligible.includes(o)) eligible.unshift(o);
   if (!o) return toast("There are no issued orders left to invoice.");
   const info = (o) =>
     '<p class="wide">' +
@@ -3265,15 +3275,20 @@ function reports() {
 }
 function policyForm() {
   const opts = 'min="0.01" max="10000000000" step="0.01"';
+  const own = "Admins can approve their own";
   form(
     "Approval rules",
-    field(
-      "Second approval at or above (" + db.currency + ")",
-      "second",
-      db.policy?.second ?? "",
-      "number",
-      opts,
-    ) +
+    field("Who approves submissions?", "approver", db.policy?.solo ? own : "", [
+      "Another person",
+      own,
+    ]) +
+      field(
+        "Second approval at or above (" + db.currency + ")",
+        "second",
+        db.policy?.second ?? "",
+        "number",
+        opts,
+      ) +
       field(
         "Maximum per purchase order (" + db.currency + ")",
         "maximum",
@@ -3281,7 +3296,7 @@ function policyForm() {
         "number",
         opts,
       ) +
-      '<p class="wide">Leave either amount blank to turn that rule off. The review count is set when a request or order is submitted. Two reviews require two eligible people besides the submitter. The order maximum also applies to pending approvals and orders awaiting issue.</p>',
+      '<p class="wide">Let Admins approve their own submissions if you work alone. Leave either amount blank to turn that rule off. The review count is set when a request or order is submitted. Two reviews require two eligible people besides the submitter. The order maximum also applies to pending approvals and orders awaiting issue.</p>',
     "Save rules",
     (v) =>
       change({
@@ -3289,6 +3304,7 @@ function policyForm() {
         data: {
           second: v.second ? Number(v.second) : null,
           maximum: v.maximum ? Number(v.maximum) : null,
+          solo: v.approver === own,
         },
       }),
   );
@@ -3312,7 +3328,11 @@ function settingsBody() {
           ),
         ),
       ]) +
-      "</section><p>All members can read purchasing records. A separate Approver or Admin must review each submission. Changing access signs that member out.</p>"
+      "</section><p>All members can read purchasing records. " +
+      (db.policy?.solo
+        ? "An Admin can approve their own submissions."
+        : "A separate Approver or Admin must review each submission.") +
+      " Changing access signs that member out.</p>"
     : "";
   return (
     '<section class="card settings"><div class="split"><h2>' +
@@ -3342,7 +3362,9 @@ function settingsBody() {
     '</div><div class="toolbar">' +
     (db.policy?.second
       ? "Two reviewers from " + money(db.policy.second)
-      : "One independent reviewer") +
+      : db.policy?.solo
+        ? "Admins can approve their own submissions"
+        : "One independent reviewer") +
     " · " +
     (db.policy?.maximum
       ? "Maximum per order " + money(db.policy.maximum)

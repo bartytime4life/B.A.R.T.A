@@ -1,6 +1,6 @@
 import { move, stock } from "./inventory.mjs";
 import { traceRef, tracked } from "./trace.mjs";
-import { day } from "./model.mjs";
+import { day, selfReview } from "./model.mjs";
 
 function requireCount(ok, message, status = 400) {
   if (!ok) throw Object.assign(Error(message), { status });
@@ -139,7 +139,7 @@ export function countAction(db, user, c) {
   }
   if (review) {
     requireCount(
-      a.owner.id !== user.id,
+      a.owner.id !== user.id || selfReview(db, user),
       "A different person must review this adjustment.",
       403,
     );

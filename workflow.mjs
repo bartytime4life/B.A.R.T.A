@@ -4,6 +4,7 @@ import {
   day,
   total,
   requiredReviews,
+  selfReview,
   exceedsLimit,
   open,
   committed,
@@ -295,14 +296,22 @@ export function apply(db, user, c) {
       }
       const second = amount(v.second),
         maximum = amount(v.maximum);
-      db.policy = { second, maximum };
+      const solo = v.solo ?? false;
+      check(typeof solo === "boolean", "Choose who approves submissions.");
+      check(
+        !solo || second === null,
+        "Turn off the second approval before approving your own submissions.",
+      );
+      db.policy = { second, maximum, solo };
       return (
         "Approval rules · " +
         db.currency +
         " · Second review " +
         (second ?? "off") +
         " · PO maximum " +
-        (maximum ?? "off")
+        (maximum ?? "off") +
+        " · Own approvals " +
+        (solo ? "on" : "off")
       );
     }
     case "settings":
@@ -429,14 +438,16 @@ export function apply(db, user, c) {
           "Already reviewed",
           409,
         );
+        const alone = selfReview(db, user),
+          own = [o.author, o.editor, o.submittedBy].includes(user.id);
         check(
-          ![o.author, o.editor, o.submittedBy].includes(user.id),
+          !own || alone,
           "Another person must review this submission.",
           403,
         );
         o.reviews ??= [];
         check(
-          !o.reviews.some((r) => r.id === user.id),
+          alone || !o.reviews.some((r) => r.id === user.id),
           "A different reviewer must make the next decision.",
           403,
         );
@@ -446,7 +457,11 @@ export function apply(db, user, c) {
           decision: t,
           time: new Date().toISOString(),
         });
-        if (t === "Approved" && o.reviews.length < (o.requiredReviews ?? 1)) {
+        if (
+          t === "Approved" &&
+          !alone &&
+          o.reviews.length < (o.requiredReviews ?? 1)
+        ) {
           return o.id + " · First approval recorded, second review required";
         }
         o.reviewedBy = user.id;
