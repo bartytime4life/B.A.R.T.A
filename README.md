@@ -45,9 +45,34 @@ The server validates writes against the current workspace revision. A concurrent
 
 Open **Continuity** from Demand, Inventory, Suppliers or Scorecards. Select a material to see its primary source, forecast minimum, delayed or declined orders, disruptions and recovery options. The production plan supplies the primary name when available. Otherwise the inventory supplier is used. Export the exposure list to CSV for review.
 
+### External intelligence and automated alerts
+
+In **Continuity → Risk intelligence**, an Admin can choose **Monitor location**. Enter a public place name, coordinates and a comma-separated list of inventory IDs. Use a port, regional hub or country name that appears in the news. Use separate watches for different places. No locations are monitored by default.
+
+The server checks one due location every 15 seconds, targeting one refresh per location every 15 minutes for up to 40 active watches. Leave the server running. Provider delays, throttling and timeouts can extend this interval. The server sends the place name to the configured news provider and GOV.UK. Open-Meteo receives coordinates rounded to three decimal places when weather is enabled. Material IDs, orders, supplier records and review notes stay local.
+
+| Feed | Server configuration | Coverage |
+| --- | --- | --- |
+| [GDELT DOC](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/) | Default news source, no key | Recent articles on logistics, conflict, sanctions and trade. Public service limits may cause HTTP 429. |
+| [NewsAPI](https://newsapi.org/docs/endpoints/everything) | Set `NEWS_API_KEY` to use it in place of GDELT | The same 24-hour query window applies. Use a plan with appropriate freshness, request limits and rights. |
+| [GOV.UK announcements](https://docs.publishing.service.gov.uk/repos/search-api/using-the-search-api.html) | Automatic independent feed | News stories and press releases from the last seven days with the place name and relevant geopolitical or transport terms in the headline. Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). |
+| [Open-Meteo](https://open-meteo.com/en/docs) | Set `OPEN_METEO_API_KEY` for the customer endpoint. For eligible noncommercial evaluation only, set `RISK_WEATHER_MODE=noncommercial`. See [provider terms](https://open-meteo.com/en/pricing). | Weather data by Open-Meteo. Local thresholds flag seven-day forecasts with daily precipitation of at least 50 mm or gusts of at least 80 km/h on UTC days. |
+
+Set environment variables on the server and restart it. Keep keys out of Git and browser code. No key is needed for the government source. Weather remains unconfigured without one of its settings. Each location shows the last attempt, last success and errors separately for each feed. A failed feed retains previous results for inspection but removes its signals from current risk. Results older than 45 minutes are stale.
+
+News and government queries each inspect up to 50 recent results per poll. English headline filters can miss local-language events or flag unrelated stories. An alert is a lead for review. It can raise a material to Watch and appears in the in-app notifications and Demand Desk **Supply continuity** panel. It does not create an incident, suspend a supplier, issue an order or notify a supplier. Current events are deduplicated per location. Up to 500 recent signals are retained per active location.
+
+Buyers, Planners, Quality staff and Admins can open the source, acknowledge a signal or dismiss it with notes. Acknowledgment clears the new alert while keeping the signal in the outlook. Dismissal removes its influence. Select an affected material to report a confirmed disruption. Admins can stop a watch from the location row.
+
+### Predictive delay outlook
+
+For each SKU, the server counts distinct completed POs due in the last 365 days with recorded receipts. It compares the last receipt with the PO due date. With five or more observations, the estimated late rate is `(late + 1) / (sample + 2)`. Each order counts once per SKU, so a late line can affect every SKU in a multi-line order.
+
+The outlook compares the peak unit shortage under the base production plan with a one-week receipt delay. It also weights the change in peak shortage across zero to four weeks of delay using observed frequencies, rounding late days up to weeks and adding one on-time and one week-late observation. This is a planning estimate based on past performance. A late rate of at least 40% with positive estimated extra shortage raises a Watch signal. External reports remain separate from the statistical estimate. Missing plans or small samples leave unavailable measures blank.
+
 ### Monitoring and diversification
 
-- Purchasing Manager checks open orders, requested delivery changes, shipment arrival dates, qualification holds, supplier risk, base forecast shortages and recovery deadlines. It uses shared records and staff reports. It does not poll external news or carrier services.
+- Purchasing Manager checks open orders, requested delivery changes, shipment arrival dates, qualification holds, supplier risk, base forecast shortages and recovery deadlines alongside configured external feeds. Carrier tracking depends on reported shipment updates.
 - **Supplier mix** groups ordered units by supplier for the SKU over the last 365 calendar days, including today. Issued, in-transit, partially received and received POs count once each. The calculation uses the order date. A largest share of 80% or more flags concentration. A dash means there is no qualifying order history. The alternate detail estimates the largest share after adding the recovery quantity to that source. This estimate does not change the orders.
 - **Watch** highlights exposure such as concentration, an open disruption, missing backup, overdue review or multiple ready alternates in one region. **High** flags critical or overdue incidents, a primary problem or projected shortage without a ready backup, and an active response with an unavailable backup, invalid plan or missed target. Critical and overdue incidents also raise the affected supplier's risk across materials.
 - In Production Demand Desk, open **Live inventory → Supply continuity**. Planners, Buyers, Quality users and Admins can report a primary-source disruption there. The shared revision updates the purchasing workspace, supplier risk and production action queue. The desk shows risk summaries, available alternates, expected recovery and response targets. Procedure details and review notes stay in Purchasing Manager.

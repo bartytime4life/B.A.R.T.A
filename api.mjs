@@ -229,6 +229,56 @@ if (process.env.PURCHASING_DB !== ":memory:") {
   pollFeed();
   setInterval(pollFeed, 3600000).unref();
 }
+import {
+  fetchSignals,
+  mergeSignals,
+  forecasts,
+  feedState,
+  activeSignals,
+} from "./intelligence.mjs";
+let pollingRisk = false;
+export async function pollRisk(
+  now = Date.now(),
+  env = process.env,
+  send = fetch,
+) {
+  if (pollingRisk) return;
+  const row = get("SELECT data FROM workspace");
+  if (!row) return;
+  const site = JSON.parse(row.data)
+    .watches?.filter(
+      (s) => !s.stopped && (!s.checked || now - s.checked >= 900000),
+    )
+    .sort((a, b) => (a.checked || 0) - (b.checked || 0))[0];
+  if (!site) return;
+  pollingRisk = true;
+  try {
+    const updates = await fetchSignals(site, now, env, send);
+    transact(() => {
+      const db = JSON.parse(get("SELECT data FROM workspace").data);
+      const current = db.watches?.find((s) => s.id === site.id && !s.stopped);
+      if (!current || current.checked !== site.checked) return;
+      const count = mergeSignals(current, updates, now);
+      if (count)
+        audit(
+          { name: "Risk monitor", login: "system", id: 0 },
+          current.place + " · " + count + " new risk signals",
+        );
+      run(
+        "UPDATE workspace SET revision=revision+1,data=? WHERE id=1",
+        JSON.stringify(db),
+      );
+    });
+  } finally {
+    pollingRisk = false;
+  }
+}
+if (process.env.PURCHASING_DB !== ":memory:") {
+  const tick = () =>
+    pollRisk().catch(() => console.error("Risk refresh failed"));
+  tick();
+  setInterval(tick, 15000).unref();
+}
 const sending = new Set();
 function snapshot(user, desk = false) {
   const { revision, data } = get("SELECT * FROM workspace");
@@ -248,6 +298,14 @@ function snapshot(user, desk = false) {
   if (!db.warehouses) reconcile(db);
   const cards = scorecards(db);
   const risks = exposure(db, cards);
+  const estimates = forecasts(db);
+  for (const r of risks) {
+    const outlook = (r.outlook = estimates.get(r.id));
+    if (outlook.kinds.length)
+      r.signals.push(...outlook.kinds.map((k) => k + " signal"));
+    if (outlook.predictive) r.signals.push("Delay exposure");
+    if (outlook.elevated && r.risk === "Low") r.risk = "Watch";
+  }
   const budget = budgetReport(db);
   const cash = cashReport(db, budget);
   const treasury = treasuryReport(db, cash);
@@ -445,7 +503,17 @@ function snapshot(user, desk = false) {
   db.budgetReport = budget;
   db.scorecards = cards;
   db.exposure = risks;
-  if (!continuityRoles.includes(user.role)) delete db.continuity;
+  if (!continuityRoles.includes(user.role)) {
+    delete db.continuity;
+    delete db.watches;
+  } else
+    for (const site of db.watches || []) {
+      site.health = ["news", "weather", "government"].map((k) =>
+        feedState(site, k),
+      );
+      const active = new Set(activeSignals(site).map((e) => e.id));
+      for (const e of site.signals) e.current = active.has(e.id);
+    }
   db.buyer = user.name;
   db.history = sql
     .prepare(

@@ -320,7 +320,56 @@ const late = (o) => open(o) && o.due < day();
 const expiring = (o) => o.summary?.status === "Expiring";
 const held = (i) => !match(db, i) && i.status !== "Paid";
 function alerts() {
+  const signals = (db.watches || [])
+    .filter((s) => !s.stopped)
+    .reduce(
+      (n, s) => n + s.signals.filter((e) => e.current && !e.review).length,
+      0,
+    );
+  const degraded = (db.watches || []).filter(
+    (s) =>
+      !s.stopped && s.health.some((h) => h !== "Pending" && h !== "Current"),
+  ).length;
+  const forecast = can("Buyer", "Quality", "Planner", "Approver")
+    ? db.exposure.filter((r) => r.outlook.predictive).length
+    : 0;
   return [
+    ...(degraded
+      ? [
+          [
+            "radio",
+            "Risk feeds need attention",
+            degraded,
+            "Intelligence",
+            "",
+            "orange",
+          ],
+        ]
+      : []),
+    ...(forecast
+      ? [
+          [
+            "chart-column",
+            "Predicted delay exposure",
+            forecast,
+            "Intelligence",
+            "",
+            "orange",
+          ],
+        ]
+      : []),
+    ...(signals
+      ? [
+          [
+            "radio",
+            "New external risk alerts",
+            signals,
+            "Intelligence",
+            "",
+            "orange",
+          ],
+        ]
+      : []),
     ...(can("Buyer", "Planner", "Quality", "Approver") &&
     db.exposure.some((r) => r.incidents || r.active)
       ? [
@@ -425,7 +474,13 @@ function attention() {
     .map(
       ([ic, s, n, p, f, c]) =>
         '<button class="alert" ' +
-        act(() => (p === "Continuity" ? continuityList() : go(p, f))) +
+        act(() =>
+          p === "Continuity"
+            ? continuityList()
+            : p === "Intelligence"
+              ? intelligence()
+              : go(p, f),
+        ) +
         '><span class="tile ' +
         c +
         '">' +
@@ -4161,6 +4216,209 @@ let supplierFilter = "All orders";
 const transit = (o) =>
   (o.portal?.shipments || []).filter((s) => s.status === "In transit");
 const portalBill = (o) => o.portal?.bills[0];
+function intelligence(offset = 0) {
+  if (!Number.isInteger(offset)) offset = 0;
+  const sites = (db.watches || []).filter((s) => !s.stopped);
+  const events = sites
+    .flatMap((site) => site.signals.map((e) => ({ site, e })))
+    .sort(
+      (a, b) =>
+        Number(b.e.current && !b.e.review) -
+          Number(a.e.current && !a.e.review) || b.e.created - a.e.created,
+    );
+  const time = (ms) => (ms ? new Date(ms).toLocaleString() : "Never");
+  const add = () =>
+    form(
+      "Monitor a location",
+      '<p class="wide">Enter a public port, country or regional name. The server sends the place name to the news service and GOV.UK and the coordinates to Open-Meteo when enabled. Material IDs stay local.</p>' +
+        field("Public place name", "place") +
+        field("Material IDs · comma separated", "skus") +
+        field(
+          "Latitude",
+          "lat",
+          "",
+          "number",
+          'required min="-90" max="90" step="any"',
+        ) +
+        field(
+          "Longitude",
+          "lon",
+          "",
+          "number",
+          'required min="-180" max="180" step="any"',
+        ),
+      "Start monitoring",
+      (data) => change({ type: "watchSite", data }),
+    );
+  const detail = (s) =>
+    show(
+      s.place,
+      "<p>" +
+        esc(s.skus.join(", ")) +
+        " · " +
+        s.lat +
+        ", " +
+        s.lon +
+        "</p>" +
+        table([
+          ["Feed", "Status", "Last attempt", "Last success"],
+          ["news", "weather", "government"].map((key, i) => {
+            const f = s.feeds[key];
+            return row([
+              esc(f?.provider || key),
+              esc(s.health[i]),
+              time(f?.attempt),
+              time(f?.success),
+            ]);
+          }),
+        ]) +
+        (can()
+          ? btn("Stop monitoring", () =>
+              form(
+                "Stop monitoring",
+                '<p class="wide">Stop updates and remove this site from active alerts and forecasts?</p>',
+                "Stop watch",
+                () => change({ type: "stopWatch", id: s.id }),
+              ),
+            )
+          : "") +
+        btn("Back", intelligence),
+    );
+  const signal = (s, e) => {
+    const review =
+      !e.review && can("Buyer", "Quality", "Planner")
+        ? btn("Review signal", () =>
+            form(
+              "Review signal",
+              field("Decision", "status", "Acknowledged", [
+                "Acknowledged",
+                "Dismissed",
+              ]) + field("Review notes", "notes"),
+              "Save review",
+              (data) =>
+                change({
+                  type: "reviewSignal",
+                  id: s.id,
+                  data: { ...data, signal: e.id },
+                }),
+            ),
+          )
+        : "";
+    show(
+      e.kind + " · " + s.place,
+      "<h3>" +
+        esc(e.title) +
+        "</h3><p>" +
+        esc(e.provider) +
+        " · " +
+        time(e.at) +
+        " · " +
+        esc(s.skus.join(", ")) +
+        "</p>" +
+        (e.url
+          ? '<p><a target="_blank" rel="noopener noreferrer" href="' +
+            esc(e.url) +
+            '">Read article · ' +
+            esc(new URL(e.url).hostname) +
+            "</a></p>"
+          : "") +
+        (e.review
+          ? "<p>" +
+            esc(
+              e.review.status + " · " + e.review.by + " · " + e.review.notes,
+            ) +
+            "</p>"
+          : "") +
+        '<p>Verify the source before reporting an incident. Select a material to review its suppliers and report confirmed impact.</p><div class="tools">' +
+        review +
+        s.skus
+          .map((id) => db.exposure.find((x) => x.id === id))
+          .filter(Boolean)
+          .map((r) => btn(r.id, () => continuityFile(r)))
+          .join("") +
+        btn("Back", intelligence) +
+        "</div>",
+    );
+  };
+  show(
+    "Risk intelligence",
+    '<div class="tools">' +
+      (can() ? btn("Monitor location", add, "plus", "primary") : "") +
+      btn("Supply continuity", continuityList) +
+      "</div>" +
+      '<p>News covers the last 24 hours. GOV.UK announcements cover seven days. Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence v3.0</a>. Weather flags forecast daily precipitation of 50 mm or gusts of 80 km/h and above over seven days. Feeds refresh about every 15 minutes. <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo</a> · thresholds applied locally.</p>' +
+      table([
+        ["Location", "Materials", "News", "Weather", "GOV.UK", "Last poll"],
+        sites.map((s) =>
+          row(
+            [
+              esc(s.place),
+              esc(s.skus.join(", ")),
+              ...s.health.map(esc),
+              time(s.checked),
+            ],
+            () => detail(s),
+          ),
+        ),
+      ]) +
+      "<h3>Disruption alerts</h3>" +
+      table([
+        ["Location", "Signal", "Source", "Headline or forecast", "Status"],
+        events
+          .slice(offset, offset + 100)
+          .map(({ site, e }) =>
+            row(
+              [
+                esc(site.place),
+                e.kind,
+                e.provider,
+                esc(e.title),
+                e.review?.status ||
+                  (e.current ? "New" : e.withdrawn ? "Withdrawn" : "Inactive"),
+              ],
+              () => signal(site, e),
+            ),
+          ),
+      ]) +
+      (events.length > 100
+        ? '<div class="tools">' +
+          (offset
+            ? btn("Previous alerts", () => intelligence(offset - 100))
+            : "") +
+          (offset + 100 < events.length
+            ? btn("More alerts", () => intelligence(offset + 100))
+            : "") +
+          "</div>"
+        : "") +
+      "<h3>Delay outlook</h3><p>Late estimates use up to 365 days of completed orders, with a minimum of five. A one-week receipt delay is applied to the base forecast. Weighted extra units estimate added peak shortages using historical delays rounded up to weeks and capped at four. Estimates include one on-time and one week-late example for smoothing.</p>" +
+      table([
+        [
+          "Material",
+          "Late / sample",
+          "Late estimate",
+          "Base shortage",
+          "One-week delay",
+          "First short week",
+          "Weighted extra units",
+        ],
+        db.exposure.map((r) => {
+          const o = r.outlook;
+          return row(
+            [
+              esc(r.id),
+              o.late + " / " + o.sample,
+              o.rate == null ? "Insufficient history" : o.rate + "%",
+              o.normal ?? "—",
+              o.shock ?? "—",
+              o.first || "—",
+              o.weighted ?? "—",
+            ],
+            () => continuityFile(r),
+          );
+        }),
+      ]),
+  );
+}
 function continuityList() {
   const risks = db.exposure;
   const report = [
@@ -4207,6 +4465,7 @@ function continuityList() {
       " without backup</strong><strong>" +
       risks.reduce((n, r) => n + r.incidents, 0) +
       " open disruptions</strong></div><p>Select a material to review risk and plan recovery. Supplier shares use ordered units over 365 days. Regions count distinct locations among ready alternates.</p>" +
+      btn("Risk intelligence", intelligence, "radio") +
       btn(
         "Export exposure",
         () => csv(...report, "Supply-continuity"),
@@ -4335,6 +4594,7 @@ function continuityFile(r) {
     );
   const tools =
     btn("All materials", continuityList) +
+    btn("Risk intelligence", intelligence) +
     (db.sync?.plan.materials.some((m) => m.id === r.id)
       ? btn("Simulate delay", () => simulateDelay(r, plan))
       : "") +
@@ -4587,6 +4847,16 @@ function continuityFile(r) {
       line("Primary", r.primary || "Unassigned") +
       line("Risk signals", r.signals.join(" · ") || "Clear") +
       line("Delayed or declined orders", r.late.join(", ") || "None") +
+      line(
+        "External signals",
+        r.outlook.kinds.join(", ") ||
+          (r.outlook.sites
+            ? r.outlook.degraded
+              ? "Check feeds"
+              : "None"
+            : "Monitoring off"),
+      ) +
+      line("Peak shortage with a one-week delay", r.outlook.shock) +
       line("Projected minimum", r.minimum) +
       line("Suggested replenishment", r.need + " " + x.unit) +
       '<div class="tools">' +

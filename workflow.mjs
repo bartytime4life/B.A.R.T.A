@@ -43,6 +43,7 @@ import {
   continuityAction,
   linkRecovery,
 } from "./continuity.mjs";
+import { intelligenceActions, intelligenceAction } from "./intelligence.mjs";
 import { developmentActions, develop } from "./development.mjs";
 import { benchmark, scorecards } from "./performance.mjs";
 import { qualityAction, receiveGoods } from "./quality.mjs";
@@ -254,6 +255,8 @@ export function replenish(db) {
   return generated;
 }
 export function apply(db, user, c) {
+  if (intelligenceActions.includes(c.type))
+    return intelligenceAction(db, user, c);
   if (continuityActions.includes(c.type)) return continuityAction(db, user, c);
   if (developmentActions.includes(c.type))
     return develop(db, user, c, scorecards);

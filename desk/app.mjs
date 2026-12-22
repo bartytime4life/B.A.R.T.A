@@ -113,7 +113,13 @@ function render() {
           )
             m.append(node("small", rfq.id + " · " + rfq.status, "dim"));
         const risk = state.exposure?.find((r) => r.id === a.id);
-        if (risk && (risk.risk === "High" || risk.active || risk.incidents))
+        if (
+          risk &&
+          (risk.risk === "High" ||
+            risk.active ||
+            risk.incidents ||
+            risk.outlook?.elevated)
+        )
           m.append(
             node(
               "small",
@@ -327,6 +333,12 @@ function continuityPanel(inventory, data, expanded) {
       "Active response",
       "Target",
       "Report",
+      "Risk feeds",
+      "New alerts",
+      "Late estimate",
+      "Peak shortage · 7d delay",
+      "First short week",
+      "Weighted extra units",
     ],
     risks.map((r) => {
       const button = node("button", "Report · " + r.id);
@@ -349,6 +361,18 @@ function continuityPanel(inventory, data, expanded) {
         r.active || "—",
         r.deadline || "—",
         button,
+        !r.outlook?.sites
+          ? "Off"
+          : r.outlook.degraded
+            ? "Check feeds"
+            : "Current",
+        r.outlook?.alerts ?? 0,
+        r.outlook?.rate == null
+          ? "—"
+          : r.outlook.rate + "% · n=" + r.outlook.sample,
+        r.outlook?.shock ?? "—",
+        r.outlook?.first || "—",
+        r.outlook?.weighted ?? "—",
       ];
     }),
     "Supply continuity",

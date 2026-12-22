@@ -114,6 +114,81 @@ try {
       .getByRole("button", { name: "STEEL", exact: true })
       .click();
   };
+  const openIntelligence = async () => {
+    await p.reload();
+    await click(p, "Scorecards");
+    await click(p, "Continuity");
+    await click(p, "Risk intelligence");
+  };
+  await openIntelligence();
+  await click(p, "Monitor location");
+  await fill(p, "place", "Panama");
+  await fill(p, "lat", "9");
+  await fill(p, "lon", "-79");
+  await fill(p, "skus", "STEEL");
+  await click(p, "Start monitoring");
+  await wait(p, "Monitoring Panama");
+  const { pollRisk } = await import("./api.mjs");
+  const timestamp = Date.now();
+  const send = async (url) =>
+    Response.json(
+      url.hostname === "www.gov.uk"
+        ? { results: [] }
+        : url.hostname.includes("meteo")
+          ? {
+              daily: {
+                time: Array.from({ length: 7 }, (_, i) =>
+                  new Date(timestamp + i * 86400000).toISOString().slice(0, 10),
+                ),
+                precipitation_sum: [55, 0, 0, 0, 0, 0, 0],
+                wind_gusts_10m_max: Array(7).fill(20),
+              },
+            }
+          : {
+              articles: [
+                {
+                  title: "Panama port strike",
+                  seendate: new Date(timestamp).toISOString(),
+                  url: "https://example.org/article",
+                },
+              ],
+            },
+    );
+  await pollRisk(timestamp, { RISK_WEATHER_MODE: "noncommercial" }, send);
+  await desk.waitForFunction(() =>
+    [...document.querySelectorAll("#continuityRows tbody tr")].some(
+      (tr) =>
+        tr.cells[0].textContent === "STEEL" && tr.cells[12].textContent === "2",
+    ),
+  );
+  await openIntelligence();
+  await p
+    .locator("dialog tr")
+    .filter({ hasText: "Panama port strike" })
+    .click();
+  await click(p, "Review signal");
+  await p.selectOption("dialog [name=status]", "Dismissed");
+  await fill(p, "notes", "Not our route");
+  await click(p, "Save review");
+  await wait(p, "Panama · News Dismissed");
+  await desk.waitForFunction(() =>
+    [...document.querySelectorAll("#continuityRows tbody tr")].some(
+      (tr) =>
+        tr.cells[0].textContent === "STEEL" && tr.cells[12].textContent === "1",
+    ),
+  );
+  await openIntelligence();
+  await p.locator("dialog table").first().getByText("Panama").click();
+  await click(p, "Stop monitoring");
+  await click(p, "Stop watch");
+  await wait(p, "Stopped monitoring Panama");
+  await desk.waitForFunction(() =>
+    [...document.querySelectorAll("#continuityRows tbody tr")].some(
+      (tr) =>
+        tr.cells[0].textContent === "STEEL" &&
+        tr.cells[11].textContent === "Off",
+    ),
+  );
   await desk.locator("#continuityPanel summary").click();
   await click(desk, "Report · STEEL");
   await desk.fill("dialog [name=title]", "Mill outage");

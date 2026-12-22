@@ -20,6 +20,13 @@ import { supplierView, reminders, supplierSummary } from "./portal.mjs";
 import { supplierNotifications } from "./notifications.mjs";
 import { day, lineage, match, payable } from "./model.mjs";
 import { receiveUnits } from "./inventory.mjs";
+import {
+  fetchSignals,
+  mergeSignals,
+  activeSignals,
+  feedState,
+  forecasts,
+} from "./intelligence.mjs";
 import { exposure } from "./continuity.mjs";
 import { portalDevelopment } from "./development.mjs";
 import { scorecards, benchmark, monitorRisk } from "./performance.mjs";
@@ -80,6 +87,188 @@ if (!process.argv[2]) {
     f = { id: 6, role: "Finance" };
   const db = initial("demo");
   const independent = initial("empty");
+  {
+    const db = initial("demo"),
+      admin = { role: "Admin", name: "Owner", id: 501 };
+    const now = Date.parse("2026-11-01T12:00:00Z"),
+      today = "2026-11-01";
+    const watch = { place: "Panama", lat: 9, lon: -79, skus: "STEEL" };
+    const start = (user, data) => apply(db, user, { type: "watchSite", data });
+    assert.throws(() => start(a, watch), /denied/);
+    assert.throws(() => start(admin, { ...watch, lat: 92 }), /coordinates/);
+    assert.throws(
+      () => start(admin, { ...watch, skus: "MISSING" }),
+      /inventory/,
+    );
+    start(admin, watch);
+    assert.throws(() => start(admin, watch), /Duplicate/);
+    const site = db.watches[0];
+    const dayList = Array.from({ length: 7 }, (_, i) =>
+      new Date(now + 86400000 * i).toISOString().slice(0, 10),
+    );
+    const daily = {
+      time: dayList,
+      precipitation_sum: [0, 50, 0, 0, 0, 0, 0],
+      wind_gusts_10m_max: [80, 0, 0, 0, 0, 0, 0],
+    };
+    const article = {
+      title: "Panama sanctions affect trade",
+      url: "https://example.org/story?utm_source=sample",
+      seendate: "20261101T113000Z",
+      publishedAt: "2026-11-01T11:30:00Z",
+    };
+    const articles = [
+      article,
+      { ...article, url: "https://example.org/story" },
+      { ...article, title: "Local sports", url: "https://example.org/sports" },
+      { ...article, title: "Port shutdown", url: "https://example.org/port" },
+      { ...article, url: "javascript:bad" },
+      {
+        ...article,
+        url: "https://example.org/old",
+        seendate: "20261011T113000Z",
+      },
+    ];
+    const requests = [];
+    const fetcher = async (url, options) => {
+      requests.push({ url: String(url), headers: options.headers });
+      return Response.json(
+        url.hostname === "www.gov.uk"
+          ? { results: [] }
+          : url.hostname.includes("open-meteo")
+            ? { daily }
+            : { articles },
+      );
+    };
+    const gov = await fetchSignals(site, now, {}, async () =>
+      Response.json({
+        results: [
+          {
+            title: "Panama sanctions update",
+            public_timestamp: article.publishedAt,
+            link: "/government/news/panama-update",
+          },
+          {
+            title: "Elsewhere trade deal",
+            public_timestamp: article.publishedAt,
+            link: "/government/news/other",
+          },
+        ],
+      }),
+    );
+    assert.equal(gov.find((f) => f.feed === "government").events.length, 1);
+    const feeds = await fetchSignals(
+      site,
+      now,
+      { RISK_WEATHER_MODE: "noncommercial" },
+      fetcher,
+    );
+    assert.equal(mergeSignals(site, feeds, now), 4);
+    assert.equal(mergeSignals(site, feeds, now), 0);
+    assert.ok(requests.every((r) => !r.url.includes("STEEL")));
+    assert.equal(activeSignals(site, now).length, 4);
+    assert.equal(activeSignals(site, now + 46 * 60000).length, 0);
+    assert.equal(feedState(site, "news", now + 46 * 60000), "Stale");
+    const event = site.signals.find((e) => e.kind === "Geopolitical");
+    const review = {
+      type: "reviewSignal",
+      id: site.id,
+      data: { signal: event.id, status: "Dismissed", notes: "Unrelated" },
+    };
+    assert.throws(() => apply(db, { role: "Supplier" }, review), /denied/);
+    apply(db, p, review);
+    assert.throws(() => apply(db, p, review), /unreviewed/);
+    assert.equal(mergeSignals(site, feeds, now), 0);
+    assert.equal(activeSignals(site, now).length, 3);
+    const prediction = () => forecasts(db, today, now).get("STEEL");
+    assert.equal(prediction().alerts, 3);
+    assert.equal(forecasts(db, today, now).get("BRKT").alerts, 0);
+    const failed = await fetchSignals(
+      site,
+      now,
+      {},
+      async () => new Response("", { status: 429 }),
+    );
+    mergeSignals(site, failed, now);
+    assert.equal(site.feeds.news.error, "HTTP 429");
+    assert.equal(site.feeds.weather.error, "Weather setup required");
+    assert.equal(site.feeds.news.success, now);
+    assert.equal(site.signals.length, 4);
+    assert.equal(prediction().alerts, 0);
+    assert.equal(prediction().degraded, true);
+    const paid = await fetchSignals(
+      site,
+      now,
+      { NEWS_API_KEY: "test-news", OPEN_METEO_API_KEY: "test-weather" },
+      fetcher,
+    );
+    assert.ok(
+      requests.some(
+        (r) =>
+          r.headers["X-Api-Key"] === "test-news" &&
+          r.url.startsWith("https://newsapi.org/"),
+      ),
+    );
+    assert.ok(
+      requests.some((r) =>
+        r.url.startsWith("https://customer-api.open-meteo.com/"),
+      ),
+    );
+    assert.ok(paid.every((f) => !f.error));
+    assert.ok(!JSON.stringify(paid).includes("test-weather"));
+    mergeSignals(
+      site,
+      [{ feed: "weather", provider: "Open-Meteo", events: [] }],
+      now,
+    );
+    assert.equal(site.signals.filter((e) => e.withdrawn).length, 2);
+    assert.equal(
+      mergeSignals(site, [feeds.find((f) => f.feed === "weather")], now),
+      2,
+    );
+    apply(db, admin, { type: "stopWatch", id: site.id });
+    assert.equal(prediction().sites, 0);
+    assert.equal(prediction().alerts, 0);
+    db.orders = [];
+    db.receipts = [];
+    for (let i = 0; i < 5; i++) {
+      db.orders.push({
+        id: String(i),
+        due: "2026-10-01",
+        status: "Received",
+        lines: [{ sku: "STEEL" }, { sku: "STEEL" }],
+      });
+      db.receipts.push({
+        po: String(i),
+        date: i < 2 ? "2026-10-15" : "2026-10-01",
+      });
+      if (i < 4) assert.equal(prediction().rate, null);
+    }
+    const m = db.sync.plan.materials.find((m) => m.id === "STEEL");
+    m.stock = 0;
+    m.receipt = [100, 100, 100, 100];
+    const deficits = [0, 1, 2].map((delay) =>
+      Math.max(
+        0,
+        ...calculate(db.sync.plan, { delay })
+          .materials.find((x) => x.id === "STEEL")
+          .buckets.map((b) => -b.baseline),
+      ),
+    );
+    const result = prediction();
+    assert.equal(result.sample, 5);
+    assert.equal(result.rate, 43);
+    assert.equal(
+      result.weighted,
+      Math.round(((deficits[1] + 2 * deficits[2] - 3 * deficits[0]) * 10) / 7) /
+        10,
+    );
+    assert.equal(result.predictive, true);
+    console.log(
+      "News, geopolitical and weather parsing, outages, privacy, deduplication, review and historical delay projections passed",
+    );
+  }
+
   {
     const db = initial("demo"),
       item = db.inventory.find((x) => x.id === "STEEL");
