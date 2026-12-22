@@ -74,6 +74,7 @@ function Update-DeskTray {
         if (!$cloud.privateOnly -or !$cloud.profileNames -or $null -eq $report.alerts) {throw 'Monitor unavailable'}
         $count = $report.alerts.Count
         $backups = Get-DeskData '/api/backups'
+        $unused = Test-DriveUnused $cloud $report.alerts
         $review.Text = "Review alerts ($count)"
         $lastCheck.Text = 'OneDrive ' + (Format-DeskTime $cloud.lastProbe) + ' / Google Drive ' + (Format-DeskTime $cloud.google.lastProbe)
         $coverage.Text = "$(@($cloud.profileNames.psobject.Properties).Count) profiles  /  $($cloud.results.Count + $cloud.google.results.Count) supplier records"
@@ -91,13 +92,11 @@ function Update-DeskTray {
             Set-DeskStatus "Desktop alerts | $health" 'error'
         } elseif ($cloud.pausedUntil) {
             Set-DeskStatus ('Paused until ' + [DateTimeOffset]::FromUnixTimeMilliseconds($cloud.pausedUntil).LocalDateTime.ToString('t')) 'warning'
-        } elseif ($backups.error) {
-            Set-DeskStatus 'Backup failed | see Settings, Backups' 'warning'
-        } elseif (!$count -and (Test-DriveUnused $cloud $report.alerts)) {
-            Set-DeskStatus 'Desk running | no drive connected' 'ok'
         } elseif ($cloud.google.overdue -or ($cloud.google.configured -and !$cloud.google.connected)) { Set-DeskStatus "Google Drive $googleState" 'error' }
-        elseif ($state -ne 'Connected' -and !$cloud.google.connected) { Set-DeskStatus "OneDrive $state" 'error' }
-        elseif ($count) { Set-DeskStatus "Connected | $count open alerts" 'warning' }
+        elseif ($state -ne 'Connected' -and !$cloud.google.connected -and !$unused) { Set-DeskStatus "OneDrive $state" 'error' }
+        elseif ($backups.error) { Set-DeskStatus 'Backup failed | see Settings, Backups' 'warning' }
+        elseif ($count) { Set-DeskStatus "$(if ($unused) {'Desk running'} else {'Connected'}) | $count open alerts" 'warning' }
+        elseif ($unused) { Set-DeskStatus 'Desk running | no drive connected' 'ok' }
         else { Set-DeskStatus 'Drive monitoring active' 'ok' }
         $summary.Text = "OneDrive $state  |  Google Drive $googleState  |  $($coverage.Text)"
         $checks.Enabled = $history.Checked
@@ -465,6 +464,7 @@ try {
         function Show-DeskAlert($Message) { $script:testMessage = $Message }
         $testButton.PerformClick()
         if ($script:testMessage -notlike 'Test from*') { throw 'Missing test notification' }
+        $realData = ${function:Get-DeskData}
         function Confirm-DeskAction { $script:asked++; return $false }
         function Restart-DeskServer { throw 'Restarted without confirmation' }
         function Stop-Desk { $script:stopped = $true }
@@ -475,6 +475,24 @@ try {
         function Open-Desk { $script:opened = $true }
         $openDesk.PerformClick()
         if (!$script:opened) { throw 'Open desk did nothing' }
+        & {
+            function Get-DeskData($path) {
+                switch -Wildcard ($path) {
+                    '/api/backups' { return [pscustomobject]@{error='disk full'} }
+                    '/api/sharing' { return $script:testCloud }
+                    default { return [pscustomobject]@{alerts=@();history=@();more=$false} }
+                }
+            }
+            $script:testCloud = & $realData '/api/sharing'
+            $history.Checked = $false
+            foreach ($case in @(@{set=$false;expect='*Backup failed*'},@{set=$true;expect='*OneDrive Disconnected'})) {
+                $testCloud.configured = $case.set
+                Update-DeskTray
+                if ($notify.Text -notlike $case.expect) { throw "Wrong tray status with a failed backup: $($notify.Text)" }
+            }
+            $history.Checked = $true
+        }
+        Write-Output 'Backup and connection status priority passed'
         function Get-DeskHealth { return 'Monitor overdue' }
         Update-DeskTray
         if ($notify.Text -notlike '*Monitor overdue') { throw 'Stale monitor should override connected status' }
