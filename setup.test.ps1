@@ -49,7 +49,7 @@ try {
         strategy='MTO';approved=$false;budget=1000000;rate=6000;forecast=@(0,0,0,0);capacity=@{Shop=1000}
         items=@(@{name='Kit';lead=0;minutes=10;center='Shop';parts=@{}})}
     $body = @{id='kept';version=0;action=@{type='create';config=$config}} | ConvertTo-Json -Depth 8
-    $null = Invoke-RestMethod "$url/api/desks" -Method Post -ContentType 'application/json' -Body $body
+    $null = Invoke-RestMethod "$url/api/desks" -Method Post -Headers @{Origin=$url} -ContentType 'application/json' -Body $body
     $server = Get-Listener
     $monitor = (Get-Scripts 'desktop-monitor.ps1').ProcessId
     Write-Output 'First install passed'
