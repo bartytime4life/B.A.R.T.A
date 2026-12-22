@@ -935,6 +935,144 @@ if (!process.argv[2]) {
   approveOwn();
   assert.equal(single.inventory[0].onHand, 9);
   console.log("Single-user approvals passed");
+  {
+    const shop = initial("empty");
+    const boss = { id: 1, name: "Owner", role: "Admin" };
+    const does = (type, more = {}) => {
+      const c = { type, ...more };
+      const message = apply(shop, boss, c);
+      reconcile(shop);
+      return message;
+    };
+    const sku = (id) => shop.inventory.find((x) => x.id === id);
+    const adds = (id, more = {}) =>
+      does("inventory", {
+        data: { ...part, id, name: id, onHand: 0, auto: false, ...more },
+      });
+    const moves = (id, kind, qty, more = {}) =>
+      does("movement", {
+        id,
+        data: { kind, qty, reason: "Test", bin: main, ...more },
+      });
+    adds("BOLT", { onHand: 9 });
+    adds("GLUE", { tracking: "Lot" });
+    adds("KIT", { tracking: "Serial" });
+    // Lot numbers and build IDs match whatever their case.
+    moves("GLUE", "Add", 3, { lot: "L1", expiry: "2099-01-01" });
+    assert.throws(
+      () => moves("GLUE", "Add", 1, { lot: "l1", expiry: "2099-02-01" }),
+      /different expiration/,
+    );
+    moves("GLUE", "Add", 2, { lot: "l1", expiry: "2099-01-01" });
+    assert.deepEqual(
+      sku("GLUE").lots.map((l) => l.lot),
+      ["L1", "L1"],
+    );
+    moves("GLUE", "Issue", 1, { job: "JOB-1" });
+    moves("KIT", "Add", 1, { serials: "S1", job: "job-1" });
+    assert.deepEqual(
+      [...lineage(shop, sku("KIT").lots[0].id).components],
+      [sku("GLUE").lots[0].id],
+    );
+    // Lots saved by earlier versions can still differ in case.
+    sku("GLUE").lots[1].lot = "l1";
+    const hold = (hold) =>
+      does("traceHold", {
+        id: "GLUE",
+        trace: sku("GLUE").lots[0].id,
+        hold,
+        reason: "Check",
+      });
+    hold(true);
+    assert.ok(sku("GLUE").lots.every((l) => l.hold));
+    moves("GLUE", "Add", 1, { lot: "L1", expiry: "2099-01-01" });
+    assert.ok(sku("GLUE").lots[2].hold);
+    hold(false);
+    // Hold bins stop issues for quantity-only stock too.
+    does("bin", { data: { site: "MAIN", code: "HOLD", available: false } });
+    does("transfer", {
+      id: "BOLT",
+      data: { from: main, to: "MAIN/HOLD", qty: 4, reason: "Inspect" },
+    });
+    assert.throws(
+      () => moves("BOLT", "Issue", 1, { bin: "MAIN/HOLD" }),
+      /hold bin/,
+    );
+    moves("BOLT", "Issue", 1);
+    // A clean count needs no note. A difference does.
+    const audits = (change) => {
+      does("startCount", { data: { kind: "Physical audit" } });
+      const count = shop.counts[0];
+      const values = count.lines.map((l) => l.expected);
+      values[0] += change;
+      return [count, { id: count.id, data: { values, reason: "" } }];
+    };
+    const [clean, exact] = audits(0);
+    assert.match(does("submitCount", exact), /Matched · 0 variances/);
+    assert.equal(clean.status, "Matched");
+    const [off, differs] = audits(-1);
+    assert.throws(() => does("submitCount", differs), /Give a reason/);
+    does("cancelCount", { id: off.id, data: { reason: "Test" } });
+    // Remove mistakes, but keep anything with history.
+    adds("TYPO", { onHand: 5 });
+    does("startCount", { data: { kind: "Cycle count", sku: "BOLT" } });
+    assert.throws(
+      () => does("removeItem", { id: "TYPO" }),
+      /open stock counts/,
+    );
+    does("cancelCount", { id: shop.counts[0].id, data: { reason: "Test" } });
+    does("removeItem", { id: "TYPO" });
+    assert.equal(sku("TYPO"), undefined);
+    assert.ok(!shop.movements.some((m) => m.sku === "TYPO"));
+    adds("TYPO");
+    for (const id of ["BOLT", "GLUE"])
+      assert.throws(() => does("removeItem", { id }), /stays in the history/);
+    assert.throws(() => does("removeItem", { id: "NONE" }), /Choose/);
+    assert.throws(
+      () => apply(shop, w, { type: "removeItem", id: "TYPO" }),
+      /role/,
+    );
+    // The demo plan can be taken out again.
+    assert.throws(() => does("clearPlan"), /no production plan/);
+    does("plan", { plan: structuredClone(initial("demo").plan) });
+    const wanted = shop.demand[0];
+    assert.throws(
+      () => does("removeItem", { id: wanted.id }),
+      /Remove the plan/,
+    );
+    does("document", {
+      kind: "PR",
+      demand: demandKey(wanted),
+      data: {
+        supplier: wanted.supplier,
+        category: "Materials",
+        requester: "Owner",
+        due: wanted.date,
+        lines: [
+          {
+            sku: wanted.id,
+            item: wanted.id,
+            qty: wanted.proposed,
+            unit: "ea",
+            price: 1,
+          },
+        ],
+      },
+    });
+    assert.throws(() => apply(shop, a, { type: "clearPlan" }), /role/);
+    does("clearPlan");
+    assert.equal(shop.plan ?? shop.sync, undefined);
+    assert.deepEqual(shop.demand, []);
+    assert.equal(shop.requests.length, 1);
+    assert.throws(
+      () => does("removeItem", { id: wanted.id }),
+      /stays in the history/,
+    );
+    for (const m of initial("demo").plan.materials)
+      if (m.id !== wanted.id) does("removeItem", { id: m.id });
+    assert.equal(shop.inventory.length, 5);
+    console.log("Tracking case, hold bins, clean counts and removal passed");
+  }
   console.log(
     "Role, approval, receipt, payment and reconciliation checks passed",
   );

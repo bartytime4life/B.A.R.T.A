@@ -29,6 +29,7 @@ import {
   stockLine,
   createLocation,
   transfer,
+  removeItem,
   availability,
 } from "./inventory.mjs";
 import { traceHold } from "./trace.mjs";
@@ -270,6 +271,9 @@ export function apply(db, user, c) {
       if (typeof v.supplier === "string")
         v.supplier = vendorName(v.supplier, true);
       return configure(db, c, user);
+    case "removeItem":
+      allow("Buyer", "Planner");
+      return removeItem(db, c);
     case "startCount":
     case "saveCount":
     case "submitCount":
@@ -787,6 +791,18 @@ export function apply(db, user, c) {
       db.plan = p;
       db.scenario = { uplift: 0, delay: 0 };
       return "Plan loaded · " + p.title;
+    }
+    case "clearPlan": {
+      allow("Planner");
+      check(db.plan, "There is no production plan to remove.", 409);
+      const { title } = db.plan;
+      db.planEpoch++;
+      db.demand = db.demand.filter((a) => !a.live);
+      db.decisions = {};
+      db.scenario = { uplift: 0, delay: 0 };
+      delete db.plan;
+      delete db.sync;
+      return "Plan removed · " + title;
     }
     case "scenario":
       allow("Planner");

@@ -631,6 +631,25 @@ try {
       .evaluateAll((all, id) => all.some((o) => o.value === id), id),
   );
   await p.keyboard.press("Escape");
+  await click(p, "Demand Desk");
+  await click(p, "Remove plan");
+  await click(p, "Remove");
+  await p.getByText(/^Open Demand Desk to load a shared plan/).waitFor();
+  await desk.getByText(/^No shared plan/).waitFor();
+  assert.ok(await desk.locator("#uplift").isDisabled());
+  await click(p, "Inventory");
+  await click(p, "Add item");
+  for (const [k, v] of Object.entries({
+    id: "TYPO",
+    name: "Mistyped",
+    supplier: "Test",
+  }))
+    await fill(p, k, v);
+  await click(p, "Save item");
+  await click(p, "TYPO");
+  await click(p, "Remove item");
+  await click(p, "Remove");
+  await wait(p, "TYPO · Item removed · 0 ea");
   await p.setViewportSize({ width: 390, height: 844 });
   await p.goto(base + "/#Overview");
   await wait(p, "Purchasing overview");

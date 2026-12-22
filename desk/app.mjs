@@ -204,9 +204,12 @@ async function api(path, command) {
 }
 function display(data) {
   if (state && data.revision < state.revision) return;
+  // The plan was removed, so clear every panel built from it.
+  if (state?.plan && !data.plan) return location.reload();
   state = data;
   const edit = ["Admin", "Planner"].includes(data.user.role);
-  for (const id of ["uplift", "delay", "file", "reset"]) $(id).disabled = !edit;
+  for (const id of ["file", "reset"]) $(id).disabled = !edit;
+  for (const id of ["uplift", "delay"]) $(id).disabled = !edit || !data.plan;
   $("badge").textContent = "LIVE · " + data.user.name + " · " + data.user.role;
   $("uplift").value = data.scenario.uplift;
   $("delay").value = data.scenario.delay;
@@ -406,7 +409,19 @@ async function load(p) {
     return;
   await commit({ type: "plan", plan: p });
 }
-$("reset").onclick = async () => load(await demo());
+$("reset").onclick = async () => {
+  const sample = await demo();
+  if (
+    !state.plan &&
+    !confirm(
+      "Load the sample plan? It adds " +
+        sample.materials.length +
+        " sample materials with opening stock to your live inventory. You can remove the plan and any unused materials later in Purchasing Manager.",
+    )
+  )
+    return;
+  await load(sample);
+};
 for (const id of ["uplift", "delay"])
   $(id).onchange = () =>
     commit({
@@ -419,7 +434,13 @@ $("file").onchange = async (e) => {
   if (!f) return;
   try {
     if (f.size > 256 * 1024) throw Error("Plan exceeds 256 KiB");
-    await load(validate(JSON.parse(await f.text())));
+    let parsed;
+    try {
+      parsed = JSON.parse(await f.text());
+    } catch {
+      throw Error("This file is not valid JSON. Choose a plan file.");
+    }
+    await load(validate(parsed));
   } catch (err) {
     $("status").textContent = err.message;
   }

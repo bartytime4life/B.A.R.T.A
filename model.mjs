@@ -5,6 +5,8 @@ export function lineage(db, id) {
     inputs = new Map(),
     madeOn = new Map(),
     usedOn = new Map();
+  // Build IDs are typed by hand, so match them ignoring case.
+  const build = (job) => job.toUpperCase();
   function link(index, key, value) {
     if (!index.has(key)) index.set(key, new Set());
     index.get(key).add(value);
@@ -12,13 +14,13 @@ export function lineage(db, id) {
   for (const x of db.inventory)
     for (const l of x.lots || [])
       if (l.job) {
-        link(outputs, l.job, l.id);
-        link(madeOn, l.id, l.job);
+        link(outputs, build(l.job), l.id);
+        link(madeOn, l.id, build(l.job));
       }
   for (const m of db.movements)
     if (m.trace && m.issued && m.job) {
-      link(inputs, m.job, m.trace);
-      link(usedOn, m.trace, m.job);
+      link(inputs, build(m.job), m.trace);
+      link(usedOn, m.trace, build(m.job));
     }
   function walk(jobs, records) {
     const seen = new Set([id]),

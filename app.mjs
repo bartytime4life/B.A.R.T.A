@@ -148,6 +148,7 @@ function edited(command, { db, users }) {
   if (command.type === "policy") return JSON.stringify(db.policy);
   if (command.type === "settings")
     return JSON.stringify([db.company, db.currency]);
+  if (command.type === "clearPlan") return JSON.stringify(db.plan);
   if (command.type === "decision")
     return JSON.stringify(db.decisions?.[command.key]);
   // Invoice numbers, SKUs and supplier names are typed in, so they can match an
@@ -162,6 +163,7 @@ function edited(command, { db, users }) {
     movement: db.inventory,
     transfer: db.inventory,
     traceHold: db.inventory,
+    removeItem: db.inventory,
   };
   const ids = [command.id, command.request, command.order].filter(
     (id) => id != null,
@@ -1561,7 +1563,8 @@ function stockDetail(x, path = x.defaultBin) {
         : "") +
       '<div class="tools">' +
       (can("Buyer", "Planner")
-        ? btn("Edit rules", () => stockForm(x), "settings")
+        ? btn("Edit rules", () => stockForm(x), "settings") +
+          (unused(x) ? btn("Remove item", () => removeForm(x)) : "")
         : "") +
       (can("Receiver")
         ? btn("Record movement", () => movement(x, path), "clipboard-list") +
@@ -1621,6 +1624,37 @@ function stockDetail(x, path = x.defaultBin) {
       btn("Export", () => csv(...history), "download", "link") +
       "</div>" +
       table(history),
+  );
+}
+const unused = (x) =>
+  !db.plan?.materials.some((m) => m.id === x.id) &&
+  !x.lots.length &&
+  db.movements.every((m) => m.sku !== x.id || m.reason === "Opening balance") &&
+  ![...db.requests, ...db.orders, ...counts()].some((o) =>
+    o.lines.some((l) => l.sku === x.id),
+  );
+function removeForm(x) {
+  form(
+    "Remove " + x.id,
+    '<p class="wide">This deletes ' +
+      esc(x.name) +
+      " and its opening stock of " +
+      x.onHand +
+      " " +
+      esc(x.unit) +
+      ". You can add the SKU again later.</p>",
+    "Remove",
+    () => change({ type: "removeItem", id: x.id }),
+  );
+}
+function removePlan() {
+  form(
+    "Remove production plan",
+    '<p class="wide">This removes ' +
+      esc(db.plan.title) +
+      " and its demand from this workspace. Inventory items, requests and orders stay. Use Export plan first if you want a copy.</p>",
+    "Remove",
+    () => change({ type: "clearPlan" }),
   );
 }
 function traceRows(item) {
@@ -1797,7 +1831,7 @@ function countDetail(a) {
     form(
       id + " · " + a.kind,
       intro +
-        '<p class="wide">Enter physical quantities, including zeros. Save partial counts to resume later. Submit all lines with a reason for any differences.</p>' +
+        '<p class="wide">Enter physical quantities, including zeros. Save partial counts to resume later. Submit all lines. Differences need a reason.</p>' +
         a.lines
           .map((l, i) =>
             field(
@@ -1810,7 +1844,7 @@ function countDetail(a) {
           )
           .join("") +
         field(
-          "Count notes or variance reason",
+          "Notes, or the reason for differences",
           "reason",
           a.draftNote || "",
           "text",
@@ -2272,7 +2306,10 @@ function listing() {
       ? btn("View warehouses", () => go("Warehouses"), "warehouse")
       : "") +
     (page === "Demand"
-      ? (db.plan ? btn("Export plan", exportPlan, "download") : "") +
+      ? (db.plan
+          ? btn("Export plan", exportPlan, "download") +
+            (can("Planner") ? btn("Remove plan", removePlan) : "")
+          : "") +
         btn("Import CSV", () => $("#file").click(), "upload") +
         '<input hidden id="file" type="file" accept=".csv">'
       : "") +
