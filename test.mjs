@@ -621,7 +621,25 @@ try {
   await fill(p, "price", "5");
   await click(p, "Submit request");
   await click(p, "Approve");
-  await wait(p, "Create purchase order");
+  await click(p, "Create purchase order");
+  await fill(p, "supplier", "Own Supplier");
+  await click(p, "Place order");
+  await wait(p, "Issued");
+  await click(p, "Receive items");
+  await click(p, "Record receipt");
+  await wait(p, "Received");
+  assert.deepEqual(
+    (await state(p)).db.history
+      .slice(1, 6)
+      .map((h) => h.event.replace(/^PO-\d+/, "PO")),
+    [
+      "PO · Order placed",
+      "PO · Issued",
+      "PO · Approved",
+      "PO · Pending approval",
+      "PO draft saved",
+    ],
+  );
   await p.keyboard.press("Escape");
   await click(p, "Invoices");
   await click(p, "Record invoice");

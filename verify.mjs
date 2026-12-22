@@ -927,6 +927,41 @@ if (!process.argv[2]) {
   });
   by(owner, "pay", { id: "ONE" });
   assert.equal(single.invoices[0].status, "Paid");
+  const quick = { type: "document", kind: "PO", data: plain, place: true };
+  apply(single, owner, quick);
+  const placed = single.orders.find((o) => o.id === quick.result);
+  assert.equal(placed.status, "Issued");
+  assert.equal(placed.reviewedBy, owner.id);
+  assert.equal(placed.reviews.length, 1);
+  assert.equal(quick.steps.length, 4);
+  assert.throws(
+    () => by(owner, "placeOrder", { id: placed.id }),
+    /not been issued/,
+  );
+  for (const status of ["Draft", "Pending approval", "Approved"]) {
+    const id = by(owner, "document", { kind: "PO", data: plain });
+    if (status !== "Draft")
+      by(owner, "transition", { id, status: "Pending approval" });
+    if (status === "Approved") accept(id);
+    by(owner, "placeOrder", { id });
+    assert.equal(single.orders.find((o) => o.id === id).status, "Issued");
+  }
+  const buyer = { id: 9, role: "Buyer", name: "Buyer" };
+  assert.throws(
+    () => apply(structuredClone(single), buyer, { ...quick }),
+    /in one step/,
+  );
+  rules({ solo: true, maximum: 1 });
+  assert.throws(
+    () => apply(structuredClone(single), owner, { ...quick }),
+    /limit/,
+  );
+  rules({ solo: false });
+  assert.throws(
+    () => apply(structuredClone(single), owner, { ...quick }),
+    /in one step/,
+  );
+  rules({ solo: true });
   by(owner, "inventory", { data: { ...part, auto: false } });
   by(owner, "movement", {
     id: part.id,

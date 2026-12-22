@@ -236,6 +236,33 @@ export function apply(db, user, c) {
     const name = label(value, optional);
     return known(name) ?? name;
   };
+  // One person who may review their own work can run every remaining step at
+  // once. Each step still applies its own checks and is recorded separately.
+  const place = (o) => {
+    check(
+      selfReview(db, user),
+      "Only an Admin who can approve their own submissions can place an order in one step.",
+      403,
+    );
+    check(
+      db.orders.includes(o) &&
+        ["Draft", "Pending approval", "Approved"].includes(o.status),
+      "Only an order that has not been issued can be placed.",
+      409,
+    );
+    const steps = ["Pending approval", "Approved", "Issued"];
+    const from = steps.indexOf(o.status) + 1;
+    c.steps = [
+      ...(c.steps || []),
+      ...steps
+        .slice(from)
+        .map((status) =>
+          apply(db, user, { type: "transition", id: o.id, status }),
+        ),
+    ];
+    c.result = o.id;
+    return o.id + " · Order placed";
+  };
   const pause = (o) => {
     const paused = [];
     for (const line of o.lines.filter((l) => l.sku)) {
@@ -420,8 +447,13 @@ export function apply(db, user, c) {
       else list.unshift(o);
       if (user.role !== "Requester") ensure(o.supplier, o.category);
       c.result = o.id;
-      return o.id + (po ? " draft saved" : " submitted");
+      const saved = o.id + (po ? " draft saved" : " submitted");
+      if (!c.place) return saved;
+      c.steps = [saved];
+      return place(prior || o);
     }
+    case "placeOrder":
+      return place(doc());
     case "transition": {
       const o = doc(),
         s = o.status,
