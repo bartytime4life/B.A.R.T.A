@@ -15,6 +15,7 @@ import {
   requiredReviews,
   exceedsLimit,
 } from "./model.mjs";
+import { modelNetwork, emptyNetwork } from "./assets/cascade.mjs";
 import { calculate, shift } from "./desk/planning.mjs";
 const $ = (s) => document.querySelector(s),
   modal = $("dialog"),
@@ -326,6 +327,7 @@ function alerts() {
       (n, s) => n + s.signals.filter((e) => e.current && !e.review).length,
       0,
     );
+  const outages = db.network?.events.filter((e) => !e.closed).length || 0;
   const degraded = (db.watches || []).filter(
     (s) =>
       !s.stopped && s.health.some((h) => h !== "Pending" && h !== "Current"),
@@ -334,6 +336,9 @@ function alerts() {
     ? db.exposure.filter((r) => r.outlook.predictive).length
     : 0;
   return [
+    ...(outages
+      ? [["network", "Open facility outages", outages, "Network", "", "red"]]
+      : []),
     ...(degraded
       ? [
           [
@@ -475,11 +480,13 @@ function attention() {
       ([ic, s, n, p, f, c]) =>
         '<button class="alert" ' +
         act(() =>
-          p === "Continuity"
-            ? continuityList()
-            : p === "Intelligence"
-              ? intelligence()
-              : go(p, f),
+          p === "Network"
+            ? supplierNetwork()
+            : p === "Continuity"
+              ? continuityList()
+              : p === "Intelligence"
+                ? intelligence()
+                : go(p, f),
         ) +
         '><span class="tile ' +
         c +
@@ -4419,6 +4426,495 @@ function intelligence(offset = 0) {
       ]),
   );
 }
+function facilityForm(s) {
+  const watches = (db.watches || []).filter((w) => !w.stopped);
+  const suppliers = [
+    ...new Set([
+      ...db.exposure.flatMap((r) => [
+        r.primary,
+        ...r.routes.map((a) => a.supplier),
+      ]),
+      ...db.suppliers.map((s) => s.name),
+    ]),
+  ].filter(Boolean);
+  form(
+    s ? "Edit facility" : "Add facility",
+    field("Facility name", "name", s?.name) +
+      field(
+        "Supplier",
+        "supplier",
+        s?.supplier,
+        "text",
+        'required list="plantVendors"',
+      ) +
+      '<datalist id="plantVendors">' +
+      suppliers
+        .map((n) => '<option value="' + esc(n) + '"></option>')
+        .join("") +
+      "</datalist>" +
+      field("Country or region", "region", s?.region) +
+      (watches.length
+        ? '<label>Existing risk watch<select name="watch"><option value="">No watch</option>' +
+          watches
+            .map(
+              (w) =>
+                '<option value="' +
+                esc(w.id) +
+                '" ' +
+                (s?.watch === w.id ? "selected" : "") +
+                ">" +
+                esc(w.place + " · " + w.lat + ", " + w.lon) +
+                "</option>",
+            )
+            .join("") +
+          "</select></label>"
+        : "") +
+      field(
+        "Latitude",
+        "lat",
+        s?.lat,
+        "number",
+        'required step="any" min="-90" max="90"',
+      ) +
+      field(
+        "Longitude",
+        "lon",
+        s?.lon,
+        "number",
+        'required step="any" min="-180" max="180"',
+      ) +
+      '<p class="wide">For a direct facility use the exact material supplier name. For upstream sites you can enter a new supplier. Mapping does not onboard a vendor.</p>',
+    "Save facility",
+    (data) => change({ type: s ? "editPlant" : "addPlant", id: s?.id, data }),
+  );
+}
+function supplierNetwork(simulation = null) {
+  const net = db.network || emptyNetwork();
+  const report = modelNetwork(db, db.exposure, day(), simulation);
+  const byId = (id) => net.sites.find((s) => s.id === id);
+  const point = (id) => {
+    const s = byId(id);
+    return [(180 + s.lon) * 4, (90 - s.lat) * 4];
+  };
+  const arrows = net.links
+    .map((e) => {
+      const [x, y] = point(e.from),
+        [a, b] = point(e.to);
+      const wrap = Math.abs(x - a) > 720 ? (a > x ? -1440 : 1440) : 0;
+      return (
+        '<path d="M' +
+        x +
+        " " +
+        y +
+        "L" +
+        (a + wrap) +
+        " " +
+        b +
+        (wrap ? "M" + (x - wrap) + " " + y + "L" + a + " " + b : "") +
+        '" stroke="#638592" stroke-width="3" opacity=".7" marker-end="url(#head)"/>'
+      );
+    })
+    .join("");
+  const color = (s) =>
+    s.incident || s.simulated
+      ? "#bf3443"
+      : s.loss
+        ? "#bb6004"
+        : s.alerts
+          ? "#2563b9"
+          : s.materials.length > 1
+            ? "#6947bd"
+            : "#04796b";
+  const pins = report.sites
+    .map((s, i) => {
+      const [x, y] = point(s.id);
+      return (
+        '<button type="button" class="mapPin" title="' +
+        esc(s.name) +
+        '" aria-label="Locate ' +
+        esc(s.name) +
+        '" style="left:' +
+        x / 14.4 +
+        "%;top:" +
+        y / 7.2 +
+        "%;background:" +
+        color(s) +
+        '" ' +
+        act(() => plant(s.id)) +
+        ">" +
+        (i + 1) +
+        "</button>"
+      );
+    })
+    .join("");
+  let scale = 1;
+  const zoom = (step) => {
+    const pane = $(".networkViewport"),
+      canvas = $(".networkMap");
+    const centerX =
+      (pane.scrollLeft + pane.clientWidth / 2) / canvas.offsetWidth;
+    const centerY =
+      (pane.scrollTop + pane.clientHeight / 2) / canvas.offsetHeight;
+    scale = step ? Math.max(1, Math.min(8, scale * step)) : 1;
+    canvas.style.width = scale * 100 + "%";
+    pane.scrollLeft = centerX * canvas.offsetWidth - pane.clientWidth / 2;
+    pane.scrollTop = centerY * canvas.offsetHeight - pane.clientHeight / 2;
+  };
+  const map =
+    '<div class="networkViewport" tabindex="0" role="region" aria-label="Facility map"><div class="networkMap"><svg viewBox="0 0 1440 720" aria-hidden="true"><defs><marker id="head" orient="auto" markerWidth="8" markerHeight="8" refX="13" refY="4"><path fill="#426978" d="M0 0L8 4L0 8Z"/></marker></defs>' +
+    arrows +
+    "</svg>" +
+    pins +
+    '</div></div><div class="networkKey">' +
+    tool("zoom-in", "Zoom in", () => zoom(2)) +
+    tool("zoom-out", "Zoom out", () => zoom(0.5)) +
+    tool("maximize", "Fit world", () => zoom(0)) +
+    '<span style="--mark:#bf3443">Outage</span><span style="--mark:#bb6004">Affected</span><span style="--mark:#2563b9">Location alert</span><span style="--mark:#6947bd">Shared site</span><span style="--mark:#04796b">Other site</span> Land data by Natural Earth</div>';
+  const button = (label, type, body, save, id, extra = {}) =>
+    btn(label, () =>
+      form(label, body, save, (data) =>
+        change({ type, id, data: { ...data, ...extra } }),
+      ),
+    );
+  const back = () => supplierNetwork(simulation);
+  const simulate = (id) =>
+    form(
+      "Simulate outage",
+      field(
+        "Facility",
+        "site",
+        byId(id)?.name,
+        net.sites.map((s) => s.name),
+      ) +
+        field("Scope", "scope", "Single facility", [
+          "Single facility",
+          "Entire region",
+        ]) +
+        whole("Lost capacity %", "percent", 100, 1, 100) +
+        whole("Duration · days", "days", 28, 1, 365) +
+        '<p class="wide">Starts ' +
+        report.start +
+        " and includes other open facility outages. No records or orders will change.</p>",
+      "Run simulation",
+      (v) =>
+        supplierNetwork({
+          site: net.sites.find((s) => s.name === v.site).id,
+          regional: v.scope === "Entire region",
+          percent: +v.percent,
+          days: +v.days,
+        }),
+    );
+  function plant(id) {
+    const s = byId(id),
+      state = report.sites.find((n) => n.id === id);
+    const open = net.events.find((e) => e.site === id && !e.closed);
+    const edit = !simulation && can("Buyer"),
+      operator = !simulation && can("Planner", "Buyer", "Quality");
+    const sources = net.sites.filter(
+      (a) =>
+        a.id !== id && !net.links.some((e) => e.to === id && e.from === a.id),
+    );
+    const skus = db.exposure
+      .filter(
+        (r) =>
+          [r.primary, ...r.routes.map((a) => a.supplier)].includes(
+            s.supplier,
+          ) &&
+          !net.bindings.some(
+            (b) => b.supplier === s.supplier && b.sku === r.id,
+          ),
+      )
+      .map((r) => r.id);
+    const attached = net.bindings.filter((b) => b.site === id);
+    const remove = (data) =>
+      edit
+        ? button(
+            "Remove link",
+            "unlinkPlant",
+            '<p class="wide">Remove this dependency from the live network?</p>',
+            "Remove",
+            id,
+            data,
+          )
+        : "";
+    const deps = net.links.filter((e) => e.to === id || e.from === id);
+    show(
+      s.name,
+      "<p>" +
+        esc(s.supplier + " · " + s.region + " · " + s.lat + ", " + s.lon) +
+        "</p><p>Linked materials · " +
+        esc(state.materials.join(", ") || "None") +
+        '</p><div class="tools">' +
+        btn("Network", back) +
+        (s.watch ? btn("Risk intelligence", intelligence) : "") +
+        btn("Simulate outage", () => simulate(id)) +
+        (edit ? btn("Edit facility", () => facilityForm(s)) : "") +
+        (edit && !deps.length && !attached.length && !open
+          ? button(
+              "Archive facility",
+              "archivePlant",
+              '<p class="wide">Remove this facility from the map? Its history remains in the database.</p>',
+              "Confirm archive",
+              id,
+            )
+          : "") +
+        (edit && skus.length
+          ? button(
+              "Map material",
+              "plantSupply",
+              field("Direct material", "sku", skus[0], skus),
+              "Save mapping",
+              id,
+            )
+          : "") +
+        (edit && sources.length
+          ? btn("Add upstream", () =>
+              form(
+                "Add upstream · " + s.name,
+                field(
+                  "Upstream facility",
+                  "from",
+                  sources[0].name,
+                  sources.map((s) => s.name),
+                ) +
+                  whole("Share of supply %", "share", 100, 1, 100) +
+                  whole("Buffer days", "buffer", 0, 0, 365),
+                "Link facility",
+                (data) =>
+                  change({
+                    type: "plantLink",
+                    id,
+                    data: {
+                      ...data,
+                      from: sources.find((s) => s.name === data.from).id,
+                    },
+                  }),
+              ),
+            )
+          : "") +
+        (operator
+          ? open
+            ? button(
+                "Restore facility",
+                "restorePlant",
+                field("Recovery notes", "notes"),
+                "Confirm restoration",
+                id,
+              )
+            : button(
+                "Report outage",
+                "plantLoss",
+                field("Cause and impact", "reason") +
+                  whole("Lost capacity %", "percent", 100, 1, 100) +
+                  field("Expected recovery", "due", day(14), "date"),
+                "Confirm outage",
+                id,
+              )
+          : "") +
+        "</div>" +
+        (edit && !skus.length && !attached.length
+          ? "<p>To map a material directly, match its primary or alternate supplier. Otherwise link this facility from a downstream site.</p>"
+          : "") +
+        "<h3>Direct materials</h3>" +
+        table([
+          ["Material", ""],
+          attached.map((b) => row([esc(b.sku), remove({ sku: b.sku })])),
+        ]) +
+        "<h3>Dependencies</h3>" +
+        table([
+          ["Upstream", "Downstream", "Share", "Buffer", ""],
+          deps.map((e) =>
+            row([
+              btn(byId(e.from).name, () => plant(e.from)),
+              btn(byId(e.to).name, () => plant(e.to)),
+              e.share + "%",
+              e.buffer + "d",
+              e.to === id ? remove({ from: e.from }) : "",
+            ]),
+          ),
+        ]) +
+        "<h3>Outage history</h3>" +
+        table([
+          ["Start", "Cause", "Loss", "Expected", "Outcome"],
+          net.events
+            .filter((e) => e.site === id)
+            .map((e) =>
+              row([
+                e.start,
+                esc(e.reason),
+                e.percent + "%",
+                e.due,
+                esc(e.closed?.notes || "Open"),
+              ]),
+            ),
+        ]),
+    );
+  }
+  const sites = [
+    [
+      "Facility",
+      "Region",
+      "Deepest tier",
+      "Materials",
+      "Capacity loss",
+      "Alerts",
+    ],
+    report.sites.map((s, i) =>
+      row(
+        [
+          esc(i + 1 + " · " + s.name),
+          esc(s.region),
+          s.tier || "—",
+          esc(s.materials.join(", ") || "—"),
+          s.loss + "%",
+          s.alerts,
+        ],
+        () => plant(s.id),
+      ),
+    ),
+  ];
+  const impact = [
+    [
+      "Material",
+      "Tiers",
+      "Upstream outages",
+      "Products",
+      "Missed units",
+      "Added deficit",
+      "Mitigation",
+    ],
+    report.rows.map((r, i) =>
+      row(
+        [
+          esc(r.id),
+          r.depth || "—",
+          esc(r.affected.join(", ") || "—"),
+          esc(r.products.join(", ") || "—"),
+          r.extra == null ? "—" : r.missed,
+          r.extra ?? "—",
+          esc(r.advice),
+        ],
+        () =>
+          show(
+            r.id + " · Cascade analysis",
+            "<p>" +
+              esc(r.advice) +
+              "</p><p>Common upstream sites · " +
+              esc(r.shared.join(", ") || "None mapped") +
+              "</p>" +
+              btn("Network", back) +
+              btn("Review continuity", () => continuityFile(db.exposure[i])) +
+              "<h3>Primary dependencies</h3>" +
+              table([
+                ["Tier", "Facility", "Supplier", "Feeds", "Capacity loss"],
+                r.dependencies.map((d) =>
+                  row(
+                    [
+                      d.tier,
+                      esc(byId(d.id).name),
+                      esc(byId(d.id).supplier),
+                      esc(
+                        net.links
+                          .filter(
+                            (e) =>
+                              e.from === d.id &&
+                              r.dependencies.some((a) => a.id === e.to),
+                          )
+                          .map((e) => byId(e.to).name + " · " + e.share + "%")
+                          .join(", ") || r.id,
+                      ),
+                      d.loss + "%",
+                    ],
+                    () => plant(d.id),
+                  ),
+                ),
+              ]) +
+              "<h3>Weekly balances</h3>" +
+              table([
+                [
+                  "Week",
+                  "Scheduled balance",
+                  "Missed receipts",
+                  "Revised balance",
+                ],
+                r.weeks.map((w) => row([w.date, w.base, w.lost, w.balance])),
+              ]) +
+              "<h3>Ready alternates</h3>" +
+              table([
+                ["Supplier", "Shared dependency", "Exposure"],
+                r.options.map((a) =>
+                  row([
+                    esc(a.supplier),
+                    esc(a.shared.join(", ") || "—"),
+                    !a.mapped
+                      ? "Unmapped"
+                      : a.compromised
+                        ? "Outage"
+                        : a.warning
+                          ? "Verify alert"
+                          : "No mapped outage",
+                  ]),
+                ),
+              ]),
+          ),
+      ),
+    ),
+  ];
+  const affectedRows = report.rows.filter((r) => r.affected.length);
+  const productCount = new Set(affectedRows.flatMap((r) => r.products)).size;
+  show(
+    simulation ? "Outage simulation" : "Supplier network",
+    '<div class="count-summary"><strong>' +
+      report.sites.length +
+      (report.sites.length === 1 ? " facility" : " facilities") +
+      "</strong><strong>" +
+      affectedRows.length +
+      (affectedRows.length === 1 ? " exposed material" : " exposed materials") +
+      "</strong><strong>" +
+      productCount +
+      (productCount === 1 ? " linked product" : " linked products") +
+      "</strong></div>" +
+      (simulation
+        ? "<p>" +
+          esc(
+            simulation.regional
+              ? byId(simulation.site).region + " · entire region"
+              : byId(simulation.site).name,
+          ) +
+          " · " +
+          simulation.percent +
+          "% loss for " +
+          simulation.days +
+          " days from " +
+          report.start +
+          " · Simulation only</p>"
+        : "<p>Map direct suppliers to materials, then open each downstream site to add its upstream dependencies.</p>") +
+      '<div class="tools">' +
+      (simulation
+        ? btn("Live network", () => supplierNetwork())
+        : can("Buyer")
+          ? btn("Add facility", () => facilityForm(), "plus", "primary")
+          : "") +
+      (net.sites.length
+        ? btn("Simulate outage", () =>
+            simulate(simulation?.site || net.sites[0].id),
+          )
+        : "") +
+      btn(
+        "Export analysis",
+        () =>
+          csv(...impact, simulation ? "Simulated-cascade" : "Supply-network"),
+        "download",
+      ) +
+      "</div>" +
+      map +
+      table(sites) +
+      "<h3>Material impact and recommendations</h3><p>Capacity loss at " +
+      report.start +
+      ". Select a material for weekly effects. Product links come from bills of materials. Actual production losses require review.</p>" +
+      table(impact),
+  );
+}
 function continuityList() {
   const risks = db.exposure;
   const report = [
@@ -4465,6 +4961,7 @@ function continuityList() {
       " without backup</strong><strong>" +
       risks.reduce((n, r) => n + r.incidents, 0) +
       " open disruptions</strong></div><p>Select a material to review risk and plan recovery. Supplier shares use ordered units over 365 days. Regions count distinct locations among ready alternates.</p>" +
+      btn("Supplier network", () => supplierNetwork(), "network") +
       btn("Risk intelligence", intelligence, "radio") +
       btn(
         "Export exposure",
@@ -4708,6 +5205,7 @@ function continuityFile(r) {
           show(
             a.id + " · " + a.supplier,
             line("Readiness", status) +
+              line("Upstream dependencies", route?.upstream) +
               line(
                 "Largest supplier share after adding the plan quantity",
                 route?.projectedShare != null
@@ -4846,6 +5344,8 @@ function continuityFile(r) {
     badge(r.risk) +
       line("Primary", r.primary || "Unassigned") +
       line("Risk signals", r.signals.join(" · ") || "Clear") +
+      line("Suggested mitigation", r.network?.advice) +
+      line("Added shortage", r.network?.extra) +
       line("Delayed or declined orders", r.late.join(", ") || "None") +
       line(
         "External signals",

@@ -189,7 +189,74 @@ try {
         tr.cells[11].textContent === "Off",
     ),
   );
+  const network = async () => {
+    await p.reload();
+    await click(p, "Scorecards");
+    await click(p, "Continuity");
+    await click(p, "Supplier network");
+  };
+  const addFacility = async (name, supplier, lon) => {
+    await network();
+    await click(p, "Add facility");
+    for (const [k, v] of Object.entries({
+      name,
+      supplier,
+      lon,
+      lat: "39",
+      region: "Central",
+    }))
+      await fill(p, k, v);
+    await click(p, "Save facility");
+    await wait(p, name + " · Facility saved");
+  };
+  await addFacility("Rolling mill", "Prairie Metals", "-96");
+  await addFacility("Ore depot", "Ore supply", "-112");
+  await network();
+  await click(p, "Locate Rolling mill");
+  await click(p, "Map material");
+  await click(p, "Save mapping");
+  await wait(p, "STEEL · Mapped to Rolling mill");
+  await network();
+  await click(p, "Locate Rolling mill");
+  await click(p, "Add upstream");
+  await click(p, "Link facility");
+  await wait(p, "Ore depot → Rolling mill linked");
+  await network();
+  await click(p, "Locate Ore depot");
+  await click(p, "Simulate outage");
+  await fill(p, "days", "56");
+  await click(p, "Run simulation");
+  await wait(p, "Outage simulation");
+  await wait(p, "2 linked products");
+  assert.equal((await state(p)).db.network.events.length, 0);
+  await p.keyboard.press("Escape");
+  await desk.waitForFunction(() =>
+    document.querySelector("#networkRows")?.textContent.includes("STEEL"),
+  );
   await desk.locator("#continuityPanel summary").click();
+  await click(desk, "Outage · Ore depot");
+  await desk.fill("dialog [name=title]", "Upstream flood");
+  await desk.fill("dialog [name=due]", day(60));
+  await click(desk, "Report disruption");
+  await desk.waitForSelector("dialog", { state: "hidden" });
+  await desk.waitForFunction(() =>
+    document
+      .querySelector("#continuityRows")
+      ?.textContent.includes("Ore depot"),
+  );
+  await network();
+  await click(p, "Locate Ore depot");
+  await click(p, "Restore facility");
+  await fill(p, "notes", "Resumed");
+  await click(p, "Confirm restoration");
+  await wait(p, "Ore depot · Restored");
+  await desk.waitForFunction(
+    () =>
+      !document
+        .querySelector("#continuityRows")
+        ?.textContent.includes("Ore depot"),
+  );
+
   await click(desk, "Report · STEEL");
   await desk.fill("dialog [name=title]", "Mill outage");
   await desk.fill("dialog [name=due]", day(5));

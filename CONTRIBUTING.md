@@ -12,6 +12,9 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 | compliance.mjs | Supplier enrollment, document review, qualification gates and renewal reminders |
 | development.mjs | Supplier audits, action plans, evaluations, goal measurements and supplier-visible progress |
 | continuity.mjs | Material exposure, order concentration, alternate sources, disruption reports, continuity plans and recovery requests |
+| network.mjs | Facility permissions, dependency validation, outage lifecycle and live network summary |
+| assets/cascade.mjs | Shared tier traversal, loss propagation, supplier-specific receipt modeling and mitigation advice |
+| assets/land.svg | Offline map derived from Natural Earth 1:110m land polygons |
 | intelligence.mjs | External feeds, alert history, review permissions, freshness checks and material delay forecasts |
 | inventory.mjs | SKU and bin balances, transfers, warehouse eligibility, incoming supply and replenishment calculations |
 | counts.mjs | Count snapshots, saved sheets, stale checks, variance valuation and independent posting |

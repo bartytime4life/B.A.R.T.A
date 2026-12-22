@@ -133,6 +133,8 @@ function render() {
               "risk",
             ),
           );
+        if (risk?.network?.affected.length)
+          m.append(node("small", risk.network.advice, "risk"));
         const vendor = state.suppliers?.find((s) => s.name === a.supplier);
         if (vendor && ["High", "Watch"].includes(vendor.risk))
           m.append(
@@ -247,15 +249,24 @@ async function api(path, command) {
   if (!r.ok) throw Error(result.error);
   return result;
 }
-function disruptionDialog(r) {
+function disruptionDialog(r, plant = false) {
   const dlg = node("dialog"),
     form = node("form"),
     message = node("p");
   dlg.append(form);
-  form.append(node("h3", "Report disruption · " + r.id + " · " + r.primary));
+  form.append(
+    node(
+      "h3",
+      plant
+        ? "Facility outage · " + r.name
+        : "Report disruption · " + r.id + " · " + r.primary,
+    ),
+  );
   for (const [label, name, type] of [
     ["What happened?", "title", "text"],
-    ["Severity", "severity", "select"],
+    plant
+      ? ["Lost capacity %", "percent", "number"]
+      : ["Severity", "severity", "select"],
     ["Expected recovery", "due", "date"],
   ]) {
     const field = node("label", label + " "),
@@ -266,6 +277,11 @@ function disruptionDialog(r) {
       for (const level of ["Moderate", "Major", "Critical"])
         input.append(node("option", level));
     else input.type = type;
+    if (type === "number") {
+      input.min = 1;
+      input.max = 100;
+      input.value = 100;
+    }
     field.append(input);
     form.append(field, node("br"));
   }
@@ -282,10 +298,12 @@ function disruptionDialog(r) {
     try {
       display(
         await api("change", {
-          type: "reportDisruption",
+          type: plant ? "plantLoss" : "reportDisruption",
           id: r.id,
           data: {
-            supplier: r.primary,
+            ...(plant
+              ? { reason: form.elements.title.value }
+              : { supplier: r.primary }),
             ...Object.fromEntries(new FormData(form)),
           },
         }),
@@ -339,6 +357,11 @@ function continuityPanel(inventory, data, expanded) {
       "Peak shortage · 7d delay",
       "First short week",
       "Weighted extra units",
+      "Tiers",
+      "Exposed sites",
+      "Products",
+      "Added deficit",
+      "Suggested mitigation",
     ],
     risks.map((r) => {
       const button = node("button", "Report · " + r.id);
@@ -373,10 +396,48 @@ function continuityPanel(inventory, data, expanded) {
         r.outlook?.shock ?? "—",
         r.outlook?.first || "—",
         r.outlook?.weighted ?? "—",
+        r.network?.depth || "—",
+        r.network?.affected.join(", ") || "—",
+        r.network?.products.join(", ") || "—",
+        r.network?.extra ?? "—",
+        r.network?.advice || "—",
       ];
     }),
     "Supply continuity",
   );
+  if (data.networkSites?.length) {
+    const target = node("div");
+    target.id = "networkRows";
+    panel.append(node("h3", "Facility dependencies"), target);
+    table(
+      target.id,
+      [
+        "Facility",
+        "Region",
+        "Deepest tier",
+        "Materials",
+        "Capacity loss",
+        "Status",
+      ],
+      data.networkSites.map((s) => {
+        const button = node("button", "Outage · " + s.name);
+        button.onclick = () => disruptionDialog(s, true);
+        return [
+          s.name,
+          s.region,
+          s.tier || "—",
+          s.materials.join(", ") || "—",
+          s.loss + "%",
+          s.incident
+            ? "Open outage"
+            : ["Admin", "Buyer", "Quality", "Planner"].includes(data.user.role)
+              ? button
+              : "—",
+        ];
+      }),
+      "Facility dependencies",
+    );
+  }
 }
 function display(data) {
   if (state && data.revision < state.revision) return;

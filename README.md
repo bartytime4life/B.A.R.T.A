@@ -45,6 +45,23 @@ The server validates writes against the current workspace revision. A concurrent
 
 Open **Continuity** from Demand, Inventory, Suppliers or Scorecards. Select a material to see its primary source, forecast minimum, delayed or declined orders, disruptions and recovery options. The production plan supplies the primary name when available. Otherwise the inventory supplier is used. Export the exposure list to CSV for review.
 
+### Multi-tier supplier network
+
+Open **Continuity → Supplier network**. The network starts empty. Buyers and Admins maintain facilities and links. Planners and Quality users can also report and resolve outages. Approvers can review the map and run simulations.
+
+1. **Add facility** for each direct supplier and upstream site. Use the exact supplier name for a primary or alternate. Each facility needs a unique name, region and coordinates. Use consistent region names for regional scenarios. Optionally associate an existing risk watch. A watch warning prompts review without changing physical capacity.
+2. Open a direct facility and choose **Map material**. Each material can have one direct facility per supplier. The same facility can supply several materials. Map eligible alternates separately to check for common dependencies.
+3. Open the downstream facility and choose **Add upstream**. Enter the upstream source's share of this facility's inputs and the days of buffer stock. Repeat for further tiers. Shares apply across the facility's outputs and cannot exceed 100% in total. Unmapped shares are assumed unaffected. Cycles and duplicate links are rejected.
+4. Select a numbered pin or facility row to inspect suppliers, neighbors, links and outage history. Arrows point downstream. The deepest tier is the longest mapped path from a direct facility, starting at tier 1. Use the zoom buttons and scroll to inspect nearby sites. The map runs locally with [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) land outlines.
+5. **Simulate outage** applies a capacity reduction to one site or all sites with the same region name, ignoring case. The simulation starts today or on the plan start date, whichever is later. It replaces the selected sites' losses for the scenario and includes other open outages. Select a material for its dependency trace, weekly balances and alternate comparison. Export the analysis to CSV. Simulations do not save incidents, modify purchasing records or change the production plan.
+6. For a confirmed event, select **Report outage** on the facility or use **Live inventory → Supply continuity → Facility dependencies** in Demand Desk. Restore the site in Purchasing Manager when it recovers. Both views update through the shared server. A reported loss runs through its expected recovery date. An overdue open outage remains in the model until restored.
+
+**How to read the estimates.** Each upstream loss is multiplied by its input share after buffer days have elapsed. Local losses apply to the remaining capacity. The model estimates missed units at weekly boundaries for base-plan receipts and on scheduled dates for linked orders. It uses the actual PO supplier where known. Scheduled orders from suppliers without mapped facilities are assumed unaffected. Missed units round up and remain absent from later balances. Added deficit is the largest weekly increase in shortage. Product links identify bills of materials that use the input. They do not establish actual missed builds.
+
+Mitigation suggestions compare ready alternates against known common facilities, location warnings, outages, available capacity and lead time. Review a recommendation before activating a recovery plan. The model cannot establish independence beyond the mapped data. It does not reserve capacity, split orders automatically or commit funds.
+
+![Demo regional outage simulation with five fictional facilities](supplier-network-demo.png)
+
 ### External intelligence and automated alerts
 
 In **Continuity → Risk intelligence**, an Admin can choose **Monitor location**. Enter a public place name, coordinates and a comma-separated list of inventory IDs. Use a port, regional hub or country name that appears in the news. Use separate watches for different places. No locations are monitored by default.

@@ -186,6 +186,7 @@ import { ledgerReport, ledgerView } from "./ledger.mjs";
 import { cashReport } from "./payables.mjs";
 import { budgetReport } from "./budgets.mjs";
 import { agreement } from "./sourcing.mjs";
+import { networkSummary } from "./network.mjs";
 import { exposure, continuityRoles } from "./continuity.mjs";
 import { portalDevelopment, replies } from "./development.mjs";
 import { scorecards } from "./performance.mjs";
@@ -306,6 +307,7 @@ function snapshot(user, desk = false) {
     if (outlook.predictive) r.signals.push("Delay exposure");
     if (outlook.elevated && r.risk === "Low") r.risk = "Watch";
   }
+  const networkSites = networkSummary(db, risks);
   const budget = budgetReport(db);
   const cash = cashReport(db, budget);
   const treasury = treasuryReport(db, cash);
@@ -313,6 +315,7 @@ function snapshot(user, desk = false) {
     contract.summary = agreement(db, contract);
   if (desk)
     return {
+      networkSites: continuityRoles.includes(user.role) ? networkSites : [],
       exposure: risks,
       ledger: {
         treasury,
@@ -504,6 +507,7 @@ function snapshot(user, desk = false) {
   db.scorecards = cards;
   db.exposure = risks;
   if (!continuityRoles.includes(user.role)) {
+    delete db.network;
     delete db.continuity;
     delete db.watches;
   } else
@@ -683,7 +687,13 @@ export async function api(req, res, path) {
     );
     check(
       !desk ||
-        ["plan", "scenario", "decision", "reportDisruption"].includes(v.type),
+        [
+          "plan",
+          "scenario",
+          "decision",
+          "reportDisruption",
+          "plantLoss",
+        ].includes(v.type),
       "Desk action required",
       403,
     );

@@ -27,6 +27,8 @@ import {
   feedState,
   forecasts,
 } from "./intelligence.mjs";
+import { cascade } from "./assets/cascade.mjs";
+import { networkSummary } from "./network.mjs";
 import { exposure } from "./continuity.mjs";
 import { portalDevelopment } from "./development.mjs";
 import { scorecards, benchmark, monitorRisk } from "./performance.mjs";
@@ -87,6 +89,179 @@ if (!process.argv[2]) {
     f = { id: 6, role: "Finance" };
   const db = initial("demo");
   const independent = initial("empty");
+  {
+    const db = initial("demo"),
+      today = "2027-01-04";
+    const save = (type, id, data, user = a) =>
+      apply(db, user, { type, id, data });
+    const site = (name, supplier = name, region = "North") =>
+      save("addPlant", undefined, { name, supplier, region, lat: 30, lon: 15 });
+    assert.throws(() => save("addPlant", undefined, {}, p), /denied/);
+    assert.throws(
+      () =>
+        save(
+          "plantLoss",
+          "SITE-1",
+          {},
+          { role: "Supplier", supplier: "Prairie Metals" },
+        ),
+      /denied/,
+    );
+    assert.throws(
+      () =>
+        save("addPlant", undefined, {
+          name: "Site",
+          supplier: "A",
+          lat: 200,
+          lon: 30,
+          region: "Region",
+        }),
+      /measurements/,
+    );
+    site("Mill", "Prairie Metals", "South");
+    site("Process A");
+    site("Process B");
+    site("Shared mine");
+    site("Other vendor", "Apex Industrial", "Coast");
+    site("Independent", "Backup", "East");
+    const link = (from, to, share = 100, buffer = 0) =>
+      save("plantLink", "SITE-" + to, { from: "SITE-" + from, share, buffer });
+    link(2, 1, 60);
+    link(3, 1, 40);
+    link(4, 2, 100, 7);
+    link(4, 3);
+    link(4, 5);
+    assert.throws(() => link(1, 4), /cycle/);
+    assert.throws(() => link(5, 1), /exceed/);
+    assert.throws(() => link(6, 6), /different/);
+    save("plantSupply", "SITE-1", { sku: "STEEL" });
+    assert.throws(
+      () => save("plantSupply", "SITE-1", { sku: "STEEL" }),
+      /already/,
+    );
+    assert.throws(
+      () => save("plantSupply", "SITE-1", { sku: "BRKT" }),
+      /primary/,
+    );
+    save("addSource", "STEEL", {
+      supplier: "Apex Industrial",
+      capacity: 500,
+      lead: 1,
+      until: day(100),
+      region: "Coast",
+    });
+    save(
+      "reviewSource",
+      "STEEL",
+      { route: "ALT-1", status: "Approved", notes: "Checked" },
+      b,
+    );
+    save("plantSupply", "SITE-5", { sku: "STEEL" });
+    const net = db.network;
+    net.bindings.push({ site: "SITE-6", sku: "STEEL", supplier: "Backup" });
+    const risk = {
+      id: "STEEL",
+      primary: "Prairie Metals",
+      state: "Approved",
+      routes: [
+        { supplier: "Apex Industrial", lead: 0, capacity: 500 },
+        { supplier: "Backup", lead: 0, capacity: 500 },
+      ],
+    };
+    const plan = structuredClone(db.plan);
+    const steel = plan.materials.find((m) => m.id === "STEEL");
+    steel.stock = 0;
+    steel.receipt = [100, 100, 100, 100];
+    for (const product of plan.products) product.bom.STEEL = 10;
+    const shock = { site: "SITE-4", percent: 50, days: 14 };
+    const simulate = (s = shock, orders = []) =>
+      cascade(net, [risk], plan, today, s, orders).rows[0];
+    const original = JSON.stringify(net);
+    const hit = simulate();
+    assert.equal(hit.depth, 3);
+    assert.deepEqual(hit.products, ["FRAME", "DECK"]);
+    assert.deepEqual(
+      hit.weeks.map((w) => w.lost),
+      [20, 50, 0, 0],
+    );
+    assert.equal(hit.extra, 70);
+    assert.deepEqual(hit.shared, ["Shared mine"]);
+    assert.match(hit.advice, /Backup/);
+    assert.equal(JSON.stringify(net), original);
+    const linked = [
+      { material: "STEEL", date: today, supplier: "Backup", qty: 50 },
+    ];
+    assert.equal(simulate(shock, linked).missed, 60);
+    const regional = simulate({ ...shock, regional: true });
+    assert.equal(regional.share, 60);
+    assert.equal(regional.missed, 135);
+    assert.equal(simulate(null).missed, 0);
+    assert.equal(
+      simulate(null).dependencies.find((d) => d.id === "SITE-4").tier,
+      3,
+    );
+    net.sites[5].alerts = 1;
+    assert.doesNotMatch(simulate().advice, /Check Backup/);
+    net.sites[5].alerts = 0;
+    const now = Date.now();
+    db.watches = [
+      {
+        id: "demo",
+        feeds: { news: { success: now } },
+        signals: [{ feed: "news", until: now + 10000 }],
+      },
+    ];
+    const mine = net.sites[3];
+    save("editPlant", mine.id, { ...mine, watch: "demo" });
+    const warningCards = exposure(db);
+    networkSummary(db, warningCards);
+    const warning = warningCards.find((r) => r.id === "STEEL");
+    assert.ok(warning.signals.includes("Upstream location warning"));
+    assert.equal(warning.network.missed, 0);
+    assert.equal(net.events.length, 0);
+    db.watches[0].stopped = { time: now };
+    networkSummary(db, exposure(db));
+    assert.equal(mine.alerts, 0);
+    assert.equal(cascade(net, [risk], null, today, shock).rows[0].extra, null);
+    save(
+      "plantLoss",
+      "SITE-4",
+      { percent: 100, due: day(60), reason: "Storm" },
+      p,
+    );
+    assert.throws(
+      () =>
+        save("plantLoss", "SITE-4", {
+          percent: 100,
+          due: day(60),
+          reason: "Repeat",
+        }),
+      /Resolve/,
+    );
+    const cards = exposure(db);
+    const sites = networkSummary(db, cards);
+    assert.equal(sites.find((s) => s.name === "Shared mine").tier, 3);
+    assert.ok(
+      cards
+        .find((x) => x.id === "STEEL")
+        .signals.includes("Upstream disruption"),
+    );
+    save("restorePlant", "SITE-4", { notes: "Restored" }, p);
+    assert.equal(simulate(null).affected.length, 0);
+    save("unlinkPlant", "SITE-5", { from: "SITE-4" });
+    assert.equal(simulate().shared.length, 0);
+    assert.equal(net.removed.length, 1);
+    assert.throws(() => save("archivePlant", "SITE-1", {}), /remove links/);
+    site("Temporary plant");
+    save("archivePlant", "SITE-7", {});
+    site("Replacement");
+    assert.equal(net.sites.at(-1).id, "SITE-8");
+    assert.equal(net.archived[0].id, "SITE-7");
+    console.log(
+      "Tier mapping, roles, cycles, shared dependencies, buffers, regional cascades and alternate receipts passed",
+    );
+  }
+
   {
     const db = initial("demo"),
       admin = { role: "Admin", name: "Owner", id: 501 };

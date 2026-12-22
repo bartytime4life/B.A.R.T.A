@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
 const types = {
   html: "text/html",
+  svg: "image/svg+xml",
   css: "text/css",
   mjs: "text/javascript",
   js: "text/javascript",
