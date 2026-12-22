@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id);
 const online=location.protocol==="http:", key="pdd.desks.v1";
 const pages=["Overview","Inventory","Purchasing","Sales & POS","Bullwhip","Financials","Settings","Shift calendar"];
 let records=[],active=localStorage.getItem("deskId")||"",page=0,d,c,x,dirty=false,seq=0;
-let weeks=[],selected='';
+let weeks=[],now=1,selected='';
 const sum=xs=>xs.reduce((a,b)=>a+b,0);
 const n=v=>v.toLocaleString(), cash=v=>new Intl.NumberFormat("en",{style:"currency",currency:c.currency}).format(v/100);
 function node(parent,tag,text="",cls=""){
@@ -191,7 +191,26 @@ function deliverySummary(){
       p.due>c.horizon?"Outside horizon":delta?Math.abs(delta)+" min "+(delta>0?"later":"earlier"):"—"];
   }));
 }
+function currentWeek(){
+  const late=d.purchases.filter(p=>!p.cancelled&&p.received<p.qty&&!p.pendingETA&&p.due<now);
+  const today=c.weekStart?deskClock(c).locate(Math.floor(Date.now()/60000)).week:now;
+  if(today<=now&&!late.length)return;
+  const a=card("Current week","The plan starts in Week "+now+".");
+  if(today>now){
+    node(a,"p","Your planning calendar is in Week "+today+". Until you move the plan, it can schedule work and purchases in weeks that have passed.","warn");
+    if(today>c.horizon){
+      node(a,"p","Week "+today+" is beyond the "+c.horizon+"-week horizon. Extend the horizon in Settings first.");
+      button(a,"Open Settings",()=>go(pages.indexOf("Settings")));
+    }else{
+      node(a,"p","First record finished output, receipts and fulfilled sales from past weeks. Unsold forecast from those weeks will lapse. Open orders stay due.");
+      button(a,"Plan from Week "+today,()=>save({type:"week",week:today}));
+    }
+  }
+  if(late.length)node(a,"p","Overdue purchase orders · "+late.map(p=>"PO "+p.id+" (W"+p.due+")").join(", ")+
+    ". The plan expects them in Week "+now+". Receive them, update their arrival or cancel the remainder in Purchasing.","warn");
+}
 function overview(){
+  currentWeek();
   metrics({"Products":c.products.length,"Open PO value":cash(x.outstanding),"Sales booked":cash(x.revenue),"Signal alerts":x.signals.filter(s=>s.alert).length});
   const totals=card("Product demand","Planning covers "+c.horizon+" weeks. Inventory, supplier orders and production minutes are shared across this desk.");
   table(totals,["Product","Unit","Policy","Open orders","New builds"],x.result.schedules.map(p=>[
@@ -203,7 +222,7 @@ function overview(){
   chart(a,product.forecast,stats.sold);
   table(a,[product.unit,...weeks.map(w=>"W"+w)],[["Open orders",...schedule.orders],["Planned demand",...schedule.demand],["New completions",...weeks.map(w=>x.result.rows.find(r=>r.name===selected&&r.week===w)?.net??0)]]);
   const b=card("Execution review","Combined requirements for all products.");
-  const late=x.result.rows.filter(r=>r.net&&r.release<1).length;
+  const late=x.result.rows.filter(r=>r.net&&r.release<now).length;
   const over=x.result.loads.filter(l=>l.overload||l.minutes>l.limit).length;
   if(late||over)node(b,"p",late+" early releases · "+over+" overloaded work-center weeks","warn");
   if(x.budgetLeft<0)node(b,"p","Purchasing exceeds budget by "+cash(-x.budgetLeft),"warn");
@@ -408,15 +427,15 @@ function purchasing(){
   const b=card("Purchase proposals","Add a supplier and purchased inputs to prepare orders. Early requirements may need expedited delivery.");
   let f;
   table(b,["Component","Release week","Due week","Units",""],x.result.rows.filter(r=>r.net&&!r.make).map(r=>[
-    r.name,r.release<1?"Overdue":r.release,r.week<1?"Overdue":r.week,r.net,td=>{
+    r.name,r.release<now?"Overdue":r.release,r.week<now?"Overdue":r.week,r.net,td=>{
       if(d.suppliers.length)button(td,"Prepare",()=>{
-        f.item.value=r.name;f.item.onchange();f.qty.value=r.net;f.due.value=Math.max(1,r.week);f.placed.value=Math.max(1,r.release);
+        f.item.value=r.name;f.item.onchange();f.qty.value=r.net;f.due.value=Math.max(now,r.week);f.placed.value=Math.max(now,r.release);
         dirty=true;f.supplier.focus();
       })
     }]));
   if(items.length&&d.suppliers.length){
     f=form(card("New purchase order","Prices in hundredths of "+c.currency+". "+(c.weekStart?"Optional arrival overrides Due week. The desk converts it to "+c.timeZone+".":"Set a Monday and time zone in Settings to enable exact arrivals.")),
-      {supplier:["Supplier",d.suppliers],item:["Item",items.map(i=>i.name)],placed:["Placed week",weeks],due:["Due week",weeks],
+      {supplier:["Supplier",d.suppliers],item:["Item",items.map(i=>i.name)],placed:["Placed week",weeks,now],due:["Due week",weeks,now],
       qty:["Units","number",1],price:["Unit cost × 100","number",items[0].cost],...timing,
       ...(online&&c.weekStart?{supplierReference:["Synced CSV reference (optional)"]}:{})},"Record PO",v=>save({...v,placed:+v.placed,due:+v.due,type:"purchase"}));
     if(f.supplierReference)f.supplierReference.required=false;
@@ -425,7 +444,7 @@ function purchasing(){
   }
   const log=card("Purchase register","Receiving posts to current stock immediately. Cancelling closes only the unreceived balance.");
   table(log,["PO","Supplier","Item","Due","Desk arrival","Received / ordered","Unit cost","Status"],d.purchases.map(p=>[
-    p.id,p.supplier,p.item,p.pendingETA?"Pending":"W"+p.due,p.pendingETA?"Unknown":p.arrivalMinute==null?"Week start":clock.local(p.arrivalMinute),p.received+" / "+p.qty,cash(p.price),td=>{
+    p.id,p.supplier,p.item,p.pendingETA?"Pending":"W"+p.due+(!p.cancelled&&p.received<p.qty&&p.due<now?" · Overdue":""),p.pendingETA?"Unknown":p.arrivalMinute==null?"Week start":clock.local(p.arrivalMinute),p.received+" / "+p.qty,cash(p.price),td=>{
       if(p.cancelled)td.textContent="Closed";
       else if(p.received===p.qty)td.textContent="Received";
       else button(td,"Cancel remainder",()=>{if(confirm("Close remaining quantity on PO "+p.id+"?"))save({type:"cancel",id:p.id})});
@@ -441,7 +460,7 @@ function purchasing(){
 }
 function sales(){
   const a=card("Record sale","Sales are confirmed demand until fulfilled. Use a unique receipt ID per source. Prices are in hundredths of "+c.currency+".");
-  form(a,{item:["Product",c.products.map(p=>p.name),selected],source:["Channel",null,"Store"],id:["Receipt ID"],week:["Demand week",weeks],qty:["Units","number",1],price:["Unit price × 100","number"]},"Book sale",v=>save({...v,week:+v.week,type:"sale"}));
+  form(a,{item:["Product",c.products.map(p=>p.name),selected],source:["Channel",null,"Store"],id:["Receipt ID"],week:["Demand week",weeks,now],qty:["Units","number",1],price:["Unit price × 100","number"]},"Book sale",v=>save({...v,week:+v.week,type:"sale"}));
   const log=card("Sales register","Only stocked products draw inventory at fulfillment.");
   table(log,["Channel","Receipt","Product","Week","Units","Filled","Value"],d.sales.slice().reverse().map(s=>[s.source,s.id,s.item,s.week,s.qty,s.filled,cash(s.price*s.qty)]));
   const open=d.sales.filter(s=>s.filled<s.qty);
@@ -545,7 +564,7 @@ function shiftCalendar(){
   table(locks,["Order","Item","Units","Start","Shift","Pinned time","Finish",""],x.input.locks.filter(l=>l.center===center).map(l=>[
     l.id,l.item,l.qty,"W"+l.start,l.shift,l.at||"Automatic","W"+l.finish,td=>button(td,"Unlock",()=>save({type:"unlock",id:l.id}))]));
   const fields=form(locks,{id:["Production order ID"],item:["Order item",items],qty:["Order units","number",1],
-    start:["Start week",weeks],shift:["Order shift",names],at:["Optional start","time"]},"Lock order",v=>save({...v,start:+v.start,type:"lock"}));
+    start:["Start week",weeks,now],shift:["Order shift",names],at:["Optional start","time"]},"Lock order",v=>save({...v,start:+v.start,type:"lock"}));
   fields.at.required=false;
   const details=card("Shift schedule","Active weeks only. Start includes changeover and setup. Processing begins at the next timestamp. Legacy blocks use consecutive minutes from Monday midnight.");
   table(details,["Week","Shift","Regular available","Downtime","OT used / available","Load","Shortfall"],rows.map(b=>[
@@ -570,6 +589,8 @@ function settings(){
     {weekStart:["Week 1 Monday","date",c.weekStart??localMonday()],timeZone:["Desk time zone",null,c.timeZone??Intl.DateTimeFormat().resolvedOptions().timeZone]},
     "Save calendar",v=>update({...c,...v}));
   zoneField(dates.timeZone);
+  form(card("Current week","New work and purchases start in this week or later. Record finished output and unlock completed orders before moving forward. Earlier forecasts lapse. Unfilled orders stay due."),
+    {week:["Plan from week",weeks,now]},"Set current week",v=>save({type:"week",week:+v.week}));
   const policyOptions=card("Automatic rescheduling","The desk splits batches and tries earlier weeks before placing late work. Select Review only to compare the original requirements. Proposed purchases require enough supplier lead time.");
   const keys=(labels,label)=>Object.keys(labels).find(k=>labels[k]===label);
   form(policyOptions,{rule:["Scheduling rule",Object.values(ranking),ranking[c.policy?.rule??"due"]],
@@ -635,7 +656,7 @@ function render(){
   if(!d)page=-1;
   if(d){
     localStorage.setItem("deskId",active);c=Ops.normalize(d.config);x=Ops.analyze(d);
-    weeks=Array.from({length:c.horizon},(_,i)=>i+1);
+    weeks=Array.from({length:c.horizon},(_,i)=>i+1);now=c.currentWeek??1;
     if(!c.products.some(p=>p.name===selected))selected=c.products[0].name;
     $("planner").href="planning.html#desk";
   }

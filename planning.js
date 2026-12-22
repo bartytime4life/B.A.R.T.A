@@ -84,8 +84,9 @@ function render(){
     const {name,demand}=schedules[current];
     const root=model.items.find(i=>i.name===name), builds=rows.filter(r=>r.name===name);
     const actions=rows.filter(r=>r.net).sort((a,b)=>a.release-b.release);
-    const late=actions.filter(r=>r.release<1).length, over=loads.filter(l=>l.overload||l.minutes>l.limit).length;
-    status.textContent=late||over?late+" releases before Week 1 · "+over+" overloaded work-center weeks. Review supply and capacity before committing.":"No early releases or capacity overloads in this scenario.";
+    const now=model.currentWeek??1;
+    const late=actions.filter(r=>r.release<now).length, over=loads.filter(l=>l.overload||l.minutes>l.limit).length;
+    status.textContent=late||over?late+" releases before Week "+now+" · "+over+" overloaded work-center weeks. Review supply and capacity before committing.":"No early releases or capacity overloads in this scenario.";
     if(!late&&!over) status.className="";
     if(allocations){
       const count=status=>allocations.filter(a=>a.status===status).length;
@@ -164,8 +165,8 @@ if(typeof location!=="undefined" && location.hash==="#desk"){
     el("supply").value=snapshot.policy?.supply??"planned";
     current=Math.max(0,products.findIndex(p=>p.name===snapshot.selected));
     setupInputs(products[0].forecast.length);
-    el("scenario").textContent=name+" · Snapshot of "+weeks.length+" weeks. Demand and builds follow the selected product. Materials and capacity include all products.";
-    el("model").value=JSON.stringify({items,capacity,calendars:snapshot.calendars,locks:snapshot.locks,timeZone:snapshot.timeZone,weekStart:snapshot.weekStart},null,2);
+    el("scenario").textContent=name+" · Snapshot of "+weeks.length+" weeks, planned from Week "+(snapshot.currentWeek??1)+". Demand and builds follow the selected product. Materials and capacity include all products.";
+    el("model").value=JSON.stringify({items,capacity,calendars:snapshot.calendars,locks:snapshot.locks,timeZone:snapshot.timeZone,weekStart:snapshot.weekStart,currentWeek:snapshot.currentWeek},null,2);
     el("steady").hidden=el("single").hidden=el("range").hidden=el("resize").hidden=true;
     el("product").replaceChildren();
     products.forEach((p,i)=>el("product").add(new Option(p.name,String(i))));

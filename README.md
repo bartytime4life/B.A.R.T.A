@@ -53,9 +53,20 @@ Open **Settings → Automatic rescheduling**. Existing desks default to earliest
 | Product priority first | Higher priority, then earlier due week |
 | Review only | Show unconstrained requirements, including overloads and past releases |
 
-**Allow proposed purchases** assumes suppliers can deliver if an order can be released in Week 1 or later with the full lead time. These proposals still need purchasing approval. **Stock and confirmed receipts only** uses opening stock and recorded inbound orders. It generates no new purchase proposals. Record missing supply through Purchasing or simulate the other rule in Weekly planner.
+**Allow proposed purchases** assumes suppliers can deliver if an order can be released in the current week or later with the full lead time. These proposals still need purchasing approval. **Stock and confirmed receipts only** uses opening stock and recorded inbound orders. It generates no new purchase proposals. Record missing supply through Purchasing or simulate the other rule in Weekly planner.
 
 Each recalculation preserves original demand weeks. The scheduler splits quantities into whole units and tries the latest feasible completion on or before each due date. It charges processing and setup time in the start week, requires components by that week and reserves subassembly capacity recursively. It protects on-time slots before trying later weeks. A second pass can move flexible batches to make room for constrained work when no job loses scheduled or timely units. This heuristic does not guarantee a globally optimal sequence.
+
+### Moving to the current week
+
+The plan starts from the desk's current week, which is Week 1 on new and existing desks. When your planning calendar passes that week, **Overview** shows a **Plan from Week N** button. You can also set it under **Settings → Current week**, including moving it back. It never changes on its own.
+
+1. Record finished output, material issues, receipts and fulfilled sales from past weeks. Unlock production orders that have finished. The desk will not move forward while a locked order's finish week is in the past.
+2. Select **Plan from Week N**. New production and purchases can then start only in that week or later.
+
+Unfilled orders keep their original due week and show as late. Unsold forecast from past weeks lapses in the calculation, but your saved forecast is kept. Open purchase orders that are overdue are expected in the current week and listed in Overview until you receive, update or cancel them. A locked order that has started but not finished keeps its planned output, and its parts are treated as already issued. Post those issues in Inventory. The whole current week counts as available, even midweek.
+
+If the calendar has passed the end of the horizon, extend the horizon first. Week 1 and all past records stay in place.
 
 ### Shift calendars and fixed production
 
