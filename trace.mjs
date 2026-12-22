@@ -26,6 +26,8 @@ export function configureTrace(x, v) {
   );
   return { tracking, rotation, barcode: code(v.barcode ?? x?.barcode) };
 }
+// Lot numbers and build IDs that differ only in case are the same one.
+export const sameCode = (v) => String(v || "").toUpperCase();
 export function initTrace(x) {
   x.tracking ??= "Quantity";
   x.rotation ??= "FIFO";
@@ -80,13 +82,13 @@ export function traceStatus(x, today = day()) {
   }
 }
 export function receiveTrace(db, x, path, qty, v, source) {
-  const lot = code(v.lot),
+  const typed = code(v.lot),
     expiry = code(v.expiry),
     barcode = code(v.barcode),
     job = code(v.job);
   const withSerial = x.tracking.toLowerCase().includes("serial");
   check(
-    !x.tracking.includes("Lot") || lot,
+    !x.tracking.includes("Lot") || typed,
     "Enter the lot number for " + x.id + ".",
   );
   check(
@@ -112,7 +114,11 @@ export function receiveTrace(db, x, path, qty, v, source) {
       seen.add(s.toUpperCase());
     }
   } else check(!serials.length, "This item does not use serial numbers.");
-  const prior = lot && x.lots.find((l) => l.lot === lot);
+  const related = typed
+    ? x.lots.filter((l) => sameCode(l.lot) === sameCode(typed))
+    : [];
+  const prior = related.find((l) => l.lot === typed) || related[0];
+  const lot = prior?.lot ?? typed;
   check(
     !prior || prior.expiry === expiry,
     "This lot already has a different expiration date.",
@@ -130,7 +136,7 @@ export function receiveTrace(db, x, path, qty, v, source) {
       job,
       received: now,
       source,
-      hold: !!prior?.hold,
+      hold: related.some((l) => l.hold),
       bins: { [path]: withSerial ? 1 : qty },
     };
     x.lots.push(batch);
@@ -179,7 +185,8 @@ export function traceHold(db, c, user) {
   check(reason, "Enter a reason for this change.");
   const op = c.hold ? "Hold" : "Release";
   for (const l of x.lots.filter(
-    (l) => l === record || (record.lot && l.lot === record.lot),
+    (l) =>
+      l === record || (record.lot && sameCode(l.lot) === sameCode(record.lot)),
   )) {
     l.hold = c.hold;
     db.movements.unshift({
