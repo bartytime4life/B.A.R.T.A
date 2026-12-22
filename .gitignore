@@ -1,4 +1,5 @@
 desk.sqlite*
+backups/
 .env
 feeds/*.json
 feeds/*.csv

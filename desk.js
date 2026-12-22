@@ -209,7 +209,54 @@ function currentWeek(){
   if(late.length)node(a,"p","Overdue purchase orders · "+late.map(p=>"PO "+p.id+" (W"+p.due+")").join(", ")+
     ". The plan expects them in Week "+now+". Receive them, update their arrival or cancel the remainder in Purchasing.","warn");
 }
+const size=bytes=>bytes<1048576?Math.max(1,Math.round(bytes/1024))+" KB":(bytes/1048576).toFixed(1)+" MB";
+async function backupCommand(body){
+  const response=await fetch("/api/backups",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const result=await response.json();
+  if(!response.ok)throw Error(result);
+  return result;
+}
+function backupWarning(){
+  if(!online)return;
+  const host=node($("content"),"div");
+  fetch("/api/backups").then(r=>r.json()).then(({error})=>{
+    if(error&&host.isConnected)node(host,"p","Automatic backup failed · "+error+". See Backups in Settings.","warn");
+  }).catch(()=>{});
+}
+function backups(){
+  if(!online)return;
+  const a=card("Backups","The server saves a checked copy when it starts and every hour if a desk has changed. It keeps the newest 24 copies and the last copy from each of the 30 most recent days with a backup.");
+  const host=node(a,"div");
+  const run=async work=>{
+    try{await work();window.scrollTo(0,0)}catch(e){notice(e.message);window.scrollTo(0,0)}
+  };
+  async function show(){
+    const {enabled,directory,error,files}=await (await fetch("/api/backups")).json();
+    if(!host.isConnected)return;
+    host.replaceChildren();
+    if(!enabled){node(host,"p","Backups are off for this server.");return}
+    if(error)node(host,"p","Last backup failed · "+error,"warn");
+    node(host,"p",files.length?"Latest · "+new Date(files[0].at).toLocaleString()+" · "+size(files[0].size)+" · "+files.length+" saved":"No backups yet.");
+    node(host,"p",directory,"supplierPath");
+    button(host,"Back up now",()=>run(async()=>{
+      const {name}=await backupCommand({command:"create"});
+      await show();notice(name?"Backup saved and checked.":"No desk has changed since the last backup.",true);
+    }));
+    if(!files.length)return;
+    const labels=files.map((f,i)=>(i+1)+" · "+new Date(f.at).toLocaleString());
+    form(host,{backup:["Restore from",labels]},"Restore this desk",v=>{
+      const file=files[labels.indexOf(v.backup)];
+      if(!confirm("Replace "+c.name+" with the backup from "+new Date(file.at).toLocaleString()+"? Later changes to this desk will be removed. The current version is backed up first."))return;
+      run(async()=>{
+        await backupCommand({command:"restore",name:file.name,id:active,version:records.find(r=>r.id===active).version});
+        dirty=false;await refresh(true);notice("Desk restored. The replaced version was backed up first.",true);
+      });
+    });
+  }
+  show().catch(()=>{if(host.isConnected)host.textContent="Backup status unavailable."});
+}
 function overview(){
+  backupWarning();
   currentWeek();
   metrics({"Products":c.products.length,"Open PO value":cash(x.outstanding),"Sales booked":cash(x.revenue),"Signal alerts":x.signals.filter(s=>s.alert).length});
   const totals=card("Product demand","Planning covers "+c.horizon+" weeks. Inventory, supplier orders and production minutes are shared across this desk.");
@@ -645,6 +692,7 @@ function settings(){
     if(!v.name||Object.hasOwn(c.capacity,v.name))throw Error("Choose a unique center name");
     update({...c,capacity:{...c.capacity,[v.name]:v.minutes}});
   });
+  backups();
   const a=card("Desk configuration","Set profile, unit, MTS / MTO / ATO / ETO, forecast, approval, cost and capacity. Use integer hundredths for money, minutes for processing, and weeks for lead times. Stock and receipts come from the ledgers.");
   node(a,"p","Desk ID · "+active+"   |   Available profiles · "+profiles.map(p=>p.id).join(", "));
   const f=node(a,"form"),input=node(f,"textarea");input.value=JSON.stringify(c,null,2);input.setAttribute("aria-label","Configuration JSON");
