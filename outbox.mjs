@@ -102,7 +102,8 @@ const person = (id) => (id == null ? null : id === 0 ? "system" : "u-" + id);
 // sent as null, beside the original text.
 export function termsDays(terms) {
   const net =
-    /\bnet\s*(\d{1,3})\b/i.exec(terms) ?? /^\s*(\d{1,3})\b/.exec(terms);
+    /\bnet\s*(\d{1,3})\b/i.exec(terms) ??
+    /^\s*(\d{1,3})(?:\s*days?\b.*|\s*)$/i.exec(terms);
   if (net) return +net[1];
   return /\b(on|upon) (receipt|delivery)\b|\bcod\b|\bprepaid\b/i.test(terms)
     ? 0

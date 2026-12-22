@@ -184,6 +184,9 @@ test("payment terms become days", () => {
     ["Due on receipt", 0],
     ["COD", 0],
     ["End of month", null],
+    ["50% deposit", null],
+    ["2/10", null],
+    ["45", 45],
     ["", null],
   ])
     assert.equal(termsDays(terms), days, terms);
