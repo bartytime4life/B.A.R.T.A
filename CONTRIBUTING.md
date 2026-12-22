@@ -19,6 +19,7 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 | assets/ | Offline font, icons and ZXing barcode decoder with their licenses |
 | snapshot.mjs, backup.mjs | Checked database snapshots, daily and on demand |
 | dataroot.mjs, dataroot.test.mjs | Shared data folder: placement, synced-folder refusal and `site.json` checks |
+| outbox.mjs, outbox.test.mjs | Supplier numbers, and the files shared with Ledger and Production Demand Desk |
 | docs/alignment/, alignment.test.mjs | Shared contract with Ledger and Production Demand Desk, identical in all three repositories, and its check |
 
 ## Change and test

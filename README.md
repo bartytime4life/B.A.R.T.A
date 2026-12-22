@@ -146,4 +146,20 @@ To keep Purchasing Manager's data beside Ledger's and the Production Demand Desk
 
 The folder must be on the computer's own disk. The server refuses to start if it is inside a Dropbox, OneDrive or Google Drive folder, because syncing a live database can damage it. It also refuses to start empty when a database is still beside server.mjs: stop the server, run `npm run backup`, move purchasing.sqlite into the `purchasing` folder, then start again. An optional `site.json` in the folder names the site, currency and time zone, and the server refuses a `site.json` that breaks the shared rules. See [docs/alignment/data-root.md](docs/alignment/data-root.md).
 
+### Shared files
+
+With PURCHASING_DATA_ROOT set and a `site.json` in that folder, each saved change also publishes the changed records to `outbox/purchasing` for Ledger and the Production Demand Desk to read, in the format of [docs/alignment/outbox.md](docs/alignment/outbox.md): suppliers, items, stock by bin, requests, orders and receipts. Files are only added, never changed, and `manifest.json` lists them with their checksums. The first start publishes everything already recorded. The app never reads the folder back as data, and demo workspaces publish nothing. An Admin can see the latest files, or why something was not shared, in **Settings**. A problem there never blocks a save, and the app retries every minute. Restart after editing `site.json`.
+
+A few records need care when read elsewhere:
+
+- Suppliers are matched by number, such as VEN-0001, never by name. Each supplier gets a number automatically.
+- An order that is approved but not issued is shared as `pending_approval`, because the shared list has no separate word for it. Its `approvers` are filled in.
+- Shared quantities are whole numbers and amounts are whole cents. An order or receipt with a quantity such as 2.5 is left out, or stays as last shared, and Settings lists it. Use a smaller unit to share it.
+- Receipts from before undo was available have no line details and are left out. Receipts recorded before this version have no `received_by`.
+- `mr` is always empty until material requirements arrive from the Demand Desk.
+- Receipt lines give the bin as warehouse and bin together, such as `MAIN/GENERAL`.
+- Delivery dates follow the computer's clock, so set it to the site's time zone.
+
+The database keeps a copy of every published file, so a missing file is written again. If you restore an older database, restore `outbox/purchasing` from the same time. Otherwise the app finds files it does not know, stops sharing and says so in Settings, and overwrites nothing. To start sharing again from the restored records, stop the server and rename `outbox/purchasing`, then start it. The app writes a fresh set, and the other modules must import it from the beginning.
+
 Run `node verify.mjs` for role, workflow, database restart and backup tests. With Chrome installed, `npm ci` and `npm test` also run two-session browser tests on port 4397 using an isolated in-memory database. The optional TEST_DESK environment variable selects a connected checkout for the browser test and requires ports 3000 and 4320 to be free. Lucide and Inter license files are included in assets.

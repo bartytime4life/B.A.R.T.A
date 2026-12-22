@@ -19,6 +19,7 @@ const $ = (s) => document.querySelector(s),
   modal = $("dialog"),
   key = "purchasing-v1";
 let backup = null,
+  shared = null,
   db = null,
   period = 30,
   filter = "",
@@ -139,7 +140,7 @@ async function api(path, body) {
 }
 function accept(state) {
   if (revision > state.revision) return;
-  ({ user, revision, users, roles, db, backup } = state);
+  ({ user, revision, users, roles, db, backup, shared } = state);
   stale = false;
   document.body.classList.remove("locked");
   render();
@@ -172,7 +173,8 @@ function edited(command, { db, users }) {
   const records = (
     lists[command.type] || [...db.orders, ...db.requests, ...(db.counts || [])]
   )
-    .filter((x) => ids.includes(x.id ?? x.name))
+    // A supplier is edited by name. Its number is only for other modules.
+    .filter((x) => ids.includes(command.type === "vendor" ? x.name : x.id))
     .map((x) => ({ ...x, summary: undefined }));
   const demand =
     command.demand && db.demand.find((a) => keyOf(a) === command.demand);
@@ -205,7 +207,7 @@ async function save(command) {
             "Someone else changed this record. Your entries are still here. Copy what you need, then close and reopen it.",
           ),
         );
-      ({ user, revision, users, roles, db, backup } = latest);
+      ({ user, revision, users, roles, db, backup, shared } = latest);
       behind = true;
     }
   }
@@ -235,6 +237,37 @@ async function change(command, follow = false) {
     busy = false;
   }
 }
+// What Settings says about the files shared with Ledger and the Demand Desk.
+function sharing() {
+  if (!shared) return "";
+  if (shared.error)
+    return (
+      '<p class="danger">Sharing records failed: ' + esc(shared.error) + "</p>"
+    );
+  if (shared.off)
+    return "<p>Records are not shared. " + esc(shared.off) + "</p>";
+  return (
+    "<p>" +
+    (shared.time
+      ? "Records last shared " +
+        esc(new Date(shared.time).toLocaleString()) +
+        " · " +
+        shared.files +
+        (shared.files === 1 ? " file" : " files")
+      : "No records to share yet") +
+    "<br><small>" +
+    esc(shared.folder) +
+    "</small></p>" +
+    (shared.held
+      ? '<p class="danger">' +
+        shared.held +
+        (shared.held === 1 ? " record is" : " records are") +
+        " not shared or not up to date in the shared files.<br><small>" +
+        shared.reasons.map(esc).join("<br>") +
+        "</small></p>"
+      : "")
+  );
+}
 async function refresh() {
   if (!user || busy) return;
   try {
@@ -255,13 +288,16 @@ async function refresh() {
       const s = await api("state");
       if (!busy && !modal.open && s.revision > revision) accept(s);
     } else if (
-      r.backup &&
+      (r.backup || r.shared) &&
       !busy &&
       !modal.open &&
-      (r.backup.time !== backup?.time || r.backup.error !== backup?.error)
+      (r.backup?.time !== backup?.time ||
+        r.backup?.error !== backup?.error ||
+        JSON.stringify(r.shared) !== JSON.stringify(shared))
     ) {
-      // Backups finish or fail without changing any records.
+      // Backups and shared files finish or fail without changing any records.
       backup = r.backup;
+      shared = r.shared;
       if (page === "Settings") render();
     }
   } catch {
@@ -2170,11 +2206,19 @@ function records(p) {
       );
     case "Suppliers":
       return [
-        ["Supplier", "Category", "Contact", "Terms", "Committed spend"],
+        [
+          "Supplier",
+          "Number",
+          "Category",
+          "Contact",
+          "Terms",
+          "Committed spend",
+        ],
         db.suppliers.map((s) =>
           row(
             [
               supplier(s.name),
+              esc(s.id),
               esc(s.category),
               esc(s.email),
               esc(s.terms),
@@ -3460,6 +3504,7 @@ function settingsBody() {
           esc(backup.file) +
           "</small></p>"
         : "") +
+    sharing() +
     '</section><section class="card table"><div class="split"><h2>Approval rules</h2>' +
     (can() ? btn("Edit rules", policyForm, "sliders-horizontal") : "") +
     '</div><div class="toolbar">' +

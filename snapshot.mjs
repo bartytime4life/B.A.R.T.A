@@ -19,6 +19,12 @@ const placed =
         beside,
       )
     : null;
+// Where shared files go, and the site they belong to. Null unless the data root
+// holds this database.
+export const outboxPlace = placed && {
+  dir: join(process.env.PURCHASING_DATA_ROOT, "outbox", "purchasing"),
+  site: placed.site,
+};
 export const database = process.env.PURCHASING_DB || placed?.db || beside;
 const keep = 14;
 const hour = 3600000;
