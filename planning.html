@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Production Demand Desk · Weekly planning</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5ef;color:#193737;font:15px/1.5 system-ui}
+header{background:#103637;color:white;padding:20px 5%;display:flex;justify-content:space-between;gap:18px}a{color:#bfeacf}
+main{width:min(1160px,92%);margin:32px auto}h1{font-size:clamp(28px,4vw,44px);letter-spacing:-.05em;margin:0}
+h2{font-size:19px;letter-spacing:-.025em;margin:0 0 10px}p{margin:6px 0 16px;color:#47605e}
+article{background:white;border:1px solid #dbe2db;border-radius:12px;padding:20px;margin:16px 0}
+.flex{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+input,select,textarea,button{font:inherit;color:inherit;border:1px solid #bacac5;border-radius:6px;padding:8px;background:white}
+input[type=number]{width:92px}button,summary{cursor:pointer;font-weight:600}button:hover{background:#e2f3ec}
+summary{margin:14px 0 4px}textarea{width:100%;font:14px/1.5 monospace}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}
+th,td{text-align:right;padding:9px 12px;border-bottom:1px solid #e4ebe8}th{background:#edf3ef;font-size:13px}
+th:first-child,td:first-child{text-align:left}tbody tr:hover{background:#f4faf6}
+#status{padding:14px 18px;border-radius:8px;background:#d8edde;font-weight:600}
+.late,#status.warn{color:#923f13;background:#fff0db;font-weight:600}
+</style>
+<header><strong>Production Demand Desk</strong><a href="operations.html">Operations desk</a><a href="index.html">Business profiles</a></header>
+<main>
+<h1>Weekly production plan</h1>
+<p id="scenario">Local preview · Changes reset on reload</p>
+<article>
+<h2>01 &nbsp; Demand planning</h2>
+<div class="flex">
+<select id="product" aria-label="Product" hidden></select>
+<label id="range">Weeks <input id="horizon" type="number" min="1" max="520" value="4"></label>
+<button id="resize">Apply weeks</button>
+<select aria-label="Production strategy" id="strategy"><option value="MTS">Make to stock</option><option value="MTO">Make to order</option><option value="ATO">Assemble to order</option><option value="ETO">Engineer to order</option></select>
+<label id="gate" hidden><input type="checkbox" id="approved"> Engineering approved</label>
+<button id="steady">4,000 across four weeks</button><button id="single">1,000 due Week 4</button>
+</div>
+<p id="policy"></p>
+<div class="flex">
+<label>Scheduling <select id="rule"><option value="due">Earliest due first</option><option value="orders">Confirmed orders first</option><option value="priority">Product priority first</option><option value="review">Review only</option></select></label>
+<label>Product priority <input id="priority" type="number" min="1" max="100" value="50"></label>
+<label>Materials <select id="supply"><option value="planned">Allow proposed purchases</option><option value="firm">Stock and confirmed receipts only</option></select></label>
+</div>
+<p>Priority 1 is highest. Review only shows the original schedule without enforcing capacity or material constraints.</p>
+<div class="scroll" id="inputs"></div>
+<details><summary>Edit product, bill of materials, inventory and capacity</summary>
+<p>List the finished item first. Lead times are in weeks. Enter receipts by week, capacity in minutes per week and processing time in minutes per unit. Omit center for purchased items. Changes recalculate immediately.</p>
+<textarea id="model" rows="16" aria-label="Planning data in JSON" spellcheck="false"></textarea>
+</details>
+</article>
+<div id="status" role="status"></div>
+<div id="output"></div>
+</main>
+<script src="core/time.js"></script>
+<script src="core/calendar.js"></script>
+<script src="core/level.js"></script>
+<script src="core/plan.js"></script>
+<script src="core/operations.js"></script>
+<script src="planning.js"></script>
+</html>

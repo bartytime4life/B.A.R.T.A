@@ -1,1 +1,14 @@
-{"name":"production-demand-desk","version":"1.0.0","private":true,"type":"module","engines":{"node":">=22"},"scripts":{"start":"node server.mjs","test":"node --test"}}
+{
+  "name": "production-demand-desk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node server.cjs",
+    "test": "node scripts/check.cjs",
+    "test:monitor": "powershell.exe -NoProfile -File ./desktop-monitor.test.ps1",
+    "test:browser": "node browser.test.cjs",
+    "test:onedrive": "node scripts/check.cjs --onedrive"
+  }
+}

@@ -1,45 +1,191 @@
 # Production Demand Desk
 
-A dependency-free Node.js buyer/planner portfolio demo. Read a weekly production forecast, translate planned builds into component requirements, spot shortages before the build date, and record the decision you would make. The bundled plan is fictional; it is not employer or customer data.
+## Run the integrated desk
 
-## Run locally
+### Windows background monitoring
 
-Node 22 or newer:
+Run `./install-monitor.ps1` in PowerShell from this folder once after setting up OneDrive. It installs a shortcut named **Production Demand Desk Monitor** in your Windows Startup folder and starts it immediately. When installed, open [Operations](http://127.0.0.1:4387/operations.html#permissions) directly. The background process starts the regular desk server on port 4387 if needed, including its configured feeds. It checks for new alerts every 15 seconds. OneDrive checks normally run every five minutes for saved suppliers across all profiles. No browser is required.
 
-```sh
-npm test
-npm start
+Windows desktop alerts use **Production Demand Desk** in Settings > System > Notifications. Banners depend on your notification and Do Not Disturb settings. The alerts omit supplier names. Check Operations for details. The monitor retries failed notification submissions and warns when the desk is unavailable for about a minute or a connected cloud probe is more than three check intervals old. No invitations are sent.
+
+Keep the project available locally in OneDrive. The monitor runs in your signed-in session, including when locked. It pauses during sleep and stops at sign-out. To disable future launches, open **Win+R**, enter `shell:startup`, and remove **Production Demand Desk Monitor**. Sign out to end the running monitor and server. For troubleshooting, see `%LOCALAPPDATA%\ProductionDemandDesk\monitor-status.json` for the latest heartbeat. After updating the monitor or moving the desk, rerun the installer and sign out and back in.
+
+### Windows tray controls
+
+Right-click **Demand Desk** and choose **Check interval** to check OneDrive and registered suppliers every 1, 2, 5, 10 or 15 minutes. Five minutes is the default. The setting applies across all profiles and survives restarts. Shorter intervals increase cloud requests. Checks run sequentially, so a slow cycle can delay the next one. Desktop notifications still poll for recorded incidents every 15 seconds.
+
+If an incident opens and clears between successful desktop checks, Windows sends a recovery notice for the recorded incident. The monitor skips acknowledged incidents and initializes from the latest change on first use. It cannot detect outages that begin and end between cloud probes. The monitor saves its progress locally and retries after notification submission failures.
+
+Look for the **Demand Desk** cloud near the clock or under the hidden icons arrow. Teal with a check means connected with no open alerts. Amber means paused or alerts need review. Red means the connection or monitor needs attention. The icon refreshes every 15 seconds.
+
+- **Left-click** to review alerts across all profiles. Filter by business profile to see its supplier issues alongside any global OneDrive warnings. Select a row to read the details or acknowledge it. Acknowledgment leaves the issue open until cloud verification succeeds. Closing the window leaves monitoring running. Reopening it restores all open alerts.
+- **History** shows alerts, acknowledgments and recoveries. Select **Include routine checks** to see every recorded check. **Older** and **Newer** move through 50 entries at a time. Select **All profiles** for connection history. The overall open count always includes every profile.
+- **Limit history to local dates** includes both dates in your Windows time zone. The suggested range covers today and the previous six days. Clear the checkbox for all dates. Date filters apply only to history and its export.
+- **Supplier name contains** searches for part of a name across the selected profiles. Matching ignores capitalization and treats punctuation literally. Active connection warnings stay visible. History and CSV exports include matching suppliers only. Use **Clear search** to include other suppliers and profile tests again.
+- **Export history CSV** saves every matching page, newest first, using the profile, dates and routine check filters selected when you start the export. Timestamps are in UTC. Use a new filename. The default folder is local to your Windows account. The CSV can contain business and supplier names, so choose a private destination.
+- **Right-click** to see the last verified cloud check and supplier count. **Check now** probes the saved connection and checks all registered suppliers. It never creates test folders or sends invitations.
+- **Desktop alerts** shows the background process status. A heartbeat over one minute old or a failed notification turns the icon red even if OneDrive is connected. **Test desktop notification** sends one local Windows notification without changing alert history. If no banner appears, check Notification Center and Windows notification settings.
+- **Pause monitoring for 30 minutes** suspends automatic privacy checks and reconnect attempts across all profiles. An in-progress check may finish. Existing alerts and delivery feeds stay active. **Resume monitoring** starts a new check. A server restart also ends the pause.
+
+### Manual startup without the monitor
+
+From this folder run `node server.cjs` with Node 24. Open [the local operations desk](http://127.0.0.1:4387/). Stop it with Ctrl+C. The server binds to loopback and needs no packages. Use the numeric address shown in the terminal. Set PORT before startup to change the port.
+
+Choose **Create bicycle example** for a worked case or **Create desk** for a blank ledger with one of the ten business profiles. Use Settings before posting transactions. Each desk supports multiple products across 1–520 relative weeks. Inventory, supplier records, incoming orders, purchasing budget and work centers are shared inside a desk. Other desks stay independent. Existing single-product data opens automatically and saves in the new format on the next successful edit.
+
+### Plan a product family
+
+1. In Settings, resize the horizon. Extra weeks start at zero. To shorten it, first clear any later forecasts. The desk prevents shortening past recorded sales or purchases. This resizes the current period without rolling the start date forward.
+2. Select the product whose inputs you want to reuse. Under **Add product**, choose a unique name, unit, fulfillment mode, strategy and work center. The form copies material quantities as defaults. Adjust them before adding. A service can have zero material requirements.
+3. Select the new product under **Product settings**, enter weekly forecasts, then save. Use **Bill of materials** to change consumption or introduce purchased items. Use one item name for the same physical component across products. Use separate names for different components. In advanced settings, each products entry must match a made item in items. Use separate subassembly records for intermediate goods.
+4. In Overview, compare open orders and builds by product. Inspect shared work-center loads and overloads by start week. Open Weekly planner to simulate demand for individual products while keeping all other products in the calculation. The selected product controls demand and the master schedule. The material and capacity tables always cover the whole desk.
+
+For example, 60 kits using two fasteners and 30 larger kits using three require 210 fasteners. With 40 available and 90 due in time, a purchase proposal covers 80. If assembly takes 10 and 20 minutes respectively, the orders need 1,200 minutes. With a weekly limit of 1,000 minutes and sufficient parts, the scheduler can move ten larger kits to the previous week. It then recalculates purchase dates and quantities against the new starts.
+
+### Automatic rescheduling
+
+Open **Settings → Automatic rescheduling**. Existing desks default to earliest due first, priority 50 and proposed purchases allowed. Save a scheduling rule for the desk, then use **Product settings** to set each product's priority from 1 (highest) to 100 (lowest). Save each product separately.
+
+| Rule | Which work gets first access to on-time slots |
+| --- | --- |
+| Earliest due first | Earlier demand week, then higher product priority |
+| Confirmed orders first | Confirmed demand before forecast or replenishment, then due week and product priority |
+| Product priority first | Higher priority, then earlier due week |
+| Review only | Show unconstrained requirements, including overloads and past releases |
+
+**Allow proposed purchases** assumes suppliers can deliver if an order can be released in Week 1 or later with the full lead time. These proposals still need purchasing approval. **Stock and confirmed receipts only** uses opening stock and recorded inbound orders. It generates no new purchase proposals. Record missing supply through Purchasing or simulate the other rule in Weekly planner.
+
+Each recalculation preserves original demand weeks. The scheduler splits quantities into whole units and tries the latest feasible completion on or before each due date. It charges processing and setup time in the start week, requires components by that week and reserves subassembly capacity recursively. It protects on-time slots before trying later weeks. A second pass can move flexible batches to make room for constrained work when no job loses scheduled or timely units. This heuristic does not guarantee a globally optimal sequence.
+
+### Shift calendars and fixed production
+
+Open **Shift calendar** and choose a work center. Use a separate center for each machine that needs an independent calendar.
+
+1. **Recurring shifts** replace the center’s weekly default. Choose a weekday and local start and end times. An earlier end means the following day. Shifts run in clock order and cannot overlap at the same center, including overtime across the Sunday boundary. Edit and save an existing name to update it. Removing the last custom block restores the default. Each shift starts with a fresh setup.
+2. **Downtime & overtime** overrides one week and shift. The overtime cap replaces the recurring allowance. Downtime removes regular minutes first, then overtime. A 480-minute shift with 60 minutes of overtime and 120 minutes of downtime provides 360 regular minutes and up to 60 extra. Set the overtime cap to zero and downtime to 480 for a closure. The planner tries regular time across shifts before overtime for each batch. Financials lets you set the total hourly overtime rate. Until configured, it uses the regular rate.
+3. **Setup & changeover** charges setup when an item starts a run. Contiguous units of the same item in a shift share that setup. Switching items adds a center-wide changeover unless a directional override exists. An A to B override does not affect B to A. A unit and its required setup must fit in the same shift.
+4. **Locked production orders** reserve the item, quantity, start week, shift and resulting finish week before flexible work. Enter a unique ID or use **Prepare lock** on a run and supply the ID. The desk reserves locks in entry order and assigns finished output to open requirements. Locks survive recalculation and remain even if demand falls. Unlock before changing the order’s center, lead time, shift or horizon boundary. Unlocking releases a reservation without posting stock.
+5. **Shift schedule** shows regular minutes after downtime, overtime usage, run sequence and shortfalls. A closure or missing component does not move a lock. The desk flags the conflict and still includes its planned output. Resolve the conflict before committing dependent work. Use automatic mode for material checks. Review only displays unconstrained requirements.
+
+**Intrashift downtime** accepts multiple local time intervals for every week or just one week. For example, a Monday shift from 08:00 to 16:00 with lunch from 12:00 to 12:30 has 450 regular minutes. Overlapping intervals count once. Week-specific downtime minutes block time from the shift start. Work can resume at the end of an outage. Batches split only between complete units, and continuing the same run across a break retains its setup.
+
+**Optional start** pins a locked order to a clock time including setup. Leave it empty to let the planner choose a continuous window. A new outage that overlaps a pinned run flags the conflict without moving it. The shift schedule and weekly planner show start, processing start and end times. Same-week subassembly production precedes flexible assembly. Review only is an unconstrained comparison.
+
+Overnight runs belong to their starting shift week. Lead times remain weekly. Existing minute-only shifts use consecutive elapsed minutes from Monday midnight until edited. Planned labor includes setup, changeover and overtime. Standard unit margins use normal processing minutes.
+
+### Time zones, daylight saving and delivery times
+
+In **Settings → Planning calendar**, save the Monday of Week 1 and an IANA desk zone such as America/Chicago. New desks start with the current local Monday and the browser’s zone. Existing desks retain relative weeks until you save a calendar. The start date stays fixed. Changing it reinterprets weekly demand, shift and lock dates. Exact deliveries keep their absolute timestamp. A calendar change that places an existing delivery outside the horizon or before its placement week is rejected.
+
+Recurring shifts use local clock times. Available minutes, processing and overtime use elapsed time. A midnight-to-04:00 shift in Chicago spans 180 minutes on the spring transition and 300 minutes on the fall transition. A recurring time in a skipped hour advances by the clock gap. Repeated shift and lock times use the first occurrence. Run timestamps include the UTC offset. Time zone rules come from the browser and Node runtime.
+
+In **Purchasing**, enter an optional **Arrival** date and time, then select the zone in which the supplier quoted it. An exact arrival overrides the due week. For a repeated hour choose first or second. A nonexistent arrival time is rejected. **Update delivery** revises the expected time for outstanding units. The purchase register shows the converted desk time. Untimed orders remain available at the start of their due week.
+
+Automatic scheduling waits for the expected arrival before using those units. A partial receipt moves the received quantity into opening stock immediately. The outstanding quantity retains its expected time. A locked run that needs later material stays in place with a warning. Proposed purchases still use weekly lead times. Arrival updates never post receipts.
+
+### Live carrier and supplier feeds
+
+Open **Purchasing → Suppliers** for the local contact roster and private OneDrive monitoring. **Connect OneDrive in browser** uses read-only Microsoft access through rclone. See the [connection guide](feeds/README.md#private-monitoring).
+
+The server creates a OneDrive supplier CSV for each supplier in each desk in this workspace. Find the active file under **Purchasing → Synced supplier file**. Enter a shipment reference when creating a PO to connect it automatically. See the [supplier instructions](feeds/templates/Supplier-instructions.md) and [example](feeds/templates/example.csv).
+
+Open [the connector guide](feeds/README.md) for direct DHL tracking, private Google Sheets, synced supplier CSVs and optional custom feeds. In **Purchasing → Carrier tracking & supplier ETAs**, link an open PO to a carrier tracking number or supplier shipment reference. Both can be linked to the same PO. The desk needs a planning Monday, a time zone and a running local server. Use one PO per separately arriving shipment.
+
+Automatic scheduling uses only stock and confirmed inbound quantities for an item with an open tracked PO. This prevents a speculative replacement purchase from hiding a delay. The rule applies to all products using that item, including demand beyond the shipment quantity. Record additional purchases explicitly. Review only remains unconstrained.
+
+**Overview** shows inbound changes. **Purchasing** shows connections and history. Each accepted event recalculates the plan and refreshes open views. A simulation with unsaved edits shows a notice instead. Exact deliveries outside the horizon remain visible but unavailable until the horizon includes them. Locked production stays fixed with conflict warnings.
+
+**Overview → Production schedule** lists changes and constraints. The weekly planner shows every batch. Order means confirmed demand, Plan includes forecast and finished stock replenishment, Parts represents assemble-to-order preparation, and Safety represents a component buffer. Negative finished balances show backlog. Late jobs keep their original due dates. Unscheduled units remain visible and generate no execution releases or associated planned costs. Check those exceptions before promising dates. Approval holds remain in effect.
+
+Changes to demand, stock, orders or settings regenerate the plan. This does not change customer commitments, post inventory movements, book resources in the prototype database or send purchase orders.
+
+### Desk controls
+
+1. **Settings** sets weekly forecasts, strategy, engineering approval, lead times, safety quantities, minutes and capacity. Advanced JSON supports extra BOM levels, cost rates and changing the finished output. Reference components by name. The starter input is illustrative. Set stocked to false for services completed without inventory. Production and distribution templates start with stock tracking. Change the template values to match the business.
+2. **Inventory** records opening balances, issues, completions and transfers. All locations count as available. Post production inputs and finished output separately. No automatic material consumption occurs.
+3. **Purchasing** lets you register suppliers and prepare internal orders from MRP recommendations. Review the price, placement and arrival weeks, especially overdue suggestions. Only the remaining open quantity counts as inbound. Receiving posts stock immediately. Closing an order preserves prior receipts. No vendor message is sent.
+4. **Sales & POS** records gross sales. Fulfill partially or fully to consume remaining demand and, for stocked outputs, finished goods at a specific location. For an immediate retail sale, record fulfillment as well. The adapter accepts new bookings only. Refunds, cancellations of sales and automatic checkout deductions are outside this version.
+5. **Overview** recalculates after changes. **Weekly planner** opens a simulation snapshot of the current desk. Return to Operations to change the saved plan.
+
+### POS connector
+
+Set DESK_POS_TOKEN to a private random value in the server process environment before launch to enable ingestion. Leave it unset to disable the endpoint. A trusted local adapter can POST JSON to `http://127.0.0.1:4387/api/pos` with `Authorization: Bearer <token>` and `Content-Type: application/json`. Map one sale line per request. For example, for the bicycle desk use
+
+```json
+{"id":"bikes","action":{"source":"Register 1","id":"receipt-47-line-1","item":"Bicycle","qty":2,"price":25000,"week":4}}
 ```
 
-Open http://localhost:3000. No database, package install, account, or API key. The server binds to loopback. Plan imports, buyer choices and sensitivity changes stay in the page; only the CSV you download persists. This is not a hosted multiuser app.
+The outer ID selects the desk. The item must match a product name. Use a distinct line ID for every product on a receipt. Week is a number from 1 through the configured horizon used for both demand and sales monitoring. Price is per unit in hundredths of the configured currency. Repeating an identical source and ID returns duplicate without increasing demand. A conflicting payload is rejected. Open dashboards reload on server events. When a form is being edited, a notice protects edits and the server rejects stale writes. Reload before retrying. No specific POS vendor credentials or cloud webhook are included.
 
-## Walk through it in 90 seconds
+### Monitoring and financial assumptions
 
-1. **Read the forecast.** Week of January 11: Frame forecast is 45, but firm orders are 50. Build 50, not 95. Review the Demand Drivers table.
-2. **Find the gap.** Mounting bracket stock ends at 74 after week one. The next week has 120 due and needs 240, leaving a **46-unit shortage**.
-3. **Take action.** With a 40-unit buffer, the bracket action needs 86 units and rounds to 100 in lots of 50. Release by January 4 for January 11 delivery. Record “Plan PO” or “Confirm inbound” and export the queue. The app doesn't contact anyone or place an order.
-4. **Stress-test it.** Delay receipts by two weeks. When the normal lead-time window is already missed, investigate expediting or resequencing. Verify supplier dates and units before committing.
+**Bullwhip** converts sales of each product to component quantities using its full BOM, then sums those quantities by week. The ratio divides variance of net PO quantities in placement weeks by variance of that combined demand. Cancelled quantities are excluded. Set the last observed week to exclude future weeks. If sales are constant, the ratio is undefined and changing orders trigger review. This short diagnostic cannot distinguish batching, lead times or seasonal effects.
 
-**Interview framing:** “I built a demo that reads a production forecast, turns it into material requirements, and shows which shortages I would act on first.” It demonstrates decision logic, not prior use of an employer's forecasting system or measured accuracy.
+**Financials** values inventory and booked units at current standard material costs plus processing minutes at the configured hourly rate. The purchase budget subtracts received and open PO amounts at PO prices and new purchase proposals at standard cost. Labor appears separately. Unit fulfillment is fulfilled quantity divided by booked quantity. Capacity uses only center-weeks with load. Monetary inputs are integer hundredths, so 25000 means 250.00. Calculations are planning estimates, exclude tax and overhead, and do not post accounting entries.
 
-## How the plan works
+### Storage and tests
 
-- Gross build is the greater of uplifted forecast (rounded up) and firm orders per product/week. Never add the two in this demo. Component demand sums each build times its single-level BOM quantity.
-- Scheduled receipts are counted at the start of each week. Baseline stock can go negative and keeps the backlog; it excludes proposed orders. A separate planning pass assumes earlier suggestions arrive as needed when sizing subsequent suggestions. Later suggestions are conditional on those earlier arrivals.
-- A safety-stock breach is displayed separately from unmet demand. Order suggestions restore the buffer in lot multiples. Release date = need week minus lead time; anything before the plan start is flagged. This doesn't guarantee vendor capacity, expedite availability or inventory accuracy.
-- Scenario controls adjust the entered forecast and move receipts, not orders. Receipts beyond the horizon are excluded. A custom `demo.json`-shaped plan uses Monday start, 1–26 weekly buckets, integer quantities, unique uppercase IDs, and matching BOM material IDs. Stock means usable opening stock; receipt arrays mean already-scheduled inbound.
-- This is demand interpretation and basic materials planning, not a model trained to predict demand. No multilevel BOM, scrap, substitutions, inter-site transfers, service-level optimization, actual supplier lead-time validation, history-based forecasting, or ERP integration.
+Server mode saves versioned desk state in the desk table linked to business in `desk.sqlite`. This is a local single-operator tool. Any local user with access to the service can see all desks. Keep the server private and stop it before copying the database for backup. The folder may sync via OneDrive. Avoid running multiple copies on a synced database. The original work and booking tables remain an independent prototype.
 
-## Put it on GitHub
+Opening [operations.html](operations.html) directly uses separate browser storage with no live adapter or SQLite synchronization. Prefer server mode for reliable cross-page snapshots. Browser storage behavior for local files varies.
 
-Unzip the project, then use the commands below from the extracted project folder with Git and GitHub CLI installed. Skip the login step if `gh auth status` shows the intended account. The repo starts **private**. Review the files before making it public; do not commit real supplier or employer data.
+Use Node 24. No package installation is needed for the default tests. GitHub Actions runs both of these commands on Windows for pushes and pull requests.
 
-```sh
-gh auth login
-git init -b main
-git add .
-git commit -m "Build production demand and shortage planning demo"
-gh repo create production-demand-desk --private --source=. --push
+- `npm test` runs the Node suite with temporary files, local servers and simulated cloud services. It disables live OneDrive test modes.
+- `npm run test:monitor` runs the Windows desktop alert checks.
+
+Two additional checks run on demand.
+
+- `npm run test:browser` uses Playwright and installed Chrome against an in-memory server.
+- `npm run test:onedrive` requires a Windows checkout inside a syncing OneDrive folder with Files On-Demand. It creates a temporary `desk-onedrive-*` folder, writes synthetic supplier updates, marks the files online-only and verifies retrieval and replanning. It removes its fixtures on completion. This checks this PC's sync path. It does not test a second device or supplier access.
+
+## Weekly production planning
+
+Open [the weekly planner](planning.html) directly. Select **1,000 due Week 4** to see assembly start in Week 3 and the purchase proposal for 2,000 wheels in Week 1. The four-week preset exposes missing earlier supply. Switch to Review only to see which original releases would have fallen before Week 1.
+
+The presets set both forecast and confirmed orders to the same quantities. Reduce confirmed orders to compare strategies. Make-to-stock consumes forecasts within each week. Make-to-order uses confirmed demand. Assemble-to-order uses forecast component demand as a floor. Engineer-to-order requires approval per product. Keep independent sales forecasts separate from upstream replenishment orders to avoid counting demand twice.
+
+Edit the JSON in the planner for other products. Each made item has a work center, processing minutes per unit and optional parts keyed by item name. Purchased parts omit the center. Enter stock once, receipts in the week available, and an optional safety floor. Shared parts are netted after all parent requirements are accumulated. Opening stock is assumed available against overdue needs. Safety targets may trigger proposals even in quiet weeks.
+
+The standalone example starts with a single SKU and a configurable horizon. Launch the planner from a desk to include its whole catalog. Changes in the simulation never write to the operations ledger.
+
+Open [the profile planner](index.html) locally. Pick a preset or combine profiles. This is a design preview using examples. It stores no business data. The [SQLite model](core/schema.sql) is a separate executable prototype.
+
+## Organize around what the customer expects
+
+One business can handle several kinds of work. Put the profile on each job. Keep the customer's requested outcomes on separate lines. This lets a studio fabricate a set, hire a crew and deliver a video under one request without counting internal tasks as customer deliveries.
+
+```text
+Business
+  Party ── requests ── Demand ──< Line ──< Work_line >── Work ── optional provider (Party)
+                                              │            │
+                                           Receipts     Bookings >── Resource
 ```
 
-GitHub Actions is configured to test on Node 22 and 24 after push. Local tests cover the planning math, validations, CSV and HTTP entry point; GitHub CI is not verified until it runs.
+| Desk view | Question it answers | Source |
+| --- | --- | --- |
+| Intake | Who needs what, how much and by when? | Party, demand and lines |
+| Planning | Which jobs cover each line? What still needs an owner? | Work and work_line, with optional external provider |
+| Calendar | What time is reserved for each person, room or machine? | Resource and booking |
+| Operations | Which jobs are blocked or ready for review? | Work state and profile checklist |
+| Acceptance | How much has the customer accepted? | Receipts and balance |
+| Reporting | Which confirmed lines are overdue? | Positive balance with due_at before now |
+
+## Worked example — product launch
+
+A client orders 12 stage panels, two spare panels and one finished film. The shop makes eight main panels and both spares in one run. A supplier provides the remaining four main panels. Record eight against the main line and two against the spare line. The main balance stays at four until the supplier's pieces are accepted. The shoot and edit both support the film line. Only acceptance of the finished cut consumes its single unit.
+
+Book the hall separately for the shoot and event. Adjacent slots are allowed. If a rental is internal, reserve the kit for the full hire period. If the client orders rental as a deliverable, add its own line and agree on the acceptance point. Never total panels, minutes and cuts together.
+
+## Extension rules
+
+1. Add a record to [profiles.js](profiles.js) with a unique stable ID, display name, job label, example output, unit, resource, steps, fields and acceptance evidence. The planner discovers it automatically. Existing presets are optional shortcuts in index.html.
+2. Reuse a profile for vocabulary or checklist changes. Add a separate module when a rule needs its own data or enforcement. For example, inventory needs movements and lots, rentals need custody and damage records, and media needs asset versions and approval history. Link these records by business and job or line.
+3. Keep the lifecycle small. Confirm demand before recording acceptance. Move jobs through planned, active, blocked and done as appropriate. Release reservations when cancelling. Derive fulfillment from receipts. Job completion alone does not close demand.
+4. Use one integer unit per line and UTC epoch seconds for timestamps. Store each exclusive capacity slot separately. Replace bookings in a single transaction. Enable foreign keys on every connection.
+
+## Implementation boundary
+
+Run `node test.cjs` from this directory with Node 24. No package installation is needed. The checks load SQLite in memory and exercise the planner logic with a simulated document.
+
+The schema enforces references within a business, booking conflicts and acceptance limits on ordinary inserts. The profile fields and proof labels are illustrative. The database does not save checklist progress or enforce profile definitions. The next implementation step is a service that saves versioned profile choices and validates job transitions, ownership, evidence and cancellation in transactions. Add authenticated business access, an audit trail and a correction process for accepted quantities before live use. Composite keys alone do not control read access.

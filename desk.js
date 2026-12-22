@@ -1,0 +1,649 @@
+const $=id=>document.getElementById(id);
+const online=location.protocol==="http:", key="pdd.desks.v1";
+const pages=["Overview","Inventory","Purchasing","Sales & POS","Bullwhip","Financials","Settings","Shift calendar"];
+let records=[],active=localStorage.getItem("deskId")||"",page=0,d,c,x,dirty=false,seq=0;
+let weeks=[],selected='';
+const sum=xs=>xs.reduce((a,b)=>a+b,0);
+const n=v=>v.toLocaleString(), cash=v=>new Intl.NumberFormat("en",{style:"currency",currency:c.currency}).format(v/100);
+function node(parent,tag,text="",cls=""){
+  const child=document.createElement(tag);child.textContent=text;child.className=cls;parent.append(child);return child;
+}
+function button(parent,title,fn){
+  const b=node(parent,"button",title);b.type="button";b.onclick=fn;return b;
+}
+function select(parent,values,value){
+  const s=node(parent,"select");for(const v of values)s.add(new Option(v,v));
+  if(value!==undefined)s.value=value;
+  return s;
+}
+function card(title,desc){
+  const a=node($("content"),"article");node(a,"h2",title);if(desc)node(a,"p",desc);return a;
+}
+function table(parent,headers,rows){
+  if(!rows.length){node(parent,"p","No entries yet.");return}
+  const t=node(node(parent,"div","","scroll"),"table"),head=node(t,"tr");
+  headers.forEach(h=>node(head,"th",h));
+  for(const row of rows){
+    const tr=node(t,"tr");
+    for(const v of row){
+      const td=node(tr,"td");
+      if(typeof v==="function")v(td);else td.textContent=typeof v==="number"?n(v):v;
+    }
+  }
+}
+function metrics(data){
+  const grid=node($("content"),"div","","grid");
+  for(const [title,value] of Object.entries(data)){
+    const div=node(grid,"div","","metric");node(div,"small",title);node(div,"strong",value);
+  }
+}
+function form(parent,fields,title,fn){
+  const f=node(parent,"form"),inputs={};
+  for(const [name,[text,choices,value]] of Object.entries(fields)){
+    const label=node(f,"label",text);
+    const input=Array.isArray(choices)?select(label,choices,value):node(label,"input");
+    input.setAttribute("aria-label",text);
+    input.required=true;
+    if(!Array.isArray(choices)){
+      input.type=choices||"text";
+      if(input.type==="number")input.min=0;
+      input.value=value??"";
+    }
+    inputs[name]=input;
+  }
+  node(f,"button",title).type="submit";
+  f.onsubmit=e=>{
+    e.preventDefault();
+    const values=Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.type==="number"?Number(i.value):i.value.trim()]));
+    try{fn(values)}catch(err){notice(err.message);window.scrollTo(0,0)}
+  };
+  return inputs;
+}
+function notice(text,ok=false){$("notice").textContent=text;$("notice").className=ok?"ok":""}
+function go(i){page=i;dirty=false;notice("");render();sync()}
+function openPlan(){
+  sessionStorage.setItem("deskPlan",JSON.stringify({...x.input,name:c.name,selected,deskId:active,version:records.find(r=>r.id===active).version}));
+}
+$("planner").onclick=()=>{if(d)openPlan()};
+$("new").onclick=()=>go(-1);
+$("desk").onchange=()=>{active=$("desk").value;go(0)};
+$("content").oninput=()=>{dirty=true};
+async function refresh(force=false){
+  const ticket=++seq;
+  const list=online?await (await fetch("/api/desks")).json():JSON.parse(localStorage.getItem(key)||"[]");
+  if(ticket!==seq)return;
+  if(!force&&JSON.stringify(list)===JSON.stringify(records))return;
+  if(!force&&dirty){notice("New data available. Finish or discard edits, then reload before saving.");return}
+  records=list;
+  if(!records.some(r=>r.id===active))active=records[0]?.id||"";
+  render();
+}
+async function save(action,id=active){
+  try{
+    const version=records.find(r=>r.id===id)?.version??0;
+    if(action.type==="create"&&version)throw Error("Choose a different desk ID");
+    let duplicate;
+    if(online){
+      const response=await fetch("/api/desks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,version,action})});
+      const result=await response.json();
+      if(!response.ok)throw Error(result);
+      duplicate=result.duplicate;
+    }else{
+      const list=JSON.parse(localStorage.getItem(key)||"[]"),old=list.find(r=>r.id===id);
+      if((old?.version??0)!==version)throw Error("Reload before saving changes.");
+      const data=old?Ops.change(old.data,action):Ops.create(action.config);
+      duplicate=old&&data===old.data;
+      if(old)Object.assign(old,{data,version:version+1});else list.push({id,data,version:1});
+      localStorage.setItem(key,JSON.stringify(list));
+    }
+    if(action.type==="config"&&action.config.products?.length===c.products.length+1)
+      selected=action.config.products.at(-1).name;
+    dirty=false;active=id;
+    if(action.type==="create")page=0;
+    await refresh(true);notice(action.editors?"Editor list saved. Check the OneDrive status under Suppliers.":duplicate?"Already recorded. No extra demand added.":"Saved · Plan recalculated",true);
+    window.scrollTo(0,0);
+  }catch(e){notice(e.message);window.scrollTo(0,0)}
+}
+function localMonday(){
+  const d=new Date();
+  d.setDate(d.getDate()-(d.getDay()+6)%7);
+  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+}
+function zoneField(input){
+  if(!$("zone-list")){
+    const list=node(document.body,"datalist");list.id="zone-list";
+    for(const zone of ["UTC",...Intl.supportedValuesOf("timeZone")])node(list,"option").value=zone;
+  }
+  input.setAttribute("list","zone-list");
+}
+function template(p,name){
+  const physical=["manufacture","process","source","distribute"].includes(p.id);
+  const root={name:p.output,center:p.resource,minutes:10,lead:0};
+  const items=[root];
+  if(physical){root.parts={"Input":1};items.push({name:"Input",cost:200,lead:1})}
+  return {name,profile:p.id,unit:p.unit,stocked:physical,currency:"USD",strategy:physical?"MTS":"MTO",
+    weekStart:localMonday(),timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,
+    approved:false,forecast:[0,0,0,0],observed:4,threshold:1.5,rate:3000,budget:100000,capacity:{[p.resource]:2400},items};
+}
+function setup(){
+  const a=card("Start a business desk","Choose a profile, then customize the output, resources, inputs and rates in Settings before posting transactions. Starter rates and capacities are illustrative.");
+  form(a,{name:["Business name"],id:["Desk ID"],profile:["Template",profiles.map(p=>p.name)],horizon:["Planning weeks","number",4]},"Create desk",v=>{
+    if(!/^[-a-z0-9_]{1,60}$/.test(v.id))throw Error("Use lowercase letters, numbers, hyphens or underscores for the desk ID.");
+    save({type:"create",config:Ops.resize(Ops.normalize(template(profiles.find(p=>p.name===v.profile),v.name)),v.horizon)},v.id);
+  });
+  const b=card("Bicycle example","Start with 1,000 units due in Week 4, four purchased components and a 12,000-minute assembly center.");
+  button(b,"Create bicycle example",()=>{
+    const config=template(profiles[0],"Bicycle Works");
+    Object.assign(config,{unit:"bicycle",forecast:[0,0,0,1000],budget:15000000,capacity:{Assembly:12000},items:[
+      {name:"Bicycle",center:"Assembly",lead:1,minutes:12,parts:{Wheel:2,Frame:1,Pedal:2,Chain:1}},
+      {name:"Wheel",lead:2,cost:2500},{name:"Frame",lead:1,cost:5000},{name:"Pedal",lead:1,cost:500},{name:"Chain",lead:1,cost:1000}]});
+    save({type:"create",config},"bikes");
+  });
+}
+function chart(parent,first,second){
+  const grid=node(node(parent,"div","","scroll"),"div","","chart");
+  grid.style.gridTemplateColumns="repeat("+weeks.length+",minmax(108px,1fr))";
+  const max=Math.max(1,...first,...second);
+  weeks.forEach((w,i)=>{
+    const col=node(grid,"div"),bars=node(col,"div","","bars");
+    for(const value of [first[i],second[i]]){
+      const bar=node(bars,"span");bar.style.height=(value/max*100)+"%";bar.title=n(value);
+    }
+    node(col,"small","W"+w+" · "+n(first[i])+" / "+n(second[i]));
+  });
+}
+function chooseProduct(parent){
+  const label=node(parent,"label","Product");
+  const box=select(label,c.products.map(p=>p.name),selected);
+  box.setAttribute("aria-label","Product");
+  box.onchange=()=>{selected=box.value;go(page)};
+  return c.products.find(p=>p.name===selected);
+}
+const ranking={due:"Earliest due first",orders:"Confirmed orders first",priority:"Product priority first",review:"Review only"};
+const sourcing={planned:"Allow proposed purchases",firm:"Stock and confirmed receipts only"};
+function scheduleReview(){
+  const {allocations,originalOverloads}=x.result;
+  const policy=c.policy??{};
+  const a=card("Production schedule",ranking[policy.rule??"due"]+" · "+
+    (allocations?sourcing[policy.supply??"planned"]:"Capacity and lead times are not enforced."));
+  showConflicts(a);
+  if(allocations){
+    const changes=allocations.filter(r=>r.status!=="On time");
+    const delayed=changes.filter(r=>r.status!=="Early");
+    node(a,"p",originalOverloads+" overloaded center-weeks before scheduling · "+changes.filter(r=>r.status==="Early").length+
+      " batches moved earlier · "+delayed.length+" late or unscheduled",delayed.length?"warn":"");
+    if(changes.length)table(a,["Item","Type","Units","Due","Completion","Status","Constraint"],changes.map(r=>[
+      r.name,r.kind,r.qty,r.due<1?"Before W1":"W"+r.due,r.finish?"W"+r.finish:"—",r.status,r.reason]));
+    if(delayed.length)node(a,"p","Review receipts, capacity and priority before committing. Unscheduled quantities are excluded from releases and planned costs.");
+  }
+  button(a,"Review shift loads",()=>go(pages.indexOf("Shift calendar")));
+  button(a,"Scheduling settings",()=>go(pages.indexOf("Settings")));
+}
+function deliverySummary(){
+  const tracked=d.purchases.filter(p=>!p.cancelled&&p.received<p.qty&&(p.updates?.length||p.tracking));
+  if(!tracked.length)return;
+  const clock=deskClock(c);
+  const a=card("Inbound shipments",c.policy?.rule==="review"?"Review only is active. Select automatic scheduling to enforce material timing.":"The plan updates when shipment times change. Confirm physical receipts in Purchasing.");
+  table(a,["PO","Item","Open units","Status","Expected at desk","Last change"],tracked.map(p=>{
+    const last=p.updates?.at(-1),delta=last?.after==null?0:last.after-last.before;
+    return [p.id,p.item,p.qty-p.received,p.shippingStatus??"Awaiting update",
+      p.pendingETA?"ETA unknown":p.arrivalMinute==null?"W"+p.due:clock.local(p.arrivalMinute),
+      p.due>c.horizon?"Outside horizon":delta?Math.abs(delta)+" min "+(delta>0?"later":"earlier"):"—"];
+  }));
+}
+function overview(){
+  metrics({"Products":c.products.length,"Open PO value":cash(x.outstanding),"Sales booked":cash(x.revenue),"Signal alerts":x.signals.filter(s=>s.alert).length});
+  const totals=card("Product demand","Planning covers "+c.horizon+" weeks. Inventory, supplier orders and production minutes are shared across this desk.");
+  table(totals,["Product","Unit","Policy","Open orders","New builds"],x.result.schedules.map(p=>[
+    p.name,p.unit,p.hold?"On hold":p.strategy,sum(p.orders),sum(x.result.rows.filter(r=>r.name===p.name).map(r=>r.net))]));
+  scheduleReview();
+  deliverySummary();
+  const a=card("Weekly demand","Green shows the original forecast. Gold shows booked sales.");
+  const product=chooseProduct(a), stats=x.stats.find(p=>p.name===selected), schedule=x.result.schedules.find(p=>p.name===selected);
+  chart(a,product.forecast,stats.sold);
+  table(a,[product.unit,...weeks.map(w=>"W"+w)],[["Open orders",...schedule.orders],["Planned demand",...schedule.demand],["New completions",...weeks.map(w=>x.result.rows.find(r=>r.name===selected&&r.week===w)?.net??0)]]);
+  const b=card("Execution review","Combined requirements for all products.");
+  const late=x.result.rows.filter(r=>r.net&&r.release<1).length;
+  const over=x.result.loads.filter(l=>l.overload||l.minutes>l.limit).length;
+  if(late||over)node(b,"p",late+" early releases · "+over+" overloaded work-center weeks","warn");
+  if(x.budgetLeft<0)node(b,"p","Purchasing exceeds budget by "+cash(-x.budgetLeft),"warn");
+  table(b,["Center","Start week","Load by item (min)","Setup + switch","OT used","Total min","Available min","Shift overload"],x.result.loads.map(l=>[
+    l.center,l.week,l.contributions.map(v=>v.name+" · "+v.minutes).join(", "),(l.setup??0)+(l.change??0),l.overtime??0,l.minutes,l.limit,l.overload??Math.max(0,l.minutes-l.limit)]));
+  button(b,"Review weekly plan ↗",()=>{openPlan();location.href="planning.html#desk"});
+  button(b,"Review purchasing",()=>go(2));
+}
+function inventory(){
+  const a=card("Stock by location","All locations contribute to planning. Record production completions and material issues as separate movements.");
+  table(a,["Item",...d.locations,"Total","Safety"],x.input.items.map(i=>[i.name,...d.locations.map(l=>Ops.balance(d,i.name,l)),i.stock,i.safety??0]));
+  form(a,{name:["Warehouse or location"]},"Add location",v=>save({...v,type:"location"}));
+  const fields={item:["Item",c.items.map(i=>i.name)],location:["Location",d.locations],qty:["Units","number",1]};
+  form(card("Stock movement"),{...fields,direction:["Direction",["in","out"]],reason:["Reason"]},"Post movement",v=>save({...v,type:"adjust"}));
+  if(d.locations.length>1)form(card("Transfer stock"),{...fields,to:["Destination",d.locations,d.locations[1]]},"Transfer",v=>save({...v,type:"transfer"}));
+  table(card("Movement history"),["Time","Item","Location","Change","Reason"],d.moves.slice().reverse().map(m=>[new Date(m.time).toLocaleString(),m.item,m.location,m.qty,m.reason]));
+}
+function feedStatus(){
+  const host=$("feedHealth");
+  if(!host||!online)return;
+  sharingStatus();
+  fetch("/api/feeds").then(r=>r.json()).then(data=>{
+    if(!host.isConnected)return;
+    const {enabled,checks,files=[]}=data.connectors;
+    const list=$("supplierFile");
+    list.replaceChildren();
+    if(!d.suppliers.length)list.textContent="Add a supplier to create its shipment folder.";
+    for(const supplier of d.suppliers){
+      const file=files.find(f=>f.desk===active&&f.supplier===supplier);
+      node(list,"p",supplier+" · "+(file?file.state+" · "+file.file:"Waiting for supplier folder"));
+    }
+    $("directStatus").textContent="DHL · "+(enabled.dhl?"Key configured":"Needs DESK_DHL_KEY")+
+      " / Google Sheets · "+(enabled.sheets?"Credentials configured":"Needs DESK_GOOGLE_CREDENTIALS")+
+      " / Synced CSV · "+(enabled.csv?"Enabled":"Not configured");
+    const log=$("connectorChecks");
+    log.replaceChildren();
+    const links=checks.filter(r=>r.desk===active&&d.purchases.some(p=>p.id===r.po&&!p.cancelled&&p.received<p.qty&&p.connectors?.[r.source]?.provider===r.provider));
+    if(links.length)table(log,["PO","Connector","Last check","Result"],links.map(r=>[r.po,r.provider,new Date(r.checked).toLocaleString(),r.message]));
+    host.textContent=[...Object.entries(data.sources).map(([name,s])=>name+" · "+s.state+(s.error?" ("+s.error+")":"")),
+      "Local push · "+(data.push?"enabled":"disabled")].join("   /   ");
+  }).catch(()=>host.textContent="Could not check feed status");
+}
+function tracking(open,clock){
+  const a=card("Carrier tracking & supplier ETAs",online?
+    "Link an open PO to its tracking number or supplier shipment reference. Both feeds can update the same order. Use desk ID "+active+" in your connector.":
+    "Open the local server to connect shipment feeds.");
+  if(!online)return;
+  node(a,"strong","Synced supplier file");
+  node(a,"p","Ready means the CSV is readable locally. Check each supplier’s OneDrive access under Suppliers.");
+  node(a,"div","","supplierPath").id="supplierFile";
+  node(a,"p","Checking connectors…").id="directStatus";
+  node(a,"div").id="connectorChecks";
+  const legacy=node(a,"details");node(legacy,"summary","Other feeds and local push");
+  node(legacy,"p","Checking connections…").id="feedHealth";feedStatus();
+  if(!c.weekStart){node(a,"p","Set the planning Monday and time zone in Settings first.");return}
+  if(open.length){
+    const providers={"Supplier · synced CSV":"csv","DHL Express / Parcel":"dhl","Supplier · Google Sheets":"sheets",
+      "Existing carrier feed":"feed","Existing supplier feed":"feed"};
+    const fields=form(a,{id:["Tracking PO",open.map(p=>p.id)],connection:["Connector",Object.keys(providers)],
+      reference:["Shipment reference"],sheet:["Spreadsheet URL or ID"]},
+      "Link shipment",v=>save({...v,id:+v.id,source:v.connection.toLowerCase().includes("supplier")?"supplier":"carrier",
+        provider:providers[v.connection],type:"tracking"}));
+    const help=node(a,"p");
+    fields.connection.onchange=()=>{
+      const provider=providers[fields.connection.value];
+      fields.sheet.required=provider==="sheets";
+      fields.sheet.parentElement.style.display=fields.sheet.required?"":"none";
+      help.textContent=({dhl:"Use your DHL tracking number. The server checks one tracking number every six minutes across all desks.",
+        sheets:"Use a private sheet with a Shipments tab. Share it with your configured reader account. Checked every minute.",
+        csv:"Use the synced supplier file shown above. Checked every five seconds. Ready means the local header is valid.",
+        feed:"Use this for the existing JSON or push connector."})[provider];
+      if(provider==="sheets"||provider==="csv"){
+        node(help,"br");
+        node(help,"span","Use one reference per shipment. Format observedAt and eta as text with a UTC offset, such as 2026-03-02T10:00:00-06:00. ");
+        const link=node(help,"a","Download supplier template");
+        link.href="data:text/csv;charset=utf-8,"+encodeURIComponent("reference,status,observedAt,eta\r\n");
+        link.download=active+".csv";
+      }
+    };
+    fields.connection.onchange();
+    node(a,"p","While linked, this material uses stock and confirmed receipts only. The feed covers the entire outstanding quantity.");
+    const links=open.flatMap(p=>Object.entries(p.tracking??{}).map(([source,ref])=>[p.id,p.supplier,p.connectors?.[source]?.provider==="feed"?source:p.connectors?.[source]?.provider??source,ref,td=>
+      button(td,"Unlink",()=>save({type:"tracking",id:p.id,source,remove:true}))]));
+    if(links.length)table(a,["PO","Supplier","Source","Reference",""],links);
+  }
+  deliverySummary();
+  const history=d.purchases.flatMap(p=>(p.updates??[]).map(u=>({...u,po:p.id}))).sort((a,b)=>b.at-a.at);
+  if(history.length)table(card("Latest delivery updates"),["PO","Source","Reference","Status","Observed","Previous arrival","New arrival"],
+    history.slice(0,50).map(u=>[u.po,u.source,u.reference,u.status,clock.local(Math.floor(u.at/60000)),clock.local(u.before),u.after==null?"Pending":clock.local(u.after)]));
+}
+async function sharingCommand(command,name){
+  try{
+    const response=await fetch("/api/sharing",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({command,id:active,name})});
+    const result=await response.json();
+    if(!response.ok)throw Error(result);
+    sharingStatus();
+  }catch(err){notice(err.message)}
+}
+let sharingTicket=0;
+
+async function sharingStatus(){
+  const host=$("driveSession");
+  if(!host)return;
+  const ticket=++sharingTicket;
+  try{
+    const {account,error,connecting,page:loginPage,results,privateOnly,resumeVerified,audit=[],auditing,native,desktopAudit,lastProbe,pausedUntil,intervalMinutes}=await (await fetch("/api/sharing")).json();
+    if(!host.isConnected||ticket!==sharingTicket)return;
+    host.replaceChildren();
+    node(host,"strong",account?"OneDrive · "+account:connecting?"Waiting for Microsoft authorization":native?"OneDrive desktop · Windows status only":"OneDrive cloud monitoring offline");
+    if(connecting&&loginPage){
+      const link=node(host,"a","Continue to Microsoft ↗");
+      link.href=loginPage;link.target="_blank";link.rel="noopener noreferrer";link.style.color="#12634d";
+      node(host,"small","Sign in through rclone using the account that syncs this folder. No device code is needed.");
+    }
+    if(error)node(host,"p",error);
+    if(!connecting&&account){
+      if(privateOnly)node(host,"span","Private mode · permission changes paused");
+      if(pausedUntil)node(host,"span","Automatic checks paused until "+new Date(pausedUntil).toLocaleTimeString());
+      else if(intervalMinutes)node(host,"span","Automatic checks every "+intervalMinutes+" min");
+      if(resumeVerified)node(host,"span","Session restore verified");
+      button(host,"Check all profiles",()=>sharingCommand("audit")).disabled=auditing;
+      button(host,"Disconnect",()=>sharingCommand("disconnect")).disabled=auditing;
+      if(lastProbe)node(host,"small","Drive checked "+new Date(lastProbe).toLocaleString());
+    }
+    if(audit.length){
+      const panel=node(host,"div");panel.style.width="100%";
+      node(panel,"strong",(desktopAudit?audit.filter(r=>r.message==="Windows reports unshared").length+" / "+audit.length+" unshared in Windows":audit.filter(r=>r.verified).length+" / "+audit.length+" private folders and CSVs verified")+(auditing?" · Checking…":""));
+      table(panel,["Test profile","OneDrive access"],audit.map(r=>[r.name,r.message]));
+    }
+    if(!connecting&&!account){
+      button(host,"Connect OneDrive in browser",()=>sharingCommand("private")).disabled=auditing;
+      if(native)button(host,"Check Windows status",()=>sharingCommand("desktop")).disabled=auditing;
+      node(host,"small","Cloud monitoring checks Microsoft sharing permissions. Windows status alone cannot confirm who has access.");
+    }
+    for(const [i,name] of d.suppliers.entries()){
+      const entry=d.supplierAccess?.find(e=>e.name===name);
+      const r=results.find(v=>v.id===active&&v.name===name);
+      const line=$("access"+i);
+      if($("verify"+i).hidden)continue;
+      line.className=account&&r?.verified?"verified":"";
+      line.textContent=!account&&!native?"Saved locally · Connect for cloud monitoring":!r?"Awaiting verification":!account&&!r.desktop?"Cloud verification offline":r.message+
+        (r?.checked?" · "+new Date(r.checked).toLocaleString():"");
+      $("verify"+i).disabled=(!account&&!native)||auditing||connecting;
+    }
+  }catch{
+    if(!host.isConnected||ticket!==sharingTicket)return;
+    host.textContent="OneDrive status unavailable.";
+    d.suppliers.forEach((_,i)=>{
+      $("access"+i).textContent="Verification unavailable";
+      $("access"+i).className="";
+      $("verify"+i).disabled=true;
+    });
+  }
+}
+function suppliers(){
+  const a=card("Suppliers",online?"Each supplier gets a separate shipment folder. Enter authorized editor emails separated by commas, or leave blank to add a supplier without sharing.":"Start the local server to manage OneDrive access.");
+  if(!online){
+    node(a,"p",d.suppliers.join(" · "));
+    form(a,{name:["Supplier name"]},"Add supplier",v=>save({...v,type:"supplier"}));
+    return;
+  }
+  node(a,"div","","driveSession").id="driveSession";
+  node(a,"small","Monitoring is read-only. Editor addresses stay on the roster. The desk never sends invitations or grants access.");
+  const parse=text=>text?text.split(",").map(s=>s.trim()):[];
+  const add=form(a,{name:["Supplier name"],emails:["Authorized emails (optional)"]},"Add supplier",v=>
+    save({type:"supplier",name:v.name,...(v.emails?{editors:parse(v.emails)}:{})}));
+  add.emails.required=false;
+  add.emails.placeholder="buyer@example.com";
+  if(d.suppliers.length)node(a,"p","Edit the local roster here. Manage actual grants and revocations in OneDrive.");
+  d.suppliers.forEach((name,i)=>{
+    const entry=d.supplierAccess?.find(e=>e.name===name);
+    const panel=node(a,"section","","editorPanel");
+    node(panel,"strong",name);
+    const line=node(panel,"p","Checking access…");
+    line.id="access"+i;line.setAttribute("role","status");
+    const fields=form(panel,{emails:["Editors for "+name,"text",entry?.editors.join(", ")??""]},"Save editors",
+      v=>save({type:"supplierAccess",name,editors:parse(v.emails)}));
+    fields.emails.required=false;
+    fields.emails.placeholder="No authorized editors";
+    const retry=button(fields.emails.form,"Check access",()=>sharingCommand("verify",name));
+    retry.id="verify"+i;retry.disabled=true;
+    fields.emails.addEventListener("input",()=>{retry.hidden=true;line.textContent="Unsaved changes";line.className=""});
+  });
+}
+function purchasing(){
+  const clock=deskClock(c);
+  const timing=c.weekStart?{arrival:["Arrival","datetime-local"],arrivalZone:["Arrival zone",null,c.timeZone??"UTC"],
+    fold:["Repeated hour",["first","second"]]}:{};
+  const items=c.items.filter(i=>!i.center);
+  suppliers();
+  const b=card("Purchase proposals","Add a supplier and purchased inputs to prepare orders. Early requirements may need expedited delivery.");
+  let f;
+  table(b,["Component","Release week","Due week","Units",""],x.result.rows.filter(r=>r.net&&!r.make).map(r=>[
+    r.name,r.release<1?"Overdue":r.release,r.week<1?"Overdue":r.week,r.net,td=>{
+      if(d.suppliers.length)button(td,"Prepare",()=>{
+        f.item.value=r.name;f.item.onchange();f.qty.value=r.net;f.due.value=Math.max(1,r.week);f.placed.value=Math.max(1,r.release);
+        dirty=true;f.supplier.focus();
+      })
+    }]));
+  if(items.length&&d.suppliers.length){
+    f=form(card("New purchase order","Prices in hundredths of "+c.currency+". "+(c.weekStart?"Optional arrival overrides Due week. The desk converts it to "+c.timeZone+".":"Set a Monday and time zone in Settings to enable exact arrivals.")),
+      {supplier:["Supplier",d.suppliers],item:["Item",items.map(i=>i.name)],placed:["Placed week",weeks],due:["Due week",weeks],
+      qty:["Units","number",1],price:["Unit cost × 100","number",items[0].cost],...timing,
+      ...(online&&c.weekStart?{supplierReference:["Synced CSV reference (optional)"]}:{})},"Record PO",v=>save({...v,placed:+v.placed,due:+v.due,type:"purchase"}));
+    if(f.supplierReference)f.supplierReference.required=false;
+    if(f.arrival){f.arrival.required=false;zoneField(f.arrivalZone)}
+    f.item.onchange=()=>f.price.value=items.find(i=>i.name===f.item.value).cost;
+  }
+  const log=card("Purchase register","Receiving posts to current stock immediately. Cancelling closes only the unreceived balance.");
+  table(log,["PO","Supplier","Item","Due","Desk arrival","Received / ordered","Unit cost","Status"],d.purchases.map(p=>[
+    p.id,p.supplier,p.item,p.pendingETA?"Pending":"W"+p.due,p.pendingETA?"Unknown":p.arrivalMinute==null?"Week start":clock.local(p.arrivalMinute),p.received+" / "+p.qty,cash(p.price),td=>{
+      if(p.cancelled)td.textContent="Closed";
+      else if(p.received===p.qty)td.textContent="Received";
+      else button(td,"Cancel remainder",()=>{if(confirm("Close remaining quantity on PO "+p.id+"?"))save({type:"cancel",id:p.id})});
+    }]));
+  const open=d.purchases.filter(p=>!p.cancelled&&p.received<p.qty);
+  tracking(open,clock);
+  if(open.length&&c.weekStart){
+    const edit=form(card("Update delivery","Apply a new arrival time to the remaining units."),
+      {id:["Open PO",open.map(p=>p.id)],...timing},"Update arrival",v=>save({...v,id:+v.id,type:"arrival"}));
+    zoneField(edit.arrivalZone);
+  }
+  if(open.length)form(log,{id:["PO number",open.map(p=>p.id)],location:["Receive at",d.locations],qty:["Units","number",1]},"Receive",v=>save({...v,id:+v.id,type:"receive"}));
+}
+function sales(){
+  const a=card("Record sale","Sales are confirmed demand until fulfilled. Use a unique receipt ID per source. Prices are in hundredths of "+c.currency+".");
+  form(a,{item:["Product",c.products.map(p=>p.name),selected],source:["Channel",null,"Store"],id:["Receipt ID"],week:["Demand week",weeks],qty:["Units","number",1],price:["Unit price × 100","number"]},"Book sale",v=>save({...v,week:+v.week,type:"sale"}));
+  const log=card("Sales register","Only stocked products draw inventory at fulfillment.");
+  table(log,["Channel","Receipt","Product","Week","Units","Filled","Value"],d.sales.slice().reverse().map(s=>[s.source,s.id,s.item,s.week,s.qty,s.filled,cash(s.price*s.qty)]));
+  const open=d.sales.filter(s=>s.filled<s.qty);
+  if(open.length){
+    const names=open.map((s,i)=>(i+1)+" · "+s.item+" · "+s.source+" / "+s.id);
+    form(log,{sale:["Sale",names],...(c.products.some(p=>p.stocked)?{location:["From",d.locations]}:{}),qty:["Units","number",1]},"Fulfill",v=>{
+      const s=open[names.indexOf(v.sale)];save({type:"fill",id:s.id,source:s.source,qty:v.qty,location:v.location});
+    });
+  }
+  const b=card("POS adapter",online?"POST /api/pos with a configured bearer token. A local connector must map transactions to this format.":"Start node server.cjs for live POS intake.");
+  node(b,"p",JSON.stringify({id:active,action:{source:"Counter",id:"sale-001",item:selected,qty:1,price:1200,week:1}}));
+}
+function signals(){
+  const a=card("Order amplification","Weeks 1–"+c.observed+" · Alert threshold "+c.threshold+"×. Compare net placed PO quantities with sales translated through the bill of materials. Only include observed weeks. Short windows and lead times can distort this indicator.");
+  form(a,{observed:["Observed through",weeks,c.observed],threshold:["Alert ratio","number",c.threshold]},"Update",v=>save({type:"config",config:{...c,observed:+v.observed,threshold:v.threshold}})).threshold.step="any";
+  if(!x.signals.length)node(a,"p","Add purchased components in Settings to monitor upstream demand.");
+  for(const s of x.signals){
+    const b=card(s.name+" · "+(s.ratio===null?"No sales variance":s.ratio.toFixed(2)+"×"),"Green shows component demand from all sales. Gold shows net supplier orders placed.");
+    if(s.alert)node(b,"p","Review order timing, safety stock and batch sizes against actual sales.","warn");
+    chart(b,s.downstream,s.upstream);
+  }
+}
+function finance(){
+  metrics({"Booked sales":cash(x.revenue),"Standard margin":cash(x.margin),"Stock value":cash(x.inventory),"Budget left":cash(x.budgetLeft)});
+  const a=card("Purchasing budget","Budget covers received and open purchases plus outstanding MRP proposals. Labor is shown separately.");
+  form(a,{budget:["Budget × 100","number",c.budget],rate:["Hourly labor × 100","number",c.rate],overtimeRate:["OT hourly × 100","number",c.overtimeRate??c.rate]},"Update costs",v=>save({type:"config",config:{...c,...v}}));
+  table(a,["Measure",c.currency],[["Total committed",cash(x.committed)],["Still open",cash(x.outstanding)],["Additional proposals",cash(x.proposals)],["Planned labor",cash(x.labor)],["Overtime minutes",x.overtimeMinutes]]);
+  const ratio=(v,t)=>t?(100*v/t).toFixed(1)+"%":"—";
+  table(card("Product economics"),["Product","Unit cost","Sales","Standard margin","Units fulfilled"],x.stats.map(p=>[
+    p.name,cash(p.standard),cash(p.revenue),cash(p.margin),ratio(sum(p.filled),sum(p.sold))]));
+  const b=card("Operational KPIs","Standard margin uses all booked units at current BOM and labor rates. Capacity includes loaded work-center weeks only. A dash means no denominator.");
+  table(b,["Measure","Result"],[["Booked margin",ratio(x.margin,x.revenue)],["Loaded capacity",ratio(sum(x.result.loads.map(l=>l.minutes)),sum(x.result.loads.map(l=>l.limit)))],["Overloaded center-weeks",x.result.loads.filter(l=>l.overload||l.minutes>l.limit).length]]);
+}
+let calendarCenter="";
+function shiftCalendar(){
+  const choose=card("Work center",c.weekStart?"Week 1 begins "+c.weekStart+" · "+c.timeZone+". Shift durations reflect local clock changes.":"Relative weeks · Set a planning Monday and time zone in Settings for dated runs.");
+  const centers=Object.keys(c.capacity);
+  if(!centers.includes(calendarCenter))calendarCenter=centers[0];
+  const picker=select(node(choose,"label","Calendar center"),centers,calendarCenter);
+  picker.onchange=()=>{calendarCenter=picker.value;go(page)};
+  const center=calendarCenter;
+  const current=c.calendars?.find(v=>v.center===center)??{center};
+  const {shifts=[],exceptions=[],transitions=[],intervals=[]}=current;
+  const weekdays=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+  const minute=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+  const duration=s=>s.start?(minute(s.end)-minute(s.start)+1440)%1440:s.minutes;
+  const pattern=shifts.length?shifts:[{name:"Standard",minutes:c.capacity[center]}];
+  const names=pattern.map(s=>s.name);
+  const made=c.items.filter(i=>i.center===center);
+  const update=patch=>save({type:"config",config:{...c,calendars:[...(c.calendars??[]).filter(v=>v.center!==center),{...current,...patch}]}});
+  const loads=x.result.loads.filter(l=>l.center===center);
+  const rows=loads.flatMap(l=>(l.shifts??[]).map(b=>({week:l.week,...b})));
+  metrics({"Recurring regular min":n(sum(pattern.map(duration))),"Overtime used":n(sum(rows.map(b=>b.overtimeUsed))),
+    "Setup & changeover":n(sum(loads.map(l=>l.setup+l.change))),"Shift shortfall":n(sum(rows.map(b=>b.overload)))});
+  const shiftsCard=card("Recurring shifts","Use local time. An earlier end means the next day. Overtime extends the shift. The first custom shift replaces the weekly default. Save the same name to update it.");
+  table(shiftsCard,["Shift","Day","Start","End","Regular","Allowed overtime",""],pattern.map(s=>[s.name,weekdays[s.day-1]??"Legacy",s.start??"—",s.end??"—",duration(s),s.overtime??0,td=>{
+    button(td,"Edit",()=>{
+      shiftForm.name.value=s.name;shiftForm.day.value=weekdays[s.day-1]??weekdays[0];
+      shiftForm.start.value=s.start??"08:00";shiftForm.end.value=s.end??"16:00";shiftForm.overtime.value=s.overtime??0;
+      dirty=true;shiftForm.start.focus();
+    });
+    if(shifts.length)button(td,"Remove",()=>update({shifts:shifts.filter(v=>v!==s)}));
+    else td.textContent="Weekly default";
+  }]));
+  const shiftForm=form(shiftsCard,{name:["Shift name"],day:["Weekday",weekdays],start:["Shift start","time","08:00"],end:["Shift end","time","16:00"],overtime:["Allowed overtime","number",0]},"Save shift",v=>{
+    v.day=weekdays.indexOf(v.day)+1;
+    update({shifts:shifts.some(s=>s.name===v.name)?shifts.map(s=>s.name===v.name?v:s):[...shifts,v]});
+  });
+  const timed=pattern.filter(s=>s.start).map(s=>s.name);
+  if(timed.length){
+    const breaks=card("Intrashift downtime","Add a recurring break or a one-week outage. Overlapping intervals count once. Each unit must fit between stops.");
+    table(breaks,["Week","Shift","From","Until",""],intervals.map(i=>[i.week||"Every week",i.shift,i.start,i.end,td=>
+      button(td,"Remove",()=>update({intervals:intervals.filter(v=>v!==i)}))]));
+    form(breaks,{week:["Downtime week",["Every week",...weeks]],shift:["Downtime shift",timed],
+      start:["Downtime start","time","12:00"],end:["Downtime end","time","12:30"]},"Add interval",v=>
+      update({intervals:[...intervals,{...v,week:v.week==="Every week"?0:+v.week}]}));
+  }
+  const ex=card("Downtime & overtime","One exception per shift and week. Overtime replaces the recurring allowance. Downtime minutes block time from the shift start. Use intervals above for a stop later in the shift.");
+  table(ex,["Week","Shift","Downtime","Overtime cap",""],exceptions.map(e=>[e.week,e.shift,e.downtime,e.overtime,td=>
+    button(td,"Remove",()=>update({exceptions:exceptions.filter(v=>v!==e)}))]));
+  const edit=form(ex,{week:["Exception week",weeks],shift:["Exception shift",names],downtime:["Downtime minutes","number",0],
+    overtime:["Overtime cap","number",pattern[0].overtime??0]},"Save exception",v=>update({
+      exceptions:[...exceptions.filter(e=>e.week!==+v.week||e.shift!==v.shift),{...v,week:+v.week}]
+    }));
+  edit.shift.onchange=()=>edit.overtime.value=pattern.find(s=>s.name===edit.shift.value).overtime??0;
+  const setup=card("Setup & changeover","Setup applies at the start of each item run. Switching items within a shift also costs changeover minutes. Directional overrides replace the default.");
+  form(setup,{changeover:["Default changeover","number",current.changeover??0]},"Save changeover",update);
+  if(!made.length){node(setup,"p","Assign an item to this center in Settings to schedule work.");return}
+  const items=made.map(i=>i.name);
+  const setupForm=form(setup,{item:["Setup item",items],minutes:["Setup minutes","number",made[0].setup??0]},"Save setup",v=>
+    save({type:"config",config:{...c,items:c.items.map(i=>i.name===v.item?{...i,setup:v.minutes}:i)}}));
+  setupForm.item.onchange=()=>setupForm.minutes.value=made.find(i=>i.name===setupForm.item.value).setup??0;
+  if(items.length>1){
+    table(setup,["From","To","Minutes",""],transitions.map(t=>[t.from,t.to,t.minutes,td=>
+      button(td,"Remove",()=>update({transitions:transitions.filter(v=>v!==t)}))]));
+    form(setup,{from:["From item",items],to:["To item",items,items[1]],minutes:["Switch minutes","number",0]},"Save override",v=>
+      update({transitions:[...transitions.filter(t=>t.from!==v.from||t.to!==v.to),v]}));
+  }
+  const locks=card("Locked production orders","Lock a quantity to its start week and shift. Fixed work reserves time before flexible production. Unlocking removes the reservation and recalculates demand.");
+  showConflicts(locks);
+  table(locks,["Order","Item","Units","Start","Shift","Pinned time","Finish",""],x.input.locks.filter(l=>l.center===center).map(l=>[
+    l.id,l.item,l.qty,"W"+l.start,l.shift,l.at||"Automatic","W"+l.finish,td=>button(td,"Unlock",()=>save({type:"unlock",id:l.id}))]));
+  const fields=form(locks,{id:["Production order ID"],item:["Order item",items],qty:["Order units","number",1],
+    start:["Start week",weeks],shift:["Order shift",names],at:["Optional start","time"]},"Lock order",v=>save({...v,start:+v.start,type:"lock"}));
+  fields.at.required=false;
+  const details=card("Shift schedule","Active weeks only. Start includes changeover and setup. Processing begins at the next timestamp. Legacy blocks use consecutive minutes from Monday midnight.");
+  table(details,["Week","Shift","Regular available","Downtime","OT used / available","Load","Shortfall"],rows.map(b=>[
+    b.week,b.name,b.regular,b.downtime,b.overtimeUsed+" / "+(b.limit-b.regular),b.used,b.overload]));
+  table(details,["Week","Shift","Item","Units","Start","Processing start","End","Setup","Switch","Processing","Order"],rows.flatMap(b=>b.runs.map(r=>[
+    b.week,b.name,r.name,r.qty,...(r.times??[r.start,r.processingStart,r.end].map(clockLabel)),r.setup,r.change,r.run,td=>{
+      if(r.lock)td.textContent=r.lock;
+      else button(td,"Prepare lock",()=>{
+        fields.item.value=r.name;fields.qty.value=r.qty;fields.start.value=b.week;fields.shift.value=b.name;
+        fields.at.value=b.timed?(r.times?.[0].slice(11,16)??clockLabel(r.start).slice(-5)):"";fields.id.value="";fields.id.focus();dirty=true;
+      });
+    }])));
+}
+function showConflicts(parent){
+  for(const issue of x.result.conflicts??[])node(parent,"p","Locked order "+issue.id+" · "+issue.reason,"warn");
+  if(x.result.conflicts?.length)node(parent,"p","Locked output remains in the plan. Resolve these conflicts before relying on downstream dates.");
+  if(!x.result.allocations&&x.input.locks.length)node(parent,"p","Review only shows fixed runs without checking material feasibility. Use automatic scheduling to check locks.","warn");
+}
+function settings(){
+  const update=config=>save({type:"config",config});
+  const dates=form(card("Planning calendar","Choose the Monday of Week 1 and an IANA zone. Shifts and locks follow local time. Exact deliveries retain their original instant."),
+    {weekStart:["Week 1 Monday","date",c.weekStart??localMonday()],timeZone:["Desk time zone",null,c.timeZone??Intl.DateTimeFormat().resolvedOptions().timeZone]},
+    "Save calendar",v=>update({...c,...v}));
+  zoneField(dates.timeZone);
+  const policyOptions=card("Automatic rescheduling","The desk splits batches and tries earlier weeks before placing late work. Select Review only to compare the original requirements. Proposed purchases require enough supplier lead time.");
+  const keys=(labels,label)=>Object.keys(labels).find(k=>labels[k]===label);
+  form(policyOptions,{rule:["Scheduling rule",Object.values(ranking),ranking[c.policy?.rule??"due"]],
+    supply:["Material availability",Object.values(sourcing),sourcing[c.policy?.supply??"planned"]]},
+    "Save scheduling",v=>update({...c,policy:{rule:keys(ranking,v.rule),supply:keys(sourcing,v.supply)}}));
+  form(card("Planning horizon","Choose 1–520 weeks. New weeks start at zero. Keep all recorded sales, purchases and nonzero forecasts inside the horizon."),
+    {horizon:["Weeks","number",c.horizon]},"Resize horizon",v=>update(Ops.resize(c,v.horizon)));
+  const policy=card("Product settings","Priority 1 is highest and 100 is lowest. The default is 50. Save one product at a time. Forecast quantities include fulfilled sales.");
+  const p=chooseProduct(policy);
+  const root=c.items.find(i=>i.name===p.name);
+  const planFields={strategy:["Production strategy",["MTS","MTO","ATO","ETO"],p.strategy],
+    priority:["Product priority","number",p.priority??50],
+    approval:["Engineering",["Pending","Approved"],p.approved?"Approved":"Pending"],
+    center:["Work center",Object.keys(c.capacity),root.center]};
+  weeks.forEach(w=>planFields["w"+w]=["Forecast W"+w,"number",p.forecast[w-1]]);
+  const controls=form(policy,planFields,"Save plan",v=>update({...c,
+    items:c.items.map(i=>i===root?{...i,center:v.center}:i),
+    products:c.products.map(q=>q!==p?q:{...p,priority:v.priority,strategy:v.strategy,approved:v.approval==="Approved",forecast:weeks.map(w=>v["w"+w])})}));
+  controls.priority.min=1;controls.priority.max=100;
+  const strip=node(policy,"div","","forecast");
+  controls.w1.parentElement.before(strip);
+  weeks.forEach(w=>strip.append(controls["w"+w].parentElement));
+  const parts=c.items.filter(i=>!c.products.some(q=>q.name===i.name));
+  const partFields=Object.fromEntries(parts.map((i,j)=>["part"+j,[i.name+" per unit","number",root.parts?.[i.name]??0]]));
+  const bom=v=>Object.fromEntries(parts.map((i,j)=>[i.name,v["part"+j]]).filter(([,qty])=>qty>0));
+  const materials=card("Bill of materials · "+p.name,"Use the same component on multiple products to share inventory and purchasing. A zero removes it here. Every component must belong to at least one bill.");
+  if(parts.length)form(materials,partFields,"Save materials",v=>update({...c,items:c.items.map(i=>i===root?{...i,parts:bom(v)}:i)}));
+  form(materials,{name:["New purchased item"],qty:["Per unit","number",1],cost:["Cost × 100","number",0],lead:["Lead weeks","number",1]},"Add component",v=>update({...c,
+    items:[...c.items.map(i=>i===root?{...i,parts:{...i.parts,[v.name]:v.qty}}:i),{name:v.name,cost:v.cost,lead:v.lead}]}));
+  const add=card("Add product","Starts with the selected product’s material quantities. Edit them below or set them to zero for a service.");
+  form(add,{name:["Product name"],unit:["Unit",null,p.unit],mode:["Fulfillment",["Stock","Service"],p.stocked?"Stock":"Service"],
+    strategy:["Strategy",["MTS","MTO","ATO","ETO"],p.strategy],center:["Center",Object.keys(c.capacity),root.center],
+    minutes:["Minutes per unit","number",root.minutes],lead:["Lead weeks","number",root.lead],...partFields},
+    "Add product",v=>{
+      const product={name:v.name,unit:v.unit,stocked:v.mode==="Stock",forecast:weeks.map(()=>0),strategy:v.strategy,approved:false};
+      const item={name:v.name,center:v.center,minutes:v.minutes,lead:v.lead,parts:bom(v)};
+      update({...c,products:[...c.products,product],items:[...c.items,item]});
+    });
+  const supply=card("Item policies","Set lead times and safety levels. For made items, update minutes per unit. Purchased costs are in hundredths of "+c.currency+".");
+  for(const item of c.items){
+    node(supply,"strong",item.name);
+    const fields={lead:["Lead weeks","number",item.lead],safety:["Safety units","number",item.safety??0]};
+    if(item.center)fields.minutes=["Minutes per unit","number",item.minutes];
+    else fields.cost=["Unit cost × 100","number",item.cost];
+    form(supply,fields,"Update item",v=>save({type:"config",config:{...c,items:c.items.map(i=>i===item?{...i,...v}:i)}}));
+  }
+  const centers=card("Weekly capacity","These are fallback minutes. Named recurring shifts in Shift calendar replace this capacity for their center.");
+  for(const [center,minutes] of Object.entries(c.capacity)){
+    form(centers,{minutes:[center+" · minutes","number",minutes]},"Update capacity",v=>save({type:"config",config:{...c,capacity:{...c.capacity,[center]:v.minutes}}}));
+  }
+  form(centers,{name:["New center"],minutes:["Weekly minutes","number",2400]},"Add center",v=>{
+    if(!v.name||Object.hasOwn(c.capacity,v.name))throw Error("Choose a unique center name");
+    update({...c,capacity:{...c.capacity,[v.name]:v.minutes}});
+  });
+  const a=card("Desk configuration","Set profile, unit, MTS / MTO / ATO / ETO, forecast, approval, cost and capacity. Use integer hundredths for money, minutes for processing, and weeks for lead times. Stock and receipts come from the ledgers.");
+  node(a,"p","Desk ID · "+active+"   |   Available profiles · "+profiles.map(p=>p.id).join(", "));
+  const f=node(a,"form"),input=node(f,"textarea");input.value=JSON.stringify(c,null,2);input.setAttribute("aria-label","Configuration JSON");
+  node(f,"button","Save settings").type="submit";
+  f.onsubmit=e=>{e.preventDefault();try{save({type:"config",config:JSON.parse(input.value)})}catch(err){notice(err.message)}};
+}
+function render(){
+  d=records.find(r=>r.id===active)?.data;
+  if(!d)page=-1;
+  if(d){
+    localStorage.setItem("deskId",active);c=Ops.normalize(d.config);x=Ops.analyze(d);
+    weeks=Array.from({length:c.horizon},(_,i)=>i+1);
+    if(!c.products.some(p=>p.name===selected))selected=c.products[0].name;
+    $("planner").href="planning.html#desk";
+  }
+  $("desk").replaceChildren();$("nav").replaceChildren();$("content").replaceChildren();
+  records.forEach(r=>$("desk").add(new Option(r.data.config.name+" · "+r.id,r.id,false,r.id===active)));
+  if(d)pages.forEach((title,i)=>button($("nav"),title,()=>go(i)).className=i===page?"active":"");
+  $("title").textContent=pages[page]||"New business";
+  $("context").textContent=page===-1?"WORKSPACE SETUP":c.name+" · "+c.profile+" · "+c.horizon+" weeks"+" · "+c.currency;
+  if(page===-1)setup();else [overview,inventory,purchasing,sales,signals,finance,settings,shiftCalendar][page]();
+}
+function sync(){refresh().catch(e=>notice(e.message))}
+$("connection").textContent=online?"Connecting…":"Browser storage only";
+if(location.hash==="#suppliers")page=pages.indexOf("Purchasing");
+refresh(true).then(()=>{
+  if(online){
+    setInterval(()=>{if(!document.hidden&&$("feedHealth"))feedStatus()},15000);
+    const stream=new EventSource("/api/events");
+    stream.onmessage=()=>{$("connection").textContent="Live · Local server";sync();feedStatus();window.refreshPermissions?.()};
+    stream.onerror=()=>{$("connection").textContent="Reconnecting…"};
+  }else window.addEventListener("storage",sync);
+}).catch(e=>notice(e.message));

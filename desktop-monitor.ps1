@@ -1,0 +1,248 @@
+param([switch]$TestAlert,[switch]$FunctionsOnly)
+$ErrorActionPreference = 'Stop'
+$appId = 'ProductionDemandDesk.Monitor'
+$base = 'http://127.0.0.1:4387'
+$stateFile = Join-Path $PSScriptRoot 'monitor-status.json'
+
+function Get-DeskHealth($heartbeat, $now=[DateTimeOffset]::UtcNow) {
+    if (!$heartbeat.checked) { return 'Waiting for monitor' }
+    $age = ($now - [DateTimeOffset]::Parse($heartbeat.checked)).TotalSeconds
+    if ($age -gt 60 -or $age -lt -60) { return 'Monitor overdue' }
+    if ($heartbeat.delivery -ne 'Ready') { return 'Notification failed' }
+    if ($heartbeat.status -notin 'Monitoring','Disconnected','Paused') { return 'Monitor unavailable' }
+    return 'Active'
+}
+
+function Show-DeskAlert([string]$Message) {
+    [Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime] | Out-Null
+    [Windows.Data.Xml.Dom.XmlDocument,Windows.Data.Xml.Dom.XmlDocument,ContentType=WindowsRuntime] | Out-Null
+    $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
+    $xml.LoadXml('<toast><visual><binding template="ToastGeneric"><text>Production Demand Desk</text><text>' +
+        [Security.SecurityElement]::Escape($Message) + '</text></binding></visual></toast>')
+    $sender = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($appId)
+    # Windows can create the settings entry only after the first toast.
+    if ($sender.Setting -and $sender.Setting -ne 'Enabled') { throw "Notifications $($sender.Setting)" }
+    $toast = [Windows.UI.Notifications.ToastNotification]::new($xml)
+    $toast.Group = 'OneDrive'
+    $sender.Show($toast)
+}
+
+function Get-DeskData([string]$Path, $Body=$null) {
+    $request = [Net.WebRequest]::Create($base + $Path)
+    $request.Proxy = $null
+    $request.AllowAutoRedirect = $false
+    $request.Timeout = 5000
+    $request.ReadWriteTimeout = 5000
+    if ($null -ne $Body) {
+        $request.Method = 'POST'
+        $request.Headers.Add('Origin',$base)
+        $request.ContentType = 'application/json'
+        $bytes = [Text.Encoding]::UTF8.GetBytes(($Body | ConvertTo-Json -Compress))
+        $request.ContentLength = $bytes.Length
+        $stream = $request.GetRequestStream()
+        try { $stream.Write($bytes,0,$bytes.Length) } finally { $stream.Dispose() }
+    }
+    $response = $request.GetResponse()
+    try {
+        if ($response.StatusCode -ne 200) { throw 'Desk unavailable' }
+        $reader = [IO.StreamReader]::new($response.GetResponseStream())
+        try { $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+    } finally { $response.Dispose() }
+}
+
+function ConvertTo-DeskCell([string]$Text) {
+    if ($Text -match '^[\s\p{Cf}]*[=+@\-]' -or $Text -match '^[\t\r\n]') { return "'" + $Text }
+    return $Text
+}
+
+function Get-DeskDates($StartDay,$EndDay,$Zone=[TimeZoneInfo]::Local) {
+    $start = [DateTime]::SpecifyKind($StartDay.Date,'Unspecified')
+    $end = [DateTime]::SpecifyKind($EndDay.Date.AddDays(1),'Unspecified')
+    if ($start -ge $end) {throw 'Invalid date range'}
+    $bounds = foreach ($day in @($start,$end)) {
+        while ($Zone.IsInvalidTime($day)) { $day = $day.AddMinutes(1) }
+        $offset = if ($Zone.IsAmbiguousTime($day)) { ($Zone.GetAmbiguousTimeOffsets($day) | Sort-Object -Descending)[0] } else { $Zone.GetUtcOffset($day) }
+        [DateTimeOffset]::new($day,$offset).ToUnixTimeMilliseconds()
+    }
+    return "&from=$($bounds[0])&until=$($bounds[1])"
+}
+
+function Export-DeskAudit($Filename,$ProfileId,$ChangesOnly,$Names,$Dates='',$SupplierFilter='') {
+    $url = '/api/permissions?changes=' + [int]$ChangesOnly
+    if ($ProfileId) { $url += '&profile=' + [Uri]::EscapeDataString($ProfileId) }
+    $url += $Dates
+    if ($SupplierFilter) { $url += '&supplier=' + [Uri]::EscapeDataString($SupplierFilter) }
+    $cursor = [long]::MaxValue
+    $count = 0
+    $writer = $null
+    $file = $null
+    $complete = $false
+    try {
+        do {
+            $requestPath = $url
+            if ($count) { $requestPath += '&before=' + $cursor }
+            $page = Get-DeskData $requestPath
+            if ($SupplierFilter -and $page.supplier -cne $SupplierFilter) { throw 'Supplier filter unavailable' }
+            if ($null -eq $page.history -or $null -eq $page.more -or (!$page.history.Count -and ($count -or $page.more))) {
+                throw 'Incomplete audit response'
+            }
+            if (!$page.history.Count) { return 0 }
+            if (!$writer) {
+                $file = [IO.File]::Open($Filename,'CreateNew','Write','None')
+                $writer = [IO.StreamWriter]::new($file,[Text.UTF8Encoding]::new($true))
+            }
+            $records = foreach ($e in $page.history) {
+                if ($e.id -le 0 -or [long]$e.id -ge $cursor -or ($ProfileId -and $e.profile -ne $ProfileId)) {
+                    throw 'Unexpected audit order or profile'
+                }
+                $cursor = [long]$e.id
+                $label = if ($e.profile) { $Names.($e.profile) } else { 'All profiles' }
+                [pscustomobject][ordered]@{
+                    EventID=$cursor
+                    TimeUTC=[DateTimeOffset]::FromUnixTimeMilliseconds($e.at).UtcDateTime.ToString('o')
+                    Profile=ConvertTo-DeskCell $label
+                    Scope=ConvertTo-DeskCell $e.scope
+                    Business=ConvertTo-DeskCell $e.business
+                    Desk=ConvertTo-DeskCell $e.desk
+                    Supplier=ConvertTo-DeskCell $e.supplier
+                    Source=ConvertTo-DeskCell $e.source
+                    Event=ConvertTo-DeskCell $e.transition
+                    Result=ConvertTo-DeskCell $e.outcome
+                    Details=ConvertTo-DeskCell $e.message
+                }
+            }
+            $lines = @($records | ConvertTo-Csv -NoTypeInformation)
+            for ($i=[int]($count -gt 0); $i -lt $lines.Count; $i++) { $writer.WriteLine($lines[$i]) }
+            $count += $page.history.Count
+        } while ($page.more)
+        $writer.Dispose()
+        $complete = $true
+        return $count
+    } finally {
+        if ($file) {
+            $file.Dispose()
+            if (!$complete) { [IO.File]::Delete($Filename) }
+        }
+    }
+}
+
+function Get-DeskRecoveries($Snapshot,[long]$After) {
+    # Read newest first. An escalation starts another alert for the same subject.
+    # Only a matching recovery can close an alert, never a later escalation.
+    if ($After -lt 0) { return }
+    $next = [Collections.Hashtable]::new([StringComparer]::Ordinal)
+    $page = $Snapshot
+    $cursor = [long]::MaxValue
+    while ($true) {
+        foreach ($entry in $page.history) {
+            if ($entry.id -le $After) { return }
+            if ($entry.id -ge $cursor) { throw 'Invalid audit order' }
+            $cursor = [long]$entry.id
+            $profileKey = if ($entry.scope -eq 'test') { $entry.profile } else { '' }
+            $subject = ConvertTo-Json -Compress -InputObject @($entry.scope,$entry.desk,$entry.supplier,$profileKey)
+            if ($entry.transition -eq 'Alert' -and $next[$subject] -eq 'Recovered') {
+                $entry.outcome
+            }
+            $next[$subject] = $entry.transition
+        }
+        if (!$page.more) { return }
+        if (!$page.history.Count) { throw 'Missing audit page' }
+        $page = Get-DeskData "/api/permissions?changes=1&before=$cursor"
+        if (!$page.history.Count) { throw 'Incomplete audit history' }
+    }
+}
+
+function Send-DeskIncidents($Alerts, [long]$Last, $Recovered=@()) {
+    $pending = @($Alerts | Where-Object { $_.id -gt $Last -and $null -eq $_.acknowledged })
+    if ($pending.Count -or $Recovered.Count) {
+        $messages = @()
+        if ($pending.outcome -contains 'offline') { $messages += 'OneDrive disconnected.' }
+        if ($pending.outcome -contains 'shared') { $messages += 'Sharing detected on a monitored folder or file.' }
+        if ($pending.outcome -contains 'unknown') { $messages += 'OneDrive privacy check incomplete.' }
+        if ($Recovered -contains 'offline') { $messages += 'A OneDrive disconnect was recorded and resolved.' }
+        if ($Recovered -contains 'shared') { $messages += 'Sharing was detected and privacy was restored.' }
+        if ($Recovered -contains 'unknown') { $messages += 'A previously incomplete check passed.' }
+        Show-DeskAlert (($messages -join ' ') + ' See tray history for details.')
+        if ($pending.Count) { $Last = ($pending | Measure-Object id -Maximum).Maximum }
+    }
+    return $Last
+}
+
+if ($FunctionsOnly) { return }
+if ($TestAlert) {
+    Show-DeskAlert 'Test notification. Background OneDrive alerts are enabled. No action needed.'
+    return
+}
+$lock = [Threading.Mutex]::new($false,'Local\ProductionDemandDeskMonitor')
+try { $acquired = $lock.WaitOne(0) } catch [Threading.AbandonedMutexException] { $acquired = $true }
+if (!$acquired) { $lock.Dispose(); return }
+try {
+    $config = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot 'monitor-config.json') | ConvertFrom-Json
+    $last = 0L
+    $lastChange = -1L
+    $warned = $false
+    if (Test-Path -LiteralPath $stateFile) {
+        try {
+            $saved = Get-Content -Raw -Encoding UTF8 $stateFile | ConvertFrom-Json
+            $last = [long]$saved.lastAlert
+            if ($null -ne $saved.lastChange) { $lastChange = [long]$saved.lastChange }
+            $warned = [bool]$saved.warned
+        } catch {}
+    }
+    $failures = 0
+    $env:PORT = '4387'
+    $tray = $null
+    while ($true) {
+        if (!$tray -or $tray.HasExited) {
+            try {
+                $tray = Start-Process -FilePath "$PSHOME\powershell.exe" -ArgumentList ('-NoProfile -STA -NonInteractive -WindowStyle Hidden -File "' + (Join-Path $PSScriptRoot 'desk-tray.ps1') + '"') -WindowStyle Hidden -PassThru
+            } catch { $tray = $null }
+        }
+        $status = 'Unavailable'
+        $delivery = 'Ready'
+        try {
+            $cloud = Get-DeskData '/api/sharing'
+            if (!$cloud.privateOnly) { throw 'Private monitoring unavailable' }
+            $data = Get-DeskData '/api/permissions?changes=1'
+            if ($null -eq $data.alerts) { throw 'No incident data' }
+            $status = 'Monitoring'
+            $recovered = @(Get-DeskRecoveries $data $lastChange)
+            try {
+                $last = Send-DeskIncidents $data.alerts $last $recovered
+                $lastChange = if ($data.history.Count) { [long]$data.history[0].id } else { 0L }
+            } catch { $delivery = 'Notification failed' }
+            if ($cloud.pausedUntil) { $status = 'Paused' }
+            elseif (!$cloud.account) {
+                $status = 'Disconnected'
+                if ($data.alerts.outcome -notcontains 'offline') { throw 'No active connection' }
+            }
+            elseif ($cloud.overdue) {
+                $status = 'Stale'
+                throw 'Cloud check overdue'
+            }
+            $failures = 0
+            $warned = $false
+        } catch {
+            $failures++
+            $cause = $_.Exception.GetBaseException()
+            if ($cause -is [Net.Sockets.SocketException] -and $cause.SocketErrorCode -eq 'ConnectionRefused' -and
+                ($failures % 4 -eq 1) -and [IO.File]::Exists((Join-Path $config.root 'desk.sqlite'))) {
+                try {
+                    Start-Process -FilePath $config.node -WorkingDirectory $config.root -ArgumentList 'server.cjs' -WindowStyle Hidden
+                    $status = 'Starting'
+                } catch {}
+            }
+            if ($failures -ge 5 -and !$warned) {
+                try {
+                    Show-DeskAlert 'OneDrive monitoring is unavailable or overdue. Check Production Demand Desk.'
+                    $warned = $true
+                } catch { $delivery = 'Notification failed' }
+            }
+        }
+        try {
+            @{pid=$PID;tray=$tray.Id;checked=[DateTime]::UtcNow.ToString('o');status=$status;lastAlert=$last;lastChange=$lastChange;warned=$warned;delivery=$delivery} |
+                ConvertTo-Json | Set-Content -Encoding UTF8 -LiteralPath $stateFile
+        } catch {}
+        Start-Sleep -Seconds 15
+    }
+} finally { $lock.ReleaseMutex(); $lock.Dispose() }

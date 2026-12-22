@@ -1,5 +1,7 @@
+desk.sqlite*
+.env
+feeds/*.json
+feeds/*.csv
+feeds/suppliers/
 node_modules/
-.env*
-coverage/
-buyer-actions.csv
-private-plans/
+desk-onedrive-*/

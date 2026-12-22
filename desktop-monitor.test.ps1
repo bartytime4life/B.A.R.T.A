@@ -1,0 +1,57 @@
+. "$PSScriptRoot\desktop-monitor.ps1" -FunctionsOnly
+$central = [TimeZoneInfo]::FindSystemTimeZoneById('Central Standard Time')
+foreach ($date in @('2026-03-08','2026-11-01')) {
+    $duration = if ($date -eq '2026-03-08') {23} else {25}
+    $query = Get-DeskDates ([datetime]$date) ([datetime]$date) $central
+    if ($query -notmatch '^&from=(\d+)&until=(\d+)$' -or ([long]$Matches[2]-[long]$Matches[1]) -ne $duration*3600000) {throw 'Incorrect DST window'}
+}
+$now = [DateTimeOffset]::UtcNow
+$beat = @{checked=$now.ToString('o');status='Monitoring';delivery='Ready'}
+if ((Get-DeskHealth $beat $now) -ne 'Active') { throw 'Healthy monitor' }
+if ((Get-DeskHealth $beat ($now.AddSeconds(61))) -ne 'Monitor overdue') { throw 'Missed stale heartbeat' }
+$beat.delivery = 'Notification failed'
+if ((Get-DeskHealth $beat $now) -ne 'Notification failed') { throw 'Missed delivery failure' }
+if ((Get-DeskHealth $null) -eq 'Active') { throw 'Missing heartbeat' }
+$script:sent = @()
+function Show-DeskAlert([string]$Message) { $script:sent += $Message }
+$alerts = 1..10 | ForEach-Object { [pscustomobject]@{id=$_;outcome='shared';acknowledged=$null} }
+$cursor = Send-DeskIncidents $alerts 0
+if ($cursor -ne 10 -or $sent.Count -ne 1 -or $sent[0] -notmatch 'Sharing') { throw 'Batch failed' }
+$cursor = Send-DeskIncidents $alerts $cursor
+if ($sent.Count -ne 1) { throw 'Duplicate notification' }
+$alerts += [pscustomobject]@{id=11;outcome='offline';acknowledged=123}
+$cursor = Send-DeskIncidents $alerts $cursor
+if ($sent.Count -ne 1) { throw 'Acknowledgment ignored' }
+$alerts += [pscustomobject]@{id=12;outcome='offline';acknowledged=$null}
+$alerts += [pscustomobject]@{id=13;outcome='unknown';acknowledged=$null}
+$cursor = Send-DeskIncidents $alerts $cursor
+if ($cursor -ne 13 -or $sent.Count -ne 2 -or $sent[1] -notmatch 'disconnected.*incomplete') { throw 'Missing issue' }
+function New-TestEvent($id,$transition,$outcome,$profile='') {
+    $scope = if ($profile) { 'test' } else { 'connection' }
+    [pscustomobject]@{id=$id;transition=$transition;outcome=$outcome;profile=$profile;scope=$scope;desk='';supplier=''}
+}
+$snapshot = @{more=$true;history=@(
+    (New-TestEvent 22 Recovered connected)
+    (New-TestEvent 21 Recovered private crew)
+    (New-TestEvent 20 Recovered private event)
+    (New-TestEvent 19 Acknowledged shared event)
+    (New-TestEvent 18 Alert shared event)
+    (New-TestEvent 17 Alert shared crew)
+    (New-TestEvent 16 Alert unknown crew)
+    (New-TestEvent 15 Alert offline)
+    (New-TestEvent 14 Alert unknown film)
+)}
+function Get-DeskData($path) {
+    if ($path -ne '/api/permissions?changes=1&before=14') { throw 'Wrong cursor' }
+    @{more=$false;history=@((New-TestEvent 13 Alert offline))}
+}
+$short = @(Get-DeskRecoveries $snapshot 13)
+if (($short -join ',') -ne 'shared,offline') { throw "Recovery correlation failed $short" }
+if (@(Get-DeskRecoveries $snapshot -1).Count -or @(Get-DeskRecoveries $snapshot 22).Count) { throw 'Replayed history' }
+if (@(Get-DeskRecoveries $snapshot 17).Count) { throw 'Repeated previously delivered recovery' }
+$cursor = Send-DeskIncidents @() $cursor $short
+if ($cursor -ne 13 -or $sent.Count -ne 3 -or $sent[2] -notmatch 'resolved.*restored') {throw 'Recovered batch failed'}
+function Show-DeskAlert { throw 'Blocked' }
+try { $cursor = Send-DeskIncidents $alerts 10 } catch { if ($_.Exception.Message -ne 'Blocked') { throw } }
+if ($cursor -ne 13) { throw 'Delivery failed' }
+Write-Output 'Desktop alert checks passed'

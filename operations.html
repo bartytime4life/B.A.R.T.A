@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operations · Production Demand Desk</title>
+<link rel="stylesheet" href="desk.css">
+<header><strong>Production Demand Desk</strong><a href="index.html">Profiles</a><a href="planning.html" id="planner">Weekly planner ↗</a><button id="accessHistory" hidden>OneDrive alerts</button><span id="connection"></span></header>
+<div id="permissionBanner" role="alert" hidden></div>
+<dialog id="permissionDialog" aria-labelledby="permissionHeading">
+  <div class="permissionTop"><h2 id="permissionHeading">OneDrive alerts &amp; history</h2><button id="closePermissions">Close</button></div>
+  <div id="permissionSettings"></div>
+  <div id="activeAlerts"></div>
+  <h2>Permission history</h2>
+  <div id="historyFilters"></div>
+  <div id="historyList"></div>
+  <div id="historyPages"></div>
+</dialog>
+<div class="layout">
+<aside><label>Active desk<select id="desk"></select></label><nav id="nav"></nav>
+<button id="new">＋ New business</button></aside>
+<main>
+<div id="context"></div>
+<h1 id="title"></h1>
+<div id="notice" role="status"></div>
+<div id="content"></div>
+</main>
+</div>
+<script src="profiles.js"></script>
+<script src="core/time.js"></script>
+<script src="core/calendar.js"></script>
+<script src="core/level.js"></script>
+<script src="core/plan.js"></script>
+<script src="core/operations.js"></script>
+<script src="desk.js"></script>
+<script src="permissions.js"></script>
+</html>
