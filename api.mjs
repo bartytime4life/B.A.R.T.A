@@ -1,4 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
+import { day } from "./model.mjs";
+import { calculate } from "./desk/planning.mjs";
 import {
   randomBytes,
   scryptSync,
@@ -111,6 +113,37 @@ function session(res, user, secure) {
   );
 }
 const attempts = new Map();
+let lastCheck;
+function refreshExpiry() {
+  const today = day();
+  if (lastCheck === today) return;
+  transact(() => {
+    const row = get("SELECT data FROM workspace");
+    if (!row) return;
+    const db = JSON.parse(row.data);
+    if (db.asOf === today) return;
+    reconcile(db);
+    const generated = replenish(db);
+    if (generated.length)
+      audit(
+        { id: 0, name: "Replenishment", login: "system" },
+        "Daily stock review · " + generated.join(", "),
+      );
+    run(
+      "UPDATE workspace SET revision=revision+1,data=? WHERE id=1",
+      JSON.stringify(db),
+    );
+  });
+  lastCheck = today;
+}
+refreshExpiry();
+setInterval(() => {
+  try {
+    refreshExpiry();
+  } catch (err) {
+    console.error("Stock refresh failed", err.message);
+  }
+}, 60000).unref();
 function snapshot(user, desk = false) {
   const { revision, data } = get("SELECT * FROM workspace");
   const db = JSON.parse(data);
@@ -121,6 +154,8 @@ function snapshot(user, desk = false) {
       user,
       scenario: db.scenario,
       plan: db.sync?.plan,
+      outlook: db.sync ? calculate(db.sync.plan, db.scenario) : undefined,
+      asOf: db.asOf,
       decisions: db.decisions,
       skipped: db.sync?.skipped,
       included: db.sync?.included,
@@ -140,7 +175,30 @@ function snapshot(user, desk = false) {
             balances,
             held,
             elsewhere,
+            expired,
+            expiring,
+            blocked,
+            pending,
+            rotation,
+            tracking,
+            lots,
           }) => ({
+            expired,
+            expiring,
+            blocked,
+            pending,
+            rotation,
+            tracking,
+            lots: lots
+              .filter((l) => l.status !== "Depleted")
+              .map(({ id, lot, serial, expiry, bins, status }) => ({
+                id,
+                lot,
+                serial,
+                expiry,
+                bins,
+                status,
+              })),
             site,
             available,
             balances,
@@ -233,6 +291,7 @@ export async function api(req, res, path) {
       Date.now(),
     );
     if (user) delete user.hash;
+    refreshExpiry();
     const exists = get("SELECT revision FROM workspace");
     if (!post && path === "/api/session")
       return send(200, { setup: !exists, user });
@@ -362,6 +421,7 @@ export async function api(req, res, path) {
             "inventory",
             "movement",
             "transfer",
+            "traceHold",
             "warehouse",
             "bin",
             "policy",

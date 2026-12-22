@@ -1,4 +1,39 @@
 import { shift, validate } from "./desk/planning.mjs";
+// A shared build ID links each issued input to the outputs made on that build.
+export function lineage(db, id) {
+  const outputs = new Map(),
+    inputs = new Map(),
+    madeOn = new Map(),
+    usedOn = new Map();
+  function link(index, key, value) {
+    if (!index.has(key)) index.set(key, new Set());
+    index.get(key).add(value);
+  }
+  for (const x of db.inventory)
+    for (const l of x.lots || [])
+      if (l.job) {
+        link(outputs, l.job, l.id);
+        link(madeOn, l.id, l.job);
+      }
+  for (const m of db.movements)
+    if (m.trace && m.issued && m.job) {
+      link(inputs, m.job, m.trace);
+      link(usedOn, m.trace, m.job);
+    }
+  function walk(jobs, records) {
+    const seen = new Set([id]),
+      visited = new Set();
+    for (const key of seen)
+      for (const job of jobs.get(key) || []) {
+        if (visited.has(job)) continue;
+        visited.add(job);
+        for (const ref of records.get(job) || []) seen.add(ref);
+      }
+    seen.delete(id);
+    return seen;
+  }
+  return { components: walk(madeOn, inputs), products: walk(usedOn, outputs) };
+}
 export function schedule(db) {
   const plan = structuredClone(validate(db.plan));
   const included = [],

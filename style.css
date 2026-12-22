@@ -941,6 +941,26 @@ dialog h2 {
 #network.offline {
   color: #b66505;
 }
+.scanfield {
+  display: flex;
+  gap: 8px;
+  align-items: end;
+  min-width: 0;
+}
+.scanfield label {
+  flex: 1;
+}
+.scanfield button {
+  min-height: 38px;
+}
+dialog .fields.wide {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+dialog video {
+  display: block;
+  margin: auto;
+}
 @media (max-width: 600px) {
   #network {
     font-size: 0;

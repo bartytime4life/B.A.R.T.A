@@ -1,5 +1,15 @@
 import { committed, open, day } from "./model.mjs";
 import { calculate, shift } from "./desk/planning.mjs";
+import {
+  initTrace,
+  tracked,
+  configureTrace,
+  traceStatus,
+  receiveTrace,
+  traceRef,
+  allocations,
+  ordered,
+} from "./trace.mjs";
 
 function valid(ok, message) {
   if (!ok) throw Object.assign(Error(message), { status: 400 });
@@ -26,6 +36,7 @@ function usable(db, x, path) {
   return bin(db, path).available && (!x.site || path.split("/")[0] === x.site);
 }
 function locate(x) {
+  initTrace(x);
   x.defaultBin ??= home;
   x.site ??= "";
   x.balances ??= { [x.defaultBin]: x.onHand };
@@ -71,6 +82,7 @@ export function move(
   by,
   reference = "",
   path = item.defaultBin || home,
+  details = {},
 ) {
   locate(item);
   bin(db, path);
@@ -89,6 +101,7 @@ export function move(
     by,
     reference,
     time: new Date().toISOString(),
+    ...details,
   });
 }
 export function prepare(db) {
@@ -178,6 +191,7 @@ export function configure(db, c, user) {
     return s.trim();
   };
   const values = {
+    ...configureTrace(current, v),
     site: v.site ?? current?.site ?? "",
     defaultBin: v.defaultBin ?? current?.defaultBin ?? home,
     name: label(v.name),
@@ -220,12 +234,47 @@ export function configure(db, c, user) {
     (v.auto ? "on" : "off")
   );
 }
+export function receiveUnits(
+  db,
+  x,
+  qty,
+  path,
+  v,
+  user,
+  source,
+  reason,
+  identify = false,
+) {
+  bin(db, path);
+  if (!tracked(x)) {
+    move(db, x, qty, reason, user.name, source.po || "", path);
+    return;
+  }
+  if (identify)
+    valid(
+      qty <= (x.unassigned[path] || 0),
+      "Quantity exceeds unidentified stock in this bin.",
+    );
+  const batches = receiveTrace(db, x, path, qty, v, source);
+  for (const l of batches)
+    move(
+      db,
+      x,
+      identify ? 0 : l.bins[path],
+      reason,
+      user.name,
+      source.po || "",
+      path,
+      { ...traceRef(l, l.job), assigned: identify ? l.bins[path] : 0 },
+    );
+}
 export function adjust(db, c, user) {
   const x = stock(db, c.id),
     v = c.data;
   valid(
     x &&
-      ["Count", "Issue", "Add"].includes(v.kind) &&
+      (["Count", "Issue", "Add"].includes(v.kind) ||
+        (tracked(x) && ["Identify", "Dispose"].includes(v.kind))) &&
       typeof v.reason === "string" &&
       v.reason.trim() &&
       v.reason.length <= 250,
@@ -234,6 +283,48 @@ export function adjust(db, c, user) {
   const qty = count(v.qty, v.kind === "Count" ? 0 : 1);
   const path = v.bin ?? x.defaultBin;
   bin(db, path);
+  if (tracked(x)) {
+    const reason = v.kind + " · " + v.reason.trim();
+    if (v.kind === "Add" || v.kind === "Identify") {
+      receiveUnits(
+        db,
+        x,
+        qty,
+        path,
+        v,
+        user,
+        { kind: v.kind, supplier: v.job ? "" : x.supplier },
+        reason,
+        v.kind === "Identify",
+      );
+    } else if (v.kind === "Count") {
+      const l = x.lots.find((l) => l.id === v.trace);
+      valid(
+        l && l.bins[path] > 0,
+        "Select a current trace record for this bin.",
+      );
+      valid(!l.serial || qty <= 1, "A serial number represents one unit.");
+      const diff = qty - l.bins[path];
+      move(db, x, diff, reason, user.name, "", path, traceRef(l));
+      l.bins[path] = qty;
+    } else {
+      const issue = v.kind === "Issue";
+      if (issue)
+        valid(
+          bin(db, path).available,
+          "Release stock from the hold bin before issuing.",
+        );
+      if (!issue) valid(v.trace, "Select a record to dispose of.");
+      for (const [l, n] of allocations(x, path, qty, v.trace, issue)) {
+        l.bins[path] -= n;
+        move(db, x, -n, reason, user.name, "", path, {
+          ...traceRef(l, v.job),
+          issued: issue,
+        });
+      }
+    }
+    return x.id + " · " + reason + " · " + qty + " · " + path;
+  }
   const delta =
     v.kind === "Count"
       ? qty - (x.balances[path] || 0)
@@ -267,8 +358,36 @@ export function transfer(db, c, user) {
   );
   valid(x.balances[from] >= qty, "Insufficient stock in " + from + ".");
   const ref = "TR-" + ++db.seq;
-  move(db, x, -qty, "To " + to + " · " + reason.trim(), user.name, ref, from);
-  move(db, x, qty, "From " + from + " · " + reason.trim(), user.name, ref, to);
+  const picks = tracked(x)
+    ? allocations(x, from, qty, c.data.trace, false)
+    : [[null, qty]];
+  for (const [l, n] of picks) {
+    if (l) {
+      l.bins[from] -= n;
+      l.bins[to] = (l.bins[to] || 0) + n;
+    }
+    const trace = l ? traceRef(l) : {};
+    move(
+      db,
+      x,
+      -n,
+      "To " + to + " · " + reason.trim(),
+      user.name,
+      ref,
+      from,
+      trace,
+    );
+    move(
+      db,
+      x,
+      n,
+      "From " + from + " · " + reason.trim(),
+      user.name,
+      ref,
+      to,
+      trace,
+    );
+  }
   return ref + " · " + x.id + " × " + qty + " · " + from + " → " + to;
 }
 export function stockLine(db, line, sku, path) {
@@ -296,6 +415,18 @@ export function supply(db) {
       lead: x.lead,
       multiple: x.multiple,
     });
+    delete m.layers;
+    if (tracked(x))
+      m.layers = ordered(x)
+        .filter((l) => ["Available", "Expiring"].includes(l.status))
+        .map((l) => ({
+          expiry: l.expiry,
+          qty: Object.entries(l.bins).reduce(
+            (sum, [path, q]) => sum + (usable(db, x, path) ? q : 0),
+            0,
+          ),
+        }))
+        .filter((l) => l.qty);
   }
   for (const o of db.orders.filter(committed)) {
     if (plan.purchasingOrders?.includes(o.id)) continue;
@@ -338,10 +469,16 @@ export function supply(db) {
 }
 export function availability(db) {
   for (const x of db.inventory) {
+    traceStatus(x);
     x.available = 0;
     x.elsewhere = 0;
     x.held = 0;
-    for (const [path, n] of Object.entries(x.balances)) {
+    const eligible = tracked(x)
+      ? x.lots
+          .filter((l) => ["Available", "Expiring"].includes(l.status))
+          .flatMap((l) => Object.entries(l.bins))
+      : Object.entries(x.balances);
+    for (const [path, n] of eligible) {
       if (usable(db, x, path)) x.available += n;
       else if (bin(db, path).available) x.elsewhere += n;
       else x.held += n;
@@ -388,8 +525,9 @@ export function recommendations(db) {
       : low
         ? "Reorder point"
         : "Stock covered";
-    const hold =
-      qty && x.elsewhere >= qty
+    const hold = x.pending
+      ? "Identify stock"
+      : qty && x.elsewhere >= qty
         ? "Transfer available"
         : qty && (qty > 1000000 || x.onHand + qty > 1000000)
           ? "Review quantity"

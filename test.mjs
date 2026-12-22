@@ -269,6 +269,79 @@ try {
   assert.equal(steel.onHand, 13);
   assert.equal(moved.requests.filter((x) => x.automatic).length, 1);
   assert.equal(moved.movements[0].reference, moved.movements[1].reference);
+  await click(p, "STEEL");
+  await click(p, "Edit rules");
+  await p.selectOption("[name=tracking]", "Lot + serial");
+  await p.selectOption("[name=rotation]", "FEFO");
+  await click(p, "Save item");
+  await desk.waitForFunction(
+    () =>
+      document.querySelector("#balances tbody td:nth-child(4)")?.textContent ===
+      "0",
+  );
+  await click(p, "STEEL");
+  await click(p, "Record movement");
+  await fill(p, "qty", "2");
+  await fill(p, "reason", "Opening inventory");
+  await fill(p, "lot", "B-100");
+  await fill(p, "serials", "UNIT001,UNIT002");
+  await fill(p, "expiry", "2099-12-31");
+  await click(p, "Post movement");
+  await desk.waitForFunction(
+    () =>
+      document.querySelector("#balances tbody td:nth-child(4)")?.textContent ===
+      "2",
+  );
+  await desk.locator("#tracePanel summary").click();
+  await wait(desk, "UNIT002");
+  await click(p, "Traceability");
+  await click(p, "Scan barcode");
+  const png = await p.evaluate(() => {
+    const matrix = new ZXing.QRCodeWriter().encode(
+      "UNIT001",
+      ZXing.BarcodeFormat.QR_CODE,
+      240,
+      240,
+      new Map(),
+    );
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 240;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, 240, 240);
+    ctx.fillStyle = "black";
+    for (let y = 0; y < 240; y++)
+      for (let x = 0; x < 240; x++)
+        if (matrix.get(x, y)) ctx.fillRect(x, y, 1, 1);
+    return canvas.toDataURL().split(",")[1];
+  });
+  await p
+    .locator("#scanFile")
+    .setInputFiles({
+      name: "unit.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(png, "base64"),
+    });
+  await p.locator("dialog[open] h2").filter({ hasText: "UNIT001" }).waitFor();
+  await click(p, "Place hold");
+  await fill(p, "reason", "Quality review");
+  await click(p, "Confirm");
+  await desk.waitForFunction(
+    () =>
+      document.querySelector("#balances tbody td:nth-child(4)")?.textContent ===
+      "0",
+  );
+  await click(p, "Scan barcode");
+  await p.locator("#scanCode").fill("UNIT002");
+  await p.locator("#scanCode").press("Enter");
+  await click(p, "Release hold");
+  await fill(p, "reason", "Inspected");
+  await click(p, "Confirm");
+  await desk.waitForFunction(
+    () =>
+      document.querySelector("#balances tbody td:nth-child(4)")?.textContent ===
+      "2",
+  );
   await click(p, "Settings");
   await click(p, "Edit rules");
   await fill(p, "second", "100");

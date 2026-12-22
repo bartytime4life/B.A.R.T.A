@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { Readable } from "node:stream";
+import { day, lineage } from "./model.mjs";
+import { calculate } from "./desk/planning.mjs";
 import assert from "node:assert/strict";
 import {
   initial,
@@ -71,6 +73,115 @@ if (!process.argv[2]) {
     auto: true,
   };
   const config = { type: "inventory", data: part };
+  const tracked = initial("empty");
+  const batch = {
+    ...part,
+    onHand: 0,
+    auto: false,
+    tracking: "Lot",
+    rotation: "FEFO",
+  };
+  run(tracked, p, { type: "inventory", data: batch });
+  const x = tracked.inventory[0];
+  const postTrace = (kind, qty, extra = {}) =>
+    run(tracked, w, {
+      type: "movement",
+      id: x.id,
+      data: { kind, qty, reason: "test", ...extra },
+    });
+  postTrace("Add", 4, { lot: "A", expiry: day(50) });
+  postTrace("Add", 3, { lot: "B", expiry: day(10) });
+  postTrace("Add", 2, { lot: "C", expiry: day(-1) });
+  assert.equal(x.expiring, 3);
+  assert.equal(x.expired, 2);
+  assert.equal(x.available, 7);
+  assert.throws(() => postTrace("Issue", 1, { trace: x.lots[0].id }), /FEFO/);
+  assert.throws(() => postTrace("Issue", 8), /Insufficient/);
+  postTrace("Issue", 4, { job: "BUILD-1" });
+  assert.deepEqual(
+    x.lots.map((l) => l.bins["MAIN/GENERAL"]),
+    [3, 0, 2],
+  );
+  assert.equal(tracked.movements.filter((m) => m.job === "BUILD-1").length, 2);
+  run(tracked, p, {
+    type: "inventory",
+    id: x.id,
+    data: { ...batch, rotation: "FIFO" },
+  });
+  postTrace("Add", 2, { lot: "D", expiry: day(1) });
+  postTrace("Issue", 1);
+  assert.equal(tracked.movements[0].lot, "A");
+  postTrace("Dispose", 2, { trace: x.lots[2].id });
+  assert.equal(x.expired, 0);
+  run(tracked, p, {
+    type: "inventory",
+    data: { ...batch, id: "OUT", tracking: "Lot + serial" },
+  });
+  const y = tracked.inventory[1];
+  const produced = {
+    type: "movement",
+    id: "OUT",
+    data: {
+      kind: "Add",
+      reason: "Build",
+      job: "BUILD-1",
+      qty: 2,
+      lot: "FIN",
+      serials: "S1,S2",
+    },
+  };
+  run(tracked, w, produced);
+  assert.throws(() => run(tracked, w, produced), /already used/);
+  assert.throws(
+    () =>
+      run(tracked, w, {
+        ...produced,
+        data: { ...produced.data, serials: "S3" },
+      }),
+    /one unique/,
+  );
+  const recall = {
+    type: "traceHold",
+    id: "OUT",
+    trace: y.lots[1].id,
+    reason: "Supplier recall",
+    hold: true,
+  };
+  run(tracked, p, recall);
+  assert.equal(y.available, 0);
+  assert.equal(y.blocked, 2);
+  run(tracked, p, { ...recall, hold: false });
+  assert.equal(y.available, 2);
+  run(tracked, p, {
+    type: "warehouse",
+    data: { code: "NORTH", name: "North" },
+  });
+  run(tracked, w, {
+    type: "transfer",
+    id: "OUT",
+    data: {
+      from: "MAIN/GENERAL",
+      to: "NORTH/GENERAL",
+      qty: 1,
+      trace: y.lots[1].id,
+      reason: "Dispatch",
+    },
+  });
+  assert.equal(y.lots[1].bins["NORTH/GENERAL"], 1);
+  assert.equal(y.lots[1].job, "BUILD-1");
+  assert.ok(lineage(tracked, y.lots[1].id).components.has(x.lots[1].id));
+  assert.ok(lineage(tracked, x.lots[1].id).products.has(y.lots[0].id));
+  assert.equal(tracked.movements[0].trace, y.lots[1].id);
+  const forecastCase = initial("demo").plan;
+  const material = forecastCase.materials[0];
+  material.stock = 500;
+  material.layers = [{ qty: 500, expiry: forecastCase.start }];
+  const buckets = calculate(forecastCase).materials[0].buckets;
+  assert.equal(buckets[1].expired, 500 - buckets[0].demand);
+  assert.equal(buckets[2].expired, 0);
+  console.log(
+    "FEFO, FIFO, expiration, serial uniqueness, lot holds and trace references passed",
+  );
   const facilities = initial("demo");
   const itemAt = facilities.inventory[0];
   const original = itemAt.onHand;
@@ -211,6 +322,21 @@ if (!process.argv[2]) {
   assert.equal(independent.requests.length, 2);
   const mixed = initial("demo");
   const tracks = mixed.inventory.slice(0, 2);
+  run(mixed, p, {
+    type: "inventory",
+    id: tracks[0].id,
+    data: { ...tracks[0], tracking: "Lot" },
+  });
+  run(mixed, w, {
+    type: "movement",
+    id: tracks[0].id,
+    data: {
+      kind: "Identify",
+      lot: "INITIAL",
+      qty: tracks[0].onHand,
+      reason: "Initialize",
+    },
+  });
   const before = tracks.map((x) => x.onHand);
   const draft = {
     type: "document",
@@ -236,7 +362,13 @@ if (!process.argv[2]) {
     [a, "Issued"],
   ])
     run(mixed, actor, { type: "transition", id: draft.result, status });
-  run(mixed, w, { type: "receive", id: draft.result, data: { q0: 2, q1: 5 } });
+  run(mixed, w, {
+    type: "receive",
+    id: draft.result,
+    data: { q0: 2, q1: 5, lot0: "INBOUND" },
+  });
+  assert.equal(tracks[0].lots[1].source.receipt, mixed.receipts[0].id);
+  assert.equal(tracks[0].lots[1].source.po, draft.result);
   assert.deepEqual(
     tracks.map((x) => x.onHand),
     [before[0] + 2, before[1] + 5],
@@ -251,7 +383,7 @@ if (!process.argv[2]) {
   run(mixed, w, {
     type: "receive",
     id: draft.result,
-    data: { q0: 3, q1: 0, bin0: qa },
+    data: { q0: 3, q1: 0, bin0: qa, lot0: "QA-BATCH" },
   });
   assert.equal(tracks[0].balances[qa], 3);
   assert.equal(tracks[0].summary.byBin[main], 3);
@@ -396,6 +528,7 @@ if (!process.argv[2]) {
     "bin",
     "warehouse",
     "transfer",
+    "traceHold",
     "movement",
     "policy",
     "settings",

@@ -1,4 +1,5 @@
 import {
+  lineage,
   day,
   total,
   open,
@@ -274,6 +275,7 @@ const nav = {
   Contracts: "file-signature",
   Receiving: "package-check",
   Inventory: "boxes",
+  Traceability: "scan-barcode",
   Warehouses: "warehouse",
   Invoices: "receipt-text",
   Reports: "chart-column",
@@ -758,7 +760,346 @@ function locationForm(isBin) {
       }),
   );
 }
-function transferForm(x, from) {
+function scanner(onCode = lookup) {
+  const box = document.createElement("dialog");
+  box.innerHTML =
+    '<div class="split"><h2>Scan barcode</h2><button type="button" id="stopScan">Close</button></div><p>Use a keyboard scanner, enter a code, or decode a label on this device.</p><form><input id="scanCode" required autofocus placeholder="SKU, barcode, lot or serial"><div class="controls"><button class="primary">Use code</button><button type="button" id="camera">Camera</button><button type="button" id="photo">Image file</button></div></form><input type="file" hidden id="scanFile" accept="image/*"><p role="status"></p><video muted playsinline style="max-width:100%"></video>';
+  document.body.append(box);
+  const el = (s) => box.querySelector(s),
+    video = el("video"),
+    status = el("[role=status]");
+  let stream, loop;
+  const stop = () => {
+    clearInterval(loop);
+    stream?.getTracks().forEach((t) => t.stop());
+    video.srcObject = null;
+  };
+  box.onclose = () => {
+    stop();
+    box.remove();
+  };
+  el("#stopScan").onclick = () => box.close();
+  const finish = (value) => {
+    if (!box.open || !value.trim()) return;
+    stop();
+    box.close();
+    onCode(value.trim());
+  };
+  el("form").onsubmit = (e) => {
+    e.preventDefault();
+    finish(el("#scanCode").value);
+  };
+  const canvas = document.createElement("canvas");
+  function decode(source, w, h) {
+    const scale = Math.min(1, 1600 / Math.max(w, h));
+    canvas.width = w * scale;
+    canvas.height = h * scale;
+    canvas
+      .getContext("2d")
+      .drawImage(source, 0, 0, canvas.width, canvas.height);
+    const z = window.ZXing;
+    const bitmap = new z.BinaryBitmap(
+      new z.HybridBinarizer(new z.HTMLCanvasElementLuminanceSource(canvas)),
+    );
+    const reader = new z.MultiFormatReader();
+    reader.setHints(new Map());
+    finish(reader.decodeWithState(bitmap).getText());
+  }
+  el("#photo").onclick = () => el("#scanFile").click();
+  el("#scanFile").onchange = async (e) => {
+    stop();
+    let img;
+    try {
+      img = await createImageBitmap(e.target.files[0]);
+      decode(img, img.width, img.height);
+    } catch {
+      status.textContent =
+        "Could not read this label. Try a closer, sharper image or enter the code.";
+    } finally {
+      img?.close();
+      e.target.value = "";
+    }
+  };
+  el("#camera").onclick = async (e) => {
+    stop();
+    e.target.disabled = true;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false,
+      });
+      if (!box.open) return stop();
+      video.srcObject = stream;
+      await video.play();
+      status.textContent = "Keep the label centered and steady.";
+      loop = setInterval(() => {
+        try {
+          decode(video, video.videoWidth, video.videoHeight);
+        } catch {}
+      }, 300);
+    } catch {
+      stop();
+      status.textContent =
+        "Camera unavailable. Use HTTPS or localhost and allow camera access, or use an image or keyboard scanner.";
+    } finally {
+      e.target.disabled = false;
+    }
+  };
+  box.showModal();
+}
+const tracked = (x) => x?.tracking && x.tracking !== "Quantity";
+const traces = () => db.inventory.flatMap((x) => x.lots.map((l) => ({ x, l })));
+const traceLabel = (l) =>
+  [l.id, l.lot, l.serial, l.expiry].filter(Boolean).join(" · ");
+function lookup(value) {
+  const eq = (s) => s && s.toUpperCase() === value.toUpperCase();
+  const matches = traces().filter(({ l }) =>
+    [l.id, l.lot, l.serial, l.barcode].some(eq),
+  );
+  const items = db.inventory.filter((x) => eq(x.id) || eq(x.barcode));
+  if (matches.length + items.length === 1)
+    return matches.length
+      ? traceDetail(matches[0].x, matches[0].l)
+      : stockDetail(items[0]);
+  show(
+    "Barcode lookup",
+    "<p>" +
+      esc(value) +
+      "</p>" +
+      (matches
+        .map(({ x, l }) =>
+          btn(
+            x.id + " · " + traceLabel(l),
+            () => traceDetail(x, l),
+            "scan-barcode",
+            "result",
+          ),
+        )
+        .join("") +
+        items
+          .map((x) =>
+            btn(x.id + " · " + x.name, () => stockDetail(x), "boxes", "result"),
+          )
+          .join("") || "<p>No matching labels or items.</p>") +
+      btn("Scan again", () => scanner(), "scan-barcode"),
+  );
+}
+function scanField(label, name, value = "") {
+  return (
+    '<div class="scanfield">' +
+    field(label, name, value, "text", "") +
+    btn(
+      "Scan",
+      () =>
+        scanner((code) => {
+          const input = modal.querySelector('[name="' + name + '"]');
+          if (input)
+            input.value =
+              name.startsWith("serials") && input.value
+                ? input.value + ", " + code
+                : code;
+        }),
+      "scan-barcode",
+      "link",
+    ) +
+    "</div>"
+  );
+}
+function traceFields(x, suffix = "") {
+  return (
+    (x.tracking.includes("Lot")
+      ? scanField("Lot number", "lot" + suffix)
+      : "") +
+    (x.tracking.toLowerCase().includes("serial")
+      ? scanField("Serials · comma separated", "serials" + suffix)
+      : "") +
+    field("Use through · optional", "expiry" + suffix, "", "date", "") +
+    scanField("Label barcode · optional", "barcode" + suffix)
+  );
+}
+function pickField(x, path, selected = "") {
+  const batches = x.lots
+    .filter((l) => l.bins[path])
+    .sort(
+      (a, b) =>
+        (x.rotation === "FEFO"
+          ? (a.expiry || "9999").localeCompare(b.expiry || "9999")
+          : 0) || a.seq - b.seq,
+    );
+  return (
+    '<label class="wide">Trace record<select name="trace"><option value="">Automatic · ' +
+    x.rotation +
+    "</option>" +
+    batches
+      .map(
+        (l) =>
+          '<option value="' +
+          esc(l.id) +
+          '" ' +
+          (l.id === selected ? "selected" : "") +
+          ">" +
+          esc(traceLabel(l) + " · " + l.bins[path] + " · " + l.status) +
+          "</option>",
+      )
+      .join("") +
+    "</select></label>"
+  );
+}
+function traceDetail(x, l) {
+  const moves = db.movements.filter((m) => m.trace === l.id);
+  const { components, products } = lineage(db, l.id);
+  const related = traces().filter(
+    (t) =>
+      components.has(t.l.id) ||
+      products.has(t.l.id) ||
+      (t.l.id !== l.id && l.lot && x.id === t.x.id && l.lot === t.l.lot),
+  );
+  const relation = (t) =>
+    components.has(t.l.id)
+      ? "Component"
+      : products.has(t.l.id)
+        ? "Where used"
+        : "Same lot";
+  const rows = [
+    ["When", "Bin", "Change", "Event", "Reference", "Work order", "By"],
+    moves.map((m) =>
+      row([
+        esc(new Date(m.time).toLocaleString()),
+        esc(m.bin),
+        m.assigned ? "Assigned " + m.assigned : m.delta,
+        esc(m.reason),
+        esc(m.reference),
+        esc(m.job),
+        esc(m.by),
+      ]),
+    ),
+  ];
+  const bins = Object.entries(l.bins).filter(([, q]) => q);
+  const order = db.orders.find((o) => o.id === l.source.po);
+  show(
+    traceLabel(l),
+    '<div class="split"><h3>' +
+      esc(x.id + " · " + x.name) +
+      "</h3>" +
+      badge(l.status) +
+      "</div><p>" +
+      esc(
+        [
+          l.source.kind,
+          l.source.supplier,
+          l.source.po,
+          l.source.receipt,
+          l.barcode,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      ) +
+      "<br>" +
+      esc(
+        bins.map(([path, q]) => path + " × " + q).join(" · ") ||
+          "No remaining units",
+      ) +
+      "</p>" +
+      '<div class="tools">' +
+      btn("View item", () => stockDetail(x), "boxes") +
+      (order ? btn(order.id, () => detail(order), "shopping-cart") : "") +
+      (can("Receiver", "Planner")
+        ? btn(
+            l.hold ? "Release hold" : "Place hold",
+            () =>
+              form(
+                l.hold ? "Release hold" : "Place hold",
+                field("Reason", "reason") +
+                  '<p class="wide">' +
+                  (l.lot
+                    ? "Applies to all records of this SKU and lot."
+                    : "Applies to this serial.") +
+                  "</p>",
+                "Confirm",
+                (v) =>
+                  change({
+                    type: "traceHold",
+                    id: x.id,
+                    trace: l.id,
+                    hold: !l.hold,
+                    reason: v.reason,
+                  }),
+              ),
+            "shield",
+          )
+        : "") +
+      (can("Receiver") && bins.length
+        ? btn(
+            "Record movement",
+            () => movement(x, bins[0][0], l.id),
+            "clipboard-list",
+          )
+        : "") +
+      (can("Receiver") && bins.length && binList().length > 1
+        ? btn(
+            "Transfer",
+            () => transferForm(x, bins[0][0], l.id),
+            "arrow-left-right",
+          )
+        : "") +
+      '</div><div class="split"><h3>Trace history</h3>' +
+      btn("Export", () => csv(...rows), "download", "link") +
+      "</div>" +
+      table(rows) +
+      (related.length
+        ? '<div class="split"><h3>Product trace</h3>' +
+          btn(
+            "Export trace",
+            () =>
+              csv(
+                [
+                  "Relationship",
+                  "SKU",
+                  "Trace",
+                  "Lot",
+                  "Serial",
+                  "Job",
+                  "PO",
+                  "Status",
+                  "Bins",
+                ],
+                related.map((t) =>
+                  row(
+                    [
+                      relation(t),
+                      t.x.id,
+                      t.l.id,
+                      t.l.lot,
+                      t.l.serial,
+                      t.l.job,
+                      t.l.source.po,
+                      t.l.status,
+                      Object.entries(t.l.bins)
+                        .filter(([, n]) => n)
+                        .map(([b, n]) => b + " × " + n)
+                        .join(", "),
+                    ].map(esc),
+                  ),
+                ),
+              ),
+            "download",
+            "link",
+          ) +
+          "</div>" +
+          related
+            .map((t) =>
+              btn(
+                relation(t) + " · " + t.x.id + " · " + traceLabel(t.l),
+                () => traceDetail(t.x, t.l),
+                "link",
+                "result",
+              ),
+            )
+            .join("")
+        : ""),
+  );
+}
+function transferForm(x, from, trace) {
   const sources = binList().filter((b) => x.balances[b.path] > 0);
   const source = from || sources[0]?.path;
   form(
@@ -778,6 +1119,7 @@ function transferForm(x, from) {
         1,
         x.balances[source],
       ) +
+      (tracked(x) ? pickField(x, source, trace) : "") +
       field("Reason or reference", "reason") +
       '<p class="wide">Posting moves stock immediately. Moving into a hold bin or outside the planning warehouse reduces supply available to production.</p>',
     "Post transfer",
@@ -790,6 +1132,8 @@ function transferForm(x, from) {
   );
   $("dialog [name=from]").onchange = (e) => {
     const src = e.target.value;
+    if (tracked(x))
+      $("dialog [name=trace]").parentElement.outerHTML = pickField(x, src);
     $("dialog [name=qty]").max = x.balances[src];
     $("dialog [name=to]").parentElement.outerHTML = chooseBin(
       "To bin",
@@ -894,6 +1238,17 @@ function stockForm(x) {
         field("Unit", "unit", "ea") +
         whole("Opening stock", "onHand", 0)) +
       field("Item name", "name", x?.name) +
+      field(
+        "Tracking",
+        "tracking",
+        x?.tracking || "Quantity",
+        x?.lots.length
+          ? [x.tracking]
+          : ["Quantity", "Lot", "Serial", "Lot + serial"],
+      ) +
+      field("Rotation", "rotation", x?.rotation || "FIFO", ["FIFO", "FEFO"]) +
+      scanField("Item barcode", "barcode", x?.barcode) +
+      '<p class="wide">After enabling tracking, identify opening stock before use. Tracking mode locks after the first record.</p>' +
       field("Planning warehouse", "site", x?.site || "All warehouses", [
         "All warehouses",
         ...db.warehouses.map((w) => w.code),
@@ -951,16 +1306,25 @@ function stockForm(x) {
     );
   };
 }
-function movement(x, path = x.defaultBin) {
+function movement(x, path = x.defaultBin, trace = "") {
   form(
     "Record movement · " + x.id,
     chooseBin("Bin and current stock", "bin", path, x) +
-      field("Movement", "kind", "Issue", ["Issue", "Add", "Count"]) +
+      field(
+        "Movement",
+        "kind",
+        x.unassigned[path] && !trace ? "Identify" : "Issue",
+        tracked(x)
+          ? ["Issue", "Add", "Count", "Identify", "Dispose"]
+          : ["Issue", "Add", "Count"],
+      ) +
       whole("Quantity (" + esc(x.unit) + ")", "qty", "") +
       field("Reason or reference", "reason") +
-      '<p class="wide">Total across all bins ' +
-      x.onHand +
-      ". Issue subtracts and Add increases stock. Count replaces only the selected bin balance. Record order deliveries through Receiving.</p>",
+      (tracked(x)
+        ? '<div id="trackingFields" class="fields wide"></div>'
+        : '<p class="wide">Total across all bins ' +
+          x.onHand +
+          ". Issue subtracts and Add increases stock. Count replaces only the selected bin balance. Record order deliveries through Receiving.</p>"),
     "Post movement",
     (v) =>
       change({
@@ -969,6 +1333,39 @@ function movement(x, path = x.defaultBin) {
         data: { ...v, qty: Number(v.qty) },
       }),
   );
+  if (tracked(x)) {
+    function refreshTrace() {
+      const kind = $("dialog [name=kind]").value,
+        bin = $("dialog [name=bin]").value;
+      $("#trackingFields").innerHTML =
+        (["Add", "Identify"].includes(kind)
+          ? traceFields(x)
+          : pickField(x, bin, trace)) +
+        (["Issue", "Add"].includes(kind)
+          ? scanField("Work order or build ID", "job")
+          : "") +
+        '<p class="wide">' +
+        {
+          Identify:
+            "Assign existing units without increasing stock. Unidentified here " +
+            (x.unassigned[bin] || 0),
+          Add: "Adds new stock. Use the same build ID as component issues to link a finished product.",
+          Count:
+            "Select a record. Count replaces only its quantity in this bin.",
+          Dispose:
+            "Select the exact record to remove, including expired stock.",
+          Issue:
+            "Automatic picks use " +
+            x.rotation +
+            " in this bin, skipping expired and held records. Enter a work order to link production.",
+        }[kind] +
+        "</p>";
+      icons();
+    }
+    $("dialog [name=kind]").onchange = refreshTrace;
+    $("dialog [name=bin]").onchange = refreshTrace;
+    refreshTrace();
+  }
 }
 function stockDetail(x, path = x.defaultBin) {
   const s = x.summary,
@@ -981,6 +1378,7 @@ function stockDetail(x, path = x.defaultBin) {
       "Change",
       "Bin balance",
       "Total",
+      "Trace",
       "Reason",
       "Reference",
       "By",
@@ -990,8 +1388,9 @@ function stockDetail(x, path = x.defaultBin) {
         esc(new Date(m.time).toLocaleString()),
         esc(m.bin),
         (m.delta > 0 ? "+" : "") + m.delta,
-        m.binBalance,
+        m.binBalance ?? "—",
         m.balance,
+        esc(m.trace),
         esc(m.reason),
         esc(m.reference),
         esc(m.by),
@@ -1014,7 +1413,17 @@ function stockDetail(x, path = x.defaultBin) {
       " · Elsewhere " +
       x.elsewhere +
       " · On hold " +
-      x.held +
+      (x.held + x.blocked) +
+      (tracked(x)
+        ? " · Expired " +
+          x.expired +
+          " · Unidentified " +
+          x.pending +
+          "<br>" +
+          esc(x.tracking) +
+          " · " +
+          esc(x.rotation)
+        : "") +
       " · On order " +
       s.incoming +
       " · Other scheduled receipts " +
@@ -1111,14 +1520,63 @@ function stockDetail(x, path = x.defaultBin) {
             ]),
           ),
       ]) +
+      (tracked(x) ? "<h3>Lots and serials</h3>" + table(traceRows(x)) : "") +
       '<div class="split"><h3>Stock movements</h3>' +
       btn("Export", () => csv(...history), "download", "link") +
       "</div>" +
       table(history),
   );
 }
+function traceRows(item) {
+  const jobs = new Map();
+  for (const m of db.movements)
+    if (m.job && m.trace)
+      jobs.set(m.trace, [...(jobs.get(m.trace) || []), m.job]);
+  return [
+    [
+      "Trace",
+      "SKU",
+      "Lot",
+      "Serial",
+      "Use through",
+      "Remaining",
+      "Status",
+      "Source",
+      "Work orders",
+    ],
+    traces()
+      .filter(({ x }) => !item || item === x)
+      .sort((a, b) =>
+        (a.l.expiry || "9999").localeCompare(b.l.expiry || "9999"),
+      )
+      .map(({ x, l }) =>
+        row(
+          [
+            esc(l.id),
+            esc(x.id),
+            esc(l.lot || "—"),
+            esc(l.serial || "—"),
+            esc(l.expiry || "—"),
+            Object.values(l.bins).reduce((s, n) => s + n, 0),
+            badge(l.status),
+            esc(
+              [l.source.supplier, l.source.po, l.source.receipt]
+                .filter(Boolean)
+                .join(" · ") || l.source.kind,
+            ),
+            esc([...new Set(jobs.get(l.id))].join(", ")),
+          ],
+          () => traceDetail(x, l),
+          l.status,
+          [x.name, l.barcode, x.barcode, ...Object.keys(l.bins)].join(" "),
+        ),
+      ),
+  ];
+}
 function records(p) {
   switch (p) {
+    case "Traceability":
+      return traceRows();
     case "Warehouses":
       return [
         [
@@ -1185,7 +1643,7 @@ function records(p) {
             ],
             () => stockDetail(x),
             status,
-            x.supplier,
+            [x.supplier, x.barcode].join(" "),
           );
         }),
       ];
@@ -1363,6 +1821,9 @@ function listing() {
     '<div class="heading"><h1>' +
     (labels[page] || page) +
     '</h1><div class="tools">' +
+    (["Inventory", "Traceability", "Receiving"].includes(page)
+      ? btn("Scan barcode", () => scanner(), "scan-barcode", "primary")
+      : "") +
     (page === "Warehouses" && can("Planner")
       ? btn("Add bin", () => locationForm(true), "plus")
       : "") +
@@ -1379,6 +1840,19 @@ function listing() {
       : "") +
     "</div></div>" +
     (page === "Inventory" ? stockOverview() : "") +
+    (page === "Traceability"
+      ? '<p>Search a lot, serial, work order, barcode or purchase order. Choose a record to trace movements and related products. Enable tracking under Inventory → Edit rules.</p><div class="tools">' +
+        ["Expired", "Expiring", "On hold"]
+          .map((s) =>
+            btn(
+              s + " · " + traces().filter((t) => t.l.status === s).length,
+              () => go("Traceability", s),
+              "calendar-clock",
+            ),
+          )
+          .join("") +
+        "</div>"
+      : "") +
     (page === "Warehouses"
       ? "<p>" +
         db.warehouses.length +
@@ -1520,6 +1994,7 @@ function search() {
     "Suppliers",
     "Invoices",
     "Inventory",
+    "Traceability",
     "Contracts",
     "Demand",
   ].flatMap((p) => records(p)[1].map((r) => ({ ...r, p })));
@@ -1967,6 +2442,7 @@ function receive(o) {
     o.lines
       .map((l, i) => {
         const remain = +(l.qty - l.received).toFixed(3);
+        const x = db.inventory.find((x) => x.id === l.sku);
         return (
           field(
             esc(l.item) + " (" + esc(l.unit) + ")",
@@ -1978,7 +2454,15 @@ function receive(o) {
               '" min="0" max="' +
               remain +
               '"',
-          ) + (l.sku ? chooseBin("Receive into", "bin" + i, l.bin) : "")
+          ) +
+          (l.sku ? chooseBin("Receive into", "bin" + i, l.bin) : "") +
+          (tracked(x) && remain
+            ? '<div class="wide fields"><strong class="wide">' +
+              esc(x.id + " · " + x.tracking) +
+              "</strong>" +
+              traceFields(x, i) +
+              "</div>"
+            : "")
         );
       })
       .join(""),

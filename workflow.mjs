@@ -20,12 +20,13 @@ import {
   stock,
   configure,
   adjust,
-  move,
+  receiveUnits,
   stockLine,
   createLocation,
   transfer,
   availability,
 } from "./inventory.mjs";
+import { traceHold } from "./trace.mjs";
 export const roles = [
   "Admin",
   "Buyer",
@@ -121,6 +122,7 @@ export function initial(mode, legacy) {
   return db;
 }
 export function reconcile(db) {
+  db.asOf = day();
   prepare(db);
   availability(db);
   if (!db.plan) {
@@ -225,6 +227,9 @@ export function apply(db, user, c) {
   const v = c.data || {},
     doc = () => byId([...db.orders, ...db.requests], c.id);
   switch (c.type) {
+    case "traceHold":
+      allow("Receiver", "Planner");
+      return traceHold(db, c, user);
     case "warehouse":
     case "bin":
       allow("Planner");
@@ -487,6 +492,7 @@ export function apply(db, user, c) {
       allow("Receiver");
       const o = byId(db.orders, c.id);
       check(open(o));
+      const receipt = next("GR");
       let n = 0;
       const items = o.lines
         .map((l, i) => {
@@ -500,14 +506,20 @@ export function apply(db, user, c) {
           l.received = +(l.received + q).toFixed(3);
           check(l.received <= l.qty, "Receipt exceeds remaining quantity");
           if (l.sku && q)
-            move(
+            receiveUnits(
               db,
               stock(db, l.sku),
               q,
-              "Purchase receipt",
-              user.name,
-              o.id,
               v["bin" + i] ?? l.bin,
+              {
+                lot: v["lot" + i],
+                serials: v["serials" + i],
+                expiry: v["expiry" + i],
+                barcode: v["barcode" + i],
+              },
+              user,
+              { kind: "PO", po: o.id, supplier: o.supplier, receipt },
+              "Purchase receipt",
             );
           n += q;
           return (
@@ -519,7 +531,7 @@ export function apply(db, user, c) {
         })
         .join(", ");
       check(n > 0, "Enter a quantity");
-      db.receipts.unshift({ id: next("GR"), po: o.id, date: day(), items });
+      db.receipts.unshift({ id: receipt, po: o.id, date: day(), items });
       o.status = o.lines.every((l) => l.received === l.qty)
         ? "Received"
         : "Partial";

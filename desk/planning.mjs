@@ -38,11 +38,18 @@ export function calculate(input, options={}) {
   const products=p.products.map(product=>({...product,build:weeks.map((_,i)=>Math.max(Math.ceil(product.forecast[i]*(100+uplift)/100),product.orders[i]))}));
   const materials=p.materials.map(m=>{
     let baseline=m.stock, scenario=m.stock;
+    // Opening stock is already sorted by rotation. Consume it before new supply.
+    const layers=(m.layers||[]).map(l=>({...l}));
     const buckets=weeks.map((date,i)=>{
       const demand=products.reduce((s,product)=>s+product.build[i]*(Object.hasOwn(product.bom,m.id)?product.bom[m.id]:0),0);
       const receipt=m.receipt[i-delay]??0;
-      baseline+=receipt-demand;
-      scenario+=receipt-demand;
+      let expired=0, consume=demand;
+      for(const l of layers){
+        if(l.expiry&&l.expiry<date){expired+=l.qty;l.qty=0;}
+        const used=Math.min(l.qty,consume);l.qty-=used;consume-=used;
+      }
+      baseline+=receipt-demand-expired;
+      scenario+=receipt-demand-expired;
       const needed=Math.max(0,m.safety-scenario);
       const proposed=Math.ceil(needed/m.multiple)*m.multiple;
       const release=shift(date,-m.lead*7);
@@ -51,7 +58,7 @@ export function calculate(input, options={}) {
         : (scenario<0?'Release planned order':'Replenish safety stock') : null;
       const before=scenario;
       scenario+=proposed;
-      return {date,demand,receipt,baseline,before,after:scenario,proposed,release,action,short:Math.max(0,-before),pastDue:release<p.start};
+      return {date,demand,receipt,expired,baseline,before,after:scenario,proposed,release,action,short:Math.max(0,-before),pastDue:release<p.start};
     });
     return {...m,buckets};
   });

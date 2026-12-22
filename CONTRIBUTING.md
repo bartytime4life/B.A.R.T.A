@@ -10,11 +10,12 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 | api.mjs | Accounts, sessions, SQLite transactions, revisions and audit events |
 | workflow.mjs | Permissions, order state changes and demand reconciliation |
 | inventory.mjs | SKU and bin balances, transfers, warehouse eligibility, incoming supply and replenishment calculations |
+| trace.mjs | Lot and serial identities, receipt metadata, holds and rotation |
 | model.mjs | Shared calculations, CSV handling and synthetic data |
 | index.html, app.mjs, style.css | Purchasing interface |
 | desk/ | Bundled Demand Desk client and planning logic |
 | connect-desk.mjs | Installs the optional connector into a separate checkout |
-| assets/ | Offline font and icons with their licenses |
+| assets/ | Offline font, icons and ZXing barcode decoder with their licenses |
 | backup.mjs | Checked database snapshots |
 
 ## Change and test

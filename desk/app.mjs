@@ -64,10 +64,12 @@ function table(target, heads, rows, label) {
   $(target).replaceChildren(wrap);
 }
 function render() {
-  result = calculate(plan, {
-    uplift: +$("uplift").value,
-    delay: +$("delay").value,
-  });
+  result =
+    state.outlook ||
+    calculate(plan, {
+      uplift: +$("uplift").value,
+      delay: +$("delay").value,
+    });
   const { weeks, actions, materials, products } = result;
   const atRisk = materials.filter((m) =>
     m.buckets.some((b) => b.baseline < 0),
@@ -140,7 +142,8 @@ function render() {
             "Need " +
               number.format(b.demand) +
               " · Due " +
-              number.format(b.receipt),
+              number.format(b.receipt) +
+              (b.expired ? " · Expires " + number.format(b.expired) : ""),
             "dim",
           ),
         );
@@ -230,6 +233,7 @@ function display(data) {
   }
   const ledger = node("div");
   const wasOpen = $("inventoryBins")?.open || false;
+  const traceOpen = $("tracePanel")?.open || false;
   ledger.id = "balances";
   inventory.replaceChildren(
     node("h2", "Live inventory"),
@@ -247,6 +251,9 @@ function display(data) {
       "Production supply",
       "Available",
       "Held",
+      "Expired",
+      "Expiring ≤30d",
+      "Unidentified",
       "On order",
       "Reorder at",
       "Suggested",
@@ -258,7 +265,10 @@ function display(data) {
       x.onHand,
       x.site || "All warehouses",
       x.available,
-      x.held,
+      x.held + (x.blocked || 0),
+      x.expired || 0,
+      x.expiring || 0,
+      x.pending || 0,
       x.summary.incoming,
       x.point,
       x.summary.qty,
@@ -281,6 +291,43 @@ function display(data) {
   target.id = "binStock";
   expand.append(node("summary", "Warehouse and bin balances"), target);
   inventory.append(expand);
+  const trace = node("details");
+  const traceTable = node("div");
+  traceTable.id = "lotRows";
+  trace.id = "tracePanel";
+  trace.open = traceOpen;
+  trace.append(node("summary", "Lot and serial availability"), traceTable);
+  inventory.append(trace);
+  table(
+    "lotRows",
+    ["SKU", "Trace", "Lot", "Serial", "Expires", "Bin", "Qty", "Status"],
+    data.inventory.flatMap((x) =>
+      (x.lots || []).flatMap((l) =>
+        Object.entries(l.bins)
+          .filter(([, n]) => n)
+          .map(([path, n]) => {
+            const b = locations.find((b) => b.path === path);
+            return [
+              x.id,
+              l.id,
+              l.lot || "—",
+              l.serial || "—",
+              l.expiry || "—",
+              path,
+              n,
+              ["Expired", "On hold"].includes(l.status)
+                ? l.status
+                : !b?.available
+                  ? "Hold bin"
+                  : x.site && x.site !== b.site
+                    ? "Other warehouse"
+                    : l.status,
+            ];
+          }),
+      ),
+    ),
+    "Traceable production stock",
+  );
   table(
     "binStock",
     ["SKU", "Bin", "On hand", "Incoming", "Planning"],
