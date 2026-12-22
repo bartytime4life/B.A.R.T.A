@@ -27,6 +27,7 @@ import {
   feedState,
   forecasts,
 } from "./intelligence.mjs";
+import { monitorTower } from "./tower.mjs";
 import { twin } from "./assets/twin.mjs";
 import { cascade } from "./assets/cascade.mjs";
 import { networkSummary } from "./network.mjs";
@@ -90,6 +91,123 @@ if (!process.argv[2]) {
     f = { id: 6, role: "Finance" };
   const db = initial("demo");
   const independent = initial("empty");
+  {
+    const db = initial("demo"),
+      before = JSON.stringify(db.orders);
+    const tower = monitorTower(db);
+    const c = tower.cases.find((c) => c.kind === "Inbound");
+    assert.ok(c);
+    const id = c.id;
+    const count = tower.cases.length;
+    const rule = {
+      type: "setTowerRule",
+      id: "Inbound",
+      data: { team: "Quality", critical: 0, high: 2 },
+    };
+    const admin = { ...a, role: "Admin", name: "Admin" };
+    assert.throws(() => apply(db, p, rule), /denied/);
+    assert.throws(
+      () =>
+        apply(db, admin, {
+          ...rule,
+          data: { team: "Quality", critical: 3, high: 2 },
+        }),
+      /Critical/,
+    );
+    apply(db, admin, rule);
+    assert.equal(c.team, "Buyer");
+    assert.equal(c.due, day(1));
+    const act = (user, type, data) => apply(db, user, { id, type, data });
+    const snapshot = JSON.stringify(tower);
+    db.scenario = { delay: 4, uplift: 100 };
+    assert.equal(JSON.stringify(monitorTower(db)), snapshot);
+    assert.throws(() => act(r, "claimException"), /denied/);
+    assert.throws(() => act(b, "claimException"), /denied/);
+    act(a, "claimException");
+    assert.throws(() => act(p, "claimException"), /Already/);
+    assert.throws(() => act(p, "respondException", { notes: "No" }), /owner/);
+    act(a, "releaseException", { notes: "Coverage change" });
+    act(p, "claimException");
+    const submit = () =>
+      act(p, "respondException", { notes: "Confirmed with team" });
+    submit();
+    const ok = { decision: "Accept", notes: "Evidence checked" };
+    assert.throws(
+      () => act({ ...p, role: "Admin" }, "reviewException", ok),
+      /Independent/,
+    );
+    act(b, "reviewException", { ...ok, decision: "Return" });
+    assert.equal(c.status, "Working");
+    submit();
+    act(b, "reviewException", ok);
+    assert.equal(c.status, "Monitoring");
+    assert.equal(JSON.stringify(db.orders), before);
+    const order = db.orders.find((o) => o.id === c.ref);
+    order.due = day(-9);
+    monitorTower(db);
+    assert.equal(c.status, "Working");
+    assert.equal(tower.cases.length, count);
+    assert.equal(tower.daily.length, 1);
+    monitorTower(db, day(2));
+    monitorTower(db, day(2));
+    assert.equal(
+      c.log.filter((e) => e.event.startsWith("Escalated")).length,
+      1,
+    );
+    assert.equal(c.escalated, day(2));
+    order.status = "Received";
+    monitorTower(db, day(3));
+    assert.equal(c.status, "Cleared");
+    assert.throws(() => act(a, "claimException"), /no longer/);
+    order.status = "Issued";
+    monitorTower(db, day(4));
+    const fresh = tower.cases.find((x) => x.key === c.key && !x.closed);
+    assert.equal(fresh.team, "Quality");
+    assert.equal(fresh.due, day(4));
+    assert.equal(tower.cases.filter((x) => x.key === c.key).length, 2);
+    assert.equal(
+      tower.cases.filter((x) => x.key === c.key && !x.closed).length,
+      1,
+    );
+    for (let n = 5; n <= 35; n++) monitorTower(db, day(n));
+    assert.equal(tower.daily.length, 30);
+    const empty = initial("empty");
+    assert.equal(monitorTower(empty).daily[0].active, 0);
+    empty.quality = [
+      {
+        id: "QC-1",
+        supplier: "Mill",
+        sku: "X",
+        scar: { id: "SCAR-1", due: day(-1), status: "Open" },
+      },
+    ];
+    empty.twinPlans = [
+      {
+        id: "TWIN-1",
+        name: "Alternate supply",
+        owner: "Planner",
+        status: "Approved",
+        result: { tasks: [{ due: day(-1) }] },
+        done: [],
+      },
+    ];
+    empty.watches = [
+      { id: "W-1", place: "Port", signals: [{ id: "A", current: true }] },
+    ];
+    assert.deepEqual(
+      monitorTower(empty)
+        .cases.map((c) => c.kind)
+        .sort(),
+      ["Contingency", "Intelligence", "Quality"],
+    );
+    empty.quality[0].scar.status = "Closed";
+    empty.twinPlans[0].done.push({ index: 0 });
+    empty.watches[0].signals[0].review = {};
+    assert.equal(monitorTower(empty).daily[0].active, 0);
+    console.log(
+      "Tower isolation, permissions, review, reassignment, escalation, auto-clear, recurrence and trend retention passed",
+    );
+  }
   {
     const db = initial("empty");
     const start = day(

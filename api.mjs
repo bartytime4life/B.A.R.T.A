@@ -147,6 +147,11 @@ function session(res, user, secure) {
   );
 }
 const attempts = new Map();
+import { monitorTower } from "./tower.mjs";
+function serializeWorkspace(db) {
+  monitorTower(db);
+  return JSON.stringify(db);
+}
 let lastCheck;
 function refreshExpiry() {
   const today = day();
@@ -158,10 +163,11 @@ function refreshExpiry() {
     const recordAlerts = alerts.watch(db);
     const notices = reminders(db) + monitorCompliance(db) + monitorRisk(db);
     recordAlerts();
-    if (!notices && db.asOf === today && db.inventory?.every((x) => x.cost))
-      return;
-    reconcile(db);
-    const generated = replenish(db);
+    const refreshStock =
+      notices || db.asOf !== today || !db.inventory?.every((x) => x.cost);
+    if (!refreshStock && db.tower?.daily.at(-1)?.date === today) return;
+    if (refreshStock) reconcile(db);
+    const generated = refreshStock ? replenish(db) : [];
     if (generated.length)
       audit(
         { id: 0, name: "Replenishment", login: "system" },
@@ -169,7 +175,7 @@ function refreshExpiry() {
       );
     run(
       "UPDATE workspace SET revision=revision+1,data=? WHERE id=1",
-      JSON.stringify(db),
+      serializeWorkspace(db),
     );
   });
   lastCheck = today;
@@ -218,7 +224,7 @@ async function refreshFeed() {
       );
       run(
         "UPDATE workspace SET revision=revision+1,data=? WHERE id=1",
-        JSON.stringify(db),
+        serializeWorkspace(db),
       );
     });
   } finally {
@@ -268,7 +274,7 @@ export async function pollRisk(
         );
       run(
         "UPDATE workspace SET revision=revision+1,data=? WHERE id=1",
-        JSON.stringify(db),
+        serializeWorkspace(db),
       );
     });
   } finally {
@@ -316,6 +322,39 @@ function snapshot(user, desk = false) {
     contract.summary = agreement(db, contract);
   if (desk)
     return {
+      tower:
+        continuityRoles.includes(user.role) && db.tower
+          ? {
+              stats: db.tower.daily.at(-1),
+              cases: db.tower.cases
+                .filter((c) => !c.closed)
+                .map(
+                  ({
+                    id,
+                    kind,
+                    ref,
+                    detail,
+                    next,
+                    status,
+                    owner,
+                    team,
+                    severity,
+                    due,
+                  }) => ({
+                    id,
+                    kind,
+                    ref,
+                    detail,
+                    next,
+                    status,
+                    owner,
+                    team,
+                    severity,
+                    due,
+                  }),
+                ),
+            }
+          : null,
       twin: continuityRoles.includes(user.role) ? liveTwin(db, risks) : null,
       networkSites: continuityRoles.includes(user.role) ? networkSites : [],
       exposure: risks,
@@ -509,6 +548,7 @@ function snapshot(user, desk = false) {
   db.scorecards = cards;
   db.exposure = risks;
   if (!continuityRoles.includes(user.role)) {
+    delete db.tower;
     delete db.twinPlans;
     delete db.network;
     delete db.continuity;
@@ -615,7 +655,7 @@ export async function api(req, res, path) {
         const u = addUser(v, "Admin");
         const db = initial(v.mode, v.legacy);
         if (v.company?.trim()) db.company = v.company.trim();
-        run("INSERT INTO workspace VALUES(1,1,?)", JSON.stringify(db));
+        run("INSERT INTO workspace VALUES(1,1,?)", serializeWorkspace(db));
         audit(u, "Workspace initialized · " + v.mode);
         return u;
       });
@@ -697,6 +737,7 @@ export async function api(req, res, path) {
           "reportDisruption",
           "plantLoss",
           "captureTwin",
+          "claimException",
         ].includes(v.type),
       "Desk action required",
       403,
@@ -901,7 +942,7 @@ export async function api(req, res, path) {
       audit(user, msg);
       run(
         "UPDATE workspace SET revision=revision+1,data=? WHERE id=1",
-        JSON.stringify(db),
+        serializeWorkspace(db),
       );
       return msg;
     });

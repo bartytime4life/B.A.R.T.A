@@ -1127,3 +1127,103 @@ dialog video {
     font-size: 0;
   }
 }
+.towerStamp {
+  color: #586c81;
+  margin: 0 0 18px;
+}
+.towerCharts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin: 18px 0;
+}
+.towerCharts section,
+.towerList {
+  padding: 20px;
+  min-width: 0;
+}
+.towerBar {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 105px 1fr 32px;
+  text-align: left;
+  border: none;
+  padding: 9px 0;
+}
+.towerBar span,
+.towerBar i {
+  display: block;
+  background: #e8eef4;
+  height: 10px;
+  border-radius: 8px;
+}
+.towerBar i {
+  background: #067e73;
+}
+.towerTrend {
+  display: flex;
+  overflow-x: auto;
+  align-items: flex-end;
+  gap: 10px;
+  min-height: 126px;
+}
+.towerTrend div {
+  display: grid;
+  text-align: center;
+  min-width: 42px;
+  gap: 4px;
+}
+.towerTrend i {
+  display: flex;
+  align-items: end;
+  background: #3876a9;
+  border-radius: 4px 4px 0 0;
+}
+.towerTrend b {
+  display: block;
+  background: #c04444;
+  width: 100%;
+}
+.towerTag {
+  padding: 4px 9px;
+  border-radius: 12px;
+  background: #fff2d8;
+  color: #8a5110;
+  font-weight: 600;
+}
+.towerTag.hot {
+  background: #ffe7e3;
+  color: #a3312b;
+}
+.towerList .tools {
+  margin: 15px 0;
+  flex-wrap: wrap;
+}
+.towerList td:nth-child(4) {
+  white-space: normal;
+  min-width: 195px;
+  max-width: 330px;
+}
+@media (max-width: 850px) {
+  .towerCharts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.towerList select {
+  width: auto;
+  min-width: 150px;
+}
+.towerList + .towerList,
+.metrics + .towerStamp {
+  margin-top: 18px;
+}
+.towerPeriod {
+  margin: 12px 0 18px;
+  flex-wrap: wrap;
+}
+@media (max-width: 550px) {
+  .towerList .split {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+}

@@ -439,6 +439,72 @@ function continuityPanel(inventory, data, expanded) {
     );
   }
 }
+function displayTower(data) {
+  let panel = $("towerPanel");
+  if (!data.tower) {
+    panel?.remove();
+    return;
+  }
+  if (!panel) {
+    panel = node("details", undefined, "card");
+    panel.id = "towerPanel";
+    $("metrics").after(panel);
+  }
+  const { stats, cases } = data.tower;
+  const target = node("div");
+  target.id = "towerQueue";
+  panel.replaceChildren(
+    node(
+      "summary",
+      "Control tower · " +
+        stats.active +
+        " active · " +
+        stats.critical +
+        " critical · " +
+        stats.escalated +
+        " escalated",
+    ),
+    node(
+      "p",
+      stats.late +
+        " overdue orders · " +
+        stats.short +
+        " materials short · " +
+        stats.products +
+        " products exposed. Live plan only.",
+    ),
+    target,
+  );
+  table(
+    target.id,
+    [
+      "Exception",
+      "Source",
+      "Impact",
+      "Response",
+      "Owner / team",
+      "Due",
+      "Status",
+    ],
+    cases.map((c) => {
+      const button = node("button", "Claim " + c.id);
+      button.onclick = () => commit({ type: "claimException", id: c.id });
+      return [
+        c.id + " · " + c.severity,
+        c.kind + " · " + c.ref,
+        c.detail,
+        c.next,
+        c.owner?.name || c.team,
+        c.due,
+        c.status === "New" &&
+        ["Admin", "Buyer", "Planner", "Quality"].includes(data.user.role)
+          ? button
+          : c.status,
+      ];
+    }),
+    "Live exceptions",
+  );
+}
 function displayTwin(inventory, data, expanded) {
   const t = data.twin;
   if (!t) return;
@@ -509,6 +575,7 @@ function display(data) {
   $("badge").textContent = "LIVE · " + data.user.name + " · " + data.user.role;
   $("uplift").value = data.scenario.uplift;
   $("delay").value = data.scenario.delay;
+  displayTower(data);
   plan = data.plan;
   decisions.clear();
   for (const [k, v] of Object.entries(data.decisions)) decisions.set(k, v);

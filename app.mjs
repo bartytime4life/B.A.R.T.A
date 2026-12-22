@@ -274,6 +274,7 @@ function show(title, body) {
 }
 const nav = {
   Overview: "layout-dashboard",
+  "Control tower": "radio",
   Demand: "layers",
   Requisitions: "clipboard-list",
   Sourcing: "git-compare-arrows",
@@ -352,7 +353,51 @@ function alerts() {
   const forecast = can("Buyer", "Quality", "Planner", "Approver")
     ? db.exposure.filter((r) => r.outlook.predictive).length
     : 0;
+  const responses =
+    can("Approver") &&
+    db.tower?.cases.filter(
+      (c) => c.status === "Review" && c.owner.id !== user.id,
+    ).length;
+  const urgent = db.tower?.cases.filter(
+    (c) => c.status === "New" && c.severity === "Critical",
+  ).length;
   return [
+    ...(responses
+      ? [
+          [
+            "clipboard-check",
+            "Responses to review",
+            responses,
+            "Control tower",
+            "Review",
+            "blue",
+          ],
+        ]
+      : []),
+    ...(urgent
+      ? [
+          [
+            "radio",
+            "Unclaimed critical exceptions",
+            urgent,
+            "Control tower",
+            "Critical",
+            "red",
+          ],
+        ]
+      : []),
+    ...(db.tower?.daily.at(-1)?.escalated
+      ? [
+          [
+            "radio",
+            "Escalated exceptions",
+            db.tower.daily.at(-1).escalated,
+            "Control tower",
+            "Escalated",
+            "red",
+          ],
+        ]
+      : []),
     ...(reviews
       ? [["layers", "Contingency reviews", reviews, "Twin", "", "orange"]]
       : []),
@@ -534,12 +579,16 @@ function render() {
   actions = [];
   if (user.role === "Supplier") return renderSupplier();
   let p = decodeURIComponent(location.hash.slice(1));
-  page = Object.hasOwn(nav, p) ? p : "Overview";
+  page =
+    Object.hasOwn(nav, p) && (p !== "Control tower" || db.tower)
+      ? p
+      : "Overview";
   const title = labels[page] || page;
   document.title = title + " · Purchasing Manager";
   $("aside").innerHTML =
     `<div class="brand"><svg width="36" height="39" viewBox="0 0 36 39"><path fill="#36d6bc" d="M1 10 18 1l17 9-17 9z"/><path fill="#14ad9d" d="M1 14l17 9 17-9v6l-17 9-17-9z"/><path fill="#83f1d6" d="M1 24l17 9 17-9v5l-17 9-17-9z"/></svg><strong>Purchasing<small>MANAGER</small></strong></div><nav>` +
     Object.entries(nav)
+      .filter(([k]) => k !== "Control tower" || db.tower)
       .map(
         ([k, ic]) =>
           (({
@@ -610,6 +659,7 @@ function render() {
     "</button>";
   if (page === "Settings")
     $("main").innerHTML = "<h1>Settings</h1>" + settingsBody();
+  else if (page === "Control tower") towerDashboard();
   else if (page === "Overview") dashboard();
   else if (page === "Reports") reports();
   else listing();
@@ -4940,6 +4990,531 @@ function supplierNetwork(simulation = null) {
       ". Select a material for weekly effects. Product links come from bills of materials. Actual production losses require review.</p>" +
       table(impact),
   );
+}
+function towerDetail(c) {
+  const { id, status, owner } = c;
+  const mine = owner?.id === user.id;
+  const operate = can("Buyer", "Quality", "Planner");
+  const action = (type, title) =>
+    btn(title, () =>
+      form(
+        title,
+        (type === "reviewException"
+          ? field("Decision", "decision", "Accept", ["Accept", "Return"])
+          : "") + field("Evidence or reason", "notes"),
+        "Record decision",
+        (data) => change({ type, id, data }),
+      ),
+    );
+  const source = () => {
+    switch (c.kind) {
+      case "Inbound":
+        return detail(db.orders.find((o) => o.id === c.ref));
+      case "Disruption":
+        return continuityFile(db.exposure.find((x) => x.id === c.ref));
+      case "Outage":
+        return supplierNetwork();
+      case "Intelligence":
+        return intelligence();
+      case "Quality":
+        return qualityDetail(inspections().find((q) => q.id === c.ref));
+      case "Contingency":
+        return showTwin(
+          null,
+          db.twinPlans.find((p) => p.id === c.ref),
+        );
+      default:
+        return showTwin();
+    }
+  };
+  show(
+    id + " · " + c.kind + " · " + c.ref,
+    "<p>" +
+      esc(c.detail) +
+      "</p><p><strong>" +
+      esc(c.status + " · " + (owner?.name || c.team) + " · due " + c.due) +
+      "</strong></p><h3>Recommended response</h3><p>" +
+      esc(c.next) +
+      "</p>" +
+      '<div class="tools">' +
+      (!c.closed ? btn("Inspect source", source, "arrow-up-right") : "") +
+      (operate && status === "New"
+        ? btn(
+            "Claim exception",
+            () => change({ type: "claimException", id }),
+            "user-check",
+            "primary",
+          )
+        : "") +
+      (operate && mine && status === "Working"
+        ? action("respondException", "Submit response")
+        : "") +
+      (operate && (mine || can()) && status === "Working"
+        ? action("releaseException", "Release to team")
+        : "") +
+      (can("Approver") && !mine && status === "Review"
+        ? action("reviewException", "Review response")
+        : "") +
+      "</div><p>Accepted responses remain under monitoring until the source clears. A change in impact requires another review.</p>" +
+      table([
+        ["When", "By", "Event", "Notes"],
+        c.log.map((e) =>
+          row([
+            esc(new Date(e.time).toLocaleString()),
+            esc(e.by),
+            esc(e.event),
+            esc(e.notes),
+          ]),
+        ),
+      ]),
+  );
+}
+function towerRules() {
+  const rules = db.tower.rules || [];
+  show(
+    "Response rules",
+    "<p>New cases go to the selected queue. Deadlines use calendar days. Zero means due today. Open cases retain their existing queue and deadlines.</p>" +
+      table([
+        ["Source", "Queue", "Critical days", "High days", "Updated by"],
+        rules.map((r) =>
+          row(
+            [
+              esc(r.kind),
+              esc(r.team),
+              r.critical,
+              r.high,
+              esc(r.updated?.by || "Default"),
+            ],
+            () =>
+              form(
+                "Routing · " + r.kind,
+                field("Queue", "team", r.team, [
+                  "Buyer",
+                  "Planner",
+                  "Quality",
+                ]) +
+                  whole("Critical · days", "critical", r.critical, 0, 30) +
+                  whole("High · days", "high", r.high, 0, 30),
+                "Save rule",
+                (v) =>
+                  change({
+                    type: "setTowerRule",
+                    id: r.kind,
+                    data: {
+                      team: v.team,
+                      critical: +v.critical,
+                      high: +v.high,
+                    },
+                  }),
+              ),
+          ),
+        ),
+      ]),
+  );
+}
+function towerExecutive() {
+  const { cases, daily } = db.tower,
+    stats = daily.at(-1);
+  const active = cases.filter((c) => !c.closed);
+  const n = Number(query) || 7;
+  const start = shift(stats.date, 1 - n);
+  const opened = cases.filter((c) => c.opened >= start);
+  const closed = cases.filter((c) => c.closed >= start);
+  const avg = closed.length
+    ? (
+        closed.reduce(
+          (sum, c) =>
+            sum + (Date.parse(c.closed) - Date.parse(c.opened)) / 86400000,
+          0,
+        ) / closed.length
+      ).toFixed(1) + " days"
+    : "—";
+  const inbound = new Set(
+    active.filter((c) => c.kind === "Inbound").map((c) => c.ref),
+  );
+  const orders = db.orders.filter(open),
+    exposure = orders.filter((o) => inbound.has(o.id));
+  const openValue = (list) =>
+    list.reduce(
+      (sum, o) =>
+        sum +
+        o.lines.reduce(
+          (s, l) =>
+            s + Math.round(Math.max(0, l.qty - l.received) * l.price * 100),
+          0,
+        ),
+      0,
+    ) / 100;
+  const cards = db.scorecards;
+  const ontime = cards.reduce((s, c) => s + c.onTime, 0);
+  const measured = cards.reduce((s, c) => s + c.onTime + c.late + c.overdue, 0);
+  const vendors = cards
+    .map((c) => ({ c, orders: exposure.filter((o) => o.supplier === c.name) }))
+    .filter((x) => x.orders.length || x.c.risk === "High")
+    .sort((a, b) => openValue(b.orders) - openValue(a.orders));
+  const vendorRows = [
+    [
+      "Supplier",
+      "Risk",
+      "On time",
+      "Flagged orders",
+      "Outstanding value",
+      "Corrective actions",
+    ],
+    vendors.map(({ c, orders }) =>
+      row(
+        [
+          esc(c.name),
+          esc(c.risk),
+          onTime(c),
+          orders.length,
+          money(openValue(orders)),
+          c.corrective,
+        ],
+        () => scoreDetail(c),
+      ),
+    ),
+  ];
+  const teams = [
+    [
+      "Queue",
+      "Active",
+      "Unclaimed",
+      "In review",
+      "Past deadline",
+      "Cleared in period",
+    ],
+    ["Buyer", "Planner", "Quality"].map((team) => {
+      const items = active.filter((c) => c.team === team);
+      return row([
+        team,
+        items.length,
+        items.filter((c) => !c.owner).length,
+        items.filter((c) => c.status === "Review").length,
+        items.filter((c) => c.escalated && c.status !== "Monitoring").length,
+        closed.filter((c) => c.team === team).length,
+      ]);
+    }),
+  ];
+  const totals = [
+    [
+      "At-risk inbound value",
+      money(openValue(exposure), 0),
+      exposure.length + " of " + orders.length + " open orders",
+      "truck",
+      "orange",
+      () => {
+        query = "Inbound";
+        filter = "Active";
+        render();
+      },
+    ],
+    [
+      "Delivery performance",
+      measured ? Math.round((1000 * ontime) / measured) / 10 + "%" : "—",
+      ontime + " on time / " + measured + " measured",
+      "chart-column",
+      "blue",
+      () => go("Scorecards"),
+    ],
+    [
+      "Cases cleared",
+      closed.length,
+      opened.length + " opened in " + n + " days",
+      "circle-check-big",
+      "teal",
+      () => {
+        query = "";
+        filter = "Cleared";
+        render();
+      },
+    ],
+    [
+      "Mean time to clear",
+      avg,
+      "Cases cleared in " + n + " days",
+      "history",
+      "blue",
+      () => {
+        query = "";
+        filter = "Cleared";
+        render();
+      },
+    ],
+  ];
+  const history = [
+    [
+      "Date",
+      "Active",
+      "Critical",
+      "Escalated",
+      "Materials short",
+      "Products exposed",
+      "Orders overdue",
+    ],
+    daily
+      .filter((d) => d.date >= start)
+      .reverse()
+      .map((d) =>
+        row([
+          d.date,
+          d.active,
+          d.critical,
+          d.escalated,
+          d.short,
+          d.products,
+          d.late,
+        ]),
+      ),
+  ];
+  $("main").innerHTML =
+    '<div class="heading"><h1>Executive dashboard</h1><div class="tools">' +
+    btn("Operations", () => go("Control tower"), "radio") +
+    btn(
+      "Export daily metrics",
+      () => csv(...history, "Operations-daily"),
+      "download",
+    ) +
+    '</div></div><div class="tools towerPeriod">Reporting window ' +
+    [7, 14, 30]
+      .map((x) =>
+        btn(
+          x + " days",
+          () => {
+            query = String(x);
+            render();
+          },
+          "",
+          x === n ? "primary" : "",
+        ),
+      )
+      .join("") +
+    "</div>" +
+    '<div class="metrics">' +
+    totals
+      .map(
+        ([label, value, note, ic, color, fn]) =>
+          '<button class="card metric" ' +
+          act(fn) +
+          '><div><span class="tile ' +
+          color +
+          '">' +
+          icon(ic) +
+          "</span>" +
+          label +
+          "</div><strong>" +
+          esc(value) +
+          "</strong><small>" +
+          esc(note) +
+          "</small></button>",
+      )
+      .join("") +
+    "</div>" +
+    '<p class="towerStamp">Exposure uses outstanding line value on flagged open orders. Delivery performance covers all dated completions and open overdue orders. The reporting window applies to case activity and daily history.</p>' +
+    '<section class="card towerList"><div class="split"><h2>Supplier exposure</h2>' +
+    btn(
+      "Export suppliers",
+      () => csv(...vendorRows, "Supplier-exposure"),
+      "download",
+    ) +
+    "</div><p>High-risk suppliers and suppliers with inbound exceptions. Select a supplier for its scorecard.</p>" +
+    table(vendorRows) +
+    "</section>" +
+    '<section class="card towerList"><h2>Response by queue</h2>' +
+    table(teams) +
+    "</section>" +
+    '<section class="card towerList"><h2>Daily operations</h2><p>Latest snapshot per recorded day. Today is still in progress.</p>' +
+    table(history) +
+    "</section>";
+}
+function towerDashboard() {
+  if (filter === "Executive") return towerExecutive();
+  const { cases, daily } = db.tower,
+    stats = daily.at(-1);
+  const active = cases.filter((c) => !c.closed);
+  const escalated = (c) => c.escalated && c.status !== "Monitoring";
+  const views = {
+    Active: (c) => !c.closed,
+    Critical: (c) => !c.closed && c.severity === "Critical",
+    Escalated: (c) => !c.closed && escalated(c),
+    "My work": (c) => !c.closed && c.owner?.id === user.id,
+    Review: (c) => c.status === "Review",
+    Monitoring: (c) => c.status === "Monitoring",
+    Cleared: (c) => !!c.closed,
+  };
+  const choice = Object.hasOwn(views, filter) ? filter : "Active";
+  const kinds = [...new Set(cases.map((c) => c.kind))].sort();
+  const select = (view, kind = "") => {
+    filter = view;
+    query = kind;
+    render();
+  };
+  const rank = (c) =>
+    Number(!!escalated(c)) * 2 + Number(c.severity === "Critical");
+  const list = cases
+    .filter((c) => views[choice](c) && (!query || query === c.kind))
+    .sort((a, b) => rank(b) - rank(a) || a.due.localeCompare(b.due));
+  const dataset = [
+    ["Case", "Priority", "Source", "Impact", "Owner / queue", "Due", "Status"],
+    list.map((c) =>
+      row(
+        [
+          c.id,
+          '<span class="towerTag ' +
+            (c.severity === "Critical" ? "hot" : "") +
+            '">' +
+            c.severity +
+            "</span>",
+          esc(c.kind + " · " + c.ref),
+          esc(c.detail),
+          esc(c.owner?.name || c.team),
+          c.due,
+          esc(c.status + (!c.closed && escalated(c) ? " · Escalated" : "")),
+        ],
+        () => towerDetail(c),
+      ),
+    ),
+  ];
+  const metrics = [
+    [
+      "radio",
+      "Active exceptions",
+      stats.active,
+      "blue",
+      stats.critical + " critical · " + stats.escalated + " escalated",
+      "Active",
+      "",
+    ],
+    [
+      "boxes",
+      "Material shortages",
+      stats.materials ? stats.short + " / " + stats.materials : "—",
+      "orange",
+      stats.materials
+        ? stats.products + " products exposed"
+        : "No production plan",
+      "Active",
+      "Shortage",
+    ],
+    [
+      "truck",
+      "Overdue orders",
+      stats.late + " / " + stats.orders,
+      "red",
+      "Across open purchase orders",
+      "Active",
+      "Inbound",
+    ],
+    [
+      "clipboard-check",
+      "Awaiting review",
+      cases.filter(views.Review).length,
+      "green",
+      cases.filter((c) => c.closed === day()).length + " cleared today",
+      "Review",
+      "",
+    ],
+  ];
+  const bars = kinds
+    .map((k) => [k, active.filter((c) => c.kind === k).length])
+    .filter((x) => x[1])
+    .sort((a, b) => b[1] - a[1]);
+  const history = daily.slice(-14),
+    max = Math.max(1, ...history.map((d) => d.active));
+  $("main").innerHTML =
+    '<div class="heading"><h1>Control tower</h1><div class="tools">' +
+    btn("Digital twin", () => showTwin(), "layers") +
+    btn("Executive dashboard", () => select("Executive"), "chart-column") +
+    (can() && db.tower.rules
+      ? btn("Response rules", towerRules, "settings")
+      : "") +
+    btn("Export queue", () => csv(...dataset, "Exceptions"), "download") +
+    "</div></div>" +
+    '<p class="towerStamp">' +
+    esc(
+      (db.sync?.plan?.title || "No shared plan") +
+        " · Live operations · revision " +
+        revision +
+        " · " +
+        new Date().toLocaleString(),
+    ) +
+    "</p>" +
+    '<div class="metrics">' +
+    metrics
+      .map(
+        ([ic, label, n, color, note, view, kind]) =>
+          '<button class="card metric" ' +
+          act(() => select(view, kind)) +
+          '><div><span class="tile ' +
+          color +
+          '">' +
+          icon(ic) +
+          "</span>" +
+          label +
+          "</div><strong>" +
+          n +
+          "</strong><small>" +
+          note +
+          "</small></button>",
+      )
+      .join("") +
+    "</div>" +
+    '<div class="towerCharts"><section class="card"><h2>Active by source</h2>' +
+    (bars
+      .map(
+        ([k, n]) =>
+          '<button class="towerBar" ' +
+          act(() => select("Active", k)) +
+          ">" +
+          esc(k) +
+          '<span><i style="width:' +
+          (100 * n) / stats.active +
+          '%"></i></span>' +
+          n +
+          "</button>",
+      )
+      .join("") || "<p>No open exceptions.</p>") +
+    '</section><section class="card"><h2>Daily workload</h2><p>Active cases · critical in red</p><div class="towerTrend">' +
+    history
+      .map(
+        (d) =>
+          '<div title="' +
+          d.date +
+          " · " +
+          d.critical +
+          ' critical"><strong>' +
+          d.active +
+          '</strong><i style="height:' +
+          Math.round((d.active / max) * 80) +
+          'px"><b style="height:' +
+          (100 * d.critical) / (d.active || 1) +
+          '%"></b></i><small>' +
+          d.date.slice(5) +
+          "</small></div>",
+      )
+      .join("") +
+    "</div></section></div>" +
+    '<section class="card towerList"><div class="split"><h2>Exception queue</h2><select aria-label="Exception source" id="towerKind"><option value="">All sources</option>' +
+    kinds
+      .map(
+        (k) =>
+          "<option " +
+          (query === k ? "selected" : "") +
+          ">" +
+          esc(k) +
+          "</option>",
+      )
+      .join("") +
+    '</select></div><div class="tools">' +
+    Object.keys(views)
+      .map((v) =>
+        btn(v, () => select(v, query), "", choice === v ? "primary" : ""),
+      )
+      .join("") +
+    "</div>" +
+    table(dataset) +
+    "</section>";
+  $("#towerKind").onchange = (e) => select(choice, e.target.value);
 }
 function twinChart(weeks) {
   if (!weeks) return "";

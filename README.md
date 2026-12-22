@@ -45,6 +45,33 @@ The server validates writes against the current workspace revision. A concurrent
 
 Open **Continuity** from Demand, Inventory, Suppliers or Scorecards. Select a material to see its primary source, forecast minimum, delayed or declined orders, disruptions and recovery options. The production plan supplies the primary name when available. Otherwise the inventory supplier is used. Export the exposure list to CSV for review.
 
+### Supply chain control tower
+
+Open **Control tower** in Purchasing Manager or expand **Control tower** in Production Demand Desk. Both read the shared workspace roughly every 1.3 seconds. New revisions refresh the dashboard. Purchasing Manager defers refresh during an open dialog and rejects stale saves. Watch the connection indicator if either server is unavailable. News, weather and other external integrations still follow their own refresh schedules.
+
+The server checks the following sources on workspace updates and during daily refresh. The live plan includes mapped facility outages and linked receipts. Demand Desk sliders and digital twin simulations stay outside the exception queue. Without a plan the tower still tracks operational records such as purchase orders.
+
+| Source | What opens a case | Default queue |
+| --- | --- | --- |
+| Shortage | A projected negative weekly material balance. A shortage within seven days is critical. | Planner |
+| Inbound | An open order is overdue, declined or has a late promise or shipment. Overdue and declined orders are critical. | Buyer |
+| Outage | An open facility loss. At least 50% loss or overdue recovery is critical. | Buyer |
+| Disruption | An unresolved supplier incident. Critical severity or overdue recovery is critical. | Buyer |
+| Quality | Supplier corrective action due today or overdue. Overdue cases are critical. | Quality |
+| Contingency | An approved, unarchived scenario has overdue tasks. These cases are critical. | Planner |
+| Intelligence | A monitored location has current signals awaiting review. | Quality |
+
+**Response workflow**
+
+1. An Admin can change the queue and calendar-day deadlines per source under **Response rules**. Defaults are one day for Critical and three days for High. Zero means today. Rules apply to new cases. A later rise to Critical can shorten an existing deadline. Missed deadlines escalate in the app after the due date. No external messages or orders are sent by the tower.
+2. Buyers, Planners, Quality users and Admins can claim work in either app. Queues indicate responsibility and allow cross-team coverage. Open the case in Purchasing Manager to inspect the source, record evidence or release it back to the queue. An Admin can release another owner's working case.
+3. A different Approver or Admin accepts or returns the response. Accepted responses stay visible under **Monitoring**. Changed impact can send them back to the owner. Correct the underlying record through its usual workflow. When the triggering condition clears, the server closes the case automatically. A recurrence opens a new case with its own history. The shared desk displays active cases and omits review notes.
+4. Filter by source, priority or status, or select **My work** and choose **Export queue** for CSV. **Executive dashboard** shows current supplier exposure, delivery performance, response queues and 7-, 14- or 30-day case activity. Export supplier exposure or daily metrics separately.
+
+At-risk inbound value sums remaining quantities times workspace unit prices on flagged orders, before taxes and landed costs. This amount represents open commitments. Actual loss depends on the outcome of each delivery. On-time performance uses all dated completions and open overdue orders. Mean time to clear uses calendar days between detection and clearance for cases cleared during the selected period. The server retains the latest snapshot for each of 30 recorded days starting at first use. Days without a reading are omitted.
+
+[Operations preview](control-tower-demo.png) · [Executive dashboard preview](executive-dashboard-demo.png)
+
 ### Supply chain digital twin
 
 Load a production plan in Production Demand Desk. In Purchasing Manager, open **Scorecards → Digital twin** to compare the current plan, a disruption and a proposed recovery. Demand Desk also shows scores, proposed tasks and shared scenario status under **Live inventory → Digital twin**. **Save contingency scenario** there captures the current Demand Desk settings. Simulations leave production demand, orders and inventory unchanged.

@@ -105,6 +105,66 @@ try {
   const desk = watch(await p.context().newPage());
   await desk.goto(checkout ? "http://127.0.0.1:3000/" : base + "/desk/");
   await desk.waitForSelector("#actions select");
+  const firstCase = (await state(p)).db.tower.cases.find((c) => !c.closed);
+  assert.ok(firstCase);
+  await click(p, "Control tower");
+  await desk.locator("#towerPanel summary").click();
+  await click(desk, "Claim " + firstCase.id);
+  await p
+    .locator(".towerList tr")
+    .filter({ hasText: firstCase.id })
+    .filter({ hasText: "Working" })
+    .first()
+    .waitFor();
+  await click(p, firstCase.id);
+  await click(p, "Submit response");
+  await fill(p, "notes", "Confirmed arrival and revised sequencing");
+  await click(p, "Record decision");
+  await wait(p, firstCase.id + " · Review");
+  await r.reload();
+  await click(r, "Control tower");
+  await click(r, firstCase.id);
+  await click(r, "Review response");
+  await fill(r, "notes", "Confirmed with planning");
+  await click(r, "Record decision");
+  await wait(r, firstCase.id + " · Monitoring");
+  await desk
+    .locator("#towerQueue tr")
+    .filter({ hasText: firstCase.id })
+    .filter({ hasText: "Monitoring" })
+    .first()
+    .waitFor();
+  const sharedTower = await p.evaluate(
+    async () => (await (await fetch("/api/desk/state")).json()).tower,
+  );
+  assert.equal(
+    sharedTower.cases.find((c) => c.id === firstCase.id).status,
+    "Monitoring",
+  );
+  assert.ok(sharedTower.cases.every((c) => !c.log));
+  assert.equal(sharedTower.rules, undefined);
+  await click(p, "Executive dashboard");
+  await wait(p, "Supplier exposure");
+  await click(p, "30 days");
+  await wait(p, "Daily operations");
+  await click(p, "Operations");
+  await wait(p, "Exception queue");
+  await click(p, "Response rules");
+  await p
+    .locator("dialog")
+    .getByRole("button", { name: "Inbound", exact: true })
+    .click();
+  await fill(p, "critical", "0");
+  await click(p, "Save rule");
+  await wait(p, "Inbound routed to Buyer · Critical 0d · High 3d");
+  assert.equal(
+    (await state(p)).db.tower.rules.find((rule) => rule.kind === "Inbound")
+      .critical,
+    0,
+  );
+  await desk.locator("#towerPanel summary").click();
+  await r.locator("aside [title=Approvals]").click();
+  await p.reload();
   const openContinuity = async (page) => {
     await page.reload();
     await click(page, "Scorecards");
@@ -556,6 +616,7 @@ try {
   await click(vendor, "Sign in");
   await wait(vendor, "Latest messages");
   const scoped = await state(vendor);
+  assert.equal(scoped.db.tower, undefined);
   assert.deepEqual(
     scoped.db.orders.map((o) => o.id),
     [id],
