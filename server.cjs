@@ -125,9 +125,18 @@ function start(file,port,token,options={}){
   server.listen(port,"127.0.0.1",()=>console.log("Production Demand Desk http://127.0.0.1:"+server.address().port));
   return server;
 }
-if(require.main===module) start(path.resolve(__dirname,"desk.sqlite"),Number(process.env.PORT||4387),process.env.DESK_POS_TOKEN,
+// Where the database and backups live. DESK_DB and DESK_BACKUP_DIR win; otherwise a shared
+// data root decides, and without one both stay beside the server as before.
+start.paths=(env,dir=__dirname)=>{
+  const beside=path.resolve(dir,"desk.sqlite");
+  const placed=!env.DESK_DB&&env.DESK_DATA_ROOT?require("./dataroot.cjs").locate(env.DESK_DATA_ROOT,"desk","desk.sqlite",beside):null;
+  return {db:env.DESK_DB?path.resolve(env.DESK_DB):placed?.db||beside,
+    backups:env.DESK_BACKUP_DIR||placed?.backups||path.join(dir,"backups")};
+};
+const placed=require.main===module&&start.paths(process.env);
+if(require.main===module) start(placed.db,Number(process.env.PORT||4387),process.env.DESK_POS_TOKEN,
   {directory:process.env.DESK_FEED_DIR||path.join(__dirname,"feeds"),provision:true,
-    backups:process.env.DESK_BACKUP_DIR||path.join(__dirname,"backups"),
+    backups:placed.backups,
     env:{...process.env,DESK_GOOGLE_DRIVE_DIR:process.env.DESK_GOOGLE_DRIVE_DIR||
       (process.platform==="win32"?"G:/My Drive/Production Demand Desk":undefined)}});
 module.exports=start;

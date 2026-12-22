@@ -64,6 +64,15 @@ if (@(Get-DeskRecoveries $snapshot -1).Count -or @(Get-DeskRecoveries $snapshot 
 if (@(Get-DeskRecoveries $snapshot 17).Count) { throw 'Repeated previously delivered recovery' }
 $cursor = Send-DeskIncidents @() $cursor $short
 if ($cursor -ne 13 -or $sent.Count -ne 3 -or $sent[2] -notmatch 'resolved.*restored') {throw 'Recovered batch failed'}
+$savedDb, $savedRoot = $env:DESK_DB, $env:DESK_DATA_ROOT
+try {
+    $env:DESK_DB = $null; $env:DESK_DATA_ROOT = $null
+    if ((Get-DeskDatabase 'C:\desk') -ne 'C:\desk\desk.sqlite') { throw 'Default database path failed' }
+    $env:DESK_DATA_ROOT = 'D:\data'
+    if ((Get-DeskDatabase 'C:\desk') -ne 'D:\data\desk\desk.sqlite') { throw 'Data root database path failed' }
+    $env:DESK_DB = 'E:\own.sqlite'
+    if ((Get-DeskDatabase 'C:\desk') -ne 'E:\own.sqlite') { throw 'DESK_DB did not win over the data root' }
+} finally { $env:DESK_DB = $savedDb; $env:DESK_DATA_ROOT = $savedRoot }
 $googleAlerts = 1..10 | ForEach-Object { [pscustomobject]@{id=13+$_;outcome='shared';source='Google Drive';acknowledged=$null} }
 $next = Send-DeskIncidents $googleAlerts $cursor
 if ($next -ne 23 -or $sent.Count -ne 4 -or $sent[-1] -notmatch 'Google Drive sharing') {throw 'Google Drive batch failed'}

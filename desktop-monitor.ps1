@@ -240,17 +240,29 @@ function Stop-DeskServer {
     }
 }
 
-function Start-DeskServer {
-    $config = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $PSScriptRoot 'monitor-config.json') | ConvertFrom-Json
-    # Starting without the database would create an empty desk.
-    if (![IO.File]::Exists((Join-Path $config.root 'desk.sqlite'))) {
-        throw "No desk data was found in $($config.root). If you moved the desk, run setup.cmd in its new folder."
-    }
-    # Pick up settings saved in Windows since this script started.
+# Where the server keeps its database: DESK_DB, then a shared data root, then the desk folder.
+function Get-DeskDatabase([string]$Root) {
+    if ($env:DESK_DB) { return $env:DESK_DB }
+    if ($env:DESK_DATA_ROOT) { return [IO.Path]::Combine($env:DESK_DATA_ROOT, 'desk', 'desk.sqlite') }
+    Join-Path $Root 'desk.sqlite'
+}
+
+# Pick up settings saved in Windows since this script started.
+function Update-DeskSettings {
     foreach ($scope in 'Machine','User') {
         foreach ($setting in [Environment]::GetEnvironmentVariables($scope).GetEnumerator()) {
             if ($setting.Key -like 'DESK_*') { Set-Item -LiteralPath "Env:$($setting.Key)" -Value $setting.Value }
         }
+    }
+}
+
+function Start-DeskServer {
+    $config = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $PSScriptRoot 'monitor-config.json') | ConvertFrom-Json
+    Update-DeskSettings
+    # Starting without the database would create an empty desk.
+    $data = Get-DeskDatabase $config.root
+    if (![IO.File]::Exists($data)) {
+        throw "No desk data was found at $data. If you moved the desk, run setup.cmd in its new folder. If you set DESK_DATA_ROOT or DESK_DB, stop the desk and move desk.sqlite there first."
     }
     $env:DESK_LOG = Join-Path $PSScriptRoot 'server.log'
     $env:PORT = '4387'

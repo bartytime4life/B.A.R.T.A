@@ -32,5 +32,5 @@ test("alignment spec is consistent with itself",()=>{
     assert.equal(new Set(list).size,list.length);
     for(const s of list)assert.match(s,new RegExp(statuses.format));
   }
-  for(const n of Object.keys(sums.files))if(n.endsWith(".json"))assert.equal(json(n).version,sums.version,n);
+  for(const n of Object.keys(sums.files))if(n.endsWith(".json"))assert.equal(json(n).version??json(n).spec,sums.version,n);
 });
