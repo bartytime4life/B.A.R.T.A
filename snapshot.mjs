@@ -5,10 +5,21 @@ import { hostname } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { day } from "./model.mjs";
+import { locate } from "./dataroot.mjs";
 
-export const database =
-  process.env.PURCHASING_DB ||
-  fileURLToPath(new URL("purchasing.sqlite", import.meta.url));
+const beside = fileURLToPath(new URL("purchasing.sqlite", import.meta.url));
+// PURCHASING_DB still wins. Otherwise a shared data root, if one is set,
+// decides where the database and its backups live.
+const placed =
+  !process.env.PURCHASING_DB && process.env.PURCHASING_DATA_ROOT
+    ? locate(
+        process.env.PURCHASING_DATA_ROOT,
+        "purchasing",
+        "purchasing.sqlite",
+        beside,
+      )
+    : null;
+export const database = process.env.PURCHASING_DB || placed?.db || beside;
 const keep = 14;
 const hour = 3600000;
 
@@ -35,7 +46,9 @@ export function snapshot(source, dest) {
 export function dailyBackup(source, today = day()) {
   if (source === ":memory:") return null;
   const shared = process.env.PURCHASING_BACKUPS;
-  const dir = shared || join(dirname(source), "backups");
+  const dir =
+    shared ||
+    (source === placed?.db ? placed.backups : join(dirname(source), "backups"));
   // Other installations may use the same chosen folder, so mark each copy with
   // the computer and database it came from.
   const name =
