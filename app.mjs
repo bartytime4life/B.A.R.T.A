@@ -273,6 +273,7 @@ const nav = {
   Suppliers: "building-2",
   Contracts: "file-signature",
   Receiving: "package-check",
+  Inventory: "boxes",
   Invoices: "receipt-text",
   Reports: "chart-column",
   Activity: "history",
@@ -688,8 +689,243 @@ const reqRows = (list) => [
     ),
   ),
 ];
+function stockOverview() {
+  const items = db.inventory;
+  const cards = [
+    ["boxes", "Tracked items", items.length, "blue"],
+    [
+      "package-search",
+      "To replenish",
+      items.filter((x) => x.summary.qty && !x.summary.waiting).length,
+      "orange",
+    ],
+    ["refresh-cw", "Automatic", items.filter((x) => x.auto).length, "teal"],
+    [
+      "wallet",
+      "Stock value",
+      money(items.reduce((sum, x) => sum + x.price * x.onHand, 0)),
+      "purple",
+    ],
+  ];
+  return (
+    '<div class="metrics">' +
+    cards
+      .map(
+        ([ic, label, n, c]) =>
+          '<section class="card metric"><div><span class="tile ' +
+          c +
+          '">' +
+          icon(ic) +
+          "</span>" +
+          label +
+          "</div><strong>" +
+          n +
+          "</strong></section>",
+      )
+      .join("") +
+    "</div><p>Choose an item to record a movement or set replenishment rules. Suggestions use the base production plan. Stock value uses the current unit cost.</p>"
+  );
+}
+const whole = (title, name, value, min = 0, max = 1000000) =>
+  field(
+    title,
+    name,
+    value,
+    "number",
+    'required step="1" min="' + min + '" max="' + max + '"',
+  );
+function stockForm(x) {
+  form(
+    x ? "Replenishment · " + x.id : "Add inventory item",
+    (x
+      ? ""
+      : field("SKU", "id", "", "text", 'required maxlength="20"') +
+        field("Unit", "unit", "ea") +
+        whole("Opening stock", "onHand", 0)) +
+      field("Item name", "name", x?.name) +
+      supplierInput(x?.supplier) +
+      amount("Estimated unit cost", "price", x?.price ?? 0) +
+      whole("Safety stock", "safety", x?.safety ?? 0) +
+      whole("Reorder point", "point", x?.point ?? 0) +
+      whole("Target stock", "target", x?.target ?? 1, 1) +
+      whole("Order multiple", "multiple", x?.multiple ?? 1, 1) +
+      whole("Lead time in weeks", "lead", x?.lead ?? 0, 0, 52) +
+      field("Replenishment", "mode", x?.auto ? "Automatic" : "Manual", [
+        "Manual",
+        "Automatic",
+      ]) +
+      '<p class="wide">Automatic mode submits a requisition for approval when stock reaches the reorder point or the base forecast predicts a shortage. Existing requests and orders block repeats.</p>',
+    "Save item",
+    (v) => {
+      const data = { ...v, auto: v.mode === "Automatic" };
+      for (const k of [
+        "price",
+        "onHand",
+        "point",
+        "target",
+        "safety",
+        "lead",
+        "multiple",
+      ])
+        if (k in data) data[k] = Number(data[k]);
+      change({ type: "inventory", id: x?.id, data });
+    },
+  );
+}
+function movement(x) {
+  form(
+    "Record movement · " + x.id,
+    field("Movement", "kind", "Issue", ["Issue", "Add", "Count"]) +
+      whole("Quantity (" + esc(x.unit) + ")", "qty", "") +
+      field("Reason or reference", "reason") +
+      '<p class="wide">On hand ' +
+      x.onHand +
+      ". Issue subtracts and Add increases stock. Count replaces the balance. Record order deliveries through Receiving.</p>",
+    "Post movement",
+    (v) =>
+      change({
+        type: "movement",
+        id: x.id,
+        data: { ...v, qty: Number(v.qty) },
+      }),
+  );
+}
+function stockDetail(x) {
+  const s = x.summary,
+    doc = [...db.orders, ...db.requests].find((o) => o.id === s.waiting);
+  const moves = db.movements.filter((m) => m.sku === x.id);
+  const history = [
+    ["Date", "Change", "Balance", "Reason", "Reference", "By"],
+    moves.map((m) =>
+      row([
+        esc(new Date(m.time).toLocaleString()),
+        (m.delta > 0 ? "+" : "") + m.delta,
+        m.balance,
+        esc(m.reason),
+        esc(m.reference),
+        esc(m.by),
+      ]),
+    ),
+  ];
+  show(
+    x.id + " · " + x.name,
+    '<div class="split">' +
+      supplier(x.supplier) +
+      badge(x.auto ? "Automatic" : "Manual") +
+      "</div><p>On hand " +
+      x.onHand +
+      " " +
+      esc(x.unit) +
+      " · On order " +
+      s.incoming +
+      " · Other scheduled receipts " +
+      s.external +
+      "<br>Inventory position " +
+      s.position +
+      " · Reorder at " +
+      x.point +
+      " · Target " +
+      x.target +
+      "<br>Safety stock " +
+      x.safety +
+      " · Order multiple " +
+      x.multiple +
+      " · Lead time " +
+      x.lead +
+      " weeks" +
+      (s.planned
+        ? "<br>Lowest projected balance " + s.minimum + " · Base plan"
+        : "") +
+      "</p><h3>" +
+      s.reason +
+      " · " +
+      s.qty +
+      " " +
+      esc(x.unit) +
+      "</h3>" +
+      (s.qty
+        ? "<p>Release by " +
+          date(s.release) +
+          " · Needed " +
+          date(s.due) +
+          " · Estimate " +
+          money(s.qty * x.price) +
+          "</p>"
+        : "") +
+      (s.hold
+        ? '<p class="danger">' + esc(s.hold) + " · Review manually</p>"
+        : "") +
+      '<div class="tools">' +
+      (can("Buyer", "Planner")
+        ? btn("Edit rules", () => stockForm(x), "settings")
+        : "") +
+      (can("Receiver")
+        ? btn("Record movement", () => movement(x), "arrow-left-right")
+        : "") +
+      (doc
+        ? btn("View " + doc.id, () => detail(doc), "file-text", "primary")
+        : btn(
+            "Create requisition",
+            () =>
+              editor("PR", {
+                supplier: x.supplier,
+                category: "Materials",
+                due: s.due,
+                lines: [
+                  {
+                    sku: x.id,
+                    item: x.name,
+                    qty: s.qty || x.multiple,
+                    unit: x.unit,
+                    price: x.price,
+                  },
+                ],
+              }),
+            "plus",
+            "primary",
+          )) +
+      '</div><div class="split"><h3>Stock movements</h3>' +
+      btn("Export", () => csv(...history), "download", "link") +
+      "</div>" +
+      table(history),
+  );
+}
 function records(p) {
   switch (p) {
+    case "Inventory":
+      return [
+        [
+          "SKU",
+          "Item",
+          "On hand",
+          "On order",
+          "Reorder at",
+          "Suggested",
+          "Mode",
+          "Status",
+        ],
+        db.inventory.map((x) => {
+          const s = x.summary,
+            status = s.waiting
+              ? "In progress"
+              : s.hold || (s.qty ? "Reorder" : "Covered");
+          return row(
+            [
+              esc(x.id),
+              esc(x.name),
+              x.onHand + " " + esc(x.unit),
+              s.incoming,
+              x.point,
+              s.qty,
+              x.auto ? "Automatic" : "Manual",
+              badge(status),
+            ],
+            () => stockDetail(x),
+            status,
+            x.supplier,
+          );
+        }),
+      ];
     case "Requisitions":
       return reqRows(db.requests);
     case "Sourcing":
@@ -831,6 +1067,7 @@ function records(p) {
 }
 function listing() {
   const create = {
+    Inventory: can("Buyer", "Planner") ? ["Add item", () => stockForm()] : null,
     Requisitions: ["New requisition", () => editor("PR")],
     Sourcing: ["New requisition", () => editor("PR")],
     "Purchase orders": ["New purchase order", () => editor("PO")],
@@ -867,6 +1104,7 @@ function listing() {
       ? btn(...action, page === "Demand" ? "arrow-up-right" : "plus", "primary")
       : "") +
     "</div></div>" +
+    (page === "Inventory" ? stockOverview() : "") +
     (page === "Demand"
       ? "<p>" +
         (db.sync
@@ -981,6 +1219,7 @@ function search() {
     "Requisitions",
     "Suppliers",
     "Invoices",
+    "Inventory",
     "Contracts",
     "Demand",
   ].flatMap((p) => records(p)[1].map((r) => ({ ...r, p })));
@@ -1089,6 +1328,22 @@ function editor(kind, source = {}, edit = false) {
     lines = source.lines || [{ qty: 1, unit: "ea" }];
   const line = (l) =>
     '<div class="line">' +
+    (db.inventory.length
+      ? '<label class="wide">Inventory SKU<select name="sku"><option value="">Untracked item or service</option>' +
+        db.inventory
+          .map(
+            (x) =>
+              '<option value="' +
+              esc(x.id) +
+              '" ' +
+              (x.id === l.sku ? "selected" : "") +
+              ">" +
+              esc(x.id + " · " + x.name) +
+              "</option>",
+          )
+          .join("") +
+        "</select></label>"
+      : "") +
     field("Item or service", "item", l.item) +
     field("Qty", "qty", l.qty, "number", 'required min="0.001" step="0.001"') +
     field("Unit", "unit", l.unit) +
@@ -1122,7 +1377,14 @@ function editor(kind, source = {}, edit = false) {
         const [item, qty, unit, price] = [...div.querySelectorAll("input")].map(
           (x) => x.value.trim(),
         );
-        return { item, qty: +qty, unit, price: +price, received: 0 };
+        return {
+          item,
+          qty: +qty,
+          unit,
+          price: +price,
+          received: 0,
+          sku: div.querySelector("select")?.value,
+        };
       });
       const o = {
         date: edit ? source.date : day(),
@@ -1170,6 +1432,21 @@ function editor(kind, source = {}, edit = false) {
       e.target.closest(".line").remove();
       update();
     }
+  };
+  $("#lines").onchange = (e) => {
+    if (e.target.name !== "sku") return;
+    const x = db.inventory.find((a) => a.id === e.target.value);
+    if (!x) return;
+    const r = e.target.closest(".line");
+    for (const [name, value] of Object.entries({
+      item: x.name,
+      unit: x.unit,
+      price: x.price,
+    }))
+      r.querySelector("[name=" + name + "]").value = value;
+    if (!$("dialog [name=supplier]").value)
+      $("dialog [name=supplier]").value = x.supplier;
+    update();
   };
   $("dialog form").oninput = update;
   update();
@@ -1281,7 +1558,7 @@ function detail(o) {
         ["Item", "Qty", "Unit", "Cost", "Received", "Total"],
         o.lines.map((l) =>
           row([
-            esc(l.item),
+            esc((l.sku ? l.sku + " · " : "") + l.item),
             esc(l.qty),
             esc(l.unit),
             money(l.price),
@@ -1548,7 +1825,15 @@ function demandDetail(a) {
                 due: a.date,
                 category: "Materials",
                 notes: "Demand Desk · " + a.id + " · release by " + a.release,
-                lines: [{ item: a.name || a.id, qty: a.proposed, unit: "ea" }],
+                lines: [
+                  {
+                    item: a.id,
+                    sku: a.live ? a.id : "",
+                    qty: a.proposed,
+                    unit: "ea",
+                    price: db.inventory.find((x) => x.id === a.id)?.price,
+                  },
+                ],
               }),
             "plus",
             "primary",

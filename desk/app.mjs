@@ -222,6 +222,44 @@ function display(data) {
     " linked orders" +
     (data.skipped.length ? " · Check " + data.skipped.join(", ") : "");
   render();
+  let inventory = $("inventory");
+  if (!inventory) {
+    inventory = node("section", undefined, "card");
+    inventory.id = "inventory";
+    $("metrics").after(inventory);
+  }
+  const ledger = node("div");
+  ledger.id = "balances";
+  inventory.replaceChildren(
+    node("h2", "Live inventory"),
+    node(
+      "p",
+      "Replenishment follows the base forecast. Simulated demand and delays only change the action queue.",
+    ),
+    ledger,
+  );
+  table(
+    "balances",
+    [
+      "SKU",
+      "On hand",
+      "On order",
+      "Reorder at",
+      "Suggested",
+      "Mode",
+      "Follow-up",
+    ],
+    (data.inventory || []).map((x) => [
+      x.id,
+      x.onHand,
+      x.summary.incoming,
+      x.point,
+      x.summary.qty,
+      x.auto ? "Automatic" : "Manual",
+      x.summary.waiting || x.summary.hold || x.summary.reason,
+    ]),
+    "Current inventory",
+  );
   let summary = $("purchases");
   if (!summary) {
     summary = node("section", undefined, "card");

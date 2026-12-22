@@ -51,9 +51,21 @@ const fill = (p, n, v) =>
     .fill(v);
 const wait = (p, s) =>
   p.getByText(s, { exact: true }).filter({ visible: true }).first().waitFor();
-const post = (p, x) =>
-  p.request.post(base + "/api/change", { headers: { origin: base }, data: x });
-const state = async (p) => (await p.request.get(base + "/api/state")).json();
+async function post(p, x) {
+  const status = await p.evaluate(
+    async (body) =>
+      (
+        await fetch("/api/change", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+      ).status,
+    x,
+  );
+  return { status: () => status };
+}
+const state = (p) => p.evaluate(async () => (await fetch("/api/state")).json());
 const pass = randomUUID();
 try {
   const context = await browser.newContext({
@@ -197,6 +209,34 @@ try {
   assert.equal(s.db.invoices[0].status, "Paid");
   assert.equal(s.db.orders[0].reviewedBy, reviewer.user.id);
   assert.ok(s.db.history.some((e) => e.by.includes("reviewer")));
+  await click(p, "Inventory");
+  await click(p, "STEEL");
+  await click(p, "Record movement");
+  await p.selectOption("dialog [name=kind]", "Count");
+  await fill(p, "qty", "13");
+  await fill(p, "reason", "Cycle count");
+  await click(p, "Post movement");
+  await desk.waitForFunction(
+    () =>
+      document.querySelector("#balances tbody td:nth-child(2)")?.textContent ===
+      "13",
+  );
+  await click(p, "STEEL");
+  await click(p, "Edit rules");
+  await fill(p, "price", "2");
+  await p.selectOption("dialog [name=mode]", "Automatic");
+  await click(p, "Save item");
+  await desk.waitForFunction(() =>
+    document
+      .querySelector("#balances tbody td:last-child")
+      ?.textContent.startsWith("PR-"),
+  );
+  await p.reload();
+  await wait(p, "In progress");
+  const stocked = (await state(p)).db;
+  assert.equal(stocked.requests.filter((x) => x.automatic).length, 1);
+  assert.equal(stocked.requests[0].status, "Requested");
+  assert.equal(stocked.inventory.find((x) => x.id === "STEEL").onHand, 13);
   await click(p, "Settings");
   await click(p, "Edit rules");
   await fill(p, "second", "100");
@@ -226,7 +266,10 @@ try {
   await click(p, "Save access");
   await wait(p, "Disabled");
   await wait(r, "Sign in");
-  assert.equal((await r.request.get(base + "/api/state")).status(), 401);
+  assert.equal(
+    await r.evaluate(async () => (await fetch("/api/state")).status),
+    401,
+  );
   await p.setViewportSize({ width: 390, height: 844 });
   await p.goto(base + "/#Overview");
   await wait(p, "Purchasing overview");

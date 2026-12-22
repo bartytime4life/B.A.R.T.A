@@ -13,6 +13,16 @@ import {
 } from "./model.mjs";
 import { calculate, validate, shift } from "./desk/planning.mjs";
 import { readFileSync } from "node:fs";
+import {
+  prepare,
+  supply,
+  recommendations,
+  stock,
+  configure,
+  adjust,
+  move,
+  stockLine,
+} from "./inventory.mjs";
 export const roles = [
   "Admin",
   "Buyer",
@@ -107,61 +117,13 @@ export function initial(mode, legacy) {
   reconcile(db);
   return db;
 }
-// Rebuild from the unchanged base plan. Received units move to stock once.
 export function reconcile(db) {
-  if (!db.plan) return;
-  const plan = structuredClone(db.plan),
-    included = [],
-    skipped = [];
-  for (const a of db.demand.filter((a) => a.link && a.epoch === db.planEpoch)) {
-    const o = db.orders.find((o) => o.request === a.link && committed(o));
-    if (!o) continue;
-    const m = plan.materials.find((m) => m.id === a.id),
-      l = o.lines[0];
-    const index = Math.floor(
-      (Date.parse(o.due) - Date.parse(plan.start)) / 604800000,
-    );
-    if (
-      !m ||
-      plan.purchasingOrders?.includes(o.id) ||
-      o.lines.length !== 1 ||
-      ![a.id, a.name].includes(l.item) ||
-      l.unit !== "ea" ||
-      !Number.isSafeInteger(l.qty) ||
-      !Number.isSafeInteger(l.received)
-    ) {
-      skipped.push(o.id);
-      continue;
-    }
-    const qty = l.qty - l.received;
-    if (
-      m.stock + l.received > 1000000 ||
-      (qty &&
-        index >= 0 &&
-        index < plan.weeks &&
-        m.receipt[index] + qty > 1000000)
-    ) {
-      skipped.push(o.id);
-      continue;
-    }
-    m.stock += l.received;
-    if (qty && (index < 0 || index >= plan.weeks)) {
-      skipped.push(o.id);
-      continue;
-    }
-    if (qty) m.receipt[index] += qty;
-    included.push({
-      id: o.id,
-      material: m.id,
-      qty,
-      date: o.due,
-      received: l.received,
-    });
+  prepare(db);
+  if (!db.plan) {
+    recommendations(db);
+    return;
   }
-  plan.purchasingOrders = [
-    ...(plan.purchasingOrders || []),
-    ...included.map((x) => x.id),
-  ];
+  const { plan, included, skipped } = supply(db);
   const actions = calculate(plan, db.scenario).actions;
   const old = new Map(
     db.demand
@@ -202,6 +164,46 @@ export function reconcile(db) {
     ...other,
   ];
   db.sync = { plan, included, skipped };
+  recommendations(db);
+}
+export function replenish(db) {
+  const generated = [];
+  for (const x of db.inventory) {
+    const { qty, due, reason, waiting, hold } = x.summary;
+    if (!x.auto || !qty || waiting || hold) continue;
+    const c = {
+      type: "document",
+      kind: "PR",
+      data: {
+        category: "Materials",
+        supplier: x.supplier,
+        due,
+        requester: "Automatic replenishment",
+        notes:
+          x.id +
+          " · " +
+          reason +
+          " · Reorder point " +
+          x.point +
+          " · Target " +
+          x.target,
+        lines: [{ sku: x.id, item: x.name, qty, price: x.price, unit: x.unit }],
+      },
+    };
+    apply(db, { id: 0, name: "Replenishment", role: "Buyer" }, c);
+    const req = db.requests[0];
+    req.automatic = true;
+    const demand = db.demand.find(
+      (a) => a.live && !a.covered && a.id === x.id && a.date === due && !a.link,
+    );
+    if (demand) {
+      demand.link = req.id;
+      demand.original = qty;
+    }
+    x.summary.waiting = req.id;
+    generated.push(req.id + " · " + x.id + " × " + qty);
+  }
+  return generated;
 }
 export function apply(db, user, c) {
   const allow = (...r) => requireRole(user, ...r),
@@ -219,6 +221,12 @@ export function apply(db, user, c) {
   const v = c.data || {},
     doc = () => byId([...db.orders, ...db.requests], c.id);
   switch (c.type) {
+    case "inventory":
+      allow("Buyer", "Planner");
+      return configure(db, c, user);
+    case "movement":
+      allow("Receiver");
+      return adjust(db, c, user);
     case "policy": {
       allow();
       function amount(value) {
@@ -275,6 +283,28 @@ export function apply(db, user, c) {
         price: num(l.price),
         received: 0,
       }));
+      const parent =
+        po && c.request ? db.requests.find((r) => r.id === c.request) : null;
+      const demand =
+        !po && c.demand
+          ? db.demand.find((a) => demandKey(a) === c.demand && a.live)
+          : null;
+      lines.forEach((l, i) =>
+        stockLine(
+          db,
+          l,
+          v.lines[i].sku ||
+            (!i && demand?.id) ||
+            (prior || parent)?.lines[i]?.sku,
+        ),
+      );
+      for (const existing of (prior || parent)?.lines || []) {
+        if (existing.sku)
+          check(
+            lines.some((l) => l.sku === existing.sku),
+            "Keep the linked inventory SKU on the document.",
+          );
+      }
       check(
         lines.every(
           (l) => +l.qty.toFixed(3) === l.qty && +l.price.toFixed(2) === l.price,
@@ -406,6 +436,24 @@ export function apply(db, user, c) {
         if (t === "Cancelled") check(!db.invoices.some((i) => i.po === o.id));
       }
       o.status = t;
+      if (["Cancelled", "Rejected"].includes(t)) {
+        const paused = [];
+        for (const line of o.lines.filter((l) => l.sku)) {
+          const x = stock(db, line.sku);
+          if (x?.auto) {
+            x.auto = false;
+            paused.push(x.id);
+          }
+        }
+        if (paused.length)
+          return (
+            o.id +
+            " · " +
+            t +
+            " · Automatic requests paused for " +
+            paused.join(", ")
+          );
+      }
       return o.id + " · " + t;
     }
     case "quote": {
@@ -432,8 +480,15 @@ export function apply(db, user, c) {
         .map((l, i) => {
           const q = num(+v["q" + i]);
           check(+q.toFixed(3) === q);
+          if (l.sku)
+            check(
+              Number.isSafeInteger(q),
+              "Inventory receipts require whole units.",
+            );
           l.received = +(l.received + q).toFixed(3);
           check(l.received <= l.qty, "Receipt exceeds remaining quantity");
+          if (l.sku && q)
+            move(db, stock(db, l.sku), q, "Purchase receipt", user.name, o.id);
           n += q;
           return l.item + " × " + q;
         })

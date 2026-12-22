@@ -10,6 +10,7 @@ import {
   check,
   initial,
   reconcile,
+  replenish,
   requireRole,
   roles,
 } from "./workflow.mjs";
@@ -113,6 +114,7 @@ const attempts = new Map();
 function snapshot(user, desk = false) {
   const { revision, data } = get("SELECT * FROM workspace");
   const db = JSON.parse(data);
+  if (!db.inventory) reconcile(db);
   if (desk)
     return {
       revision,
@@ -122,6 +124,16 @@ function snapshot(user, desk = false) {
       decisions: db.decisions,
       skipped: db.sync?.skipped,
       included: db.sync?.included,
+      inventory: db.inventory
+        .filter((x) => x.summary.planned)
+        .map(({ id, onHand, point, target, auto, summary }) => ({
+          id,
+          onHand,
+          point,
+          target,
+          auto,
+          summary,
+        })),
     };
   db.buyer = user.name;
   db.history = sql
@@ -154,7 +166,11 @@ export async function api(req, res, path) {
       local = "http://" + req.headers.host;
     const external = process.env.PUBLIC_ORIGIN;
     const desk = path.startsWith("/api/desk/");
-    const deskOrigin = process.env.DESK_ORIGIN || (req.headers.host.startsWith("localhost:")?"http://localhost:3000":"http://127.0.0.1:3000");
+    const deskOrigin =
+      process.env.DESK_ORIGIN ||
+      (req.headers.host.startsWith("localhost:")
+        ? "http://localhost:3000"
+        : "http://127.0.0.1:3000");
     const cross = desk && origin === deskOrigin;
     if (cross) {
       res.setHeader("Access-Control-Allow-Origin", origin);
@@ -270,6 +286,7 @@ export async function api(req, res, path) {
         409,
       );
       const db = JSON.parse(row.data);
+      if (!db.inventory) reconcile(db);
       let msg;
       if (v.type === "invite") {
         requireRole(user);
@@ -322,9 +339,16 @@ export async function api(req, res, path) {
             "receive",
             "document",
             "csv",
+            "inventory",
+            "movement",
+            "policy",
           ].includes(v.type)
-        )
+        ) {
           reconcile(db);
+          const generated = replenish(db);
+          if (generated.length)
+            msg += " · Automatic requests " + generated.join(", ");
+        }
       }
       audit(user, msg);
       run(

@@ -48,16 +48,29 @@ Admins can open **Settings → Edit rules**. Both amounts use the workspace curr
 - The per-order maximum applies when submitting, approving and issuing a purchase order. An order exactly at the maximum is allowed. Buyers can save larger drafts for revision. **Return to draft** clears reviews and requires a new submission. Existing activity records remain available.
 - These controls apply to each document individually. They do not track cumulative budget usage or convert amounts when the workspace currency changes.
 
+## Inventory and automatic replenishment
+
+Open **Inventory** to add a SKU or load a production plan to create one item per material ID. Each SKU has a shared whole-unit balance. Demand Desk items use the unit `ea`. Other inventory items may use custom units.
+
+1. A Buyer, Planner or Admin selects an item and chooses **Edit rules**. Set the supplier, unit cost, safety stock, reorder point, target, lot multiple and lead time in weeks. Keep the point at or above safety stock and the target above the point. Automatic mode requires a positive cost. New items start in manual mode.
+2. A Receiver or Admin uses **Record movement** to issue stock, add stock from outside purchasing, or post a physical count. Count replaces the balance. The exportable ledger records each reason, operator, timestamp and resulting balance. Use **Receiving** for PO deliveries to update both stock and incoming supply.
+3. Select an inventory SKU on each tracked request or order line. Leave untracked lines unassigned. Eligible Demand Desk links from the previous version carry forward automatically.
+4. **Automatic** mode evaluates rules when you save them, post movements, import a plan or change purchasing records. It creates a requisition in Approvals. Buyers still convert approved requests into orders, submit them for independent approval and mark them issued. No supplier messages or payments are sent.
+
+Inventory position includes on-hand units, unreceived units on issued orders and external scheduled receipts from the base plan. At or below the reorder point, replenishment restores the target. For production items the app also calculates the base forecast's net requirement across the loaded weeks. It uses the larger requirement, rounds up to the lot multiple and schedules for the first forecast shortage or today plus lead time. Post actual consumption as stock issues and keep the plan current.
+
+Outstanding requests, drafts and open orders for the SKU block duplicate automatic requests. Review increased demand manually while a document is pending. Rejection or cancellation pauses automation for affected SKUs until re-enabled. Suggestions above the order maximum are held for review. Simulated forecast increases and delays never drive automatic requests.
+
 ## Live Production Demand Desk
 
 Open Demand Desk from the sidebar. The bundled version works on the shared server. The separate [Production Demand Desk](http://127.0.0.1:3000/) checkout on this PC also has the connector installed. Run `node server.mjs` in that checkout after restarting the PC if using the separate version. Sign in at 127.0.0.1 on port 4320 first and open or reload port 3000 using that same hostname and browser profile. The separate app retains its original offline mode without a session. Standalone edits made before connecting do not merge automatically.
 
 To connect another copy of the original project, stop its server and run `node connect-desk.mjs "path-to-production-demand-desk"` from this folder. This installs two client scripts and updates the checkout’s HTML and static server. Restart both applications. The standard separate connector uses local ports 3000 and 4320. Remote teams should use the bundled /desk/ route on the team host.
 
-- An Admin or Planner loads a base plan JSON or the demo. Forecast uplift and delivery delay apply to all users. Changing the title or start date starts a new plan and retires the previous live links. Keep the same title, start and material identities for updates to the same plan. The base plan must exclude receipts and stock changes managed by this app.
+- An Admin or Planner loads a base plan or demo. The first import initializes stock and rules for new SKUs. Later imports reuse live balances and rules by material ID, even across plan changes. Reserve each SKU for the same material. Exclude purchasing-managed receipts from the base plan.
 - The clients check for updates about every 1.3 seconds while active. Decisions are shared in both directions by material ID, supplier and need week. A CSV import is available for offline records. Live demand takes precedence.
-- Open a material in Purchasing Manager, create a requisition and convert it into an order after approval. Issuing the linked order adds scheduled units to the corresponding week. Cancellation removes them. Partial and full deliveries move received units into stock. The server rebuilds this view from the unchanged base plan after each relevant change. No export or manual refresh is needed.
-- Automatic planning covers a linked single line with the original material name or ID, whole units in ea and a due date within the planning horizon. Review skipped orders on both screens. Orders entered independently of a demand request do not affect the plan. A covered demand remains visible for reference. Review revised demand against the linked request before ordering more. Do not load exported scheduled receipts as the original base plan.
+- Issued SKU lines add remaining supply to their expected week. Cancellation removes it. Partial and full deliveries move received units into stock. Live inventory shows outstanding document references and suggested quantities alongside the production outlook.
+- Review excluded orders outside the plan horizon or beyond planning limits. Review revised demand against any existing requests. Use an original base plan for imports to avoid double counting.
 
 ## Access from other devices
 

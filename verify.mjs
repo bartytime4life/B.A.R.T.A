@@ -5,7 +5,13 @@ import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { Readable } from "node:stream";
 import assert from "node:assert/strict";
-import { initial, apply, reconcile, demandKey } from "./workflow.mjs";
+import {
+  initial,
+  apply,
+  reconcile,
+  demandKey,
+  replenish,
+} from "./workflow.mjs";
 if (!process.argv[2]) {
   const root = mkdtempSync(join(tmpdir(), "pm-test-"));
   try {
@@ -44,6 +50,137 @@ if (!process.argv[2]) {
     w = { id: 5, role: "Receiver" },
     f = { id: 6, role: "Finance" };
   const db = initial("demo");
+  const independent = initial("empty");
+  function run(store, user, command) {
+    apply(store, user, command);
+    reconcile(store);
+    return replenish(store);
+  }
+  const part = {
+    id: "P-100",
+    name: "Gaskets",
+    unit: "ea",
+    supplier: "Supplier",
+    price: 4,
+    lead: 2,
+    point: 10,
+    safety: 5,
+    target: 35,
+    multiple: 10,
+    onHand: 11,
+    auto: true,
+  };
+  const config = { type: "inventory", data: part };
+  assert.throws(
+    () => run(independent, w, config),
+    (e) => e.status === 403,
+  );
+  assert.equal(run(independent, p, config).length, 0);
+  const issue = {
+    type: "movement",
+    id: part.id,
+    data: { kind: "Issue", qty: 1, reason: "Assembly" },
+  };
+  assert.throws(
+    () => run(independent, p, issue),
+    (e) => e.status === 403,
+  );
+  assert.equal(run(independent, w, issue).length, 1);
+  const generated = independent.requests[0];
+  assert.equal(generated.status, "Requested");
+  assert.equal(generated.lines[0].qty, 30);
+  assert.equal(run(independent, w, issue).length, 0);
+  assert.equal(independent.requests.length, 1);
+  assert.throws(
+    () => run(independent, w, { ...issue, data: { ...issue.data, qty: 10 } }),
+    /Insufficient/,
+  );
+  run(independent, b, {
+    type: "transition",
+    id: generated.id,
+    status: "Rejected",
+  });
+  assert.equal(independent.inventory[0].auto, false);
+  assert.equal(independent.requests.length, 1);
+  const buyerAdmin = { id: 99, role: "Admin", name: "Morgan" };
+  run(independent, buyerAdmin, {
+    type: "policy",
+    data: { second: 100, maximum: 110 },
+  });
+  run(independent, p, { ...config, id: part.id });
+  assert.equal(independent.inventory[0].summary.hold, "Over order limit");
+  assert.equal(independent.requests.length, 1);
+  run(independent, buyerAdmin, {
+    type: "policy",
+    data: { second: 100, maximum: 120 },
+  });
+  assert.equal(independent.requests[0].requiredReviews, 2);
+  assert.equal(independent.requests.length, 2);
+  const mixed = initial("demo");
+  const tracks = mixed.inventory.slice(0, 2);
+  const before = tracks.map((x) => x.onHand);
+  const draft = {
+    type: "document",
+    kind: "PO",
+    data: {
+      supplier: "Test vendor",
+      category: "Materials",
+      requester: "Dock",
+      due: mixed.plan.start,
+      lines: tracks.map((x) => ({
+        sku: x.id,
+        item: x.name,
+        qty: 8,
+        unit: x.unit,
+        price: 2,
+      })),
+    },
+  };
+  run(mixed, a, draft);
+  for (const [actor, status] of [
+    [a, "Pending approval"],
+    [b, "Approved"],
+    [a, "Issued"],
+  ])
+    run(mixed, actor, { type: "transition", id: draft.result, status });
+  run(mixed, w, { type: "receive", id: draft.result, data: { q0: 2, q1: 5 } });
+  assert.deepEqual(
+    tracks.map((x) => x.onHand),
+    [before[0] + 2, before[1] + 5],
+  );
+  assert.deepEqual(
+    mixed.sync.included.map((l) => l.qty),
+    [6, 3],
+  );
+  assert.deepEqual(mixed.sync.plan.purchasingOrders, [draft.result]);
+  console.log(
+    "Inventory, automatic requests, mixed receipts and order limits passed",
+  );
+  const planned = initial("demo"),
+    m = planned.inventory[0];
+  const forecast = m.summary.qty;
+  assert.ok(forecast > 0);
+  run(planned, p, { type: "scenario", delay: 2, uplift: 50 });
+  assert.equal(m.summary.qty, forecast);
+  run(planned, w, { ...issue, id: m.id });
+  const balance = m.onHand;
+  run(planned, p, { type: "plan", plan: structuredClone(planned.plan) });
+  assert.equal(planned.sync.plan.materials[0].stock, balance);
+  assert.equal(
+    run(planned, p, {
+      type: "inventory",
+      id: m.id,
+      data: { ...m, price: 2, auto: true },
+    }).length,
+    1,
+  );
+  assert.equal(
+    run(planned, p, { type: "plan", plan: structuredClone(planned.plan) })
+      .length,
+    0,
+  );
+  assert.equal(planned.requests.filter((q) => q.automatic).length, 1);
+  assert.equal(planned.sync.plan.materials[0].stock, balance);
   const action = db.demand[0];
   const cmd = (u, type, data = {}) => {
     const c = { type, ...data };
@@ -91,9 +228,28 @@ if (!process.argv[2]) {
   });
   assert.throws(() => cmd(f, "pay", { id: "SAMPLE" }));
   cmd(w, "receive", { id, data: { q0: 1 } });
+  const item = db.inventory.find((x) => x.id === action.id);
+  assert.equal(
+    item.onHand,
+    db.plan.materials.find((x) => x.id === action.id).stock + 1,
+  );
+  assert.equal(item.summary.incoming, action.proposed - 1);
   assert.equal(db.sync.included[0].qty, action.proposed - 1);
   cmd(w, "receive", { id, data: { q0: action.proposed - 1 } });
   assert.equal(db.sync.included[0].qty, 0);
+  assert.equal(item.summary.incoming, 0);
+  assert.equal(db.movements.filter((m) => m.reference === id).length, 2);
+  const old = structuredClone(db);
+  delete old.inventory;
+  delete old.movements;
+  for (const doc of [...old.requests, ...old.orders])
+    for (const line of doc.lines) delete line.sku;
+  reconcile(old);
+  reconcile(old);
+  assert.equal(
+    old.inventory.find((x) => x.id === action.id).onHand,
+    item.onHand,
+  );
   cmd(f, "pay", { id: "SAMPLE" });
   assert.equal(db.invoices[0].status, "Paid");
   cmd(p, "scenario", { uplift: 10, delay: 1 });
@@ -132,6 +288,8 @@ if (!process.argv[2]) {
   transition(b, low, "Approved");
   assert.equal(db.requests[0].status, "Approved");
   for (const type of [
+    "inventory",
+    "movement",
     "policy",
     "settings",
     "scenario",
