@@ -16,13 +16,19 @@ function start(file,port,token,options={}){
     ) STRICT;`);
   const backups=require("./backups.cjs").startBackups({db,directory:options.backups});
   const accounts=require("./accounts.cjs").startAccounts({db});
+  const outbox=require("./outbox.cjs").startOutbox({db,root:options.dataRoot});
+  // Every saved desk change goes through here, inside the transaction that saves it.
+  const recordDesk=(actor,id,action,before,after,extra)=>{
+    accounts.recordDesk(actor,id,action,before,after,extra);
+    outbox.stage(id,after);
+  };
   // Number desks saved by an older version. The startup backup above keeps the original.
   for(const {id,data} of db.prepare("SELECT id,data FROM desk").all()){
     try{
       const old=JSON.parse(data),next=Ops.upgrade(old);
       if(next!==old)accounts.transaction(()=>{
         db.prepare("UPDATE desk SET data=?,version=version+1 WHERE id=?").run(JSON.stringify(next),id);
-        accounts.recordDesk({id:null,name:"Desk update"},id,{type:"upgrade"},old,next);
+        recordDesk({id:null,name:"Desk update"},id,{type:"upgrade"},old,next);
       });
     }catch(e){console.error("Could not add IDs to desk "+id+": "+e.message)}
   }
@@ -45,7 +51,7 @@ function start(file,port,token,options={}){
       if(!db.prepare("UPDATE desk SET data=?,version=version+1 WHERE id=? AND version=?")
         .run(JSON.stringify(data),desk,row.version).changes)throw Error("Concurrent update. Retry event.");
       const provider=event.provider??"feed";
-      accounts.recordDesk({id:null,name:"Delivery feed · "+provider},desk,{type:"delivery",id:po},old,data,{source:{kind:"import_file",name:provider}});
+      recordDesk({id:null,name:"Delivery feed · "+provider},desk,{type:"delivery",id:po},old,data,{source:{kind:"import_file",name:provider}});
     });
     notify();
     return {version:row.version+1};
@@ -86,6 +92,7 @@ function start(file,port,token,options={}){
         if(req.url==="/api/desks") return reply(200,state());
         if(req.url==="/api/sharing")return reply(200,sharing.status());
         if(req.url==="/api/backups")return reply(200,backups.status());
+        if(route==="/api/outbox")return reply(200,outbox.status(new URL(req.url,"http://"+host).searchParams.get("desk")??""));
         if(req.url.split("?")[0]==="/api/permissions"){
           const q=new URL(req.url,"http://"+host).searchParams;
           return reply(200,sharing.log.view({profile:q.get("profile"),desk:q.get("desk"),supplier:q.get("supplier"),before:q.get("before"),changes:q.get("changes")==="1",from:q.get("from"),until:q.get("until")}));
@@ -103,7 +110,7 @@ function start(file,port,token,options={}){
         return res.end(content);
       }
       const pos=req.url==="/api/pos",delivery=req.url==="/api/deliveries";
-      if(req.method!=="POST"||(!delivery&&!pos&&req.url!=="/api/desks"&&req.url!=="/api/sharing"&&req.url!=="/api/backups"&&req.url!=="/api/permissions/ack"&&req.url!=="/api/session"&&req.url!=="/api/accounts")) return reply(404,"Not found");
+      if(req.method!=="POST"||(!delivery&&!pos&&req.url!=="/api/desks"&&req.url!=="/api/sharing"&&req.url!=="/api/backups"&&req.url!=="/api/outbox"&&req.url!=="/api/permissions/ack"&&req.url!=="/api/session"&&req.url!=="/api/accounts")) return reply(404,"Not found");
       if(delivery&&(!deliveryToken||req.headers.authorization!=="Bearer "+deliveryToken))return reply(401,"Delivery feed disabled or unauthorized");
       if(pos && (!token||req.headers.authorization!=="Bearer "+token)) return reply(401,"POS adapter disabled or unauthorized");
       if(!delivery&&!pos && req.headers.origin!=="http://"+host) return reply(403,"Use the local desk");
@@ -146,9 +153,17 @@ function start(file,port,token,options={}){
         if(payload.command!=="restore")return reply(400,"Unknown backup command");
         if(!can("site_admin"))return reply(403,"Only a site admin can restore a backup.");
         const version=backups.restore(payload.name,payload.id,payload.version,(before,after)=>
-          accounts.recordDesk(actor,payload.id,{type:"restore"},before,after,{source:{kind:"import_file",name:payload.name}}));
+          recordDesk(actor,payload.id,{type:"restore"},before,after,{source:{kind:"import_file",name:payload.name}}));
         notify();connectors.wake();sharing.refresh(payload.id);
         return reply(200,{version});
+      }
+      if(req.url==="/api/outbox"){
+        if(payload.command==="enable"){
+          if(!can("site_admin"))return reply(403,"Only a site admin can turn on export files.");
+          outbox.enable(payload.id,site=>accounts.record(actor,{desk:payload.id,type:"outbox",id:site,action:"enable"}));
+        }else if(payload.command==="publish")outbox.publish();
+        else return reply(400,"Unknown export command");
+        return reply(200,outbox.status(""));
       }
       if(delivery)return reply(200,external(payload));
       const {id,version,action}=payload;
@@ -170,7 +185,7 @@ function start(file,port,token,options={}){
           db.prepare("INSERT INTO business VALUES (?,?)").run(id,data.config.name);
           db.prepare("INSERT INTO desk VALUES (?,1,?)").run(id,JSON.stringify(data));
         }
-        accounts.recordDesk(pos?{id:null,name:"Register · "+action.source}:actor,id,pos?{...action,type:"sale"}:action,old,data,
+        recordDesk(pos?{id:null,name:"Register · "+action.source}:actor,id,pos?{...action,type:"sale"}:action,old,data,
           pos?{source:{kind:"import_file",name:"pos"}}:{});
         db.exec("COMMIT");
       }catch(e){db.exec("ROLLBACK");throw e}
@@ -180,7 +195,7 @@ function start(file,port,token,options={}){
       reply(200,{version:(row?.version??0)+1});
     }catch(e){reply(e.status??400,e.message)}
   });
-  server.on("close",()=>{backups.close();sharing.close();connectors.close();feeds.close();db.close()});
+  server.on("close",()=>{backups.close();outbox.close();sharing.close();connectors.close();feeds.close();db.close()});
   server.listen(port,"127.0.0.1",()=>{
     console.log("Production Demand Desk http://127.0.0.1:"+server.address().port);
     // Only after the port is ours, so a second copy cannot replace the running server's key.
@@ -205,7 +220,7 @@ start.keyFile=env=>{
 const placed=require.main===module&&start.paths(process.env);
 if(require.main===module) start(placed.db,Number(process.env.PORT||4387),process.env.DESK_POS_TOKEN,
   {directory:process.env.DESK_FEED_DIR||path.join(__dirname,"feeds"),provision:true,
-    backups:placed.backups,keyFile:start.keyFile(process.env),
+    backups:placed.backups,dataRoot:process.env.DESK_DATA_ROOT,keyFile:start.keyFile(process.env),
     env:{...process.env,DESK_GOOGLE_DRIVE_DIR:process.env.DESK_GOOGLE_DRIVE_DIR||
       (process.platform==="win32"?"G:/My Drive/Production Demand Desk":undefined)}});
 module.exports=start;
