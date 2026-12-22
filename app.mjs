@@ -422,6 +422,7 @@ function attention() {
 function render() {
   if (!user) return;
   actions = [];
+  if (user.role === "Supplier") return renderSupplier();
   let p = decodeURIComponent(location.hash.slice(1));
   page = Object.hasOwn(nav, p) ? p : "Overview";
   const title = labels[page] || page;
@@ -3359,6 +3360,11 @@ function listing() {
       ? btn(...action, page === "Demand" ? "arrow-up-right" : "plus", "primary")
       : "") +
     "</div></div>" +
+    (["Invoices", "Purchase orders", "Receiving", "Suppliers"].includes(page)
+      ? '<div class="tools">' +
+        btn("Supplier activity", supplierInbox, "messages-square") +
+        "</div>"
+      : "") +
     (page === "Invoices" ? apOverview() : "") +
     (page === "Budgets" ? budgetOverview() : "") +
     (page === "Sourcing" ? sourcingOverview() : "") +
@@ -3552,7 +3558,12 @@ function search() {
   update();
 }
 document.addEventListener("keydown", (e) => {
-  if (user && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+  if (
+    user &&
+    user.role !== "Supplier" &&
+    (e.ctrlKey || e.metaKey) &&
+    e.key.toLowerCase() === "k"
+  ) {
     e.preventDefault();
     search();
   }
@@ -3832,7 +3843,10 @@ function detail(o) {
       "",
       primary ? "primary" : "",
     );
-  let tools = "";
+  let tools =
+    po && (committed(o) || o.portal)
+      ? btn("Supplier activity", () => exchange(o), "messages-square")
+      : "";
   if (
     !o.award &&
     ["Draft", "Rejected"].includes(s) &&
@@ -4093,53 +4107,434 @@ function quote(o) {
     },
   );
 }
+let supplierFilter = "All orders";
+const transit = (o) =>
+  (o.portal?.shipments || []).filter((s) => s.status === "In transit");
+const portalBill = (o) => o.portal?.bills[0];
+function renderSupplier() {
+  document.title = "Supplier portal · " + db.company;
+  document.body.classList.add("supplierPortal");
+  $("aside").innerHTML = "";
+  $("header").innerHTML =
+    icon("layers") +
+    " Supplier portal · " +
+    esc(db.company) +
+    '<span id="network">Live</span>' +
+    btn("Sign out", logout, "log-out");
+  const views = {
+    "All orders": () => true,
+    "Awaiting response": (o) => open(o) && !o.portal?.ack,
+    "In transit": (o) => transit(o).length,
+    Invoices: (o) => o.invoice || portalBill(o),
+  };
+  const orders = db.orders.filter(views[supplierFilter]);
+  const messages = db.orders
+    .flatMap((o) => (o.portal?.messages || []).map((m) => ({ o, m })))
+    .sort((a, b) => b.m.time.localeCompare(a.m.time))
+    .slice(0, 12);
+  $("main").innerHTML =
+    '<div class="heading"><div><h1>' +
+    esc(db.supplier) +
+    "</h1><p>" +
+    esc(user.name) +
+    " · " +
+    esc(user.login) +
+    "</p></div>" +
+    btn("Change password", password, "key-round") +
+    '</div><div class="tools">' +
+    Object.entries(views)
+      .map(([label, select]) =>
+        btn(
+          label + " · " + db.orders.filter(select).length,
+          () => {
+            supplierFilter = label;
+            render();
+          },
+          "",
+          supplierFilter === label ? "primary" : "",
+        ),
+      )
+      .join("") +
+    '</div><section class="card table"><div class="split"><h2>Purchase orders</h2></div>' +
+    table([
+      [
+        "Order",
+        "Due",
+        "Value",
+        "Status",
+        "Response",
+        "Open shipments",
+        "Invoice",
+      ],
+      orders.map((o) =>
+        row(
+          [
+            esc(o.id),
+            date(o.due),
+            money(total(o), 2, o.currency),
+            badge(o.status),
+            esc(o.portal?.ack?.status || (open(o) ? "Awaiting response" : "—")),
+            transit(o).length,
+            esc(o.invoice?.status || portalBill(o)?.status || "—"),
+          ],
+          () => exchange(o),
+        ),
+      ),
+    ]) +
+    '</section><section class="card table"><div class="split"><h2>Latest messages</h2></div>' +
+    table([
+      ["Order", "Date", "From", "Message"],
+      messages.map(({ o, m }) =>
+        row(
+          [esc(o.id), date(m.time.slice(0, 10)), esc(m.from), esc(m.body)],
+          () => exchange(o),
+        ),
+      ),
+    ]) +
+    "</section>";
+  icons();
+}
+function supplierInbox() {
+  const orders = db.orders
+    .filter((o) => committed(o) || o.portal?.released)
+    .sort((a, b) =>
+      (b.portal?.messages[0]?.time || "").localeCompare(
+        a.portal?.messages[0]?.time || "",
+      ),
+    );
+  show(
+    "Supplier activity",
+    "<p>Review delivery changes, shipment notices and invoice submissions. Open an order to respond.</p>" +
+      (db.notifications
+        ? "<p>" +
+          (db.notifications.enabled
+            ? "Supplier webhook · " + db.notifications.pending + " pending"
+            : "Portal messages only · external notifications off") +
+          "</p>"
+        : "") +
+      table([
+        ["Order", "Supplier", "Response", "Shipments", "Invoice", "Latest"],
+        orders.map((o) =>
+          row(
+            [
+              esc(o.id),
+              esc(o.supplier),
+              esc(o.portal?.ack?.status || o.status),
+              transit(o).length,
+              esc(portalBill(o)?.status || "—"),
+              esc(o.portal?.messages[0]?.body || "—"),
+            ],
+            () => exchange(o),
+          ),
+        ),
+      ]),
+  );
+}
+function exchange(o) {
+  const external = user.role === "Supplier",
+    p = o.portal,
+    ack = p?.ack,
+    bill = portalBill(o),
+    currency = external ? o.currency : o.fx?.currency || db.currency;
+  const send = (type) => (data) => change({ type, id: o.id, data });
+  const reason = (label, type, data = {}) =>
+    btn(label, () =>
+      form(label, field("Reason", "reason"), "Send response", (v) =>
+        send(type)({ ...v, ...data }),
+      ),
+    );
+  const amounts = o.lines.map(
+    (l, n) =>
+      +(
+        l.qty -
+        l.received -
+        transit(o).reduce((a, s) => a + s.remaining[n], 0)
+      ).toFixed(3),
+  );
+  const invoice = () =>
+    form(
+      "Submit invoice · " + currency,
+      field("Invoice number", "id") +
+        field("Invoice date", "invoiceDate", day(), "date") +
+        field("Due date", "due", day(30), "date") +
+        amount("Tax included", "tax", 0) +
+        amount("Total after credits including tax", "amount", o.base / 100) +
+        '<p class="wide">Check every line before credits. One invoice covers the full order.</p>' +
+        o.lines
+          .map(
+            (l, n) =>
+              field(
+                esc(l.item) + " · quantity",
+                "qty" + n,
+                l.qty,
+                "number",
+                'required min="0.001" step="0.001"',
+              ) + amount("Unit price", "price" + n, l.price),
+          )
+          .join(""),
+      "Send invoice",
+      send("submitBill"),
+    );
+  const dispatch = () =>
+    form(
+      "Advance shipping notice",
+      field("Carrier", "carrier") +
+        field("Tracking number", "tracking") +
+        field(
+          "Expected arrival",
+          "eta",
+          ack.date < day() ? day() : ack.date,
+          "date",
+        ) +
+        o.lines
+          .map((l, n) =>
+            field(
+              esc(l.item + " · " + l.unit),
+              "q" + n,
+              amounts[n],
+              "number",
+              'required min="0" max="' +
+                amounts[n] +
+                '" step="' +
+                (l.sku ? "1" : "0.001") +
+                '"',
+            ),
+          )
+          .join(""),
+      "Send shipment notice",
+      send("dispatch"),
+    );
+  const review = () =>
+    form(
+      "Review invoice · " + bill.id,
+      field("Posting date", "postingDate", day(), "date") +
+        field("Tax code", "taxCode", "None", [
+          "None",
+          ...(db.taxCodes || []).map((t) => t.code),
+        ]) +
+        '<p class="wide">Accept into accounts payable for three-way matching. Discrepancies will hold payment.</p>',
+      "Accept for matching",
+      (v) => send("reviewBill")({ ...v, accept: true }),
+    );
+  let tools = "";
+  if (external && open(o) && !ack)
+    tools +=
+      btn(
+        "Confirm order",
+        () =>
+          form(
+            "Confirm " + o.id,
+            "<p>Confirm all quantities and delivery by " + esc(o.due) + ".</p>",
+            "Confirm delivery",
+            () => send("acknowledge")({ status: "Confirmed" }),
+          ),
+        "check",
+        "primary",
+      ) +
+      btn("Request date change", () =>
+        form(
+          "Request delivery change",
+          field("Proposed delivery", "date", day(7), "date") +
+            field("Reason", "reason"),
+          "Send proposal",
+          (v) => send("acknowledge")({ ...v, status: "Change requested" }),
+        ),
+      ) +
+      reason("Decline order", "acknowledge", { status: "Declined" });
+  if (
+    can("Buyer") &&
+    open(o) &&
+    ["Declined", "Change requested"].includes(ack?.status)
+  )
+    tools +=
+      (ack.status === "Change requested"
+        ? btn("Accept delivery date", () => send("reviewAck")({ accept: true }))
+        : "") + reason("Request new response", "reviewAck");
+  if (
+    external &&
+    open(o) &&
+    ack?.status === "Confirmed" &&
+    amounts.some((q) => q > 0)
+  )
+    tools += btn("Announce shipment", dispatch, "truck");
+  if (external && committed(o) && !o.invoice && bill?.status !== "Submitted")
+    tools += btn("Submit invoice", invoice, "receipt-text");
+  if (external || can("Buyer"))
+    tools += btn(
+      "Send message",
+      () =>
+        form(
+          "Message · " + o.id,
+          field("Message", "body"),
+          "Post message",
+          send("portalMessage"),
+        ),
+      "message-square",
+    );
+  if (!external) tools += btn("View order", () => detail(o));
+  show(
+    o.id + " · " + (external ? db.company : o.supplier),
+    badge(o.status) +
+      " · Due " +
+      esc(o.due) +
+      " · " +
+      esc(currency) +
+      "<p>" +
+      esc(
+        ack
+          ? [ack.status, ack.date, ack.reason].filter(Boolean).join(" · ")
+          : "",
+      ) +
+      '</p><div class="tools">' +
+      tools +
+      "</div>" +
+      table([
+        ["Item", "Ordered", "Unit price", "Received", "Unshipped"],
+        o.lines.map((l, n) =>
+          row([
+            esc(l.item),
+            esc(l.qty + " " + l.unit),
+            money(
+              external || !o.fx ? l.price : l.vendorCents / 100,
+              2,
+              currency,
+            ),
+            l.received,
+            amounts[n],
+          ]),
+        ),
+      ]) +
+      (p?.shipments || [])
+        .map(
+          (s) =>
+            "<h3>" +
+            esc(s.id + " · " + s.status) +
+            "</h3><p>" +
+            esc(s.carrier + " · " + s.tracking + " · ETA " + s.eta) +
+            "</p>" +
+            table([
+              ["Item", "Shipped", "Outstanding"],
+              s.qty.flatMap((q, n) =>
+                q ? [row([esc(o.lines[n].item), q, s.remaining[n]])] : [],
+              ),
+            ]) +
+            (external && s.status === "In transit" && !s.receipts
+              ? reason("Withdraw " + s.id, "withdrawASN", { asn: s.id })
+              : ""),
+        )
+        .join("") +
+      (o.invoice
+        ? "<h3>" +
+          esc(
+            o.invoice.id +
+              " · " +
+              o.invoice.status +
+              (o.invoice.scheduled
+                ? " · Scheduled " + o.invoice.scheduled
+                : ""),
+          ) +
+          "</h3>"
+        : "") +
+      (p?.bills || [])
+        .map(
+          (b) =>
+            "<h3>" +
+            esc(b.id + " · " + b.status) +
+            "</h3><p>" +
+            esc(b.invoiceDate + " · Due " + b.due) +
+            " · " +
+            money(b.amount, 2, currency) +
+            " · Tax " +
+            money(b.tax / 100, 2, currency) +
+            "</p>" +
+            table([
+              ["Item", "Billed", "Unit price"],
+              b.lines.map((l, n) =>
+                row([esc(o.lines[n].item), l.qty, money(l.price, 2, currency)]),
+              ),
+            ]) +
+            (can("Finance") && b.status === "Submitted"
+              ? '<div class="tools">' +
+                btn("Review invoice", review) +
+                reason("Return invoice", "reviewBill") +
+                "</div>"
+              : ""),
+        )
+        .join("") +
+      "<h3>Order messages</h3>" +
+      (p?.messages || [])
+        .map(
+          (m) =>
+            '<p class="orderNote"><strong>' +
+            esc(m.from + " · " + m.by) +
+            "</strong> · " +
+            esc(new Date(m.time).toLocaleString()) +
+            "<br>" +
+            esc(m.body) +
+            "</p>",
+        )
+        .join(""),
+  );
+}
 function receive(o) {
+  const active = (o.portal?.shipments || []).filter(
+    (s) => s.status === "In transit",
+  );
   form(
     "Receive against " + o.id,
-    o.lines
-      .map((l, i) => {
-        const remain = +(l.qty - l.received).toFixed(3);
-        const x = db.inventory.find((x) => x.id === l.sku);
-        return (
-          field(
-            esc(l.item) + " (" + esc(l.unit) + ")",
-            "q" + i,
-            remain,
-            "number",
-            'required step="' +
-              (l.sku ? "1" : "0.001") +
-              '" min="0" max="' +
-              remain +
-              '"',
-          ) +
-          (l.sku && remain
-            ? field(
-                esc(l.sku) + " · Quality",
-                "inspect" + i,
-                x.inspection ? "Inspect" : "Direct",
-                x.inspection ? ["Inspect"] : ["Direct", "Inspect"],
-              )
-            : "") +
-          (l.sku ? chooseBin("Receive into", "bin" + i, l.bin) : "") +
-          (l.sku && remain
-            ? amount(
-                esc(l.sku) + " · Freight (" + esc(db.currency) + ")",
-                "landed" + i,
-                0,
-              ) +
-              amount(esc(l.sku) + " · Duty", "duty" + i, 0) +
-              amount(esc(l.sku) + " · Other landed costs", "other" + i, 0)
-            : "") +
-          (tracked(x) && remain
-            ? '<div class="wide fields"><strong class="wide">' +
-              esc(x.id + " · " + x.tracking) +
-              "</strong>" +
-              traceFields(x, i) +
-              "</div>"
-            : "")
-        );
-      })
-      .join(""),
+    (active.length
+      ? field(
+          "Shipment · blank allocates earliest ETA first",
+          "asn",
+          "",
+          ["", ...active.map((s) => s.id)],
+          "",
+        )
+      : "") +
+      o.lines
+        .map((l, i) => {
+          const remain = +(l.qty - l.received).toFixed(3);
+          const x = db.inventory.find((x) => x.id === l.sku);
+          return (
+            field(
+              esc(l.item) + " (" + esc(l.unit) + ")",
+              "q" + i,
+              remain,
+              "number",
+              'required step="' +
+                (l.sku ? "1" : "0.001") +
+                '" min="0" max="' +
+                remain +
+                '"',
+            ) +
+            (l.sku && remain
+              ? field(
+                  esc(l.sku) + " · Quality",
+                  "inspect" + i,
+                  x.inspection ? "Inspect" : "Direct",
+                  x.inspection ? ["Inspect"] : ["Direct", "Inspect"],
+                )
+              : "") +
+            (l.sku ? chooseBin("Receive into", "bin" + i, l.bin) : "") +
+            (l.sku && remain
+              ? amount(
+                  esc(l.sku) + " · Freight (" + esc(db.currency) + ")",
+                  "landed" + i,
+                  0,
+                ) +
+                amount(esc(l.sku) + " · Duty", "duty" + i, 0) +
+                amount(esc(l.sku) + " · Other landed costs", "other" + i, 0)
+              : "") +
+            (tracked(x) && remain
+              ? '<div class="wide fields"><strong class="wide">' +
+                esc(x.id + " · " + x.tracking) +
+                "</strong>" +
+                traceFields(x, i) +
+                "</div>"
+              : "")
+          );
+        })
+        .join(""),
     "Record receipt",
     (v) => {
       if (!Object.values(v).some(Number))
@@ -4147,6 +4542,15 @@ function receive(o) {
       change({ type: "receive", id: o.id, data: v }, true);
     },
   );
+  if (active.length)
+    $("dialog [name=asn]").onchange = (e) => {
+      const s = active.find((a) => a.id === e.target.value);
+      o.lines.forEach((l, n) => {
+        $("dialog [name=q" + n + "]").value = s
+          ? s.remaining[n]
+          : +(l.qty - l.received).toFixed(3);
+      });
+    };
 }
 function vendorForm(s) {
   if (!can("Buyer"))
@@ -6370,14 +6774,14 @@ function settingsBody() {
             [
               esc(u.name),
               esc(u.login),
-              esc(u.role),
+              esc(u.role + (u.supplier ? " · " + u.supplier : "")),
               badge(u.active ? "Active" : "Disabled"),
             ],
             u.id === user.id ? null : () => member(u),
           ),
         ),
       ]) +
-      "</section><p>All members can read purchasing records. A separate Approver or Admin must review each submission. Changing access signs that member out.</p>"
+      "</section><p>Supplier accounts see released orders for their organization. Staff can read purchasing records. A separate Approver or Admin must review each submission. Changing access signs that member out.</p>"
     : "";
   return (
     '<section class="card settings"><div class="split"><h2>' +
@@ -6446,7 +6850,29 @@ function member(u) {
   form(
     u ? "Edit " + u.login : "Add member",
     (u ? "" : field("Name", "name") + field("Login", "login")) +
-      field("Role", "role", u?.role || "Viewer", roles) +
+      field(
+        "Role",
+        "role",
+        u?.role || "Viewer",
+        u
+          ? u.role === "Supplier"
+            ? ["Supplier"]
+            : roles.filter((r) => r !== "Supplier")
+          : roles,
+      ) +
+      (u?.supplier
+        ? "<p>Supplier · " + esc(u.supplier) + "</p>"
+        : !u
+          ? '<div class="wide" id="supplierBinding" hidden>' +
+            field(
+              "Supplier organization",
+              "supplier",
+              "",
+              ["", ...db.suppliers.map((s) => s.name)],
+              "",
+            ) +
+            "</div>"
+          : "") +
       (u
         ? field("Access", "active", u.active ? "Active" : "Disabled", [
             "Active",
@@ -6470,6 +6896,11 @@ function member(u) {
         active: v.active === "Active",
       }),
   );
+  if (!u)
+    $("dialog [name=role]").onchange = (e) => {
+      $("#supplierBinding").hidden = e.target.value !== "Supplier";
+      $("dialog [name=supplier]").required = e.target.value === "Supplier";
+    };
 }
 function password() {
   form(

@@ -22,6 +22,8 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 | connectors.mjs | Configured HTTPS and SQLite delivery, batch acknowledgments and replay protection |
 | providers.mjs | QuickBooks Online and Xero posting, OAuth refresh and ECB reference rates |
 | treasury.mjs | Bank statements, payment runs, matching and liquidity estimates |
+| portal.mjs | Supplier-only order views, confirmations, shipment balances, invoice staging and order messages |
+| notifications.mjs | Optional transactional supplier notification queue and HTTPS delivery |
 | trace.mjs | Lot and serial identities, receipt metadata, holds and rotation |
 | model.mjs | Shared calculations, CSV handling and synthetic data |
 | index.html, app.mjs, style.css | Purchasing interface |

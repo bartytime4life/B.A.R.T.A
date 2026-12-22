@@ -250,6 +250,7 @@ function display(data) {
   const wasOpen = $("inventoryBins")?.open || false;
   const qualityOpen = $("qualityPanel")?.open || false;
   const ledgerOpen = $("ledgerPanel")?.open || false;
+  const activityOpen = $("supplierActivity")?.open || false;
   const cashOpen = $("cashPanel")?.open || false;
   const fundingOpen = $("fundingPanel")?.open || false;
   const sourcingOpen = $("sourcingPanel")?.open || false;
@@ -733,6 +734,56 @@ function display(data) {
     $("metrics").after(summary);
   }
   summary.replaceChildren(node("h2", "Linked purchase orders"));
+  if (data.supplierOrders?.length) {
+    const panel = node("details"),
+      target = node("div");
+    panel.id = "supplierActivity";
+    panel.open = activityOpen;
+    target.id = "supplierOrders";
+    panel.append(
+      node(
+        "summary",
+        "Supplier responses and shipments · " + data.supplierOrders.length,
+      ),
+      node(
+        "p",
+        "Confirmed dates and open shipment quantities replace scheduled supply. Receiving controls on-hand inventory.",
+      ),
+      target,
+    );
+    summary.append(panel);
+    table(
+      "supplierOrders",
+      [
+        "PO",
+        "Supplier",
+        "Materials",
+        "Response",
+        "Promised",
+        "Open shipments",
+        "Invoice",
+      ],
+      data.supplierOrders.map((o) => [
+        o.po,
+        o.supplier,
+        o.materials.join(", "),
+        o.response,
+        o.promised || o.due,
+        o.shipments
+          .map(
+            (s) =>
+              s.id +
+              " · " +
+              s.eta +
+              " · " +
+              s.lines.map((l) => l.sku + " × " + l.qty).join(", "),
+          )
+          .join(" / ") || "—",
+        o.invoice || "—",
+      ]),
+      "Supplier updates",
+    );
+  }
   if (data.included.length) {
     const target = node("div");
     target.id = "schedule";

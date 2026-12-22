@@ -1,3 +1,40 @@
+.supplierPortal aside {
+  display: none;
+}
+.supplierPortal #shell {
+  margin-left: 0;
+}
+.supplierPortal main {
+  max-width: 1260px;
+}
+.supplierPortal header {
+  background: #10243a;
+  color: white;
+  padding: 0 4%;
+}
+.supplierPortal header > svg {
+  color: #36d6bc;
+}
+.supplierPortal header button {
+  color: var(--ink);
+}
+.supplierPortal header {
+  min-height: 68px;
+  height: auto;
+  overflow-wrap: anywhere;
+}
+.supplierPortal #network {
+  margin-left: auto;
+}
+.supplierPortal .tools, dialog .tools {
+  flex-wrap: wrap;
+}
+.orderNote {
+  border-left: 3px solid #15aa98;
+  background: #f4f8fa;
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
+}
 @font-face {
   font-family: Inter;
   src: url(assets/inter.woff2);

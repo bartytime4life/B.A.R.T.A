@@ -22,7 +22,7 @@ Use Node.js 24. On Windows run Launch.cmd or run `node server.mjs` in this folde
 
 ## Permissions
 
-Every active member can view purchasing records and export reports. Roles control changes. There is one organization, one workspace currency and one shared production plan.
+Internal members share purchasing records. Supplier users receive a separate order view scoped to their supplier organization. There is one purchasing organization, one workspace currency and one shared production plan.
 
 | Role | Permitted changes |
 | --- | --- |
@@ -35,10 +35,26 @@ Every active member can view purchasing records and export reports. Roles contro
 | Finance | Manage cost centers, propose budgets, assign funding, manage invoices, confirm opening costs and vendor credits |
 | Planner | Manage base plans, forecast scenarios, demand decisions and CSV import |
 | Viewer | Read only |
+| Supplier | Respond to own released orders, announce shipments, submit invoices and exchange order messages |
 
-Requisitions start in the approval queue. A buyer can download an RFQ from an approved request, compare quotes and create a PO. A PO draft requires submission and independent review before issue. The author, most recent editor and submitter cannot review their own document, including Admins. Rejected documents can be revised. Review actions appear in Activity. A payment requires a fully received order and one matching invoice. Sending orders to vendors and actual funds transfers remain external.
+Requisitions start in the approval queue. A buyer can download an RFQ from an approved request, compare quotes and create a PO. A PO draft requires submission and independent review before issue. The author, most recent editor and submitter cannot review their own document, including Admins. Rejected documents can be revised. Review actions appear in Activity. A payment requires a fully received order and one matching invoice. Issued orders appear in the supplier portal. Funds transfers remain external.
 
 The server validates writes against the current workspace revision. A concurrent save may require reopening the latest record and re-entering edits. While a form is open, the app defers automatic refresh to avoid replacing typed text. The shared database is designed for one small team on one server.
+
+## Supplier portal
+
+1. A Buyer creates a supplier. In **Settings → Add member**, an Admin chooses **Supplier** and the exact supplier organization. Create a separate account for each contact. Give the contact the HTTPS workspace address and initial credentials through a secure channel. The same login opens the portal automatically. Localhost is only reachable on the host PC.
+2. All accounts for that supplier see the same released orders, including historical received orders. Check supplier names before issue. Supplier accounts cannot switch organizations, become staff accounts, access Demand Desk or read other suppliers’ orders. Disable obsolete accounts in Settings. Vendor access changes revoke existing sessions.
+3. Open **Supplier activity** on Purchase orders, Receiving, Suppliers or Invoices. The supplier can confirm quantities and delivery date, propose a new date or decline. The Buyer may accept a proposed date or request another response. The original PO due date remains available for performance reporting. Declined orders no longer contribute expected supply until reopened. The Buyer handles cancellation or replacement.
+4. After confirmation, use **Announce shipment** for each dispatch. Supply carrier, tracking number, ETA and shipped quantities. The server limits quantities to outstanding balances. Notices can be withdrawn before receiving. **Receive items** can target a specific notice. A blank selection allocates receipts to earliest arrivals first. Stock, inspection and costing still depend on actual receipt.
+5. Demand Desk shows **Supplier responses and shipments** alongside linked POs. Within the plan horizon each open shipment replaces the corresponding quantity at the original date. Unshipped quantities use the confirmed date or the original due date. Arrival notices do not increase on-hand balances.
+6. **Submit invoice** sends structured invoice lines, tax and gross total in the order currency. Finance can return it with a reason or select a tax code and accept it for existing three-way matching. One current invoice covers a PO. Supplier submissions do not post journals, release payments or bypass receiving. Suppliers can follow recorded, scheduled and paid status.
+
+### Communications
+
+Order messages are shared with all contacts for that supplier. Keep confidential internal notes out of these messages. The portal records order issue, responses, shipment notices, receipts, cancellations and invoice updates. The daily check reminds suppliers of unanswered orders and confirmed deliveries due within two days or overdue. Activity on the same day suppresses reminders.
+
+External notification delivery is disabled by default. To relay new Buyer and system messages to an email or messaging service, configure `SUPPLIER_WEBHOOK_URL` and `SUPPLIER_WEBHOOK_TOKEN` on the server. The HTTPS receiver must map the exact supplier name to a verified recipient. It receives bearer-authenticated JSON with `id`, `company`, `supplier`, `order`, `from`, `message` and `time`. Deduplicate by the event ID in the `Idempotency-Key` header, treat message text as plain text and acknowledge with HTTP success. Only suppliers with active portal accounts are eligible. Queued events persist in SQLite. Retries back off from 30 seconds to one hour. Admins can see the pending count under **Supplier activity**. There is no built-in email delivery service.
 
 ## Approval rules and spending limits
 

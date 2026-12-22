@@ -458,10 +458,11 @@ export function supply(db) {
   }
   for (const o of db.orders.filter(committed)) {
     if (plan.purchasingOrders?.includes(o.id)) continue;
-    const index = Math.floor(
-      (Date.parse(o.due) - Date.parse(plan.start)) / 604800000,
-    );
-    for (const l of o.lines) {
+    if (o.portal?.ack?.status === "Declined") {
+      skipped.push(o.id);
+      continue;
+    }
+    for (const [n, l] of o.lines.entries()) {
       const m = plan.materials.find((m) => m.id === l.sku);
       if (!m) continue;
       const qty = l.qty - l.received;
@@ -469,22 +470,41 @@ export function supply(db) {
         if (qty) skipped.push(o.id);
         continue;
       }
-      if (
-        qty &&
-        (index < 0 || index >= plan.weeks || m.receipt[index] + qty > 1000000)
-      ) {
-        skipped.push(o.id);
-        continue;
+      const parts = (o.portal?.shipments || [])
+        .filter((s) => s.status === "In transit" && s.remaining[n] > 0)
+        .map((s) => ({ date: s.eta, qty: s.remaining[n], asn: s.id }));
+      const rest = qty - parts.reduce((s, x) => s + x.qty, 0);
+      valid(rest >= 0, "Shipment quantity exceeds open supply.");
+      if (rest || !parts.length)
+        parts.push({
+          date:
+            o.portal?.ack?.status === "Confirmed" ? o.portal.ack.date : o.due,
+          qty: rest,
+        });
+      let received = l.received;
+      for (const part of parts) {
+        const index = Math.floor(
+          (Date.parse(part.date) - Date.parse(plan.start)) / 604800000,
+        );
+        if (
+          part.qty &&
+          (index < 0 ||
+            index >= plan.weeks ||
+            m.receipt[index] + part.qty > 1000000)
+        ) {
+          skipped.push(o.id);
+          continue;
+        }
+        if (part.qty) m.receipt[index] += part.qty;
+        included.push({
+          id: o.id,
+          material: m.id,
+          ...part,
+          received,
+          bin: l.bin,
+        });
+        received = 0;
       }
-      if (qty) m.receipt[index] += qty;
-      included.push({
-        id: o.id,
-        material: m.id,
-        qty,
-        date: o.due,
-        received: l.received,
-        bin: l.bin,
-      });
     }
   }
   plan.purchasingOrders = [
@@ -528,7 +548,7 @@ export function recommendations(db) {
         o.lines.some((l) => l.sku === x.id),
     );
     const outstanding = orders
-      .filter(open)
+      .filter((o) => open(o) && o.portal?.ack?.status !== "Declined")
       .flatMap((o) => o.lines)
       .filter((l) => l.sku === x.id);
     const incoming = outstanding

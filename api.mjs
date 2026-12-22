@@ -1,7 +1,14 @@
+import {
+  supplierView,
+  supplierSummary,
+  externalActions,
+  reminders,
+} from "./portal.mjs";
 import { deliver, queue } from "./connectors.mjs";
 import { fetchRates, applyRates } from "./providers.mjs";
 import { treasuryReport } from "./treasury.mjs";
 import { DatabaseSync } from "node:sqlite";
+import { supplierNotifications } from "./notifications.mjs";
 import { day } from "./model.mjs";
 import { calculate } from "./desk/planning.mjs";
 import {
@@ -51,7 +58,21 @@ function verify(pw, stored) {
     timingSafeEqual(derive(pw, salt), Buffer.from(key, "hex"))
   );
 }
-const fields = "id,name,login,role,active";
+if (
+  !sql
+    .prepare("PRAGMA table_info(users)")
+    .all()
+    .some((c) => c.name === "supplier")
+)
+  sql.exec("ALTER TABLE users ADD COLUMN supplier TEXT");
+const fields = "id,name,login,role,active,supplier";
+const alerts = supplierNotifications(
+  sql,
+  process.env.PURCHASING_DB === ":memory:" ? {} : process.env,
+);
+const sendAlerts = () =>
+  alerts.flush().catch(() => console.error("Check supplier webhook settings"));
+if (alerts.status().enabled) setInterval(sendAlerts, 30000).unref();
 const byId = (id) => get("SELECT " + fields + " FROM users WHERE id=?", id);
 function addUser(v, role) {
   const login = String(v.login || "")
@@ -71,11 +92,12 @@ function addUser(v, role) {
   );
   return byId(
     run(
-      "INSERT INTO users(name,login,role,hash) VALUES(?,?,?,?)",
+      "INSERT INTO users(name,login,role,hash,supplier) VALUES(?,?,?,?,?)",
       name,
       login,
       role,
       hash(v.password),
+      role === "Supplier" ? v.supplier : null,
     ).lastInsertRowid,
   );
 }
@@ -125,7 +147,11 @@ function refreshExpiry() {
     const row = get("SELECT data FROM workspace");
     if (!row) return;
     const db = JSON.parse(row.data);
-    if (db.asOf === today && db.inventory?.every((x) => x.cost)) return;
+    const recordAlerts = alerts.watch(db);
+    const notices = reminders(db);
+    recordAlerts();
+    if (!notices && db.asOf === today && db.inventory?.every((x) => x.cost))
+      return;
     reconcile(db);
     const generated = replenish(db);
     if (generated.length)
@@ -197,6 +223,10 @@ const sending = new Set();
 function snapshot(user, desk = false) {
   const { revision, data } = get("SELECT * FROM workspace");
   const db = JSON.parse(data);
+  if (user.role === "Supplier") {
+    check(!desk && user.supplier, "Supplier portal access only.", 403);
+    return { revision, user, db: supplierView(db, user.supplier) };
+  }
   if (!db.warehouses) reconcile(db);
   const cards = scorecards(db);
   const budget = budgetReport(db);
@@ -215,6 +245,7 @@ function snapshot(user, desk = false) {
           count: (db.journals?.length || 0) - s.sent,
         })),
       },
+      supplierOrders: supplierSummary(db),
       cash: cash.months,
       budget: {
         balances: budget.balances,
@@ -371,6 +402,7 @@ function snapshot(user, desk = false) {
     delete db.deliveries;
   }
   db.cash = cash;
+  if (user.role === "Admin") db.notifications = alerts.status();
   db.budgetReport = budget;
   db.scorecards = cards;
   db.buyer = user.name;
@@ -494,6 +526,15 @@ export async function api(req, res, path) {
       return send(200, snapshot(byId(account.id)));
     }
     check(user, "Please sign in.", 401);
+    if (user.role === "Supplier") {
+      check(!desk, "Supplier portal access only.", 403);
+      if (post && path === "/api/change")
+        check(
+          [...externalActions, "password"].includes(v.type),
+          "Supplier portal access only.",
+          403,
+        );
+    }
     if (!post && ["/api/revision", "/api/desk/revision"].includes(path))
       return send(200, { revision: exists.revision, uid: user.id });
     if (!post && ["/api/state", "/api/desk/state"].includes(path))
@@ -608,6 +649,11 @@ export async function api(req, res, path) {
         // Absence confirmed by Finance, so the next send may retry this journal.
       } else if (v.type === "invite") {
         requireRole(user);
+        if (v.role === "Supplier")
+          check(
+            db.suppliers.some((s) => s.name === v.supplier),
+            "Choose an existing supplier.",
+          );
         const u = addUser(v, v.role);
         msg = "Added " + u.login + " · " + u.role;
       } else if (v.type === "account") {
@@ -616,6 +662,7 @@ export async function api(req, res, path) {
         check(
           other &&
             other.id !== user.id &&
+            (other.role === "Supplier") === (v.role === "Supplier") &&
             roles.includes(v.role) &&
             typeof v.active === "boolean",
           "Select a different team member.",
@@ -647,13 +694,19 @@ export async function api(req, res, path) {
         run("DELETE FROM sessions WHERE uid=? AND token<>?", user.id, token);
         msg = "Password changed";
       } else {
+        const recordAlerts = alerts.watch(db);
         msg = apply(db, user, v);
+        recordAlerts();
         if (
           [
             "plan",
             "scenario",
             "decision",
             "transition",
+            "reviewAck",
+            "dispatch",
+            "withdrawASN",
+            "acknowledge",
             "awardRFQ",
             "assignCenter",
             "fundDocument",
@@ -680,7 +733,7 @@ export async function api(req, res, path) {
         ) {
           reconcile(db);
           const generated = replenish(db);
-          if (generated.length)
+          if (generated.length && user.role !== "Supplier")
             msg += " · Automatic requests " + generated.join(", ");
         }
       }
@@ -692,6 +745,7 @@ export async function api(req, res, path) {
       return msg;
     });
     if (v.type === "feed") setImmediate(pollFeed);
+    setImmediate(sendAlerts);
     return send(200, { ...snapshot(user, desk), message, result: v.result });
   } catch (e) {
     send(e.status || 400, {

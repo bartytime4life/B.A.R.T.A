@@ -11,6 +11,7 @@ import {
   merge,
 } from "./model.mjs";
 import { calculate, validate, shift } from "./desk/planning.mjs";
+import { portalAction, updateOrder, priorBills } from "./portal.mjs";
 import { treasuryAction } from "./treasury.mjs";
 import { lockPrices, financeAction } from "./finance.mjs";
 import { ledgerAction, postCharges } from "./ledger.mjs";
@@ -46,6 +47,7 @@ export const roles = [
   "Finance",
   "Planner",
   "Viewer",
+  "Supplier",
 ];
 export const demandKey = (a) => JSON.stringify([a.id, a.supplier, a.date]);
 export function check(ok, message = "Invalid entry", status = 400) {
@@ -228,6 +230,25 @@ export function replenish(db) {
   return generated;
 }
 export function apply(db, user, c) {
+  if (
+    user.role === "Supplier" ||
+    ["reviewAck", "reviewBill", "portalMessage"].includes(c.type)
+  )
+    return portalAction(db, user, c);
+  if (c.type === "invoice")
+    check(
+      !db.orders.some(
+        (o) =>
+          o.id === c.data?.po && o.portal?.bills[0]?.status === "Submitted",
+      ),
+      "Review the supplier submission first.",
+    );
+  const before = priorBills(db, c);
+  const result = internalAction(db, user, c);
+  updateOrder(db, c, before);
+  return result;
+}
+function internalAction(db, user, c) {
   const allow = (...r) => requireRole(user, ...r),
     buyer = () => allow("Buyer");
   const byId = (list, id) => {

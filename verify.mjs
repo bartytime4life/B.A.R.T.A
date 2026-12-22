@@ -16,6 +16,8 @@ import { cashReport } from "./payables.mjs";
 import { ledgerView, ledgerReport } from "./ledger.mjs";
 import { connectors, deliver } from "./connectors.mjs";
 import { DatabaseSync } from "node:sqlite";
+import { supplierView, reminders, supplierSummary } from "./portal.mjs";
+import { supplierNotifications } from "./notifications.mjs";
 import { day, lineage, match, payable } from "./model.mjs";
 import { receiveUnits } from "./inventory.mjs";
 import { scorecards, benchmark } from "./performance.mjs";
@@ -1314,6 +1316,125 @@ if (!process.argv[2]) {
     [a, "Issued"],
   ])
     run(mixed, actor, { type: "transition", id: draft.result, status });
+  {
+    const portal = structuredClone(mixed),
+      id = draft.result;
+    const vendor = {
+      id: 40,
+      role: "Supplier",
+      supplier: "Test vendor",
+      name: "Shipping",
+    };
+    const command = (type, data, actor = vendor) =>
+      run(portal, actor, { type, id, data });
+    const order = portal.orders.find((o) => o.id === id);
+    portal.plan.start = day(-((new Date(day()).getUTCDay() + 6) % 7));
+    const view = supplierView(portal, vendor.supplier);
+    assert.deepEqual(
+      view.orders.map((o) => o.id),
+      [id],
+    );
+    assert.equal(view.orders[0].lines[0].bin, undefined);
+    assert.throws(
+      () =>
+        command(
+          "portalMessage",
+          { body: "Hello" },
+          { ...vendor, supplier: "Other" },
+        ),
+      /unavailable/,
+    );
+    assert.throws(() => command("receive", { q0: 1, q1: 0 }), /denied/);
+    order.portal.messages[0].time = "2020-01-01";
+    assert.equal(reminders(portal), 1);
+    assert.equal(reminders(portal), 0);
+    command("acknowledge", {
+      status: "Change requested",
+      date: day(8),
+      reason: "Lead time",
+    });
+    assert.throws(() => command("reviewAck", { accept: true }), /denied/);
+    command("reviewAck", { accept: true }, a);
+    assert.equal(portal.sync.included[0].date, day(8));
+    const shipment = {
+      carrier: "Courier",
+      tracking: "SHIP1",
+      eta: day(2),
+      q0: 3,
+      q1: 0,
+    };
+    command("dispatch", shipment);
+    assert.deepEqual(
+      portal.sync.included.map((l) => l.qty),
+      [3, 5, 8],
+    );
+    assert.equal(
+      supplierSummary(portal).find((o) => o.po === id).shipments[0].eta,
+      day(2),
+    );
+    assert.equal(portal.inventory[0].onHand, before[0]);
+    assert.throws(
+      () => command("dispatch", { ...shipment, q0: 6, tracking: "SHIP2" }),
+      /quantities/,
+    );
+    command("receive", { asn: "ASN-1", q0: 1, q1: 0, lot0: "SPLIT" }, w);
+    assert.deepEqual(
+      portal.sync.included.map((l) => l.qty),
+      [2, 5, 8],
+    );
+    assert.throws(
+      () => command("withdrawASN", { asn: "ASN-1", reason: "Test" }),
+      /received/,
+    );
+    const invoice = {
+      id: "VBILL",
+      invoiceDate: day(),
+      due: day(15),
+      amount: 32,
+      qty0: 8,
+      qty1: 8,
+      price0: 2,
+      price1: 2,
+    };
+    command("submitBill", invoice);
+    assert.ok(!portal.invoices.some((i) => i.po === id));
+    assert.throws(() => command("reviewBill", { accept: true }, a), /denied/);
+    command("reviewBill", { reason: "Correct invoice number" }, f);
+    command("submitBill", { ...invoice, id: "VBILL2" });
+    command("reviewBill", { accept: true }, f);
+    assert.equal(portal.invoices[0].id, "VBILL2");
+    assert.equal(match(portal, portal.invoices[0]), false);
+    const sql = new DatabaseSync(":memory:");
+    sql.exec(
+      "CREATE TABLE users(role,supplier,active); INSERT INTO users VALUES('Supplier','Test vendor',1)",
+    );
+    const keys = [];
+    const queue = supplierNotifications(
+      sql,
+      {
+        SUPPLIER_WEBHOOK_URL: "https://example.invalid/",
+        SUPPLIER_WEBHOOK_TOKEN: "test",
+      },
+      async (url, req) => {
+        keys.push(req.headers["Idempotency-Key"]);
+        assert.equal(JSON.parse(req.body).order, id);
+        return { ok: keys.length > 1 };
+      },
+    );
+    const save = queue.watch(portal);
+    command("portalMessage", { body: "Thanks" }, a);
+    save();
+    await queue.flush();
+    assert.equal(queue.status().pending, 1);
+    sql.exec("UPDATE supplier_events SET due=0");
+    await queue.flush();
+    assert.equal(queue.status().pending, 0);
+    assert.equal(keys[0], keys[1]);
+    sql.close();
+    console.log(
+      "Supplier isolation, responses, split shipment planning, invoice review and notification retries passed",
+    );
+  }
   const qaDb = structuredClone(mixed),
     inspector = { id: 99, name: "Inspector", role: "Quality" };
   const serialQA = structuredClone(mixed);

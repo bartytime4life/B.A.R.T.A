@@ -266,6 +266,51 @@ try {
   await click(p, "Mark issued");
   await wait(desk, id);
   const n = (await state(p)).db.sync.included[0].qty;
+  const issued = await state(p);
+  assert.equal(
+    (
+      await post(p, {
+        revision: issued.revision,
+        uid: issued.user.id,
+        type: "invite",
+        role: "Supplier",
+        supplier: "Vendor Test",
+        name: "Vendor Shipping",
+        login: "shipping",
+        password: pass,
+      })
+    ).status(),
+    200,
+  );
+  const vendor = watch(await browser.newPage());
+  await vendor.goto(base);
+  await fill(vendor, "login", "shipping");
+  await fill(vendor, "password", pass);
+  await click(vendor, "Sign in");
+  await wait(vendor, "Latest messages");
+  const scoped = await state(vendor);
+  assert.deepEqual(
+    scoped.db.orders.map((o) => o.id),
+    [id],
+  );
+  assert.ok(
+    !scoped.db.inventory && !scoped.db.budgets && !scoped.db.orders[0].center,
+  );
+  assert.equal(
+    await vendor.evaluate(async () => (await fetch("/api/desk/state")).status),
+    403,
+  );
+  await click(vendor, id);
+  await click(vendor, "Confirm order");
+  await click(vendor, "Confirm delivery");
+  await wait(vendor, id + " · Confirmed");
+  await desk.waitForFunction(() =>
+    document
+      .querySelector("#supplierOrders")
+      ?.textContent.includes("Confirmed"),
+  );
+  await p.reload();
+  await click(p, id);
   await click(p, "Receive items");
   await fill(p, "q0", "1");
   await fill(p, "landed0", "3.25");
@@ -310,6 +355,28 @@ try {
   await click(p, "Record inspection");
   await wait(p, "Accepted");
   await desk.waitForSelector("#qualityRows", { state: "detached" });
+  await vendor.reload();
+  await wait(vendor, "Latest messages");
+  await click(vendor, id);
+  await click(vendor, "Submit invoice");
+  await fill(vendor, "id", "TEST-01");
+  await click(vendor, "Send invoice");
+  await wait(vendor, "TEST-01 submitted");
+  await desk.waitForFunction(() =>
+    document
+      .querySelector("#supplierOrders")
+      ?.textContent.includes("Submitted"),
+  );
+  await p.reload();
+  await click(p, qc.id);
+  await click(p, "View order");
+  await p
+    .locator("dialog")
+    .getByRole("button", { name: "Supplier activity", exact: true })
+    .click();
+  await click(p, "Review invoice");
+  await click(p, "Accept for matching");
+  await wait(p, "TEST-01 · Accepted");
   await click(p, qc.id);
   await click(p, "View order");
   await click(p, "Invoice");
@@ -634,7 +701,7 @@ try {
   await p.screenshot({ path: "mobile.png", fullPage: true });
   assert.deepEqual(errors, []);
   console.log(
-    "Passed across two signed-in sessions and " +
+    "Passed across admin, approver and supplier sessions and " +
       (checkout ? "separate" : "bundled") +
       " Demand Desk",
   );
