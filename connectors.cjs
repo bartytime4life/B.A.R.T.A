@@ -2,6 +2,7 @@ const fs=require("node:fs/promises");
 const path=require("node:path");
 const crypto=require("node:crypto");
 const deskClock=require("./core/time.js");
+const {supplierDrive}=require("./core/operations.js");
 
 // Read the supplier's table directly. Quoted fields can contain commas,
 // escaped double quotes and line breaks.
@@ -63,34 +64,46 @@ function startConnectors({directory,env={},request=fetch,apply,notify,state,db,n
   const last=db.prepare("SELECT checked FROM connector_poll WHERE name=?");
   const mark=db.prepare("INSERT OR REPLACE INTO connector_poll VALUES (?,?)");
   const supplierDir=env.DESK_SUPPLIER_DIR||directory;
-  const enabled={dhl:Boolean(env.DESK_DHL_KEY),sheets:Boolean(env.DESK_GOOGLE_CREDENTIALS),csv:Boolean(supplierDir)};
-  function status(){return {enabled,checks:[...health.values()],files:[...files.values()]}}
+  const googleDir=env.DESK_GOOGLE_DRIVE_DIR;
+  const googleReady=googleDir&&path.isAbsolute(googleDir)&&
+    (!supplierDir||path.relative(supplierDir,googleDir)!=="");
+  const enabled={dhl:Boolean(env.DESK_DHL_KEY),sheets:Boolean(env.DESK_GOOGLE_CREDENTIALS),csv:Boolean(supplierDir||googleReady)};
+  function status(){return {enabled,supplierDrives:["OneDrive","Google Drive"],checks:[...health.values()],files:[...files.values()]}}
 
-  function supplierFile(desk,supplier){
+  function supplierFile(desk,supplier,drive){
+    const root=drive==="Google Drive"?(googleReady?googleDir:null):supplierDir;
+    if(!root)return null;
     const slug=supplier.toLowerCase().replace(/[^a-z0-9]+/g,"-").slice(0,32);
     const suffix=crypto.createHash("sha256").update(supplier).digest("hex").slice(0,20);
-    return path.join(supplierDir,"suppliers","desk-"+desk,"supplier-"+slug+"-"+suffix,"shipments.csv");
+    return path.join(root,"suppliers","desk-"+desk,"supplier-"+slug+"-"+suffix,"shipments.csv");
   }
-  async function prepare(desk,supplier){
-    if(!supplierDir||!/^[-a-z0-9_]{1,60}$/.test(desk))return;
-    const file=supplierFile(desk,supplier);
+  async function prepare(desk,supplier,drive){
+    if(!/^[-a-z0-9_]{1,60}$/.test(desk))return;
+    const key=JSON.stringify([desk,supplier]);
+    const file=supplierFile(desk,supplier,drive);
+    const previous=files.get(key);
+    const record={desk,supplier,drive,file};
     try{
-      if(!files.has(file)){
+      if(!file)throw Error("Missing supplier root");
+      if(previous?.file!==file||!previous.provisioned){
+        if(drive==="Google Drive")await fs.access(path.dirname(googleDir));
         await fs.mkdir(path.dirname(file),{recursive:true});
         try{await fs.writeFile(file,"reference,status,observedAt,eta\r\n",{flag:"wx"})}
         catch(e){if(e.code!=="EEXIST")throw e}
       }
+      record.provisioned=true;
       const info=await fs.stat(file);
       if(!info.isFile()||info.size>2000000)throw Error("Invalid supplier file");
-      const previous=files.get(file);
-      if(previous?.state==="Ready"&&previous.modified===info.mtimeMs)return;
+      if(previous?.file===file&&previous?.state==="Ready"&&previous.modified===info.mtimeMs)return;
       supplierRows(csv((await fs.readFile(file,"utf8")).replace(/^\uFEFF/,"")));
-      files.set(file,{desk,supplier,file,state:"Ready",modified:info.mtimeMs});
-      if(previous?.state!=="Ready")notify();
+      files.set(key,{...record,state:"Ready",modified:info.mtimeMs});
+      if(previous?.state!=="Ready"||previous.file!==file)notify();
     }catch(e){
-      const message=e.code==="ENOENT"?"Waiting for file":"Check CSV header or file access";
-      const changed=files.get(file)?.state!==message;
-      files.set(file,{desk,supplier,file,state:message});
+      const message=!file?"Configure a separate absolute supplier directory":
+        drive==="Google Drive"&&!record.provisioned?"Check Google Drive mount or DESK_GOOGLE_DRIVE_DIR":
+        e.code==="ENOENT"?"Waiting for file":"Check CSV header or file access";
+      const changed=previous?.state!==message||previous?.file!==file;
+      files.set(key,{...record,state:message});
       if(changed)notify();
     }
   }
@@ -134,7 +147,8 @@ function startConnectors({directory,env={},request=fetch,apply,notify,state,db,n
       rows=(await json(url,{headers:{Authorization:"Bearer "+await googleToken()}})).values;
     }else{
       if(!/^[-a-z0-9_]{1,60}$/.test(desk))throw Error("Invalid desk");
-      const file=provision?supplierFile(desk,group[0].supplier):path.join(supplierDir,desk+".csv");
+      const file=provision?supplierFile(desk,group[0].supplier,group[0].drive):path.join(supplierDir,desk+".csv");
+      if(!file)throw Error("Supplier directory unavailable");
       if((await fs.stat(file)).size>2000000)throw Error("Supplier file too large");
       rows=csv((await fs.readFile(file,"utf8")).replace(/^\uFEFF/,""));
     }
@@ -155,7 +169,7 @@ function startConnectors({directory,env={},request=fetch,apply,notify,state,db,n
     try{
       const groups=new Map();
       for(const {id:desk,data} of state()){
-        if(provision)for(const supplier of data.suppliers)await prepare(desk,supplier);
+        if(provision)for(const supplier of data.suppliers)await prepare(desk,supplier,supplierDrive(data,supplier));
         if(stopped)return;
         for(const p of data.purchases){
           if(p.cancelled||p.received===p.qty||p.shippingStatus==="delivered")continue;
@@ -164,7 +178,8 @@ function startConnectors({directory,env={},request=fetch,apply,notify,state,db,n
             if(!Object.hasOwn(enabled,provider))continue;
             const link={desk,supplier:p.supplier,po:p.id,source,reference:ref,provider,sheet,config:data.config};
             if(!enabled[provider]){report(link,"Setup required");continue}
-            const key=provider==="csv"&&provision?JSON.stringify([provider,desk,p.supplier]):provider+":"+(sheet??(provider==="dhl"?ref:desk));
+            if(provider==="csv"&&provision)link.drive=supplierDrive(data,p.supplier);
+            const key=link.drive?JSON.stringify([provider,desk,p.supplier,link.drive]):provider+":"+(sheet??(provider==="dhl"?ref:desk));
             if(!groups.has(key))groups.set(key,[]);
             groups.get(key).push(link);
           }
@@ -194,7 +209,7 @@ function startConnectors({directory,env={},request=fetch,apply,notify,state,db,n
             try{
               const eventId=provider+"-"+crypto.createHash("sha256").update(JSON.stringify(event)).digest("hex");
               const {desk,po,source}=link;
-              apply({...event,provider,desk,po,source,eventId,sheet:link.sheet});
+              apply({...event,provider,desk,po,source,eventId,sheet:link.sheet,drive:link.drive});
               report(link,"Connected");
             }catch{report(link,"Check shipment data and planning dates")}
           });

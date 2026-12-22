@@ -17,33 +17,89 @@ const desk=()=>actions.reduce(Ops.change,Ops.create(config));
 const event=(n,eta,source="carrier")=>({source,reference:source+"-1",desk:"one",po:1,id:1,type:"delivery",
   observedAt:"2026-03-02T0"+n+":00Z",eventId:"scan-"+n,status:"delayed",eta});
 const loads=d=>Ops.analyze(d).result.loads;
+test("switching a supplier preserves both CSVs and ignores inactive updates",async t=>{
+  const {DatabaseSync}=require("node:sqlite");
+  const db=new DatabaseSync(":memory:");
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),"desk-switch-"));
+  let data=Ops.change(desk(),{type:"tracking",id:1,source:"supplier",provider:"csv",reference:"supplier-1"});
+  let now=Date.now();
+  const change=drive=>Ops.change(data,{type:"supplierAccess",name:"West",drive,editors:[]});
+  assert.equal(Ops.supplierDrive(data,"West"),"OneDrive");
+  assert.throws(()=>change("unknown"),/Choose OneDrive/);
+  const worker=require("./connectors.cjs").startConnectors({db,directory:path.join(root,"one"),
+    env:{DESK_GOOGLE_DRIVE_DIR:path.join(root,"google")},provision:true,now:()=>now,
+    state:()=>[{id:"one",data}],notify(){},apply:e=>{
+      data=Ops.change(data,{...e,type:"delivery",id:e.po});
+    }});
+  const paths=new Set();
+  t.after(async()=>{
+    worker.close();db.close();
+    for(const file of paths){
+      await fs.unlink(file);
+      for(let p=path.dirname(file);p!==root&&p.startsWith(root+path.sep);p=path.dirname(p))await fs.rmdir(p);
+    }
+    await fs.rmdir(root);
+  });
+  async function poll(){
+    now+=6000;
+    await worker.tick();
+    const {files}=worker.status();
+    assert.equal(files.length,1);
+    const [active]=files;
+    assert.equal(active.drive,Ops.supplierDrive(data,"West"));
+    assert.equal(active.state,"Ready");
+    paths.add(active.file);
+    return active.file;
+  }
+  const one=await poll();
+  data=change("Google Drive");
+  data=change(undefined);
+  const google=await poll();
+  assert.notEqual(one,google);
+  await fs.appendFile(one,"supplier-1,in_transit,2026-03-02T02:00Z,2026-03-02T16:00Z\r\n");
+  await fs.appendFile(google,"supplier-1,delayed,2026-03-02T01:00Z,2026-03-09T15:00Z\r\n");
+  await poll();
+  assert.equal(loads(data)[0].week,2);
+  data=change("OneDrive");
+  assert.equal(await poll(),one);
+  assert.equal(loads(data)[0].week,1);
+  assert.equal(data.purchases[0].updates.length,2);
+  assert.match(await fs.readFile(google,"utf8"),/delayed/);
+});
 test("automatic desk provisioning and five-second shipment updates move production only on the linked desk",async t=>{
-  const remote=process.env.DESK_TEST_ONEDRIVE==="remote";
-  const cloud=process.env.DESK_TEST_ONEDRIVE==="1";
-  const directory=await fs.mkdtemp(path.join(cloud||remote?__dirname:os.tmpdir(),"desk-onedrive-"));
+  const google=process.env.DESK_TEST_GOOGLE_DRIVE;
+  const remote=!!google||process.env.DESK_TEST_ONEDRIVE==="remote";
+  const cloud=!google&&process.env.DESK_TEST_ONEDRIVE==="1";
+  const mixed=!!google||(!cloud&&!remote);
+  const directory=await fs.mkdtemp(path.join(google||(mixed?os.tmpdir():__dirname),mixed?"desk-sync-":"desk-onedrive-"));
+  const one=mixed?await fs.mkdtemp(path.join(google?__dirname:os.tmpdir(),"desk-onedrive-")):directory;
   const profiles=require("./profiles.js");
   const ids=[...profiles.map(p=>p.id),"control"];
   const paths=[];
   // Exercise a separate synced supplier root without needing a desktop sync client in CI.
-  const feedRoot=cloud||remote?directory:await fs.mkdtemp(path.join(os.tmpdir(),"desk-general-"));
+  const feedRoot=await fs.mkdtemp(path.join(os.tmpdir(),"desk-general-"));
   const server=start(":memory:",0,null,{directory:feedRoot,provision:true,
-    env:feedRoot===directory?{}:{DESK_SUPPLIER_DIR:directory}});
+    env:{DESK_SUPPLIER_DIR:one,DESK_GOOGLE_DRIVE_DIR:mixed?directory:undefined}});
   await once(server,"listening");
   t.after(async()=>{
     server.closeAllConnections();server.close();
-    if(feedRoot!==directory)await fs.rmdir(feedRoot);
-    for(const name of remote?["original","late","early","processed","suppliers"]:["suppliers"]){
-      const root=path.join(directory,name);
-      if(!require("node:fs").existsSync(root))continue;
-      for(const file of paths){
-        const target=path.join(root,path.relative(path.join(directory,"suppliers"),file));
-        await fs.unlink(target);
-        await fs.rmdir(path.dirname(target));
+    await fs.rmdir(feedRoot);
+    for(const base of new Set([one,directory])){
+      const names=remote&&base===directory?["original","late","early","processed","suppliers"]:["suppliers"];
+      for(const name of names){
+        const root=path.join(base,name);
+        if(!require("node:fs").existsSync(root))continue;
+        for(const file of paths){
+          if(!file.startsWith(base+path.sep))continue;
+          const target=path.join(root,path.relative(path.join(base,"suppliers"),file));
+          await fs.unlink(target);
+          await fs.rmdir(path.dirname(target));
+        }
+        for(const id of ids)await fs.rmdir(path.join(root,"desk-"+id));
+        await fs.rmdir(root);
       }
-      for(const id of ids)await fs.rmdir(path.join(root,"desk-"+id));
-      await fs.rmdir(root);
+      await fs.rmdir(base);
     }
-    await fs.rmdir(directory);
   });
   const origin="http://127.0.0.1:"+server.address().port;
   const get=async route=>(await fetch(origin+"/api/"+route)).json();
@@ -59,7 +115,7 @@ test("automatic desk provisioning and five-second shipment updates move producti
     const profile=profiles.find(p=>p.id===id)??profiles[0];
     const fixture={...config,name:profile.name,profile:profile.id};
     let version=0;
-    for(const action of [{type:"create",config:fixture},actions[0],{...actions[1],supplierReference:"SHARED-1"},
+    for(const action of [{type:"create",config:fixture},{...actions[0],drive:mixed?"Google Drive":"OneDrive"},{...actions[1],supplierReference:"SHARED-1"},
       {type:"supplier",name:"WEST"},{...actions[1],supplier:"WEST",supplierReference:"SHARED-1",qty:1,due:2}]){
       const response=await fetch(origin+"/api/desks",{method:"POST",headers:{origin,"Content-Type":"application/json"},
         body:JSON.stringify({id,version:version++,action})});
@@ -71,7 +127,12 @@ test("automatic desk provisioning and five-second shipment updates move producti
     return files.length===ids.length*2&&files.every(f=>f.state==="Ready")&&files;
   });
   paths.push(...files.map(f=>f.file));
-  for(const file of paths)assert.equal(path.relative(directory,file).split(path.sep)[0],"suppliers");
+  for(const f of files){
+    const g=mixed&&f.supplier==="West";
+    assert.equal(f.drive,g?"Google Drive":"OneDrive");
+    assert.equal(path.relative(g?directory:one,f.file).split(path.sep)[0],"suppliers");
+  }
+  if(mixed)assert.ok((await get("sharing")).results.every(r=>r.name!=="West"));
   assert.equal(new Set(paths.map(p=>p.toLowerCase())).size,ids.length*2);
   const targets=files.filter(f=>f.desk!=="control"&&f.supplier==="West").map(f=>f.file);
   const file=targets[0];

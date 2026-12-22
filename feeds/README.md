@@ -27,11 +27,13 @@ ORDER-764,in_transit,2026-03-10T14:00:00Z,2026-03-17T09:30:00-05:00
 
 ### Google Drive options
 
-For individual Google Drive suppliers, use the private Google Sheets connector above. This keeps other suppliers on OneDrive. A Google Sheet and a CSV file in Drive use different connectors.
+Choose **Purchasing → Suppliers → Shipment folder** for each supplier. OneDrive uses the existing folder above. Google Drive uses `G:\My Drive\Production Demand Desk` on Windows. For another mount, set `DESK_GOOGLE_DRIVE_DIR` to a separate absolute folder under the synced drive and restart the server. Ensure the parent folder exists. Keep the database and credentials outside supplier folders. The private Google Sheets connector is independent of CSV storage.
 
-For CSVs, the desk can use a folder exposed by Google Drive for desktop. Set `DESK_SUPPLIER_DIR` to the absolute path of a dedicated, locally readable folder before starting the server. The desk creates a `suppliers` subfolder there. This setting redirects **all desks** and does not migrate existing files. Keep the database and credentials out of the supplier folder.
+**Save supplier** redirects existing synced CSV links to the selected drive. The desk creates a blank file if needed and preserves any existing file. It does not copy history or change permissions. Review the old folder's access and give the supplier the new path shown under **Synced supplier file**. The desk polls every five seconds. Cloud propagation can take longer. Ready indicates local readability only. If a drive goes offline the desk does not fall back to another drive.
 
-OneDrive access checks cannot verify Google Drive permissions. Check access in Drive separately. Before switching, test a synthetic shipment from a second device and confirm that the local CSV, linked purchase order and production week update. The automated folder test covers local routing only.
+OneDrive monitoring covers only OneDrive suppliers. Verify Google Drive permissions directly in Drive. Editor addresses are a local roster.
+
+For a live test, run `npm run test:google-drive` on Windows. Override `DESK_TEST_GOOGLE_DRIVE` if My Drive is mounted elsewhere. Open the printed temporary folder in Drive web using the desktop account. After all three folders sync, rename `suppliers` to `original` and `late` to `suppliers`. Wait for the ten week 2 results, then rename `suppliers` to `processed` and `early` to `suppliers`. The test checks week 1 at 10:00, supplier isolation and an unchanged control desk before cleaning up its files. Use only the printed test folder.
 
 ### Private monitoring
 

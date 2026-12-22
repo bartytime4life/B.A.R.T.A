@@ -5,3 +5,4 @@ feeds/*.csv
 feeds/suppliers/
 node_modules/
 desk-onedrive-*/
+desk-sync-*/

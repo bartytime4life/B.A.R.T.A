@@ -87,7 +87,7 @@ Automatic scheduling waits for the expected arrival before using those units. A 
 
 Open **Purchasing → Suppliers** for the local contact roster and private OneDrive monitoring. **Connect OneDrive in browser** uses read-only Microsoft access through rclone. See the [connection guide](feeds/README.md#private-monitoring).
 
-The server creates a OneDrive supplier CSV for each supplier in each desk in this workspace. Find the active file under **Purchasing → Synced supplier file**. Enter a shipment reference when creating a PO to connect it automatically. See the [supplier instructions](feeds/templates/Supplier-instructions.md) and [example](feeds/templates/example.csv).
+Under **Purchasing → Suppliers**, choose **OneDrive** or **Google Drive** in **Shipment folder** when adding a supplier. For an existing supplier, change its folder and select **Save supplier**. Existing suppliers default to OneDrive. Check the path under **Synced supplier file** and give the supplier the current location. Switching leaves files and permissions on the previous drive intact. Enter a shipment reference when creating a PO to connect it automatically. See [drive setup](feeds/README.md#google-drive-options), [supplier instructions](feeds/templates/Supplier-instructions.md) and the [example](feeds/templates/example.csv).
 
 Open [the connector guide](feeds/README.md) for direct DHL tracking, private Google Sheets, synced supplier CSVs and optional custom feeds. In **Purchasing → Carrier tracking & supplier ETAs**, link an open PO to a carrier tracking number or supplier shipment reference. Both can be linked to the same PO. The desk needs a planning Monday, a time zone and a running local server. Use one PO per separately arriving shipment.
 
@@ -134,9 +134,10 @@ Use Node 24. No package installation is needed for the default tests. GitHub Act
 - `npm test` runs the Node suite with temporary files, local servers and simulated cloud services. It disables live OneDrive test modes.
 - `npm run test:monitor` runs the Windows desktop alert checks.
 
-Two additional checks run on demand.
+Additional checks run on demand.
 
 - `npm run test:browser` uses Playwright and installed Chrome against an in-memory server.
+- `npm run test:google-drive` stages a [live Google Drive test](feeds/README.md#google-drive-options) with a separate OneDrive supplier in each profile. It waits for two changes from Drive web.
 - `npm run test:onedrive` requires a Windows checkout inside a syncing OneDrive folder with Files On-Demand. It creates a temporary `desk-onedrive-*` folder, writes synthetic supplier updates, marks the files online-only and verifies retrieval and replanning. It removes its fixtures on completion. This checks this PC's sync path. It does not test a second device or supplier access.
 
 ## Weekly production planning

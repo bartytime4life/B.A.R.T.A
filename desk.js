@@ -232,8 +232,9 @@ function feedStatus(){
     list.replaceChildren();
     if(!d.suppliers.length)list.textContent="Add a supplier to create its shipment folder.";
     for(const supplier of d.suppliers){
-      const file=files.find(f=>f.desk===active&&f.supplier===supplier);
-      node(list,"p",supplier+" · "+(file?file.state+" · "+file.file:"Waiting for supplier folder"));
+      const drive=Ops.supplierDrive(d,supplier);
+      const file=files.find(f=>f.desk===active&&f.supplier===supplier&&f.drive===drive);
+      node(list,"p",[supplier,drive,file?.state??"Waiting for supplier folder",file?.file].filter(Boolean).join(" · "));
     }
     $("directStatus").textContent="DHL · "+(enabled.dhl?"Key configured":"Needs DESK_DHL_KEY")+
       " / Google Sheets · "+(enabled.sheets?"Credentials configured":"Needs DESK_GOOGLE_CREDENTIALS")+
@@ -252,7 +253,7 @@ function tracking(open,clock){
     "Open the local server to connect shipment feeds.");
   if(!online)return;
   node(a,"strong","Synced supplier file");
-  node(a,"p","Ready means the CSV is readable locally. Check each supplier’s OneDrive access under Suppliers.");
+  node(a,"p","Ready means the CSV is readable locally. Check OneDrive access under Suppliers and Google Drive access in Drive.");
   node(a,"div","","supplierPath").id="supplierFile";
   node(a,"p","Checking connectors…").id="directStatus";
   node(a,"div").id="connectorChecks";
@@ -352,7 +353,8 @@ async function sharingStatus(){
   }catch{
     if(!host.isConnected||ticket!==sharingTicket)return;
     host.textContent="OneDrive status unavailable.";
-    d.suppliers.forEach((_,i)=>{
+    d.suppliers.forEach((name,i)=>{
+      if(Ops.supplierDrive(d,name)==="Google Drive")return;
       $("access"+i).textContent="Verification unavailable";
       $("access"+i).className="";
       $("verify"+i).disabled=true;
@@ -360,6 +362,7 @@ async function sharingStatus(){
   }
 }
 function suppliers(){
+  const drives=["OneDrive","Google Drive"];
   const a=card("Suppliers",online?"Each supplier gets a separate shipment folder. Enter authorized editor emails separated by commas, or leave blank to add a supplier without sharing.":"Start the local server to manage OneDrive access.");
   if(!online){
     node(a,"p",d.suppliers.join(" · "));
@@ -369,23 +372,30 @@ function suppliers(){
   node(a,"div","","driveSession").id="driveSession";
   node(a,"small","Monitoring is read-only. Editor addresses stay on the roster. The desk never sends invitations or grants access.");
   const parse=text=>text?text.split(",").map(s=>s.trim()):[];
-  const add=form(a,{name:["Supplier name"],emails:["Authorized emails (optional)"]},"Add supplier",v=>
-    save({type:"supplier",name:v.name,...(v.emails?{editors:parse(v.emails)}:{})}));
+  const add=form(a,{name:["Supplier name"],drive:["Shipment folder",drives],emails:["Authorized emails (optional)"]},"Add supplier",v=>
+    save({type:"supplier",name:v.name,drive:v.drive,...(v.emails?{editors:parse(v.emails)}:{})}));
   add.emails.required=false;
   add.emails.placeholder="buyer@example.com";
-  if(d.suppliers.length)node(a,"p","Edit the local roster here. Manage actual grants and revocations in OneDrive.");
+  node(a,"p","Switching drives changes the active CSV. Existing files and permissions stay in place. Review access in both drives before switching.");
   d.suppliers.forEach((name,i)=>{
     const entry=d.supplierAccess?.find(e=>e.name===name);
     const panel=node(a,"section","","editorPanel");
     node(panel,"strong",name);
-    const line=node(panel,"p","Checking access…");
+    const drive=Ops.supplierDrive(d,name);
+    const line=node(panel,"p",drive==="Google Drive"?"Check access in Google Drive. OneDrive monitoring is off for this supplier.":"Checking access…");
     line.id="access"+i;line.setAttribute("role","status");
-    const fields=form(panel,{emails:["Editors for "+name,"text",entry?.editors.join(", ")??""]},"Save editors",
-      v=>save({type:"supplierAccess",name,editors:parse(v.emails)}));
+    const fields=form(panel,{drive:["Shipment folder for "+name,drives,drive],emails:["Editors for "+name,"text",entry?.editors.join(", ")??""]},"Save supplier",
+      v=>save({type:"supplierAccess",name,drive:v.drive,editors:parse(v.emails)}));
     fields.emails.required=false;
     fields.emails.placeholder="No authorized editors";
     const retry=button(fields.emails.form,"Check access",()=>sharingCommand("verify",name));
     retry.id="verify"+i;retry.disabled=true;
+    retry.hidden=drive==="Google Drive";
+    fields.drive.onchange=()=>{
+      retry.hidden=true;
+      line.textContent="Save to use "+fields.drive.value+". The previous file will stay in place.";
+      line.className="";
+    };
     fields.emails.addEventListener("input",()=>{retry.hidden=true;line.textContent="Unsaved changes";line.className=""});
   });
 }

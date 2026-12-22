@@ -1,4 +1,5 @@
 const Ops = (() => {
+  const supplierDrive=(data,name)=>data?.supplierAccess?.find(e=>e.name===name)?.drive??"OneDrive";
   const schedule = typeof require === "function" ? require("./plan.js") : plan;
   const clockFor = typeof require === "function" ? require("./time.js") : deskClock;
   function instant(value){
@@ -145,17 +146,20 @@ const Ops = (() => {
         if(a.type==="supplier"){
           check(!d.suppliers.includes(name),"Supplier already exists");
           d.suppliers.push(name);
-          if(!a.editors)break;
         }else check(d.suppliers.includes(name),"Unknown supplier");
-        check(Array.isArray(a.editors)&&a.editors.length<=50,"Use up to 50 editor addresses");
-        const editors=a.editors.map(value=>{
+        const drive=a.drive===undefined?supplierDrive(d,name):a.drive;
+        check(["OneDrive","Google Drive"].includes(drive),"Choose OneDrive or Google Drive");
+        const roster=a.editors===undefined&&a.type==="supplier"?[]:a.editors;
+        if(a.type==="supplier"&&!a.editors&&drive==="OneDrive")break;
+        check(Array.isArray(roster)&&roster.length<=50,"Use up to 50 editor addresses");
+        const editors=roster.map(value=>{
           const email=typeof value==="string"?value.trim().toLowerCase():"";
           check(email.length<=254&&/^[a-z0-9_+'%-]+(?:\.[a-z0-9_+'%-]+)*@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/.test(email),"Enter valid email addresses separated by commas");
           return email;
         });
         check(new Set(editors).size===editors.length,"Remove duplicate email addresses");
         d.supplierAccess=(d.supplierAccess??[]).filter(e=>e.name!==name);
-        d.supplierAccess.push({name,editors});
+        d.supplierAccess.push({name,editors,drive});
         break;
       }
       case "tracking":{
@@ -339,6 +343,6 @@ const Ops = (() => {
     return {input,result,stats,signals,revenue,margin,inventory,committed,outstanding,proposals,labor,overtimeMinutes,
       budgetLeft:c.budget-committed-proposals};
   }
-  return {create,change,analyze,balance,normalize,resize};
+  return {create,change,analyze,balance,normalize,resize,supplierDrive};
 })();
 if(typeof module!=="undefined") module.exports=Ops;

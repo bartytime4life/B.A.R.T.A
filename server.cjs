@@ -22,6 +22,8 @@ function start(file,port,token,options={}){
     if(!row)throw Error("Unknown desk");
     const old=JSON.parse(row.data);
     const purchase=old.purchases.find(p=>p.id===po);
+    if(event.provider==="csv"&&event.drive&&event.drive!==Ops.supplierDrive(old,purchase?.supplier))
+      return {ignored:true};
     if(purchase&&(purchase.cancelled||purchase.received===purchase.qty||
       purchase.lastUpdate>=Date.parse(event.observedAt)))return {ignored:true};
     const data=Ops.change(old,{...event,id:po,type:"delivery"});
@@ -104,7 +106,7 @@ function start(file,port,token,options={}){
         db.exec("COMMIT");
       }catch(e){db.exec("ROLLBACK");throw e}
       notify();
-      if(["create","tracking","purchase","supplier"].includes(action.type))connectors.wake();
+      if(["create","tracking","purchase","supplier","supplierAccess"].includes(action.type))connectors.wake();
       if(action.type==="supplierAccess"||action.type==="supplier")sharing.enqueue(id,action.name);
       reply(200,{version:(row?.version??0)+1});
     }catch(e){reply(400,e.message)}
@@ -114,5 +116,7 @@ function start(file,port,token,options={}){
   return server;
 }
 if(require.main===module) start(path.resolve(__dirname,"desk.sqlite"),Number(process.env.PORT||4387),process.env.DESK_POS_TOKEN,
-  {directory:process.env.DESK_FEED_DIR||path.join(__dirname,"feeds"),env:process.env,provision:true});
+  {directory:process.env.DESK_FEED_DIR||path.join(__dirname,"feeds"),provision:true,
+    env:{...process.env,DESK_GOOGLE_DRIVE_DIR:process.env.DESK_GOOGLE_DRIVE_DIR||
+      (process.platform==="win32"?"G:/My Drive/Production Demand Desk":undefined)}});
 module.exports=start;

@@ -175,13 +175,15 @@ function startSharing({db,state,connectors,directory,env={},graph=require("./gra
     }
     finally{busy=auditing=false;if(!stopped){notify();void drain()}}
   }
-  function enqueue(id,name){
+  const google=(data,name)=>require("./core/operations.js").supplierDrive(data,name)==="Google Drive";
+  function enqueue(id,name,data=state().find(d=>d.id===id)?.data){
     const key=JSON.stringify([id,name]);
+    if(google(data,name)){queue.delete(key);results.delete(key);return}
     results.set(key,{id,name,message:graph.account||native?"Queued":"Connect OneDrive to verify access."});
     queue.add(key);notify();void drain();
   }
   function all(){
-    for(const {id,data} of state())for(const name of data.suppliers??data.supplierAccess?.map(e=>e.name)??[])enqueue(id,name);
+    for(const {id,data} of state())for(const name of data.suppliers??data.supplierAccess?.map(e=>e.name)??[])enqueue(id,name,data);
   }
   async function drain(){
     if(stopped||pausedUntil||busy||connecting||(!graph.account&&!native))return;
@@ -192,6 +194,7 @@ function startSharing({db,state,connectors,directory,env={},graph=require("./gra
         queue.delete(key);
         const [id,name]=JSON.parse(key);
         const data=state().find(d=>d.id===id)?.data;
+        if(google(data,name))continue;
         const entry=data?.supplierAccess?.find(e=>e.name===name);
         const details={scope:"supplier",profile:data?.config?.profile??"",desk:id,business:data?.config?.name??"",supplier:name};
         let failure;
@@ -202,7 +205,7 @@ function startSharing({db,state,connectors,directory,env={},graph=require("./gra
         const result={id,name,message:"Checking OneDrive…",desktop:!graph.account};
         results.set(key,result);notify();
         try{
-          const local=connectors.status().files.find(f=>f.desk===id&&f.supplier===name);
+          const local=connectors.status().files.find(f=>f.desk===id&&f.supplier===name&&f.drive!=="Google Drive");
           check(local?.file&&(local.state==="Ready"||graph.account&&graph.checkPrivate),"Waiting for local shipment file.");
           check(env.OneDrive,"OneDrive sync root unavailable.");
           const relative=path.relative(env.OneDrive,path.dirname(local.file)).split(path.sep).join("/");
@@ -217,7 +220,7 @@ function startSharing({db,state,connectors,directory,env={},graph=require("./gra
           }else{
           const record=JSON.parse(read.get(key)?.data??'{"managed":[]}');
           await reconcile(async(...args)=>{
-            check(!stopped&&!queue.has(key),"Roster changed. Checking again.");
+            check(!stopped&&!queue.has(key)&&results.get(key)===result,"Roster changed. Checking again.");
             check(!privateOnly||args[0]==="GET","Private mode · permission changes paused.");
             return graph.request(...args);
           },relative,entry.editors,record,()=>{if(!stopped)save.run(key,JSON.stringify(record))});
@@ -228,6 +231,7 @@ function startSharing({db,state,connectors,directory,env={},graph=require("./gra
           result.message=e.status===404?"Waiting for OneDrive sync.":e.message;
           if(e.status===401){graph.close();resumeVerified=false;error="Session expired. Reconnect OneDrive.";connection(false,error)}
         }
+        if(results.get(key)!==result)continue;
         observation(details,result.desktop,result.verified,failure,result.message);
         result.checked=Date.now();
         if(!stopped)notify();
@@ -299,6 +303,7 @@ function startSharing({db,state,connectors,directory,env={},graph=require("./gra
     }else{
       check(!pausedUntil,"Resume monitoring first.");
       check(command==="verify"&&state().find(d=>d.id===id)?.data.suppliers?.includes(name),"Unknown supplier roster.");
+      check(!google(state().find(d=>d.id===id)?.data,name),"Check access in Google Drive.");
       enqueue(id,name);
     }
     return status();
