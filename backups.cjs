@@ -11,10 +11,13 @@ function startBackups({db,directory,recent=24,days=30,now=Date.now}){
   if(!directory)return {status:()=>({enabled:false,files:[]}),create(){throw Error("Backups are off")},restore(){throw Error("Backups are off")},close(){}};
   let error=null,saved={};
   // Every account change also adds a change record, so the last one stands for them.
+  // Published export files are counted too: a copy without them could not publish again.
   const print=source=>createHash("sha256").update(JSON.stringify([
     source.prepare("SELECT id,version,data FROM desk ORDER BY id").all(),
     source.prepare("SELECT 1 FROM sqlite_master WHERE name='change_record'").get()?
-      source.prepare("SELECT max(id) AS last FROM change_record").get().last:null])).digest("hex");
+      source.prepare("SELECT max(id) AS last FROM change_record").get().last:null,
+    source.prepare("SELECT 1 FROM sqlite_master WHERE name='outbox_file'").get()?
+      source.prepare("SELECT count(*) AS n FROM outbox_file").get().n:0])).digest("hex");
   function open(name){
     const copy=new DatabaseSync(path.join(directory,name),{readOnly:true});
     try{

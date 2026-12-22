@@ -7,10 +7,12 @@ const fs=require("node:fs/promises");
 const path=require("node:path");
 (async()=>{
   const directory=await fs.mkdtemp(path.join(require("node:os").tmpdir(),"desk-browser-"));
+  const dataRoot=await fs.mkdtemp(path.join(require("node:os").tmpdir(),"desk-browser-data-"));
+  await fs.copyFile(path.join(__dirname,"docs","alignment","site.example.json"),path.join(dataRoot,"site.json"));
   const supplier=path.join(directory,"bikes.csv");
   await fs.writeFile(supplier,"reference,status,observedAt,eta\nSUP-1,scheduled,2026-03-09T13:00Z,2026-03-16T13:30Z\n");
   const graph={account:"",async connect(){this.account="test"},close(){this.account=""}};
-  const server=start(":memory:",0,"test-only",{directory,graph,env:{DESK_DELIVERY_TOKEN:"delivery-test"}});
+  const server=start(":memory:",0,"test-only",{directory,graph,dataRoot,env:{DESK_DELIVERY_TOKEN:"delivery-test"}});
   await once(server,"listening");
   let browser;
   try{
@@ -192,6 +194,16 @@ const path=require("node:path");
     await click("Shift calendar");
     await click("Unlock");
     await page.getByRole("button",{name:"Unlock",exact:true}).waitFor({state:"detached"});
+    // Export files for Purchasing Manager.
+    await click("Settings");
+    page.once("dialog",d=>d.accept());
+    await page.getByRole("button",{name:/^Turn on for /}).click();
+    await page.getByText("Export files are on.").waitFor();
+    await page.getByText(/^On for site prairie-test · 2 files/).waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+    await click("Publish now");
+    await page.getByText("Export files are up to date.").waitFor();
+    assert.ok((await fs.readdir(path.join(dataRoot,"outbox","desk"))).includes("manifest.json"));
     for(let i=0;i<10;i++){
       await click("＋ New business");
       await fill("Business name","Profile "+i);
@@ -244,6 +256,6 @@ const path=require("node:path");
     console.log("Desktop workflow and mobile widths passed");
   }finally{
     await browser?.close();server.closeAllConnections();server.close();
-    await fs.unlink(supplier);await fs.rmdir(directory);
+    await fs.unlink(supplier);await fs.rmdir(directory);await fs.rm(dataRoot,{recursive:true,force:true});
   }
 })().catch(e=>{console.error(e);process.exitCode=1});
