@@ -11,6 +11,7 @@ import {
   ordered,
 } from "./trace.mjs";
 
+import { initializeCost, valueMovement, share } from "./costing.mjs";
 function valid(ok, message) {
   if (!ok) throw Object.assign(Error(message), { status: 400 });
 }
@@ -90,19 +91,21 @@ export function move(
   valid(next >= 0, "Insufficient stock in " + path + ".");
   count(item.onHand + delta);
   item.balances[path] = count(next);
-  item.onHand += delta;
-  db.movements.unshift({
+  const entry = {
     sku: item.id,
     bin: path,
     binBalance: next,
     delta,
-    balance: item.onHand,
+    balance: item.onHand + delta,
     reason,
     by,
     reference,
     time: new Date().toISOString(),
     ...details,
-  });
+  };
+  valueMovement(item, entry);
+  item.onHand += delta;
+  db.movements.unshift(entry);
 }
 export function prepare(db) {
   db.inventory ??= [];
@@ -114,7 +117,10 @@ export function prepare(db) {
       bins: [{ code: "GENERAL", available: true }],
     },
   ];
-  for (const x of db.inventory) locate(x);
+  for (const x of db.inventory) {
+    locate(x);
+    initializeCost(x);
+  }
   for (const m of db.movements) {
     if (!m.bin) {
       m.bin = home;
@@ -246,8 +252,17 @@ export function receiveUnits(
   identify = false,
 ) {
   bin(db, path);
+  let remaining = qty,
+    charges = source.landed || 0;
+  const pricing = (n) => {
+    if (!source.receipt) return {};
+    const landed = share(charges, n, remaining);
+    remaining -= n;
+    charges -= landed;
+    return { landed, unitCents: source.unitCents, receipt: source.receipt };
+  };
   if (!tracked(x)) {
-    move(db, x, qty, reason, user.name, source.po || "", path);
+    move(db, x, qty, reason, user.name, source.po || "", path, pricing(qty));
     return;
   }
   if (identify)
@@ -265,7 +280,11 @@ export function receiveUnits(
       user.name,
       source.po || "",
       path,
-      { ...traceRef(l, l.job), assigned: identify ? l.bins[path] : 0 },
+      {
+        ...pricing(l.bins[path]),
+        ...traceRef(l, l.job),
+        assigned: identify ? l.bins[path] : 0,
+      },
     );
 }
 export function adjust(db, c, user) {
@@ -351,7 +370,7 @@ export function transfer(db, c, user) {
       l.bins[from] -= n;
       l.bins[to] = (l.bins[to] || 0) + n;
     }
-    const trace = l ? traceRef(l) : {};
+    const trace = { transfer: true, ...(l ? traceRef(l) : {}) };
     move(
       db,
       x,

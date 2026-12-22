@@ -181,8 +181,22 @@ try {
   const n = (await state(p)).db.sync.included[0].qty;
   await click(p, "Receive items");
   await fill(p, "q0", "1");
+  await fill(p, "landed0", "3.25");
   await click(p, "Record receipt");
   await wait(p, "Partial");
+  const receiptEvent = (await state(p)).db.movements[0];
+  assert.equal(receiptEvent.cost.fifo, 1525);
+  assert.equal(receiptEvent.landed, 325);
+  await desk.waitForFunction(
+    (sku) =>
+      [...document.querySelectorAll("#valueRows tbody tr")].some(
+        (tr) =>
+          tr.cells[0].textContent === sku &&
+          tr.cells[2].textContent.includes("15.25") &&
+          tr.cells[3].textContent.includes("15.25"),
+      ),
+    receiptEvent.sku,
+  );
   await desk.waitForFunction(
     (n) =>
       document.querySelector("#schedule tbody td:nth-child(4)")?.textContent ===
@@ -210,6 +224,10 @@ try {
   assert.equal(s.db.invoices[0].status, "Paid");
   assert.equal(s.db.orders[0].reviewedBy, reviewer.user.id);
   assert.ok(s.db.history.some((e) => e.by.includes("reviewer")));
+  await click(p, "Valuation");
+  await click(p, "STEEL");
+  await wait(p, "Remaining FIFO layers");
+  await p.keyboard.press("Escape");
   await click(p, "Counts");
   await click(p, "New count");
   await p.selectOption("dialog [name=kind]", "Physical audit");

@@ -277,6 +277,7 @@ const nav = {
   Inventory: "boxes",
   Traceability: "scan-barcode",
   Counts: "clipboard-list",
+  Valuation: "calculator",
   Warehouses: "warehouse",
   Invoices: "receipt-text",
   Reports: "chart-column",
@@ -1185,6 +1186,178 @@ function binDetail(b) {
         : ""),
   );
 }
+const valueAmount = (n) => money(n / 100);
+function costRows(item) {
+  const list = item ? [item] : db.inventory;
+  const rows = [];
+  for (const x of list) {
+    const events = db.movements.filter((m) => m.sku === x.id && m.cost);
+    const opening = x.cost.opening;
+    if (opening)
+      events.push({
+        time: opening.time,
+        reason: opening.source,
+        delta: opening.qty,
+        by: "Migration",
+        cost: {
+          average: opening.value,
+          fifo: opening.value,
+          averageBalance: opening.value,
+          fifoBalance: opening.value,
+        },
+      });
+    for (const m of events)
+      rows.push(
+        row([
+          esc(m.time),
+          esc(x.id),
+          esc(m.reason),
+          esc(m.receipt || m.reference),
+          esc(m.reference),
+          esc(m.bin),
+          esc(m.trace),
+          m.delta,
+          (m.landed || 0) / 100,
+          m.cost.average / 100,
+          m.cost.fifo / 100,
+          m.cost.averageBalance / 100,
+          m.cost.fifoBalance / 100,
+          esc(db.currency),
+          esc(m.by),
+        ]),
+      );
+  }
+  return [
+    [
+      "Time (UTC)",
+      "SKU",
+      "Event",
+      "Source",
+      "Reference",
+      "Bin",
+      "Trace",
+      "Units",
+      "Landed charges",
+      "Average change",
+      "FIFO change",
+      "Average balance",
+      "FIFO balance",
+      "Currency",
+      "By",
+    ],
+    rows,
+  ];
+}
+function valuationOverview() {
+  const items = db.inventory;
+  const sum = (k) => items.reduce((s, x) => s + x.cost[k], 0);
+  const average = sum("average"),
+    fifo = sum("fifo");
+  return (
+    '<div class="count-summary"><strong>Weighted average ' +
+    valueAmount(average) +
+    "</strong><strong>FIFO " +
+    valueAmount(fifo) +
+    "</strong><strong>FIFO less average " +
+    valueAmount(fifo - average) +
+    "</strong></div>" +
+    "<p>All warehouses, including held and expired stock. Choose a SKU to review cost layers and movement values. Zero-cost units can understate both totals. Physical picking follows each item’s rotation rule.</p>"
+  );
+}
+function valuationRows() {
+  return [
+    [
+      "SKU",
+      "Item",
+      "On hand",
+      "Avg. per unit",
+      "Weighted average",
+      "FIFO",
+      "Difference",
+      "Review",
+    ],
+    db.inventory.map((x) => {
+      const c = x.cost;
+      const status = c.zero
+        ? "Zero cost"
+        : !c.active && !c.confirmed && x.onHand
+          ? "Opening estimate"
+          : c.estimated
+            ? "Includes estimates"
+            : "Recorded";
+      return row(
+        [
+          esc(x.id),
+          esc(x.name),
+          x.onHand,
+          x.onHand ? money(c.average / 100 / x.onHand, 4) : "—",
+          valueAmount(c.average),
+          valueAmount(c.fifo),
+          valueAmount(c.fifo - c.average),
+          badge(status),
+        ],
+        () => valueDetail(x),
+        status,
+      );
+    }),
+  ];
+}
+function valueDetail(x) {
+  const c = x.cost;
+  const [head, events] = costRows(x);
+  const layers = c.layers.map((l) =>
+    row([
+      esc(l.time.slice(0, 10)),
+      esc(l.source),
+      l.qty,
+      money(l.value / 100 / l.qty, 4),
+      valueAmount(l.value),
+    ]),
+  );
+  show(
+    x.id + " · " + x.name,
+    '<div class="count-summary"><strong>On hand ' +
+      x.onHand +
+      " " +
+      esc(x.unit) +
+      "</strong><strong>Weighted average " +
+      valueAmount(c.average) +
+      "</strong><strong>FIFO " +
+      valueAmount(c.fifo) +
+      "</strong></div>" +
+      "<h3>Remaining FIFO layers</h3>" +
+      table([["Date", "Source", "Units", "Cost per unit", "Value"], layers]) +
+      "<h3>Value movements · " +
+      esc(db.currency) +
+      "</h3>" +
+      table([head, events]) +
+      '<div class="controls">' +
+      btn(
+        "Export cost ledger",
+        () => csv(head, events, x.id + "-costs"),
+        "download",
+      ) +
+      (can("Finance") && x.onHand && !c.active && !c.confirmed
+        ? btn(
+            "Confirm opening cost",
+            () =>
+              form(
+                "Confirm opening cost · " + x.id,
+                '<p class="wide">This sets both opening values for ' +
+                  x.onHand +
+                  " units once. Enter the documented cost per unit and a source reference. The planning price stays unchanged.</p>" +
+                  amount("Opening cost per unit", "price", "") +
+                  field("Source reference", "reason"),
+                "Confirm valuation",
+                (data) => change({ type: "openingCost", id: x.id, data }),
+              ),
+            "check",
+            "primary",
+          )
+        : "") +
+      "</div>",
+  );
+}
 function stockOverview() {
   const items = db.inventory;
   const cards = [
@@ -1198,8 +1371,8 @@ function stockOverview() {
     ["refresh-cw", "Automatic", items.filter((x) => x.auto).length, "teal"],
     [
       "wallet",
-      "Stock value",
-      money(items.reduce((sum, x) => sum + x.price * x.onHand, 0)),
+      "Weighted average value",
+      valueAmount(items.reduce((sum, x) => sum + x.cost.average, 0)),
       "purple",
     ],
   ];
@@ -1219,7 +1392,7 @@ function stockOverview() {
           "</strong></section>",
       )
       .join("") +
-    "</div><p>Choose an item to record a movement or set replenishment rules. Suggestions use the base production plan. Stock value uses the current unit cost.</p>"
+    "</div><p>Choose an item to record a movement or set replenishment rules. Suggestions use the base production plan. Open Valuation to compare weighted average and FIFO costs.</p>"
   );
 }
 const whole = (title, name, value, min = 0, max = 1000000) =>
@@ -1465,6 +1638,7 @@ function stockDetail(x, path = x.defaultBin) {
         ? '<p class="danger">' + esc(s.hold) + " · Review manually</p>"
         : "") +
       '<div class="tools">' +
+      btn("View valuation", () => valueDetail(x), "calculator") +
       (can("Buyer", "Planner")
         ? btn("Edit rules", () => stockForm(x), "settings")
         : "") +
@@ -1896,6 +2070,8 @@ function countOverview() {
 }
 function records(p) {
   switch (p) {
+    case "Valuation":
+      return valuationRows();
     case "Counts":
       return countRows();
     case "Traceability":
@@ -2171,6 +2347,13 @@ function listing() {
     (page === "Warehouses" && can("Planner")
       ? btn("Add bin", () => locationForm(true), "plus")
       : "") +
+    (page === "Valuation"
+      ? btn(
+          "Export cost ledger",
+          () => csv(...costRows(), "Inventory-costs"),
+          "download",
+        )
+      : "") +
     (page === "Inventory"
       ? btn("View warehouses", () => go("Warehouses"), "warehouse")
       : "") +
@@ -2183,6 +2366,7 @@ function listing() {
       ? btn(...action, page === "Demand" ? "arrow-up-right" : "plus", "primary")
       : "") +
     "</div></div>" +
+    (page === "Valuation" ? valuationOverview() : "") +
     (page === "Counts" ? countOverview() : "") +
     (page === "Inventory" ? stockOverview() : "") +
     (page === "Traceability"
@@ -2801,6 +2985,16 @@ function receive(o) {
               '"',
           ) +
           (l.sku ? chooseBin("Receive into", "bin" + i, l.bin) : "") +
+          (l.sku && remain
+            ? amount(
+                esc(l.sku) +
+                  " · Landed charges for this delivery (" +
+                  esc(db.currency) +
+                  ")",
+                "landed" + i,
+                0,
+              )
+            : "") +
           (tracked(x) && remain
             ? '<div class="wide fields"><strong class="wide">' +
               esc(x.id + " · " + x.tracking) +

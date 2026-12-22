@@ -121,7 +121,7 @@ function refreshExpiry() {
     const row = get("SELECT data FROM workspace");
     if (!row) return;
     const db = JSON.parse(row.data);
-    if (db.asOf === today) return;
+    if (db.asOf === today && db.inventory?.every((x) => x.cost)) return;
     reconcile(db);
     const generated = replenish(db);
     if (generated.length)
@@ -152,6 +152,7 @@ function snapshot(user, desk = false) {
     return {
       revision,
       user,
+      currency: db.currency,
       scenario: db.scenario,
       plan: db.sync?.plan,
       outlook: db.sync ? calculate(db.sync.plan, db.scenario) : undefined,
@@ -189,7 +190,15 @@ function snapshot(user, desk = false) {
             rotation,
             tracking,
             lots,
+            cost,
           }) => ({
+            costReview: cost.zero
+              ? "Zero cost"
+              : cost.estimated
+                ? "Includes estimates"
+                : "Recorded",
+            averageValue: cost.average,
+            fifoValue: cost.fifo,
             expired,
             expiring,
             blocked,

@@ -31,7 +31,7 @@ Every active member can view purchasing records and export reports. Roles contro
 | Buyer | Requests, sourcing, quotes, suppliers, contracts, order drafting and issue, demand decisions and CSV import |
 | Approver | Approve or reject requisitions, purchase orders and count adjustments |
 | Receiver | Record receipts, movements, transfers, cycle counts and physical audits |
-| Finance | Record or correct unpaid invoices and mark matched invoices paid |
+| Finance | Record or correct unpaid invoices, mark matched invoices paid and confirm opening costs |
 | Planner | Manage base plans, forecast scenarios, demand decisions and CSV import |
 | Viewer | Read only |
 
@@ -60,6 +60,18 @@ Open **Inventory** to add a SKU or load a production plan to create one item per
 Inventory position includes available stock, incoming quantities for eligible bins and external scheduled receipts from the base plan. At or below the reorder point, replenishment restores the target. For production items the app also calculates the base forecast's net requirement across the loaded weeks. It uses the larger requirement, rounds up to the lot multiple and schedules for the first forecast shortage or today plus lead time. Post actual consumption as stock issues and keep the plan current.
 
 Outstanding requests, drafts and open orders for the SKU block duplicate automatic requests. Review increased demand manually while a document is pending. Rejection or cancellation pauses automation for affected SKUs until re-enabled. Suggestions above the order maximum are held for review. Simulated forecast increases and delays never drive automatic requests.
+
+## Inventory valuation
+
+**Valuation** compares perpetual weighted average and FIFO for all physical units, including unavailable, expired and held units. Both methods pool each SKU across warehouses. Open a SKU to inspect its remaining FIFO layers and signed cost ledger. Export the ledger for one item or all items. The ledger groups movements by SKU, newest first. Each balance is the value immediately after the movement. Demand Desk shows the same totals for planned materials under **Live inventory → Inventory valuation**.
+
+1. Verify the workspace currency before posting stock. Values use two decimal places in one currency. The app blocks changes that would relabel existing costs.
+2. Review starting values before receiving or issuing goods. On upgrade, the current estimated SKU price times physical quantity establishes an opening estimate. Historical costs are not reconstructed. New Demand Desk materials start at zero cost. Finance or Admin can use **Valuation → SKU → Confirm opening cost** once before later value-changing activity. Enter the documented unit cost and a reference. Editing the planning price does not revalue existing stock.
+3. In **Receiving**, enter total landed charges allocated to each inventory line for just this delivery. For example, receiving 3 units at 10 each with 6 allocated freight adds 36 to both books. Enter only incremental costs outside the PO price. Allocate shared freight or duty across lines before entry. Charges do not modify the PO, invoice match or payable. Retain supporting documents separately.
+4. Manual additions and approved count gains use the estimated price. Issues, disposals and approved losses consume the oldest financial layers for FIFO and a proportional share of pooled value for weighted average. The last unit clears residual cents. Bin transfers and assigning trace identities leave both values unchanged. FIFO financial layers are independent of physical FEFO or FIFO picks.
+5. Check **Zero cost** and **Includes estimates** before relying on totals. These flags remain while a pooled average could include those inputs. Count reports retain their original estimated variance. Use the count reference in the cost ledger for the two posted valuations.
+
+These operational reports do not post general ledger entries, allocate manufacturing overhead, or calculate impairment or write-downs.
 
 ## Warehouses and bins
 

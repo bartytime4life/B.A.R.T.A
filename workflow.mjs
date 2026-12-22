@@ -14,6 +14,7 @@ import {
 import { calculate, validate, shift } from "./desk/planning.mjs";
 import { readFileSync } from "node:fs";
 import {
+  move,
   prepare,
   supply,
   recommendations,
@@ -28,6 +29,7 @@ import {
 } from "./inventory.mjs";
 import { traceHold } from "./trace.mjs";
 import { countAction } from "./counts.mjs";
+import { cents } from "./costing.mjs";
 export const roles = [
   "Admin",
   "Buyer",
@@ -277,9 +279,66 @@ export function apply(db, user, c) {
         (maximum ?? "off")
       );
     }
+    case "openingCost": {
+      allow("Finance");
+      const x = byId(db.inventory, c.id),
+        cost = x.cost;
+      check(
+        x.onHand && !cost.active && !cost.confirmed,
+        "Opening cost can only be confirmed once, before subsequent stock activity.",
+      );
+      const value = cents(v.price) * x.onHand;
+      check(
+        Number.isSafeInteger(value),
+        "Opening value exceeds the supported range.",
+      );
+      const reason = label(v.reason),
+        time = new Date().toISOString();
+      const change = value - cost.average;
+      move(
+        db,
+        x,
+        0,
+        "Opening valuation · " + reason,
+        user.name,
+        "",
+        x.defaultBin,
+        {
+          cost: {
+            average: change,
+            fifo: change,
+            averageBalance: value,
+            fifoBalance: value,
+          },
+        },
+      );
+      cost.confirmed = true;
+      cost.estimated = false;
+      cost.zero = !value;
+      cost.average = cost.fifo = value;
+      cost.layers = [
+        { qty: x.onHand, value, time, source: "Confirmed opening" },
+      ];
+      return (
+        x.id +
+        " · Opening value " +
+        db.currency +
+        " " +
+        (value / 100).toFixed(2) +
+        " · " +
+        reason
+      );
+    }
     case "settings":
       allow();
       check(typeof v.currency === "string" && /^[A-Z]{3}$/.test(v.currency));
+      check(
+        v.currency === db.currency ||
+          !db.inventory.some(
+            (x) => x.cost?.active || x.cost?.confirmed || x.cost?.average,
+          ),
+        "Changing currency would relabel existing inventory values.",
+      );
       db.currency = v.currency;
       db.company = label(v.company);
       return "Workspace updated";
@@ -514,6 +573,11 @@ export function apply(db, user, c) {
             );
           l.received = +(l.received + q).toFixed(3);
           check(l.received <= l.qty, "Receipt exceeds remaining quantity");
+          const landed = cents(v["landed" + i] ?? 0);
+          check(
+            !landed || (l.sku && q),
+            "Allocate landed charges only to inventory received now.",
+          );
           if (l.sku && q)
             receiveUnits(
               db,
@@ -527,7 +591,14 @@ export function apply(db, user, c) {
                 barcode: v["barcode" + i],
               },
               user,
-              { kind: "PO", po: o.id, supplier: o.supplier, receipt },
+              {
+                kind: "PO",
+                po: o.id,
+                supplier: o.supplier,
+                receipt,
+                unitCents: cents(l.price),
+                landed,
+              },
               "Purchase receipt",
             );
           n += q;

@@ -5,6 +5,8 @@ import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { Readable } from "node:stream";
 import { day, lineage } from "./model.mjs";
+import { receiveUnits } from "./inventory.mjs";
+import { cents } from "./costing.mjs";
 import { calculate } from "./desk/planning.mjs";
 import assert from "node:assert/strict";
 import {
@@ -73,6 +75,55 @@ if (!process.argv[2]) {
     auto: true,
   };
   const config = { type: "inventory", data: part };
+  const priced = initial("empty");
+  run(priced, p, { ...config, data: { ...part, auto: false, onHand: 10 } });
+  const pricedItem = priced.inventory[0];
+  const priceOpening = {
+    type: "openingCost",
+    id: pricedItem.id,
+    data: { price: "5.00", reason: "Opening sheet" },
+  };
+  assert.throws(() => run(priced, w, priceOpening), /role/);
+  run(priced, f, priceOpening);
+  assert.throws(() => run(priced, f, priceOpening), /only/);
+  assert.equal(pricedItem.cost.fifo, 5000);
+  run(priced, p, {
+    ...config,
+    id: pricedItem.id,
+    data: { ...part, price: 9, auto: false },
+  });
+  assert.equal(pricedItem.cost.average, 5000);
+  const adjustValue = (kind, qty) =>
+    run(priced, w, {
+      type: "movement",
+      id: pricedItem.id,
+      data: { kind, qty, reason: "Test" },
+    });
+  adjustValue("Add", 10);
+  adjustValue("Issue", 5);
+  assert.equal(pricedItem.cost.average, 10500);
+  assert.equal(pricedItem.cost.fifo, 11500);
+  adjustValue("Count", 12);
+  assert.equal(pricedItem.cost.average, 10500);
+  run(priced, b, {
+    type: "approveCount",
+    id: priced.counts[0].id,
+    data: { reason: "Confirmed" },
+  });
+  assert.equal(pricedItem.cost.average, 8400);
+  assert.equal(pricedItem.cost.fifo, 10000);
+  adjustValue("Issue", 12);
+  assert.equal(pricedItem.cost.average, 0);
+  assert.equal(pricedItem.cost.fifo, 0);
+  assert.deepEqual(pricedItem.cost.layers, []);
+  for (const key of ["fifo", "average"])
+    assert.equal(
+      priced.movements.reduce((s, m) => s + (m.cost?.[key] || 0), 0),
+      0,
+    );
+  console.log(
+    "Opening costs, average, FIFO, adjustment approval and full depletion passed",
+  );
   const tracked = initial("empty");
   const batch = {
     ...part,
@@ -118,6 +169,35 @@ if (!process.argv[2]) {
     data: { ...batch, id: "OUT", tracking: "Lot + serial" },
   });
   const y = tracked.inventory[1];
+  const serialized = structuredClone(tracked);
+  const serialItem = serialized.inventory[1];
+  receiveUnits(
+    serialized,
+    serialItem,
+    3,
+    "MAIN/GENERAL",
+    { lot: "L1", serials: "A1,A2,A3" },
+    w,
+    { kind: "PO", po: "PO-1", receipt: "GR-1", unitCents: 500, landed: 101 },
+    "Purchase receipt",
+  );
+  assert.equal(serialItem.cost.average, 1601);
+  assert.equal(serialItem.cost.fifo, 1601);
+  assert.equal(
+    serialized.movements.slice(0, 3).reduce((s, m) => s + m.landed, 0),
+    101,
+  );
+  for (const invalid of ["-1", "0.001", Infinity, "abc"])
+    assert.throws(() => cents(invalid), /nonnegative/);
+  assert.throws(
+    () =>
+      run(
+        serialized,
+        { role: "Admin" },
+        { type: "settings", data: { currency: "EUR", company: "Test" } },
+      ),
+    /relabel/,
+  );
   const produced = {
     type: "movement",
     id: "OUT",
@@ -326,6 +406,8 @@ if (!process.argv[2]) {
   const relocation = transfer(main, westBin, 50);
   relocation.id = part.id;
   assert.equal(run(pooled, w, relocation).length, 0);
+  assert.equal(pooled.inventory[0].cost.fifo, 20000);
+  assert.equal(pooled.inventory[0].cost.layers.length, 1);
   assert.equal(pooled.inventory[0].summary.hold, "Transfer available");
   run(pooled, w, {
     type: "movement",
@@ -335,6 +417,8 @@ if (!process.argv[2]) {
   assert.equal(pooled.requests[0].lines[0].bin, main);
   const migration = initial("demo");
   delete migration.warehouses;
+  delete migration.inventory[0].cost;
+  migration.inventory[0].price = 3;
   for (const x of migration.inventory) {
     delete x.balances;
     delete x.defaultBin;
@@ -342,6 +426,8 @@ if (!process.argv[2]) {
   }
   reconcile(migration);
   reconcile(migration);
+  assert.equal(migration.inventory[0].cost.average, original * 300);
+  assert.equal(migration.inventory[0].cost.layers.length, 1);
   assert.deepEqual(migration.inventory[0].balances, { [main]: original });
   console.log(
     "Warehouse migration, hold bins, transfers, location counts and scoped planning passed",
@@ -436,8 +522,10 @@ if (!process.argv[2]) {
   run(mixed, w, {
     type: "receive",
     id: draft.result,
-    data: { q0: 2, q1: 5, lot0: "INBOUND" },
+    data: { q0: 2, q1: 5, lot0: "INBOUND", landed0: "3.01", landed1: "1.50" },
   });
+  assert.equal(tracks[0].cost.layers.at(-1).value, 701);
+  assert.equal(tracks[1].cost.layers.at(-1).value, 1150);
   assert.equal(tracks[0].lots[1].source.receipt, mixed.receipts[0].id);
   assert.equal(tracks[0].lots[1].source.po, draft.result);
   assert.deepEqual(
@@ -724,6 +812,8 @@ if (!process.argv[2]) {
     assert.equal(st.db.suppliers[0].name, "Persistent Vendor");
     assert.equal(st.revision, 6);
     assert.equal(st.db.history.length, 6);
+    assert.equal(st.db.inventory[0].cost.fifo, 2000);
+    assert.equal(st.db.inventory[0].cost.average, 2000);
     assert.equal(st.db.counts[0].status, "Pending approval");
     assert.equal(st.db.counts[0].lines[0].cents, -200);
     assert.deepEqual(st.db.inventory[0].balances, {

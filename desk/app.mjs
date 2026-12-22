@@ -233,6 +233,7 @@ function display(data) {
   }
   const ledger = node("div");
   const wasOpen = $("inventoryBins")?.open || false;
+  const valueOpen = $("valuePanel")?.open || false;
   const traceOpen = $("tracePanel")?.open || false;
   ledger.id = "balances";
   inventory.replaceChildren(
@@ -281,6 +282,43 @@ function display(data) {
       x.summary.waiting || x.summary.hold || x.summary.reason,
     ]),
     "Current inventory",
+  );
+  const values = node("details");
+  values.id = "valuePanel";
+  values.open = valueOpen;
+  const valueTable = node("div");
+  valueTable.id = "valueRows";
+  values.append(
+    node("summary", "Inventory valuation · all warehouses"),
+    valueTable,
+  );
+  inventory.append(values);
+  const money = (n) =>
+    Number.isFinite(n)
+      ? (n / 100).toLocaleString("en-US", {
+          style: "currency",
+          currency: data.currency,
+        })
+      : "—";
+  table(
+    "valueRows",
+    [
+      "SKU",
+      "On hand",
+      "Weighted average",
+      "FIFO",
+      "FIFO less average",
+      "Review",
+    ],
+    data.inventory.map((x) => [
+      x.id,
+      x.onHand,
+      money(x.averageValue),
+      money(x.fifoValue),
+      money(x.fifoValue - x.averageValue),
+      x.costReview || "—",
+    ]),
+    "All stock including held and expired units",
   );
   const locations = (data.warehouses || []).flatMap((w) =>
     w.bins.map((b) => ({

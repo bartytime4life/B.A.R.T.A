@@ -11,6 +11,7 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 | workflow.mjs | Permissions, order state changes and demand reconciliation |
 | inventory.mjs | SKU and bin balances, transfers, warehouse eligibility, incoming supply and replenishment calculations |
 | counts.mjs | Count snapshots, saved sheets, stale checks, variance valuation and independent posting |
+| costing.mjs | Perpetual weighted-average and FIFO inventory values, receipt cost allocation and opening estimates |
 | trace.mjs | Lot and serial identities, receipt metadata, holds and rotation |
 | model.mjs | Shared calculations, CSV handling and synthetic data |
 | index.html, app.mjs, style.css | Purchasing interface |
