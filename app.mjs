@@ -6,6 +6,9 @@ import {
   committed,
   parseCSV,
   match,
+  payable,
+  delivered,
+  billed,
   requiredReviews,
   exceedsLimit,
 } from "./model.mjs";
@@ -85,7 +88,16 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-click]");
   if (b) actions[b.dataset.click]?.();
   if (e.target === modal && e.clientX < modal.getBoundingClientRect().left)
-    modal.close();
+    dismiss();
+});
+// Ask before closing a form that has unsaved entries.
+let dirty = false;
+const discard = () => !dirty || confirm("Discard what you have typed?");
+function dismiss() {
+  if (discard()) modal.close();
+}
+modal.addEventListener("input", (e) => {
+  if (e.target.closest("form")) dirty = true;
 });
 function toast(s) {
   (modal.open ? modal : document.body).append($("#toast"));
@@ -98,7 +110,9 @@ let user,
   users,
   roles,
   busy = false,
-  stale = false;
+  stale = false,
+  behind = false,
+  opened;
 const can = (...allowed) =>
   user?.role === "Admin" || allowed.includes(user?.role);
 const keyOf = (a) => JSON.stringify([a.id, a.supplier, a.date]);
@@ -127,11 +141,56 @@ function accept(state) {
   document.body.classList.remove("locked");
   render();
 }
+// The records a command edits, without calculated stock figures.
+function edited(command, { db, users }) {
+  if (command.type === "policy") return JSON.stringify(db.policy);
+  if (command.type === "settings")
+    return JSON.stringify([db.company, db.currency]);
+  if (command.type === "decision")
+    return JSON.stringify(db.decisions?.[command.key]);
+  const ids = [command.id, command.request].filter((id) => id != null);
+  return JSON.stringify(
+    [
+      ...db.orders,
+      ...db.requests,
+      ...db.invoices,
+      ...db.contracts,
+      ...db.inventory,
+      ...(db.counts || []),
+      ...db.suppliers,
+      ...users,
+    ]
+      .filter((x) => ids.includes(x.id ?? x.name))
+      .map((x) => ({ ...x, summary: undefined })),
+  );
+}
+// Save an open form over unrelated workspace changes. If someone changed the
+// same record, keep the form open instead of overwriting their work.
+async function save(command) {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await api("change", { ...command, revision, uid: user.id });
+    } catch (e) {
+      if (e.status !== 409 || !modal.querySelector("form")) throw e;
+      const latest = await api("state");
+      if (latest.revision === revision || tries === 3) throw keep(e);
+      if (edited(command, opened) !== edited(command, latest))
+        throw keep(
+          Error(
+            "Someone else changed this record. Your entries are still here. Copy what you need, then close and reopen it.",
+          ),
+        );
+      ({ user, revision, users, roles, db } = latest);
+      behind = true;
+    }
+  }
+}
+const keep = (e) => Object.assign(e, { keep: true });
 async function change(command, follow = false) {
   if (busy) return;
   busy = true;
   try {
-    const state = await api("change", { ...command, revision, uid: user.id });
+    const state = await save(command);
     modal.close();
     accept(state);
     toast(state.message);
@@ -142,7 +201,7 @@ async function change(command, follow = false) {
         ),
       );
   } catch (e) {
-    if (e.status === 409) {
+    if (e.status === 409 && !e.keep) {
       modal.close();
       accept(await api("state"));
     }
@@ -163,7 +222,8 @@ async function refresh() {
     }
     if (r.revision !== revision && !busy) {
       if (modal.open) {
-        if (!stale) toast("Workspace updated. Close to refresh before saving.");
+        if (!stale && !modal.querySelector("form"))
+          toast("Workspace updated. Close to refresh.");
         stale = true;
         return;
       }
@@ -249,6 +309,12 @@ async function start() {
 }
 modal.addEventListener("close", () => {
   if ($("#toast")) document.body.append($("#toast"));
+  if (modal.open) return;
+  dirty = false;
+  if (behind) render();
+});
+modal.addEventListener("cancel", (e) => {
+  if (e.target === modal && !discard()) e.preventDefault();
 });
 function show(title, body) {
   if (!user) return;
@@ -257,9 +323,11 @@ function show(title, body) {
     '<div class="split"><h2>' +
     esc(title) +
     "</h2>" +
-    tool("x", "Close", () => modal.close()) +
+    tool("x", "Close", dismiss) +
     "</div>" +
     body;
+  dirty = false;
+  opened = { db, users };
   if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
   icons();
@@ -369,6 +437,7 @@ function attention() {
 }
 function render() {
   if (!user) return;
+  behind = false;
   actions = [];
   let p = decodeURIComponent(location.hash.slice(1));
   page = Object.hasOwn(nav, p) ? p : "Overview";
@@ -894,11 +963,12 @@ function scanField(label, name, value = "") {
       () =>
         scanner((code) => {
           const input = modal.querySelector('[name="' + name + '"]');
-          if (input)
-            input.value =
-              name.startsWith("serials") && input.value
-                ? input.value + ", " + code
-                : code;
+          if (!input) return;
+          input.value =
+            name.startsWith("serials") && input.value
+              ? input.value + ", " + code
+              : code;
+          dirty = true;
         }),
       "scan-barcode",
       "link",
@@ -2080,7 +2150,7 @@ function records(p) {
               esc(i.id),
               supplier(i.supplier),
               esc(i.po),
-              money(i.amount),
+              money(payable(i)),
               date(i.due),
               badge(s),
             ],
@@ -2369,9 +2439,16 @@ function search() {
 document.addEventListener("keydown", (e) => {
   if (user && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
     e.preventDefault();
-    search();
+    if (discard()) search();
   }
-  if (e.key === "Escape") document.body.classList.remove("mobile");
+  if (e.key === "Escape") {
+    document.body.classList.remove("mobile");
+    // Handled here because browsers let a repeated Escape skip "cancel".
+    if (dirty && document.querySelectorAll("dialog[open]").length === 1) {
+      e.preventDefault();
+      dismiss();
+    }
+  }
 });
 function field(label, name, value = "", type = "text", opts = "required") {
   return (
@@ -2649,16 +2726,12 @@ function detail(o) {
     tools += transition("Mark in transit", "In transit");
   if (open(o) && can("Receiver"))
     tools += btn("Receive items", () => receive(o), "package-check", "primary");
-  if (po && committed(o) && can("Finance"))
-    tools += btn(
-      "Invoice",
-      () =>
-        invoiceForm(
-          db.invoices.find((i) => i.po === o.id),
-          o,
-        ),
-      "receipt-text",
-    );
+  if (po && committed(o)) {
+    for (const i of db.invoices.filter((i) => i.po === o.id))
+      tools += btn(i.id, () => invoiceForm(i), "receipt-text");
+    if (can("Finance"))
+      tools += btn("Invoice", () => invoiceForm(null, o), "receipt-text");
+  }
   if (o.link)
     tools += btn(o.link, () => detail(db.orders.find((x) => x.id === o.link)));
   if (
@@ -2896,10 +2969,11 @@ function contractForm(c) {
 }
 function invoiceForm(i, order) {
   const eligible = db.orders.filter(
-    (o) => committed(o) && !db.invoices.some((a) => a.po === o.id && i !== a),
+    (o) => committed(o) && billed(db, o) < total(o),
   );
-  const o = order || eligible.find((o) => o.id === i?.po) || eligible[0];
-  if (!o) return toast("Issue an order without an invoice first.");
+  const o = i ? db.orders.find((o) => o.id === i.po) : order || eligible[0];
+  if (o && !eligible.includes(o)) eligible.unshift(o);
+  if (!o) return toast("There are no issued orders left to invoice.");
   const info = (o) =>
     '<p class="wide">' +
     esc(o.supplier) +
@@ -2907,10 +2981,29 @@ function invoiceForm(i, order) {
     money(total(o)) +
     " · " +
     esc(o.status) +
-    "<br>Full receipt and an exact total are required to mark paid.</p>";
-  if (!can("Finance")) return show(i.id, info(o) + money(i.amount));
+    "<br>Received so far " +
+    money(delivered(o)) +
+    " · On other invoices " +
+    money(billed(db, o, i)) +
+    "<br>An invoice can be paid once the items on it have been received. Shipping, tax and other charges are recorded but not checked against the order.</p>";
+  const suggest = (o) => {
+    const rest = (n) => Math.round((n - billed(db, o)) * 100) / 100;
+    return rest(delivered(o)) > 0
+      ? rest(delivered(o))
+      : Math.max(0, rest(total(o)));
+  };
+  const charges = () =>
+    money(payable(i)) +
+    (i.extras
+      ? "<p>Items " +
+        money(i.amount) +
+        " · Shipping, tax and other charges " +
+        money(i.extras) +
+        "</p>"
+      : "");
+  if (!can("Finance")) return show(i.id, info(o) + charges());
   if (i?.status === "Paid")
-    return show(i.id, info(o) + badge("Paid") + " " + money(i.amount));
+    return show(i.id, info(o) + badge("Paid") + " " + charges());
   form(
     i ? "Invoice · " + i.id : "Record invoice",
     field(
@@ -2920,7 +3013,8 @@ function invoiceForm(i, order) {
       i ? [o.id] : eligible.map((o) => o.id),
     ) +
       field("Invoice number", "id", i?.id) +
-      amount("Amount", "amount", i?.amount ?? total(o)) +
+      amount("Items amount", "amount", i?.amount ?? suggest(o)) +
+      amount("Shipping, tax and other charges", "extras", i?.extras ?? 0) +
       field("Payment due", "due", i?.due || day(30), "date") +
       '<div class="wide" id="info">' +
       info(o) +
@@ -2942,7 +3036,7 @@ function invoiceForm(i, order) {
   $("dialog [name=po]").onchange = (e) => {
     const next = eligible.find((o) => o.id === e.target.value);
     $("#info").innerHTML = info(next);
-    $("dialog [name=amount]").value = total(next);
+    $("dialog [name=amount]").value = suggest(next);
   };
 }
 function demandDetail(a) {

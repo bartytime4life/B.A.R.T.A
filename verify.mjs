@@ -559,6 +559,48 @@ if (!process.argv[2]) {
   );
   cmd(f, "pay", { id: "SAMPLE" });
   assert.equal(db.invoices[0].status, "Paid");
+  const billing = initial("empty");
+  const billingAct = (u, type, rest = {}) => {
+    const c = { type, ...rest };
+    apply(billing, u, c);
+    return c.result;
+  };
+  const po = billingAct(a, "document", {
+    kind: "PO",
+    data: { ...data, lines: [{ item: "Bolt", unit: "ea", qty: 10, price: 5 }] },
+  });
+  for (const [u, status] of [
+    [a, "Pending approval"],
+    [b, "Approved"],
+    [a, "Issued"],
+  ])
+    billingAct(u, "transition", { id: po, status });
+  const invoice = (number, amount, extras, edit) =>
+    billingAct(f, "invoice", {
+      id: edit,
+      data: { id: number, amount, extras, po, due: action.date },
+    });
+  const pay = (number) => billingAct(f, "pay", { id: number });
+  invoice("I-1", 40, 8);
+  assert.throws(() => pay("I-1"), /Receive/);
+  billingAct(w, "receive", { id: po, data: { q0: 8 } });
+  invoice("I-2", 10, 0);
+  assert.throws(() => pay("I-2"), /Receive/);
+  assert.throws(() => invoice("I-3", 1, 0), /every item/);
+  assert.throws(() => invoice("I-2", 0, 5), /already recorded/);
+  assert.throws(() => invoice("I-3", 0, 0), /above zero/);
+  assert.throws(() => invoice("I-3", 0, 1.234), /two decimal/);
+  invoice("I-3", 0, 5);
+  pay("I-3");
+  pay("I-1");
+  assert.throws(() => invoice("I-1", 1, 0, "I-1"), /Check the invoice/);
+  billingAct(w, "receive", { id: po, data: { q0: 2 } });
+  invoice("I-2", 10.01, 0, "I-2");
+  assert.throws(() => pay("I-2"), /Receive/);
+  invoice("I-2", 10, 0, "I-2");
+  pay("I-2");
+  assert.ok(billing.invoices.every((i) => i.status === "Paid"));
+  console.log("Partial, separate and extra charge invoices passed");
   cmd(p, "scenario", { uplift: 10, delay: 1 });
   const admin = { id: 7, role: "Admin", name: "Taylor" };
   const policy = (second, maximum) =>

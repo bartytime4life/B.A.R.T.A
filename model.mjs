@@ -291,10 +291,29 @@ export function merge(db, actions) {
   }
   return count;
 }
+const cents = (n) => Math.round(n * 100);
+// What an invoice asks for: ordered items plus shipping, tax and other charges.
+export const payable = (i) => (cents(i.amount) + cents(i.extras || 0)) / 100;
+export const delivered = (o) =>
+  total({ lines: o.lines.map((l) => ({ ...l, qty: l.received })) });
+export const billed = (db, o, except) =>
+  db.invoices
+    .filter((i) => i.po === o.id && i !== except)
+    .reduce((s, i) => s + cents(i.amount), 0) / 100;
+// Items are payable once received. Paid and earlier invoices use up the
+// delivered value first. Invoices for extra charges alone need no receipt.
+// New invoices are stored at the front of the list.
 export function match(db, invoice) {
   const o = db.orders.find((o) => o.id === invoice.po);
-  return (
-    o?.status === "Received" &&
-    Math.round(invoice.amount * 100) === Math.round(total(o) * 100)
+  if (!o || !committed(o)) return false;
+  if (!invoice.amount) return true;
+  const at = db.invoices.indexOf(invoice);
+  const used = db.invoices.reduce(
+    (s, i, n) =>
+      i.po === o.id && i !== invoice && (i.status === "Paid" || n > at)
+        ? s + cents(i.amount)
+        : s,
+    0,
   );
+  return used + cents(invoice.amount) <= cents(delivered(o));
 }
