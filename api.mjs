@@ -144,6 +144,7 @@ setInterval(() => {
     console.error("Stock refresh failed", err.message);
   }
 }, 60000).unref();
+import { cashReport } from "./payables.mjs";
 import { budgetReport } from "./budgets.mjs";
 import { agreement } from "./sourcing.mjs";
 import { scorecards } from "./performance.mjs";
@@ -153,10 +154,12 @@ function snapshot(user, desk = false) {
   if (!db.warehouses) reconcile(db);
   const cards = scorecards(db);
   const budget = budgetReport(db);
+  const cash = cashReport(db, budget);
   for (const contract of db.contracts)
     contract.summary = agreement(db, contract);
   if (desk)
     return {
+      cash: cash.months,
       budget: {
         balances: budget.balances,
         forecast: budget.forecast,
@@ -298,6 +301,7 @@ function snapshot(user, desk = false) {
           }),
         ),
     };
+  db.cash = cash;
   db.budgetReport = budget;
   db.scorecards = cards;
   db.buyer = user.name;

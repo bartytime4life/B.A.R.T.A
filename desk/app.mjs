@@ -249,6 +249,7 @@ function display(data) {
   const ledger = node("div");
   const wasOpen = $("inventoryBins")?.open || false;
   const qualityOpen = $("qualityPanel")?.open || false;
+  const cashOpen = $("cashPanel")?.open || false;
   const fundingOpen = $("fundingPanel")?.open || false;
   const sourcingOpen = $("sourcingPanel")?.open || false;
   const supplierOpen = $("supplierPanel")?.open || false;
@@ -374,6 +375,53 @@ function display(data) {
           e.price ? fmt(e.amount) : "Missing price",
         ]),
       "Production spending forecast",
+    );
+  }
+  if (data.cash) {
+    const panel = node("details"),
+      target = node("div");
+    panel.id = "cashPanel";
+    panel.open = cashOpen;
+    target.id = "cashMonths";
+    panel.append(
+      node("summary", "Purchasing cash outflows · " + data.currency),
+      node(
+        "p",
+        "Projected totals include reservations, expected invoices and additional production needs. Paid and held invoices are separate.",
+      ),
+      target,
+    );
+    inventory.append(panel);
+    table(
+      "cashMonths",
+      [
+        "Month",
+        "Scheduled",
+        "Ready",
+        "Estimated",
+        "Reserved",
+        "On hold",
+        "Paid",
+        "Base projection",
+        "Scenario projection",
+      ],
+      data.cash.map((m) => {
+        const open = m.scheduled + m.ready + m.estimated + m.reserved;
+        return [
+          m.month,
+          ...[
+            m.scheduled,
+            m.ready,
+            m.estimated,
+            m.reserved,
+            m.held,
+            m.paid,
+            open + m.base,
+            open + m.scenario,
+          ].map((n) => (n / 100).toFixed(2)),
+        ];
+      }),
+      "Projected purchasing cash outflows",
     );
   }
   const qc = data.quality || [];

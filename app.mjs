@@ -7,6 +7,8 @@ import {
   parseCSV,
   match,
   payable,
+  invoiceIssues,
+  discountCents,
   requiredReviews,
   exceedsLimit,
 } from "./model.mjs";
@@ -316,6 +318,16 @@ const expiring = (o) => o.summary?.status === "Expiring";
 const held = (i) => !match(db, i) && i.status !== "Paid";
 function alerts() {
   return [
+    [
+      "calendar-clock",
+      "Scheduled payments due",
+      db.invoices.filter(
+        (i) => i.status !== "Paid" && i.scheduled && i.scheduled <= day(),
+      ).length,
+      "Invoices",
+      "Payment due",
+      "orange",
+    ],
     [
       "calendar-clock",
       "RFQs ready to close",
@@ -3233,25 +3245,7 @@ function records(p) {
         }),
       ];
     case "Invoices":
-      return [
-        ["Invoice", "Supplier", "Order", "Amount", "Due", "Status"],
-        db.invoices.map((i) => {
-          const s =
-            i.status === "Paid" ? "Paid" : held(i) ? "On hold" : "Matched";
-          return row(
-            [
-              esc(i.id),
-              supplier(i.supplier),
-              esc(i.po),
-              money(i.amount),
-              date(i.due),
-              badge(s),
-            ],
-            () => invoiceForm(i),
-            s,
-          );
-        }),
-      ];
+      return invoiceRows();
     case "Activity":
       return [
         ["Event", "Buyer", "Recorded"],
@@ -3362,6 +3356,7 @@ function listing() {
       ? btn(...action, page === "Demand" ? "arrow-up-right" : "plus", "primary")
       : "") +
     "</div></div>" +
+    (page === "Invoices" ? apOverview() : "") +
     (page === "Budgets" ? budgetOverview() : "") +
     (page === "Sourcing" ? sourcingOverview() : "") +
     (page === "Contracts"
@@ -4589,28 +4584,345 @@ function bidPanel(o) {
     "</section>"
   );
 }
+function invoiceRows() {
+  return [
+    [
+      "Invoice",
+      "Supplier",
+      "Order",
+      "Amount",
+      "Due",
+      "Scheduled",
+      "Discount by",
+      "Status",
+    ],
+    db.invoices.map((i) => {
+      const s =
+        i.status === "Paid"
+          ? "Paid"
+          : held(i)
+            ? "On hold"
+            : i.scheduled
+              ? "Scheduled"
+              : "Matched";
+      return row(
+        [
+          esc(i.id),
+          supplier(i.supplier),
+          esc(i.po),
+          money(i.amount),
+          date(i.due),
+          i.scheduled && s !== "Paid" ? date(i.scheduled) : "—",
+          i.discountBy ? date(i.discountBy) : "—",
+          badge(s),
+        ],
+        () => invoiceForm(i),
+        s,
+        [
+          i.status !== "Paid" && i.due < day() ? "Overdue" : "",
+          i.status !== "Paid" && i.scheduled && i.scheduled <= day()
+            ? "Payment due"
+            : "",
+          i.status !== "Paid" && discountCents(i, day())
+            ? "Discount available"
+            : "",
+        ].join(" "),
+      );
+    }),
+  ];
+}
+function forecastRows() {
+  return [
+    [
+      "Month",
+      "Scheduled",
+      "Matched",
+      "Estimated",
+      "Reserved",
+      "On hold",
+      "Paid",
+      "Base needs",
+      "Scenario needs",
+      "Base outflow",
+      "Scenario outflow",
+    ],
+    db.cash.months.map((m) => {
+      const open = m.scheduled + m.ready + m.estimated + m.reserved;
+      return row([
+        m.month,
+        ...[
+          m.scheduled,
+          m.ready,
+          m.estimated,
+          m.reserved,
+          m.held,
+          m.paid,
+          m.base,
+          m.scenario,
+          open + m.base,
+          open + m.scenario,
+        ].map(valueAmount),
+      ]);
+    }),
+  ];
+}
+function cashFlow() {
+  const monthly = forecastRows();
+  const items = [
+    [
+      "PO",
+      "Invoice",
+      "Supplier",
+      "Center",
+      "Cash date",
+      "Stage",
+      "Outflow",
+      "Discount",
+    ],
+    db.cash.rows.map((e) =>
+      row(
+        [
+          esc(e.po),
+          esc(e.id || "—"),
+          esc(e.supplier),
+          esc(e.center || "—"),
+          esc(e.date || "Unknown"),
+          esc(e.stage),
+          valueAmount(e.amount),
+          valueAmount(e.discount),
+        ],
+        () => detail(db.orders.find((o) => o.id === e.po)),
+      ),
+    ),
+  ];
+  show(
+    "Purchasing cash forecast",
+    '<div class="count-summary">Projected outflows · ' +
+      esc(db.currency) +
+      "</div><p>Scheduled and matched invoices, uninvoiced POs, reservations and remaining production needs. Paid and held amounts are shown separately. Past-due unpaid amounts roll into the current month.</p>" +
+      table(monthly) +
+      '<div class="tools">' +
+      btn("Export months", () => csv(...monthly, "Cash-forecast"), "download") +
+      btn(
+        "Export payments",
+        () => csv(...items, "Payment-details"),
+        "download",
+      ) +
+      btn("Forecast assumptions", budgetForecast, "chart-column") +
+      "</div>" +
+      "<p>Uninvoiced POs use delivery plus supplier Net days, defaulting to 30. Reservations and production needs use 30 days after delivery. Only scheduled payments assume eligible discounts.</p><h3>Orders and invoices</h3>" +
+      table(items),
+  );
+}
+function schedulePreview() {
+  const rows = db.cash.rows.filter((e) => e.stage === "ready");
+  if (!rows.length) return toast("No unscheduled matched invoices.");
+  const list = rows.map((e) => {
+    const i = db.invoices.find((i) => i.id === e.id);
+    return { ...e, discount: discountCents(i, e.suggested) };
+  });
+  show(
+    "Review payment schedule",
+    "<p>Schedule every matched, unscheduled invoice at its discount deadline or due date. Overdue invoices use today. No funds move.</p>" +
+      table([
+        ["Invoice", "Supplier", "Proposed", "Savings", "Planned payment"],
+        list.map((e) =>
+          row([
+            esc(e.id),
+            esc(e.supplier),
+            date(e.suggested),
+            valueAmount(e.discount),
+            valueAmount(e.amount - e.discount),
+          ]),
+        ),
+      ]) +
+      '<div class="controls">' +
+      valueAmount(list.reduce((s, e) => s + e.amount - e.discount, 0)) +
+      btn(
+        "Save schedule",
+        () => change({ type: "scheduleBatch" }),
+        "calendar-check",
+        "primary",
+      ) +
+      "</div>",
+  );
+}
+function apOverview() {
+  const bills = db.invoices.filter((i) => i.status !== "Paid");
+  return (
+    '<div class="tools">' +
+    btn("Cash forecast", cashFlow, "chart-column") +
+    (can("Finance")
+      ? btn("Plan payments", schedulePreview, "calendar-clock")
+      : "") +
+    btn("Overdue · " + bills.filter((i) => i.due < day()).length, () =>
+      go("Invoices", "Overdue"),
+    ) +
+    btn(
+      "Payment due · " +
+        bills.filter((i) => i.scheduled && i.scheduled <= day()).length,
+      () => go("Invoices", "Payment due"),
+    ) +
+    btn(
+      "Discount available · " +
+        valueAmount(
+          bills
+            .filter((i) => !held(i))
+            .reduce((s, i) => s + discountCents(i, day()), 0),
+        ),
+      () => go("Invoices", "Discount available"),
+    ) +
+    "</div><p>Open an invoice to review the three-way match. Scheduling records a plan only. Confirm payments after settlement outside the app.</p>"
+  );
+}
+function scheduleOne(i) {
+  const recommended = db.cash.rows.find((e) => e.id === i.id)?.suggested;
+  form(
+    "Schedule · " + i.id,
+    field(
+      "Planned payment date",
+      "date",
+      i.scheduled || recommended || day(),
+      "date",
+      'required min="' + day() + '"',
+    ) + '<p id="planned" class="wide"></p>',
+    "Save payment date",
+    (data) => change({ type: "schedulePayment", id: i.id, data }),
+  );
+  const input = $("dialog [name=date]");
+  input.oninput = () => {
+    $("#planned").textContent =
+      money(i.amount - discountCents(i, input.value) / 100) +
+      (input.value > i.due ? " · After due date" : "");
+  };
+  input.oninput();
+}
+function settle(i) {
+  form(
+    "Record payment · " + i.id,
+    field(
+      "Payment date",
+      "date",
+      day(),
+      "date",
+      'required min="' + i.invoiceDate + '" max="' + day() + '"',
+    ) +
+      amount(
+        "Amount paid",
+        "amount",
+        (Math.round(i.amount * 100) - discountCents(i, day())) / 100,
+      ) +
+      field("Payment reference", "reference") +
+      '<p class="wide">Confirm an external payment. Enter the full amount or the eligible discounted amount for the actual payment date.</p>',
+    "Confirm payment",
+    (data) => change({ type: "pay", id: i.id, data }),
+  );
+}
 function invoiceForm(i, order) {
   const eligible = db.orders.filter(
     (o) => committed(o) && !db.invoices.some((a) => a.po === o.id && i !== a),
   );
   const o = order || eligible.find((o) => o.id === i?.po) || eligible[0];
   if (!o) return toast("Issue an order without an invoice first.");
-  const info = (o) =>
-    '<p class="wide">' +
-    esc(o.supplier) +
-    " · " +
-    money(total(o)) +
-    " · " +
-    esc(o.status) +
-    "<br>Supplier credits " +
-    money(payable(db, o).credit) +
-    " · Net " +
-    money(payable(db, o).amount) +
-    (payable(db, o).hold ? " · Quality hold" : "") +
-    "<br>Full receipt, quality clearance and an exact net total are required to mark paid.</p>";
-  if (!can("Finance")) return show(i.id, info(o) + money(i.amount));
-  if (i?.status === "Paid")
-    return show(i.id, info(o) + badge("Paid") + " " + money(i.amount));
+  const paid = i?.status === "Paid";
+  const readOnly = paid || !can("Finance");
+  const info = (po) => {
+    const net = payable(db, po);
+    const receipts = db.receipts.filter((r) => r.po === po.id).map((r) => r.id);
+    const issues = i && !paid ? invoiceIssues(db, i) : [];
+    return (
+      "<p>" +
+      esc(po.supplier + " · " + po.id) +
+      " · " +
+      money(total(po)) +
+      " · Credits " +
+      money(net.credit) +
+      " · Net " +
+      money(net.amount) +
+      "<br>Receipts · " +
+      esc(receipts.join(", ") || "No receipt references") +
+      "</p>" +
+      (issues.length
+        ? '<p class="danger">' + issues.map(esc).join("<br>") + "</p>"
+        : "") +
+      table([
+        [
+          "Item",
+          "Ordered",
+          "Received",
+          "PO price",
+          "Billed qty",
+          "Billed price",
+        ],
+        po.lines.map((l, n) => {
+          const billed = i?.lines?.[n];
+          return row([
+            esc(l.item),
+            l.qty,
+            l.received,
+            money(l.price),
+            readOnly
+              ? (billed?.qty ?? "—")
+              : field(
+                  "Qty " + (n + 1),
+                  "qty" + n,
+                  billed?.qty ?? l.qty,
+                  "number",
+                  'required min="0.001" step="0.001"',
+                ),
+            readOnly
+              ? billed
+                ? money(billed.price)
+                : "—"
+              : amount(
+                  "Price " + (n + 1),
+                  "price" + n,
+                  billed?.price ?? l.price,
+                ),
+          ]);
+        }),
+      ])
+    );
+  };
+  const history = i?.history?.length
+    ? "<h3>History</h3>" +
+      table([
+        ["Date", "By", "Action", "Reference"],
+        i.history.map((h) =>
+          row([
+            esc(h.time.slice(0, 10)),
+            esc(h.by),
+            esc(h.event),
+            esc(h.reference),
+          ]),
+        ),
+      ])
+    : "";
+  if (readOnly)
+    return show(
+      i.id,
+      info(o) +
+        badge(i.status) +
+        " " +
+        money(i.amount) +
+        (i.payment
+          ? "<p>Paid " +
+            valueAmount(i.payment.amount) +
+            " · Discount " +
+            valueAmount(i.payment.discount) +
+            " · " +
+            esc(
+              i.payment.date +
+                " · " +
+                i.payment.reference +
+                " · " +
+                i.payment.by,
+            ) +
+            "</p>"
+          : "") +
+        history,
+    );
+  const discount = i?.discount || 0;
   form(
     i ? "Invoice · " + i.id : "Record invoice",
     field(
@@ -4620,24 +4932,48 @@ function invoiceForm(i, order) {
       i ? [o.id] : eligible.map((o) => o.id),
     ) +
       field("Invoice number", "id", i?.id) +
-      amount("Amount", "amount", i?.amount ?? payable(db, o).amount) +
+      field("Invoice date", "invoiceDate", i?.invoiceDate || day(), "date") +
       field("Payment due", "due", i?.due || day(30), "date") +
+      amount(
+        "Net amount after credits",
+        "amount",
+        i?.amount ?? payable(db, o).amount,
+      ) +
+      amount("Early discount (%)", "discount", discount / 100) +
+      field(
+        "Discount deadline",
+        "discountBy",
+        i?.discountBy || "",
+        "date",
+        "",
+      ) +
       '<div class="wide" id="info">' +
       info(o) +
-      "</div>",
+      '</div><p class="wide">Verify the quantities and prices against the supplier invoice before credits. Editing clears an existing schedule.</p>',
     "Save invoice",
-    (v) => {
-      change({ type: "invoice", id: i?.id, data: v });
+    (v, f) => {
+      const po = db.orders.find((o) => o.id === v.po);
+      const lines = po.lines.map((l, n) => ({
+        qty: v["qty" + n],
+        price: v["price" + n],
+      }));
+      change({ type: "invoice", id: i?.id, data: { ...v, lines } });
     },
-    i && match(db, i)
-      ? btn(
-          "Mark paid",
-          () => {
-            change({ type: "pay", id: i.id });
-          },
-          "check",
-        )
-      : "",
+    (i && match(db, i)
+      ? '<div class="tools">' +
+        btn(
+          i.scheduled ? "Reschedule" : "Schedule payment",
+          () => scheduleOne(i),
+          "calendar-clock",
+        ) +
+        (i.scheduled
+          ? btn("Remove schedule", () =>
+              change({ type: "unschedule", id: i.id }),
+            )
+          : "") +
+        btn("Mark paid", () => settle(i), "check") +
+        "</div>"
+      : "") + history,
   );
   $("dialog [name=po]").onchange = (e) => {
     const next = eligible.find((o) => o.id === e.target.value);

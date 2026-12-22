@@ -7,11 +7,11 @@ import {
   exceedsLimit,
   open,
   committed,
-  match,
   parseCSV,
   merge,
 } from "./model.mjs";
 import { calculate, validate, shift } from "./desk/planning.mjs";
+import { payableAction } from "./payables.mjs";
 import { readFileSync } from "node:fs";
 import {
   move,
@@ -772,40 +772,13 @@ export function apply(db, user, c) {
     case "signContract":
     case "terminateContract":
       return contractAction(db, user, c, ensure);
-    case "invoice": {
+    case "invoice":
+    case "schedulePayment":
+    case "scheduleBatch":
+    case "unschedule":
+    case "pay":
       allow("Finance");
-      const o = byId(db.orders, v.po),
-        i = c.id ? byId(db.invoices, c.id) : null;
-      const data = {
-        id: label(v.id),
-        po: o.id,
-        supplier: o.supplier,
-        due: date(v.due),
-        amount: num(+v.amount),
-        status: "Unpaid",
-      };
-      check(
-        committed(o) &&
-          (!i || (i.po === o.id && i.status !== "Paid")) &&
-          !db.invoices.some(
-            (j) => j !== i && (j.po === o.id || j.id === data.id),
-          ),
-        "Check invoice number and order",
-      );
-      if (i) Object.assign(i, data);
-      else db.invoices.unshift(data);
-      return data.id + (match(db, data) ? " matched" : " on hold");
-    }
-    case "pay": {
-      allow("Finance");
-      const i = byId(db.invoices, c.id);
-      check(
-        i.status === "Unpaid" && match(db, i),
-        "Fully receive and match before payment",
-      );
-      i.status = "Paid";
-      return i.id + " marked paid";
-    }
+      return payableAction(db, user, c);
     case "csv": {
       allow("Buyer", "Planner");
       const list = parseCSV(c.csv).filter(

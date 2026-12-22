@@ -309,11 +309,27 @@ try {
   await click(p, "View order");
   await click(p, "Invoice");
   await fill(p, "id", "TEST-01");
+  await fill(p, "discount", "2");
+  await fill(p, "discountBy", await p.inputValue("dialog [name=invoiceDate]"));
   await click(p, "Save invoice");
   await wait(p, "TEST-01 matched");
   await click(p, "Invoices");
   await click(p, "TEST-01");
+  await click(p, "Schedule payment");
+  await click(p, "Save payment date");
+  await wait(p, "Scheduled");
+  await desk.waitForFunction(() =>
+    [...document.querySelectorAll("#cashMonths tbody tr")].some(
+      (tr) => Number(tr.cells[1].textContent) > 0,
+    ),
+  );
+  await click(p, "Cash forecast");
+  await wait(p, "Orders and invoices");
+  await p.keyboard.press("Escape");
+  await click(p, "TEST-01");
   await click(p, "Mark paid");
+  await fill(p, "reference", "Settlement-01");
+  await click(p, "Confirm payment");
   await wait(p, "TEST-01 marked paid");
   await p.reload();
   await wait(p, "TEST-01");
@@ -321,7 +337,7 @@ try {
   assert.equal(s.db.invoices[0].status, "Paid");
   assert.equal(
     s.db.budgetReport.balances[0].paid,
-    Math.round(s.db.invoices[0].amount * 100),
+    s.db.invoices[0].payment.amount,
   );
   assert.equal(s.db.budgetReport.balances[0].committed, 0);
   assert.equal(s.db.orders[0].reviewedBy, reviewer.user.id);

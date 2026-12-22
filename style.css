@@ -687,6 +687,12 @@ dialog textarea {
   border-radius: 8px;
   border: 1px solid #b9c9ce;
 }
+dialog:has(#info) {
+  width: min(950px, 96vw);
+}
+#info input {
+  width: 110px;
+}
 dialog::backdrop {
   background: #0d1a305c;
 }

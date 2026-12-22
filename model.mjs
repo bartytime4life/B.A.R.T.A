@@ -301,11 +301,43 @@ export function payable(db, o) {
     amount: (Math.round(total(o) * 100) - credit) / 100,
   };
 }
-export function match(db, invoice) {
+export function invoiceIssues(db, invoice) {
   const o = db.orders.find((o) => o.id === invoice.po);
-  return (
-    o?.status === "Received" &&
-    !payable(db, o).hold &&
-    Math.round(invoice.amount * 100) === Math.round(payable(db, o).amount * 100)
+  if (!o) return ["Order unavailable"];
+  const issues = [],
+    net = payable(db, o);
+  if (o.status !== "Received") issues.push("Receipt incomplete");
+  if (net.hold) issues.push("Inspection or credit pending");
+  if (invoice.supplier !== o.supplier) issues.push("Supplier differs");
+  if (!invoice.lines || invoice.lines.length !== o.lines.length)
+    issues.push("Verify invoice lines");
+  else
+    o.lines.forEach((line, index) => {
+      const billed = invoice.lines[index];
+      const label = "Line " + (index + 1) + " · ";
+      if (billed.qty !== line.qty)
+        issues.push(label + "ordered quantity differs");
+      if (billed.qty !== line.received)
+        issues.push(label + "received quantity differs");
+      if (billed.price !== line.price)
+        issues.push(label + "unit price differs");
+    });
+  if (Math.round(invoice.amount * 100) !== Math.round(net.amount * 100))
+    issues.push("Net amount differs");
+  return issues;
+}
+export function match(db, invoice) {
+  return !invoiceIssues(db, invoice).length;
+}
+export function discountCents(i, date) {
+  if (
+    !i.discount ||
+    !i.discountBy ||
+    date > i.discountBy ||
+    date < i.invoiceDate
+  )
+    return 0;
+  return Number(
+    (BigInt(Math.round(i.amount * 100)) * BigInt(i.discount) + 5000n) / 10000n,
   );
 }

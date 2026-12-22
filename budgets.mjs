@@ -41,7 +41,10 @@ const active = (db) =>
     (o) => !["Converted", "Rejected", "Cancelled"].includes(o.status),
   );
 const value = (db, o) =>
-  Math.round((committed(o) ? payable(db, o).amount : total(o)) * 100);
+  committed(o)
+    ? (db.invoices.find((i) => i.po === o.id && i.status === "Paid")?.payment
+        ?.amount ?? Math.round(payable(db, o).amount * 100))
+    : Math.round(total(o) * 100);
 const funding = (db, code, due) =>
   approved(db).find(
     (b) => covers(b, due) && b.allocations.some((a) => a.code === code),

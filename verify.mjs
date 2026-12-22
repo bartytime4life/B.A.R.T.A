@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { Readable } from "node:stream";
+import { cashReport } from "./payables.mjs";
 import { day, lineage, match, payable } from "./model.mjs";
 import { receiveUnits } from "./inventory.mjs";
 import { scorecards, benchmark } from "./performance.mjs";
@@ -78,6 +79,88 @@ if (!process.argv[2]) {
     auto: true,
   };
   const config = { type: "inventory", data: part };
+  {
+    const store = initial("empty");
+    const post = (type, id, data = {}, actor = f) =>
+      run(store, actor, { type, id, data });
+    const forecast = (today = day()) =>
+      cashReport(store, budgetReport(store), today);
+    const order = {
+      id: "PO-AP",
+      supplier: "Paper",
+      due: day(),
+      status: "Received",
+      lines: [
+        { item: "A", qty: 1, received: 1, price: 60 },
+        { item: "B", qty: 2, received: 2, price: 20 },
+      ],
+    };
+    store.orders.push(order);
+    store.suppliers.push({ name: "Paper", terms: "Net 15" });
+    assert.equal(forecast().rows[0].date, day(15));
+    assert.equal(forecast().rows[0].amount, 10000);
+    const inv = {
+      id: "PAP-1",
+      po: order.id,
+      amount: 100,
+      invoiceDate: day(-2),
+      due: day(15),
+      discount: 2,
+      discountBy: day(),
+      lines: [
+        { qty: 1, price: 60 },
+        { qty: 2, price: 20 },
+      ],
+    };
+    post("invoice", null, {
+      ...inv,
+      lines: [
+        { qty: 1, price: 40 },
+        { qty: 2, price: 30 },
+      ],
+    });
+    assert.equal(forecast().rows[0].stage, "held");
+    assert.equal(forecast().rows[0].issues.length, 2);
+    assert.throws(
+      () => post("schedulePayment", inv.id, { date: day() }),
+      /hold/,
+    );
+    post("invoice", inv.id, inv);
+    assert.throws(() => post("invoice", null, inv), /Duplicate/);
+    assert.throws(() => post("scheduleBatch", null, {}, w), /role/);
+    assert.throws(
+      () => post("schedulePayment", inv.id, { date: day(-1) }),
+      /today/,
+    );
+    post("scheduleBatch");
+    assert.equal(forecast().rows[0].amount, 9800);
+    assert.equal(forecast(day(1)).rows[0].amount, 10000);
+    assert.equal(forecast().rows[0].stage, "scheduled");
+    assert.equal(store.invoices[0].status, "Unpaid");
+    post("unschedule", inv.id);
+    assert.equal(forecast().rows[0].stage, "ready");
+    post("schedulePayment", inv.id, { date: day(1) });
+    assert.equal(forecast().rows[0].amount, 10000);
+    post("invoice", inv.id, { ...inv, discountBy: day(-1) });
+    assert.equal(store.invoices[0].scheduled, "");
+    const payment = { date: day(), reference: "External", amount: 98 };
+    assert.throws(() => post("pay", inv.id, payment), /exact/);
+    post("invoice", inv.id, inv);
+    assert.throws(
+      () => post("pay", inv.id, { ...payment, date: day(1) }),
+      /today/,
+    );
+    post("pay", inv.id, payment);
+    assert.equal(forecast().months[0].paid, 9800);
+    assert.equal(forecast().months[0].scheduled, 0);
+    assert.equal(forecast().rows[0].discount, 200);
+    assert.equal(budgetReport(store).entries[0].amount, 9800);
+    assert.throws(() => post("pay", inv.id, payment), /unpaid/);
+    assert.throws(() => post("invoice", inv.id, inv), /unpaid/);
+    console.log(
+      "Invoice line checks, payment scheduling, discount expiry, duplicate protection and cash projection passed",
+    );
+  }
   {
     const store = initial("empty"),
       admin = { id: 10, role: "Admin", name: "Admin" };
@@ -167,8 +250,20 @@ if (!process.argv[2]) {
     assert.throws(() => save(b, "approveBudget", review, revision), /below/);
     save(b, "rejectBudget", review, revision);
     save(w, "receive", { q0: 1 }, po);
-    save(f, "invoice", { id: "BILL", po, amount: 80, due: day(15) });
-    save(f, "pay", {}, "BILL");
+    save(f, "invoice", {
+      id: "BILL",
+      po,
+      amount: 80,
+      due: day(15),
+      invoiceDate: day(),
+      lines: [{ qty: 1, price: 80 }],
+    });
+    save(
+      f,
+      "pay",
+      { date: day(), amount: 80, reference: "Bill reference" },
+      "BILL",
+    );
     assert.equal(summary().paid, 8000);
     assert.equal(summary().committed, 0);
     assert.equal(summary().free, 2000);
@@ -970,7 +1065,15 @@ if (!process.argv[2]) {
   assert.equal(qaDb.movements[0].reference, qc.rtv);
   assert.equal(payable(qaDb, po).hold, true);
   qcRun(f, "vendorCredit");
-  assert.equal(match(qaDb, { po: qc.po, amount: 26 }), true);
+  assert.equal(
+    match(qaDb, {
+      po: qc.po,
+      amount: 26,
+      supplier: po.supplier,
+      lines: po.lines,
+    }),
+    true,
+  );
   assert.equal(match(qaDb, { po: qc.po, amount: 32 }), false);
   qcRun(a, "supplierResponse", { cause: "Packaging", action: "Change liner" });
   qcRun(inspector, "verifyResponse", { evidence: "Audit passed" });
@@ -1080,7 +1183,9 @@ if (!process.argv[2]) {
       id: "SAMPLE",
       amount: action.proposed * 3,
       po: id,
-      due: action.date,
+      invoiceDate: day(),
+      lines: [{ qty: action.proposed, price: 3 }],
+      due: day(30),
     },
   });
   assert.throws(() => cmd(f, "pay", { id: "SAMPLE" }));
@@ -1107,7 +1212,14 @@ if (!process.argv[2]) {
     old.inventory.find((x) => x.id === action.id).onHand,
     item.onHand,
   );
-  cmd(f, "pay", { id: "SAMPLE" });
+  cmd(f, "pay", {
+    id: "SAMPLE",
+    data: {
+      date: day(),
+      amount: action.proposed * 3,
+      reference: "Sample payment",
+    },
+  });
   assert.equal(db.invoices[0].status, "Paid");
   cmd(p, "scenario", { uplift: 10, delay: 1 });
   const admin = { id: 7, role: "Admin", name: "Taylor" };
