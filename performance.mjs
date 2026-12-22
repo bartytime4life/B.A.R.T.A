@@ -1,3 +1,4 @@
+import { progressSummary } from "./development.mjs";
 import { assessment } from "./compliance.mjs";
 import { committed, day, open, total } from "./model.mjs";
 
@@ -109,8 +110,16 @@ export function scorecards(db, today = day()) {
       today,
     );
     s.qualification = q;
+    const d = (s.development = progressSummary(
+      db.suppliers.find((v) => v.name === s.name)?.development,
+      today,
+    ));
+    s.corrective += d.plans;
     s.signals = [
       ...q.reasons,
+      ...(d.critical ? ["Critical corrective plan"] : []),
+      ...(d.overdue ? ["Supplier follow-up overdue"] : []),
+      ...(d.score < 70 ? ["Evaluation below 70"] : []),
       ...(q.warning ? ["Renewal due " + q.next] : []),
       ...(s.overdue ? ["Overdue deliveries"] : []),
       ...(s.corrective ? ["Open corrective actions"] : []),
@@ -120,11 +129,14 @@ export function scorecards(db, today = day()) {
         : []),
     ];
     s.risk =
+      d.critical ||
       q.checks.some((c) => c.state === "Expired" || c.state === "Revoked") ||
       ["Suspended", "Rejected", "Lapsed"].includes(q.status) ||
       s.review?.level === "High"
         ? "High"
-        : q.warning ||
+        : d.overdue ||
+            d.score < 70 ||
+            q.warning ||
             q.blocked ||
             s.reviewDue ||
             s.overdue ||
@@ -140,10 +152,11 @@ export function scorecards(db, today = day()) {
 
 // Persist transitions only. Repeated dashboard reads never add history.
 export function monitorRisk(db, today = day()) {
-  if (!db.suppliers.some((s) => s.compliance)) return 0;
+  if (!db.suppliers.some((s) => s.compliance || s.development)) return 0;
   let count = 0;
   for (const card of scorecards(db, today)) {
-    const file = db.suppliers.find((s) => s.name === card.name)?.compliance;
+    const supplier = db.suppliers.find((s) => s.name === card.name);
+    const file = supplier?.compliance || supplier?.development;
     if (!file) continue;
     const { risk, signals, overdue, corrective } = card;
     const { status, blocked } = card.qualification;

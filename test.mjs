@@ -554,6 +554,96 @@ try {
         tr.cells[9].textContent === "Allowed",
     ),
   );
+  const openDevelopment = async () => {
+    await click(p, "Development");
+    await p
+      .locator("dialog")
+      .getByRole("button", { name: "Vendor Test", exact: true })
+      .click();
+  };
+  await openDevelopment();
+  await click(p, "Schedule audit");
+  await fill(p, "title", "Shipping process");
+  await fill(p, "owner", "Quality lead");
+  await click(p, "Save audit");
+  await wait(p, "Vendor Test · AUD-1 Scheduled");
+  await openDevelopment();
+  await click(p, "AUD-1");
+  await click(p, "Record audit");
+  await p.selectOption("dialog [name=outcome]", "Finding");
+  await fill(p, "notes", "Internal audit test");
+  await fill(p, "title", "Improve labeling");
+  await fill(p, "owner", "Shipping");
+  await click(p, "Save result");
+  await wait(p, "Vendor Test · AUD-1 Follow-up");
+  await vendor.reload();
+  assert.ok(
+    !JSON.stringify(await state(vendor)).includes("Internal audit test"),
+  );
+  await click(vendor, "Improvement actions");
+  await click(vendor, "PLA-2");
+  await click(vendor, "Respond to plan");
+  for (const n of ["cause", "action", "prevention", "notes"])
+    await fill(vendor, n, "Test " + n);
+  await click(vendor, "Submit response");
+  await wait(vendor, "Vendor Test · PLA-2 Verify");
+  await p.reload();
+  await openDevelopment();
+  await click(p, "PLA-2");
+  await click(p, "Verify effectiveness");
+  await fill(p, "notes", "Validated");
+  await click(p, "Save verification");
+  await wait(p, "Vendor Test · PLA-2 Closed");
+  await openDevelopment();
+  await click(p, "Evaluate supplier");
+  await fill(p, "title", "Q4");
+  for (const n of ["quality", "delivery", "service", "value"])
+    await fill(p, n, "4");
+  await fill(p, "notes", "Internal report");
+  await click(p, "Save evaluation");
+  await wait(p, "Vendor Test · EVA-3 Recorded");
+  await openDevelopment();
+  await click(p, "EVA-3");
+  await click(p, "New goal");
+  await fill(p, "title", "Delivery coaching");
+  await fill(p, "owner", "Dispatch");
+  await fill(p, "metric", "On time %");
+  await fill(p, "baseline", "80");
+  await fill(p, "target", "95");
+  await click(p, "Set goal");
+  await wait(p, "Vendor Test · GOA-4 Active");
+  await vendor.reload();
+  assert.ok(!JSON.stringify(await state(vendor)).includes("Internal report"));
+  await click(vendor, "Improvement actions");
+  await click(vendor, "GOA-4");
+  await click(vendor, "Record progress");
+  await fill(vendor, "value", "97.5");
+  await fill(vendor, "notes", "Weekly score");
+  await click(vendor, "Save progress");
+  await wait(vendor, "Vendor Test · GOA-4 Verify");
+  await p.reload();
+  await openDevelopment();
+  await click(p, "GOA-4");
+  await click(p, "Verify effectiveness");
+  await fill(p, "notes", "Reviewed delivery log");
+  await click(p, "Save verification");
+  await wait(p, "Vendor Test · GOA-4 Closed");
+  assert.equal(
+    (await state(p)).db.scorecards.find((x) => x.name === "Vendor Test")
+      .development.achieved,
+    1,
+  );
+
+  await desk.waitForFunction(() =>
+    [...document.querySelectorAll("#supplierRows tbody tr")].some(
+      (tr) =>
+        tr.cells[0].textContent === "Vendor Test" &&
+        tr.cells[10].textContent === "80" &&
+        tr.cells[11].textContent === "0" &&
+        tr.cells[12].textContent === "0" &&
+        tr.cells[13].textContent === "1/1",
+    ),
+  );
   await click(p, "Valuation");
   await click(p, "STEEL");
   await wait(p, "Remaining FIFO layers");

@@ -3361,7 +3361,8 @@ function listing() {
     '</h1><div class="tools">' +
     (["Suppliers", "Scorecards"].includes(page) &&
     can("Buyer", "Quality", "Approver")
-      ? btn("Qualification", qualificationList, "shield-check")
+      ? btn("Qualification", qualificationList, "shield-check") +
+        btn("Development", developmentList, "trending-up")
       : "") +
     (["Inventory", "Traceability", "Receiving"].includes(page)
       ? btn("Scan barcode", () => scanner(), "scan-barcode", "primary")
@@ -4142,6 +4143,299 @@ let supplierFilter = "All orders";
 const transit = (o) =>
   (o.portal?.shipments || []).filter((s) => s.status === "In transit");
 const portalBill = (o) => o.portal?.bills[0];
+function developmentList() {
+  const rows = db.suppliers.map(({ name }) => {
+    const card = cardFor(name),
+      d = card.development;
+    return row(
+      [
+        esc(name),
+        d.score ?? "—",
+        d.delta == null ? "—" : (d.delta > 0 ? "+" : "") + d.delta,
+        d.audits,
+        d.plans,
+        d.achieved + "/" + d.goals,
+        d.overdue,
+        d.next || "—",
+        card.risk,
+      ],
+      () => developmentFile(name),
+    );
+  });
+  const report = [
+    [
+      "Supplier",
+      "Score / 100",
+      "Change",
+      "Open audits",
+      "Plans",
+      "Goals met",
+      "Overdue",
+      "Next due",
+      "Risk",
+    ],
+    rows,
+  ];
+  show(
+    "Supplier development",
+    '<div class="tools">' +
+      btn(
+        "Export progress",
+        () => csv(...report, "Supplier-development"),
+        "download",
+      ) +
+      "</div><p>Select a supplier to schedule audits, evaluate performance and review progress. Change compares the two latest evaluations.</p>" +
+      table(report),
+  );
+}
+function developmentFile(name) {
+  const external = user.role === "Supplier";
+  const records = external
+    ? db.development
+    : db.suppliers.find((s) => s.name === name).development?.records || [];
+  const supplierFile = external
+    ? null
+    : db.suppliers.find((s) => s.name === name);
+  const history =
+    supplierFile?.compliance?.riskLog ||
+    supplierFile?.development?.riskLog ||
+    [];
+  const latest = records.find((x) => x.kind === "Evaluation");
+  const rows = records.map((x) => {
+    const current = x.events.find((e) => e.value != null)?.value ?? x.baseline;
+    const value =
+      x.kind === "Goal"
+        ? current + " → " + x.target + " " + x.metric
+        : x.kind === "Evaluation"
+          ? x.score + "/100"
+          : x.severity || "—";
+    const due =
+      x.status === "Closed" || (x.kind === "Evaluation" && x !== latest)
+        ? "—"
+        : x.status === "Follow-up"
+          ? "See plan"
+          : x.due;
+    return row(
+      [
+        x.id,
+        esc(x.title),
+        esc(x.owner || x.by),
+        badge(x.status),
+        esc(value),
+        /^20/.test(due) && due < day()
+          ? '<span class="danger">' + due + "</span>"
+          : due,
+      ],
+      () => developmentRecord(name, x),
+    );
+  });
+  const report = [
+    ["ID", "Work", "Owner", "Status", "Result / target", "Due"],
+    rows,
+  ];
+  const card = external ? null : cardFor(name);
+  show(
+    name + " · " + (external ? "Improvement actions" : "Supplier development"),
+    (external
+      ? "<p>Open a plan to respond or a goal to record progress. Provide evidence for independent review.</p>"
+      : '<div class="count-summary"><strong>On time · ' +
+        (card.rate == null ? "—" : card.rate + "%") +
+        "</strong><strong>" +
+        card.corrective +
+        " corrective actions</strong><strong>" +
+        card.development.overdue +
+        " overdue follow-ups</strong></div>") +
+      '<div class="tools">' +
+      (!external
+        ? btn("All suppliers", developmentList) +
+          btn("Export work", () => csv(...report, "Supplier-work"), "download")
+        : "") +
+      (can("Buyer", "Quality") ? developmentButtons(name) : "") +
+      "</div>" +
+      table(report) +
+      (history.length
+        ? "<h3>Risk history</h3>" +
+          table([
+            ["Date", "Risk", "Signals"],
+            history.map((e) =>
+              row([
+                e.date,
+                e.item.risk,
+                esc(e.item.signals.join(" · ") || "Clear"),
+              ]),
+            ),
+          ])
+        : ""),
+  );
+}
+function developmentButtons(name, x) {
+  const submit = (type) => (data) =>
+    change({ type, id: name, data: { ...data, record: x?.id } });
+  const owner =
+    field("Owner", "owner") + field("Due date", "due", day(30), "date");
+  const shared =
+    '<p class="wide">The plan or goal and subsequent updates are visible to this supplier. Audit notes and evaluations stay internal.</p>';
+  const plan =
+    shared +
+    field("Finding and required outcome", "title") +
+    field("Severity", "severity", "Major", ["Minor", "Major", "Critical"]) +
+    owner;
+  const note = field("Evidence and observations", "notes");
+  const create = (label, type, body, save) =>
+    btn(label, () => form(label + " · " + name, body, save, submit(type)));
+  const goal = create(
+    "New goal",
+    "newGoal",
+    shared +
+      field("Development objective", "title") +
+      owner +
+      field("Metric and unit", "metric") +
+      field("Baseline", "baseline", "", "number", 'required step="any"') +
+      field("Target", "target", "", "number", 'required step="any"'),
+    "Set goal",
+  );
+  const corrective = create("Corrective plan", "newPlan", plan, "Create plan");
+  if (!x) {
+    const card = cardFor(name);
+    return (
+      create(
+        "Schedule audit",
+        "scheduleAudit",
+        field("Scope and location", "title") + owner,
+        "Save audit",
+      ) +
+      create(
+        "Evaluate supplier",
+        "evaluateSupplier",
+        '<p class="wide">Current delivery performance · ' +
+          (card.rate == null ? "No measured orders" : card.rate + "% on time") +
+          " · " +
+          card.overdue +
+          " overdue · " +
+          card.corrective +
+          " open corrective actions. Rate each area from 1 (poor) to 5 (excellent). Each contributes 25%.</p>" +
+          field("Evaluation period", "title") +
+          ["Quality", "Delivery", "Service", "Value"]
+            .map((k) =>
+              field(
+                k,
+                k.toLowerCase(),
+                "",
+                "number",
+                'required min="1" max="5"',
+              ),
+            )
+            .join("") +
+          note +
+          field("Next review", "due", day(90), "date"),
+        "Save evaluation",
+      ) +
+      corrective +
+      goal
+    );
+  }
+  let tools = "";
+  if (can("Quality") && x.status === "Scheduled") {
+    tools += btn("Record audit", () => {
+      form(
+        "Audit result · " + x.id,
+        field("Result", "outcome", "Pass", ["Pass", "Finding"]) +
+          note +
+          '<div id="finding" class="wide fields"></div>',
+        "Save result",
+        submit("auditResult"),
+      );
+      $("dialog [name=outcome]").onchange = (e) =>
+        ($("#finding").innerHTML = e.target.value === "Finding" ? plan : "");
+    });
+  }
+  if (can("Buyer", "Quality") && x.kind !== "Goal")
+    tools +=
+      (x.kind === "Evaluation" || (can("Quality") && x.status === "Follow-up")
+        ? corrective
+        : "") + goal;
+  if (can("Buyer", "Quality", "Supplier")) {
+    if (x.kind === "Plan" && ["Open", "Returned"].includes(x.status))
+      tools += create(
+        "Respond to plan",
+        "planResponse",
+        field("Root cause", "cause") +
+          field("Corrective action taken", "action") +
+          field("Prevention measures", "prevention") +
+          note,
+        "Submit response",
+      );
+    if (x.kind === "Goal" && ["Active", "Returned"].includes(x.status))
+      tools += create(
+        "Record progress",
+        "goalProgress",
+        field(esc(x.metric), "value", "", "number", 'required step="any"') +
+          note,
+        "Save progress",
+      );
+  }
+  if (can("Quality") && x.status === "Verify" && x.events[0].uid !== user.id)
+    tools += create(
+      "Verify effectiveness",
+      "verifyImprovement",
+      field("Decision", "status", "Closed", ["Closed", "Returned"]) +
+        field("Verification evidence or required changes · shared", "notes"),
+      "Save verification",
+    );
+  return tools;
+}
+function developmentRecord(name, x) {
+  const line = (k, v) =>
+    v == null ? "" : "<p><strong>" + k + "</strong> · " + esc(v) + "</p>";
+  show(
+    x.id + " · " + x.title,
+    badge(x.status) +
+      line("Owner", x.owner || x.by) +
+      line("Created", x.time?.slice(0, 10)) +
+      line(x.kind === "Evaluation" ? "Next evaluation" : "Due", x.due) +
+      line("Source", x.source) +
+      line("Severity", x.severity) +
+      (x.kind === "Goal"
+        ? line(esc(x.metric), x.baseline + " → " + x.target)
+        : "") +
+      (x.ratings
+        ? line("Score", x.score + "/100") +
+          line(
+            "Quality / delivery / service / value",
+            [
+              x.ratings.quality,
+              x.ratings.delivery,
+              x.ratings.service,
+              x.ratings.value,
+            ].join(" / "),
+          ) +
+          line("On time at review", x.rate == null ? "—" : x.rate + "%") +
+          line("Overdue orders", x.overdue) +
+          line("Open actions", x.corrective) +
+          line("Observations", x.notes)
+        : "") +
+      '<div class="tools">' +
+      btn("Back to work", () => developmentFile(name)) +
+      developmentButtons(name, x) +
+      "</div>" +
+      x.events
+        .map(
+          (e) =>
+            "<h3>" +
+            esc(
+              [e.time.slice(0, 10), e.by, e.status].filter(Boolean).join(" · "),
+            ) +
+            "</h3>" +
+            line("Plan", e.plan) +
+            line("Measurement", e.value) +
+            line("Root cause", e.cause) +
+            line("Corrective action", e.action) +
+            line("Prevention", e.prevention) +
+            line("Evidence", e.notes),
+        )
+        .join(""),
+  );
+}
 function qualificationList() {
   const records = db.suppliers.map((s) => ({
     name: s.name,
@@ -4507,6 +4801,13 @@ function renderSupplier() {
     esc(user.login) +
     "</p></div>" +
     btn("Change password", password, "key-round") +
+    (db.development?.length
+      ? btn(
+          "Improvement actions",
+          () => developmentFile(db.supplier),
+          "trending-up",
+        )
+      : "") +
     (db.compliance
       ? '</div><section class="card settings"><div class="split"><h2>Onboarding · ' +
         esc(db.compliance.summary.status) +

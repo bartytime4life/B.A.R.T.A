@@ -38,7 +38,8 @@ import {
 import { traceHold } from "./trace.mjs";
 import { countAction } from "./counts.mjs";
 import { cents } from "./costing.mjs";
-import { benchmark } from "./performance.mjs";
+import { developmentActions, develop } from "./development.mjs";
+import { benchmark, scorecards } from "./performance.mjs";
 import { qualityAction, receiveGoods } from "./quality.mjs";
 import { contractAction, rfqAction, checkOrder } from "./sourcing.mjs";
 import { budgetAction, budgetProblem, checkBudget } from "./budgets.mjs";
@@ -235,6 +236,8 @@ export function replenish(db) {
   return generated;
 }
 export function apply(db, user, c) {
+  if (developmentActions.includes(c.type))
+    return develop(db, user, c, scorecards);
   if (complianceActions.includes(c.type)) return complianceAction(db, user, c);
   if (
     user.role === "Supplier" ||

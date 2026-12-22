@@ -20,6 +20,7 @@ import { supplierView, reminders, supplierSummary } from "./portal.mjs";
 import { supplierNotifications } from "./notifications.mjs";
 import { day, lineage, match, payable } from "./model.mjs";
 import { receiveUnits } from "./inventory.mjs";
+import { portalDevelopment } from "./development.mjs";
 import { scorecards, benchmark, monitorRisk } from "./performance.mjs";
 import {
   assessment,
@@ -78,6 +79,154 @@ if (!process.argv[2]) {
     f = { id: 6, role: "Finance" };
   const db = initial("demo");
   const independent = initial("empty");
+  {
+    const store = initial("empty"),
+      mill = { name: "Mill" };
+    store.suppliers.push(mill);
+    const quality = { id: 31, role: "Quality", name: "Reviewer" };
+    const vendor = {
+      id: 32,
+      role: "Supplier",
+      name: "Shipping",
+      supplier: "Mill",
+    };
+    const save = (user, type, data) =>
+      apply(store, user, { type, id: "Mill", data });
+    const summary = (n = 0) => scorecards(store, day(n))[0];
+    const work = { title: "Labeling", owner: "Shipping", due: day(3) };
+    const get = (id) => mill.development.records.find((x) => x.id === id);
+    assert.throws(() => save(vendor, "scheduleAudit", work), /denied/);
+    save(a, "scheduleAudit", work);
+    assert.equal(summary(4).risk, "Watch");
+    const finding = {
+      ...work,
+      record: "AUD-1",
+      notes: "Private inspection",
+      outcome: "Finding",
+      severity: "Critical",
+      due: day(10),
+    };
+    assert.throws(() => save(a, "auditResult", finding), /denied/);
+    save(quality, "auditResult", finding);
+    assert.throws(() => save(quality, "auditResult", finding), /scheduled/);
+    assert.equal(summary().risk, "High");
+    assert.equal(summary().development.next, day(10));
+    assert.equal(summary(11).development.overdue, 1);
+    assert.equal(summary().qualification.blocked, false);
+    assert.equal(monitorRisk(store), 1);
+    {
+      const multi = structuredClone(store);
+      const act = (user, type, data) =>
+        apply(multi, user, { type, id: "Mill", data });
+      act(quality, "newPlan", { ...finding, title: "Additional finding" });
+      for (const record of ["PLA-2", "PLA-3"]) {
+        act(vendor, "planResponse", {
+          record,
+          cause: "Testing",
+          action: "Replaced",
+          prevention: "Inspection",
+          notes: "Report",
+        });
+        act(quality, "verifyImprovement", {
+          record,
+          status: "Closed",
+          notes: "Confirmed",
+        });
+        assert.equal(
+          scorecards(multi)[0].development.audits,
+          record === "PLA-2" ? 1 : 0,
+        );
+      }
+    }
+    const response = {
+      record: "PLA-2",
+      cause: "Template",
+      action: "Replaced",
+      prevention: "Inspection",
+      notes: "Test",
+    };
+    assert.throws(
+      () => save({ ...vendor, supplier: "Other" }, "planResponse", response),
+      /denied/,
+    );
+    save(vendor, "planResponse", response);
+    const close = { record: "PLA-2", status: "Closed", notes: "Confirmed" };
+    assert.throws(() => save(a, "verifyImprovement", close), /denied/);
+    save(quality, "verifyImprovement", { ...close, status: "Returned" });
+    assert.equal(get("AUD-1").status, "Follow-up");
+    save(quality, "planResponse", response);
+    assert.throws(
+      () => save(quality, "verifyImprovement", close),
+      /Another person/,
+    );
+    save({ ...quality, id: 33 }, "verifyImprovement", close);
+    assert.equal(get("AUD-1").status, "Closed");
+    assert.equal(summary().corrective, 0);
+    assert.equal(get("PLA-2").events.length, 4);
+    assert.throws(() => save(vendor, "planResponse", response), /open plan/);
+    const review = {
+      title: "Q1",
+      quality: 3,
+      delivery: 3,
+      service: 3,
+      value: 3,
+      notes: "Internal remarks",
+      due: day(10),
+    };
+    assert.throws(
+      () => save(a, "evaluateSupplier", { ...review, quality: 6 }),
+      /Rate/,
+    );
+    save(a, "evaluateSupplier", review);
+    assert.equal(summary().risk, "Watch");
+    save(a, "evaluateSupplier", {
+      ...review,
+      title: "Q2",
+      quality: 5,
+      delivery: 5,
+      due: day(90),
+    });
+    assert.equal(summary().development.delta, 20);
+    assert.equal(summary(11).development.overdue, 0);
+    assert.equal(summary(91).development.overdue, 1);
+    save(a, "newGoal", {
+      ...work,
+      record: "EVA-4",
+      metric: "Defects per batch",
+      baseline: 12,
+      target: 3,
+    });
+    const progress = { record: "GOA-5", value: 7, notes: "Report" };
+    save(vendor, "goalProgress", progress);
+    assert.equal(get("GOA-5").status, "Active");
+    assert.throws(
+      () =>
+        save(quality, "verifyImprovement", {
+          ...close,
+          record: progress.record,
+        }),
+      /verification/,
+    );
+    save(vendor, "goalProgress", { ...progress, value: 2 });
+    assert.equal(summary().development.achieved, 0);
+    save(quality, "verifyImprovement", { ...close, record: progress.record });
+    assert.equal(summary().development.achieved, 1);
+    assert.equal(summary().development.next, day(90));
+    const shared = portalDevelopment(store, "Mill");
+    assert.deepEqual(
+      shared.map((x) => x.kind),
+      ["Goal", "Plan"],
+    );
+    assert.doesNotMatch(
+      JSON.stringify(shared),
+      /Private inspection|Internal remarks|uid/,
+    );
+    assert.equal(portalDevelopment(store, "Other"), undefined);
+    console.log(
+      "Supplier audits, corrective plans, evaluations, internal notes and independently verified goals passed",
+    );
+  }
+
   {
     const store = initial("empty"),
       supplier = { name: "Mill" };

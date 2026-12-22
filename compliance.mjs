@@ -2,17 +2,17 @@ import { day } from "./model.mjs";
 import { shift } from "./desk/planning.mjs";
 import { cents } from "./costing.mjs";
 
-function check(ok, message, status = 400) {
+export function check(ok, message, status = 400) {
   if (!ok) throw Object.assign(Error(message), { status });
 }
-function text(value, max = 200) {
+export function text(value, max = 200) {
   check(
     typeof value === "string" && value.trim() && value.length <= max,
     "Enter a value of up to " + max + " characters.",
   );
   return value.trim();
 }
-function date(value) {
+export function date(value) {
   check(
     typeof value === "string" &&
       /^20\d\d-\d\d-\d\d$/.test(value) &&
@@ -21,7 +21,7 @@ function date(value) {
   );
   return value;
 }
-const stamp = (user) => ({
+export const stamp = (user) => ({
   by: user.name,
   uid: user.id,
   time: new Date().toISOString(),
@@ -221,12 +221,14 @@ export function complianceAction(db, user, c) {
       "Choose 1–20 distinct requirements.",
     );
     s.compliance = {
+      riskLog: s.development?.riskLog || [],
       ...stamp(user),
       requirements,
       documents: [],
       decisions: [],
       notices: [],
     };
+    if (s.development) delete s.development.riskLog;
     note(
       s.compliance,
       "Onboarding started. Complete your business profile and submit the requested documents.",

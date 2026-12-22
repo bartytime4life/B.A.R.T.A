@@ -186,6 +186,7 @@ import { ledgerReport, ledgerView } from "./ledger.mjs";
 import { cashReport } from "./payables.mjs";
 import { budgetReport } from "./budgets.mjs";
 import { agreement } from "./sourcing.mjs";
+import { portalDevelopment, replies } from "./development.mjs";
 import { scorecards } from "./performance.mjs";
 let refreshing = false;
 async function refreshFeed() {
@@ -238,6 +239,7 @@ function snapshot(user, desk = false) {
       user,
       db: {
         ...supplierView(db, user.supplier),
+        development: portalDevelopment(db, user.supplier),
         compliance: supplierCompliance(db, user.supplier),
       },
     };
@@ -320,8 +322,10 @@ function snapshot(user, desk = false) {
           overdue,
           reviewDue,
           orders,
+          development,
           qualification: q,
         }) => ({
+          development,
           qualification: q.status,
           blocked: q.blocked,
           renewal: q.next,
@@ -416,7 +420,10 @@ function snapshot(user, desk = false) {
         ),
     };
   if (!reviewers.includes(user.role))
-    for (const s of db.suppliers) delete s.compliance;
+    for (const s of db.suppliers) {
+      delete s.compliance;
+      delete s.development;
+    }
   db.ledger = ledgerView(db);
   db.treasury = treasury;
   if (["Admin", "Finance"].includes(user.role))
@@ -559,7 +566,9 @@ export async function api(req, res, path) {
       check(!desk, "Supplier portal access only.", 403);
       if (post && path === "/api/change")
         check(
-          [...externalActions, ...submissions, "password"].includes(v.type),
+          [...externalActions, ...submissions, ...replies, "password"].includes(
+            v.type,
+          ),
           "Supplier portal access only.",
           403,
         );

@@ -121,7 +121,12 @@ function render() {
                 " risk · " +
                 vendor.overdue +
                 " overdue" +
-                (vendor.blocked ? " · Qualification hold" : ""),
+                (vendor.blocked ? " · Qualification hold" : "") +
+                (vendor.development?.critical
+                  ? " · Critical corrective plan"
+                  : vendor.development?.overdue
+                    ? " · Supplier follow-up overdue"
+                    : ""),
               "risk",
             ),
           );
@@ -614,6 +619,12 @@ function display(data) {
       "Qualification",
       "Next renewal",
       "New commitments",
+      "Evaluation / 100",
+      "Open audits",
+      "Action plans",
+      "Goals met",
+      "Follow-up overdue",
+      "Next due",
     ],
     (data.suppliers || []).map((s) => [
       s.name,
@@ -626,6 +637,12 @@ function display(data) {
       s.qualification || "—",
       s.renewal || "—",
       s.blocked ? "On hold" : "Allowed",
+      s.development?.score ?? "—",
+      s.development?.audits ?? 0,
+      s.development?.plans ?? 0,
+      s.development ? s.development.achieved + "/" + s.development.goals : "—",
+      s.development?.overdue ?? 0,
+      s.development?.next || "—",
     ]),
     "Supplier delivery performance",
   );

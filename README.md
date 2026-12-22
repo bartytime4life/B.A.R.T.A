@@ -41,6 +41,19 @@ Requisitions start in the approval queue. A buyer can download an RFQ from an ap
 
 The server validates writes against the current workspace revision. A concurrent save may require reopening the latest record and re-entering edits. While a form is open, the app defers automatic refresh to avoid replacing typed text. The shared database is designed for one small team on one server.
 
+## Supplier audits and development
+
+Open **Suppliers → Development** or **Scorecards → Development**. Select a supplier, including one without a qualification file. Buyers, Quality staff and Admins can start work. Approvers can review records. Export the cross-supplier summary or an individual supplier's work list as CSV.
+
+1. **Schedule audit** with a scope, owner and due date. Quality or an Admin records the result and internal observations. A pass closes the audit. A finding creates a corrective plan. Add further plans from the audit while it is in follow-up. The audit stays open until every linked plan is verified.
+2. **Corrective plan** records the required outcome, severity, owner and deadline. A supplier can open **Improvement actions** in its portal and submit the root cause, correction, preventive measures and evidence notes. Buyers, Quality or Admins may also enter responses. A different Quality user or Admin checks effectiveness and closes or returns the response. Returned work keeps its history. Receiving actions remain separate and contribute to the combined action count.
+3. **Evaluate supplier** records a period, observations and next review date. Rate quality, delivery, service and value from 1 to 5. Each contributes up to 25 points. The evaluation preserves the on-time rate, overdue orders and open corrective action count at submission. The summary compares the last two scores in submission order. Only the latest evaluation sets the next review.
+4. **New goal** sets a numeric baseline, target, unit, owner and deadline. Start from an audit, plan or evaluation to retain the link. Staff or the supplier can log measurements with supporting notes. Reaching or passing the target in either direction sends the latest measurement for independent verification. Only closed goals count as achieved.
+
+Suppliers see their own plan and goal details, including owners, responses and verification feedback. Keep confidential information in internal audit observations and evaluation notes. Evidence for this workflow is entered as text. Owner names describe responsibility and do not grant account access.
+
+Demand Desk shows the latest evaluation score, open audit and plan counts, verified goals, overdue follow-ups and next due date alongside supplier risk. A critical open plan raises risk to High. Other open plans, overdue work or a score below 70 trigger at least Watch. An audit in follow-up uses the deadlines of its plans. These signals do not automatically suspend qualification.
+
 ## Supplier onboarding and qualification
 
 1. Open **Suppliers → Qualification** as a Buyer, Quality user or Admin. Enroll a registered supplier. Choose 1–20 distinct requirements, including any certificates, general documents and up to one insurance coverage with a minimum limit. Check these carefully before saving. Requirements are fixed at enrollment.
