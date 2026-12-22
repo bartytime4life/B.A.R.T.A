@@ -191,6 +191,14 @@ function deliverySummary(){
       p.due>c.horizon?"Outside horizon":delta?Math.abs(delta)+" min "+(delta>0?"later":"earlier"):"—"];
   }));
 }
+const monday=w=>c.weekStart?deskClock(c).date(w):"";
+const dated=w=>"W"+w+(c.weekStart?" · "+monday(w):"");
+const itemId=name=>c.items.find(i=>i.name===name)?.id??"—";
+function calendarNeeded(){
+  if(c.weekStart)return;
+  const a=card("Set the planning calendar","This desk still counts weeks from an unnamed start. Choose the Monday of Week 1 so its demand and material requirements carry real dates that other systems can use.");
+  button(a,"Set Week 1 Monday",()=>go(pages.indexOf("Settings")));
+}
 function currentWeek(){
   const late=d.purchases.filter(p=>!p.cancelled&&p.received<p.qty&&!p.pendingETA&&p.due<now);
   const today=c.weekStart?deskClock(c).locate(Math.floor(Date.now()/60000)).week:now;
@@ -257,6 +265,7 @@ function backups(){
 }
 function overview(){
   backupWarning();
+  calendarNeeded();
   currentWeek();
   metrics({"Products":c.products.length,"Open PO value":cash(x.outstanding),"Sales booked":cash(x.revenue),"Signal alerts":x.signals.filter(s=>s.alert).length});
   const totals=card("Product demand","Planning covers "+c.horizon+" weeks. Inventory, supplier orders and production minutes are shared across this desk.");
@@ -280,7 +289,7 @@ function overview(){
 }
 function inventory(){
   const a=card("Stock by location","All locations contribute to planning. Record production completions and material issues as separate movements.");
-  table(a,["Item",...d.locations,"Total","Safety"],x.input.items.map(i=>[i.name,...d.locations.map(l=>Ops.balance(d,i.name,l)),i.stock,i.safety??0]));
+  table(a,["Item","Item ID",...d.locations,"Total","Safety"],x.input.items.map(i=>[i.name,i.id,...d.locations.map(l=>Ops.balance(d,i.name,l)),i.stock,i.safety??0]));
   form(a,{name:["Warehouse or location"]},"Add location",v=>save({...v,type:"location"}));
   const fields={item:["Item",c.items.map(i=>i.name)],location:["Location",d.locations],qty:["Units","number",1]};
   form(card("Stock movement"),{...fields,direction:["Direction",["in","out"]],reason:["Reason"]},"Post movement",v=>save({...v,type:"adjust"}));
@@ -507,8 +516,9 @@ function purchasing(){
   suppliers();
   const b=card("Purchase proposals","Add a supplier and purchased inputs to prepare orders. Early requirements may need expedited delivery.");
   let f;
-  table(b,["Component","Release week","Due week","Units",""],x.result.rows.filter(r=>r.net&&!r.make).map(r=>[
-    r.name,r.release<now?"Overdue":r.release,r.week<now?"Overdue":r.week,r.net,td=>{
+  const requirement=r=>d.requirements.find(m=>m.item===r.name&&m.week===r.week)?.id??"—";
+  table(b,["Requirement","Item ID","Component","Release week","Need week","Units",""],x.result.rows.filter(r=>r.net&&!r.make).map(r=>[
+    requirement(r),itemId(r.name),r.name,r.release<now?"Overdue":dated(r.release),r.week<now?"Overdue":dated(r.week),r.net,td=>{
       if(d.suppliers.length)button(td,"Prepare",()=>{
         f.item.value=r.name;f.item.onchange();f.qty.value=r.net;f.due.value=Math.max(now,r.week);f.placed.value=Math.max(now,r.release);
         dirty=true;f.supplier.focus();
@@ -587,7 +597,7 @@ function sales(){
   const a=card("Record sale","Sales are confirmed demand until fulfilled. Use a unique receipt ID per source. Prices are in hundredths of "+c.currency+".");
   form(a,{item:["Product",c.products.map(p=>p.name),selected],source:["Channel",null,"Store"],id:["Receipt ID"],week:["Demand week",weeks,now],qty:["Units","number",1],price:["Unit price × 100","number"]},"Book sale",v=>save({...v,week:+v.week,type:"sale"}));
   const log=card("Sales register","Only stocked products draw inventory at fulfillment.");
-  table(log,["Channel","Receipt","Product","Week","Units","Filled","Cancelled","Value"],d.sales.slice().reverse().map(s=>[s.source,s.id,s.item,s.week,Ops.saleUnits(s),s.filled,s.cancelled??0,cash(s.price*Ops.saleUnits(s))]));
+  table(log,["Demand ID","Channel","Receipt","Product","Week","Units","Filled","Cancelled","Value"],d.sales.slice().reverse().map(s=>[s.signal,s.source,s.id,s.item,dated(s.week),Ops.saleUnits(s),s.filled,s.cancelled??0,cash(s.price*Ops.saleUnits(s))]));
   const open=d.sales.filter(s=>s.filled<Ops.saleUnits(s));
   if(open.length){
     const names=open.map((s,i)=>(i+1)+" · "+s.item+" · "+s.source+" / "+s.id);
@@ -755,10 +765,10 @@ function settings(){
       const item={name:v.name,center:v.center,minutes:v.minutes,lead:v.lead,parts:bom(v)};
       update({...c,products:[...c.products,product],items:[...c.items,item]});
     });
-  const supply=card("Item policies","Set lead times and safety levels. For made items, update minutes per unit. Purchased costs are in hundredths of "+c.currency+".");
+  const supply=card("Item policies","Set lead times and safety levels. For made items, update minutes per unit. Purchased costs are in hundredths of "+c.currency+". Set each item ID to the matching SKU in Purchasing Manager.");
   for(const item of c.items){
     node(supply,"strong",item.name);
-    const fields={lead:["Lead weeks","number",item.lead],safety:["Safety units","number",item.safety??0]};
+    const fields={id:["Item ID",null,item.id],lead:["Lead weeks","number",item.lead],safety:["Safety units","number",item.safety??0]};
     if(item.center)fields.minutes=["Minutes per unit","number",item.minutes];
     else fields.cost=["Unit cost × 100","number",item.cost];
     form(supply,fields,"Update item",v=>save({type:"config",config:{...c,items:c.items.map(i=>i===item?{...i,...v}:i)}}));
@@ -780,6 +790,7 @@ function settings(){
 }
 function render(){
   d=records.find(r=>r.id===active)?.data;
+  if(d)d=Ops.upgrade(d);
   if(!d)page=-1;
   if(d){
     localStorage.setItem("deskId",active);c=Ops.normalize(d.config);x=Ops.analyze(d);

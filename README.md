@@ -145,6 +145,20 @@ Each change needs a reason and appears under **Sale changes**. Demand, purchasin
 
 A register can safely resend the original receipt after a change. It is still recognized as a duplicate and does not undo the change.
 
+### Shared IDs and dates
+
+The desk gives its records permanent IDs so Purchasing Manager and Ledger can refer to them. The formats come from the [alignment spec](docs/alignment/README.md). The desk does not send anything to the other two yet.
+
+| ID | Given to | Where you see it |
+| --- | --- | --- |
+| Item ID, such as `WHEEL` | Every item. Made from the name at first, up to 20 capital letters, numbers, hyphens or underscores | Inventory. Change it under **Settings → Item policies** to match the SKU in Purchasing Manager |
+| `DS-0001` | Each sale, and each product and week with a forecast | **Sales & POS**, for sales |
+| `MR-0001` | Each purchased item and the week it is needed | **Purchasing → Purchase proposals** |
+
+A number is never given to a different record, even after a cancellation or a restore. A material requirement keeps its number when its quantity changes. If the need moves to another week, that week gets its own number and the old one is marked covered or cancelled. If the need returns to the same week, its number returns too.
+
+Weeks appear with the date of their Monday, which is how they will be shared. A desk without a Week 1 Monday keeps working and asks for one in Overview. Once set, the Monday can be changed but not removed. Existing desks get their IDs when the updated server first starts, after the usual startup backup.
+
 ### POS connector
 
 Set DESK_POS_TOKEN to a private random value in the server process environment before launch to enable ingestion. Leave it unset to disable the endpoint. A trusted local adapter can POST JSON to `http://127.0.0.1:4387/api/pos` with `Authorization: Bearer <token>` and `Content-Type: application/json`. Map one sale line per request. For example, for the bicycle desk use
@@ -153,7 +167,7 @@ Set DESK_POS_TOKEN to a private random value in the server process environment b
 {"id":"bikes","action":{"source":"Register 1","id":"receipt-47-line-1","item":"Bicycle","qty":2,"price":25000,"week":4}}
 ```
 
-The outer ID selects the desk. The item must match a product name. Use a distinct line ID for every product on a receipt. Week is a number from 1 through the configured horizon used for both demand and sales monitoring. Price is per unit in hundredths of the configured currency. Repeating an identical source and ID returns duplicate without increasing demand. A conflicting payload is rejected. Open dashboards reload on server events. When a form is being edited, a notice protects edits and the server rejects stale writes. Reload before retrying. No specific POS vendor credentials or cloud webhook are included.
+The outer ID selects the desk. The item must match a product name. Use a distinct line ID for every product on a receipt. Week is a number from 1 through the configured horizon used for both demand and sales monitoring. A register that does not know week numbers can send `"date":"2026-03-25"` instead, and the desk finds the week. This needs a Week 1 Monday. Price is per unit in hundredths of the configured currency. Repeating an identical source and ID returns duplicate without increasing demand. A conflicting payload is rejected. Open dashboards reload on server events. When a form is being edited, a notice protects edits and the server rejects stale writes. Reload before retrying. No specific POS vendor credentials or cloud webhook are included.
 
 ### Monitoring and financial assumptions
 
@@ -193,7 +207,7 @@ Use Node 24. No package installation is needed for the default tests. GitHub Act
 
 Additional checks run on demand.
 
-- `npm run test:browser` uses Playwright and installed Chrome against an in-memory server.
+- `npm run test:browser` uses Playwright and installed Chrome against an in-memory server. GitHub Actions runs it on Linux.
 - `npm run test:google-drive` stages a [live Google Drive test](feeds/README.md#google-drive-options) with a separate OneDrive supplier in each profile. It waits for two changes from Drive web.
 - `npm run test:onedrive` requires a Windows checkout inside a syncing OneDrive folder with Files On-Demand. It creates a temporary `desk-onedrive-*` folder, writes synthetic supplier updates, marks the files online-only and verifies retrieval and replanning. It removes its fixtures on completion. This checks this PC's sync path. It does not test a second device or supplier access.
 

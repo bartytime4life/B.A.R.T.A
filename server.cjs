@@ -15,6 +15,13 @@ function start(file,port,token,options={}){
       id TEXT PRIMARY KEY REFERENCES business(id), version INTEGER NOT NULL, data TEXT NOT NULL
     ) STRICT;`);
   const backups=require("./backups.cjs").startBackups({db,directory:options.backups});
+  // Number desks saved by an older version. The startup backup above keeps the original.
+  for(const {id,data} of db.prepare("SELECT id,data FROM desk").all()){
+    try{
+      const old=JSON.parse(data),next=Ops.upgrade(old);
+      if(next!==old)db.prepare("UPDATE desk SET data=?,version=version+1 WHERE id=?").run(JSON.stringify(next),id);
+    }catch(e){console.error("Could not add IDs to desk "+id+": "+e.message)}
+  }
   const clients=new Set();
   const notify=()=>{for(const c of clients)c.write("data: sync\n\n")};
   function applyDelivery(event){
