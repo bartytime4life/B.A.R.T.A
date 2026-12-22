@@ -62,6 +62,8 @@ function plan({items,capacity,forecast,orders,strategy,approved,policy={},calend
   const clock=(typeof require==="function"?require("./time.js"):deskClock)({weekStart,timeZone});
   const calendar=()=>factory({capacity,horizon,index,calendars,locks,clock});
   const review=calendar(), fixed=new Map(), rows=[], prior=[], needs=new Map(items.map(i=>[i.name,new Map()]));
+  // Which product demand each component need comes from, as item -> week -> demand keys.
+  const causes=new Map(items.map(i=>[i.name,new Map()]));
   // Enable safety replenishment only on active paths. A held product must
   // not disable a shared component needed by another product.
   const active=new Set();
@@ -125,8 +127,15 @@ function plan({items,capacity,forecast,orders,strategy,approved,policy={},calend
       const release=week-item.lead;
       if(!Number.isSafeInteger(release)) throw Error("Lead time too large");
       const end=projected+inbound+net-qty;
+      const cause=causes.get(item.name).get(week)??new Set();
+      if(product){
+        if(product.orders[week-1])cause.add(JSON.stringify([item.name,week,"Order"]));
+        if(product.demand[week-1]>product.orders[week-1])cause.add(JSON.stringify([item.name,week,"Plan"]));
+        if(product.strategy==="ATO"&&product.forecast[week-1]>required)cause.add(JSON.stringify([item.name,week,"Parts"]));
+      }
       if(qty || inbound || net || product)
-        rows.push({name:item.name,make:!!item.center,week,qty,stock:projected,inbound,net,end,release,locked,flexible,required});
+        rows.push({name:item.name,make:!!item.center,week,qty,stock:projected,inbound,net,end,release,locked,flexible,required,
+          ...!item.center&&{demand:[...cause].map(v=>JSON.parse(v))}});
       stock=count(available+required-qty);
       projected=end;
       // Forecast components only. Confirmed assembly consumes that forecast.
@@ -137,6 +146,8 @@ function plan({items,capacity,forecast,orders,strategy,approved,policy={},calend
         if(!base) continue;
         const bucket=needs.get(child);
         bucket.set(release,count((bucket.get(release)??0)+base*n));
+        const from=causes.get(child);
+        from.set(release,new Set([...from.get(release)??[],...cause]));
       }
       if(flexible && item.center){
         if(release>=1){review.place(item,release,flexible,null,null,true);continue}

@@ -19,8 +19,8 @@ function levelPlan(context,retry){
     if(blocked)conflicts.push({id:l.id,reason:l.center+" / "+l.shift+" exceeds available time by "+blocked+" min"});
   }
   const ledgers=new Map(),jobs=[],allocations=[];
-  function job(item,qty,due,kind,priority){
-    if(qty)jobs.push({item,remaining:qty,due,kind,priority,reason:""});
+  function job(item,qty,due,kind,priority,week=due){
+    if(qty)jobs.push({item,remaining:qty,due,kind,priority,reason:"",demand:JSON.stringify([item.name,week,kind])});
   }
   for(const item of sorted){
     if(!active.has(item.name))continue;
@@ -33,7 +33,7 @@ function levelPlan(context,retry){
       lots.push({date:week,qty,at});
     }
     if(item.stock)lots.unshift({date:1,qty:item.stock});
-    const ledger={lots,gross:zeros(),planned:zeros()};
+    const ledger={lots,gross:zeros(),planned:zeros(),causes:{}};
     ledgers.set(item.name,ledger);
     for(const l of locks.filter(l=>l.item===item.name)){
       ledger.planned[l.finish]+=l.qty;
@@ -59,7 +59,7 @@ function levelPlan(context,retry){
     job(item,confirmed,row.week,"Order",rank);
     job(item,row.flexible-confirmed,row.week,"Plan",rank);
     if(p.strategy==="ATO"&&Object.keys(item.parts??{}).length)
-      job(item,Math.max(0,p.forecast[row.week-1]-row.required),row.release,"Parts",rank);
+      job(item,Math.max(0,p.forecast[row.week-1]-row.required),row.release,"Parts",rank,row.week);
   }
   function ledgerFor(item){return ledgers.get(item.name)}
   function compare(a,b){
@@ -86,7 +86,7 @@ function levelPlan(context,retry){
       target[key]=before;
     }
   }
-  let blocker="";
+  let blocker="",working=null; // The product demand being scheduled.
   function fail(reason){blocker=reason;return false}
   // Optimistic upper bound for deep recipes. Avoid retrying every possible
   // subassembly date when a required leaf or machine is unavailable.
@@ -114,6 +114,11 @@ function levelPlan(context,retry){
     for(const [name,units] of Object.entries(item.parts??{})){
       const need=qty*units, child=index.get(name);
       adjust(ledgerFor(child).gross,start,need);
+      if(working&&!child.center){
+        const from=ledgerFor(child).causes[start]??={};
+        from[working]??=0;
+        adjust(from,working,need);
+      }
       if(!provide(child,need,start,gate))return false;
     }
     return true;
@@ -190,6 +195,7 @@ function levelPlan(context,retry){
   function assign(j,finish){
     const {item,due,kind,priority}=j;
     blocker="";
+    working=kind==="Safety"?null:j.demand;
     // Split at timed delivery boundaries so opening stock can run before
     // the truck arrives. Later tranches must reserve their own inputs.
     let qty=0;
@@ -284,7 +290,7 @@ function levelPlan(context,retry){
   const rows=[], loads=calendar.loads();
   for(const item of sorted){
     if(!active.has(item.name))continue;
-    const {gross,planned}=ledgerFor(item);
+    const {gross,planned,causes}=ledgerFor(item);
     let stock=item.stock??0;
     for(let week=1;week<=horizon;week++){
       const qty=gross[week],inbound=item.receipts?.[week]??0;
@@ -292,7 +298,8 @@ function levelPlan(context,retry){
         ?Math.max(0,qty+(item.safety??0)-stock-inbound):planned[week];
       const end=stock+inbound+net-qty,release=week-item.lead;
       if(qty||net||inbound||roots.has(item.name))
-        rows.push({name:item.name,make:!!item.center,week,qty,stock,inbound,net,end,release});
+        rows.push({name:item.name,make:!!item.center,week,qty,stock,inbound,net,end,release,
+          ...!item.center&&{demand:Object.entries(causes[week]??{}).filter(([,n])=>n).map(([v])=>JSON.parse(v))}});
       stock=end;
 
     }

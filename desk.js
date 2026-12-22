@@ -232,6 +232,46 @@ function backupWarning(){
     if(error&&host.isConnected)node(host,"p","Automatic backup failed · "+error+". See Backups in Settings.","warn");
   }).catch(()=>{});
 }
+async function outboxCommand(body){
+  return answer(await api("/api/outbox",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}));
+}
+function outboxWarning(){
+  if(!online)return;
+  const host=node($("content"),"div");
+  api("/api/outbox").then(r=>r.json()).then(({error,desk})=>{
+    if(error&&desk===active&&host.isConnected)node(host,"p","Export files are not up to date · "+error,"warn");
+  }).catch(()=>{});
+}
+function outbox(){
+  if(!online)return;
+  const a=card("Export files","Shares demand and material requirements with Purchasing Manager as files in the shared data folder. Changes are published within a minute.");
+  const host=node(a,"div");
+  const run=async(work,done)=>{
+    try{await work();if(host.isConnected)await show();notice(done,true)}catch(e){notice(e.message)}
+    window.scrollTo(0,0);
+  };
+  async function show(){
+    const s=await (await api("/api/outbox?desk="+encodeURIComponent(active))).json();
+    if(!host.isConnected)return;
+    host.replaceChildren();
+    if(!s.available){node(host,"p","Off. To use export files, set up the shared data folder described in the README.");return}
+    if(!s.desk){
+      if(s.blocked){node(host,"p",s.blocked,"warn");return}
+      node(host,"p","Off. Only one desk can publish for a site, and it cannot be switched later.");
+      button(host,"Turn on for "+c.name,()=>{
+        if(confirm("Publish "+c.name+" to Purchasing Manager and Ledger? Another desk cannot take its place later."))
+          run(()=>outboxCommand({command:"enable",id:active}),"Export files are on.");
+      });
+      return;
+    }
+    if(s.desk!==active){node(host,"p","On for another desk · "+(records.find(r=>r.id===s.desk)?.data.config.name??s.desk));return}
+    if(s.error)node(host,"p","Not up to date · "+s.error,"warn");
+    node(host,"p","On for site "+s.site+" · "+s.files+" files"+(s.latest?" · latest "+new Date(s.latest.at).toLocaleString():"")+(s.waiting?" · "+s.waiting+" changes waiting":""));
+    node(host,"p",s.folder,"supplierPath");
+    button(host,"Publish now",()=>run(()=>outboxCommand({command:"publish"}),"Export files are up to date."));
+  }
+  show().catch(()=>{if(host.isConnected)host.textContent="Export status unavailable."});
+}
 function backups(){
   if(!online)return;
   const a=card("Backups","The server saves a checked copy when it starts and every hour if a desk has changed. It keeps the newest 24 copies and the last copy from each of the 30 most recent days with a backup.");
@@ -266,6 +306,7 @@ function backups(){
 }
 function overview(){
   backupWarning();
+  outboxWarning();
   calendarNeeded();
   currentWeek();
   metrics({"Products":c.products.length,"Open PO value":cash(x.outstanding),"Sales booked":cash(x.revenue),"Signal alerts":x.signals.filter(s=>s.alert).length});
@@ -783,6 +824,7 @@ function settings(){
     update({...c,capacity:{...c.capacity,[v.name]:v.minutes}});
   });
   backups();
+  outbox();
   const a=card("Desk configuration","Set profile, unit, MTS / MTO / ATO / ETO, forecast, approval, cost and capacity. Use integer hundredths for money, minutes for processing, and weeks for lead times. Stock and receipts come from the ledgers.");
   node(a,"p","Desk ID · "+active+"   |   Available profiles · "+profiles.map(p=>p.id).join(", "));
   const f=node(a,"form"),input=node(f,"textarea");input.value=JSON.stringify(c,null,2);input.setAttribute("aria-label","Configuration JSON");
