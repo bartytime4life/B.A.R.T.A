@@ -38,6 +38,11 @@ import {
 import { traceHold } from "./trace.mjs";
 import { countAction } from "./counts.mjs";
 import { cents } from "./costing.mjs";
+import {
+  continuityActions,
+  continuityAction,
+  linkRecovery,
+} from "./continuity.mjs";
 import { developmentActions, develop } from "./development.mjs";
 import { benchmark, scorecards } from "./performance.mjs";
 import { qualityAction, receiveGoods } from "./quality.mjs";
@@ -195,6 +200,19 @@ export function replenish(db) {
   for (const x of db.inventory) {
     const { qty, due, reason, waiting, hold } = x.summary;
     if (!x.auto || !qty || waiting || hold) continue;
+    const file = db.continuity?.find((f) => f.id === x.id);
+    if (
+      file?.responses.some((r) => !r.closed) ||
+      file?.incidents.some(
+        (i) =>
+          i.status !== "Resolved" &&
+          i.severity === "Critical" &&
+          i.supplier === x.supplier,
+      )
+    ) {
+      x.summary.hold = "Continuity review";
+      continue;
+    }
     const c = {
       type: "document",
       kind: "PR",
@@ -236,6 +254,7 @@ export function replenish(db) {
   return generated;
 }
 export function apply(db, user, c) {
+  if (continuityActions.includes(c.type)) return continuityAction(db, user, c);
   if (developmentActions.includes(c.type))
     return develop(db, user, c, scorecards);
   if (complianceActions.includes(c.type)) return complianceAction(db, user, c);
@@ -515,6 +534,11 @@ function internalAction(db, user, c) {
           "Award or cancel the RFQ before converting this request.",
         );
       if (!po) o.requiredReviews = requiredReviews(db, o);
+      if (!po && (prior?.recovery || c.recovery)) {
+        buyer();
+        check(!c.demand, "Select one request origin.");
+        linkRecovery(db, o, prior?.recovery || c.recovery);
+      }
       if (po && !prior && c.request) {
         const req = byId(db.requests, c.request);
         check(

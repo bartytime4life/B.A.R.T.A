@@ -105,6 +105,87 @@ try {
   const desk = watch(await p.context().newPage());
   await desk.goto(checkout ? "http://127.0.0.1:3000/" : base + "/desk/");
   await desk.waitForSelector("#actions select");
+  const openContinuity = async (page) => {
+    await page.reload();
+    await click(page, "Scorecards");
+    await click(page, "Continuity");
+    await page
+      .locator("dialog")
+      .getByRole("button", { name: "STEEL", exact: true })
+      .click();
+  };
+  await desk.locator("#continuityPanel summary").click();
+  await click(desk, "Report · STEEL");
+  await desk.fill("dialog [name=title]", "Mill outage");
+  await desk.fill("dialog [name=due]", day(5));
+  await click(desk, "Report disruption");
+  await desk.waitForSelector("dialog", { state: "hidden" });
+  await openContinuity(p);
+  await wait(p, "Mill outage");
+  await click(p, "Add alternate");
+  await p.selectOption("dialog [name=supplier]", "Apex Industrial");
+  await fill(p, "region", "South");
+  await click(p, "Submit alternate");
+  await wait(p, "STEEL · Alternate submitted");
+  await openContinuity(p);
+  await click(p, "Create plan");
+  await fill(p, "owner", "Buyer");
+  await fill(p, "trigger", "Supplier outage");
+  await fill(p, "steps", "Verify stock");
+  await click(p, "Submit plan");
+  await wait(p, "STEEL · Plan submitted");
+  await openContinuity(r);
+  await click(r, "ALT-1");
+  await click(r, "Review alternate");
+  await fill(r, "notes", "Capacity checked");
+  await click(r, "Save decision");
+  await wait(r, "STEEL · ALT-1 Approved");
+  await openContinuity(r);
+  await click(r, "Review plan");
+  await fill(r, "notes", "Plan checked");
+  await click(r, "Save decision");
+  await wait(r, "STEEL · BCP-1 Approved");
+  await openContinuity(p);
+  await click(p, "ALT-1");
+  await click(p, "Activate recovery");
+  await fill(p, "notes", "Bridge supply");
+  await click(p, "Activate response");
+  await wait(p, "STEEL · Recovery activated");
+  await desk.waitForFunction(() =>
+    [...document.querySelectorAll("#continuityRows tbody tr")].some(
+      (tr) =>
+        tr.cells[0].textContent === "STEEL" &&
+        tr.cells[8].textContent === "Apex Industrial",
+    ),
+  );
+  await openContinuity(p);
+  await click(p, "Simulate delay");
+  await p.selectOption("dialog [name=backup]", { index: 1 });
+  await click(p, "Compare balances");
+  await wait(p, "Delay impact · STEEL");
+  const balances = await p
+    .locator("dialog tbody tr")
+    .nth(1)
+    .locator("td")
+    .allTextContents();
+  assert.equal(Number(balances[4]) - Number(balances[3]), 25);
+  await click(p, "Back to material");
+  await click(p, "Recovery requisition");
+  assert.equal(await p.inputValue("dialog [name=supplier]"), "Apex Industrial");
+  await p.keyboard.press("Escape");
+  await openContinuity(p);
+  await click(p, "INC-1");
+  await click(p, "Update incident");
+  await p.selectOption("dialog [name=status]", "Resolved");
+  await fill(p, "notes", "Mill reopened");
+  await click(p, "Save update");
+  await wait(p, "STEEL · INC-1 Resolved");
+  await openContinuity(p);
+  await click(p, "End recovery");
+  await fill(p, "notes", "Returned to normal");
+  await click(p, "Close response");
+  await wait(p, "STEEL · Recovery closed");
+  await r.locator("aside [title=Approvals]").click();
   await click(p, "Budgets");
   await click(p, "New cost center");
   await fill(p, "code", "FAB");

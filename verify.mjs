@@ -20,6 +20,7 @@ import { supplierView, reminders, supplierSummary } from "./portal.mjs";
 import { supplierNotifications } from "./notifications.mjs";
 import { day, lineage, match, payable } from "./model.mjs";
 import { receiveUnits } from "./inventory.mjs";
+import { exposure } from "./continuity.mjs";
 import { portalDevelopment } from "./development.mjs";
 import { scorecards, benchmark, monitorRisk } from "./performance.mjs";
 import {
@@ -79,6 +80,170 @@ if (!process.argv[2]) {
     f = { id: 6, role: "Finance" };
   const db = initial("demo");
   const independent = initial("empty");
+  {
+    const db = initial("demo"),
+      item = db.inventory.find((x) => x.id === "STEEL");
+    const primary = db.plan.materials.find((m) => m.id === item.id).supplier;
+    const alt = "Apex Industrial";
+    const save = (user, type, data) =>
+      apply(db, user, { type, id: item.id, data });
+    const risk = (d = 0) =>
+      exposure(db, scorecards(db, day(d)), day(d)).find(
+        (x) => x.id === item.id,
+      );
+    const admin = { id: 1, role: "Admin", name: "Admin" };
+    const candidate = {
+      supplier: alt,
+      lead: 4,
+      capacity: 120,
+      region: "West",
+      until: day(60),
+    };
+    const incident = {
+      supplier: primary,
+      title: "Storm closure",
+      severity: "Critical",
+      due: day(2),
+    };
+    const approved = { status: "Approved", notes: "Validated" };
+    const route = { route: "ALT-1", notes: "Bridge supply" };
+    const plan = {
+      days: 7,
+      qty: 100,
+      trigger: "Mill closed",
+      owner: "Ops",
+      steps: "Call supplier",
+      review: day(90),
+    };
+    assert.throws(
+      () =>
+        save({ role: "Supplier", supplier: alt }, "reportDisruption", incident),
+      /denied/,
+    );
+    assert.throws(() => save(p, "addSource", candidate), /denied/);
+    assert.throws(
+      () => save(a, "addSource", { ...candidate, supplier: primary }),
+      /alternate/,
+    );
+    save(p, "reportDisruption", incident);
+    assert.equal(risk().risk, "High");
+    assert.ok(risk(3).signals.includes("Recovery overdue"));
+    assert.equal(scorecards(db).find((s) => s.name === primary).risk, "High");
+    const holds = structuredClone(db),
+      stock = holds.inventory.find((x) => x.id === item.id);
+    stock.auto = true;
+    stock.summary = { qty: 100, due: day(7) };
+    replenish(holds);
+    assert.equal(stock.summary.hold, "Continuity review");
+    save(a, "addSource", candidate);
+    assert.throws(
+      () => save(admin, "reviewSource", { ...approved, ...route }),
+      /Independent/,
+    );
+    save(b, "reviewSource", { ...approved, ...route });
+    save(a, "writeContinuity", plan);
+    assert.throws(() => save(a, "activatePlan", route), /ready alternate/);
+    save(b, "reviewContinuity", { ...approved, plan: "BCP-1" });
+    assert.equal(risk().ready, 1);
+    assert.equal(risk(61).ready, 0);
+    assert.equal(risk(91).state, "Review overdue");
+    assert.equal(risk().routes[0].projectedShare != null, true);
+    db.requireQualification = true;
+    assert.equal(risk().ready, 0);
+    db.requireQualification = false;
+    const f = db.continuity[0];
+    f.sources[0].capacity = 99;
+    assert.equal(risk().ready, 0);
+    f.sources[0].capacity = 120;
+    save(p, "exercisePlan", { result: "Fail", notes: "No carrier" });
+    assert.throws(() => save(p, "activatePlan", route), /ready alternate/);
+    save(p, "exercisePlan", { result: "Pass", notes: "Replacement carrier" });
+    const onHand = item.onHand;
+    save(p, "activatePlan", route);
+    assert.equal(risk().active, alt);
+    assert.equal(item.onHand, onHand);
+    assert.throws(() => save(p, "activatePlan", route), /ready alternate/);
+    const request = {
+      type: "document",
+      kind: "PR",
+      recovery: { sku: item.id, response: "REC-1" },
+      data: {
+        supplier: alt,
+        category: "Materials",
+        requester: "Ops",
+        due: day(7),
+        lines: [
+          {
+            sku: item.id,
+            item: item.name,
+            qty: 100,
+            unit: item.unit,
+            price: 2,
+          },
+        ],
+      },
+    };
+    const submit = (cmd) => apply(db, a, structuredClone(cmd));
+    assert.throws(
+      () => submit({ ...request, data: { ...request.data, due: day(1) } }),
+      /lead time/,
+    );
+    save(p, "reportDisruption", { ...incident, supplier: alt });
+    assert.ok(risk().signals.includes("Active alternate at risk"));
+    assert.throws(() => submit(request), /unavailable/);
+    save(p, "updateDisruption", {
+      incident: "INC-2",
+      status: "Resolved",
+      notes: "Open",
+    });
+    submit(request);
+    assert.equal(db.requests[0].status, "Requested");
+    assert.equal(f.responses[0].request, db.requests[0].id);
+    assert.throws(() => submit(request), /already exists/);
+    save(p, "recoverPlan", { notes: "Normal supply" });
+    save(p, "updateDisruption", {
+      incident: "INC-1",
+      status: "Resolved",
+      notes: "Restored",
+    });
+    assert.equal(risk().incidents, 0);
+    assert.equal(risk().active, undefined);
+    const order = (supplier, qty, date = day()) => ({
+      supplier,
+      lines: [{ sku: item.id, qty, received: 0 }],
+      date,
+      status: "Issued",
+      due: day(4),
+    });
+    db.orders = [
+      order(primary, 80),
+      order(alt, 20),
+      order(alt, 100, day(-365)),
+      { ...order(alt, 500), status: "Cancelled" },
+    ];
+    const directory = [primary, alt].map((name) => ({
+      name,
+      risk: "Reviewed",
+      qualification: { blocked: false },
+    }));
+    const summary = () => exposure(db, directory).find((x) => x.id === item.id);
+    assert.equal(summary().share, 80);
+    assert.equal(summary().routes[0].projectedShare, 60);
+    db.orders[1].portal = {
+      shipments: [{ eta: day(6), status: "In transit", remaining: [20] }],
+    };
+    assert.equal(summary().ready, 0);
+    db.orders[1].portal.shipments[0].status = "Withdrawn";
+    assert.equal(summary().ready, 1);
+    db.orders = [];
+    assert.equal(summary().share, null);
+    assert.equal(summary().vendors, 0);
+    assert.deepEqual(summary().allocation, []);
+    console.log(
+      "Disruptions, concentration, alternate readiness, plan drills, approval and recovery requests passed",
+    );
+  }
+
   {
     const store = initial("empty"),
       mill = { name: "Mill" };

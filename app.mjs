@@ -15,7 +15,7 @@ import {
   requiredReviews,
   exceedsLimit,
 } from "./model.mjs";
-import { shift } from "./desk/planning.mjs";
+import { calculate, shift } from "./desk/planning.mjs";
 const $ = (s) => document.querySelector(s),
   modal = $("dialog"),
   key = "purchasing-v1";
@@ -321,6 +321,19 @@ const expiring = (o) => o.summary?.status === "Expiring";
 const held = (i) => !match(db, i) && i.status !== "Paid";
 function alerts() {
   return [
+    ...(can("Buyer", "Planner", "Quality", "Approver") &&
+    db.exposure.some((r) => r.incidents || r.active)
+      ? [
+          [
+            "shield-alert",
+            "Active supply disruptions or responses",
+            db.exposure.filter((r) => r.incidents || r.active).length,
+            "Continuity",
+            "",
+            "orange",
+          ],
+        ]
+      : []),
     [
       "shield-alert",
       "Supplier compliance alerts",
@@ -412,7 +425,7 @@ function attention() {
     .map(
       ([ic, s, n, p, f, c]) =>
         '<button class="alert" ' +
-        act(() => go(p, f)) +
+        act(() => (p === "Continuity" ? continuityList() : go(p, f))) +
         '><span class="tile ' +
         c +
         '">' +
@@ -3359,6 +3372,10 @@ function listing() {
     '<div class="heading"><h1>' +
     (labels[page] || page) +
     '</h1><div class="tools">' +
+    (["Suppliers", "Scorecards", "Demand", "Inventory"].includes(page) &&
+    can("Buyer", "Quality", "Approver", "Planner")
+      ? btn("Continuity", continuityList, "shield-alert")
+      : "") +
     (["Suppliers", "Scorecards"].includes(page) &&
     can("Buyer", "Quality", "Approver")
       ? btn("Qualification", qualificationList, "shield-check") +
@@ -3781,6 +3798,7 @@ function editor(kind, source = {}, edit = false) {
           kind,
           id: edit ? source.id : null,
           request: po && !edit ? source.id : null,
+          recovery: source.recovery,
           demand: source.demand ? keyOf(source.demand) : null,
           data: o,
         },
@@ -4143,6 +4161,471 @@ let supplierFilter = "All orders";
 const transit = (o) =>
   (o.portal?.shipments || []).filter((s) => s.status === "In transit");
 const portalBill = (o) => o.portal?.bills[0];
+function continuityList() {
+  const risks = db.exposure;
+  const report = [
+    [
+      "Material",
+      "Primary",
+      "Risk",
+      "Incidents",
+      "Largest share",
+      "Suppliers",
+      "Ready",
+      "Regions",
+      "Plan",
+      "Response",
+      "Next recovery",
+      "Drivers",
+    ],
+    risks.map((r) =>
+      row(
+        [
+          esc(r.id),
+          esc(r.primary || "—"),
+          badge(r.risk),
+          r.incidents,
+          esc(r.largest ? r.largest + " · " + r.share + "%" : "—"),
+          r.vendors,
+          r.ready,
+          r.regions,
+          r.state,
+          esc(r.active || "—"),
+          r.next || "—",
+          esc(r.signals.join(" · ") || "—"),
+        ],
+        () => continuityFile(r),
+      ),
+    ),
+  ];
+  show(
+    "Supply continuity",
+    '<div class="count-summary"><strong>' +
+      risks.filter((r) => r.risk === "High").length +
+      " high risk</strong><strong>" +
+      risks.filter((r) => !r.ready).length +
+      " without backup</strong><strong>" +
+      risks.reduce((n, r) => n + r.incidents, 0) +
+      " open disruptions</strong></div><p>Select a material to review risk and plan recovery. Supplier shares use ordered units over 365 days. Regions count distinct locations among ready alternates.</p>" +
+      btn(
+        "Export exposure",
+        () => csv(...report, "Supply-continuity"),
+        "download",
+      ) +
+      table(report),
+  );
+}
+function simulateDelay(r, plan) {
+  const input = db.sync.plan;
+  const ready = r.routes.filter((a) => !a.reason);
+  form(
+    "Simulate delay · " + r.id,
+    '<p class="wide">Delay all scheduled receipts for this material from the start of the base production plan. A selected alternate supplies the plan quantity once, at the first weekly boundary after its lead time. Proposed orders are excluded.</p>' +
+      whole("Receipt delay · weeks", "delay", 2, 1, 4) +
+      (plan && ready.length
+        ? field("Backup source", "backup", "None", [
+            "None",
+            ...ready.map((a) => a.id + " · " + a.supplier),
+          ])
+        : ""),
+    "Compare balances",
+    (v) => {
+      const source = ready.find((a) => a.id + " · " + a.supplier === v.backup);
+      const buckets = (delay) =>
+        calculate(input, { delay }).materials.find((m) => m.id === r.id)
+          .buckets;
+      const original = buckets(0),
+        delayed = buckets(+v.delay);
+      const arrival = source ? Math.ceil(source.lead / 7) : Infinity;
+      const balances = delayed.map(
+        (b, i) => b.baseline + (i >= arrival ? plan.qty : 0),
+      );
+      const shortage = delayed.find((b, i) => balances[i] < 0);
+      show(
+        "Delay impact · " + r.id,
+        "<p>" +
+          v.delay +
+          " week delay · " +
+          (source
+            ? esc(source.supplier) +
+              " · " +
+              plan.qty +
+              " units · " +
+              (delayed[arrival]?.date || "arrival outside forecast")
+            : "No backup supply") +
+          "</p><p>" +
+          (shortage
+            ? "First shortage · " + shortage.date
+            : "No shortage in forecast") +
+          " · Peak deficit " +
+          Math.max(0, -Math.min(...balances)) +
+          " units</p>" +
+          table([
+            [
+              "Week",
+              "Demand",
+              "Base balance",
+              "Delayed balance",
+              "With response",
+            ],
+            delayed.map((b, i) =>
+              row([
+                b.date,
+                b.demand,
+                original[i].baseline,
+                b.baseline,
+                balances[i],
+              ]),
+            ),
+          ]) +
+          btn("Change scenario", () => simulateDelay(r, plan)) +
+          btn("Back to material", () => continuityFile(r)),
+      );
+    },
+  );
+}
+function continuityFile(r) {
+  const x = db.inventory.find((x) => x.id === r.id);
+  const f = db.continuity?.find((f) => f.id === x.id) || {
+    sources: [],
+    plans: [],
+    incidents: [],
+    responses: [],
+  };
+  const plan = f.plans[0],
+    active = f.responses.find((a) => !a.closed);
+  const manage = can("Buyer", "Planner"),
+    report = can("Buyer", "Planner", "Quality");
+  const submit =
+    (type, extra = {}) =>
+    (data) =>
+      change({ type, id: x.id, data: { ...data, ...extra } });
+  const action = (label, type, fields, save, extra) =>
+    btn(label, () =>
+      form(label + " · " + x.id, fields, save, submit(type, extra)),
+    );
+  const notes = field("Notes and evidence", "notes");
+  const due = field("Expected recovery", "due", day(7), "date");
+  const decision =
+    field("Decision", "status", "Approved", ["Approved", "Rejected"]) + notes;
+  const line = (label, v) =>
+    v == null ? "" : "<p><strong>" + label + "</strong> · " + esc(v) + "</p>";
+  const stamp = (e) =>
+    [e.time.slice(0, 10), e.by, e.status, e.result, e.notes]
+      .filter(Boolean)
+      .join(" · ");
+  const names = [
+    ...new Set(
+      [
+        r.primary,
+        ...f.sources
+          .filter((s) => s.status === "Approved")
+          .map((s) => s.supplier),
+      ].filter(Boolean),
+    ),
+  ];
+  const alternates = db.suppliers
+    .map((s) => s.name)
+    .filter(
+      (s) =>
+        s !== r.primary &&
+        !f.sources.some(
+          (a) => a.supplier === s && ["Pending", "Approved"].includes(a.status),
+        ),
+    );
+  const tools =
+    btn("All materials", continuityList) +
+    (db.sync?.plan.materials.some((m) => m.id === r.id)
+      ? btn("Simulate delay", () => simulateDelay(r, plan))
+      : "") +
+    (report && names.length
+      ? action(
+          "Report disruption",
+          "reportDisruption",
+          field("Affected source", "supplier", r.primary, names) +
+            field("Disruption and impact", "title") +
+            field("Severity", "severity", "Major", [
+              "Moderate",
+              "Major",
+              "Critical",
+            ]) +
+            due,
+          "Submit incident",
+        )
+      : "") +
+    (can("Buyer") && alternates.length
+      ? action(
+          "Add alternate",
+          "addSource",
+          field("Supplier", "supplier", alternates[0], alternates) +
+            field("Supply region", "region") +
+            whole("Lead days", "lead", 7) +
+            whole(
+              "Available capacity · " + esc(x.unit),
+              "capacity",
+              x.multiple || 1,
+              1,
+            ) +
+            field("Valid through", "until", day(180), "date"),
+          "Submit alternate",
+        )
+      : "") +
+    (manage && !active && r.primary
+      ? action(
+          plan ? "Revise plan" : "Create plan",
+          "writeContinuity",
+          field("Recovery owner", "owner", plan?.owner) +
+            whole("Recovery target · days", "days", plan?.days || 14, 1) +
+            whole(
+              "Minimum supply · " + esc(x.unit),
+              "qty",
+              plan?.qty || x.multiple || 1,
+              1,
+            ) +
+            field("Activation criteria", "trigger", plan?.trigger) +
+            field("Recovery steps and contacts", "steps", plan?.steps) +
+            field("Review by", "review", day(90), "date") +
+            '<p class="wide">Submitting replaces the current plan and requires independent approval.</p>',
+          "Submit plan",
+        )
+      : "");
+  const incidents = table([
+    ["Incident", "Source", "Impact", "Severity", "Expected", "Status"],
+    f.incidents.map((i) =>
+      row(
+        [i.id, esc(i.supplier), esc(i.title), i.severity, i.due, i.status],
+        () =>
+          show(
+            i.id + " · " + i.supplier,
+            line("Reported", stamp(i)) +
+              line("Impact", i.title) +
+              line("Expected recovery", i.due) +
+              i.updates.map((e) => line("Update", stamp(e))).join("") +
+              (i.status !== "Resolved" && report
+                ? action(
+                    "Update incident",
+                    "updateDisruption",
+                    field("Status", "status", "Mitigating", [
+                      "Mitigating",
+                      "Resolved",
+                    ]) +
+                      due +
+                      notes,
+                    "Save update",
+                    { incident: i.id },
+                  )
+                : "") +
+              btn("Back", () => continuityFile(r)),
+          ),
+      ),
+    ),
+  ]);
+  const routes = table([
+    [
+      "Source",
+      "Supplier",
+      "Region",
+      "Days",
+      "Capacity",
+      "Valid through",
+      "Readiness",
+    ],
+    f.sources.map((a) => {
+      const route = r.routes.find((s) => s.id === a.id);
+      const status = route ? route.reason || "Ready" : a.status;
+      const extra = { route: a.id };
+      return row(
+        [
+          a.id,
+          esc(a.supplier),
+          esc(a.region),
+          a.lead,
+          a.capacity + " " + esc(a.unit),
+          a.until,
+          status,
+        ],
+        () =>
+          show(
+            a.id + " · " + a.supplier,
+            line("Readiness", status) +
+              line(
+                "Largest supplier share after adding the plan quantity",
+                route?.projectedShare != null
+                  ? route.projectedShare + "%"
+                  : null,
+              ) +
+              line("Submitted", stamp(a)) +
+              line("Review", a.reviewed && stamp(a.reviewed)) +
+              line("Retired", a.retired && stamp(a.retired)) +
+              (can("Approver") && a.status === "Pending" && a.uid !== user.id
+                ? action(
+                    "Review alternate",
+                    "reviewSource",
+                    decision,
+                    "Save decision",
+                    extra,
+                  )
+                : "") +
+              (can("Buyer", "Approver") && a.status === "Approved"
+                ? action(
+                    "Retire alternate",
+                    "reviewSource",
+                    notes,
+                    "Retire source",
+                    { ...extra, status: "Retired" },
+                  )
+                : "") +
+              (manage && !active && status === "Ready" && r.state === "Approved"
+                ? action(
+                    "Activate recovery",
+                    "activatePlan",
+                    line("Recovery steps", plan.steps) + notes,
+                    "Activate response",
+                    extra,
+                  )
+                : "") +
+              btn("Back", () => continuityFile(r)),
+          ),
+      );
+    }),
+  ]);
+  const plans = f.plans
+    .map(
+      (p) =>
+        "<details " +
+        (p === plan ? "open" : "") +
+        "><summary>" +
+        p.id +
+        " · " +
+        esc(p.owner) +
+        " · " +
+        (p === plan ? r.state : p.status) +
+        "</summary>" +
+        line("Submitted", stamp(p)) +
+        line("Primary", p.primary) +
+        line(
+          "Target",
+          p.qty +
+            " " +
+            p.unit +
+            " in " +
+            p.days +
+            " days · review by " +
+            p.review,
+        ) +
+        line("Trigger", p.trigger) +
+        line("Steps", p.steps) +
+        line("Decision", p.reviewed && stamp(p.reviewed)) +
+        p.drills.map((d) => line("Drill", stamp(d))).join("") +
+        (p === plan &&
+        p.status === "Pending" &&
+        can("Approver") &&
+        p.uid !== user.id
+          ? action(
+              "Review plan",
+              "reviewContinuity",
+              decision,
+              "Save decision",
+              { plan: p.id },
+            )
+          : "") +
+        (p === plan && p.status === "Approved" && manage && !active
+          ? action(
+              "Log drill",
+              "exercisePlan",
+              field("Result", "result", "Pass", ["Pass", "Fail"]) + notes,
+              "Record drill",
+            )
+          : "") +
+        "</details>",
+    )
+    .join("");
+  const response = f.responses
+    .map(
+      (a) =>
+        line(a.id + " · " + a.plan, a.supplier + " · target " + a.deadline) +
+        line("Activated", stamp(a)) +
+        line("Requisition", a.request) +
+        line("Closed", a.closed && stamp(a.closed)),
+    )
+    .join("");
+  const route = r.routes.find((s) => s.id === active?.route);
+  const request =
+    can("Buyer") &&
+    !active?.request &&
+    route &&
+    !route.reason &&
+    r.state === "Approved" &&
+    day(route.lead) <= active.deadline
+      ? btn(
+          "Recovery requisition",
+          () =>
+            editor("PR", {
+              recovery: { sku: x.id, response: active.id },
+              supplier: route.supplier,
+              category: "Materials",
+              due: active.deadline,
+              center: x.center,
+              notes: x.id + " · " + active.plan + " · " + active.id,
+              lines: [
+                {
+                  sku: x.id,
+                  item: x.name,
+                  qty: plan.qty,
+                  unit: x.unit,
+                  price: x.price,
+                },
+              ],
+            }),
+          "plus",
+          "primary",
+        )
+      : "";
+  show(
+    x.id + " · " + x.name,
+    badge(r.risk) +
+      line("Primary", r.primary || "Unassigned") +
+      line("Risk signals", r.signals.join(" · ") || "Clear") +
+      line("Delayed or declined orders", r.late.join(", ") || "None") +
+      line("Projected minimum", r.minimum) +
+      line("Suggested replenishment", r.need + " " + x.unit) +
+      '<div class="tools">' +
+      tools +
+      "</div>" +
+      (active
+        ? "<h3>Active response · " +
+          esc(active.supplier) +
+          "</h3>" +
+          line("Deadline", active.deadline) +
+          line("Current purchasing document", x.summary?.waiting) +
+          (active.request
+            ? btn("View " + active.request, () =>
+                detail(db.requests.find((o) => o.id === active.request)),
+              )
+            : request ||
+              (can("Buyer")
+                ? "<p>Review alternate readiness and the remaining recovery window.</p>"
+                : "")) +
+          (manage
+            ? action("End recovery", "recoverPlan", notes, "Close response")
+            : "")
+        : "") +
+      (r.allocation.length
+        ? "<h3>Supplier mix · last 365 days</h3>" +
+          table([
+            ["Supplier", "Ordered units", "Share"],
+            r.allocation.map((a) => row([esc(a.name), a.qty, a.share + "%"])),
+          ])
+        : "") +
+      "<h3>Disruptions</h3>" +
+      incidents +
+      "<h3>Alternate sources</h3><p>Select a source to review it or activate an approved plan. Only registered suppliers can be added.</p>" +
+      routes +
+      "<h3>Continuity plans</h3>" +
+      (plans || "<p>No plan submitted.</p>") +
+      (response ? "<h3>Response history</h3>" + response : ""),
+  );
+}
 function developmentList() {
   const rows = db.suppliers.map(({ name }) => {
     const card = cardFor(name),
@@ -5515,10 +5998,31 @@ function sourcingRows() {
   ];
 }
 function startRFQ(o) {
+  const qtyBySku = new Map();
+  for (const line of o.lines)
+    qtyBySku.set(line.sku, (qtyBySku.get(line.sku) || 0) + line.qty);
+  const options = db.suppliers
+    .filter((s) =>
+      [...qtyBySku].every(
+        ([sku, qty]) =>
+          sku &&
+          db.exposure
+            .find((r) => r.id === sku)
+            ?.routes.some(
+              (a) => a.supplier === s.name && !a.reason && a.capacity >= qty,
+            ),
+      ),
+    )
+    .map((s) => s.name);
   form(
     "Competitive RFQ · " + o.id,
     field("Bids due", "deadline", day(7), "date") +
       field("Scope and decision criteria", "scope", o.lines[0].item) +
+      (options.length
+        ? '<p class="wide">Ready alternates with capacity for every line · ' +
+          esc(options.join(", ")) +
+          ". Confirm lead times against the requested delivery date.</p>"
+        : "") +
       '<label class="wide">Invited suppliers · one per line<textarea required name="suppliers" rows="5">' +
       esc(o.supplier || "") +
       '</textarea></label><div class="wide tools">' +

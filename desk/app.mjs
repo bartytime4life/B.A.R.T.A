@@ -112,6 +112,21 @@ function render() {
             ["Open", "Closed"].includes(rfq.status)
           )
             m.append(node("small", rfq.id + " · " + rfq.status, "dim"));
+        const risk = state.exposure?.find((r) => r.id === a.id);
+        if (risk && (risk.risk === "High" || risk.active || risk.incidents))
+          m.append(
+            node(
+              "small",
+              risk.risk +
+                " · " +
+                (risk.active
+                  ? "Recovery via " + risk.active
+                  : risk.ready + " ready alternates") +
+                " · " +
+                risk.signals.join(" · "),
+              "risk",
+            ),
+          );
         const vendor = state.suppliers?.find((s) => s.name === a.supplier);
         if (vendor && ["High", "Watch"].includes(vendor.risk))
           m.append(
@@ -226,6 +241,119 @@ async function api(path, command) {
   if (!r.ok) throw Error(result.error);
   return result;
 }
+function disruptionDialog(r) {
+  const dlg = node("dialog"),
+    form = node("form"),
+    message = node("p");
+  dlg.append(form);
+  form.append(node("h3", "Report disruption · " + r.id + " · " + r.primary));
+  for (const [label, name, type] of [
+    ["What happened?", "title", "text"],
+    ["Severity", "severity", "select"],
+    ["Expected recovery", "due", "date"],
+  ]) {
+    const field = node("label", label + " "),
+      input = node(type === "select" ? "select" : "input");
+    input.name = name;
+    input.required = true;
+    if (type === "select")
+      for (const level of ["Moderate", "Major", "Critical"])
+        input.append(node("option", level));
+    else input.type = type;
+    field.append(input);
+    form.append(field, node("br"));
+  }
+  const cancel = node("button", "Cancel"),
+    send = node("button", "Report disruption");
+  cancel.type = "button";
+  cancel.onclick = () => dlg.close();
+  form.append(message, cancel, send);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    busy = true;
+    send.disabled = true;
+    try {
+      display(
+        await api("change", {
+          type: "reportDisruption",
+          id: r.id,
+          data: {
+            supplier: r.primary,
+            ...Object.fromEntries(new FormData(form)),
+          },
+        }),
+      );
+      dlg.close();
+    } catch (err) {
+      message.textContent = err.message;
+    } finally {
+      busy = false;
+      send.disabled = false;
+    }
+  };
+  dlg.onclose = () => dlg.remove();
+  document.body.append(dlg);
+  dlg.showModal();
+}
+function continuityPanel(inventory, data, expanded) {
+  const risks = data.exposure || [];
+  const panel = node("details"),
+    target = node("div");
+  panel.id = "continuityPanel";
+  panel.open = expanded;
+  target.id = "continuityRows";
+  panel.append(
+    node(
+      "summary",
+      "Supply continuity · " +
+        risks.filter((r) => r.risk === "High").length +
+        " high risk",
+    ),
+    target,
+  );
+  inventory.append(panel);
+  table(
+    target.id,
+    [
+      "Material",
+      "Primary",
+      "Risk",
+      "Drivers",
+      "Largest share · 365d",
+      "Ready alternates",
+      "Incidents",
+      "Expected recovery",
+      "Active response",
+      "Target",
+      "Report",
+    ],
+    risks.map((r) => {
+      const button = node("button", "Report · " + r.id);
+      button.disabled =
+        !r.primary ||
+        !["Admin", "Buyer", "Planner", "Quality"].includes(data.user.role);
+      button.onclick = () => disruptionDialog(r);
+      return [
+        r.id,
+        r.primary || "—",
+        r.risk,
+        r.signals.join(" · ") || "—",
+        r.largest ? r.largest + " " + r.share + "%" : "—",
+        r.routes
+          .filter((a) => !a.reason)
+          .map((a) => a.supplier + " · " + a.lead + "d")
+          .join(", ") || "—",
+        r.incidents,
+        r.next || "—",
+        r.active || "—",
+        r.deadline || "—",
+        button,
+      ];
+    }),
+    "Supply continuity",
+  );
+}
 function display(data) {
   if (state && data.revision < state.revision) return;
   state = data;
@@ -263,6 +391,7 @@ function display(data) {
   const cashOpen = $("cashPanel")?.open || false;
   const fundingOpen = $("fundingPanel")?.open || false;
   const sourcingOpen = $("sourcingPanel")?.open || false;
+  const continuityOpen = $("continuityPanel")?.open || false;
   const supplierOpen = $("supplierPanel")?.open || false;
   const valueOpen = $("valuePanel")?.open || false;
   const traceOpen = $("tracePanel")?.open || false;
@@ -596,6 +725,7 @@ function display(data) {
     ]),
     "Supplier agreements",
   );
+  continuityPanel(inventory, data, continuityOpen);
   const vendors = node("details");
   vendors.id = "supplierPanel";
   vendors.open = supplierOpen;

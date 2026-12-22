@@ -115,7 +115,13 @@ export function scorecards(db, today = day()) {
       today,
     ));
     s.corrective += d.plans;
+    const disruptions = (db.continuity || []).flatMap((f) =>
+      f.incidents.filter(
+        (i) => i.status !== "Resolved" && i.supplier === s.name,
+      ),
+    );
     s.signals = [
+      ...(disruptions.length ? ["Active supply disruption"] : []),
       ...q.reasons,
       ...(d.critical ? ["Critical corrective plan"] : []),
       ...(d.overdue ? ["Supplier follow-up overdue"] : []),
@@ -129,12 +135,14 @@ export function scorecards(db, today = day()) {
         : []),
     ];
     s.risk =
+      disruptions.some((i) => i.severity === "Critical" || i.due < today) ||
       d.critical ||
       q.checks.some((c) => c.state === "Expired" || c.state === "Revoked") ||
       ["Suspended", "Rejected", "Lapsed"].includes(q.status) ||
       s.review?.level === "High"
         ? "High"
-        : d.overdue ||
+        : disruptions.length ||
+            d.overdue ||
             d.score < 70 ||
             q.warning ||
             q.blocked ||

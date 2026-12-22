@@ -41,6 +41,28 @@ Requisitions start in the approval queue. A buyer can download an RFQ from an ap
 
 The server validates writes against the current workspace revision. A concurrent save may require reopening the latest record and re-entering edits. While a form is open, the app defers automatic refresh to avoid replacing typed text. The shared database is designed for one small team on one server.
 
+## Supply chain risk and business continuity
+
+Open **Continuity** from Demand, Inventory, Suppliers or Scorecards. Select a material to see its primary source, forecast minimum, delayed or declined orders, disruptions and recovery options. The production plan supplies the primary name when available. Otherwise the inventory supplier is used. Export the exposure list to CSV for review.
+
+### Monitoring and diversification
+
+- Purchasing Manager checks open orders, requested delivery changes, shipment arrival dates, qualification holds, supplier risk, base forecast shortages and recovery deadlines. It uses shared records and staff reports. It does not poll external news or carrier services.
+- **Supplier mix** groups ordered units by supplier for the SKU over the last 365 calendar days, including today. Issued, in-transit, partially received and received POs count once each. The calculation uses the order date. A largest share of 80% or more flags concentration. A dash means there is no qualifying order history. The alternate detail estimates the largest share after adding the recovery quantity to that source. This estimate does not change the orders.
+- **Watch** highlights exposure such as concentration, an open disruption, missing backup, overdue review or multiple ready alternates in one region. **High** flags critical or overdue incidents, a primary problem or projected shortage without a ready backup, and an active response with an unavailable backup, invalid plan or missed target. Critical and overdue incidents also raise the affected supplier's risk across materials.
+- In Production Demand Desk, open **Live inventory → Supply continuity**. Planners, Buyers, Quality users and Admins can report a primary-source disruption there. The shared revision updates the purchasing workspace, supplier risk and production action queue. The desk shows risk summaries, available alternates, expected recovery and response targets. Procedure details and review notes stay in Purchasing Manager.
+
+For a production material, use **Simulate delay** to compare base and delayed weekly balances. The simulation shifts all scheduled receipts for that material by one to four weeks. If a plan and ready source exist, select it to model one additional delivery of the plan quantity. Arrival rounds up to the next weekly boundary from the plan start. A delivery outside the horizon adds no stock to the displayed weeks. This exercise uses the base forecast, excludes proposed orders and leaves stock, purchase orders and the shared scenario unchanged.
+
+### Prepare and respond
+
+1. A Buyer selects **Add alternate** for a registered supplier. Record region, lead days, available capacity in the item's unit and a validity date. An independent Approver or Admin reviews the source. To replace an approved source, retire it and submit its updated terms. RFQs highlight ready alternatives with capacity across all requested SKUs.
+2. A Buyer or Planner creates a plan with an owner, trigger, recovery steps, minimum quantity, recovery target in calendar days and review date. An independent Approver or Admin reviews it. Submitting a revision replaces the current plan and preserves previous versions. Changing the primary or unit requires a new plan. Admins can perform each role but cannot approve their own submissions.
+3. Log exercises with evidence and a pass or fail outcome. A failed drill blocks activation until a successful retest or approval of a revised plan. A ready alternate must be approved, current, distinct from the primary and free of disqualifying risk, qualification, disruption and delivery issues. Capacity and lead time must meet the current plan when one exists.
+4. Report disruptions against a primary or approved alternate. Enter impact, severity and expected recovery. Update mitigation notes or resolve the incident as conditions change. A critical disruption to the inventory supplier pauses automatic replenishment requests for that SKU. An active response also pauses those requests.
+5. Select a ready source and **Activate recovery**. Record the rationale. A Buyer can submit one linked **Recovery requisition** per response within the remaining lead time and capacity. Check existing demand and open orders before submitting. The request follows normal budgeting, approval and sourcing workflows. Activation itself creates no order, changes no stock and leaves the primary supplier in place.
+6. Resolve the incident and **End recovery** separately, recording the outcome. Existing purchasing documents keep their own lifecycle. Ending a response releases its replenishment hold and preserves the request link and response history.
+
 ## Supplier audits and development
 
 Open **Suppliers → Development** or **Scorecards → Development**. Select a supplier, including one without a qualification file. Buyers, Quality staff and Admins can start work. Approvers can review records. Export the cross-supplier summary or an individual supplier's work list as CSV.

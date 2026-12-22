@@ -186,6 +186,7 @@ import { ledgerReport, ledgerView } from "./ledger.mjs";
 import { cashReport } from "./payables.mjs";
 import { budgetReport } from "./budgets.mjs";
 import { agreement } from "./sourcing.mjs";
+import { exposure, continuityRoles } from "./continuity.mjs";
 import { portalDevelopment, replies } from "./development.mjs";
 import { scorecards } from "./performance.mjs";
 let refreshing = false;
@@ -246,6 +247,7 @@ function snapshot(user, desk = false) {
   }
   if (!db.warehouses) reconcile(db);
   const cards = scorecards(db);
+  const risks = exposure(db, cards);
   const budget = budgetReport(db);
   const cash = cashReport(db, budget);
   const treasury = treasuryReport(db, cash);
@@ -253,6 +255,7 @@ function snapshot(user, desk = false) {
     contract.summary = agreement(db, contract);
   if (desk)
     return {
+      exposure: risks,
       ledger: {
         treasury,
         feedStatus: db.feedStatus,
@@ -441,6 +444,8 @@ function snapshot(user, desk = false) {
   if (user.role === "Admin") db.notifications = alerts.status();
   db.budgetReport = budget;
   db.scorecards = cards;
+  db.exposure = risks;
+  if (!continuityRoles.includes(user.role)) delete db.continuity;
   db.buyer = user.name;
   db.history = sql
     .prepare(
@@ -609,7 +614,8 @@ export async function api(req, res, path) {
       404,
     );
     check(
-      !desk || ["plan", "scenario", "decision"].includes(v.type),
+      !desk ||
+        ["plan", "scenario", "decision", "reportDisruption"].includes(v.type),
       "Desk action required",
       403,
     );
@@ -771,6 +777,10 @@ export async function api(req, res, path) {
             "plan",
             "scenario",
             "decision",
+            "reportDisruption",
+            "updateDisruption",
+            "activatePlan",
+            "recoverPlan",
             "transition",
             "reviewAck",
             "dispatch",

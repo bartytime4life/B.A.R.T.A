@@ -11,6 +11,7 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 | workflow.mjs | Permissions, order state changes and demand reconciliation |
 | compliance.mjs | Supplier enrollment, document review, qualification gates and renewal reminders |
 | development.mjs | Supplier audits, action plans, evaluations, goal measurements and supplier-visible progress |
+| continuity.mjs | Material exposure, order concentration, alternate sources, disruption reports, continuity plans and recovery requests |
 | inventory.mjs | SKU and bin balances, transfers, warehouse eligibility, incoming supply and replenishment calculations |
 | counts.mjs | Count snapshots, saved sheets, stale checks, variance valuation and independent posting |
 | costing.mjs | Perpetual weighted-average and FIFO inventory values, receipt cost allocation and opening estimates |
