@@ -22,7 +22,7 @@ Setup adds **Production Demand Desk** to the Start menu. It also installs a shor
 
 Windows desktop alerts use **Production Demand Desk** in Settings > System > Notifications. Banners depend on your notification and Do Not Disturb settings. The alerts omit supplier names. Check Operations for details. The monitor retries failed notification submissions and warns when the desk is unavailable for about a minute or a connected cloud probe is more than three check intervals old. No invitations are sent.
 
-Keep the project available locally in OneDrive. The monitor runs in your signed-in session, including when locked. It pauses during sleep and stops at sign-out. To disable future launches, open **Win+R**, enter `shell:startup`, and remove **Production Demand Desk Monitor**. Choose **Quit** in the tray menu to end the running monitor and server. For troubleshooting, see `%LOCALAPPDATA%\ProductionDemandDesk\monitor-status.json` for the latest heartbeat. After updating or moving the desk, run `setup.cmd` again.
+Keep the project available locally in OneDrive. The monitor runs in your signed-in session, including when locked. It pauses during sleep and stops at sign-out. To disable future launches, open **Win+R**, enter `shell:startup`, and remove **Production Demand Desk Monitor**. Choose **Quit** in the tray menu to end the running monitor and server. For troubleshooting, choose **Open server log** in the tray menu. It is `%LOCALAPPDATA%\ProductionDemandDesk\server.log` and records server starts, failed backups and the reason for a crash. The previous log is kept as `server.log.old`. Also see `%LOCALAPPDATA%\ProductionDemandDesk\monitor-status.json` for the latest heartbeat. After updating or moving the desk, run `setup.cmd` again.
 
 ### Windows tray controls
 
@@ -30,7 +30,7 @@ Right-click **Demand Desk** and choose **Check interval** to check OneDrive and 
 
 If an incident opens and clears between successful desktop checks, Windows sends a recovery notice for the recorded incident. The monitor skips acknowledged incidents and initializes from the latest change on first use. It cannot detect outages that begin and end between cloud probes. The monitor saves its progress locally and retries after notification submission failures.
 
-Look for the **Demand Desk** cloud near the clock or under the hidden icons arrow. Teal with a check means connected with no open alerts. Amber means paused or alerts need review. Red means the connection or monitor needs attention. The icon refreshes every 15 seconds.
+Look for the **Demand Desk** cloud near the clock or under the hidden icons arrow. Teal with a check means connected with no open alerts, or the desk is running and no cloud drive was ever connected. Amber also shows a failed backup. Amber means paused or alerts need review. Red means the connection or monitor needs attention. The icon refreshes every 15 seconds.
 
 - **Open desk** opens Operations in your browser and starts the server if it is not running. **Production Demand Desk** in the Start menu does the same and also starts the monitor.
 - **Back up now** saves a copy if anything changed since the last one.
@@ -167,7 +167,7 @@ Server mode saves versioned desk state in the desk table linked to business in `
 
 #### Backups
 
-The server saves a copy of the whole database when it starts and every hour if a desk has changed. Each copy is checked before it is kept. It retains the newest 24 copies plus the last copy from each of the 30 most recent days with a backup. If a backup fails, Overview shows a warning.
+The server saves a copy of the whole database when it starts and every hour if a desk has changed. Each copy is checked before it is kept. It retains the newest 24 copies plus the last copy from each of the 30 most recent days with a backup. If a backup fails, Overview shows a warning, the tray icon turns amber and the Windows monitor sends one desktop alert.
 
 Copies go to the `backups` folder next to the server. If the project is in OneDrive, they sync with it. To use another drive, set `DESK_BACKUP_DIR` before starting the server. Backups contain business data and are excluded from Git.
 

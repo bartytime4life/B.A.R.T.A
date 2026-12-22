@@ -9,7 +9,7 @@ function Get-DeskHealth($heartbeat, $now=[DateTimeOffset]::UtcNow) {
     $age = ($now - [DateTimeOffset]::Parse($heartbeat.checked)).TotalSeconds
     if ($age -gt 60 -or $age -lt -60) { return 'Monitor overdue' }
     if ($heartbeat.delivery -ne 'Ready') { return 'Notification failed' }
-    if ($heartbeat.status -notin 'Monitoring','Disconnected','Paused') { return 'Monitor unavailable' }
+    if ($heartbeat.status -notin 'Monitoring','Running','Disconnected','Paused') { return 'Monitor unavailable' }
     return 'Active'
 }
 
@@ -178,6 +178,17 @@ function Send-DeskIncidents($Alerts, [long]$Last, $Recovered=@()) {
     return $Last
 }
 
+function Test-DriveUnused($Cloud,$Alerts) {
+    # No drive was ever connected, or it was disconnected and nothing is waiting for it.
+    return $false -eq $Cloud.configured -and !$Cloud.account -and !$Cloud.connecting -and
+        !$Cloud.google.configured -and !$Cloud.google.connected -and @($Alerts.outcome) -notcontains 'offline'
+}
+
+function Send-BackupAlert($Backups,[bool]$Warned) {
+    if ($Backups.error -and !$Warned) { Show-DeskAlert 'A desk backup failed. See Settings > Backups in the desk.' }
+    return [bool]$Backups.error
+}
+
 function Wait-Desk([scriptblock]$Ready,[int]$Seconds) {
     $limit = [DateTime]::UtcNow.AddSeconds($Seconds)
     do {
@@ -241,6 +252,7 @@ function Start-DeskServer {
             if ($setting.Key -like 'DESK_*') { Set-Item -LiteralPath "Env:$($setting.Key)" -Value $setting.Value }
         }
     }
+    $env:DESK_LOG = Join-Path $PSScriptRoot 'server.log'
     $env:PORT = '4387'
     Start-Process -FilePath $config.node -WorkingDirectory $config.root -ArgumentList 'server.cjs' -WindowStyle Hidden
 }
@@ -249,13 +261,13 @@ function Restart-DeskServer {
     Stop-DeskServer
     # The monitor may start the server first. A second one exits because the port is in use.
     if (!(Test-DeskServer)) { Start-DeskServer }
-    if (!(Wait-Desk { Test-DeskServer } 30)) { throw 'The desk server did not start. Run setup.cmd in the desk folder.' }
+    if (!(Wait-Desk { Test-DeskServer } 30)) { throw 'The desk server did not start. See server.log in %LOCALAPPDATA%\ProductionDemandDesk.' }
 }
 
 function Open-Desk([switch]$NoBrowser) {
     if (!(Test-DeskServer)) {
         if (!(Get-DeskListener)) { Start-DeskServer }
-        if (!(Wait-Desk { Test-DeskServer } 30)) { throw 'The desk server did not start. Run setup.cmd in the desk folder.' }
+        if (!(Wait-Desk { Test-DeskServer } 30)) { throw 'The desk server did not start. See server.log in %LOCALAPPDATA%\ProductionDemandDesk.' }
     }
     if (!$NoBrowser) { Start-Process "$base/operations.html" }
 }
@@ -278,12 +290,14 @@ try {
     $last = 0L
     $lastChange = -1L
     $warned = $false
+    $backupWarned = $false
     if (Test-Path -LiteralPath $stateFile) {
         try {
             $saved = Get-Content -Raw -Encoding UTF8 $stateFile | ConvertFrom-Json
             $last = [long]$saved.lastAlert
             if ($null -ne $saved.lastChange) { $lastChange = [long]$saved.lastChange }
             $warned = [bool]$saved.warned
+            $backupWarned = [bool]$saved.backupWarned
         } catch {}
     }
     $failures = 0
@@ -307,7 +321,12 @@ try {
                 $last = Send-DeskIncidents $data.alerts $last $recovered
                 $lastChange = if ($data.history.Count) { [long]$data.history[0].id } else { 0L }
             } catch { $delivery = 'Notification failed' }
+            try { $backups = Get-DeskData '/api/backups' } catch { $backups = $null }
+            if ($backups) {
+                try { $backupWarned = Send-BackupAlert $backups $backupWarned } catch { $delivery = 'Notification failed' }
+            }
             if ($cloud.pausedUntil) { $status = 'Paused' }
+            elseif (Test-DriveUnused $cloud $data.alerts) { $status = 'Running' }
             elseif ($cloud.overdue -or $cloud.google.overdue) {
                 $status = 'Stale'
                 throw 'Cloud check overdue'
@@ -336,7 +355,7 @@ try {
             }
         }
         try {
-            @{pid=$PID;tray=$tray.Id;checked=[DateTime]::UtcNow.ToString('o');status=$status;lastAlert=$last;lastChange=$lastChange;warned=$warned;delivery=$delivery} |
+            @{pid=$PID;tray=$tray.Id;checked=[DateTime]::UtcNow.ToString('o');status=$status;lastAlert=$last;lastChange=$lastChange;warned=$warned;backupWarned=$backupWarned;delivery=$delivery} |
                 ConvertTo-Json | Set-Content -Encoding UTF8 -LiteralPath $stateFile
         } catch {}
         Start-Sleep -Seconds 15

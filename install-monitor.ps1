@@ -64,10 +64,11 @@ foreach ($entry in @(
 
 Write-Host 'Starting the desk...'
 $env:PORT = '4387'
+$env:DESK_LOG = Join-Path $folder 'server.log'
 # The first start creates desk.sqlite.
 Start-Process -FilePath $node -WorkingDirectory $PSScriptRoot -ArgumentList 'server.cjs' -WindowStyle Hidden
 if (!(Wait-Desk { Test-DeskServer } 30)) {
-    throw "The desk server did not start. To see why, run this in $PSScriptRoot : node server.cjs"
+    throw "The desk server did not start. See $env:DESK_LOG for the reason."
 }
 $started = [DateTimeOffset]::UtcNow
 Start-Process -FilePath $link -WindowStyle Hidden

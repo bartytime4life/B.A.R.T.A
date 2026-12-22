@@ -12,8 +12,21 @@ if ((Get-DeskHealth $beat ($now.AddSeconds(61))) -ne 'Monitor overdue') { throw 
 $beat.delivery = 'Notification failed'
 if ((Get-DeskHealth $beat $now) -ne 'Notification failed') { throw 'Missed delivery failure' }
 if ((Get-DeskHealth $null) -eq 'Active') { throw 'Missing heartbeat' }
+$idle = [pscustomobject]@{configured=$false;account='';connecting=$false;google=[pscustomobject]@{configured=$false;connected=$false}}
+if (!(Test-DriveUnused $idle @())) { throw 'A desk without a drive is healthy' }
+if (Test-DriveUnused $idle @([pscustomobject]@{outcome='offline'})) { throw 'Hid a disconnected drive' }
+$idle.configured = $true
+if (Test-DriveUnused $idle @()) { throw 'Hid a drive waiting to reconnect' }
+$beat.delivery = 'Ready'
+$beat.status = 'Running'
+if ((Get-DeskHealth $beat $now) -ne 'Active') { throw 'Running desk is healthy' }
 $script:sent = @()
 function Show-DeskAlert([string]$Message) { $script:sent += $Message }
+$failed = Send-BackupAlert @{error='disk full'} $false
+$failed = Send-BackupAlert @{error='disk full'} $failed
+if (!$failed -or $sent.Count -ne 1 -or $sent[0] -notmatch 'backup failed') { throw 'Expected one backup alert' }
+if (Send-BackupAlert @{error=$null} $failed) { throw 'Backup warning did not clear' }
+$script:sent = @()
 $alerts = 1..10 | ForEach-Object { [pscustomobject]@{id=$_;outcome='shared';acknowledged=$null} }
 $cursor = Send-DeskIncidents $alerts 0
 if ($cursor -ne 10 -or $sent.Count -ne 1 -or $sent[0] -notmatch 'Sharing') { throw 'Batch failed' }

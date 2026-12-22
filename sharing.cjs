@@ -154,7 +154,7 @@ function startSharing({db,state,connectors,directory,env={},graph=require("./gra
   let resumeVerified=false;
   const googleMonitor=require("./google-monitor.cjs")({db,state,connectors,client:googleClient,log,notify,clock,privateAudit,
     settings:()=>({minutes:intervalMinutes,paused:!!pausedUntil})});
-  const status=()=>({google:googleMonitor.status(),account:graph.account,connecting,privateOnly,resumeVerified,audit,auditing,native,desktopAudit,lastProbe,pausedUntil,profileNames,
+  const status=()=>({google:googleMonitor.status(),account:graph.account,configured:!!saved(),connecting,privateOnly,resumeVerified,audit,auditing,native,desktopAudit,lastProbe,pausedUntil,profileNames,
     intervalMinutes,overdue:!!graph.account&&!pausedUntil&&clock()-lastProbe>intervalMinutes*180000,
     checking:busy||requested,page:connecting?graph.page:undefined,error,results:[...results.values()]});
   async function verifyPrivate(desktop=false){
