@@ -186,6 +186,7 @@ import { ledgerReport, ledgerView } from "./ledger.mjs";
 import { cashReport } from "./payables.mjs";
 import { budgetReport } from "./budgets.mjs";
 import { agreement } from "./sourcing.mjs";
+import { liveTwin } from "./twin-plans.mjs";
 import { networkSummary } from "./network.mjs";
 import { exposure, continuityRoles } from "./continuity.mjs";
 import { portalDevelopment, replies } from "./development.mjs";
@@ -315,6 +316,7 @@ function snapshot(user, desk = false) {
     contract.summary = agreement(db, contract);
   if (desk)
     return {
+      twin: continuityRoles.includes(user.role) ? liveTwin(db, risks) : null,
       networkSites: continuityRoles.includes(user.role) ? networkSites : [],
       exposure: risks,
       ledger: {
@@ -507,6 +509,7 @@ function snapshot(user, desk = false) {
   db.scorecards = cards;
   db.exposure = risks;
   if (!continuityRoles.includes(user.role)) {
+    delete db.twinPlans;
     delete db.network;
     delete db.continuity;
     delete db.watches;
@@ -693,6 +696,7 @@ export async function api(req, res, path) {
           "decision",
           "reportDisruption",
           "plantLoss",
+          "captureTwin",
         ].includes(v.type),
       "Desk action required",
       403,

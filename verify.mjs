@@ -27,6 +27,7 @@ import {
   feedState,
   forecasts,
 } from "./intelligence.mjs";
+import { twin } from "./assets/twin.mjs";
 import { cascade } from "./assets/cascade.mjs";
 import { networkSummary } from "./network.mjs";
 import { exposure } from "./continuity.mjs";
@@ -89,6 +90,134 @@ if (!process.argv[2]) {
     f = { id: 6, role: "Finance" };
   const db = initial("demo");
   const independent = initial("empty");
+  {
+    const db = initial("empty");
+    const start = day(
+      14 - ((new Date(day() + "T00:00:00Z").getUTCDay() + 6) % 7),
+    );
+    const skus = ["X", "Y"];
+    db.plan = {
+      title: "Capacity trial",
+      start,
+      weeks: 2,
+      products: [
+        {
+          id: "P",
+          name: "Widget",
+          forecast: [10, 10],
+          orders: [0, 0],
+          bom: { X: 1, Y: 1 },
+        },
+      ],
+      materials: skus.map((id) => ({
+        id,
+        name: id,
+        stock: 0,
+        safety: 5,
+        multiple: 5,
+        lead: 1,
+        supplier: "Mill",
+        receipt: [10, 10],
+      })),
+    };
+    db.suppliers = [{ name: "Mill" }, { name: "Foundry" }];
+    reconcile(db);
+    const cmd = (type, id, data, user = a) =>
+      apply(db, user, { type, id, data });
+    for (const supplier of ["Mill", "Foundry"])
+      cmd("addPlant", null, {
+        name: supplier,
+        supplier,
+        lat: 20,
+        lon: 60,
+        region: supplier,
+      });
+    for (const sku of skus) {
+      cmd("addSource", sku, {
+        supplier: "Foundry",
+        region: "Foundry",
+        estimate: sku === "X" ? 3 : 1,
+        capacity: 30,
+        lead: 2,
+        until: day(60),
+      });
+      cmd(
+        "reviewSource",
+        sku,
+        { route: "ALT-1", status: "Approved", notes: "Verified" },
+        b,
+      );
+      cmd("plantSupply", "SITE-1", { sku });
+      cmd("plantSupply", "SITE-2", { sku });
+    }
+    const run = (settings) => twin(db, exposure(db), settings, day());
+    const before = JSON.stringify(db);
+    const loss = { blocked: "Mill" };
+    const t = run(loss);
+    assert.equal(t.base.score, 90);
+    assert.equal(t.stress.score, 20);
+    assert.equal(t.metrics.score, 90);
+    assert.equal(t.spent, 8000);
+    assert.equal(t.rows[0].allocations[0].qty, 20);
+    assert.equal(run({ delay: 1 }).stress.peak, 20);
+    assert.equal(run({ uplift: 50 }).stress.peak, 20);
+    assert.equal(run({ site: "SITE-1", percent: 50, days: 7 }).stress.peak, 10);
+    assert.equal(run({ site: "SITE-2", ...loss }).spent, 0);
+    assert.equal(run({ ...loss, premium: 25 }).spent, 10000);
+    db.continuity[0].sources[0].estimate = 0.57;
+    assert.equal(
+      run({ ...loss, premium: 50 }).rows.find(
+        (r) => r.id === db.continuity[0].id,
+      ).allocations[0].cents,
+      86,
+    );
+    db.continuity[0].sources[0].estimate = db.continuity[0].id === "X" ? 3 : 1;
+    const limited = run({ ...loss, cap: 17 });
+    assert.equal(
+      limited.rows.flatMap((r) => r.allocations).reduce((n, a) => n + a.qty, 0),
+      15,
+    );
+    assert.equal(run({ ...loss, budget: 1999 }).spent, 1500);
+    assert.equal(run({ ...loss, budget: 0 }).spent, 0);
+    assert.equal(run({ buffer: true }).spent, 2000);
+    assert.equal(JSON.stringify(db), before);
+    db.continuity[0].sources[0].estimate = 0;
+    assert.equal(run({ ...loss, budget: 100000 }).metrics.peak, 20);
+    assert.equal(run(loss).unpriced, 20);
+    db.continuity[0].sources[0].estimate = 3;
+    const save = { name: "Loss", owner: "Planning", settings: loss };
+    assert.throws(() => cmd("saveTwin", null, save, r), /denied/);
+    assert.throws(
+      () => cmd("saveTwin", null, { ...save, settings: { budget: -1 } }),
+      /limit/,
+    );
+    cmd("saveTwin", null, save);
+    const approve = { status: "Approved", notes: "Checked" };
+    assert.throws(
+      () => cmd("reviewTwin", "TWIN-1", approve, { ...a, role: "Admin" }),
+      /Independent/,
+    );
+    db.sync.plan.materials[0].stock = 12;
+    assert.throws(
+      () => cmd("reviewTwin", "TWIN-1", approve, b),
+      /Inputs changed/,
+    );
+    db.sync.plan.materials[0].stock = 0;
+    cmd("reviewTwin", "TWIN-1", approve, b);
+    cmd("closeTwinTask", "TWIN-1", { notes: "Confirmed", index: 0 }, p);
+    assert.throws(
+      () => cmd("closeTwinTask", "TWIN-1", { notes: "Duplicate", index: 0 }),
+      /open approved/,
+    );
+    assert.equal(db.orders.length, 0);
+    assert.equal(db.requests.length, 0);
+    cmd("plantLink", "SITE-2", { from: "SITE-1", share: 100, buffer: 0 });
+    assert.equal(run(loss).metrics.backup, 0);
+    console.log(
+      "Twin constraints, cost, resilience, source independence, approval and stale scenario checks passed",
+    );
+  }
+
   {
     const db = initial("demo"),
       today = "2027-01-04";

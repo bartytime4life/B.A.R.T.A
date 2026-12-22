@@ -221,6 +221,50 @@ try {
   await click(p, "Add upstream");
   await click(p, "Link facility");
   await wait(p, "Ore depot → Rolling mill linked");
+  const openTwin = async (page) => {
+    await page.reload();
+    await click(page, "Scorecards");
+    await click(page, "Digital twin");
+  };
+  await openTwin(p);
+  await click(p, "Sensitivity grid");
+  assert.equal(await p.locator("dialog .twinCase").count(), 20);
+  await p.locator(".twinCase button").last().click();
+  await wait(p, "Supply chain digital twin");
+  await click(p, "What-if scenario");
+  await fill(p, "uplift", "30");
+  await fill(p, "delay", "2");
+  await p.selectOption("dialog [name=site]", "Ore depot");
+  await click(p, "Run what-if");
+  await click(p, "Save scenario");
+  await fill(p, "name", "Mill delay");
+  await click(p, "Submit scenario");
+  await wait(p, "TWIN-1 · Scenario saved");
+  assert.equal((await state(p)).db.scenario.uplift, 0);
+  await openTwin(r);
+  await click(r, "TWIN-1");
+  await click(r, "Review contingency");
+  await fill(r, "notes", "Recovery reviewed");
+  await click(r, "Record review");
+  await wait(r, "TWIN-1 · Approved");
+  await desk.waitForFunction(() =>
+    document.querySelector("#twinSaved")?.textContent.includes("Approved"),
+  );
+  await desk.locator("#twinPanel summary").click();
+  await click(desk, "Save contingency scenario");
+  await desk.waitForFunction(() =>
+    document.querySelector("#twinSaved")?.textContent.includes("TWIN-2"),
+  );
+  await openTwin(p);
+  await click(p, "TWIN-1");
+  await click(p, "Complete");
+  await fill(p, "notes", "Responses checked");
+  await click(p, "Record completion");
+  await wait(p, "TWIN-1 · Approved");
+  assert.equal(
+    (await state(p)).db.twinPlans.find((x) => x.id === "TWIN-1").done.length,
+    1,
+  );
   await network();
   await click(p, "Locate Ore depot");
   await click(p, "Simulate outage");

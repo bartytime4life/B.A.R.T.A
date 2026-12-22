@@ -43,6 +43,7 @@ import {
   continuityAction,
   linkRecovery,
 } from "./continuity.mjs";
+import { twinActions, twinAction } from "./twin-plans.mjs";
 import { networkActions, changeNetwork } from "./network.mjs";
 import { intelligenceActions, intelligenceAction } from "./intelligence.mjs";
 import { developmentActions, develop } from "./development.mjs";
@@ -256,6 +257,7 @@ export function replenish(db) {
   return generated;
 }
 export function apply(db, user, c) {
+  if (twinActions.includes(c.type)) return twinAction(db, user, c);
   if (networkActions.includes(c.type)) return changeNetwork(db, user, c);
   if (intelligenceActions.includes(c.type))
     return intelligenceAction(db, user, c);

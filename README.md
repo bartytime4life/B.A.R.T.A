@@ -45,6 +45,21 @@ The server validates writes against the current workspace revision. A concurrent
 
 Open **Continuity** from Demand, Inventory, Suppliers or Scorecards. Select a material to see its primary source, forecast minimum, delayed or declined orders, disruptions and recovery options. The production plan supplies the primary name when available. Otherwise the inventory supplier is used. Export the exposure list to CSV for review.
 
+### Supply chain digital twin
+
+Load a production plan in Production Demand Desk. In Purchasing Manager, open **Scorecards → Digital twin** to compare the current plan, a disruption and a proposed recovery. Demand Desk also shows scores, proposed tasks and shared scenario status under **Live inventory → Digital twin**. **Save contingency scenario** there captures the current Demand Desk settings. Simulations leave production demand, orders and inventory unchanged.
+
+1. Map the primary and alternate facilities for each material in **Supplier network**. Submit alternate sources in **Continuity** for independent approval. Enter unit price estimates in workspace currency. A zero or missing estimate falls back to the inventory price.
+2. Open **What-if scenario**. Combine demand growth, late receipts, supplier loss and a partial facility or regional outage. Set a price premium, spending ceiling, shared unit limit per supplier and optional safety stock target. A blank limit is unrestricted. A zero budget blocks purchases. Only priced options qualify with a budget. Without one, check unpriced quantities separately.
+3. Use **Sensitivity grid** to compare demand and delay combinations with other assumptions held fixed. Select a case, then a material to inspect weekly balances and allocations. Weekly bars sum deficits across materials. The headline shortage adds each material’s largest deficit, even when those peaks occur in different weeks. Unit-weeks count a continuing shortage each week. Check individual materials when units differ.
+4. A Buyer, Planner or Admin can **Save scenario** with a response owner. A different Approver or Admin can approve or return the snapshot. If recalculation changes the proposal, save a fresh case for approval. Buyers, Planners and Admins can record completion notes for approved tasks, export the checklist and archive scenarios. The overview flags pending reviews and due work. Approval authorizes the checklist only. Use normal recovery and purchasing workflows to activate a response or place orders.
+
+**How to interpret results.** The score assigns up to 70 points for material-weeks with nonnegative balances, 20 for the share of materials with an eligible independent backup and 10 for the share with approved continuity plans. Backup coverage measures availability before applying spending and pooled limits. Treat this index as a planning aid. It does not estimate failure probability.
+
+The model compares three allocation heuristics prioritizing scarce coverage, low cost or speed. Each addresses earliest deficits first, then optional safety stock. The highest score wins, with ties settled by fewer short unit-weeks, fewer unpriced units and lower estimated spend. Results depend on mapped dependencies and available data. There is no guarantee of a global optimum. The model uses the first weekly boundary reachable after lead time and excludes shared, disrupted, flagged or expired alternatives. Each route’s capacity is available once per horizon. Supplier limits pool units across materials, so choose comparable units. Order multiples can leave capacity unused.
+
+![Demo with 25% extra demand, a one-week receipt delay and mapped alternates](digital-twin-demo.png)
+
 ### Multi-tier supplier network
 
 Open **Continuity → Supplier network**. The network starts empty. Buyers and Admins maintain facilities and links. Planners and Quality users can also report and resolve outages. Approvers can review the map and run simulations.

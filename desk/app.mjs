@@ -439,6 +439,68 @@ function continuityPanel(inventory, data, expanded) {
     );
   }
 }
+function displayTwin(inventory, data, expanded) {
+  const t = data.twin;
+  if (!t) return;
+  const panel = node("details"),
+    actions = node("div"),
+    saved = node("div");
+  panel.id = "twinPanel";
+  panel.open = expanded;
+  actions.id = "twinActions";
+  saved.id = "twinSaved";
+  panel.append(
+    node(
+      "summary",
+      "Digital twin · resilience " +
+        t.stress.score +
+        "/100 · with recovery " +
+        t.metrics.score +
+        "/100",
+    ),
+    node(
+      "p",
+      "Demand +" +
+        data.scenario.uplift +
+        "% · receipts delayed " +
+        data.scenario.delay +
+        " weeks. Peak deficits summed across materials: " +
+        t.stress.peak +
+        " → " +
+        t.metrics.peak +
+        " units. Estimated recovery " +
+        data.currency +
+        " " +
+        (t.spent / 100).toFixed(2) +
+        (t.unpriced ? " plus " + t.unpriced + " unpriced units" : "") +
+        ".",
+    ),
+  );
+  if (["Admin", "Planner", "Buyer"].includes(data.user.role)) {
+    const button = node("button", "Save contingency scenario");
+    button.onclick = () => commit({ type: "captureTwin" });
+    panel.append(button);
+  }
+  panel.append(
+    node("h3", "Proposed response"),
+    actions,
+    node("h3", "Shared scenarios"),
+    saved,
+  );
+  inventory.append(panel);
+  table(
+    actions.id,
+    ["Material", "By", "Proposed action"],
+    t.tasks.map((x) => [x.sku, x.due, x.action]),
+    "Proposed response",
+  );
+  table(
+    saved.id,
+    ["Scenario", "Name", "Recovery score", "Status", "Open tasks"],
+    t.plans.map((p) => [p.id, p.name, p.score, p.status, p.remaining]),
+    "Scenario status",
+  );
+}
 function display(data) {
   if (state && data.revision < state.revision) return;
   state = data;
@@ -476,6 +538,7 @@ function display(data) {
   const cashOpen = $("cashPanel")?.open || false;
   const fundingOpen = $("fundingPanel")?.open || false;
   const sourcingOpen = $("sourcingPanel")?.open || false;
+  const twinOpen = $("twinPanel")?.open || false;
   const continuityOpen = $("continuityPanel")?.open || false;
   const supplierOpen = $("supplierPanel")?.open || false;
   const valueOpen = $("valuePanel")?.open || false;
@@ -810,6 +873,7 @@ function display(data) {
     ]),
     "Supplier agreements",
   );
+  displayTwin(inventory, data, twinOpen);
   continuityPanel(inventory, data, continuityOpen);
   const vendors = node("details");
   vendors.id = "supplierPanel";

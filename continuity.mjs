@@ -336,7 +336,17 @@ export function continuityAction(db, user, c) {
         ),
         "Retire the existing source first.",
       );
+      const estimate = Number(v.estimate || 0);
+      check(
+        Number.isFinite(estimate) &&
+          estimate >= 0 &&
+          estimate <= 100000000 &&
+          +estimate.toFixed(2) === estimate,
+        "Check estimated price.",
+      );
       f.sources.unshift({
+        estimate,
+        estimateCurrency: db.currency,
         ...who,
         id: "ALT-" + (f.sources.length + 1),
         supplier: v.supplier,

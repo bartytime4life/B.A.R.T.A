@@ -54,6 +54,12 @@ export function cascade(
         outage.set(s.id, { ...scenario, site: s.id, start });
       }
     }
+  if (scenario?.blocked)
+    for (const site of sites)
+      if (site.supplier === scenario.blocked) {
+        simulated.add(site.id);
+        outage.set(site.id, { start, percent: 100, days: 1000 });
+      }
   const memo = new Map();
   function loss(id, date) {
     const key = id + "|" + date;
@@ -111,7 +117,9 @@ export function cascade(
     chains.set(id, ancestors);
     return ancestors;
   }
-  const model = plan ? calculate(plan) : { materials: [], products: [] };
+  const model = plan
+    ? calculate(plan, { uplift: scenario?.uplift || 0 })
+    : { materials: [], products: [] };
   const tiers = new Map(),
     exposed = new Map();
   const siteData = sites.map((s) => ({
@@ -168,16 +176,37 @@ export function cascade(
         raw = 0;
       for (const l of incoming.filter((l) => l.index === index)) {
         unassigned -= l.qty;
-        if (l.site && l.date >= today) raw += l.qty * loss(l.site, l.date);
+        if (l.date >= today)
+          raw +=
+            l.qty *
+            (scenario?.blocked && l.supplier === scenario.blocked
+              ? 1
+              : l.site
+                ? loss(l.site, l.date)
+                : 0);
       }
-      if (root && b.date >= today)
-        raw += Math.max(0, unassigned) * loss(root.site, b.date);
+      if (b.date >= today)
+        raw +=
+          Math.max(0, unassigned) *
+          (scenario?.blocked && scenario.blocked === r.primary
+            ? 1
+            : root
+              ? loss(root.site, b.date)
+              : 0);
       const lost = Math.min(b.receipt, Math.max(0, Math.ceil(raw - 1e-9)));
       missed += lost;
       const balance = b.baseline - missed;
       if (balance < 0 && missed && !first) first = b.date;
       need = Math.max(need, Math.max(0, -balance) - Math.max(0, -b.baseline));
-      weeks.push({ date: b.date, lost, balance, base: b.baseline });
+      weeks.push({
+        date: b.date,
+        demand: b.demand,
+        receipt: b.receipt,
+        expired: b.expired,
+        lost,
+        balance,
+        base: b.baseline,
+      });
     }
     const affected = [...exposedChain]
       .filter((id) => outage.has(id))

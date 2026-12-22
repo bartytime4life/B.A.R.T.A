@@ -15,6 +15,7 @@ import {
   requiredReviews,
   exceedsLimit,
 } from "./model.mjs";
+import { defaults, twin } from "./assets/twin.mjs";
 import { modelNetwork, emptyNetwork } from "./assets/cascade.mjs";
 import { calculate, shift } from "./desk/planning.mjs";
 const $ = (s) => document.querySelector(s),
@@ -321,6 +322,22 @@ const late = (o) => open(o) && o.due < day();
 const expiring = (o) => o.summary?.status === "Expiring";
 const held = (i) => !match(db, i) && i.status !== "Paid";
 function alerts() {
+  const plans = (db.twinPlans || []).filter((p) => !p.archived);
+  const reviews =
+    can("Approver") &&
+    plans.filter((p) => p.status === "Pending" && p.uid !== user.id).length;
+  const due =
+    can("Planner", "Buyer") &&
+    plans
+      .filter((p) => p.status === "Approved")
+      .reduce(
+        (n, p) =>
+          n +
+          p.result.tasks.filter(
+            (x, i) => x.due <= day() && !p.done.some((d) => d.index === i),
+          ).length,
+        0,
+      );
   const signals = (db.watches || [])
     .filter((s) => !s.stopped)
     .reduce(
@@ -336,6 +353,12 @@ function alerts() {
     ? db.exposure.filter((r) => r.outlook.predictive).length
     : 0;
   return [
+    ...(reviews
+      ? [["layers", "Contingency reviews", reviews, "Twin", "", "orange"]]
+      : []),
+    ...(due
+      ? [["layers", "Contingency tasks due", due, "Twin", "", "red"]]
+      : []),
     ...(outages
       ? [["network", "Open facility outages", outages, "Network", "", "red"]]
       : []),
@@ -480,13 +503,15 @@ function attention() {
       ([ic, s, n, p, f, c]) =>
         '<button class="alert" ' +
         act(() =>
-          p === "Network"
-            ? supplierNetwork()
-            : p === "Continuity"
-              ? continuityList()
-              : p === "Intelligence"
-                ? intelligence()
-                : go(p, f),
+          p === "Twin"
+            ? showTwin()
+            : p === "Network"
+              ? supplierNetwork()
+              : p === "Continuity"
+                ? continuityList()
+                : p === "Intelligence"
+                  ? intelligence()
+                  : go(p, f),
         ) +
         '><span class="tile ' +
         c +
@@ -3436,7 +3461,8 @@ function listing() {
     '</h1><div class="tools">' +
     (["Suppliers", "Scorecards", "Demand", "Inventory"].includes(page) &&
     can("Buyer", "Quality", "Approver", "Planner")
-      ? btn("Continuity", continuityList, "shield-alert")
+      ? btn("Continuity", continuityList, "shield-alert") +
+        btn("Digital twin", () => showTwin(), "layers")
       : "") +
     (["Suppliers", "Scorecards"].includes(page) &&
     can("Buyer", "Quality", "Approver")
@@ -4915,6 +4941,433 @@ function supplierNetwork(simulation = null) {
       table(impact),
   );
 }
+function twinChart(weeks) {
+  if (!weeks) return "";
+  const high = Math.max(
+    1,
+    ...weeks.map((w) => Math.max(w.base, w.stress, w.recovery)),
+  );
+  const bar = (count, color, label) =>
+    '<span title="' +
+    label +
+    " · " +
+    count +
+    ' units" style="height:' +
+    (count / high) * 100 +
+    "%;background:" +
+    color +
+    '"></span>';
+  return (
+    '<h3>Weekly shortages · units</h3><div class="networkKey"><span style="--mark:#64748b">Base</span><span style="--mark:#c47710">Scenario</span><span style="--mark:#00856d">With recovery</span></div><div class="twinWeeks">' +
+    weeks
+      .map(
+        (w) =>
+          "<div><strong>" +
+          w.stress +
+          " → " +
+          w.recovery +
+          '</strong><div class="twinBars">' +
+          bar(w.base, "#64748b", "Base") +
+          bar(w.stress, "#c47710", "Scenario") +
+          bar(w.recovery, "#00856d", "With recovery") +
+          "</div><small>" +
+          esc(w.date) +
+          "</small></div>",
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function twinGrid(settings) {
+  const levels = [...new Set([0, 10, 25, 50, settings.uplift])].sort(
+    (a, b) => a - b,
+  );
+  const delays = [0, 1, 2, 3, 4];
+  const rows = levels.map((uplift) =>
+    row([
+      uplift + "%",
+      ...delays.map((delay) => {
+        const scenario = { ...settings, uplift, delay };
+        const t = twin(db, db.exposure, scenario, day());
+        const severity = t.metrics.peak ? "gap" : "clear";
+        return (
+          '<div class="twinCase ' +
+          severity +
+          '">' +
+          btn(t.stress.score + " → " + t.metrics.score, () =>
+            showTwin(scenario),
+          ) +
+          "<small>" +
+          t.metrics.peak +
+          " short</small></div>"
+        );
+      }),
+    ]),
+  );
+  show(
+    "Demand and delivery sensitivity",
+    '<div class="twin"><p>Each cell shows scenario and recovery scores plus the sum of remaining peak shortages. Select a score to open that case. Other inputs stay fixed.</p>' +
+      btn("Back to scenario", () => showTwin(settings)) +
+      table([["Uplift", ...delays.map((n) => n + "w delay")], rows]) +
+      "</div>",
+  );
+}
+function twinForm(seed = db.scenario) {
+  const s = { ...defaults, ...seed },
+    sites = db.network?.sites || [];
+  const suppliers = [
+    ...new Set(
+      [
+        ...sites.map((s) => s.supplier),
+        ...db.exposure.flatMap((r) => [
+          r.primary,
+          ...r.routes.map((a) => a.supplier),
+        ]),
+      ].filter(Boolean),
+    ),
+  ];
+  form(
+    "What-if scenario",
+    whole("Forecast uplift %", "uplift", s.uplift, 0, 100) +
+      whole("Receipt delay · weeks", "delay", s.delay, 0, 4) +
+      field("Unavailable supplier", "blocked", s.blocked || "None", [
+        "None",
+        ...suppliers,
+      ]) +
+      field(
+        "Facility outage",
+        "site",
+        sites.find((x) => x.id === s.site)?.name || "None",
+        ["None", ...sites.map((x) => x.name)],
+      ) +
+      field("Outage area", "scope", s.regional ? "Entire region" : "Facility", [
+        "Facility",
+        "Entire region",
+      ]) +
+      whole("Capacity loss %", "percent", s.percent, 1, 100) +
+      whole("Duration · days", "days", s.days, 1, 365) +
+      field(
+        "Spending limit · " + esc(db.currency),
+        "budget",
+        s.budget == null ? "" : s.budget / 100,
+        "number",
+        'min="0" max="10000000000" step="0.01"',
+      ) +
+      field(
+        "Unit limit per supplier",
+        "cap",
+        s.cap ?? "",
+        "number",
+        'min="1" max="100000000" step="1"',
+      ) +
+      whole("Price premium %", "premium", s.premium, 0, 1000) +
+      field(
+        "Recovery target",
+        "buffer",
+        s.buffer ? "Restore safety stock" : "Cover demand",
+        ["Cover demand", "Restore safety stock"],
+      ) +
+      '<p class="wide">Blank limits are unrestricted. Outages start at the later of today and the plan start. Simulating leaves live orders and inventory unchanged.</p>',
+    "Run what-if",
+    (v) =>
+      showTwin({
+        ...v,
+        uplift: +v.uplift,
+        delay: +v.delay,
+        site: sites.find((x) => x.name === v.site)?.id || "",
+        blocked: v.blocked === "None" ? "" : v.blocked,
+        regional: v.scope === "Entire region",
+        percent: +v.percent,
+        days: +v.days,
+        budget: v.budget === "" ? null : Math.round(+v.budget * 100),
+        cap: v.cap === "" ? null : +v.cap,
+        premium: +v.premium,
+        buffer: v.buffer === "Restore safety stock",
+      }),
+  );
+}
+function showTwin(settings = db.scenario, saved = null) {
+  const t = saved?.result || twin(db, db.exposure, settings, day());
+  const scenarios = (db.twinPlans || []).filter((p) => !p.archived);
+  if (!t)
+    return show(
+      "Digital twin",
+      "<p>Load a production plan in Demand Desk to start.</p>" +
+        btn("Open Demand Desk", () => (location.href = "/desk/")) +
+        scenarios
+          .map((p) => btn(p.id + " · " + p.name, () => showTwin(null, p)))
+          .join(""),
+    );
+  const s = t.settings,
+    edit = can("Planner", "Buyer");
+  const back = () => showTwin(s, saved);
+  const cost = (o) =>
+    money(o.spent / 100, 2, o.currency || t.currency) +
+    (o.unpriced ? " + " + o.unpriced + " unpriced units" : "");
+  const save = () =>
+    form(
+      "Save contingency scenario",
+      field("Scenario name", "name") +
+        field("Response owner", "owner", user.name) +
+        '<p class="wide">Stores a snapshot and submits the proposed tasks for independent approval. Purchasing actions require their usual approvals.</p>',
+      "Submit scenario",
+      (v) => change({ type: "saveTwin", data: { ...v, settings: s } }),
+    );
+  const metric = (title, m) =>
+    "<div><span>" +
+    title +
+    "</span><strong>" +
+    m.score +
+    '<small> / 100</small></strong><meter min="0" max="100" value="' +
+    m.score +
+    '"></meter><span>' +
+    m.service +
+    "% covered · " +
+    m.peak +
+    " units short</span></div>";
+  const playbook = [
+    ["Material", "Due", "Contingency task", "Status"],
+    t.tasks.map((x, i) => {
+      const done = saved?.done.find((d) => d.index === i);
+      return row([
+        esc(x.sku),
+        x.due,
+        esc(x.action),
+        done
+          ? esc("Done · " + done.by + " · " + done.notes)
+          : saved?.status === "Approved" && edit
+            ? btn("Complete", () =>
+                form(
+                  "Complete task · " + x.sku,
+                  field("Completion evidence", "notes"),
+                  "Record completion",
+                  (v) =>
+                    change({
+                      type: "closeTwinTask",
+                      id: saved.id,
+                      data: { ...v, index: i },
+                    }),
+                ),
+              )
+            : saved?.status || "Proposed",
+      ]);
+    }),
+  ];
+  const materials = [
+    [
+      "Material",
+      "Products",
+      "First shortage",
+      "Peak after recovery",
+      "Allocation",
+    ],
+    t.rows.map((r) =>
+      row(
+        [
+          esc(r.id),
+          esc(r.products.join(", ")),
+          r.first || r.weeks?.find((w) => w.balance < 0)?.date || "—",
+          r.gap ?? Math.max(0, ...r.weeks.map((w) => -w.recovered)),
+          esc(
+            r.allocations.map((a) => a.supplier + " × " + a.qty).join(", ") ||
+              "—",
+          ),
+        ],
+        () =>
+          show(
+            r.id + " · Recovery analysis",
+            "<p>" +
+              esc(r.advice) +
+              "</p>" +
+              btn("Back to scenario", back) +
+              btn("Review continuity", () =>
+                continuityFile(db.exposure.find((x) => x.id === r.id)),
+              ) +
+              (r.weeks
+                ? "<h3>Weekly balance</h3>" +
+                  table([
+                    [
+                      "Week",
+                      "Demand",
+                      "Receipts",
+                      "Expired",
+                      "Before outage losses",
+                      "Missed receipts",
+                      "Scenario",
+                      "With recovery",
+                    ],
+                    r.weeks.map((w) =>
+                      row([
+                        w.date,
+                        w.demand,
+                        w.receipt,
+                        w.expired,
+                        w.base,
+                        w.lost,
+                        w.balance,
+                        w.recovered,
+                      ]),
+                    ),
+                  ])
+                : "") +
+              "<h3>Proposed supply</h3>" +
+              table([
+                ["Source", "Release by", "Arrival", "Qty", "Estimated cost"],
+                r.allocations.map((a) =>
+                  row([
+                    esc(a.supplier),
+                    a.deadline,
+                    a.date,
+                    a.qty,
+                    a.cents
+                      ? money((a.qty * a.cents) / 100, 2, t.currency)
+                      : "Unpriced",
+                  ]),
+                ),
+              ]),
+          ),
+      ),
+    ),
+  ];
+  const changes = [
+    "Demand +" + s.uplift + "%",
+    "Delay " + s.delay + "w",
+    s.blocked && "Unavailable · " + s.blocked,
+    s.site &&
+      (s.regional ? "Regional" : "Facility") +
+        " loss " +
+        s.percent +
+        "% · " +
+        s.days +
+        " days · " +
+        (t.siteName ||
+          db.network?.sites.find((x) => x.id === s.site)?.name ||
+          s.site),
+    s.budget != null && "Limit " + money(s.budget / 100, 2, t.currency),
+    s.cap && s.cap + " units per supplier",
+    "Premium " + s.premium + "%",
+    s.buffer && "Include safety stock",
+  ].filter(Boolean);
+  show(
+    saved ? saved.id + " · " + saved.name : "Supply chain digital twin",
+    '<div class="twin"><p>' +
+      esc(
+        t.title +
+          " · " +
+          t.start +
+          " · " +
+          (saved ? "Snapshot " + t.today : "Live inputs"),
+      ) +
+      "</p><p>" +
+      esc(changes.join(" · ")) +
+      "</p>" +
+      '<div class="twinScores">' +
+      metric("Base resilience", t.base) +
+      metric("Scenario", t.stress) +
+      metric("With recovery", t.metrics) +
+      "</div>" +
+      "<p>Score weights · 70% of points for material weeks without shortage, 20% for independent backup coverage and 10% for approved plans. Shortage totals sum each material’s peak.</p>" +
+      "<p><strong>" +
+      esc(t.policy + " strategy · " + cost(t)) +
+      "</strong> · " +
+      t.metrics.backup +
+      " materials with backups · " +
+      t.metrics.plans +
+      " approved plans</p>" +
+      (saved
+        ? "<p>" +
+          esc(
+            saved.status +
+              " · Owner " +
+              saved.owner +
+              " · Submitted by " +
+              saved.by +
+              (saved.review
+                ? " · " + saved.review.by + " · " + saved.review.notes
+                : ""),
+          ) +
+          "</p>"
+        : "") +
+      '<div class="tools">' +
+      btn(
+        saved ? "Recalculate" : "What-if scenario",
+        () => twinForm(s),
+        "sliders-horizontal",
+        "primary",
+      ) +
+      (!saved ? btn("Sensitivity grid", () => twinGrid(s), "grid-3x3") : "") +
+      (!saved && edit ? btn("Save scenario", save, "save") : "") +
+      (saved ? btn("Live twin", () => showTwin()) : "") +
+      (saved?.status === "Pending" && can("Approver") && saved.uid !== user.id
+        ? btn("Review contingency", () =>
+            form(
+              "Review contingency",
+              field("Decision", "status", "Approved", [
+                "Approved",
+                "Returned",
+              ]) + field("Review notes", "notes"),
+              "Record review",
+              (data) => change({ type: "reviewTwin", id: saved.id, data }),
+            ),
+          )
+        : "") +
+      (saved && edit
+        ? btn("Archive scenario", () =>
+            form(
+              "Archive scenario",
+              field("Reason", "notes"),
+              "Archive",
+              (data) => change({ type: "archiveTwin", id: saved.id, data }),
+            ),
+          )
+        : "") +
+      btn(
+        "Export tasks",
+        () => csv(...playbook, "Contingency-tasks"),
+        "download",
+      ) +
+      "</div>" +
+      (!saved && scenarios.length
+        ? "<h3>Saved scenarios</h3>" +
+          table([
+            [
+              "Scenario",
+              "Name",
+              "Owner",
+              "Stress → recovery",
+              "Cost",
+              "Status",
+            ],
+            scenarios.map((p) =>
+              row(
+                [
+                  p.id,
+                  esc(p.name),
+                  esc(p.owner),
+                  p.result.stress.score + " → " + p.result.metrics.score,
+                  esc(cost(p.result)),
+                  p.status,
+                ],
+                () => showTwin(null, p),
+              ),
+            ),
+          ])
+        : "") +
+      twinChart(t.weekly) +
+      "<h3>Network optimization</h3>" +
+      table([
+        ["Priority", "Score", "Short unit-weeks", "Peak deficit", "Cost"],
+        t.comparison.map((c) =>
+          row([c.policy, c.score, c.short, c.peak, esc(cost(c))]),
+        ),
+      ]) +
+      "<h3>Materials</h3>" +
+      table(materials) +
+      "<h3>Contingency tasks</h3>" +
+      table(playbook) +
+      "</div>",
+  );
+}
 function continuityList() {
   const risks = db.exposure;
   const report = [
@@ -5116,6 +5569,13 @@ function continuityFile(r) {
           "addSource",
           field("Supplier", "supplier", alternates[0], alternates) +
             field("Supply region", "region") +
+            amount(
+              "Estimated unit price · " +
+                esc(db.currency) +
+                " (0 uses inventory price)",
+              "estimate",
+              0,
+            ) +
             whole("Lead days", "lead", 7) +
             whole(
               "Available capacity · " + esc(x.unit),
@@ -5205,6 +5665,12 @@ function continuityFile(r) {
           show(
             a.id + " · " + a.supplier,
             line("Readiness", status) +
+              line(
+                "Estimated unit price",
+                a.estimate
+                  ? money(a.estimate, 2, a.estimateCurrency)
+                  : "Use inventory price",
+              ) +
               line("Upstream dependencies", route?.upstream) +
               line(
                 "Largest supplier share after adding the plan quantity",

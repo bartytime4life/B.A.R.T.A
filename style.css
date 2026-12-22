@@ -709,6 +709,48 @@ dialog {
 dialog:has(.count-summary) {
   width: min(1020px, 96vw);
 }
+dialog:has(.twin) { width:min(1060px,96vw) }
+.twinScores {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+  gap:12px;
+}
+.twinScores > div {
+  padding:16px;
+  border-radius:12px;
+  background:#eff4fa;
+  display:grid;
+  gap:6px;
+  color:#314969;
+}
+.twinScores > div:nth-child(2) {background:#fff4df;color:#82420e}
+.twinScores > div:last-child {background:#e5f6f0;color:#066252}
+.twinScores strong {font-size:28px}
+.twinScores small,.twinScores span {font-size:13px}
+.twinScores meter {width:100%}
+.twinWeeks {
+  display:flex;
+  text-align:center;
+  overflow:auto;
+  margin:12px 0 22px;
+  font-size:13px;
+  color:#334c63;
+}
+.twinWeeks > div {flex:1 0 122px}
+.twinBars {
+  height:94px;
+  display:flex;
+  justify-content:center;
+  gap:4px;
+  align-items:end;
+  margin:8px 0;
+  border-bottom:1px solid #bbcfda;
+  background:repeating-linear-gradient(to top,transparent 0 30px,#edf2f6 30px 31px);
+}
+.twinBars span {width:18px;border-radius:4px 4px 0 0}
+.twinCase {display:grid;gap:4px;text-align:center}
+.twinCase.gap button {background:#fff4df;color:#82420e}
+.twinCase.clear button {background:#e5f6f0;color:#066252}
 .networkViewport {
   margin: 16px 0;
   aspect-ratio: 2;
