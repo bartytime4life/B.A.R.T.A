@@ -89,7 +89,7 @@ function start(file,port,token,options={}){
         if(payload.command==="create")return reply(200,{name:backups.create()});
         if(payload.command!=="restore")return reply(400,"Unknown backup command");
         const version=backups.restore(payload.name,payload.id,payload.version);
-        notify();connectors.wake();
+        notify();connectors.wake();sharing.refresh(payload.id);
         return reply(200,{version});
       }
       if(delivery)return reply(200,external(payload));

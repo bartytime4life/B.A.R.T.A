@@ -93,3 +93,39 @@ test("restore replaces one desk, keeps the replaced state and rejects stale page
   fs.writeFileSync(path.join(directory,name),"not a database");
   assert.match(await (await send("backups",{...restore,version:4})).text(),/damaged/);
 });
+test("a deleted newest copy does not hide unsaved data",t=>{
+  const directory=folder(t);
+  const {set,make}=store(t,{directory});
+  const b=make();
+  set(1);const first=b.create();
+  set(2);fs.unlinkSync(path.join(directory,b.create()));
+  assert.match(b.create(),/^desk-/);
+  assert.equal(b.status().files.length,2);
+  // An older copy that already matches the desk is still enough.
+  fs.unlinkSync(path.join(directory,b.status().files[0].name));
+  set(1);
+  assert.equal(b.create(),null);
+  assert.deepEqual(b.status().files.map(f=>f.name),[first]);
+});
+test("restore puts the restored suppliers back under access checks",async t=>{
+  const server=start(":memory:",0,undefined,{backups:folder(t)});
+  await once(server,"listening");
+  t.after(()=>{server.closeAllConnections();server.close()});
+  const origin="http://127.0.0.1:"+server.address().port;
+  const good=async(url,body)=>{
+    const r=await fetch(origin+"/api/"+url,{method:"POST",headers:{origin,"Content-Type":"application/json"},body:JSON.stringify(body)});
+    assert.equal(r.status,200,await r.clone().text());return r.json();
+  };
+  const watched=async()=>(await (await fetch(origin+"/api/sharing")).json()).results.map(r=>r.name);
+  let version=0;
+  const act=async action=>{await good("desks",{id:"one",version,action});version++};
+  await act({type:"create",config});
+  await act({type:"supplier",name:"West",drive:"OneDrive"});
+  assert.deepEqual(await watched(),["West"]);
+  const {name}=await good("backups",{command:"create"});
+  await act({type:"supplierAccess",name:"West",drive:"Google Drive",editors:[]});
+  await act({type:"supplier",name:"East",drive:"OneDrive"});
+  assert.deepEqual(await watched(),["East"]);
+  await good("backups",{command:"restore",name,id:"one",version});
+  assert.deepEqual(await watched(),["West"]);
+});
