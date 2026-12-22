@@ -2561,14 +2561,22 @@ const supplierInput = (s, required = true) =>
     "text",
     'list="vendors" ' + (required ? "required" : ""),
   ) + vendors();
-function form(title, body, label, submit, other = "") {
+function form(title, body, label, submit, other = "", second = "") {
   show(
     title,
     '<form><div class="fields">' +
       body +
-      '</div><div class="controls"><button class="primary" type="submit">' +
+      '</div><div class="controls"><button class="' +
+      (second ? "" : "primary") +
+      '" type="submit">' +
       label +
-      "</button></div></form>" +
+      "</button>" +
+      (second
+        ? '<button class="primary" type="submit" value="second">' +
+          second +
+          "</button>"
+        : "") +
+      "</div></form>" +
       other,
   );
   $("dialog form").onsubmit = (e) => {
@@ -2581,7 +2589,7 @@ function form(title, body, label, submit, other = "") {
     );
     if ([...e.target.elements].some((x) => x.required && !x.value.trim()))
       return toast("Complete all required fields.");
-    submit(values, e.target);
+    submit(values, e.target, e.submitter?.value === "second");
   };
 }
 function editor(kind, source = {}, edit = false) {
@@ -2641,7 +2649,7 @@ function editor(kind, source = {}, edit = false) {
       lines.map(line).join("") +
       '</div><div class="wide split"><button type="button" id="add">+ Add line</button><strong id="total"></strong></div>',
     po ? "Save draft" : "Submit request",
-    (v, f) => {
+    (v, f, place) => {
       const data = [...f.querySelectorAll(".line")].map((div) => {
         const [item, qty, unit, price] = [...div.querySelectorAll("input")].map(
           (x) => x.value.trim(),
@@ -2676,10 +2684,13 @@ function editor(kind, source = {}, edit = false) {
           request: po && !edit ? source.id : null,
           demand: source.demand ? keyOf(source.demand) : null,
           data: o,
+          place,
         },
         true,
       );
     },
+    "",
+    po && selfReview(db, user) ? "Place order" : "",
   );
   function update() {
     $("#total").textContent = money(
@@ -2733,6 +2744,12 @@ function detail(o) {
     ["Draft", "Pending approval", "Approved"].includes(s) &&
     exceedsLimit(db, o);
   const reviews = o.reviews || [];
+  // Someone who approves their own work can finish every step in one press.
+  const quick =
+    po &&
+    !blocked &&
+    ["Draft", "Pending approval", "Approved"].includes(s) &&
+    selfReview(db, user);
   const transition = (label, status, primary = false) =>
     btn(
       label,
@@ -2749,7 +2766,7 @@ function detail(o) {
   )
     tools +=
       btn("Edit", () => editor(po ? "PO" : "PR", o, true), "pencil") +
-      (po && s === "Draft" && !blocked
+      (po && s === "Draft" && !blocked && !quick
         ? transition("Submit for approval", "Pending approval", true)
         : "");
   if (po && can("Buyer") && ["Pending approval", "Approved"].includes(s))
@@ -2766,7 +2783,7 @@ function detail(o) {
   )
     tools +=
       transition("Reject", "Rejected") +
-      (blocked ? "" : transition("Approve", "Approved", true));
+      (blocked || quick ? "" : transition("Approve", "Approved", true));
   if (!po && can("Buyer") && ["Approved", "Sourcing"].includes(s))
     tools +=
       btn("RFQ", () => exportRFQ(o), "download") +
@@ -2777,7 +2794,14 @@ function detail(o) {
         "shopping-cart",
         "primary",
       );
-  if (po && !blocked && can("Buyer") && s === "Approved")
+  if (quick)
+    tools += btn(
+      "Place order",
+      () => change({ type: "placeOrder", id: o.id }, true),
+      "shopping-cart",
+      "primary",
+    );
+  if (po && !blocked && !quick && can("Buyer") && s === "Approved")
     tools += transition("Mark issued", "Issued", true);
   if (po && can("Buyer") && s === "Partial")
     tools += btn("Close short", () =>

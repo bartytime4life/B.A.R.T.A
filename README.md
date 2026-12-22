@@ -56,7 +56,7 @@ Admins can open **Settings → Edit rules**. Both amounts use the workspace curr
 
 ### Working alone
 
-By default another person must approve everything you submit. If you are the only user, choose **Just me** when you create the workspace, or open **Settings → Edit rules** and choose **Admins can approve their own**. Admins can then approve their own requests, orders and count adjustments. You still press Approve at each step, and Activity records who approved. Other roles still need another reviewer. This setting cannot be combined with a second approval. Choose **Another person** to return to independent review if others join.
+By default another person must approve everything you submit. If you are the only user, choose **Just me** when you create the workspace, or open **Settings → Edit rules** and choose **Admins can approve their own**. Admins can then approve their own requests, orders and count adjustments. You still press Approve on requests and counts. On a purchase order, **Place order** saves, submits, approves and marks it issued in one press, and Activity records each step. **Save draft** keeps the order for later. The order maximum still applies. Other roles still need another reviewer. This setting cannot be combined with a second approval. Choose **Another person** to return to independent review if others join.
 
 ## Inventory and automatic replenishment
 

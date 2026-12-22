@@ -366,6 +366,7 @@ export async function api(req, res, path) {
       403,
     );
     delete v.result;
+    delete v.steps;
     const message = transact(() => {
       const row = get("SELECT * FROM workspace");
       check(
@@ -430,6 +431,7 @@ export async function api(req, res, path) {
             "withdraw",
             "undoReceipt",
             "document",
+            "placeOrder",
             "csv",
             "clearPlan",
             "inventory",
@@ -449,6 +451,7 @@ export async function api(req, res, path) {
             msg += " · Automatic requests " + generated.join(", ");
         }
       }
+      for (const step of v.steps || []) audit(user, step);
       audit(user, msg);
       run(
         "UPDATE workspace SET revision=revision+1,data=? WHERE id=1",
