@@ -1,4 +1,4 @@
-import { day } from "./model.mjs";
+import { day, selfReview } from "./model.mjs";
 import { check, text, date, stamp } from "./compliance.mjs";
 
 export const replies = ["planResponse", "goalProgress"];
@@ -203,7 +203,7 @@ export function develop(db, user, c, cards) {
         "Select work awaiting verification.",
       );
       check(
-        item.events[0].uid !== user.id,
+        item.events[0].uid !== user.id || selfReview(db, user),
         "Another person must verify this work.",
         403,
       );

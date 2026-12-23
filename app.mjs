@@ -510,6 +510,10 @@ window.onpopstate = () => {
   modal.close();
   render();
 };
+// Whether this person may review work submitted by the given account.
+const canReview = (uid) => uid !== user.id || selfReview(db, user);
+const approval = () =>
+  selfReview(db, user) ? "approval" : "independent approval";
 const pending = () => [
   ...db.requests.filter((o) => o.status === "Requested"),
   ...db.orders.filter((o) => o.status === "Pending approval"),
@@ -521,7 +525,7 @@ function alerts() {
   const plans = (db.twinPlans || []).filter((p) => !p.archived);
   const reviews =
     can("Approver") &&
-    plans.filter((p) => p.status === "Pending" && p.uid !== user.id).length;
+    plans.filter((p) => p.status === "Pending" && canReview(p.uid)).length;
   const due =
     can("Planner", "Buyer") &&
     plans
@@ -551,14 +555,14 @@ function alerts() {
   const responses =
     can("Approver") &&
     db.tower?.cases.filter(
-      (c) => c.status === "Review" && c.owner.id !== user.id,
+      (c) => c.status === "Review" && canReview(c.owner.id),
     ).length;
   const urgent = db.tower?.cases.filter(
     (c) => c.status === "New" && c.severity === "Critical",
   ).length;
   return [
     ...(can("Approver") &&
-    db.prediction?.runs.some((r) => r.status === "Pending" && r.uid !== user.id)
+    db.prediction?.runs.some((r) => r.status === "Pending" && canReview(r.uid))
       ? [
           [
             "chart-column",
@@ -3015,10 +3019,10 @@ function fundingRows(list) {
 }
 function budgetDetail(b) {
   const s = balanceFor(b),
-    canReview =
+    reviewable =
       b.status === "Pending approval" &&
       can("Approver") &&
-      b.author.uid !== user.id;
+      canReview(b.author.uid);
   const decide = (type, label) =>
     form(label + " · " + b.id, field("Review note", "reason"), label, (data) =>
       change({ type, id: b.id, data }),
@@ -3062,7 +3066,7 @@ function budgetDetail(b) {
         : "") +
       table(allocations) +
       '<div class="tools">' +
-      (canReview
+      (reviewable
         ? btn("Reject budget", () =>
             decide("rejectBudget", "Confirm rejection"),
           ) +
@@ -4356,7 +4360,9 @@ function listing() {
     (page === "Budgets" ? budgetOverview() : "") +
     (page === "Sourcing" ? sourcingOverview() : "") +
     (page === "Contracts"
-      ? "<p>Submit drafts for independent approval, then record the signed document. Submitted orders reserve contract capacity.</p>"
+      ? "<p>Submit drafts for " +
+        approval() +
+        ", then record the signed document. Submitted orders reserve contract capacity.</p>"
       : "") +
     (page === "Quality" ? qualityOverview() : "") +
     (page === "Scorecards" ? scoreOverview() : "") +
@@ -6089,7 +6095,7 @@ function towerDetail(c) {
       (operate && (mine || can()) && status === "Working"
         ? action("releaseException", "Release to team")
         : "") +
-      (can("Approver") && !mine && status === "Review"
+      (can("Approver") && status === "Review" && canReview(owner.id)
         ? action("reviewException", "Review response")
         : "") +
       "</div><p>Accepted responses remain under monitoring until the source clears. A change in impact requires another review.</p>" +
@@ -6959,7 +6965,7 @@ function forecastTables(t, editable = false) {
 }
 function forecastRun(r) {
   const t = r.result;
-  const review = r.status === "Pending" && can("Approver") && r.uid !== user.id;
+  const review = r.status === "Pending" && can("Approver") && canReview(r.uid);
   show(
     r.id + " · " + r.status,
     "<p>" +
@@ -7133,7 +7139,9 @@ function forecastDashboard() {
     t.policy.service +
     " buffer · " +
     t.materials.filter((m) => m.qty).length +
-    " materials need supply</p><p>Uses the original plan, completed demand and eligible receipts. Scenario sliders are excluded. Publication requires independent approval.</p>" +
+    " materials need supply</p><p>Uses the original plan, completed demand and eligible receipts. Scenario sliders are excluded. Publication requires " +
+    approval() +
+    ".</p>" +
     (!trained
       ? "<p>Import 12 or more consecutive completed weeks per product. Products without recent data use the original plan, adjustments and firm orders.</p>"
       : "") +
@@ -7500,7 +7508,9 @@ function showTwin(settings = db.scenario, saved = null) {
       "Save contingency scenario",
       field("Scenario name", "name") +
         field("Response owner", "owner", user.name) +
-        '<p class="wide">Stores a snapshot and submits the proposed tasks for independent approval. Purchasing actions require their usual approvals.</p>',
+        '<p class="wide">Stores a snapshot and submits the proposed tasks for ' +
+          approval() +
+          '. Purchasing actions require their usual approvals.</p>',
       "Submit scenario",
       (v) => change({ type: "saveTwin", data: { ...v, settings: s } }),
     );
@@ -7689,7 +7699,7 @@ function showTwin(settings = db.scenario, saved = null) {
       (!saved ? btn("Sensitivity grid", () => twinGrid(s), "grid-3x3") : "") +
       (!saved && edit ? btn("Save scenario", save, "save") : "") +
       (saved ? btn("Live twin", () => showTwin()) : "") +
-      (saved?.status === "Pending" && can("Approver") && saved.uid !== user.id
+      (saved?.status === "Pending" && can("Approver") && canReview(saved.uid)
         ? btn("Review contingency", () =>
             form(
               "Review contingency",
@@ -7993,7 +8003,9 @@ function continuityFile(r) {
             field("Activation criteria", "trigger", plan?.trigger) +
             field("Recovery steps and contacts", "steps", plan?.steps) +
             field("Review by", "review", day(90), "date") +
-            '<p class="wide">Submitting replaces the current plan and requires independent approval.</p>',
+            '<p class="wide">Submitting replaces the current plan and requires ' +
+              approval() +
+              '.</p>',
           "Submit plan",
         )
       : "");
@@ -8072,7 +8084,7 @@ function continuityFile(r) {
               line("Submitted", stamp(a)) +
               line("Review", a.reviewed && stamp(a.reviewed)) +
               line("Retired", a.retired && stamp(a.retired)) +
-              (can("Approver") && a.status === "Pending" && a.uid !== user.id
+              (can("Approver") && a.status === "Pending" && canReview(a.uid)
                 ? action(
                     "Review alternate",
                     "reviewSource",
@@ -8135,7 +8147,7 @@ function continuityFile(r) {
         (p === plan &&
         p.status === "Pending" &&
         can("Approver") &&
-        p.uid !== user.id
+        canReview(p.uid)
           ? action(
               "Review plan",
               "reviewContinuity",
@@ -8484,7 +8496,7 @@ function developmentButtons(name, x) {
         "Save progress",
       );
   }
-  if (can("Quality") && x.status === "Verify" && x.events[0].uid !== user.id)
+  if (can("Quality") && x.status === "Verify" && canReview(x.events[0].uid))
     tools += create(
       "Verify effectiveness",
       "verifyImprovement",
@@ -8829,7 +8841,7 @@ function qualificationFile(name) {
                         "</p>",
                     )
                     .join("") +
-                  (can("Quality") && user.id !== d.uid
+                  (can("Quality") && canReview(d.uid)
                     ? d.state === "Submitted"
                       ? btn("Verify", () => review(d, req, "Verified")) +
                         btn("Return", () => review(d, req, "Returned"))
@@ -9455,8 +9467,7 @@ function contractDetail(c) {
   const review =
     can("Approver") &&
     c.status === "Pending approval" &&
-    c.submittedBy !== user.id &&
-    !c.authors.includes(user.id);
+    [c.submittedBy, ...c.authors].every(canReview);
   const signed = !c.status || c.status === "Signed";
   const linked = db.orders.filter((o) => o.contract === id);
   show(
@@ -10736,7 +10747,7 @@ function runsScreen() {
         valueAmount(r.total) +
         "</p>" +
         table(report) +
-        (r.status === "Pending" && user.id !== r.uid
+        (r.status === "Pending" && canReview(r.uid)
           ? btn(
               "Approve run",
               () => change({ type: "approveRun", id }),

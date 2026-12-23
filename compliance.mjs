@@ -1,4 +1,4 @@
-import { day } from "./model.mjs";
+import { day, selfReview } from "./model.mjs";
 import { shift } from "./desk/planning.mjs";
 import { cents } from "./costing.mjs";
 
@@ -333,7 +333,10 @@ export function complianceAction(db, user, c) {
       d && ["Submitted", "Verified"].includes(d.state),
       "Select active evidence.",
     );
-    check(d.uid !== user.id, "Another person must review evidence.");
+    check(
+      d.uid !== user.id || selfReview(db, user),
+      "Another person must review evidence.",
+    );
     const req = file.requirements.find((r) => r.key === d.key);
     const state = v.state;
     check(
@@ -380,11 +383,13 @@ export function complianceAction(db, user, c) {
   if (v.status === "Qualified") {
     check(result.ready, "Verify every requirement first.");
     check(
-      file.profile.uid !== user.id &&
-        !file.documents.some(
-          (d) =>
-            result.checks.some((x) => x.current === d.id) && d.uid === user.id,
-        ),
+      selfReview(db, user) ||
+        (file.profile.uid !== user.id &&
+          !file.documents.some(
+            (d) =>
+              result.checks.some((x) => x.current === d.id) &&
+              d.uid === user.id,
+          )),
       "An independent approver is required.",
     );
     decision.until = date(v.until);

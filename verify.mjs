@@ -91,6 +91,18 @@ if (!process.argv[2]) {
     p = { id: 4, role: "Planner" },
     w = { id: 5, role: "Receiver" },
     f = { id: 6, role: "Finance" };
+  // With single-user approvals on, an Admin may review their own submission.
+  // Anyone else who submitted it is still refused.
+  const approvesOwn = (state, user, command, role = "Approver") => {
+    const alone = structuredClone(state);
+    alone.policy = { second: null, maximum: null, solo: true };
+    assert.throws(
+      () => apply(structuredClone(alone), { ...user, role }, command),
+      /[Ii]ndependent|different person|Another person/,
+    );
+    apply(alone, { ...user, role: "Admin" }, command);
+    return alone;
+  };
   const db = initial("demo");
   const independent = initial("empty");
   {
@@ -342,6 +354,14 @@ if (!process.argv[2]) {
     const review = (id, user = b, decision = "Publish") =>
       act("reviewForecast", { decision, notes: "Reviewed" }, user, id);
     assert.throws(() => review("FC-1", { ...p, role: "Admin" }), /Independent/);
+    assert.equal(
+      approvesOwn(db, p, {
+        type: "reviewForecast",
+        id: "FC-1",
+        data: { decision: "Publish", notes: "Reviewed" },
+      }).prediction.live.id,
+      "FC-1",
+    );
     assert.throws(() => review("FC-1", a), /denied/);
     act("forecastPolicy", { weight: 100, service: 99 });
     assert.throws(() => review("FC-1"), /Inputs changed/);
@@ -446,6 +466,7 @@ if (!process.argv[2]) {
       () => act({ ...p, role: "Admin" }, "reviewException", ok),
       /Independent/,
     );
+    approvesOwn(db, p, { type: "reviewException", id, data: ok });
     act(b, "reviewException", { ...ok, decision: "Return" });
     assert.equal(c.status, "Working");
     submit();
@@ -625,6 +646,7 @@ if (!process.argv[2]) {
       () => cmd("reviewTwin", "TWIN-1", approve, { ...a, role: "Admin" }),
       /Independent/,
     );
+    approvesOwn(db, a, { type: "reviewTwin", id: "TWIN-1", data: approve });
     db.sync.plan.materials[0].stock = 12;
     assert.throws(
       () => cmd("reviewTwin", "TWIN-1", approve, b),
@@ -1061,9 +1083,19 @@ if (!process.argv[2]) {
       () => save(admin, "reviewSource", { ...approved, ...route }),
       /Independent/,
     );
+    approvesOwn(db, a, {
+      type: "reviewSource",
+      id: item.id,
+      data: { ...approved, ...route },
+    });
     save(b, "reviewSource", { ...approved, ...route });
     save(a, "writeContinuity", plan);
     assert.throws(() => save(a, "activatePlan", route), /ready alternate/);
+    approvesOwn(db, a, {
+      type: "reviewContinuity",
+      id: item.id,
+      data: { ...approved, plan: "BCP-1" },
+    });
     save(b, "reviewContinuity", { ...approved, plan: "BCP-1" });
     assert.equal(risk().ready, 1);
     assert.equal(risk(61).ready, 0);
@@ -1245,6 +1277,12 @@ if (!process.argv[2]) {
       () => save(quality, "verifyImprovement", close),
       /Another person/,
     );
+    approvesOwn(
+      store,
+      quality,
+      { type: "verifyImprovement", id: "Mill", data: close },
+      "Quality",
+    );
     save({ ...quality, id: 33 }, "verifyImprovement", close);
     assert.equal(get("AUD-1").status, "Closed");
     assert.equal(summary().corrective, 0);
@@ -1392,6 +1430,20 @@ if (!process.argv[2]) {
         }),
       /Another person/,
     );
+    approvesOwn(
+      store,
+      { id: vendor.id, name: "Owner" },
+      {
+        type: "reviewEvidence",
+        id: "Mill",
+        data: {
+          document: supplier.compliance.documents[0].id,
+          state: "Verified",
+          feedback: "Reviewed",
+        },
+      },
+      "Quality",
+    );
     review("Verified");
     const insurance = { ...doc, key: "R2", expiry: day(120), limit: 1000 };
     save(vendor, "supplierEvidence", insurance);
@@ -1411,6 +1463,14 @@ if (!process.argv[2]) {
     assert.throws(
       () => save({ ...vendor, role: "Approver" }, "supplierDecision", approve),
       /independent/,
+    );
+    requireQualified(
+      approvesOwn(
+        store,
+        { id: vendor.id, name: "Owner" },
+        { type: "supplierDecision", id: "Mill", data: approve },
+      ),
+      "Mill",
     );
     save(b, "supplierDecision", approve);
     requireQualified(store, "Mill");
@@ -1508,6 +1568,7 @@ if (!process.argv[2]) {
       assert.throws(() => action("approveRun", {}, "RUN-1"), /independent/);
       assert.throws(() => action("approveRun", {}, "RUN-1", b), /reserve/);
       action("reserve", { bank, reserve: 10 });
+      approvesOwn(team, f, { type: "approveRun", id: "RUN-1" }, "Finance");
       action("approveRun", {}, "RUN-1", b);
       assert.equal(plan().headroom, 1500);
       assert.equal(plan().approved, 12500);
@@ -1926,6 +1987,7 @@ if (!process.argv[2]) {
       () => save({ ...f, role: "Admin" }, "approveBudget", review, id),
       /different/,
     );
+    approvesOwn(store, f, { type: "approveBudget", id, data: review });
     save(b, "approveBudget", review, id);
     assert.throws(() => save(f, "proposeBudget", limits), /overlap/);
     save(admin, "budgetControl", { enabled: true });
@@ -2058,6 +2120,7 @@ if (!process.argv[2]) {
       () => sourceAction("approveContract", ct, {}, { ...org, role: "Admin" }),
       /different person/,
     );
+    approvesOwn(sourcing, org, { type: "approveContract", id: ct });
     sourceAction("rejectContract", ct, { reason: "Revise terms" }, reviewer);
     sourceAction("contract", ct, contractTerms);
     sourceAction("submitContract", ct);
