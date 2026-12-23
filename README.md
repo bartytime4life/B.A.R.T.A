@@ -216,11 +216,13 @@ If a file is missing or was altered, the list keeps the last arrivals it could t
 
 ### Returns to vendors
 
-Shipping & Receiving records goods that go back to a vendor. **Receiving → Vendor returns** lists each one that left.
+Shipping & Receiving records goods that go back to a vendor. **Receiving → Vendor returns** lists each one that left. For an order in Purchasing, match the arrival to its receipt before deducting stock. If the goods were already recorded, use **Link receipt** to avoid receiving them twice. You can still enter zero for goods never stocked.
 
-1. Open a row. Check the quantities and bins. Enter 0 for units that never went into stock, such as damaged ones left out of the receipt.
-2. Press **Take out of stock**. Serial numbers and lots are the ones recorded at the dock.
+1. Open a row. Check the receipt, quantities and bins. Enter only the quantity that went into stock. If three wheels went back and two were damaged and never stocked, enter **1**. Enter **0** if none were stocked.
+2. Press **Take out of stock**. For a linked arrival, Purchasing checks the order line, quantity remaining on the receipt, and any lot or serial numbers. If a shipment mixes stocked and unstocked serial numbers, correct only the stocked serials under **Inventory** and enter **0** for that line.
 
-This happens once for each shipment. If the shipment is cancelled later, the row comes back and puts the same units back. The order keeps its received quantity, so order any replacement again. Record the vendor's credit on its bill in Ledger.
+Each shipment is settled once. If Shipping cancels it, open the row again and choose **Put back in stock** to restore the same units, or **Already corrected** if you restored them by hand. An active stock deduction prevents undoing or unlinking that receipt. If Purchasing cannot verify the shipment files, the last list stays visible for review and stock changes for returns pause until the files are fixed.
+
+The order keeps its received quantity, so order any replacement again. Record the vendor's credit on its bill in Ledger.
 
 Run `node verify.mjs` for role, workflow, database restart and backup tests. With Chrome installed, `npm ci` and `npm test` also run two-session browser tests on port 4397 using an isolated in-memory database. The optional TEST_DESK environment variable selects a connected checkout for the browser test and requires ports 3000 and 4320 to be free. Lucide and Inter license files are included in assets.

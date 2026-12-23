@@ -24,7 +24,7 @@ export const fixture = fileURLToPath(
   new URL("./fixtures/shipping", import.meta.url),
 );
 
-export async function setup(t, qty = 80) {
+export async function setup(t, qty = 80, { returns = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), "pm-arrivals-")),
     dir = join(root, "outbox", "shipping");
   let server;
@@ -36,7 +36,10 @@ export async function setup(t, qty = 80) {
   // Use a fresh, explicit target even when a local workspace exists beside the app.
   mkdirSync(join(root, "purchasing"));
   writeFileSync(join(root, "purchasing", "purchasing.sqlite"), "");
-  cpSync(fixture, dir, { recursive: true });
+  const source = returns
+    ? new URL("./fixtures/returns", import.meta.url)
+    : fixture;
+  cpSync(source, dir, { recursive: true });
   const probe = createServer().listen(0, "127.0.0.1");
   await once(probe, "listening");
   const { port } = probe.address();
@@ -102,7 +105,8 @@ export async function setup(t, qty = 80) {
     data: {
       ...{ id: "WHEEL-26", name: "26 inch wheel", supplier: "Example Rim Co." },
       ...{ unit: "ea", safety: 0, point: 0, target: 50, multiple: 1, lead: 7 },
-      ...{ price: 25, auto: false, onHand: 0, tracking: "Lot + serial" },
+      ...{ price: 25, auto: false, onHand: 0 },
+      tracking: returns ? "Quantity" : "Lot + serial",
     },
   });
   await change({
@@ -119,7 +123,7 @@ export async function setup(t, qty = 80) {
   assert.equal(po, "PO-1001");
   assert.deepEqual(
     state.arrivals.rows.map((a) => a.id),
-    ["AV-0001", "AV-0003"],
+    returns ? ["AV-0001"] : ["AV-0001", "AV-0003"],
   );
   const published = () => {
     const out = join(root, "outbox", "purchasing");

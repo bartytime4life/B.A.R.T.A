@@ -49,6 +49,13 @@ export const demandKey = (a) => JSON.stringify([a.id, a.supplier, a.date]);
 export function check(ok, message = "Invalid entry", status = 400) {
   if (!ok) throw Object.assign(Error(message), { status });
 }
+export function checkReceiptReturns(db, receipt) {
+  check(
+    !db.vendorReturns?.some((r) => r.receipt === receipt.id && !r.undone),
+    "This receipt has an active vendor return. Resolve the return before undoing or unlinking the receipt.",
+    409,
+  );
+}
 export function requireRole(user, ...allowed) {
   check(
     user.role === "Admin" || allowed.includes(user.role),
@@ -619,6 +626,7 @@ export function apply(db, user, c) {
       const receipt = byId(db.receipts, c.id),
         o = byId(db.orders, receipt.po);
       check(!receipt.undone, "This receipt was already undone.", 409);
+      checkReceiptReturns(db, receipt);
       check(
         receipt.lines,
         "This receipt was recorded before undo was available.",

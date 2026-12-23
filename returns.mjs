@@ -82,6 +82,13 @@ export function outstandingReturns(db, shipments) {
       cancelled: s.status === "cancelled",
       date: s.shipped_date,
       arrival: s.arrival ?? null,
+      receipt: s.arrival
+        ? db.receipts.find((r) => r.arrival === s.arrival && !r.undone)?.id ?? null
+        : null,
+      localOrder: s.lines.some(
+        (l) => l.stock_module === "purchasing" &&
+          db.orders.some((o) => o.id === l.purchase_order),
+      ),
       order: s.lines.find((l) => l.purchase_order)?.purchase_order ?? null,
       supplier:
         db.suppliers.find((v) => v.id === s.vendor)?.name ?? s.vendor ?? "",
@@ -90,6 +97,8 @@ export function outstandingReturns(db, shipments) {
         .filter((l) => l.stock_module === "purchasing")
         .map((l) => ({
           line: l.line,
+          order: l.purchase_order ?? null,
+          poLine: l.po_line ?? null,
           sku: db.inventory.some((x) => x.id === l.item) ? l.item : null,
           name: l.description ?? l.item ?? "Item",
           qty: l.qty,
@@ -104,8 +113,11 @@ export function outstandingReturns(db, shipments) {
 }
 
 // Which lots or serial numbers to take, or null for an item that isn't tracked.
-function picks(x, l, qty, path) {
+function picks(x, l, qty, path, receipt) {
   if (!tracked(x)) return null;
+  const lots = receipt
+    ? x.lots.filter((b) => b.source?.receipt === receipt.id)
+    : x.lots;
   const by = "Take these out under Inventory, then enter 0 here.";
   if (x.tracking.toLowerCase().includes("serial")) {
     check(
@@ -116,17 +128,27 @@ function picks(x, l, qty, path) {
       qty === l.qty,
       "Enter " + l.qty + " to take out every serial number listed, or 0.",
     );
-    return l.serials.map((serial) => {
-      const lot = x.lots.find((b) => sameCode(b.serial) === sameCode(serial));
+    const serials = l.serials.map((s) => sameCode(s.trim()));
+    check(
+      serials.every(Boolean) && new Set(serials).size === serials.length,
+      "Check the shipment for missing or repeated serial numbers.",
+    );
+    const matchLot = l.lot && x.tracking.toLowerCase().includes("lot");
+    return serials.map((serial) => {
+      const lot = lots.find(
+        (b) =>
+          sameCode(b.serial) === serial &&
+          (!matchLot || sameCode(b.lot) === sameCode(l.lot)),
+      );
       const place =
         lot && Object.keys(lot.bins).find((path) => lot.bins[path] > 0);
-      check(place, "Serial " + serial + " is not in stock. " + by);
+      check(place, "Serial " + serial + " is not in stock for this delivery. Check the receipt and lot.");
       return [lot, 1, place];
     });
   }
   check(l.lot, x.id + " has no lot on this shipment. " + by);
   const found = [];
-  for (const lot of x.lots) {
+  for (const lot of lots) {
     if (!qty) break;
     if (sameCode(lot.lot) !== sameCode(l.lot) || !(lot.bins[path] > 0))
       continue;
@@ -187,6 +209,14 @@ export function settleReturn(db, user, command, shipments) {
       ),
     "Check the quantities.",
   );
+  const receipt = s.receipt && db.receipts.find((r) => r.id === s.receipt);
+  // One delivery can have several shipments back to the vendor. Count each
+  // active debit against its own order line, including splits in this shipment.
+  const remaining = receipt?.lines?.map((l) => l.qty);
+  if (remaining)
+    for (const r of db.vendorReturns ?? [])
+      if (!r.undone && r.receipt === receipt.id)
+        for (const u of r.units) remaining[u.poLine - 1] -= u.qty;
   const units = [];
   for (const l of s.lines) {
     const v = lines.find((v) => v.line === l.line);
@@ -195,10 +225,34 @@ export function settleReturn(db, user, command, shipments) {
     if (!qty) continue;
     check(l.sku, l.name + " is not in Inventory. Enter 0.");
     check(qty <= l.qty, "Only " + l.qty + " of " + l.name + " went back.");
+    // Otherwise a later link and undo could deduct these same units twice.
+    check(
+      receipt || !s.localOrder,
+      "Check the receipt for " + (s.arrival || s.order) +
+        " in Receiving before taking stock. Enter 0 for goods never stocked.",
+      409,
+    );
+    if (receipt) {
+      check(
+        l.order === receipt.po &&
+          Number.isSafeInteger(l.poLine) &&
+          l.poLine > 0 &&
+          receipt.lines?.[l.poLine - 1]?.sku === l.sku,
+        "The shipment does not match the order line on receipt " + receipt.id + ".",
+        409,
+      );
+      check(
+        qty <= remaining[l.poLine - 1],
+        "Only " + remaining[l.poLine - 1] + " units on this line of receipt " +
+          receipt.id + " are available to return.",
+        409,
+      );
+      remaining[l.poLine - 1] -= qty;
+    }
     const x = item(l.sku);
     if (!tracked(x) || !x.tracking.toLowerCase().includes("serial"))
       bin(db, v.bin);
-    for (const [lot, n, path] of picks(x, l, qty, v.bin) ?? [
+    for (const [lot, n, path] of picks(x, l, qty, v.bin, receipt) ?? [
       [null, qty, v.bin],
     ]) {
       if (lot) lot.bins[path] -= n;
@@ -212,11 +266,15 @@ export function settleReturn(db, user, command, shipments) {
         path,
         lot ? traceRef(lot) : {},
       );
-      units.push({ sku: x.id, bin: path, qty: n, trace: lot?.id ?? null });
+      units.push({
+        sku: x.id, bin: path, qty: n, trace: lot?.id ?? null,
+        ...(receipt ? { poLine: l.poLine } : {}),
+      });
     }
   }
   (db.vendorReturns ??= []).unshift({
     shipment: s.id,
+    ...(receipt && units.length ? { receipt: receipt.id } : {}),
     by: user.id,
     date: day(),
     units,

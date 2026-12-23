@@ -33,6 +33,16 @@ const stock = (db, qty, v = {}) =>
 const settle = (db, list, id, qty, more) =>
   settleReturn(db, user, { id, lines: [{ line: 1, qty, bin }], ...more }, list);
 
+// Separate deliveries of the same SKU and lot into the same bin.
+function delivery(db, id, arrival, qty, serials) {
+  const x = wheel(db),
+    po = "PO-1001";
+  const source = { kind: "PO", po, supplier: x.supplier, receipt: id };
+  const marks = { lot: "A", serials };
+  receiveUnits(db, x, qty, bin, marks, user, source, "Purchase receipt");
+  db.receipts.unshift({ id, po, arrival, lines: [{ sku: x.id, qty, bin }] });
+}
+
 test("files made by Shipping & Receiving are read", () => {
   const list = returnReader(fixture, site)();
   assert.deepEqual(
@@ -126,4 +136,83 @@ test("the lots and serial numbers from the dock are the ones that leave", () => 
   settle(serials, list, "SH-0001");
   assert.deepEqual(held(), ["S1", "S2", "S3", "S4"]);
   reconcile(serials);
+});
+
+test("returns and cancellations use the linked receipt when two deliveries share a lot", () => {
+  const list = returnReader(fixture, site)();
+  list[0].lines[0].lot = "a";
+  const db = shop("Lot");
+  delivery(db, "GR-1002", "AV-0009", 4);
+  delivery(db, "GR-1004", "AV-0001", 2);
+  const balances = () => wheel(db).lots.map((l) => l.bins[bin]);
+  const trace = wheel(db).lots[1].id;
+
+  settle(db, list, "SH-0001", 1);
+  assert.deepEqual(balances(), [4, 1]);
+  assert.equal(db.movements[0].trace, trace);
+  list[0].status = "cancelled";
+  settle(db, list, "SH-0001");
+  assert.deepEqual(balances(), [4, 2]);
+  assert.equal(db.movements[0].trace, trace);
+  assert.equal(wheel(db).onHand, 6);
+});
+
+test("a short linked lot cannot borrow units from another receipt", () => {
+  const list = returnReader(fixture, site)();
+  list[0].lines[0].lot = "A";
+  const db = shop("Lot");
+  delivery(db, "GR-1002", "AV-0009", 4);
+  delivery(db, "GR-1004", "AV-0001", 2);
+  const before = structuredClone(db);
+  assert.throws(() => settle(db, list, "SH-0001", 3), /lot|receipt/i);
+  assert.deepEqual(db, before);
+});
+
+test("multiple shipments share the receipt limit until cancellation", () => {
+  const list = returnReader(fixture, site)();
+  const db = shop();
+  stock(db, 8);
+  delivery(db, "GR-1004", "AV-0001", 2);
+  list[2].status = "shipped";
+  settle(db, list, "SH-0003", 1);
+  const before = structuredClone(db);
+  assert.throws(() => settle(db, list, "SH-0001", 2), /receipt GR-1004/);
+  for (const mismatch of [
+    { purchase_order: "PO-1002" },
+    { po_line: 2 },
+    { po_line: null },
+  ]) {
+    const other = structuredClone(list);
+    Object.assign(other[0].lines[0], mismatch);
+    assert.throws(() => settle(db, other, "SH-0001", 1), /order line/);
+  }
+  assert.deepEqual(db, before);
+  list[2].status = "cancelled";
+  settle(db, list, "SH-0003");
+  settle(db, list, "SH-0001", 2);
+  assert.equal(wheel(db).onHand, 8);
+});
+
+test("serials must be unique and belong to the linked receipt and lot", () => {
+  const list = returnReader(fixture, site)();
+  const line = list[0].lines[0];
+  const db = shop("Lot + serial");
+  delivery(db, "GR-1002", "AV-0009", 1, "S1");
+  delivery(db, "GR-1004", "AV-0001", 3, "S2, S3, S4");
+  const before = structuredClone(db);
+  for (const [lot, serials] of [
+    ["A", ["S2", "S3", "S1"]],
+    ["B", ["S2", "S3", "S4"]],
+    ["A", ["S2", "s2", "S4"]],
+  ]) {
+    Object.assign(line, { lot, serials });
+    assert.throws(() => settle(db, list, "SH-0001", 3), /serial|lot|receipt/i);
+    assert.deepEqual(db, before);
+  }
+  Object.assign(line, { lot: "a", serials: ["s2", "S3", "S4"] });
+  settle(db, list, "SH-0001", 3);
+  assert.deepEqual(
+    wheel(db).lots.map((l) => l.bins[bin]),
+    [1, 0, 0, 0],
+  );
 });
