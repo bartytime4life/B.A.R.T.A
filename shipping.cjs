@@ -7,7 +7,7 @@ const {reader}=require("./purchasing.cjs");
 const Ops=require("./core/operations.js");
 const left=v=>["shipped","delivered"].includes(v.status);
 
-function startShipping({root,desk,write,every=15000}){
+function startShipping({root,desk,write,every=15000,paused=()=>false}){
   let site=null,readers={},shipments=[],customers=[],problems=[],waiting=[];
   // Keeps the last good records of an app whose files are refused. An app that is not used is no problem.
   function read(name,last,pick){
@@ -18,6 +18,7 @@ function startShipping({root,desk,write,every=15000}){
     }
   }
   function refresh(){
+    if(paused())return;
     const before=problems.join();
     problems=[];waiting=[];
     try{

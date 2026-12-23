@@ -161,7 +161,7 @@ Add people under **People & changes**. Accounts are closed, not deleted, so the 
 
 **People & changes** also lists every saved change to the desk with the time, the person, and the values before and after. This works with sign-in off too, but without names. Registers, delivery feeds, updates from Purchasing Manager and the Windows tray are listed under their own names. The desk cannot edit or delete an entry, and restoring a desk from a backup does not remove any. Material requirements and ID numbers follow from other changes, so they are not listed separately.
 
-The Windows tray and monitor keep working without a password. They use a key that the server writes to `%LOCALAPPDATA%\ProductionDemandDesk\desk.key` at each start. It only reaches drive alerts and backups. The desk database and its backups contain scrambled (hashed) passwords, so keep them private.
+The Windows tray and monitor keep working without a password. They use a key that the server writes to `%LOCALAPPDATA%\ProductionDemandDesk\desk.key` at each start. It only reaches drive alerts, backups and the records download. The desk database and its backups contain scrambled (hashed) passwords, so keep them private.
 
 ### Shared IDs and dates
 
@@ -262,6 +262,18 @@ On a computer without Windows, start the desk with `node server.cjs`. The monito
 Under **Settings → Backups**, select **Back up now** at any time. **Restore this desk** replaces only the active desk with the chosen copy, after backing up the current version. Other desks and OneDrive alert history are unchanged. Sales, receipts and other entries made after the chosen copy are removed from that desk. Files already in supplier folders are not changed.
 
 If `desk.sqlite` itself is lost or damaged, stop the monitor and server, move aside any remaining `desk.sqlite` files, copy the newest backup into the project folder as `desk.sqlite`, then start the server.
+
+**Download records** in the same place saves the active desk as a text file with one JSON record on each line. It holds everything on the desk and its change history, and no passwords, so other programs can read it. It cannot be restored from.
+
+#### For backup software
+
+Backup software can copy the desk's files at the same moment as Purchasing Manager's and Ledger's. Send these to `/api/backups` with an `Origin` header of the desk's own address and the key from `%LOCALAPPDATA%\ProductionDemandDesk\desk.key` in `X-Desk-Key`. A site admin's session also works.
+
+1. `{"command":"pause","seconds":120}` lets running work finish, for up to 25 seconds, then refuses every change. The answer holds an `id` and the time the pause ends, 1 to 300 seconds later. People can still view the desk. Registers and feeds get status 503 with `Retry-After` and should send again. If a drive check does not finish in time, the desk is not paused and the answer is 503.
+2. Copy the files listed in `backup-manifest.json`, which the server keeps in the `desk` folder of the shared data folder. Paths in it start from the shared data folder.
+3. `{"command":"resume","id":"..."}` ends the pause. Status 409 means the pause ended before the copy finished, so discard that copy and start again.
+
+`GET /api/export` returns the records of every desk as JSON Lines in the [outbox format](docs/alignment/outbox.md), plus people and their roles. Demand signals and material requirements have their shared types, and are included once a desk has its Week 1 Monday. Everything else has a type starting with `desk_`. Drive alert history is only in the database copy. Do not run `node accounts.cjs reset` during a pause, because it changes the database directly.
 
 Opening [operations.html](operations.html) directly uses separate browser storage with no live adapter or SQLite synchronization. Prefer server mode for reliable cross-page snapshots. Browser storage behavior for local files varies.
 

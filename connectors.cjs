@@ -56,7 +56,7 @@ function dhlEvent(payload,ref,config){
     eta:code==="delivered"?null:timestamp(shipment.estimatedTimeOfDelivery)};
 }
 
-function startConnectors({directory,env={},request=fetch,apply,notify,state,db,now=Date.now,provision=false}){
+function startConnectors({directory,env={},request=fetch,apply,notify,state,db,now=Date.now,provision=false,paused=()=>false}){
   const health=new Map(),next=new Map();
   const files=new Map();
   let stopped=false,busy=false,token,expires=0,rerun=false;
@@ -163,7 +163,7 @@ function startConnectors({directory,env={},request=fetch,apply,notify,state,db,n
     if(old?.message!==message)notify();
   }
   async function tick(){
-    if(stopped)return;
+    if(stopped||paused())return;
     if(busy){rerun=true;return}
     busy=true;
     try{
@@ -187,7 +187,7 @@ function startConnectors({directory,env={},request=fetch,apply,notify,state,db,n
       }
       const order=[...groups].sort(([a],[b])=>(last.get(a)?.checked??0)-(last.get(b)?.checked??0));
       for(const [key,group] of order){
-        if(stopped)return;
+        if(stopped||paused())return;
         const provider=group[0].provider;
         if(provider==="dhl"){
           // One pooled request per six minutes across desks, including restarts.
@@ -202,7 +202,7 @@ function startConnectors({directory,env={},request=fetch,apply,notify,state,db,n
         }
         try{
           const events=await read(group);
-          if(stopped)return;
+          if(stopped||paused())return;
           group.forEach((link,i)=>{
             const event=events[i];
             if(!event)return report(link,"Reference or scan not found");

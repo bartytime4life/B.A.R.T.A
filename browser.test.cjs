@@ -203,6 +203,10 @@ const path=require("node:path");
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
     await click("Publish now");
     await page.getByText("Export files are up to date.").waitFor();
+    // Everything on the desk as a readable file.
+    const [records]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Download records"}).click()]);
+    assert.match(records.suggestedFilename(),/-records\.jsonl$/);
+    assert.match(require("node:fs").readFileSync(await records.path(),"utf8"),/"type":"desk_config"/);
     assert.ok((await fs.readdir(path.join(dataRoot,"outbox","desk"))).includes("manifest.json"));
     // A sale for one of Ledger's customers, and a shipment the desk can't count by itself.
     const share=async(module,type,record)=>{

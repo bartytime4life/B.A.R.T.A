@@ -14,9 +14,12 @@ function start(file,port,token,options={}){
     CREATE TABLE IF NOT EXISTS desk(
       id TEXT PRIMARY KEY REFERENCES business(id), version INTEGER NOT NULL, data TEXT NOT NULL
     ) STRICT;`);
-  const backups=require("./backups.cjs").startBackups({db,directory:options.backups});
+  // While backup software copies the files, nothing here may start writing. See contract.cjs.
+  let contract;
+  const paused=()=>!!contract?.paused();
+  const backups=require("./backups.cjs").startBackups({db,directory:options.backups,paused});
   const accounts=require("./accounts.cjs").startAccounts({db});
-  const outbox=require("./outbox.cjs").startOutbox({db,root:options.dataRoot});
+  const outbox=require("./outbox.cjs").startOutbox({db,root:options.dataRoot,paused});
   // Every saved desk change goes through here, inside the transaction that saves it.
   const recordDesk=(actor,id,action,before,after,extra)=>{
     accounts.recordDesk(actor,id,action,before,after,extra);
@@ -57,12 +60,12 @@ function start(file,port,token,options={}){
     return {version:row.version+1};
   }
   const external=event=>applyDelivery({...event,provider:"feed"});
-  const feeds=require("./feeds.cjs")({...options,apply:external,notify});
+  const feeds=require("./feeds.cjs")({...options,apply:external,notify,paused});
   const deliveryToken=options.env?.DESK_DELIVERY_TOKEN;
   const state=()=>db.prepare("SELECT * FROM desk ORDER BY rowid").all().map(r=>({...r,data:JSON.parse(r.data)}));
-  const connectors=require("./connectors.cjs").startConnectors({...options,state,db,notify,apply:applyDelivery});
+  const connectors=require("./connectors.cjs").startConnectors({...options,state,db,notify,apply:applyDelivery,paused});
   connectors.wake();
-  const purchasing=require("./purchasing.cjs").startPurchasing({root:options.dataRoot,desks:state,write(row,data){
+  const purchasing=require("./purchasing.cjs").startPurchasing({root:options.dataRoot,desks:state,paused,write(row,data){
     accounts.transaction(()=>{
       if(!db.prepare("UPDATE desk SET data=?,version=version+1 WHERE id=? AND version=?")
         .run(JSON.stringify(data),row.id,row.version).changes)throw Error("The desk changed. Trying again shortly.");
@@ -70,7 +73,7 @@ function start(file,port,token,options={}){
     });
     notify();
   }});
-  const shipping=require("./shipping.cjs").startShipping({root:options.dataRoot,every:options.shippingEvery,
+  const shipping=require("./shipping.cjs").startShipping({root:options.dataRoot,every:options.shippingEvery,paused,
     desk:()=>state().find(r=>r.id===outbox.desk()),write(row,action,data){
       accounts.transaction(()=>{
         if(!db.prepare("UPDATE desk SET data=?,version=version+1 WHERE id=? AND version=?")
@@ -79,13 +82,16 @@ function start(file,port,token,options={}){
       });
       notify();
     }});
-  const sharing=require("./sharing.cjs").startSharing({...options,db,state,connectors,notify});
+  const sharing=require("./sharing.cjs").startSharing({...options,db,state,connectors,notify,held:paused});
+  contract=require("./contract.cjs").startContract({db,root:options.dataRoot,file,idle:sharing.idle,
+    before:outbox.attempt,after(){backups.catchUp();notify()}});
   // The Windows tray and monitor run without a person, so they use a key only this Windows account can read.
-  const trayPaths=["/api/sharing","/api/permissions","/api/permissions/ack","/api/backups"];
+  const trayPaths=["/api/sharing","/api/permissions","/api/permissions/ack","/api/backups","/api/export"];
   const cookie=token=>"desk_session="+token+"; HttpOnly; SameSite=Strict; Path=/"+(token?"":"; Max-Age=0");
   const server=http.createServer(async(req,res)=>{
     const host="127.0.0.1:"+server.address().port;
     const reply=(code,obj)=>{res.writeHead(code,{"Content-Type":"application/json"});res.end(JSON.stringify(obj))};
+    const busy=()=>{res.setHeader("Retry-After","10");reply(503,"The desk is paused while a backup is copied. Try again in a moment.")};
     res.setHeader("Cache-Control","no-store");
     res.setHeader("X-Content-Type-Options","nosniff");
     res.setHeader("X-Frame-Options","DENY");
@@ -108,7 +114,14 @@ function start(file,port,token,options={}){
         }
         if(req.url==="/api/desks") return reply(200,state());
         if(req.url==="/api/sharing")return reply(200,sharing.status());
-        if(req.url==="/api/backups")return reply(200,backups.status());
+        if(req.url==="/api/backups")return reply(200,{...backups.status(),pausedUntil:contract.until()});
+        if(route==="/api/export"){
+          const desk=new URL(req.url,"http://"+host).searchParams.get("desk")??undefined;
+          const text=contract.lines({desk,people:!!tray||can("site_admin")});
+          res.writeHead(200,{"Content-Type":"application/x-ndjson; charset=utf-8",
+            "Content-Disposition":'attachment; filename="'+(desk??"desk")+'-records.jsonl"'});
+          return res.end(text);
+        }
         if(req.url==="/api/purchasing")return reply(200,purchasing.status());
         if(req.url==="/api/shipping")return reply(200,shipping.status());
         if(route==="/api/outbox")return reply(200,outbox.status(new URL(req.url,"http://"+host).searchParams.get("desk")??""));
@@ -138,6 +151,8 @@ function start(file,port,token,options={}){
       req.setEncoding("utf8");
       for await(const chunk of req){body+=chunk;if(body.length>500000)return reply(413,"Payload too large")}
       const payload=JSON.parse(body);
+      const pausing=req.url==="/api/backups"&&["pause","resume"].includes(payload.command);
+      if(paused()&&!pausing&&req.url!=="/api/session")return busy();
       if(req.url==="/api/session"){
         if(payload.command==="out"){
           accounts.signOut(req);res.setHeader("Set-Cookie",cookie(""));
@@ -168,6 +183,10 @@ function start(file,port,token,options={}){
         return reply(200,result);
       }
       if(req.url==="/api/backups"){
+        if(pausing){
+          if(!tray&&!can("site_admin"))return reply(403,"Only a site admin or backup software can pause the desk.");
+          return reply(200,payload.command==="pause"?await contract.pause(payload.seconds):contract.resume(payload.id));
+        }
         if(payload.command==="create")return reply(200,{name:backups.create()});
         if(payload.command!=="restore")return reply(400,"Unknown backup command");
         if(!can("site_admin"))return reply(403,"Only a site admin can restore a backup.");
@@ -219,9 +238,13 @@ function start(file,port,token,options={}){
       if(["create","tracking","purchase","supplier","supplierAccess"].includes(action.type))connectors.wake();
       if(action.type==="supplierAccess"||action.type==="supplier")sharing.enqueue(id,action.name);
       reply(200,{version:(row?.version??0)+1});
-    }catch(e){reply(e.status??400,e.message)}
+    }catch(e){
+      // A request that was already running when the pause began.
+      if(paused()&&/readonly database/.test(e.message))return busy();
+      reply(e.status??400,e.message);
+    }
   });
-  server.on("close",()=>{backups.close();purchasing.close();shipping.close();outbox.close();sharing.close();connectors.close();feeds.close();db.close()});
+  server.on("close",()=>{contract.close();backups.close();purchasing.close();shipping.close();outbox.close();sharing.close();connectors.close();feeds.close();db.close()});
   server.listen(port,"127.0.0.1",()=>{
     console.log("Production Demand Desk http://127.0.0.1:"+server.address().port);
     // Only after the port is ours, so a second copy cannot replace the running server's key.

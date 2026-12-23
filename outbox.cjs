@@ -50,7 +50,7 @@ function records(data){
   return list;
 }
 
-function startOutbox({db,root,every=60000,now=Date.now}){
+function startOutbox({db,root,every=60000,now=Date.now,paused=()=>false}){
   db.exec(`CREATE TABLE IF NOT EXISTS outbox_desk(
       only INTEGER PRIMARY KEY CHECK(only=1), desk TEXT NOT NULL REFERENCES business(id), site TEXT NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS outbox_file(
@@ -182,8 +182,8 @@ function startOutbox({db,root,every=60000,now=Date.now}){
       waiting:db.prepare("SELECT count(*) AS n FROM outbox_line WHERE seq IS NULL").get().n};
   }
   attempt();
-  const timer=setInterval(attempt,every);
+  const timer=setInterval(()=>{if(!paused())attempt()},every);
   timer.unref();
-  return {stage,publish,enable,status,desk:()=>chosen()?.desk,close:()=>clearInterval(timer)};
+  return {stage,publish,attempt,enable,status,desk:()=>chosen()?.desk,close:()=>clearInterval(timer)};
 }
-module.exports={startOutbox,records};
+module.exports={startOutbox,records,spec};
