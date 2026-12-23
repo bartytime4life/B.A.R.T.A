@@ -46,8 +46,13 @@ function toast(text) {
   clearTimeout(told);
   told = setTimeout(() => ($("toast").textContent = ""), 5000);
 }
+// Use DOM methods supported by older embedded browsers too.
+function replace(parent, ...kids) {
+  parent.textContent = "";
+  parent.append(...kids);
+}
 function show(...kids) {
-  $("main").replaceChildren(...kids.flat(Infinity).filter(Boolean));
+  replace($("main"), ...kids.flat(Infinity).filter(Boolean));
 }
 
 const field = (label, name, props = {}) =>
@@ -97,7 +102,7 @@ async function refresh() {
 
 function door(first) {
   state = undefined;
-  $("nav").replaceChildren();
+  replace($("nav"));
   $("site").textContent = "";
   show(
     h(
@@ -152,7 +157,10 @@ const canReceive = () =>
 const canShip = () =>
   ["Admin", "Receiver and shipper", "Shipper"].includes(state.user.role);
 function enter(what) {
-  form = { ...what, key: crypto.randomUUID() };
+  // Keep the same random key through retries of this form.
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const key = Array.from(bytes, (n) => n.toString(16).padStart(2, "0")).join("");
+  form = { ...what, key };
   render();
   scrollTo(0, 0);
 }
@@ -169,7 +177,8 @@ function expected() {
         (s) => s.toLowerCase().includes(q),
       ),
     );
-    found.replaceChildren(
+    replace(
+      found,
       ...(orders.length
         ? orders.map(orderCard)
         : [
@@ -602,18 +611,22 @@ function saleCard(g) {
 }
 
 const carriage = (s = {}) => [
-  field("Carrier", "carrier", { maxlength: 80, value: s.carrier ?? "" }),
+  field("Carrier", "carrier", {
+    maxlength: 80,
+    value: s.carrier ?? "",
+    readonly: !!s.label,
+  }),
   field("Tracking number", "tracking", {
     maxlength: 100,
     value: s.tracking ?? "",
   }),
 ];
-const dateSent = (arrival) =>
+const dateSent = (min) =>
   field("Date shipped", "date", {
     type: "date",
     required: true,
     value: state.today,
-    min: arrival?.arrived_date,
+    min,
     max: state.today,
   });
 function sending() {
@@ -765,34 +778,36 @@ function labels(s) {
   if (s.status !== "packed" || !canShip()) return null;
   const mine = carriers.find((c) => c.id === s.label?.carrier);
   const ready = s.kind !== "sale" || deskReady;
-  if (!mine && !ready) return null;
+  if (!s.label && !ready) return null;
   const open = (c, text) =>
     ready && h("button", { onclick: () => enter({ label: s, carrier: c }) }, text);
-  if (!mine)
+  if (!s.label)
     return h(
       "div",
       { class: "row" },
       carriers.map((c) => open(c, "Label with " + c.program)),
     );
-  let message = `Enter ${s.id} in ${mine.program} to make the label. The tracking number then shows here.`;
+  const program = mine?.program ?? s.carrier;
+  let message = `Enter ${s.id} in ${program} to make the label. The tracking number then shows here.`;
   if (s.tracking)
     message = s.label.tracking
-      ? `Label made in ${mine.program}. Mark it as shipped once it is picked up.`
+      ? `Label made in ${program}. Mark it as shipped once it is picked up.`
       : "A tracking number was entered by hand. Check it against the label at pickup.";
+  if (!mine) message = `${program} is off. Verify the tracking number before pickup.`;
   if (!ready) message = "Check the sale before printing a label or handing over the package.";
   return [
     h("p", {}, message),
     h(
       "div",
       { class: "row" },
-      open(mine, "Change address"),
+      mine && open(mine, "Change address"),
       h(
         "button",
         {
           onclick: () =>
             act("label", { id: s.id, carrier: null }, s.id + " taken back"),
         },
-        "Don't use " + mine.program,
+        "Don't use " + program,
       ),
     ),
   ];
@@ -829,15 +844,16 @@ const stage = {
 };
 function shipments() {
   const list = state.shipping.shipments;
+  const dates = new Map(state.arrivals.map((a) => [a.id, a.arrived_date]));
   return [
     h("h1", {}, "Shipments"),
     hints(),
     list.length
-      ? list.map(shipmentCard)
+      ? list.map((s) => shipmentCard(s, dates.get(s.arrival)))
       : h("p", { class: "card muted" }, "Nothing has been shipped yet."),
   ];
 }
-function shipmentCard(s) {
+function shipmentCard(s, arrived) {
   const out = ["shipped", "delivered"].includes(s.status);
   const back = s.kind === "vendor_return";
   return h(
@@ -918,10 +934,7 @@ function shipmentCard(s) {
               "details",
               {},
               h("summary", {}, "Mark as shipped"),
-              ask("Mark as shipped", [
-                dateSent(back ? state.arrivals.find((a) => a.id === s.arrival) : undefined),
-                carriage(s),
-              ], async (f) => {
+              ask("Mark as shipped", [dateSent(arrived), carriage(s)], async (f) => {
                 await call("send", {
                   id: s.id,
                   date: f.date.value,
@@ -1128,7 +1141,7 @@ function sendingBack() {
                   }),
             ),
           ),
-          h("div", { class: "fields" }, dateSent(a), carriage()),
+          h("div", { class: "fields" }, dateSent(a.arrived_date), carriage()),
           field("Note", "note", { maxlength: 500 }),
           h(
             "label",
@@ -1492,7 +1505,8 @@ function render() {
     checks: "Checks" + (open ? ` (${number(open)})` : ""),
     settings: "Settings",
   };
-  $("nav").replaceChildren(
+  replace(
+    $("nav"),
     ...Object.entries(tabs).map(([id, name]) =>
       h(
         "button",
