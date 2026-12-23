@@ -70,6 +70,7 @@ An arrival number can be posted once. Purchasing refuses a second receipt for it
 
 ### Freight and returns
 
+- **Carrier software (optional):** UPS WorldShip and FedEx Ship Manager can print the labels. They exchange files with Shipping only, so the shared rules don't change. See [carriers.md](carriers.md).
 - **Freight bills:** the carrier is a vendor, so its bill is entered in Ledger. The `SH-` or `AV-` number goes on it as a reference.
 - **Customer returns:** Shipping records an arrival of kind `customer_return` that names the shipment. The desk records the return. Ledger issues any credit.
 - **Vendor returns:** Shipping records a shipment of kind `vendor_return`. Purchasing removes the stock.

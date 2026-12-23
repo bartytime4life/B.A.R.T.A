@@ -1,8 +1,9 @@
 // Drives the app in Chrome: first account, recording an arrival, matching its receipt,
-// shipping part of a sale, returns both ways, and closing a check.
+// shipping part of a sale with a UPS label, returns both ways, and closing a check.
 // Set SHOTS to a folder to keep screenshots.
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "../server.mjs";
@@ -78,6 +79,13 @@ try {
   await page.getByRole("button", { name: "Posted as GR-1007" }).click();
   await page.getByText("Posted as GR-1007").waitFor();
 
+  await page.getByRole("button", { name: "Settings" }).click();
+  const software = page.locator("section", { hasText: "Carrier software" });
+  await software.getByLabel("UPS WorldShip").check();
+  await software.getByRole("button", { name: "Save" }).click();
+  await software.getByText("Files in").waitFor();
+  await fits();
+  await shot("carriers");
   await page.getByRole("button", { name: "To ship" }).click();
   await page.getByText("Corner Bike Shop · PO 7781").waitFor();
   await fits();
@@ -88,8 +96,33 @@ try {
   await shot("ship");
   await page.getByRole("button", { name: "Save shipment" }).click();
   await page.getByText("Packed, waiting for pickup").waitFor();
-  await page.getByText("Mark as shipped").first().click();
-  await page.getByLabel("Tracking number").fill("1Z999");
+  await page.getByRole("button", { name: "Label with UPS WorldShip" }).click();
+  assert.equal(await page.getByLabel("ZIP code").inputValue(), "66603");
+  await page.getByLabel("Suite or floor").fill("Dock 2");
+  await fits();
+  await shot("label");
+  await page.getByRole("button", { name: "Send to UPS WorldShip" }).click();
+  await page.getByText("Enter SH-0001 in UPS WorldShip").waitFor();
+  const ups = join(site.root, "shipping", "ups");
+  assert.match(readFileSync(join(ups, "ToShip.csv"), "utf8"), /"Dock 2"/);
+  // What WorldShip adds once the label is printed.
+  appendFileSync(
+    join(ups, "Shipped.csv"),
+    '"SH-0001","1Z999AA10123456784","N"\r\n',
+  );
+  await page.waitForTimeout(3500);
+  await page.reload();
+  await page.getByRole("button", { name: "Shipments" }).click();
+  await page.getByText("Label made in UPS WorldShip").waitFor();
+  assert.match(
+    await page
+      .getByRole("link", { name: "1Z999AA10123456784" })
+      .getAttribute("href"),
+    /ups\.com/,
+  );
+  await fits();
+  await shot("labelled");
+  await page.getByText("Mark as shipped", { exact: true }).first().click();
   await page.getByRole("button", { name: "Mark as shipped" }).click();
   await page.getByText("Not taken out of stock").waitFor();
   await page.getByRole("button", { name: "Mark as delivered" }).click();

@@ -503,7 +503,12 @@ function arrivalCard(a) {
 }
 
 function hints() {
-  const { problems } = state.shipping;
+  const problems = [
+    ...state.shipping.problems,
+    ...state.shipping.carriers
+      .filter((c) => c.problem)
+      .map((c) => `Can't exchange files with ${c.program}: ${c.problem}`),
+  ];
   return (
     problems.length > 0 &&
     h(
@@ -683,6 +688,114 @@ function sending() {
   ];
 }
 
+// Checks the address before UPS WorldShip or FedEx Ship Manager gets it.
+function labelling() {
+  const { label: s, carrier: c } = form;
+  const a = s.address;
+  const part = (label, name, maxlength, props = {}) =>
+    field(label, name, { maxlength, value: a[name], ...props });
+  return [
+    h("button", { type: "button", onclick: leave }, "← Back"),
+    h("h1", {}, "Label with " + c.program),
+    h("p", { class: "muted" }, [s.id, s.name].filter(Boolean).join(" · ")),
+    h("p", { class: "address" }, s.ship_to),
+    h(
+      "div",
+      { class: "card" },
+      ask(
+        "Send to " + c.program,
+        [
+          h(
+            "div",
+            { class: "fields" },
+            part("Company or name", "company", 35, { required: true }),
+            part("Contact, if any", "contact", 35),
+            part("Phone", "phone", 15, { type: "tel" }),
+            part("Street address", "address1", 35, { required: true }),
+            part("Suite or floor", "address2", 35),
+            part("City", "city", 30, { required: true }),
+            part("State", "state", 2, { required: true }),
+            part("ZIP code", "postal", 10, { required: true }),
+          ),
+          h(
+            "p",
+            { class: "muted" },
+            `Next, enter ${s.id} in ${c.program}. Weigh it and choose the service there.`,
+          ),
+        ],
+        async (f) => {
+          await call("label", {
+            id: s.id,
+            carrier: c.id,
+            ...Object.fromEntries(Object.keys(a).map((k) => [k, f[k].value])),
+          });
+          form = null;
+          await refresh();
+          toast(`${s.id} is ready in ${c.program}`);
+        },
+      ),
+    ),
+  ];
+}
+function labels(s) {
+  const { carriers } = state.shipping;
+  if (s.status !== "packed" || !canShip()) return null;
+  const mine = carriers.find((c) => c.id === s.label?.carrier);
+  const open = (c, text) =>
+    h("button", { onclick: () => enter({ label: s, carrier: c }) }, text);
+  if (!mine)
+    return h(
+      "div",
+      { class: "row" },
+      carriers.map((c) => open(c, "Label with " + c.program)),
+    );
+  return [
+    h(
+      "p",
+      {},
+      s.tracking
+        ? `Label made in ${mine.program}. Mark it as shipped once it is picked up.`
+        : `Enter ${s.id} in ${mine.program} to make the label. The tracking number then shows here.`,
+    ),
+    h(
+      "div",
+      { class: "row" },
+      open(mine, "Change address"),
+      h(
+        "button",
+        {
+          onclick: () =>
+            act("label", { id: s.id, carrier: null }, s.id + " taken back"),
+        },
+        "Don't use " + mine.program,
+      ),
+    ),
+  ];
+}
+// Links each tracking number to the carrier's own page.
+function trackingLinks(s) {
+  const page = /\bups\b/i.test(s.carrier)
+    ? "https://www.ups.com/track?tracknum="
+    : /\bfed\s?ex\b/i.test(s.carrier)
+      ? "https://www.fedex.com/fedextrack/?trknbr="
+      : null;
+  if (!page || !s.tracking) return s.tracking;
+  return s.tracking.split(/,\s*/).flatMap((n, i) => [
+    i ? ", " : "",
+    h(
+      "a",
+      {
+        href: page + encodeURIComponent(n),
+        target: "_blank",
+        rel: "noreferrer",
+      },
+      n,
+    ),
+  ]);
+}
+const dotted = (parts) =>
+  parts.filter(Boolean).flatMap((p, i) => (i ? [" · ", p] : [p]));
+
 const stage = {
   packed: "Packed, waiting for pickup",
   shipped: "Shipped",
@@ -714,15 +827,13 @@ function shipmentCard(s) {
     h(
       "p",
       { class: "muted" },
-      [
+      dotted([
         s.reference,
         s.shipped_date && date(s.shipped_date),
         s.carrier,
-        s.tracking,
+        trackingLinks(s),
         "recorded by " + s.by,
-      ]
-        .filter(Boolean)
-        .join(" · "),
+      ]),
     ),
     back &&
       h("p", { class: "muted" }, "Return to the vendor, from " + s.arrival),
@@ -762,6 +873,7 @@ function shipmentCard(s) {
             ? "Taken out of stock in Production Demand Desk."
             : "Not taken out of stock in Production Demand Desk yet.",
       ),
+    labels(s),
     canReceive() &&
       out &&
       !back &&
@@ -807,6 +919,13 @@ function shipmentCard(s) {
           ask(
             "Cancel shipment",
             [
+              s.label &&
+                s.tracking &&
+                h(
+                  "p",
+                  { class: "muted" },
+                  "Void the label in the carrier's program too, or you may be charged for it.",
+                ),
               s.status === "shipped" &&
                 h(
                   "p",
@@ -1199,6 +1318,38 @@ function settings() {
       h(
         "section",
         { class: "card" },
+        h("h2", {}, "Carrier software"),
+        h(
+          "p",
+          { class: "muted" },
+          "Optional. Sends packed shipments to a program on this computer, and brings the tracking numbers back. Connect it once, as described in docs/carriers.md.",
+        ),
+        ask(
+          "Save",
+          state.carriers.map((c) => [
+            h(
+              "label",
+              { class: "tick" },
+              h("input", { type: "checkbox", name: c.id, checked: c.on }),
+              c.program,
+            ),
+            c.on && h("p", { class: "muted path" }, "Files in " + c.folder),
+          ]),
+          async (f) => {
+            await call(
+              "carriers",
+              Object.fromEntries(
+                state.carriers.map((c) => [c.id, f[c.id].checked]),
+              ),
+            );
+            await refresh();
+            toast("Saved");
+          },
+        ),
+      ),
+      h(
+        "section",
+        { class: "card" },
         h("h2", {}, "Backup"),
         h(
           "p",
@@ -1296,7 +1447,9 @@ function render() {
           ? takingBack()
           : form.vendorReturn
             ? sendingBack()
-            : receive()
+            : form.label
+              ? labelling()
+              : receive()
       : {
           expected,
           arrivals,

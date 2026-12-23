@@ -238,3 +238,6 @@ legend {
 .address {
   white-space: pre-line;
 }
+.path {
+  overflow-wrap: anywhere;
+}

@@ -8,6 +8,13 @@ import {
 } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
+import {
+  address,
+  carriers,
+  createExchange,
+  guess,
+  joined,
+} from "./carriers.mjs";
 import { checks, resolvers } from "./checks.mjs";
 import { createOutbox } from "./outbox.mjs";
 import { createReader } from "./reader.mjs";
@@ -70,6 +77,7 @@ CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER NOT NULL,
 CREATE TABLE IF NOT EXISTS arrival(n INTEGER PRIMARY KEY AUTOINCREMENT,key TEXT UNIQUE NOT NULL,data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS shipment(n INTEGER PRIMARY KEY AUTOINCREMENT,key TEXT UNIQUE NOT NULL,data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS closed(key TEXT PRIMARY KEY,reason TEXT NOT NULL,name TEXT NOT NULL,at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS carrier(id TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,name TEXT NOT NULL,event TEXT NOT NULL,at TEXT NOT NULL);`);
   const all = (s, ...p) => sql.prepare(s).all(...p);
   const get = (s, ...p) => sql.prepare(s).get(...p);
@@ -88,6 +96,16 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       : null;
   let sharing = null;
   let backup = null;
+  // One folder for each carrier's program, beside the database.
+  const exchanges = Object.fromEntries(
+    Object.keys(carriers).map((c) => [
+      c,
+      createExchange(
+        join(database === ":memory:" ? "." : dirname(database), c),
+      ),
+    ]),
+  );
+  const carrying = {};
 
   const today = () =>
     new Intl.DateTimeFormat("en-CA", {
@@ -189,6 +207,56 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     } catch (e) {
       if (sharing !== e.message) console.error("Sharing failed: " + e.message);
       sharing = e.message;
+    }
+  }
+  const inUse = (c) => !!get("SELECT id FROM carrier WHERE id=?", c);
+  // Waiting for a label, or able to be printed again until it leaves.
+  const forLabel = (c) =>
+    shipments().filter(
+      (s) =>
+        s.label?.carrier === c &&
+        (s.status === "packed" || (s.status === "shipped" && !s.tracking)),
+    );
+  // Copies tracking numbers from the carriers' programs. A number someone typed is kept.
+  function collect(c, found) {
+    for (const s of shipments()) {
+      if (s.label?.carrier !== c || s.status === "cancelled") continue;
+      const labels = [...(found.get(s.id) ?? [])].filter(
+        ([n]) => !s.label.earlier.includes(n),
+      );
+      if (!labels.length || s.tracking !== s.label.tracking) continue;
+      const tracking = joined(
+        labels.filter(([, used]) => used).map(([n]) => n),
+      );
+      if (tracking === s.tracking) continue;
+      s.tracking = s.label.tracking = tracking;
+      ship(s, look("shipment", s.id).n);
+      const by = { id: s.label.uid, name: carriers[c].program };
+      publishShipment(by, s);
+      log(
+        by,
+        tracking ? `Label for ${s.id}: ${tracking}` : `Voided label of ${s.id}`,
+      );
+    }
+  }
+  // A file held open by the other program is tried again a few seconds later.
+  function exchange() {
+    for (const [c, files] of Object.entries(exchanges)) {
+      if (!inUse(c)) continue;
+      try {
+        files.write(forLabel(c));
+        if (files.changed()) {
+          const { found, done } = files.read();
+          transact(() => collect(c, found));
+          done();
+          files.write(forLabel(c));
+        }
+        carrying[c] = null;
+      } catch (e) {
+        if (carrying[c] !== e.message)
+          console.error(`${carriers[c].program}: ${e.message}`);
+        carrying[c] = e.message;
+      }
     }
   }
   function saveBackup() {
@@ -439,14 +507,78 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       shipper(user);
       const { n, a: s } = look("shipment", v.id);
       check(s.status === "packed", "This shipment is no longer waiting.", 409);
+      const { tracking } = s;
       Object.assign(s, {
         status: "shipped",
         shipped_date: shippedOn(v.date, today()),
         ...carriage(v),
       });
+      // The label may have been printed while this form was open.
+      if (s.label) s.tracking ??= tracking;
       ship(s, n);
       publishShipment(user, s);
       log(user, `Shipped ${s.id}`);
+    },
+    // Hands a packed shipment to a carrier's program, or takes it back when carrier is null.
+    label(user, v) {
+      shipper(user);
+      const { n, a: s } = look("shipment", v.id);
+      check(s.status === "packed", "This shipment is no longer waiting.", 409);
+      if (v.carrier === null) {
+        delete s.label;
+        ship(s, n);
+        return log(user, `Took ${s.id} back from the carrier's program`);
+      }
+      check(
+        Object.hasOwn(carriers, v.carrier) && inUse(v.carrier),
+        "Turn that carrier on under Settings first.",
+        409,
+      );
+      const { name, program } = carriers[v.carrier];
+      const to = address(v);
+      if (s.label?.carrier !== v.carrier) {
+        // Numbers already in the file belong to an older shipment with this number, from
+        // before a backup was restored, or to a label made before this.
+        let earlier;
+        try {
+          earlier = [
+            ...(exchanges[v.carrier].read().found.get(s.id)?.keys() ?? []),
+          ];
+        } catch (e) {
+          check(false, `Can't read the files of ${program}: ${e.message}`, 409);
+        }
+        s.label = { carrier: v.carrier, tracking: s.tracking, earlier };
+      }
+      Object.assign(s.label, { to, uid: user.id });
+      s.carrier = name;
+      ship(s, n);
+      publishShipment(user, s);
+      log(user, `Sent ${s.id} to ${program}`);
+    },
+    carriers(user, v) {
+      admin(user);
+      check(!setup, setup);
+      for (const [c, { program }] of Object.entries(carriers)) {
+        check(typeof v[c] === "boolean", "Choose on or off.");
+        if (v[c] === inUse(c)) continue;
+        try {
+          // Turning it off also clears the addresses out of its folder.
+          exchanges[c].write(v[c] ? forLabel(c) : []);
+        } catch (e) {
+          check(
+            false,
+            `Can't write the files of ${program}: ${e.message}`,
+            409,
+          );
+        }
+        run(
+          v[c]
+            ? "INSERT INTO carrier VALUES(?)"
+            : "DELETE FROM carrier WHERE id=?",
+          c,
+        );
+        log(user, `Turned ${v[c] ? "on" : "off"} ${program}`);
+      }
     },
     delivered(user, v) {
       shipper(user);
@@ -566,8 +698,12 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
           .filter((c) => c.status === "active")
           .map(({ id, name, address }) => ({ id, name, address }))
           .sort((a, b) => a.name.localeCompare(b.name)),
+        carriers: Object.entries(carriers)
+          .filter(([c]) => inUse(c))
+          .map(([id, c]) => ({ id, ...c, problem: carrying[id] ?? null })),
         shipments: out.map((s) => ({
           ...s,
+          ...(s.status === "packed" && { address: s.label?.to ?? guess(s) }),
           counted: s.lines.every((l) =>
             signals.get(l.demand_signal)?.shipments?.includes(s.id),
           ),
@@ -606,6 +742,12 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       }),
       ...(user.role === "Admin" && {
         backup,
+        carriers: Object.entries(carriers).map(([id, c]) => ({
+          id,
+          ...c,
+          on: inUse(id),
+          folder: exchanges[id].folder,
+        })),
         people: all(
           "SELECT id,name,login,role,active FROM users ORDER BY name",
         ),
@@ -644,8 +786,20 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     return open(row);
   }
 
+  exchange();
   share();
   saveBackup();
+  const watch = setInterval(() => {
+    if (
+      Object.keys(exchanges).some(
+        (c) => inUse(c) && (carrying[c] || exchanges[c].changed()),
+      )
+    ) {
+      exchange();
+      share();
+    }
+  }, 3000);
+  watch.unref();
   const timer = setInterval(() => {
     share();
     saveBackup();
@@ -677,12 +831,14 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     act(user, type, v, token) {
       if (!Object.hasOwn(actions, type)) throw new Problem("Not found.", 404);
       const result = transact(() => actions[type](user, v, token));
+      exchange();
       share();
       return result ?? {};
     },
     state,
     close() {
       clearInterval(timer);
+      clearInterval(watch);
       sql.close();
     },
   };

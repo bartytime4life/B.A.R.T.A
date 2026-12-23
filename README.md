@@ -45,6 +45,10 @@ A sale can go out in several shipments. You can't ship more than was sold, so if
 
 To correct a shipment, cancel it with a reason. The desk puts the units back in stock. If it was invoiced, void that invoice in Accounting. A delivered shipment can't be cancelled.
 
+## Print labels with UPS or FedEx software
+
+This is optional and off until an Admin turns it on under **Settings → Carrier software**. Packed shipments then go to UPS WorldShip or FedEx Ship Manager on the same computer, and the tracking numbers come back by themselves. [Setting it up](docs/carriers.md) takes one connection for each program.
+
 ## Take goods back from a customer
 
 1. Under **Shipments**, open the one the goods came from and choose **Customer returned goods**. Enter how many came back and how many of those are damaged.
