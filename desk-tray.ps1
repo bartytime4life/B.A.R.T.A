@@ -432,7 +432,17 @@ $review.Add_Click({Show-DeskReview})
 $notify.Add_MouseClick({param($s,$e) if ($e.Button -eq 'Left') {Show-DeskReview}})
 $timer = New-Object Windows.Forms.Timer
 $timer.Interval = 15000
-$timer.Add_Tick({Update-DeskTray})
+$timer.Add_Tick({
+    if ($env:SUITE_MONITOR_VERSION -and !$SmokeTest -and !$window.Visible -and !$menu.Visible -and
+        !$script:worker -and ![Windows.Forms.Form]::ActiveForm) {
+        $release = Get-DeskRelease
+        if ($release -and $release.version -ne $env:SUITE_MONITOR_VERSION) {
+            [Windows.Forms.Application]::Exit()
+            return
+        }
+    }
+    Update-DeskTray
+})
 try {
     Update-DeskTray
     if ($SmokeTest) {

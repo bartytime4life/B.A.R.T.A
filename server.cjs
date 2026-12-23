@@ -258,6 +258,10 @@ function start(file,port,token,options={}){
     }
   });
   server.on("close",()=>{contract.close();backups.close();purchasing.close();budgets.close();shipping.close();outbox.close();sharing.close();connectors.close();feeds.close();db.close()});
+  if(require.main===module)require("./suite-restart.cjs")("Production-demand-desk",{
+    busy:()=>paused()||!sharing.idle(),
+    closeStreams:()=>{for(const client of clients)client.end()}
+  })(server);
   server.listen(port,"127.0.0.1",()=>{
     if(require.main===module)require("./central-backup.cjs")();
     console.log("Production Demand Desk http://127.0.0.1:"+server.address().port);

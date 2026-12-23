@@ -317,7 +317,25 @@ function Stop-Desk {
     Stop-DeskServer
 }
 
+function Get-DeskRelease {
+    try {
+        $updates = Join-Path $env:LOCALAPPDATA 'Programs\Business Suite\Updates'
+        if (Test-Path -LiteralPath (Join-Path $updates 'pending.json')) { return }
+        $state = Get-Content -LiteralPath (Join-Path $updates 'installed.json') -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json
+        $entry = $state.apps.'Production-demand-desk'
+        $saved = Get-Content -LiteralPath (Join-Path $deskState 'monitor-config.json') -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json
+        $program = if ($saved.appRoot) { $saved.appRoot } else { $saved.root }
+        if ($program -and $entry.root -eq $program -and $entry.version -match '^[a-f0-9]{40}$' -and
+            [IO.File]::Exists((Join-Path $program 'desktop-monitor.ps1'))) { return $entry }
+    } catch { return }
+}
+
 if ($FunctionsOnly) { return }
+$initialRelease = Get-DeskRelease
+if ($initialRelease -and $PSScriptRoot -ne $initialRelease.root -and !$TestAlert) {
+    & (Join-Path $initialRelease.root 'desktop-monitor.ps1')
+    return
+}
 if ($TestAlert) {
     Show-DeskAlert 'Test notification for OneDrive and Google Drive alerts. No action needed.'
     return
@@ -341,8 +359,16 @@ try {
     }
     $failures = 0
     $tray = $null
+    $relaunch = $null
+    $env:SUITE_MONITOR_VERSION = $initialRelease.version
     while ($true) {
         if (!$tray -or $tray.HasExited) {
+            # The tray exits voluntarily only after its window and export worker are idle.
+            $release = Get-DeskRelease
+            if ($initialRelease -and $release -and $release.version -ne $initialRelease.version) {
+                $relaunch = Join-Path $release.root 'desktop-monitor.ps1'
+                break
+            }
             try {
                 $tray = Start-Process -FilePath "$PSHOME\powershell.exe" -ArgumentList ('-NoProfile -STA -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + (Join-Path $PSScriptRoot 'desk-tray.ps1') + '"') -WindowStyle Hidden -PassThru
             } catch { $tray = $null }
@@ -400,3 +426,10 @@ try {
         Start-Sleep -Seconds 15
     }
 } finally { $lock.ReleaseMutex(); $lock.Dispose() }
+
+# Release the single-instance lock before starting the new monitor. The server
+# handles its own handoff after every browser tab has reported readiness.
+if ($relaunch) {
+    Start-Process -FilePath "$PSHOME\powershell.exe" -WindowStyle Hidden -ArgumentList (
+        '-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -WindowStyle Hidden -File "' + $relaunch + '"')
+}
