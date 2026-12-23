@@ -60,6 +60,8 @@ const suppliers = table(`
   Dry Creek Linehaul        | Freight       | Net 15 | 0
   Wagon Wheel Shop Supply   | Shop supplies | Net 30 | 0 0 1 0 0
   Gypsum Hills Machine Care | Maintenance   | Net 30 | 0 0 0 2
+  Big Bluestem Components   | Second source | Net 30 | 0
+  Chisholm Trail Frameworks | Second source | Net 30 | 0
 `).map(([name, category, terms, delays]) => ({
   name,
   category,
@@ -904,6 +906,57 @@ function tell(now, Real, clock) {
         downtime: weeks.map((w) => (w === 2 ? 240 : 0)),
       });
   });
+  // Second sources first, because a facility is mapped to parts it may supply.
+  on(-33, () => {
+    const steps =
+      "Confirm stock on hand. Release the recovery request. Move builds to models that don't need the part.";
+    // Part, second source, its region, days to deliver, the most it can send and its
+    // price. The last two are the quantity and the days a recovery plan counts on.
+    for (const [id, supplier, region, ...rest] of table(`
+      BATT-500 | Prairie Drivetrain        | Nebraska | 16 | 60  | 334  | 20 | 28
+      WHEEL-29 | Big Bluestem Components   | Missouri | 18 | 160 | 93.5 | 48 | 24
+      BRAKE-H  | Big Bluestem Components   | Missouri | 18 | 200 | 45   | 60 | 28
+      FRAME-29 | Chisholm Trail Frameworks | Texas    | 24 | 40  | 196  | 20 | 30
+      FRAME-27 | Chisholm Trail Frameworks | Texas    | 24 | 40  | 178
+      GEAR-8   | Big Bluestem Components   | Missouri | 12 | 120 | 29.5
+      SADDLE-C | Big Bluestem Components   | Missouri | 12 | 90  | 26
+      CHAIN-8  | Big Bluestem Components   | Missouri | 12 | 200 | 15.8
+      TIRE-29  | Big Bluestem Components   | Missouri | 14 | 160 | 41.5
+    `)) {
+      const [lead, capacity, estimate, qty, days] = rest.map(Number);
+      as("jordan", "addSource", id, {
+        supplier,
+        region,
+        lead,
+        capacity,
+        estimate,
+        until: date(300),
+      });
+      as("sam", "reviewSource", id, {
+        route: "ALT-1",
+        status: "Approved",
+        notes: "Capacity confirmed",
+      });
+      if (!qty) continue;
+      as("dana", "writeContinuity", id, {
+        owner: "Dana Reyes",
+        qty,
+        days,
+        trigger: "The usual supplier misses two weekly deliveries",
+        steps,
+        review: date(150),
+      });
+      as("sam", "reviewContinuity", id, {
+        plan: "BCP-1",
+        status: "Approved",
+        notes: "Checked with both suppliers",
+      });
+      as("dana", "exercisePlan", id, {
+        result: "Pass",
+        notes: "The alternate replied within a day",
+      });
+    }
+  });
   const sites = {};
   on(-31, () => {
     for (const [name, supplier, region, lat, lon, skus] of table(`
@@ -917,6 +970,11 @@ function tell(now, Real, clock) {
       Motor winding         | Meadowlark E-Drive        | Tennessee       | 35.15 | -90.05  | MOTOR-R
       Cassette plant        | Prairie Drivetrain        | Nebraska        | 40.81 | -96.70  | GEAR-8 BRAKE-H CHAIN-8
       Brake casting         | Alto Norte Castings       | Northern Mexico | 25.68 | -100.31
+      Wichita saddle shop   | Switchgrass Saddles       | Kansas          | 37.69 | -97.34  | SADDLE-C
+      Emporia carton plant  | Cottonwood Carton         | Kansas          | 38.40 | -96.18  | BOX-BIKE
+      Omaha kitting center  | Prairie Drivetrain        | Nebraska        | 41.26 | -95.93  | BATT-500
+      Springfield warehouse | Big Bluestem Components   | Missouri        | 37.21 | -93.29  | WHEEL-29 GEAR-8 SADDLE-C CHAIN-8 TIRE-29 BRAKE-H
+      Fort Worth frame shop | Chisholm Trail Frameworks | Texas           | 32.76 | -97.33  | FRAME-29 FRAME-27
     `)) {
       as("jordan", "addPlant", undefined, {
         name,
@@ -940,47 +998,6 @@ function tell(now, Real, clock) {
         share: Number(share),
         buffer: Number(buffer),
       });
-  });
-  on(-29, () => {
-    const steps =
-      "Confirm stock on hand. Release the recovery request. Move builds to models that don't need the part.";
-    for (const [id, supplier, region, ...rest] of table(`
-      BATT-500 | Prairie Drivetrain      | Nebraska | 16 | 60  | 334  | 20 | 28
-      WHEEL-29 | Tallgrass Fabrication   | Kansas   | 18 | 120 | 93.5 | 48 | 24
-      BRAKE-H  | Flint Hills Wheel Works | Kansas   | 20 | 200 | 45   | 60 | 28
-    `)) {
-      const [lead, capacity, estimate, qty, days] = rest.map(Number);
-      as("jordan", "addSource", id, {
-        supplier,
-        region,
-        lead,
-        capacity,
-        estimate,
-        until: date(300),
-      });
-      as("sam", "reviewSource", id, {
-        route: "ALT-1",
-        status: "Approved",
-        notes: "Capacity confirmed",
-      });
-      as("dana", "writeContinuity", id, {
-        owner: "Dana Reyes",
-        qty,
-        days,
-        trigger: "The usual supplier misses two weekly deliveries",
-        steps,
-        review: date(150),
-      });
-      as("sam", "reviewContinuity", id, {
-        plan: "BCP-1",
-        status: "Approved",
-        notes: "Checked with both suppliers",
-      });
-      as("dana", "exercisePlan", id, {
-        result: "Pass",
-        notes: "The alternate replied within a day",
-      });
-    }
   });
   on(-20, () => {
     const id = number(as("dana", "submitForecast"));
@@ -1015,9 +1032,14 @@ function tell(now, Real, clock) {
   on(-8, () => {
     const id = number(
       as("dana", "saveTwin", undefined, {
-        name: "Cell plant at 60% for three weeks",
+        name: "Cell outage and a 20% rush",
         owner: "Dana Reyes",
-        settings: { site: sites["Cell plant"], percent: 40, days: 21 },
+        settings: {
+          site: sites["Cell plant"],
+          percent: 40,
+          days: 21,
+          uplift: 20,
+        },
       }),
     );
     // A plan is approved on the figures it was made with, so the same day.
