@@ -1,11 +1,12 @@
 import rules from '../docs/alignment/reconciliation.json' with { type: 'json' };
 import ownership from '../docs/alignment/ownership.json' with { type: 'json' };
+import { reviewReturns } from './returns.mjs';
 
 const limits = rules.defaults;
-// This advisory uses only Shipment history. It does not change the shared
-// contract or substitute for the missing customer invoice input to R17.
+// Local advisories leave the shared contract and its R17 evidence rules intact.
 const localChecks = {
-  OPS01: { finds: 'Sale shipment cancelled after dispatch', resolver: rules.checks.R17.resolver }
+  OPS01: { finds: 'Sale shipment cancelled after dispatch', resolver: rules.checks.R17.resolver },
+  OPS02: { finds: 'Return conflicts with the original movement or sale', resolver: 'receiver' }
 };
 const ordered = new Set(['issued', 'in_transit', 'partially_received', 'received', 'closed_short']);
 const key = (order, line) => JSON.stringify([order, line]);
@@ -197,7 +198,8 @@ export function reconcile({ feeds, events, site }, today) {
         flag('medium', `${entry ? 'Inactive' : 'Unknown'} ${type}`, `${source} references ${id}.`,
           'Check the identifier and status in the owning module.', source, id);
       }
-      for (const r of [...activeOrders, ...requirements, ...requests, ...bills, ...posted, ...paid, ...arrivals, ...shipments.filter(s => s.kind !== 'sale')]) {
+      for (const r of [...activeOrders, ...requirements, ...requests, ...bills, ...posted, ...paid,
+        ...arrivals.filter(a => a.kind !== 'customer_return'), ...shipments.filter(s => s.kind !== 'sale')]) {
         if (['withdrawn', 'rejected', 'cancelled'].includes(r.status)) continue;
         inspect(r[type], r.id);
         if (Array.isArray(r.lines)) for (const l of r.lines) inspect(l?.[type], r.id);
@@ -276,20 +278,22 @@ export function reconcile({ feeds, events, site }, today) {
           const id = JSON.stringify([document.purchase_order, l.po_line, l.item]);
           if (!totals.has(id)) totals.set(id, {
             label: `${document.purchase_order} line ${l.po_line}${l.item ? ' (' + l.item + ')' : ''}`,
-            dock: 0n, posted: 0n
+            dock: 0n, posted: 0n, damaged: 0n
           });
           totals.get(id)[side] += BigInt(l.qty);
+          if (side === 'dock') totals.get(id).damaged += BigInt(l.damaged_qty ?? 0);
         }
       }
       add(a, 'dock');
       for (const r of matches) add(r, 'posted');
-      const differences = [...totals.values()].filter(t => t.dock !== t.posted);
+      const differences = [...totals.values()].filter(t => t.posted > t.dock || t.posted < t.dock - t.damaged);
       if (differences.length) flag('medium', 'Arrival and receipt differ',
-        `${a.id} • ` + differences.map(t => `${t.label} • ${t.dock} arrived, ${t.posted} posted.`).join(' '),
+        `${a.id} • ` + differences.map(t => `${t.label} • ${t.dock} arrived, ${t.posted} posted, ${t.damaged} damaged.`).join(' '),
         'Review damage, quantities and line links at the dock.', a.id, ...matches.map(r => r.id), a.purchase_order);
     }
   });
-  check('R17', [], null, 'The exchange has no customer invoice stream. Vendor bills cannot establish customer billing.');
+  check('R17', [], null, 'Customer invoices are private to Ledger. Review unbilled shipments and credits in Ledger.');
+  const returns = reviewReturns(records, (_, type) => available(type));
   check('R18', ['shipment', 'demand_signal'], flag => {
     const groups = new Map(), signals = byId(demand);
     for (const s of shipments) if (s.kind !== 'vendor_return' && ['shipped', 'delivered'].includes(s.status)) {
@@ -298,12 +302,15 @@ export function reconcile({ feeds, events, site }, today) {
       }
     }
     for (const [id, group] of groups) {
-      const qty = sum(group), signal = signals.get(id);
-      if (qty > BigInt(signal.qty)) flag('high', 'Shipment exceeds demand',
-        `${id} calls for ${signal.qty} of ${signal.item} and ${qty} shipped.`,
-        'Review remaining demand before dispatching any more.', id, ...group.map(s => s.id));
+      const offset = returns.bySale.get(id);
+      if (offset?.blocked) continue;
+      const qty = sum(group) - (offset?.applied ?? 0n), signal = signals.get(id);
+      const sold = signal.status === 'cancelled' ? 0 : signal.qty;
+      if (qty > BigInt(sold)) flag('high', 'Shipment exceeds demand',
+        `${id} calls for ${sold} of ${signal.item} and ${qty} shipped after acknowledged returns.`,
+        'Review remaining demand before dispatching any more.', id, ...group.map(s => s.id), ...(offset?.ids ?? []));
     }
-  }, 'Only shipped or delivered lines with matching demand and item IDs count.');
+  }, 'Subtracts only matched returns counted by Desk. Sales with conflicting return links are withheld.');
   check('OPS01', ['shipment'], flag => {
     const departures = new Map();
     for (const event of valid) {
@@ -323,5 +330,9 @@ export function reconcile({ feeds, events, site }, today) {
         shipment.id, ...lines.map(l => l.demand_signal));
     }
   }, 'Uses published shipment revisions only. This reminder remains after a billing correction because Ledger does not share customer invoices or credits.');
-  return { checks, findings };
+  check('OPS02', [], available('shipment') || available('arrival') ? flag => {
+    for (const issue of returns.issues) flag('high', 'Review return links', issue.detail,
+      'Verify the original line, cancellation status and quantity in Shipping, then refresh the affected source app.', ...issue.refs);
+  } : null, 'Uses published lines and Desk acknowledgments. Inspect stock and credit decisions in the owning apps.');
+  return { checks, findings, returns };
 }

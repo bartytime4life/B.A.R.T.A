@@ -141,6 +141,16 @@ function validateFields(type, r, currency) {
     check(Array.isArray(r.shipments) && r.shipments.every(id => validId('shipment', id)) &&
       new Set(r.shipments).size === r.shipments.length, 'Invalid counted shipments.');
   }
+  if (type === 'demand_signal' && Object.hasOwn(r, 'returns')) {
+    check(Array.isArray(r.returns) && r.returns.every(id => validId('arrival', id)) &&
+      new Set(r.returns).size === r.returns.length, 'Invalid counted returns.');
+  }
+  if (type === 'arrival' && r.kind === 'customer_return') {
+    check(r.purchase_order === null && validId('shipment', r.shipment), 'Invalid original customer shipment.');
+  }
+  if (type === 'shipment' && r.kind === 'vendor_return') {
+    check(validId('arrival', r.arrival), 'Missing vendor return arrival.');
+  }
   if (type === 'stock_balance') {
     check(text(r.warehouse) && text(r.bin) && r.id === r.item + '@' + r.warehouse + '/' + r.bin,
       'Invalid stock location.');
@@ -185,6 +195,11 @@ function validateFields(type, r, currency) {
       if (type === 'arrival') {
         check(!arrivalLines.has(line.po_line), 'Duplicate order line on arrival.');
         arrivalLines.add(line.po_line);
+      }
+      if ((type === 'arrival' && r.kind === 'customer_return') || (type === 'shipment' && r.kind === 'vendor_return')) {
+        check(positive(line.qty) && validId('item', line.item), 'Invalid return item or quantity.');
+        if (type === 'shipment') check(line.demand_signal === null &&
+          validId('purchase_order', line.purchase_order) && positive(line.po_line), 'Invalid vendor return order line.');
       }
     }
   }

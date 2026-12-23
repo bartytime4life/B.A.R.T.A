@@ -41,7 +41,7 @@ function openBalance(bills, currency) {
   return cents <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(cents) : null;
 }
 
-function orderLines(data, has) {
+function orderLines(data, has, returns) {
   const vendors = byId(data.vendor ?? []), items = byId(data.item ?? []);
   const needs = byId(data.material_requirement ?? []);
   const key = (id, n) => id && n ? JSON.stringify([id, n]) : null;
@@ -54,6 +54,12 @@ function orderLines(data, has) {
     return Number.isSafeInteger(sum) ? sum : null;
   };
   const lines = [];
+  const outbound = new Map();
+  for (const r of returns) if (r.kind === 'vendor') {
+    const k = key(r.po, r.poLine);
+    if (!outbound.has(k)) outbound.set(k, []);
+    outbound.get(k).push(r.id);
+  }
   for (const order of data.purchase_order ?? []) {
     for (const line of order.lines) {
       const k = key(order.id, line.line);
@@ -72,7 +78,7 @@ function orderLines(data, has) {
         billed: has('ledger', 'vendor_invoice') ? total(billed) : null,
         mismatch,
         refs: unique([...(need?.sources ?? []), line.mr, order.requisition, order.id,
-          ...linked.map(r => r.id), order.vendor, line.item])
+          ...linked.map(r => r.id), ...(outbound.get(k) ?? []), order.vendor, line.item])
       });
     }
   }
@@ -81,14 +87,14 @@ function orderLines(data, has) {
 }
 
 // Display only an allowlist of operational fields. Outboxes may contain private extensions.
-const fields = new Set(('status name item kind qty fulfilled_qty shipments need_date release_date due_date stock_from sources ' +
+const fields = new Set(('status name item kind qty fulfilled_qty shipments returns shipment need_date release_date due_date stock_from sources ' +
   'base_unit available warehouse bin vendor purchase_order requisition arrived_date received_date ' +
   'arrival shipped_date invoice_date total credited paid currency unit price line po_line mr received_qty ' +
   'description damaged_qty demand_signal tracking_type standard_cost terms_days amount payment_date vendor_invoice').split(' '));
 function select(record) {
   return Object.fromEntries(Object.entries(record).filter(([k, v]) =>
     fields.has(k) && (['string', 'number', 'boolean'].includes(typeof v) ||
-      (['sources','shipments'].includes(k) && Array.isArray(v) && v.every(s => typeof s === 'string')))));
+      (['sources','shipments','returns'].includes(k) && Array.isArray(v) && v.every(s => typeof s === 'string')))));
 }
 
 function history(events) {
@@ -111,12 +117,12 @@ export function buildReport(snapshot, { demo = false, now = new Date() } = {}) {
   const today = demo ? '2026-12-22' : siteDate(time_zone, now);
   const data = latest(events);
   const has = (m, type) => feeds[m].state === 'verified' && feeds[m].types.includes(type);
-  const { checks, findings } = reconcile(snapshot, today);
+  const { checks, findings, returns } = reconcile(snapshot, today);
   const rows = findings.map(f => ({
     ...f, resolver: checks.find(c => c.code === f.code).resolver,
     key: fingerprint([site, f.code, [...f.refs].sort(), f.detail, f.title])
   })).sort((a, b) => severity[a.severity] - severity[b.severity] || a.code.localeCompare(b.code) || a.key.localeCompare(b.key));
-  const orders = orderLines(data, has);
+  const orders = orderLines(data, has, returns.rows);
   const receipts = (data.receipt ?? []).filter(r => r.status === 'posted');
   const posted = new Set(receipts.map(r => r.arrival).filter(Boolean));
   const unlinked = new Set(receipts.filter(r => !r.arrival).map(r => r.id));
@@ -131,7 +137,8 @@ export function buildReport(snapshot, { demo = false, now = new Date() } = {}) {
     ? 'Sole-operator mode observed' : 'Sole-operator status unverified';
   return {
     schema: 'operations.report/1', demo, today, site: { site, name, currency, time_zone, spec },
-    soleOperator, feeds, metrics, orders, dispatch: dispatch(data, has, rows), checks, findings: rows, records: history(events),
+    soleOperator, feeds, metrics, orders, dispatch: dispatch(data, has, rows, returns), returns: returns.rows,
+    checks, findings: rows, records: history(events),
     digest: fingerprint([site, today, feeds, events])
   };
 }

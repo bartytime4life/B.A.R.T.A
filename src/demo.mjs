@@ -1,12 +1,12 @@
 // Fictional December 2026 activity. Only include record types the four producers
-// publish, including the outbound 0.2.2 fields and Ledger’s linked vendor bills.
+// publish, including the 0.2.3 returns contract and Ledger’s linked vendor bills.
 import { hash } from 'node:crypto';
 import { lstatSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ownership from '../docs/alignment/ownership.json' with { type: 'json' };
 
 const december = day => `2026-12-${String(day).padStart(2, '0')}`;
-const spec = '0.2.2';
+const spec = '0.2.3';
 
 export function demoSnapshot() {
   const site = {
@@ -64,6 +64,19 @@ export function demoSnapshot() {
   // A cancelled departure warrants a Ledger review even after Desk resyncs.
   shipment(4, 20, 3, 'shipped', 'DS-2003', 'RIVER-27');
   shipment(4, 21, 3, 'cancelled', 'DS-2003', 'RIVER-27');
+  shipment(5, 18, 10, 'delivered', 'DS-2004', 'COMMUTE-8');
+  for (const [id, day, qty, damaged_qty] of [['AV-5010', 20, 2, 1], ['AV-5011', 22, 1, 0]]) {
+    add('shipping', 'arrival', id, day, 16, 'u-8', 'recorded', {
+      kind: 'customer_return', purchase_order: null, shipment: 'SH-8005',
+      arrived_date: december(day), carrier: null, tracking: null,
+      lines: [{ line: 1, po_line: 1, demand_signal: 'DS-2004', item: 'COMMUTE-8',
+        qty, damaged_qty, lot: null, serials: [] }]
+    });
+  }
+  add('desk', 'demand_signal', 'DS-2004', 21, 15, 'desk', 'confirmed', {
+    kind: 'sale', item: 'COMMUTE-8', qty: 36, due_date: december(31),
+    fulfilled_qty: 8, shipments: ['SH-8005'], returns: ['AV-5010']
+  });
 
   // Each row follows one material from its planning signal through the last
   // action taken. A safety stock purchase has no customer signal.
@@ -137,6 +150,15 @@ export function demoSnapshot() {
   racks.plan(14, 12, 'covered');
   racks.invoice(11, 11, 'approved');
   racks.invoice(16, 11, 'paid', 67200);
+  add('shipping', 'shipment', 'SH-8006', 21, 14, 'u-8', 'shipped', {
+    kind: 'vendor_return', arrival: 'AV-5001', vendor: 'VEN-3001', customer: null,
+    ship_to: 'Example vendor', shipped_date: december(21), carrier: null, tracking: null,
+    lines: [{ line: 1, demand_signal: null, purchase_order: 'PO-4001', po_line: 1,
+      item: 'RACK-26', qty: 2, stock_module: 'purchasing', lot: null, serials: [] }]
+  });
+  add('purchasing', 'stock_balance', 'RACK-26@SHOP/A-1', 21, 15, 'u-3', 'active', {
+    item: 'RACK-26', warehouse: 'SHOP', bin: 'A-1', qty: 10, available: 10
+  });
 
   // The rider order grew by six bikes after 48 wheels had been ordered.
   // Only 36 reached the dock. The supplier billed 42 at $98 instead of $87.
