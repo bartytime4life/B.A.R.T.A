@@ -126,9 +126,39 @@ async function start() {
   if (!session.user) return auth(session.setup);
   await refresh();
 }
+
+function startDrafts() {
+  const owner = data.user.login;
+  window.suiteDrafts?.start(['Workflow', owner, data.user.role, data.site?.id], {
+    active: () => data?.user.login === owner,
+    root: () => drawer.open ? drawer : null,
+    context() {
+      const kind = $('#create', drawer) ? 'create' : $('#note', drawer) ? 'note' : '';
+      if (!kind) return null;
+      return {kind, id:active?.id, version:active?.version,
+        count:drawer.querySelectorAll('.line-block').length};
+    },
+    open(d) {
+      if (!canWrite() || drawer.open || parked?.owner === owner) return false;
+      if (d.kind === 'create') taskForm();
+      else if (d.kind === 'note' && data.tasks.some(t => t.id === d.id && t.version === d.version))
+        detail(d.id).catch(fail);
+      else return false;
+      return true;
+    },
+    after() {
+      editing = true;
+    }
+  });
+}
+if (window.suiteDrafts) new MutationObserver(() => {
+  if (data && !drawer.open && !parked) window.suiteDrafts.discard();
+}).observe(drawer, {attributes:true,attributeFilter:['open']});
+
 async function refresh(force = false) {
   data = await api(force ? 'refresh' : 'state');
   render();
+  startDrafts();
 }
 
 function render() {
@@ -425,6 +455,7 @@ function accountForm(kind, member) {
 async function change(task, fields, message) {
   let failure;
   try { await api('tasks', { id:task.id, version:task.version, ...fields }); } catch (error) { failure = error; }
+  if (!failure) window.suiteDrafts?.discard();
   if (!data) throw failure;
   editing = false;
   await refresh();
@@ -460,7 +491,7 @@ async function execute(target) {
     case 'refresh': await refresh(true); return toast('Records refreshed');
     case 'new': return taskForm();
     case 'close': if (!editing || confirm('Discard what you typed?')) drawer.close(); return;
-    case 'logout': await api('logout', {}); data = null; page = 'mine'; return auth(false);
+    case 'logout': window.suiteDrafts?.stop(); await api('logout', {}); data = null; page = 'mine'; return auth(false);
     case 'addMember': return accountForm('team');
     case 'password': return accountForm('password');
     case 'take': return change(active, { action:'take' }, 'This task is yours');
