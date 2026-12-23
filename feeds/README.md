@@ -39,6 +39,10 @@ The default My Drive mount is `G:\My Drive`. If different, set `DESK_GOOGLE_MY_D
 
 Use **Check all Google Drive profiles** for a temporary ten-profile cloud audit and **Check Google Drive now** for registered suppliers. A successful profile audit does not clear a supplier incident. If you switch drives, an existing alert on the old drive remains until verified there.
 
+Each scheduled Google Drive check compares the access token expiry before and after the metadata requests. rclone renews access as needed. **Purchasing** shows the current expiry and the latest renewal observed since startup. A normal expiry needs no action. A successful renewal also appears in the full **Drive alerts** history.
+
+If Google rejects the saved grant or the refresh token is missing, Windows sends one sign-in alert for the account across all profiles. Choose **Connect Google Drive** in **Purchasing** and use the same account. Monitoring retries automatically and reports recovery after verification. For a network outage, restore connectivity and wait for the next check. No new sign-in is needed just because the network is down.
+
 For a live test, run `npm run test:google-drive` on Windows. Override `DESK_TEST_GOOGLE_DRIVE` if My Drive is mounted elsewhere. Open the printed temporary folder in Drive web using the desktop account. After all three folders sync, rename `suppliers` to `original` and `late` to `suppliers`. Wait for the ten week 2 results, then rename `suppliers` to `processed` and `early` to `suppliers`. The test checks week 1 at 10:00, supplier isolation and an unchanged control desk before cleaning up its files. Use only the printed test folder.
 
 ### Private monitoring

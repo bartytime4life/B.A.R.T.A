@@ -620,6 +620,8 @@ async function sharingStatus(){
         control("Check Google Drive now","probe");
         control("Check all Google Drive profiles","audit");
         node(g,"small","Last connection check · "+new Date(google.lastProbe).toLocaleString());
+        if(google.expiresAt)node(g,"small","Automatic renewal enabled · Current access token expires "+new Date(google.expiresAt).toLocaleString());
+        if(google.lastRenewal)node(g,"small","Automatic renewal observed · "+new Date(google.lastRenewal).toLocaleString());
       }
       if(google.configured)control("Disconnect Google Drive","disconnect");
       if(google.error)node(g,"small",google.error);
