@@ -32,7 +32,7 @@ They don't open each other's databases, and they don't call each other over the 
 ![A change reaches the other apps in three steps. A new file is added, the list beside the files gets its size and SHA-256 fingerprint, and each app checks every file against the list before using it. If everything matches, the records appear. If not, the app keeps the last good copy and says which file to look at.](images/shared-files.png)
 
 ```text
-C:\BusinessData\outbox\
+C:\SiteData\outbox\
     purchasing\   orders, items, vendors, stock, receipts    written by Purchasing Manager
     desk\         sales, and parts needed for builds         written by the Production Demand Desk
     ledger\       customers, vendor bills, payments          written by Accounting

@@ -17,6 +17,7 @@ There are three ways in. Pick one.
 - An internet connection for the setup. The apps don't need one afterwards.
 - One Windows account to run everything. Install, start and update the apps from that same account.
 - If you already use any of these apps, make a backup in it first.
+- If you already use the Production Demand Desk, run its **setup.cmd** once more too. That's [how the installer finds it](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/install.md). Otherwise you may get a second, empty desk.
 
 ## The whole suite
 
@@ -41,7 +42,7 @@ Get-FileHash "$HOME\Downloads\BusinessSuiteSetup.exe"
 
 ### 2. Make a folder for your records
 
-All the apps share one folder. Make it on this PC's own disk, for example `C:\BusinessData`. The apps refuse a folder inside Dropbox, OneDrive or Google Drive, because syncing a live database can damage it.
+All the apps share one folder. Make it on this PC's own disk, for example `C:\SiteData`. The apps refuse a folder inside Dropbox, OneDrive or Google Drive, because syncing a live database can damage it.
 
 Open Notepad, paste this, change the first three values, and save it in that folder as `site.json`. Under **Save as type**, choose **All files**, or Notepad adds `.txt` to the name.
 
@@ -85,7 +86,7 @@ Or paste this into PowerShell, with your own folder in the second line:
 
 ```powershell
 foreach ($app in 'SHIPPING','PURCHASING','DESK','LEDGER','SALES','OPERATIONS','WORKFLOW') {
-  [Environment]::SetEnvironmentVariable($app + '_DATA_ROOT', 'C:\BusinessData', 'User')
+  [Environment]::SetEnvironmentVariable($app + '_DATA_ROOT', 'C:\SiteData', 'User')
 }
 ```
 

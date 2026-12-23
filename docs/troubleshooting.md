@@ -24,7 +24,7 @@ Find the words you see on the screen, and what to do about them.
 | It says | Do this |
 | --- | --- |
 | **address already in use** | The app is already running, so just open the page. After an update it runs [without a window](#stop-an-app-that-has-no-window). If it's another program, close that one, or [choose another port](settings.md#settings-in-windows) |
-| **The data root must be a full path** | Set `SHIPPING_DATA_ROOT` to the whole path, such as `C:\BusinessData` |
+| **The data root must be a full path** | Set `SHIPPING_DATA_ROOT` to the whole path, such as `C:\SiteData` |
 | **is inside a synced folder** | Move the shared folder out of Dropbox, OneDrive or Google Drive. On many PCs, Desktop and Documents are inside OneDrive. Then correct the setting for every app |
 | **site.json is not valid** | The rest of the line says which value is wrong. Compare it with [the example](install.md#2-make-a-folder-for-your-records) |
 | **Existing data was found at … and none at …** | You have records from before the shared folder. Move that file to the place it names, then start again. [How to move](alignment/data-root.md#moving-an-existing-installation-into-a-data-root) |

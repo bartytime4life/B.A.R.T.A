@@ -28,7 +28,7 @@ It works for addresses in the United States. For other countries, make the label
 
 Open **Settings → Carrier software**, tick the program and choose **Save**. The page then shows its folder. You'll need it in the next step.
 
-![Carrier software in Settings, with UPS WorldShip ticked and its folder, C:\BusinessData\shipping\ups.](images/screen-carriers.png)
+![Carrier software in Settings, with UPS WorldShip ticked and its folder, C:\SiteData\shipping\ups.](images/screen-carriers.png)
 
 The folder now holds three files. Leave their names and first lines as they are.
 

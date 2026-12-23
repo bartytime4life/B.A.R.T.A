@@ -16,6 +16,9 @@ From a truck at the door to stock you can use. The dock counts, and Purchasing M
 
 Write the AV number on the packing slip. It's how everyone else will find this delivery.
 
+> [!TIP]
+> Is someone new at the dock? Print the [dock card](dock-card.pdf) and hang it by the door. It has these steps and the ones for shipping on one page.
+
 ## What you see on an order
 
 ![Expected. PO-4002 is late, with 36 trail wheels received and 12 still expected. PO-4003 has 8 frames waiting to be posted. PO-4005 has 24 brake sets received, 24 waiting to be posted and 12 still expected.](images/screen-expected.png)

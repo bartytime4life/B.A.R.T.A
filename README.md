@@ -10,7 +10,8 @@
   <a href="docs/suite.md"><b>The suite</b></a> &nbsp;·&nbsp;
   <a href="docs/how-it-works.md"><b>How it works</b></a> &nbsp;·&nbsp;
   <a href="docs/faq.md"><b>Questions</b></a> &nbsp;·&nbsp;
-  <a href="https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/wiki"><b>Wiki</b></a>
+  <a href="https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/wiki"><b>Wiki</b></a> &nbsp;·&nbsp;
+  <a href="https://bartaaisolutions.com/#contact"><b>Contact</b></a>
 </p>
 
 <p align="center">
@@ -25,18 +26,16 @@ It runs on a Windows PC you own and keeps its records there. There is no cloud a
 
 ## See it work
 
-<table>
-<tr>
-<td width="50%"><img src="docs/images/receive.gif" alt="Animation on a phone. Goods in: open the order, enter that 12 wheels arrived, save, and a few seconds later the arrival is posted as GR-6005."></td>
-<td width="50%"><img src="docs/images/ship.gif" alt="Animation on a phone. Goods out: open the sale, pack 4 of the 7 bikes, add the UPS tracking number at pickup, and the bikes are taken out of stock."></td>
-</tr>
-<tr>
-<td valign="top"><b>A box arrives.</b> Find the order, enter what you counted and what was damaged, and save. Lots and serial numbers are asked for only when an item needs them.</td>
-<td valign="top"><b>A box leaves.</b> The customer, address and units left are already filled in. Send one order in as many boxes as you like, and hold packed boxes until the carrier comes.</td>
-</tr>
-</table>
+<p align="center">
+  <img src="docs/images/receive.gif" width="410" alt="Animation on a phone. Goods in: open the order, enter that 12 wheels arrived, save, and a few seconds later the arrival is posted as GR-6005.">
+  <img src="docs/images/ship.gif" width="410" alt="Animation on a phone. Goods out: open the sale, pack 4 of the 7 bikes, add the UPS tracking number at pickup, and the bikes are taken out of stock.">
+</p>
 
-[See every screen in a picture tour](docs/tour.md)
+**A box arrives.** Find the order, enter what you counted and what was damaged, and save. Lots and serial numbers are asked for only when an item needs them.
+
+**A box leaves.** The customer, address and units left are already filled in. Send one order in as many boxes as you like, and hold packed boxes until the carrier comes.
+
+[See every screen in a picture tour](docs/tour.md), or [pass on the one-page brief](docs/brief.pdf) (PDF).
 
 ## Try it in two minutes
 
@@ -77,24 +76,15 @@ Here is one order going through all of them. The numbers are from a real run wit
 
 ## It notices when something doesn't add up
 
-<table>
-<tr>
-<td width="56%"><img src="docs/images/screen-checks.png" alt="The Checks page. AV-0004 and GR-6003 disagree: 22 arrived, 24 posted. AV-0003 arrived 5 days ago and isn't posted. A third check was closed with a reason."></td>
-<td valign="top">
+- **A delivery nobody posted.** It was counted more than two days ago and still isn't in stock.
+- **A receipt that doesn't match the count.** 22 arrived and 24 were posted.
+- **More shipped than sold.** Down to the sale and the shipment.
 
-**A delivery nobody posted.** It was counted more than two days ago and still isn't in stock.
+<p align="center">
+  <img src="docs/images/screen-checks.png" width="760" alt="The Checks page. AV-0004 and GR-6003 disagree: 22 arrived, 24 posted. AV-0003 arrived 5 days ago and isn't posted. A third check was closed with a reason.">
+</p>
 
-**A receipt that doesn't match the count.** 22 arrived and 24 were posted.
-
-**More shipped than sold.** Down to the sale and the shipment.
-
-Each one opens the record it's about. It goes away once the numbers agree, or you close it with a reason, and it comes back if they change.
-
-[What each check looks for](docs/checks.md)
-
-</td>
-</tr>
-</table>
+Each one opens the record it's about. It goes away once the numbers agree, or you close it with a reason, and it comes back if they change. [What each check looks for](docs/checks.md)
 
 ## The same app at the dock door
 
@@ -116,10 +106,12 @@ Because the files are plain, your own numbers are easy to use. This chart comes 
 ## Get started
 
 1. Download and run [BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe). It installs all seven apps and their backup for your Windows account. Windows may warn you first, because the installer isn't signed.
-2. Make one folder for your records, such as `C:\BusinessData`, and tell each app where it is.
+2. Make one folder for your records, such as `C:\SiteData`, and tell each app where it is.
 3. Open **Start → Business Suite → Shipping & Receiving**, then <http://127.0.0.1:4340> in your browser, and create the first account.
 
 The [install guide](docs/install.md) goes through each step, and covers using this app without the others.
+
+**Want a hand?** [Barta AI Solutions](https://bartaaisolutions.com/#contact) makes the suite. Ask there about setting it up, or a version that fits your business.
 
 ## Guides
 

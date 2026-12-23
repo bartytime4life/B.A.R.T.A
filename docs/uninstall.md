@@ -1,6 +1,6 @@
 # Uninstall
 
-There's no uninstall button yet, and nothing appears under **Settings → Apps** in Windows. The apps live in ordinary folders, so taking them off means deleting those by hand. It's seven short steps, and your records stay until you decide otherwise.
+There's no single uninstall button yet, and nothing appears under **Settings → Apps** in Windows. The apps live in ordinary folders, so taking them off means deleting those by hand. It's seven short steps, and your records stay until you decide otherwise.
 
 ![Taking it off a PC. Make a last backup, close the apps, delete two scheduled tasks, delete the programs, clear the settings. Keep your records and your backups.](images/uninstall.png)
 
@@ -18,10 +18,17 @@ There's no uninstall button yet, and nothing appears under **Settings → Apps**
 ## 2. Close the apps
 
 1. Close the black window of each app.
-2. Quit the Production Demand Desk: right-click its icon near the clock and choose **Quit**.
+2. The Production Demand Desk has its own uninstaller. Open its folder, normally `%LOCALAPPDATA%\Programs\Business Suite\Production-demand-desk`, double-click **uninstall.cmd** and type `y`. It stops the desk, removes its shortcuts, and tells you where its records and backups are.
 3. Close the Central Storage Backup window.
 
 An app that restarted after an update has no window. The end of the next step takes care of it.
+
+<details>
+<summary>The desk has no uninstall.cmd</summary>
+
+Then it's an older copy. Right-click its icon near the clock and choose **Quit**. Press **Windows+R**, type `shell:startup`, press **Enter**, and delete **Production Demand Desk Monitor**. Do the same with `shell:programs` and **Production Demand Desk**.
+
+</details>
 
 ## 3. Delete the scheduled tasks
 
@@ -30,7 +37,7 @@ An app that restarted after an update has no window. The end of the next step ta
 3. Right-click each of these and choose **Delete**:
    - **Business Suite Updates**, followed by a code for your Windows account
    - **Central Storage Backup**
-4. Press **Windows+R**, type `shell:startup`, press **Enter**, and delete **Production Demand Desk Monitor**. Delete any other shortcut you put there for these apps.
+4. Did you make an app start with Windows? Press **Windows+R**, type `shell:startup`, press **Enter**, and delete its shortcut.
 5. Sign out of Windows and back in. Now nothing of the suite is running, and nothing starts it again.
 
 ## 4. Delete the programs
@@ -44,8 +51,6 @@ Paste each of these into the address bar of File Explorer, check what's there, a
 | `%LOCALAPPDATA%\CentralStorage` | Node.js, fetched for the apps |
 | `%LOCALAPPDATA%\Business Central Storage Backup` | Python, fetched for the apps |
 | `%LOCALAPPDATA%\ProductionDemandDesk` | The desk's log and settings. Keep `Exports` if you need the lists in it |
-
-The desk also has a Start menu entry of its own. Press **Windows+R**, type `shell:programs`, press **Enter**, and delete **Production Demand Desk**.
 
 > [!WARNING]
 > **Did you ever set up a shared folder?** If not, some apps kept their records inside their own program folder. Look for files ending in `.sqlite` or `.sqlite3` in each one, and move them somewhere safe before you delete it.
@@ -66,7 +71,7 @@ These are your business records. Many must be kept for years, so ask your accoun
 
 | Folder | What's in it |
 | --- | --- |
-| Your shared folder, such as `C:\BusinessData` | Orders, stock, arrivals, shipments, sales to ship and the books |
+| Your shared folder, such as `C:\SiteData` | Orders, stock, arrivals, shipments, sales to ship and the books |
 | `%USERPROFILE%\.barta-sales` | Quotes and orders from Sales |
 | `%USERPROFILE%\.workflow` | Tasks and notes from Workflow |
 
@@ -90,6 +95,8 @@ The suite's backup remembers every app it has protected, so it has to be told th
 If you skip steps 3 and 4, every backup fails with **Previously protected projects missing**, and [updates stop too](updates.md). That's its safety net against losing an app by accident. Afterwards the update status keeps a line saying that this app was deferred, which does no harm.
 
 If you only want it out of the way, leave the folder where it is and don't start the app. Then there's nothing to clear up.
+
+**Want to take off one of the others?** Follow its own guide: [Sales](https://github.com/bartytime4life/Sales/blob/main/docs/uninstall.md), [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/guide/Uninstall.md), [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/uninstall.md) or [Operations](https://github.com/bartytime4life/Operations/blob/main/docs/guide/Move-or-uninstall.md).
 
 **Did you install only this app from a ZIP?** Then delete its folder. If no other app on the PC uses Central Storage Backup, delete its task too, as in [step 3](#3-delete-the-scheduled-tasks), and the folder `Business-Central-storage-Backup` beside this app's. Your shared folder stays.
 

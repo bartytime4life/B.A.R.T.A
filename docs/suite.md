@@ -48,6 +48,8 @@ What you save here reaches Purchasing Manager and the desk within about a minute
 
 If the delivery already has a receipt, choose **Link receipt** there instead of posting a second one. Goods you return to a vendor appear under **Receiving → Vendor returns**, where **Take out of stock** finishes the job.
 
+[Purchasing Manager's own guides](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/guide/Home.md) · [Receiving there](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/guide/Receiving.md)
+
 ### Production Demand Desk
 
 *What to build, when, and what has been sold.*
@@ -58,9 +60,11 @@ If the delivery already has a receipt, choose **Link receipt** there instead of 
 
 1. Set the Monday of week 1 under **Settings → Planning calendar**. If more than one person uses the desk, choose **Turn on sign-in** at the top too.
 2. Open **Settings → Export files** and choose **Turn on**. **One desk can share for a business, and that choice is permanent**, so pick the real one.
-3. If you use Purchasing Manager, open **Purchasing** and choose **Use Purchasing Manager**, so that both work from the same stock.
+3. If you use Purchasing Manager, give each part you buy the same item ID as there, under **Settings → Item policies**. Then open **Purchasing** and choose **Use Purchasing Manager**, so that both work from the same stock.
 
 Now and then a shipment waits under **Sales & POS** because the desk can't tell where the goods came from. Choose **Count shipment** and the location, or **Already recorded here** if someone had taken those units out by hand.
+
+[The desk's own guides](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/README.md) · [Its connections](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/connect-apps.md)
 
 ### Accounting
 
@@ -73,10 +77,11 @@ Now and then a shipment waits under **Sales & POS** because the desk can't tell 
 1. Use the online edition, which is the one that opens at port 8766. Once `LEDGER_DATA_ROOT` is set, its **Launch.cmd** starts that one.
 2. An owner opens **Settings → Shipping & Receiving** and chooses **Share customers and read shipments**. It's off until then, because it puts every customer's name and address in the shared folder.
 3. After a shipment leaves, open **Invoices → Shipments** and choose **Create invoice**. The customer, units and prices are filled in. A person adds the invoice number, checks it and posts it.
+4. To enter vendor bills from the same orders you receive, open **Settings → Purchasing Manager** and choose **Read orders**.
 
 When goods come back, the same list says what to credit, at the price that was invoiced. A shipment without an invoice after five days is pointed out there too.
 
-If your Accounting holds several companies, whoever runs it chooses the one that ships. See [its guide](https://github.com/bartytime4life/Accounting#invoices-for-shipments-from-shipping--receiving).
+If your Accounting holds several companies, whoever runs it chooses the one that ships. [How invoices for shipments work there](https://github.com/bartytime4life/Accounting#invoices-for-shipments-from-shipping--receiving)
 
 ### Sales
 
@@ -86,7 +91,9 @@ If your Accounting holds several companies, whoever runs it chooses the one that
 
 **You get** its orders by way of the desk, under the number the customer knows, such as SO-1001. **It gets** the shipment, the carrier and the tracking number on each order, so the person on the phone can answer without walking to the dock.
 
-It needs the desk's ID in `SALES_DESK_ID`, and the same private token in `DESK_POS_TOKEN` for both apps. Follow [Sales' own guide](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#enable-the-feeds).
+It needs the desk's ID in `SALES_DESK_ID`, and the same private token in `DESK_POS_TOKEN` for both apps. [How to set both](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#enable-the-feeds)
+
+[Sales' own guides](https://github.com/bartytime4life/Sales/blob/main/docs/README.md) · [A tour of Sales](https://github.com/bartytime4life/Sales/blob/main/docs/tour.md)
 
 ### Operations
 
@@ -95,6 +102,8 @@ It needs the desk's ID in `SALES_DESK_ID`, and the same private token in `DESK_P
 ![Outbound sales in Operations: 4 of 4 Trail 29 bikes shipped for DS-0001, 3 of 6 Commuter 8 bikes packed for DS-0002, and 5 bikes still to ship for DS-0003.](images/suite-operations.png)
 
 It compares the records of all the apps and points out where they disagree. It changes nothing, and it has no sign-in, so open it on the PC itself. The three [checks](checks.md) on the dock's own page use the same rules.
+
+[Its own guides](https://github.com/bartytime4life/Operations/blob/main/docs/guide/Home.md) · [Review a shift with it](https://github.com/bartytime4life/Operations/blob/main/docs/guide/Review-a-shift.md)
 
 ### Workflow
 
@@ -105,6 +114,8 @@ It compares the records of all the apps and points out where they disagree. It c
 It turns open work into tasks. For the dock, those are **Match a dock arrival**, **Pack and ship sale**, **Send packed shipment** and **Review customer return**. A task closes when the records show that the work is done, so nobody has to tick it off. Tasks about invoices and credits are the exception. A person confirms those, because Accounting keeps its invoices private.
 
 Under **Team**, choose who has which duty.
+
+[Its own guide](https://github.com/bartytime4life/Workflow#readme)
 
 ### Central Storage Backup
 

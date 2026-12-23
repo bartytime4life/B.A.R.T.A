@@ -30,7 +30,11 @@ Only to install and update. Receiving, shipping and everything else carry on wit
 
 ### What does it cost?
 
-Prices and terms aren't published. [Open an issue](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/issues) and tell us a little about your business.
+Prices and terms aren't published. [Ask Barta AI Solutions](https://bartaaisolutions.com/#contact), who make it, and tell them a little about your business.
+
+### Can I use or change the code?
+
+You can read all of it here. There's no license yet, so [ask first](https://bartaaisolutions.com/#contact) before you reuse or change it.
 
 ### Is it finished?
 
@@ -78,7 +82,7 @@ No. It shows on the shipment and on the order in Sales, and you pass it on.
 
 ### Where are my records?
 
-In one folder on your PC that you choose, such as `C:\BusinessData`. [What goes where](install.md#what-goes-where)
+In one folder on your PC that you choose, such as `C:\SiteData`. [What goes where](install.md#what-goes-where)
 
 ### Does anyone else see them?
 
@@ -134,7 +138,7 @@ Your copy keeps running. It needs no server of ours and no account, and your rec
 
 ### How do I get rid of it?
 
-There's no uninstaller. The [uninstall guide](uninstall.md) goes through it in seven steps, and your records stay unless you delete them yourself.
+There's no single uninstall button. The [uninstall guide](uninstall.md) goes through it in seven steps, and your records stay unless you delete them yourself.
 
 ---
 

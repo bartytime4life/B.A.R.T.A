@@ -33,6 +33,7 @@ Everything about Shipping & Receiving, from the first install to taking it off a
 
 - [A tour in pictures](tour.md): every screen, in the order of a day at the dock
 - [Questions and answers](faq.md): what people ask before they start, and after
+- [The brief](brief.pdf): one page to pass on to someone who hasn't seen it (PDF)
 
 **Set it up**
 
@@ -42,6 +43,7 @@ Everything about Shipping & Receiving, from the first install to taking it off a
 
 **Use it every day**
 
+- [Dock card](dock-card.pdf): the daily steps on one page, to print and hang by the door (PDF)
 - [Receive goods](receiving.md): count it in, with damage, lots and serial numbers
 - [Ship goods](shipping.md): pack, hand over and track
 - [Returns](returns.md): from customers, and to vendors

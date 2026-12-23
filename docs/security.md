@@ -75,7 +75,7 @@ Nobody outside the project has audited the code. It's public, so you or someone 
 
 ## Report a security problem
 
-[Open an issue](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/issues) that says a security problem was found and how to reach you. Issues are public, so leave out how to exploit it, and any customer details, until someone answers.
+Tell [Barta AI Solutions](https://bartaaisolutions.com/#contact), who make the app, and say how to reach you. Don't open an issue on GitHub for it, because issues are public.
 
 ---
 

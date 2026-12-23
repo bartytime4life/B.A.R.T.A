@@ -14,7 +14,7 @@ Open PowerShell in the app's folder and run this. The first folder is your share
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Ensure-Node.ps1 `
-  docs\examples\to-spreadsheet.mjs C:\BusinessData C:\Reports
+  docs\examples\to-spreadsheet.mjs C:\SiteData C:\Reports
 ```
 
 On the sample dock it answers with this, and these are the bars in the chart:

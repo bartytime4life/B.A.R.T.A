@@ -10,6 +10,7 @@ The newest first. The suite updates itself, so you don't need to do anything for
 - **Help inside the app.** Every page has a **Help** link, and it works without the internet.
 - **Bars show where every unit is.** Each order shows what's received, waiting and expected. Each sale shows what's fulfilled, packed and still to ship.
 - **New guides** for installing, updating, backing up, uninstalling and every daily task, with pictures. They're in [docs](docs/README.md) and in the [wiki](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/wiki).
+- **Two pages to print.** A [dock card](docs/dock-card.pdf) to hang by the door, and a [brief](docs/brief.pdf) to pass on.
 - **Your records in a spreadsheet.** A small script turns the shared files into two spreadsheets. [Your data](docs/your-data.md)
 
 ### Nothing half-typed is lost

@@ -9,7 +9,7 @@ import { join } from "node:path";
 const [root, out] = process.argv.slice(2);
 if (!root || !out) {
   console.error(
-    "Name the shared folder, and a folder for the spreadsheets. For example: C:\\BusinessData C:\\Reports",
+    "Name the shared folder, and a folder for the spreadsheets. For example: C:\\SiteData C:\\Reports",
   );
   process.exit(1);
 }

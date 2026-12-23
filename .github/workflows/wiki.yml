@@ -32,7 +32,7 @@ jobs:
           echo "::add-mask::$login"
           git config --global "http.$GITHUB_SERVER_URL/.extraheader" "Authorization: basic $login"
           if ! git clone --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.wiki.git" "$RUNNER_TEMP/wiki"; then
-            echo "::error title=The wiki has no first page yet::GitHub creates the wiki when someone saves its first page. Open $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/wiki/_new, choose Save page, then run this again."
+            echo "::error title=The wiki has no first page yet::GitHub creates the wiki when someone saves its first page. Tick Wikis under Features in the repository's settings, open $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/wiki/_new, choose Save page, then run this again."
             exit 1
           fi
       - name: Publish the pages

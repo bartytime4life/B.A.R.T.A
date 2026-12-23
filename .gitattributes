@@ -1,3 +1,5 @@
 * text=auto eol=lf
-# The pictures are for the guides on GitHub. Installers and updates leave them out.
+*.pdf binary
+# These are for reading on GitHub. Installers and updates leave them out.
 docs/images export-ignore
+docs/brief.pdf export-ignore

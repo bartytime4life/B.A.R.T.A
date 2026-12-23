@@ -1,5 +1,6 @@
-// Draws every picture in docs/images from the app's own sample dock, so they can be made again
-// whenever a screen changes. Needs Google Chrome, and ffmpeg for the two animations.
+// Draws every picture in docs/images, and the two printed pages in docs, from the app's own sample
+// dock, so they can be made again whenever a screen changes. Needs Google Chrome, and ffmpeg for the
+// two animations.
 //   node .github/pictures/make.mjs                    every picture
 //   node .github/pictures/make.mjs hero quantities    only these
 //   node .github/pictures/make.mjs frame shot.png suite-sales    puts a frame around a screenshot
@@ -9,6 +10,7 @@ import { join } from "node:path";
 import { chromium } from "playwright";
 import { createDemo, serve } from "../../demo.mjs";
 import { pictures } from "./diagrams.mjs";
+import { sheets } from "./sheets.mjs";
 import { walkthroughs } from "./walkthroughs.mjs";
 
 const root = join(import.meta.dirname, "../..");
@@ -19,17 +21,32 @@ mkdirSync(images, { recursive: true });
 const browser = await chromium.launch({ channel: "chrome" });
 const uri = (png) => "data:image/png;base64," + png.toString("base64");
 
-async function draw(name, html, scale = 2) {
+async function show(html, scale, name = "") {
   const page = await browser.newPage({ deviceScaleFactor: scale });
   await page.setContent(
-    `<!doctype html><meta charset="utf-8"><style>${style}</style><div id="picture">${html}</div>`,
+    `<!doctype html><html lang="en"><meta charset="utf-8"><title>${name}</title><style>${style}</style><div id="picture">${html}</div>`,
   );
   await page.evaluate(() => document.fonts.ready);
+  return page;
+}
+async function draw(name, html, scale = 2) {
+  const page = await show(html, scale);
   await page
     .locator("#picture")
     .screenshot({ path: join(images, name + ".png"), omitBackground: true });
   await page.close();
   console.log("docs/images/" + name + ".png");
+}
+async function print(name, title, html) {
+  const page = await show(html, 2, title.replace("&", "&amp;"));
+  await page.pdf({
+    path: join(root, "docs", name + ".pdf"),
+    preferCSSPageSize: true,
+    printBackground: true,
+    tagged: true,
+  });
+  await page.close();
+  console.log("docs/" + name + ".pdf");
 }
 const frame = (png) => `<style>#picture { padding: 26px 40px 34px }</style>
   <div class="window"><img src="${uri(png)}"></div>`;
@@ -167,7 +184,7 @@ const screens = {
     await page.locator(".path").evaluateAll((all) => {
       for (const el of all)
         el.textContent = el.textContent
-          .replace(/\S*shipping-demo-\w+/, "C:\\BusinessData")
+          .replace(/\S*shipping-demo-\w+/, "C:\\SiteData")
           .replaceAll("/", "\\");
     });
     return card(page, "Carrier software").screenshot();
@@ -182,6 +199,10 @@ const screens = {
 const inside = {
   async heroWindow(dock) {
     const page = await dock.open(1340, 940, 1.5);
+    return page.screenshot();
+  },
+  async briefWindow(dock) {
+    const page = await dock.open(720, 700, 3);
     return page.screenshot();
   },
   async heroPhone(dock) {
@@ -278,7 +299,7 @@ if (wanted[0] === "frame") {
   const sample = await dock();
   try {
     const data = { counts: counts(), days: days(sample), screens: {} };
-    if (["hero", "social-preview", "phones"].some(asked))
+    if (["hero", "social-preview", "phones", "brief"].some(asked))
       await Promise.all(
         Object.entries(inside).map(async ([name, take]) => {
           data.screens[name] = uri(await take(sample));
@@ -289,6 +310,8 @@ if (wanted[0] === "frame") {
     for (const [name, html] of Object.entries(pictures))
       if (asked(name))
         await draw(name, html(data), name === "social-preview" ? 1 : 2);
+    for (const [name, [title, html]] of Object.entries(sheets))
+      if (asked(name)) await print(name, title, html(data));
   } finally {
     sample.close();
   }

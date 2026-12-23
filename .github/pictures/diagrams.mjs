@@ -32,12 +32,13 @@ const paths = {
   clock: "M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M12 7.500V12l3 2",
   pin: "M12 21c4-4.500 6-7.700 6-11a6 6 0 0 0-12 0c0 3.300 2 6.500 6 11zM9.800 10a2.200 2.200 0 1 0 4.400 0 2.200 2.200 0 1 0-4.400 0",
 };
-const icon = (name) =>
+export const icon = (name) =>
   `<svg class="icon" viewBox="0 0 24 24"><path d="${paths[name]}"/></svg>`;
-const badge = (name, tone = "") =>
+export const badge = (name, tone = "") =>
   `<span class="badge ${tone}">${icon(name)}</span>`;
-const chip = (text, tone = "") => `<span class="chip ${tone}">${text}</span>`;
-const number = (text) => chip(text, "number");
+export const chip = (text, tone = "") =>
+  `<span class="chip ${tone}">${text}</span>`;
+export const number = (text) => chip(text, "number");
 const title = (text, lead) => `<h1>${text}</h1><p class="lead">${lead}</p>`;
 
 const apps = {
@@ -464,7 +465,7 @@ const onYourPc = () => {
       "",
       "folder",
       "Your records",
-      "the shared folder you choose, such as C:\\BusinessData",
+      "the shared folder, such as C:\\SiteData",
       [
         ["shipping", "this app’s database"],
         ["outbox", "files the apps share"],
@@ -508,7 +509,7 @@ const uninstall = () => {
     ${title("Taking it off a PC", "Work down the list. The programs go. Your records stay until you decide otherwise")}
     <div class="layers">
     ${step("sand", "download", "1. Make a last backup", "And copy it somewhere else, so you can always come back.", chip("First", "amber"))}
-    ${step("rose", "cross", "2. Close the apps", "Close their windows, and quit the Demand Desk from its tray icon.", chip("Stop", "amber"))}
+    ${step("rose", "cross", "2. Close the apps", "Close their windows, and run the Demand Desk’s own uninstall.cmd.", chip("Stop", "amber"))}
     ${step("rose", "clock", "3. Delete the two scheduled tasks", "Central Storage Backup and Business Suite Updates, in Task Scheduler.", go)}
     ${step("rose", "trash", "4. Delete the programs", "The Business Suite folder, the Start menu folder and the private Node.js and Python.", go)}
     ${step("rose", "wrench", "5. Clear the settings", "The variables you added for your account, such as SHIPPING_DATA_ROOT.", go)}

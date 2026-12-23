@@ -22,5 +22,6 @@ Pages that someone makes in the wiki by hand are left alone.
 
 GitHub creates a wiki only when someone saves its first page. If the **Wiki** run says that the wiki isn't there yet:
 
-1. Open [the first page](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/wiki/_new), and choose **Save page**. What it says doesn't matter.
-2. Open [the Wiki workflow](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/actions/workflows/wiki.yml), and choose **Run workflow**.
+1. Open [Settings](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/settings), and tick **Wikis** under **Features**.
+2. Open [the first page](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/wiki/_new), and choose **Save page**. What it says doesn't matter.
+3. Open the failed run under [Wiki](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/actions/workflows/wiki.yml), and choose **Re-run jobs**.
