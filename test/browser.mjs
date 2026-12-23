@@ -1,0 +1,95 @@
+// Drives the app in Chrome: first account, recording an arrival, matching its receipt.
+// Set SHOTS to a folder to keep screenshots.
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { join } from "node:path";
+import { chromium } from "playwright";
+import { createServer } from "../server.mjs";
+import { place } from "../snapshot.mjs";
+import { createStore } from "../store.mjs";
+import { makeSite } from "./site.mjs";
+
+const site = makeSite();
+const store = createStore(place(site.env));
+const server = createServer(store).listen(0, "127.0.0.1");
+await once(server, "listening");
+const browser = await chromium.launch({ channel: "chrome" });
+try {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  const shot = (name) =>
+    process.env.SHOTS &&
+    page.screenshot({
+      path: join(process.env.SHOTS, name + ".png"),
+      fullPage: true,
+    });
+  const fits = async () =>
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      "the page is wider than the phone",
+    );
+
+  site.add(
+    "item",
+    "WHEEL-26",
+    (r) => (r.name = "<img src=x onerror=alert(1)>"),
+  );
+  await page.goto("http://127.0.0.1:" + server.address().port);
+  await page.getByLabel("Your name").fill("Ada");
+  await page.getByLabel("Login").fill("ada");
+  await page.getByLabel("Password").fill("correct horse battery");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("heading", { name: "Expected" }).waitFor();
+  assert.equal(await page.locator("main img").count(), 0);
+  site.add("item", "WHEEL-26", (r) => (r.name = "26 inch wheel"));
+  await page.reload();
+  await page.getByText("26 inch wheel").waitFor();
+  await fits();
+  await shot("expected");
+
+  await page.getByLabel("Find an order").fill("PO-1001");
+  await page.getByRole("button", { name: "Record arrival" }).click();
+  await page.getByLabel("Carrier").fill("UPS");
+  const wheels = page.getByRole("group", { name: "26 inch wheel" });
+  await wheels.getByLabel("Quantity arrived").fill("31");
+  await wheels.getByLabel("damaged").fill("1");
+  await page.getByRole("button", { name: "Save arrival" }).click();
+  await page.getByText("31 arrived, 30 expected").waitFor();
+  await fits();
+  await shot("record");
+  await wheels.getByLabel("Quantity arrived").fill("30");
+  await page.getByRole("button", { name: "Save arrival" }).click();
+  await page.getByText("Waiting to be posted").waitFor();
+
+  site.add("receipt", "GR-1002", (r) => {
+    r.id = "GR-1007";
+    r.received_date = "2999-01-01";
+    r.lines = [{ po_line: 1, item: "WHEEL-26", qty: 30, bin: "MAIN/GENERAL" }];
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Arrivals" }).click();
+  await shot("arrivals");
+  await page.getByRole("button", { name: "Posted as GR-1007" }).click();
+  await page.getByText("Posted as GR-1007").waitFor();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByText("Matched AV-0001 to GR-1007").waitFor();
+  await fits();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("heading", { name: "Sign in" }).waitFor();
+  // The one refused save is the only error the browser may log.
+  assert.deepEqual(
+    errors.filter((e) => !e.includes("status of 400")),
+    [],
+  );
+  console.log("Browser test passed");
+} finally {
+  await browser.close();
+  server.closeAllConnections();
+  server.close();
+  store.close();
+  site.remove();
+}

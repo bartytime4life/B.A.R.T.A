@@ -1,0 +1,422 @@
+// The database, accounts and every change the app can make.
+import { DatabaseSync } from "node:sqlite";
+import {
+  createHash,
+  randomBytes,
+  scryptSync,
+  timingSafeEqual,
+} from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { createOutbox } from "./outbox.mjs";
+import { createReader } from "./purchasing.mjs";
+import {
+  Problem,
+  arrival,
+  check,
+  matches,
+  orders,
+  posting,
+  progress,
+} from "./receiving.mjs";
+import { dailyBackup } from "./snapshot.mjs";
+
+export const roles = ["Admin", "Receiver", "Viewer"];
+const lasts = 8 * 3600000;
+const digest = (s) => createHash("sha256").update(s).digest("hex");
+const derive = (password, salt) =>
+  scryptSync(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 2 ** 26 });
+function seal(password) {
+  check(
+    typeof password === "string" &&
+      password.length >= 12 &&
+      password.length <= 256,
+    "Use 12 to 256 characters for the password.",
+  );
+  const salt = randomBytes(16).toString("hex");
+  return salt + ":" + derive(password, salt).toString("hex");
+}
+const nobody = seal(randomBytes(16).toString("hex"));
+function matchesHash(password, stored) {
+  const [salt, key] = stored.split(":");
+  return (
+    typeof password === "string" &&
+    password.length <= 256 &&
+    timingSafeEqual(derive(password, salt), Buffer.from(key, "hex"))
+  );
+}
+
+export function createStore({ database, backups, root, site }) {
+  if (database !== ":memory:")
+    mkdirSync(dirname(database), { recursive: true });
+  const sql = new DatabaseSync(database);
+  sql.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000;
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT NOT NULL,login TEXT UNIQUE NOT NULL,role TEXT NOT NULL,hash TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER NOT NULL,expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS arrival(n INTEGER PRIMARY KEY AUTOINCREMENT,key TEXT UNIQUE NOT NULL,data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,name TEXT NOT NULL,event TEXT NOT NULL,at TEXT NOT NULL);`);
+  const all = (s, ...p) => sql.prepare(s).all(...p);
+  const get = (s, ...p) => sql.prepare(s).get(...p);
+  const run = (s, ...p) => sql.prepare(s).run(...p);
+  const outbox =
+    site && createOutbox(sql, join(root, "outbox", "shipping"), site.site);
+  const read =
+    site && createReader(join(root, "outbox", "purchasing"), site.site);
+  const setup = !root
+    ? "Set SHIPPING_DATA_ROOT to the folder Purchasing Manager uses, then restart."
+    : !site
+      ? "Add site.json to the shared folder, then restart. It names the site, currency and time zone."
+      : null;
+  let sharing = null;
+  let backup = null;
+
+  const today = () =>
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: site?.time_zone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+  function transact(work) {
+    sql.exec("BEGIN IMMEDIATE");
+    try {
+      const value = work();
+      sql.exec("COMMIT");
+      return value;
+    } catch (e) {
+      sql.exec("ROLLBACK");
+      throw e;
+    }
+  }
+  const log = (user, event) =>
+    run(
+      "INSERT INTO change(uid,name,event,at) VALUES(?,?,?,?)",
+      user.id,
+      user.name,
+      event,
+      new Date().toISOString(),
+    );
+  const arrivals = () =>
+    all("SELECT data FROM arrival ORDER BY n DESC").map((r) =>
+      JSON.parse(r.data),
+    );
+  const shared = () =>
+    read?.() ?? {
+      problems: [],
+      vendor: new Map(),
+      item: new Map(),
+      purchase_order: new Map(),
+      receipt: new Map(),
+    };
+
+  // Only the fields other apps need. Notes and people's names stay here.
+  function publish(user, list) {
+    outbox?.stage(
+      "arrival",
+      list.map((a) => ({
+        id: a.id,
+        status: a.status,
+        kind: a.kind,
+        purchase_order: a.purchase_order,
+        shipment: a.shipment,
+        arrived_date: a.arrived_date,
+        carrier: a.carrier,
+        tracking: a.tracking,
+        lines: a.lines,
+      })),
+      "u-" + user.id,
+    );
+  }
+  // A problem in the folder never blocks work. The next try catches up.
+  function share() {
+    if (!outbox) return;
+    try {
+      outbox.flush();
+      sharing = null;
+    } catch (e) {
+      if (sharing !== e.message) console.error("Sharing failed: " + e.message);
+      sharing = e.message;
+    }
+  }
+  function saveBackup() {
+    if (database === ":memory:") return;
+    try {
+      backup = dailyBackup(database, backups, today());
+    } catch (e) {
+      if (!backup?.error) console.error("Backup failed: " + e.message);
+      backup = { error: e.message };
+    }
+  }
+
+  const receiver = (user) =>
+    check(
+      ["Admin", "Receiver"].includes(user.role),
+      "Only a Receiver or Admin can do this.",
+      403,
+    );
+  const admin = (user) =>
+    check(user.role === "Admin", "Only an Admin can do this.", 403);
+  const find = (id) => {
+    const row = get(
+      "SELECT n,data FROM arrival WHERE json_extract(data,'$.id')=?",
+      String(id),
+    );
+    check(row, "That arrival no longer exists.", 404);
+    return { n: row.n, a: JSON.parse(row.data) };
+  };
+  const store = (n, a) =>
+    run("UPDATE arrival SET data=? WHERE n=?", JSON.stringify(a), n);
+  function addUser(v, role) {
+    const name = String(v.name ?? "").trim();
+    const login = String(v.login ?? "")
+      .trim()
+      .toLowerCase();
+    check(
+      name && name.length <= 80 && /^[a-z0-9._@+-]{2,100}$/.test(login),
+      "Enter a name, and a login of letters, numbers or . _ @ + -",
+    );
+    check(roles.includes(role), "Choose a role.");
+    check(
+      !get("SELECT id FROM users WHERE login=?", login),
+      "That login is already used.",
+    );
+    const id = run(
+      "INSERT INTO users(name,login,role,hash) VALUES(?,?,?,?)",
+      name,
+      login,
+      role,
+      seal(v.password),
+    ).lastInsertRowid;
+    return { id: Number(id), name, login, role };
+  }
+
+  const actions = {
+    arrival(user, v) {
+      receiver(user);
+      check(!setup, setup);
+      check(
+        typeof v.key === "string" && /^[\w-]{8,64}$/.test(v.key),
+        "Reload the page and try again.",
+      );
+      // A second press or a resend returns the arrival already saved.
+      const saved = get("SELECT data FROM arrival WHERE key=?", v.key);
+      if (saved) return { id: JSON.parse(saved.data).id };
+      const list = arrivals();
+      const order = orders(shared(), list).find((o) => o.id === v.order);
+      const a = arrival(v, order, today(), list);
+      const n = Number(
+        run("INSERT INTO arrival(key,data) VALUES(?,'{}')", v.key)
+          .lastInsertRowid,
+      );
+      const id = "AV-" + String(n).padStart(4, "0");
+      const full = {
+        id,
+        status: "recorded",
+        ...a,
+        vendor: order.vendor,
+        names: a.lines.map(
+          (l) => order.lines.find((x) => x.line === l.po_line).name,
+        ),
+        by: user.name,
+        at: new Date().toISOString(),
+        receipt: null,
+      };
+      store(n, full);
+      publish(user, [full]);
+      log(user, `Recorded ${id} for ${order.id}`);
+      return { id };
+    },
+    cancel(user, v) {
+      receiver(user);
+      const { n, a } = find(v.id);
+      check(
+        a.status !== "cancelled",
+        "This arrival is already cancelled.",
+        409,
+      );
+      check(
+        progress(a, shared().receipt) !== "posted",
+        "This arrival is posted. Undo its receipt in Purchasing Manager first.",
+        409,
+      );
+      const reason = String(v.reason ?? "").trim();
+      check(
+        reason && reason.length <= 250,
+        "Give a reason, up to 250 characters.",
+      );
+      Object.assign(a, { status: "cancelled", reason, receipt: null });
+      store(n, a);
+      publish(user, [a]);
+      log(user, `Cancelled ${a.id}: ${reason}`);
+    },
+    // Matches an arrival to its receipt, or removes the match when receipt is null.
+    match(user, v) {
+      receiver(user);
+      const { n, a } = find(v.id);
+      check(a.status === "recorded", "This arrival is cancelled.", 409);
+      if (v.receipt !== null)
+        check(
+          matches(a, shared().receipt, arrivals()).some(
+            (r) => r.id === v.receipt,
+          ),
+          "That receipt can't be matched. Reload to see the latest receipts.",
+          409,
+        );
+      a.receipt = v.receipt;
+      store(n, a);
+      log(
+        user,
+        v.receipt
+          ? `Matched ${a.id} to ${v.receipt}`
+          : `Removed the receipt from ${a.id}`,
+      );
+    },
+    person(user, v) {
+      admin(user);
+      const added = addUser(v, v.role);
+      log(user, `Added ${added.login} as ${added.role}`);
+    },
+    account(user, v) {
+      admin(user);
+      const other = get("SELECT id,login FROM users WHERE id=?", Number(v.id));
+      check(other && other.id !== user.id, "Choose another person.");
+      check(
+        roles.includes(v.role) && typeof v.active === "boolean",
+        "Choose a role.",
+      );
+      run(
+        "UPDATE users SET role=?,active=? WHERE id=?",
+        v.role,
+        +v.active,
+        other.id,
+      );
+      if (v.password)
+        run("UPDATE users SET hash=? WHERE id=?", seal(v.password), other.id);
+      run("DELETE FROM sessions WHERE uid=?", other.id);
+      log(
+        user,
+        `${other.login} is ${v.active ? "active" : "turned off"} as ${v.role}${v.password ? ", with a new password" : ""}`,
+      );
+    },
+    password(user, v, token) {
+      check(
+        matchesHash(
+          v.current,
+          get("SELECT hash FROM users WHERE id=?", user.id).hash,
+        ),
+        "The current password is not right.",
+      );
+      run("UPDATE users SET hash=? WHERE id=?", seal(v.password), user.id);
+      run(
+        "DELETE FROM sessions WHERE uid=? AND token<>?",
+        user.id,
+        digest(token),
+      );
+      log(user, "Changed their password");
+    },
+  };
+
+  function state(user) {
+    const from = shared();
+    const list = arrivals();
+    return {
+      user,
+      setup,
+      site: site?.name ?? null,
+      today: today(),
+      roles,
+      problems: from.problems,
+      sharing,
+      orders: orders(from, list),
+      arrivals: list.map((a) => {
+        const status = progress(a, from.receipt);
+        return {
+          ...a,
+          progress: status,
+          receipt: posting(a, from.receipt) ?? null,
+          matches: status === "waiting" ? matches(a, from.receipt, list) : [],
+        };
+      }),
+      ...(user.role === "Admin" && {
+        backup,
+        people: all(
+          "SELECT id,name,login,role,active FROM users ORDER BY name",
+        ),
+        changes: all(
+          "SELECT name,event,at FROM change ORDER BY id DESC LIMIT 200",
+        ),
+      }),
+    };
+  }
+
+  const tries = new Map();
+  function open(user) {
+    const token = randomBytes(32).toString("hex");
+    run("DELETE FROM sessions WHERE expires<=?", Date.now());
+    run(
+      "INSERT INTO sessions VALUES(?,?,?)",
+      digest(token),
+      user.id,
+      Date.now() + lasts,
+    );
+    return token;
+  }
+  function signIn(v) {
+    const login = String(v.login ?? "")
+      .trim()
+      .toLowerCase();
+    const row = get("SELECT * FROM users WHERE login=? AND active=1", login);
+    // Unknown logins share one counter, so guessing names is limited too.
+    const who = row?.id ?? 0;
+    const recent = (tries.get(who) ?? []).filter((t) => t > Date.now() - 60000);
+    check(recent.length < 8, "Too many tries. Wait a minute.", 429);
+    tries.set(who, [...recent, Date.now()]);
+    const right = matchesHash(v.password, row?.hash ?? nobody);
+    check(row && right, "The login or password is not right.", 401);
+    tries.delete(who);
+    return open(row);
+  }
+
+  share();
+  saveBackup();
+  const timer = setInterval(() => {
+    share();
+    saveBackup();
+  }, 60000);
+  timer.unref();
+
+  return {
+    empty: () => !get("SELECT id FROM users"),
+    first: (v) =>
+      transact(() => {
+        check(
+          !get("SELECT id FROM users"),
+          "The first account already exists.",
+          409,
+        );
+        const user = addUser(v, "Admin");
+        log(user, "Created the first account");
+        return open(user);
+      }),
+    signIn,
+    signOut: (token) =>
+      run("DELETE FROM sessions WHERE token=?", digest(token)),
+    who: (token) =>
+      get(
+        "SELECT u.id,u.name,u.login,u.role FROM users u JOIN sessions s ON s.uid=u.id WHERE s.token=? AND s.expires>? AND u.active=1",
+        digest(token),
+        Date.now(),
+      ),
+    act(user, type, v, token) {
+      if (!Object.hasOwn(actions, type)) throw new Problem("Not found.", 404);
+      const result = transact(() => actions[type](user, v, token));
+      share();
+      return result ?? {};
+    },
+    state,
+    close() {
+      clearInterval(timer);
+      sql.close();
+    },
+  };
+}

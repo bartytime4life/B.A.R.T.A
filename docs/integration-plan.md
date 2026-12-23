@@ -1,8 +1,8 @@
 # Integration plan: Shipping & Receiving with its sister apps
 
-Status: 22 December 2026. The approach is agreed. Nothing here is built yet.
+Status: 22 December 2026. The approach is agreed. Steps 0 and 2 are built here, and step 3 is built on the Shipping side. The other three apps are unchanged.
 
-Written from the code of the three sister apps, listed under [Sources](#sources). This repository holds no app code yet, so items marked **[check]** are open until it does.
+Written from the code of the three sister apps, listed under [Sources](#sources). The app here is new, written in Node like Purchasing Manager.
 
 ## Summary
 
@@ -110,14 +110,14 @@ Each step is its own set of pull requests and leaves every app working if the ne
 
 | Step | Repositories | Work | Done when |
 | --- | --- | --- | --- |
-| 0. Starting point | Shipping | Add the existing app code, or choose a language and start one. Update every **[check]** item | This plan names real files and screens |
-| 1. Contract | All four | Publish 0.2.1 with new checksums | The `set` checksum matches in all four, and Ledger and the desk still read Purchasing files |
-| 2. Foundation | Shipping | Shared folder setting, `site.json` checks, outbox writer and reader **[check]** | It passes `data-root.cases.json`, and refuses altered, missing and out-of-order files |
-| 3. Receiving | Shipping, Purchasing | Arrival screen. Purchasing reads arrivals and posts receipts from them | A partial delivery reaches stock once, and Ledger shows it ready to bill |
+| 0. Starting point (done) | Shipping | Start the app in Node | It runs and has tests |
+| 1. Contract | All four | Publish 0.2.1 with new checksums. The proposed copy is in `docs/alignment/` here. The other three still hold 0.2.0 | The `set` checksum matches in all four, and Ledger and the desk still read Purchasing files |
+| 2. Foundation (done) | Shipping | Shared folder setting, `site.json` checks, outbox writer and reader | It passes `data-root.cases.json`, and refuses altered, missing and out-of-order files |
+| 3. Receiving (Shipping side done) | Shipping, Purchasing | Arrival screen. Purchasing reads arrivals and posts receipts from them | A partial delivery reaches stock once, and Ledger shows it ready to bill |
 | 4. Outbound | Desk, Shipping, Ledger, Purchasing | Customer numbers, sale details, shipment screen, shipment readers, draft invoices | One sale ships in two parts, stock falls once for each, and two correct invoices are drafted |
 | 5. Checks and returns | All four | Returns, plus the checks below | Each check finds a planted error |
 
-Start with receiving. Purchasing already publishes everything Shipping needs for it, while outbound needs changes in all four apps.
+Receiving comes first. Purchasing already publishes everything Shipping needs for it, while outbound needs changes in all four apps.
 
 Within step 4, the order is: Ledger publishes customers, the desk adds sale details, Shipping publishes shipments, then the desk, Purchasing and Ledger read them.
 
@@ -130,17 +130,17 @@ New checks for step 5, using the next free numbers in `reconciliation.json`:
 | R17 | A shipment with no customer invoice after the allowed days |
 | R18 | More units shipped than sold |
 
-## What Shipping must do **[check]**
+## What Shipping must do
 
 - Keep its own database, in `<data root>/shipping/`, on the computer's own disk.
 - Publish only to `outbox/shipping/`, and record each batch in the same transaction as the change.
 - Read the other three outboxes and never write to them.
 - Match by ID, never by name. Use whole quantities, whole cents, and dates in the site's time zone.
 - Keep working when another app's files are missing or refused: show the last good data and say why.
-- Avoid ports 4320 (Purchasing), 4387 (desk) and 8766 (Ledger), which are the defaults today.
+- Use port 4340. Purchasing uses 4320, the desk 4387 and Ledger 8766.
 - Never post stock, an invoice or a payment.
 
-If Shipping runs on Node, Purchasing's `outbox.mjs` and the desk's `purchasing.cjs` are the closest starting points. If it runs on Python, use Ledger's `src/outbox.py` for reading.
+Until Purchasing reads arrivals, a receiver posts the receipt there by hand and then matches it to the arrival here. A receipt that carries an `arrival` number is matched without help.
 
 ## Risks
 

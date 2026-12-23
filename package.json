@@ -1,0 +1,20 @@
+{
+  "name": "shipping-receiving",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Records goods arriving at and leaving the dock, and shares them with Purchasing Manager, Accounting and Production Demand Desk",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "backup": "node backup.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:browser": "node test/browser.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3"
+  }
+}
