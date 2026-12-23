@@ -32,7 +32,7 @@ async function body(req) {
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    requireThat(size <= 64 * 1024, 'Request too large.', 413);
+    requireThat(size <= (req.url === '/api/suite-drafts' ? 1048576 : 64 * 1024), 'Request too large.', 413);
     chunks.push(chunk);
   }
   let value;
@@ -151,6 +151,8 @@ export function buildServer(config) {
         return send({ ok:true });
       }
       requireThat(user, 'Sign in again.', 401);
+      if (post && !demo && route === '/api/suite-drafts')
+        return (await import('./suite-drafts.cjs')).default(req,res,'Workflow',user,input);
       if (!post && ['/api/state','/api/refresh'].includes(route)) {
         const data = records(route === '/api/refresh');
         const team = accounts.list();
