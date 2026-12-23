@@ -238,7 +238,9 @@ export function reconcile({ feeds, events, site }, today) {
   check('R12', [], null, 'Ledger does not publish the payables control balance or all unpaid bills.');
   check('R13', [], null, 'Inventory ledger balances and matching valuation dates are not published.');
   const sole = new Set(valid.filter(e => e.record.sole_operator === true || e.record.sole_operator_mode === true).map(e => e.id));
-  const canCompare = ['payment', 'vendor_invoice', 'purchase_order', 'requisition'].every(available);
+  // Ledger publishes payments without an approver. Never report that as checked.
+  const approvers = paid.some(p => p.approved_by);
+  const canCompare = approvers && ['payment', 'vendor_invoice', 'purchase_order', 'requisition'].every(available);
   check('R14', [], sole.size || canCompare ? flag => {
     for (const id of sole) flag('medium', 'Sole-operator mode observed',
       `${id} has a revision marked as sole-operator work.`, 'Review the source history and independent approval evidence.', id);
@@ -254,6 +256,7 @@ export function reconcile({ feeds, events, site }, today) {
       }
     }
   } : null, canCompare ? 'Identity matches require confirmation. Only explicit sole-operator flags are visible.'
+    : paid.length && !approvers ? 'Published payments do not name an approver. Review payment approval in Ledger.'
     : 'No complete payment-to-request evidence. Only explicit sole-operator flags can establish use.');
 
   const linked = new Map(), receiptsById = byId(posted);

@@ -1,6 +1,6 @@
 # Operations reader for Workflow
 
-These files come from [bartytime4life/Operations at 753570923d80359bd1b90be8400cf7154f9440e7](https://github.com/bartytime4life/Operations/tree/753570923d80359bd1b90be8400cf7154f9440e7). Workflow includes the six unchanged modules needed to read and reconcile published outboxes and the complete [0.2.3 alignment contract](alignment/README.md).
+These files come from [bartytime4life/Operations at c64522981e55759d34b7647e796fefdb90981a1c](https://github.com/bartytime4life/Operations/tree/c64522981e55759d34b7647e796fefdb90981a1c). Workflow includes the six unchanged modules needed to read and reconcile published outboxes and the complete [0.2.3 alignment contract](alignment/README.md).
 
 - `reader.mjs` verifies the site and its published batches.
 - `report.mjs` builds the report using `reconcile.mjs`, `returns.mjs`, `dispatch.mjs` and `sales.mjs`.
