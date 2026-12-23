@@ -51,16 +51,19 @@ export function demoSnapshot() {
     kind: 'sale', item: 'TRAIL-29', qty: 30, due_date: december(30),
     fulfilled_qty: 6, shipments: ['SH-8001'],
   });
-  function shipment(n, day, qty, status) {
+  function shipment(n, day, qty, status, demand_signal = 'DS-2002', item = 'TRAIL-29') {
     add('shipping', 'shipment', 'SH-800' + n, day, 14, 'u-8', status, {
       kind: 'sale', customer: null, vendor: null, ship_to: 'Example showroom',
       shipped_date: status === 'packed' ? null : december(day), carrier: null, tracking: null,
-      lines: [{ line: 1, demand_signal: 'DS-2002', item: 'TRAIL-29', qty, stock_module: 'desk' }],
+      lines: [{ line: 1, demand_signal, item, qty, stock_module: 'desk' }],
     });
   }
   shipment(1, 21, 6, 'delivered');
   shipment(2, 22, 4, 'shipped');
   shipment(3, 22, 2, 'packed');
+  // A cancelled departure warrants a Ledger review even after Desk resyncs.
+  shipment(4, 20, 3, 'shipped', 'DS-2003', 'RIVER-27');
+  shipment(4, 21, 3, 'cancelled', 'DS-2003', 'RIVER-27');
 
   // Each row follows one material from its planning signal through the last
   // action taken. A safety stock purchase has no customer signal.

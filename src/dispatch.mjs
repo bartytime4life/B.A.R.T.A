@@ -2,11 +2,20 @@
 // already include some or all of those units, as well as manual fulfillment.
 const count = n => n <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(n) : null;
 
-export function dispatch(data, has) {
+export function dispatch(data, has, findings = []) {
   if (!has('desk', 'demand_signal')) return [];
   const connected = has('shipping', 'shipment');
   const linked = new Map();
+  const cancelled = new Map();
   if (connected) {
+    // Keep prior departures reachable after Desk removes them from its totals.
+    for (const f of findings) if (f.code === 'OPS01') {
+      const [shipment, ...signals] = f.refs;
+      for (const signal of signals) {
+        if (!cancelled.has(signal)) cancelled.set(signal, []);
+        cancelled.get(signal).push(shipment);
+      }
+    }
     for (const s of data.shipment ?? []) {
       if (s.kind !== 'sale' || !['packed', 'shipped', 'delivered'].includes(s.status)) continue;
       for (const line of s.lines) {
@@ -21,7 +30,7 @@ export function dispatch(data, has) {
   for (const sale of data.demand_signal ?? []) {
     if (sale.kind !== 'sale' || !['confirmed', 'fulfilled'].includes(sale.status)) continue;
     const { id, item, status, due_date: due, qty, fulfilled_qty: fulfilled = null } = sale;
-    const refs = new Set([id, ...(connected ? sale.shipments ?? [] : [])]);
+    const refs = new Set([id, ...(connected ? sale.shipments ?? [] : []), ...(cancelled.get(id) ?? [])]);
     const counted = new Set(sale.shipments);
     const matched = new Set();
     let packed = 0n, shipped = 0n, included = 0n, conflict = false;
@@ -55,7 +64,8 @@ export function dispatch(data, has) {
       else {
         remaining = count(left);
         note = shipped ? `${included} shipped units already counted by Desk. ${pending} awaiting Desk confirmation.`
-          : fulfilled ? 'Desk reports fulfillment without linked shipments.' : 'No units shipped yet.';
+          : fulfilled ? 'Desk reports fulfillment without linked shipments.'
+          : cancelled.has(id) ? 'No current departures. Review the cancelled shipment.' : 'No units shipped yet.';
       }
     }
     const visible = connected && !conflict;

@@ -66,7 +66,7 @@ function overview() {
   const roles = [...new Set(findings.map(f=>f.resolver))].sort();
   const active = orders.filter(l=>l.active);
   return metrics()+`<div class="grid"><section class="panel queue">
-    <div class="panelhead"><h2>Review queue <span class="counter">${findings.length}</span></h2>
+    <div class="panelhead"><h2>Review queue <span class="counter" id="queueCount" aria-live="polite"></span></h2>
     <button class="textBtn" data-act="csv">${icon('download',15)} CSV</button></div>
     <div class="tools">${search('Search queue')}
     ${options('filter','All priorities',[['high','High'],['medium','Medium'],['low','Low']],filter)}
@@ -77,7 +77,7 @@ function overview() {
       ${active.length ? active.slice(0,4).map(l=>`<button data-act="order" data-id="${orders.indexOf(l)}" class="progressRow">
         <span><b>${e(l.label)}</b><strong>${count(l.received)} / ${count(l.qty)}</strong></span>
         <progress aria-label="${e(l.po)} line ${l.line} received" max="${Math.max(1,l.qty)}" value="${l.received}"></progress>
-        <span class="fine"><span>${e(l.po)} · L${l.line}</span><span class="${l.due && l.due<report.today?'late':''}">Due ${date(l.due)}</span></span></button>`).join('') :
+        <span class="fine"><span>${e(l.po)} · L${l.line}</span><span class="${overdue(l)?'late':''}">${overdue(l)?'Past due':'Due'} ${date(l.due)}</span></span></button>`).join('') :
         empty(report.metrics.orders?'No open order lines.':'Order feed unavailable.')}</section>
     <section class="panel"><div class="panelhead"><h2>Source feeds</h2><a href="#checks">Inspect ${icon('arrow',15)}</a></div>
       <div class="feeds">${sourceNames.map(m=>feedRow(m)).join('')}</div>
@@ -127,15 +127,18 @@ function findingRow(f) {
     <small>${e(f.code)} <span>·</span> ${e(f.refs.slice(0,3).join(' / ') || 'Feed integrity')}</small></span>
     <span class="owner">${e(title(f.resolver))}</span>${icon('arrow')}</button>`;
 }
+const overdue = l => l.active && l.due && l.due < report.today;
 function orderRow(l) {
   return `<button data-act="order" data-id="${report.orders.indexOf(l)}" class="orderRow row">
     <span class="rowText"><b>${e(l.label)}${l.unit?' · '+e(l.unit):''}</b><small>${e(l.po)} · L${l.line} · ${e(l.vendor)}</small></span>
-    <span class="due ${l.active && l.due && l.due<report.today?'late':''}">${date(l.due,true)}<small>${e(title(l.status))}</small></span>
+    <span class="due ${overdue(l)?'late':''}">${date(l.due,true)}<small>${overdue(l)?'Late · ':''}${e(title(l.status))}</small></span>
     ${numbers(l)}${icon('arrow')}</button>`;
 }
 function numbers(l) {
-  return `<span class="numbers">${[['Ordered',l.qty],['Docked',l.dock],['Posted',l.receipts],['Billed',l.billed]].map(([k,v])=>
-    `<span class="${k==='Billed'&&v>l.received?'late':''}"><small>${k}</small><b>${count(v)}</b></span>`).join('')}</span>`;
+  return `<span class="numbers">${[['Ordered',l.qty],['Docked',l.dock],['Posted',l.receipts],['Billed',l.billed]].map(([k,v])=>{
+    const over = k==='Billed' && v!=null && v>l.received;
+    return `<span class="${over?'late':''}"><small>${k}</small><b>${count(v)}</b>${over?'<small class="late">+'+count(v-l.received)+' vs received</small>':''}</span>`;
+  }).join('')}</span>`;
 }
 function saleNumbers(row) {
   const values=[['Sold',row.qty],['Packed',row.packed],['Shipped',row.shipped],['Remaining',row.remaining]];
@@ -161,7 +164,11 @@ function checkRow(c) {
 }
 function list() {
   let rows, render;
-  if(view==='overview') {rows=filteredFindings(); render=findingRow;}
+  if(view==='overview') {
+    rows=filteredFindings(); render=findingRow;
+    const total=report.findings.length;
+    $('queueCount').textContent=query || filter || role ? rows.length+' of '+total : String(total);
+  }
   if(view==='orders') {
     rows=report.orders.filter(l=>(!filter || (filter==='active'?l.active:filter==='late'?l.active&&l.due&&l.due<report.today:filter===l.status))
       && matches(l.po,l.item,l.label,l.vendor,...l.refs)); render=orderRow;
@@ -218,10 +225,12 @@ function inspect(action,id,push=true) {
       <h3>Check coverage</h3>${checkRow(report.checks.find(c=>c.code===f.code))}`;
   } else if(action==='sale') {
     const row=report.dispatch[id];
+    const reminders=report.findings.filter(f=>f.code==='OPS01' && f.refs.includes(row.id));
     heading=row.item; sub=row.id+' / '+title(row.status);
     html=`<div class="lineCard">${saleNumbers(row)}</div>
       <p>Demand Desk reports <b>${count(row.fulfilled)}</b> fulfilled. Shipping reports departures separately.</p>
       <div class="advice">${e(row.note)}</div>
+      ${reminders.map(findingRow).join('')}
       <h3>Sale and shipments</h3>${refs(row.refs)}${relatedLines([row.id])}`;
   } else if(action==='order') {
     const l=report.orders[id];
@@ -370,7 +379,12 @@ document.addEventListener('click',ev=>{
   const button=ev.target.closest('[data-act]');
   if(!button) return;
   const {act,id}=button.dataset;
-  if(act==='prev'||act==='next') {page+=act==='prev'?-1:1; list(); $('list').scrollIntoView({block:'nearest'});}
+  if(act==='prev'||act==='next') {
+    page+=act==='prev'?-1:1;
+    list();
+    $('list').querySelector('.row')?.focus({preventScroll:true});
+    $('list').scrollIntoView({block:'start'});
+  }
   else if(act==='csv'||act==='json') download(act);
   else if(act==='clear') navigate(view);
   else if(act==='close') $('drawer').close();

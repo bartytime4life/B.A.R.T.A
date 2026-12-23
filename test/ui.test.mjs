@@ -97,7 +97,7 @@ test('all drawers render and exported evidence is scoped to the right view',asyn
   const result=JSON.parse(await downloads[0].text());
   assert.equal(result.records,undefined);
   assert.equal(result.dispatch,undefined);
-  assert.equal(result.findings.length,5);
+  assert.equal(result.findings.length,6);
   assert.equal(result.digest,data.digest);
   input('query','PO-4002');
   click('csv');
@@ -140,4 +140,19 @@ test('outbound view links departures to a sale and excludes the forecast',()=>{
   click('sale',data.dispatch.findIndex(row=>row.id==='DS-2002'));
   assert.match(el('drawer').innerHTML,/SH-8001/);
   assert.match(el('drawer').innerHTML,/Remaining<\/small><b>18/);
+});
+
+test('a cancelled departure stays searchable with its review and filtered queue total',()=>{
+  const {data,el,input,click,route}=screen();
+  input('query','SH-8004');
+  assert.equal(el('queueCount').textContent,'1 of 6');
+  input('query','absent');
+  assert.equal(el('queueCount').textContent,'0 of 6');
+  route('dispatch');
+  input('query','SH-8004');
+  assert.match(el('list').innerHTML,/DS-2003/);
+  click('sale',data.dispatch.findIndex(r=>r.id==='DS-2003'));
+  assert.match(el('drawer').innerHTML,/Check billing for a cancelled shipment/);
+  assert.match(el('drawer').innerHTML,/Remaining<\/small><b>8/);
+  assert.match(el('drawer').innerHTML,/SH-8004/);
 });

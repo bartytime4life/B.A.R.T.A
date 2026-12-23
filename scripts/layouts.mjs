@@ -10,15 +10,21 @@ import { serverFor } from '../server.mjs';
 import { writeDemo } from '../src/demo.mjs';
 import { readSnapshot } from '../src/reader.mjs';
 import { buildReport } from '../src/report.mjs';
+import { writeReplay } from './replay.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'operations-layouts-'));
 const shots = 'dist/layouts';
 mkdirSync(shots, {recursive:true});
 writeDemo(root);
+const captured = writeReplay(join(root, 'captured'));
 const report = () => buildReport(readSnapshot(root), {demo:true});
 const server = serverFor(report).listen(0, '127.0.0.1');
+const replay = serverFor(() => buildReport(readSnapshot(captured), {demo:true}));
 await once(server, 'listening');
 const url = 'http://127.0.0.1:' + server.address().port;
+replay.listen(0, '127.0.0.1');
+await once(replay,'listening');
+const replayUrl = 'http://127.0.0.1:' + replay.address().port;
 const failures = [];
 const profiles = [[1440,900], [1024,768], [768,1024], [390,844], [320,640]];
 let browser;
@@ -35,7 +41,12 @@ async function exercise(width, height) {
   };
   page.on('pageerror', error=>problem(error.message));
   page.on('console', msg=>{if(msg.type()==='error') problem(msg.text());});
-  const shot = name => page.screenshot({path:join(shots, width+'-'+name+'.png'), fullPage:true});
+  const shot = async name => {
+    // Full-page capture distorts a fixed-height modal when the page is scrolled.
+    const fullPage = !await drawer.isVisible();
+    await page.screenshot({path:join(shots, width+'-'+name+'.png'), fullPage,
+      style:'* { -webkit-tap-highlight-color: transparent !important }'});
+  };
   const click = async target => phone ? target.tap() : target.click();
   const button = (name, container=page) => container.getByRole('button',{name});
   const drawer = page.getByRole('dialog');
@@ -64,7 +75,7 @@ async function exercise(width, height) {
       return [...new Set(problems)];
     });
     if(issues.length) problem(stage+' '+issues.join(', '));
-    if(width===1440 || width===390 || issues.length) await shot(stage);
+    if(width===1440 || width===390 || issues.length || ['overview','outbound-detail','reversal'].includes(stage)) await shot(stage);
   }
   const go = async (name,heading) => {
     await click(page.getByRole('link',{name,exact:true}));
@@ -74,11 +85,13 @@ async function exercise(width, height) {
   try {
     await page.goto(url);
     await page.getByRole('heading',{name:'Shift overview'}).waitFor();
-    assert.equal(await page.locator('.finding').count(),5);
+    assert.equal(await page.locator('.finding').count(),6);
     await fit('overview');
     await page.getByLabel('All priorities').selectOption('high');
     await page.getByLabel('Search queue').fill('VI-7002');
     assert.equal(await page.locator('.finding').count(),1);
+    assert.equal(await page.locator('#queueCount').innerText(),'1 of 6');
+    await fit('filtered');
     await click(button(/Bill needs a three-way review/));
     await drawer.getByText(/\$98\.00/).waitFor();
     await fit('finding');
@@ -108,11 +121,12 @@ async function exercise(width, height) {
     await go('Records','Records');
     await click(button('Next'));
     await page.getByText(/16–30/).waitFor();
+    assert.ok(await page.locator('.recordRow').first().evaluate(el => el===document.activeElement));
     await go('Checks & feeds','Checks & feeds');
     await click(button(/Shipping & Receiving/));
     await click(button('Shipment',drawer));
     await page.getByRole('heading',{name:'Records',exact:true}).waitFor();
-    assert.equal(await page.locator('.recordRow').count(),3);
+    assert.equal(await page.locator('.recordRow').count(),4);
     await click(button('Export review'));
     await fit('export');
     const jsonEvent=page.waitForEvent('download');
@@ -122,9 +136,34 @@ async function exercise(width, height) {
     assert.equal(summary.records,undefined);
     await page.goto(new URL('../dist/Operations-Demo.html',import.meta.url).href);
     await page.getByRole('heading',{name:'Shift overview'}).waitFor();
-    assert.equal(await page.locator('.finding').count(),5);
+    assert.equal(await page.locator('.finding').count(),6);
     await fit('offline');
-    console.log(width+'x'+height+': navigation, records, filters, trace, exports and offline demo exercised.');
+
+    await page.goto(replayUrl);
+    await page.getByRole('heading',{name:'Shift overview'}).waitFor();
+    assert.equal(await page.locator('.feeds .verified').count(),4);
+    assert.equal(await page.locator('.balance strong').innerText(),'$0.00');
+    await click(button('Refresh'));
+    await click(button(/Check billing for a cancelled shipment/));
+    await drawer.getByText(/6 × BIKE/).waitFor();
+    await fit('reversal');
+    await click(button('SH-0002',drawer));
+    await drawer.getByText('Revision 2 · Cancelled').waitFor();
+    await drawer.getByText('Revision 1 · Shipped').waitFor();
+    await close();
+    await go('Outbound','Outbound sales');
+    await page.getByLabel('Search dispatch').fill('SH-0002');
+    await click(button(/DS-0001/));
+    assert.equal(await drawer.locator('.numbers span').filter({hasText:'Remaining'}).locator('b').innerText(),'6');
+    await drawer.getByText('Check billing for a cancelled shipment').waitFor();
+    await fit('reopened-sale');
+    await close();
+    await go('Orders','Order tracker');
+    await click(button(/PO-1002/));
+    assert.deepEqual(await drawer.locator('.numbers b').allTextContents(),['40','40','40','40']);
+    for(const id of ['DS-0002','MR-0001','AV-0001','GR-1003','VI-0001']) await button(new RegExp(id),drawer).waitFor();
+    await fit('producer-trace');
+    console.log(width+'x'+height+': navigation, filters, exports, offline demo and four-source outbox replay passed.');
   } catch (error) {
     problem(error.stack);
     await shot('failure');
@@ -140,5 +179,6 @@ try {
 } finally {
   await browser?.close();
   server.close();
+  replay.close();
   rmSync(root,{recursive:true,force:true});
 }

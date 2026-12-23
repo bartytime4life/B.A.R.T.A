@@ -2,6 +2,11 @@ import rules from '../docs/alignment/reconciliation.json' with { type: 'json' };
 import ownership from '../docs/alignment/ownership.json' with { type: 'json' };
 
 const limits = rules.defaults;
+// This advisory uses only Shipment history. It does not change the shared
+// contract or substitute for the missing customer invoice input to R17.
+const localChecks = {
+  OPS01: { finds: 'Sale shipment cancelled after dispatch', resolver: rules.checks.R17.resolver }
+};
 const ordered = new Set(['issued', 'in_transit', 'partially_received', 'received', 'closed_short']);
 const key = (order, line) => JSON.stringify([order, line]);
 const byId = records => new Map(records.map(r => [r.id, r]));
@@ -38,7 +43,7 @@ export function reconcile({ feeds, events, site }, today) {
   const checks = [], findings = [];
   // Missing streams are not evidence of a missing business record.
   function check(code, needs, run, partial = '') {
-    const { finds: title, resolver } = rules.checks[code];
+    const { finds: title, resolver } = rules.checks[code] ?? localChecks[code];
     const missing = needs.filter(t => !available(t));
     const state = missing.length || !run ? 'unavailable' : partial ? 'partial' : 'checked';
     const note = missing.length ? 'Needs verified ' + missing.map(t => t.replaceAll('_', ' ')).join(' and ') + ' data.'
@@ -299,5 +304,24 @@ export function reconcile({ feeds, events, site }, today) {
         'Review remaining demand before dispatching any more.', id, ...group.map(s => s.id));
     }
   }, 'Only shipped or delivered lines with matching demand and item IDs count.');
+  check('OPS01', ['shipment'], flag => {
+    const departures = new Map();
+    for (const event of valid) {
+      if (event.type !== 'shipment' || event.record.kind !== 'sale' ||
+          !['shipped', 'delivered'].includes(event.record.status)) continue;
+      const previous = departures.get(event.id);
+      if (!previous || previous.rev < event.rev) departures.set(event.id, event);
+    }
+    for (const shipment of shipments) {
+      const sent = departures.get(shipment.id);
+      if (shipment.kind !== 'sale' || shipment.status !== 'cancelled' || !sent) continue;
+      const lines = sent.record.lines;
+      const detail = lines.map(l => l.qty + ' × ' + l.item).join(', ');
+      flag('high', 'Check billing for a cancelled shipment',
+        `${shipment.id} was marked ${sent.record.status} for ${detail}, then cancelled. Customer invoice status is unknown.`,
+        'Look up the shipment in Ledger. Check for an invoice and any credit or reversal before rebilling or shipping again.',
+        shipment.id, ...lines.map(l => l.demand_signal));
+    }
+  }, 'Uses published shipment revisions only. This reminder remains after a billing correction because Ledger does not share customer invoices or credits.');
   return { checks, findings };
 }

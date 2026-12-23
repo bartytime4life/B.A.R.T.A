@@ -36,7 +36,7 @@ test('the December report counts current records once and follows the wheel orde
   }
   const history = report.records.find(r => r.id === 'MR-1002').versions;
   assert.deepEqual(history.map(v => [v.rev, v.values.qty]), [[2, 60], [1, 48]]);
-  assert.deepEqual(report.findings.map(f => f.code).sort(), ['R02', 'R03', 'R05', 'R07', 'R15']);
+  assert.deepEqual(report.findings.map(f => f.code).sort(), ['OPS01', 'R02', 'R03', 'R05', 'R07', 'R15']);
   assert.ok(report.findings.every(f => f.resolver && f.action && f.refs.length));
   assert.equal(new Set(report.findings.map(f => f.key)).size, report.findings.length);
 });

@@ -39,10 +39,10 @@ const bill = (id = 'VI-0001', values = {}, rev) => row('vendor_invoice', id, {
   status: 'approved', vendor: 'VEN-0001', total: 4000, lines: [charge], ...values
 }, rev);
 
-test('all 18 checks expose missing evidence without manufacturing exceptions', () => {
+test('all 18 shared checks and the local advisory expose missing evidence without manufacturing exceptions', () => {
   const result = run();
-  assert.equal(result.checks.length, 18);
-  assert.equal(new Set(result.checks.map(c => c.code)).size, 18);
+  assert.equal(result.checks.length, 19);
+  assert.equal(new Set(result.checks.map(c => c.code)).size, 19);
   assert.ok(result.checks.every(c => c.state === 'unavailable' && c.note && c.resolver));
   assert.deepEqual(result.findings, []);
   const broken = snapshot([receipt(), bill(), arrival(), order()]);
@@ -171,4 +171,24 @@ test('R03 ignores withdrawn commitments and preserves submillisecond ordering', 
   const later = { ...need(8, 2), at: '2026-12-15T12:00:00.000101Z' };
   assert.deepEqual(codes(issued, first, later), ['R03']);
   assert.deepEqual(codes(issued, first, later, order({ status: 'cancelled' }, 2, '16')), []);
+});
+
+test('OPS01 uses the latest departure of a currently cancelled sale and never presumes an invoice', () => {
+  const ship = (status, rev, kind = 'sale') => row('shipment', 'SH-0020', {
+    kind, status, lines: [{ demand_signal: 'DS-0015', qty: rev, item: 'BIKE' }]
+  }, rev);
+  const cancel = ship('cancelled', 3);
+  const result = run(cancel, ship('delivered', 2), ship('shipped', 1));
+  assert.deepEqual(result.findings.map(f => f.code), ['OPS01']);
+  const [f] = result.findings;
+  assert.deepEqual(f.refs, ['SH-0020', 'DS-0015']);
+  assert.match(f.detail, /delivered.*2 × BIKE.*invoice status is unknown/);
+  assert.equal(result.checks.find(c => c.code === 'R17').state, 'unavailable');
+  assert.deepEqual(codes(ship('packed', 1), cancel), []);
+  assert.deepEqual(codes(ship('shipped', 1), cancel, ship('shipped', 4)), []);
+  assert.deepEqual(codes(ship('shipped', 1, 'vendor_return'), ship('cancelled', 2, 'vendor_return')), []);
+  assert.deepEqual(codes(ship('cancelled', 1)), []);
+  const rejected = snapshot([ship('shipped', 1), cancel]);
+  rejected.feeds.shipping.state = 'invalid';
+  assert.deepEqual(reconcile(rejected, today).findings.map(x => x.code), ['R11']);
 });
