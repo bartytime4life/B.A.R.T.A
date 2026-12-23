@@ -1,8 +1,8 @@
 # Shipping & Receiving
 
-Records what arrives at the dock and shares it with [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager), [Accounting](https://github.com/bartytime4life/Accounting) and [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk).
+Records what arrives at and leaves the dock and shares it with [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager), [Accounting](https://github.com/bartytime4life/Accounting) and [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk).
 
-Receiving works today. Shipping is not built yet. See the [integration plan](docs/integration-plan.md).
+Returns are not built yet. See the [integration plan](docs/integration-plan.md).
 
 ## Start
 
@@ -32,17 +32,34 @@ If someone receives the order in Purchasing Manager without choosing the arrival
 
 To correct an arrival, cancel it with a reason and record it again. If its receipt is undone in Purchasing Manager, the arrival goes back to waiting.
 
+## Ship a sale
+
+To set up, turn on **Settings → Export files** in Production Demand Desk, with `DESK_DATA_ROOT` set to the shared folder. In Accounting, set `LEDGER_DATA_ROOT` and choose **Settings → Shipping & Receiving**. Accounting is optional. Without it, shipments have no customer list and no invoices.
+
+1. **To ship** lists the sales with units still to send. Lines with the same customer and customer order are listed together. Choose **Ship**.
+2. Check the address and quantities, then save. Tick **Packed, but not picked up yet** to hold the units until the carrier comes, then choose **Mark as shipped**.
+3. The desk takes the units out of stock. The shipment says so within about a minute. If it doesn't, open **Sales & POS** in the desk, which may be asking where the goods were taken from.
+4. In Accounting, **Invoices → Shipments** creates the invoice.
+
+A sale can go out in several shipments. You can't ship more than was sold, so if the customer ordered more, change the sale in the desk first.
+
+To correct a shipment, cancel it with a reason. The desk puts the units back in stock. If it was invoiced, void that invoice in Accounting. A delivered shipment can't be cancelled.
+
+## Roles
+
 | Role | Can do |
 | --- | --- |
 | Admin | Everything, including people |
+| Receiver and shipper | Everything a receiver and a shipper can do |
 | Receiver | Record, match and cancel arrivals |
+| Shipper | Record, send and cancel shipments |
 | Viewer | Look only |
 
 ## Shared files
 
-Arrivals are published to `outbox/shipping` in the shared folder, in the format of [docs/alignment/outbox.md](docs/alignment/outbox.md). Notes and people's names are not shared. The app only reads `outbox/purchasing`. If a file there is missing or altered, it shows a warning and the records from before that file.
+Arrivals and shipments are published to `outbox/shipping` in the shared folder, in the format of [docs/alignment/outbox.md](docs/alignment/outbox.md). Notes and people's names are not shared. Shipments include the address they went to. The app only reads `outbox/purchasing`, `outbox/desk` and `outbox/ledger`. If a file there is missing or altered, it shows a warning and the records from before that file.
 
-`docs/alignment/` here is version 0.2.1, which adds this app. The same version goes to the other three repositories. It only adds, so nothing they did before changes.
+`docs/alignment/` here is version 0.2.2, which adds what shipments need. The same version goes to the other three repositories. It only adds, so nothing they did before changes.
 
 ## Settings
 
@@ -61,4 +78,4 @@ To restore, stop the app, move `shipping/shipping.sqlite` and any `-wal` and `-s
 
 ## Tests
 
-`npm test` needs nothing installed. `npm ci` and `npm run test:browser` drive the app in Chrome. The sample files in `test/fixtures` were written by Purchasing Manager's own code and hold made-up records.
+`npm test` needs nothing installed. `npm ci` and `npm run test:browser` drive the app in Chrome. The sample files in `test/fixtures` were written by the other apps' own code and hold made-up records.

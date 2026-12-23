@@ -11,7 +11,7 @@ export function check(ok, message, status) {
   if (!ok) throw new Problem(message, status);
 }
 export const count = (n) => n.toLocaleString("en-US");
-const words = (value, max, name) => {
+export const words = (value, max, name) => {
   check(
     value === undefined || value === null || typeof value === "string",
     `Check the ${name}.`,

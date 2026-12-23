@@ -38,7 +38,7 @@ async function call(path, body) {
 
 let state;
 let view = "expected";
-let form = null; // The order being received.
+let form = null; // The order being received, or the sale being shipped.
 let search = "";
 let told;
 function toast(text) {
@@ -108,7 +108,7 @@ function door(first) {
         h(
           "p",
           { class: "muted" },
-          "It can receive goods and add other people.",
+          "It can receive and ship goods, and add other people.",
         ),
       ask(
         first ? "Create account" : "Sign in",
@@ -147,7 +147,10 @@ function door(first) {
   );
 }
 
-const canReceive = () => state.user.role !== "Viewer";
+const canReceive = () =>
+  ["Admin", "Receiver and shipper", "Receiver"].includes(state.user.role);
+const canShip = () =>
+  ["Admin", "Receiver and shipper", "Shipper"].includes(state.user.role);
 function expected() {
   const found = h("div");
   const list = () => {
@@ -357,6 +360,15 @@ function receive() {
   ];
 }
 
+async function act(path, body, done) {
+  try {
+    await call(path, body);
+    await refresh();
+    toast(done);
+  } catch (e) {
+    toast(e.message);
+  }
+}
 const status = {
   waiting: "Waiting to be posted",
   posted: "Posted",
@@ -376,15 +388,6 @@ function arrivals() {
   ];
 }
 function arrivalCard(a) {
-  const act = async (path, body, done) => {
-    try {
-      await call(path, body);
-      await refresh();
-      toast(done);
-    } catch (e) {
-      toast(e.message);
-    }
-  };
   const waiting = a.progress === "waiting";
   return h(
     "section",
@@ -480,6 +483,319 @@ function arrivalCard(a) {
   );
 }
 
+function hints() {
+  const { problems } = state.shipping;
+  return (
+    problems.length > 0 &&
+    h(
+      "div",
+      { class: "notice" },
+      problems.map((p) => h("p", {}, p)),
+    )
+  );
+}
+const saleName = (g) =>
+  [g.name ?? "No customer yet", g.reference].filter(Boolean).join(" · ");
+function toShip() {
+  const { sales } = state.shipping;
+  return [
+    h("h1", {}, "To ship"),
+    h(
+      "p",
+      { class: "muted" },
+      "Sales from Production Demand Desk with units still to send, soonest first.",
+    ),
+    hints(),
+    sales.length
+      ? sales.map(saleCard)
+      : h("p", { class: "card muted" }, "Nothing is waiting to be shipped."),
+  ];
+}
+function saleCard(g) {
+  const late = g.due < state.today;
+  return h(
+    "section",
+    { class: "card" },
+    h(
+      "div",
+      { class: "row" },
+      h("h2", {}, saleName(g)),
+      h(
+        "span",
+        { class: "tag" + (late ? " late" : "") },
+        (late ? "Late, due " : "Due ") + date(g.due),
+      ),
+      canShip() &&
+        h(
+          "button",
+          {
+            class: "primary end",
+            onclick: () => {
+              form = { sale: g, key: crypto.randomUUID() };
+              render();
+              scrollTo(0, 0);
+            },
+          },
+          "Ship",
+        ),
+    ),
+    h(
+      "ul",
+      { class: "lines" },
+      g.lines.map((l) =>
+        h(
+          "li",
+          {},
+          h("strong", {}, l.name),
+          h(
+            "div",
+            { class: "muted" },
+            `${l.demand_signal} · ${number(l.left)} of ${number(l.ordered)} still to ship` +
+              (l.packed ? `, ${number(l.packed)} packed` : ""),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+const carriage = (s = {}) => [
+  field("Carrier", "carrier", { maxlength: 80, value: s.carrier ?? "" }),
+  field("Tracking number", "tracking", {
+    maxlength: 100,
+    value: s.tracking ?? "",
+  }),
+];
+const dateSent = () =>
+  field("Date shipped", "date", {
+    type: "date",
+    required: true,
+    value: state.today,
+    max: state.today,
+  });
+function sending() {
+  const { sale: g, key } = form;
+  const { customers } = state.shipping;
+  const to = h(
+    "textarea",
+    { name: "to", rows: 3, required: true, maxlength: 300 },
+    g.ship_to ?? "",
+  );
+  return [
+    h(
+      "button",
+      {
+        type: "button",
+        onclick: () => {
+          form = null;
+          render();
+        },
+      },
+      "← Back",
+    ),
+    h("h1", {}, "Ship"),
+    h("p", { class: "muted" }, saleName(g)),
+    h(
+      "div",
+      { class: "card" },
+      ask(
+        "Save shipment",
+        [
+          !g.customer &&
+            customers.length > 0 &&
+            h(
+              "label",
+              {},
+              "Customer",
+              h(
+                "select",
+                {
+                  name: "customer",
+                  required: true,
+                  onchange: (e) => {
+                    const c = customers.find((c) => c.id === e.target.value);
+                    if (c?.address && !to.value.trim()) to.value = c.address;
+                  },
+                },
+                h("option", { value: "" }, "Choose…"),
+                customers.map((c) => h("option", { value: c.id }, c.name)),
+              ),
+            ),
+          h("label", {}, "Ship to", to),
+          g.lines.map((l) =>
+            h(
+              "fieldset",
+              {},
+              h("legend", {}, l.name),
+              h("p", { class: "muted" }, `${number(l.left)} still to ship`),
+              field("Quantity to ship", "qty" + l.demand_signal, {
+                type: "number",
+                min: 0,
+                max: l.left,
+                step: 1,
+                inputmode: "numeric",
+                value: l.left,
+              }),
+            ),
+          ),
+          h("div", { class: "fields" }, dateSent(), carriage()),
+          field("Note", "note", { maxlength: 500 }),
+          h(
+            "label",
+            { class: "tick" },
+            h("input", { type: "checkbox", name: "packed" }),
+            "Packed, but not picked up yet",
+          ),
+          h(
+            "p",
+            { class: "muted" },
+            "Once it's shipped, the desk takes the units out of stock and Accounting can invoice them.",
+          ),
+        ],
+        async (f) => {
+          const { id } = await call("shipment", {
+            key,
+            sale: g.id,
+            customer: f.customer?.value,
+            ship_to: f.to.value,
+            sent: !f.packed.checked,
+            date: f.date.value,
+            carrier: f.carrier.value,
+            tracking: f.tracking.value,
+            note: f.note.value,
+            lines: g.lines.map((l) => ({
+              demand_signal: l.demand_signal,
+              qty: Number(f["qty" + l.demand_signal].value),
+            })),
+          });
+          form = null;
+          view = "shipments";
+          await refresh();
+          toast(id + " saved");
+        },
+      ),
+    ),
+  ];
+}
+
+const stage = {
+  packed: "Packed, waiting for pickup",
+  shipped: "Shipped",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+};
+function shipments() {
+  const list = state.shipping.shipments;
+  return [
+    h("h1", {}, "Shipments"),
+    hints(),
+    list.length
+      ? list.map(shipmentCard)
+      : h("p", { class: "card muted" }, "Nothing has been shipped yet."),
+  ];
+}
+function shipmentCard(s) {
+  const out = ["shipped", "delivered"].includes(s.status);
+  return h(
+    "section",
+    { class: "card" },
+    h(
+      "div",
+      { class: "row" },
+      h("h2", {}, [s.id, s.name].filter(Boolean).join(" · ")),
+      h("span", { class: "tag " + s.status }, stage[s.status]),
+    ),
+    h(
+      "p",
+      { class: "muted" },
+      [
+        s.reference,
+        s.shipped_date && date(s.shipped_date),
+        s.carrier,
+        s.tracking,
+        "recorded by " + s.by,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    ),
+    h("p", { class: "address" }, s.ship_to),
+    h(
+      "ul",
+      { class: "lines" },
+      s.lines.map((l) =>
+        h(
+          "li",
+          {},
+          h("strong", {}, number(l.qty) + " × " + l.description),
+          h("div", { class: "muted" }, l.demand_signal),
+        ),
+      ),
+    ),
+    s.note && h("p", {}, "Note: " + s.note),
+    s.reason && h("p", {}, "Cancelled: " + s.reason),
+    out &&
+      h(
+        "p",
+        { class: "muted" },
+        s.counted
+          ? "Taken out of stock in Production Demand Desk."
+          : "Not taken out of stock in Production Demand Desk yet.",
+      ),
+    canShip() &&
+      ["packed", "shipped"].includes(s.status) &&
+      h(
+        "div",
+        { class: "row" },
+        s.status === "packed"
+          ? h(
+              "details",
+              {},
+              h("summary", {}, "Mark as shipped"),
+              ask("Mark as shipped", [dateSent(), carriage(s)], async (f) => {
+                await call("send", {
+                  id: s.id,
+                  date: f.date.value,
+                  carrier: f.carrier.value,
+                  tracking: f.tracking.value,
+                });
+                await refresh();
+                toast(s.id + " shipped");
+              }),
+            )
+          : h(
+              "button",
+              {
+                onclick: () =>
+                  act("delivered", { id: s.id }, s.id + " delivered"),
+              },
+              "Mark as delivered",
+            ),
+        h(
+          "details",
+          {},
+          h("summary", {}, "Cancel this shipment"),
+          ask(
+            "Cancel shipment",
+            [
+              s.status === "shipped" &&
+                h(
+                  "p",
+                  { class: "muted" },
+                  "Use this for a mistake. The desk puts the units back in stock. If Accounting already invoiced it, void that invoice there.",
+                ),
+              field("Reason", "reason", { required: true, maxlength: 250 }),
+            ],
+            async (f) => {
+              await call("unship", { id: s.id, reason: f.reason.value });
+              await refresh();
+              toast(s.id + " cancelled");
+            },
+          ),
+        ),
+      ),
+  );
+}
+
 function settings() {
   return [
     h("h1", {}, "Settings"),
@@ -520,7 +836,7 @@ function settings() {
         h(
           "p",
           { class: "muted" },
-          "Receivers record arrivals. Viewers only look.",
+          "Receivers record arrivals, and shippers record shipments. Viewers only look.",
         ),
         state.people
           .filter((p) => p.id !== state.user.id)
@@ -578,7 +894,7 @@ function settings() {
                 required: true,
                 autocapitalize: "none",
               }),
-              choose("Role", "role", state.roles, "Receiver"),
+              choose("Role", "role", state.roles, "Receiver and shipper"),
               field("Password, at least 12 characters", "password", {
                 type: "password",
                 required: true,
@@ -646,6 +962,8 @@ function render() {
   const tabs = {
     expected: "Expected",
     arrivals: "Arrivals",
+    ship: "To ship",
+    shipments: "Shipments",
     settings: "Settings",
   };
   $("nav").replaceChildren(
@@ -676,8 +994,10 @@ function render() {
   );
   const notices = [
     state.setup,
-    ...state.problems,
-    state.sharing && "Arrivals are saved, but not shared: " + state.sharing,
+    ...(form?.sale || view === "ship" || view === "shipments"
+      ? []
+      : state.problems),
+    state.sharing && "Your records are saved, but not shared: " + state.sharing,
   ].filter(Boolean);
   show(
     notices.length > 0 &&
@@ -686,7 +1006,11 @@ function render() {
         { class: "notice", role: "alert" },
         notices.map((n) => h("p", {}, n)),
       ),
-    form ? receive() : { expected, arrivals, settings }[view](),
+    form
+      ? form.sale
+        ? sending()
+        : receive()
+      : { expected, arrivals, ship: toShip, shipments, settings }[view](),
   );
 }
 async function start() {

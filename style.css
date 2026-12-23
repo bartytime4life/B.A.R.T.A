@@ -106,10 +106,13 @@ p {
   background: #e9eef4;
 }
 .tag.waiting,
+.tag.packed,
 .tag.late {
   background: #fff0d6;
   color: var(--amber);
 }
+.tag.shipped,
+.tag.delivered,
 .tag.posted {
   background: #dcf3ee;
   color: #05594e;
@@ -231,4 +234,7 @@ legend {
   .row > .end {
     margin-left: 0;
   }
+}
+.address {
+  white-space: pre-line;
 }
