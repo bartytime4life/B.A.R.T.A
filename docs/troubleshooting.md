@@ -18,7 +18,7 @@ On Windows the black window stays open and shows the reason. Look for the line t
 | The error says | What to do |
 | --- | --- |
 | **database is locked** | Workflow is already running, perhaps without a window. Open the [local page](http://127.0.0.1:4370/), or [stop it](uninstall.md#stop-workflow) first |
-| **EADDRINUSE** | Another program uses the same port. Close it, or give Workflow a different one with [`WORKFLOW_PORT`](settings.md#share-it-with-the-team) |
+| **Port 4370 is already in use.** … | Another program uses the same port. Close it, or give Workflow a different one with [`WORKFLOW_PORT`](settings.md#share-it-with-the-team). The sample always needs port 4371 |
 | **Start locally without WORKFLOW_ORIGIN and create the first manager first.** | Remove `WORKFLOW_ORIGIN`, start Workflow, create your account, stop it and add the setting again |
 | **Use an HTTPS origin without a path or trailing slash.** | Write the address like `https://work.example.internal`, with nothing after the name |
 | **Direct HTTPS requires a private IPv4 address, …** | One of the four settings for [sharing without Caddy](setup.md#without-caddy-for-workflow-alone) is missing, or the address is not a private one |

@@ -215,16 +215,27 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const launch = { win32:['rundll32.exe','url.dll,FileProtocolHandler'], darwin:['open'] }[process.platform] ?? ['xdg-open'];
     spawn(launch[0], [...launch.slice(1),url], { stdio:'ignore' }).on('error',()=>console.log('Open',url)).unref();
   };
+  // An automatic update restarts Workflow without a window. The shortcut then only has to show the page.
+  const running = () => { console.log('Workflow is already running.'); show(); };
   let server;
   try { server = buildServer(config); }
   catch (error) {
-    // An automatic update restarts Workflow without a window. The shortcut then only has to show the page.
     if (!values.open || error.errcode !== 5) throw error; // SQLITE_BUSY
-    console.log('Workflow is already running.');
-    show();
+    running();
   }
   if (server) {
     if (!config.demo) watchUpdates('Workflow', {busy: () => server.backupBusy?.()})(server);
+    server.once('error', async error => {
+      if (error.code !== 'EADDRINUSE') throw error;
+      server.close();
+      // The sample has no database file to lock, so ask the port whether the sample is what answers there.
+      const sample = config.demo && values.open && await fetch(url + '/api/session', { signal:AbortSignal.timeout(3000) })
+        .then(answer => answer.json()).then(session => session?.demo, () => false);
+      if (sample) return running();
+      console.error(`Error: Port ${config.port} is already in use. Close the program that uses it${
+        config.demo ? '' : ' or set WORKFLOW_PORT to another number'}, then start Workflow again.`);
+      process.exitCode = 1;
+    });
     server.listen(config.port, config.host, () => {
       if (!config.demo) requestStartupBackup();
       console.log(config.demo ? 'Workflow demo · resets when stopped' : 'Workflow', url);

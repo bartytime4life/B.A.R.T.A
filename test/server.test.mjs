@@ -239,6 +239,17 @@ test('starting Workflow twice opens the page that is already running', { skip:![
   const third = start();
   assert.notEqual((await once(third, 'close'))[0], 0);
   assert.match(third.text, /database is locked/);
+  // The same port with other data is somebody else's program.
+  env.WORKFLOW_HOME = join(dir, 'other');
+  const other = start('--open');
+  assert.equal((await once(other, 'close'))[0], 1);
+  assert.match(other.text, /^Error: Port 4379 is already in use\. .*WORKFLOW_PORT/);
+  const sample = start('--demo');
+  t.after(async () => { if (sample.exitCode === null) { sample.kill(); await once(sample, 'exit'); } });
+  await Promise.race([once(sample.stdout, 'data'), once(sample, 'close')]);
+  const again = start('--demo', '--open');
+  assert.equal((await once(again, 'close'))[0], 0, again.text);
+  assert.match(again.text, /already running/);
 });
 
 test('settings refuse unsafe addresses', () => {

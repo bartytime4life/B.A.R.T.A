@@ -571,7 +571,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   if (e.target.id === 'duty') { duty = e.target.value; showResults(); }
 });
-for (const event of ['pointerover', 'focusin']) document.addEventListener(event, describe);
+for (const event of ['pointerover', 'pointerleave', 'focusin']) document.documentElement.addEventListener(event, describe);
 document.addEventListener('scroll', () => tip.hidden = true, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') tip.hidden = true; });
 document.addEventListener('submit', e => {
