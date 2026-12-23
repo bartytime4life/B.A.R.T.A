@@ -1,0 +1,106 @@
+"""Optional browser checks. Requires Python Playwright and Google Chrome. Uses only the isolated demo."""
+from contextlib import contextmanager
+from pathlib import Path
+from subprocess import Popen, PIPE
+
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "dist" / "layouts"
+OUT.mkdir(parents=True, exist_ok=True)
+START = """
+import { buildServer } from './server.mjs';
+const server = buildServer({demo:true, links:{}});
+server.listen(0, '127.0.0.1', () => console.log(server.address().port));
+"""
+
+
+@contextmanager
+def sample():
+    proc = Popen(["node", "--input-type=module", "-e", START], cwd=ROOT, text=True, stdout=PIPE)
+    try:
+        port = int(proc.stdout.readline())
+        yield f"http://127.0.0.1:{port}/"
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+
+
+def exercise(browser, width, height):
+    errors = []
+    page = browser.new_page(viewport={"width": width, "height": height})
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("dialog", lambda d: d.accept())
+    page.set_default_timeout(7000)
+
+    def capture(view):
+        page.screenshot(path=OUT / f"{view}-{width}.png")
+        overflow = page.evaluate("""() => ['html','main','dialog[open]','.panel'].flatMap(sel => {
+          const el = document.querySelector(sel);
+          return el && el.scrollWidth > el.clientWidth + 1 ? [[sel,el.scrollWidth,el.clientWidth]] : [];
+        })""")
+        assert not overflow, (view, width, overflow)
+
+    def click(action):
+        page.locator(f'[data-action="{action}"]').click()
+
+    with sample() as url:
+        try:
+            page.goto(url)
+            expect(page.locator("table.orders tbody tr")).to_have_count(8)
+            capture("orders")
+            page.locator("tr[data-order]").first.click()
+            page.wait_for_selector("#history li")
+            capture("detail")
+            click("close")
+            for view in ["stock", "connections", "customers"]:
+                page.locator(f'[data-page="{view}"]').click()
+                page.wait_for_selector(f'[data-page="{view}"].active')
+                capture(view)
+            page.locator("[data-customer]").first.click()
+            page.wait_for_selector("#quote")
+            capture("quote")
+            page.locator("[name=dueDate]").fill("2027-01-11")
+            page.locator("[name=item]").fill("Kit")
+            page.locator("[name=price]").fill("123.45")
+            page.locator("[name=qty]").fill("3")
+            click("add")
+            page.locator("[name=item]").last.fill("Helmet")
+            page.locator("[name=price]").last.fill("11.95")
+            expect(page.locator("#total")).to_have_text("$382.30")
+            page.get_by_text("Save quote", exact=True).click()
+            page.wait_for_selector("#history li")
+            expect(page.locator("dialog")).to_contain_text("$382.30")
+            click("confirm")
+            page.wait_for_selector("dialog .confirmed")
+            click("revise")
+            page.wait_for_selector("dialog .quote")
+            click("edit")
+            page.locator("[data-action=remove]").last.click()
+            page.get_by_text("Save changes", exact=True).click()
+            page.wait_for_selector("#history li")
+            expect(page.locator("dialog")).to_contain_text("$370.35")
+            click("cancel")
+            page.wait_for_selector("dialog .cancelled")
+            click("close")
+            page.locator("#search").fill("kit")
+            with page.expect_download() as exported:
+                click("csv")
+            assert "370.35" in exported.value.path().read_text(encoding="utf-8-sig")
+            assert not errors, errors
+            print(f"PASS {width} × {height}")
+        except Exception:
+            print("Page errors", errors)
+            page.screenshot(path=OUT / f"failure-{width}.png")
+            raise
+        finally:
+            page.close()
+
+
+with sync_playwright() as playwright:
+    chrome = playwright.chromium.launch(channel="chrome")
+    try:
+        for size in [(1470, 945), (390, 844), (320, 700), (768, 1000), (1024, 800), (1280, 850)]:
+            exercise(chrome, *size)
+    finally:
+        chrome.close()
