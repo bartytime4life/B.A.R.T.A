@@ -43,6 +43,8 @@ To set up, turn on **Settings → Export files** in Production Demand Desk, with
 
 A sale can go out in several shipments. You can't ship more than was sold, so if the customer ordered more, change the sale in the desk first.
 
+At pickup, Shipping rechecks the delivery address on every packed sale against the latest Demand Desk export. A change leaves the shipment packed. Confirm the destination, cancel the old pack and pack it again. If the export is unavailable, restore it and retry. An address entered at the dock stays valid while the Desk addresses remain unchanged. For packs saved before address tracking, each Desk address must match the packed destination or the goods need repacking.
+
 To correct a shipment, cancel it with a reason. The desk puts the units back in stock. If it was invoiced, void that invoice in Accounting. A delivered shipment can't be cancelled.
 
 ## Roles
