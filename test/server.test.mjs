@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { hash } from 'node:crypto';
 import { once } from 'node:events';
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { setTimeout } from 'node:timers/promises';
 import { configuration } from '../lib/config.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { readSnapshot } from '../lib/reader.mjs';
@@ -127,6 +129,20 @@ test('malformed requests change nothing', async t => {
   assert.deepEqual((await page('/api/state')).body.tasks, before);
 });
 
+test('a link from another website opens a page and nothing else', async t => {
+  const page = (await workspace(t).start())();
+  await page('/api/setup', manager);
+  const from = (mode, dest) => ({ headers:{ 'sec-fetch-site':'cross-site', 'sec-fetch-mode':mode, 'sec-fetch-dest':dest } });
+  const link = from('navigate', 'document');
+  assert.match((await page('/', undefined, 200, link)).body, /<title>/);
+  for (const path of ['/api/session','/api/state','/api/refresh']) await page(path, undefined, 403, link);
+  await page('/api/tasks', { action:'create' }, 403, link);
+  await page('/', undefined, 403, from('navigate', 'iframe'));
+  await page('/', undefined, 403, from('cors', 'empty'));
+  await page('/app.js', undefined, 403, from('no-cors', 'script'));
+  await page('/', undefined, 403, { headers:{ ...link.headers, host:'other.example.test' } });
+});
+
 test('people and their work survive a restart, and the other apps\' files are never touched', async t => {
   const { start, root, env, close } = workspace(t);
   saveReport(root);
@@ -190,6 +206,31 @@ test('Workflow is useful alone, and the sample resets', async t => {
   await sample('/api/team', { login:'x' }, 404);
   const restarted = (await start({}, true))();
   assert.equal((await restarted('/api/state')).body.tasks[0].assignee, null);
+});
+
+test('starting Workflow twice opens the page that is already running', { skip:!['linux','freebsd'].includes(process.platform) }, async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'workflow-twice-')), opened = join(dir, 'opened');
+  writeFileSync(join(dir, 'xdg-open'), `#!/bin/sh\necho "$1" >> '${opened}'\n`, { mode:0o700 });
+  const env = { ...process.env, PATH:dir + ':' + process.env.PATH, WORKFLOW_HOME:join(dir, 'home'),
+    WORKFLOW_PORT:'4379', CENTRAL_BACKUP_ON_START:'0' };
+  for (const name of ['WORKFLOW_DATA_ROOT','WORKFLOW_ORIGIN','WORKFLOW_SALES_CSV']) delete env[name];
+  const start = (...args) => {
+    const child = spawn(process.execPath, [new URL('../server.mjs', import.meta.url).pathname, ...args], { env });
+    child.text = '';
+    for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', part => child.text += part);
+    return child;
+  };
+  const first = start();
+  t.after(async () => { first.kill(); await once(first, 'exit'); rmSync(dir, { recursive:true, force:true }); });
+  await once(first.stdout, 'data');
+  const second = start('--open');
+  assert.equal((await once(second, 'close'))[0], 0, second.text);
+  assert.match(second.text, /already running/);
+  for (let i = 0; i < 50 && !existsSync(opened); i++) await setTimeout(50);
+  assert.equal(readFileSync(opened, 'utf8'), 'http://127.0.0.1:4379\n');
+  const third = start();
+  assert.notEqual((await once(third, 'close'))[0], 0);
+  assert.match(third.text, /database is locked/);
 });
 
 test('settings refuse unsafe addresses', () => {

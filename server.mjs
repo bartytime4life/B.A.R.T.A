@@ -22,7 +22,7 @@ const files = new Map([['/', ['index.html','text/html']], ['/style.css',['style.
   ['/app.js',['app.js','text/javascript']], ['/mark.svg',['mark.svg','image/svg+xml']]]);
 const headers = {
   'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'no-referrer',
-  'Cross-Origin-Resource-Policy':'same-origin', 'X-Frame-Options':'DENY',
+  'Cross-Origin-Resource-Policy':'same-origin', 'Cross-Origin-Opener-Policy':'same-origin', 'X-Frame-Options':'DENY',
   'Content-Security-Policy':"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 };
 
@@ -123,8 +123,11 @@ export function buildServer(config) {
       res.end(type === 'application/json' ? JSON.stringify(value) : value);
     };
     try {
+      // A link on a website or in web mail may open a page. The page itself holds no records.
+      const opening = req.method === 'GET' && files.has(req.url) && req.headers['sec-fetch-mode'] === 'navigate' &&
+        req.headers['sec-fetch-dest'] === 'document';
       requireThat(req.headers.host === new URL(expected).host && (!req.headers.origin || req.headers.origin === expected) &&
-        req.headers['sec-fetch-site'] !== 'cross-site', 'Open the configured Workflow address.', 403);
+        (opening || req.headers['sec-fetch-site'] !== 'cross-site'), 'Open the configured Workflow address.', 403);
       const route = req.url;
       const post = req.method === 'POST';
       requireThat(post || req.method === 'GET', 'Unsupported method.', 405);
@@ -204,15 +207,25 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const { values } = parseArgs({ options:{ demo:{type:'boolean'},open:{type:'boolean'} } });
   const config = configuration(process.env, values.demo);
   const url = config.origin || 'http://127.0.0.1:' + config.port;
-  const server = buildServer(config);
-  if (!config.demo) watchUpdates('Workflow', {busy: () => server.backupBusy?.()})(server);
-  server.listen(config.port, config.host, () => {
-    if (!config.demo) requestStartupBackup();
-    console.log(config.demo ? 'Workflow demo · resets when stopped' : 'Workflow', url);
-    if (values.open) {
-      const launch = { win32:['rundll32.exe','url.dll,FileProtocolHandler'], darwin:['open'] }[process.platform] ?? ['xdg-open'];
-      spawn(launch[0], [...launch.slice(1),url], { stdio:'ignore' }).on('error',()=>console.log('Open',url)).unref();
-    }
-  });
-  for (const signal of ['SIGTERM','SIGINT']) process.once(signal, () => server.close());
+  const show = () => {
+    const launch = { win32:['rundll32.exe','url.dll,FileProtocolHandler'], darwin:['open'] }[process.platform] ?? ['xdg-open'];
+    spawn(launch[0], [...launch.slice(1),url], { stdio:'ignore' }).on('error',()=>console.log('Open',url)).unref();
+  };
+  let server;
+  try { server = buildServer(config); }
+  catch (error) {
+    // An automatic update restarts Workflow without a window. The shortcut then only has to show the page.
+    if (!values.open || error.errcode !== 5) throw error; // SQLITE_BUSY
+    console.log('Workflow is already running.');
+    show();
+  }
+  if (server) {
+    if (!config.demo) watchUpdates('Workflow', {busy: () => server.backupBusy?.()})(server);
+    server.listen(config.port, config.host, () => {
+      if (!config.demo) requestStartupBackup();
+      console.log(config.demo ? 'Workflow demo · resets when stopped' : 'Workflow', url);
+      if (values.open) show();
+    });
+    for (const signal of ['SIGTERM','SIGINT']) process.once(signal, () => server.close());
+  }
 }
