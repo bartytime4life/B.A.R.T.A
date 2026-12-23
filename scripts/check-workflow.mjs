@@ -1,22 +1,31 @@
-// Optional last step in suite-smoke.mjs. Use the running Workflow API rather
-// than inspecting its SQLite tables. All accounts and tasks are disposable.
+// Optional Workflow check through its HTTP API. All accounts, exports and
+// tasks belong to this disposable run.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, realpathSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { ordersCsv } from '../public/orders-csv.js';
 
-export async function checkWorkflow({ directory, root, reference, signal, need, request, shipment }) {
+export async function checkWorkflow({ directory, root, reference, signal, need, request, shipment, pendingOrders, sentOrders }) {
   const site = realpathSync(root);
   assert.ok(dirname(site) === realpathSync(tmpdir()) && basename(site).startsWith('sales-suite-'),
     'Workflow check requires a temporary Sales suite site.');
   assert.equal(JSON.parse(readFileSync(join(site,'site.json'),'utf8')).site, 'sales-smoke');
   const { buildServer } = await import(pathToFileURL(join(directory, 'server.mjs')));
-  const server = buildServer({ root:site, home:mkdtempSync(join(site, 'workflow-')), links:{} });
+  // Use Workflow's in-memory board. Its private database must stay outside
+  // both the shared data root and the application directory.
+  const folder = mkdtempSync(join(realpathSync(tmpdir()), 'sales-export-'));
+  const salesFile = join(folder, 'Sales-orders.csv');
+  let server;
   try {
+    // A confirmed export can be out of date by the time Workflow reads it.
+    // Compare it to the same order's live Desk reference before clearing it.
+    writeFileSync(salesFile, ordersCsv(pendingOrders), {flag:'wx', mode:0o600});
+    server = buildServer({ root:site, links:{}, salesFile });
     await once(server.listen(0,'127.0.0.1'), 'listening');
     const origin = 'http://127.0.0.1:' + server.address().port;
     let cookie = '';
@@ -64,7 +73,21 @@ export async function checkWorkflow({ directory, root, reference, signal, need, 
       'The material was already requested.');
     const second = await api('refresh');
     assert.deepEqual(second.tasks.map(t => t.id), first.tasks.map(t => t.id), 'Workflow duplicated a task on refresh.');
+    if (first.feeds.sales) {
+      assert.equal(first.feeds.sales.state, 'exported');
+      assert.equal(first.feeds.sales.references, 1);
+      assert.ok(step('promise').refs.includes(reference));
+      assert.deepEqual(sale.dispatch, { shipped:2, packed:0, remaining:1 });
+      const booking = step('booking');
+      assert.ok(booking.refs.includes(reference));
+      writeFileSync(salesFile, ordersCsv(sentOrders));
+      const current = await api('refresh');
+      assert.equal(current.feeds.sales.state, 'exported');
+      assert.equal(current.tasks.find(t=>t.id===booking.id)?.state, 'done');
+      assert.equal(current.sales.filter(s=>s.reference===reference).length, 1);
+    }
   } finally {
-    await new Promise(done => server.close(done));
+    if (server?.listening) await new Promise(done => server.close(done));
+    rmSync(folder, {recursive:true, force:true, maxRetries:4});
   }
 }

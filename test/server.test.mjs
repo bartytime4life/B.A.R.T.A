@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildServer } from '../server.mjs';
 import { configuration } from '../lib/config.mjs';
+import { ordersCsv } from '../public/orders-csv.js';
 
 const manager = { login: 'Manager', password: 'synthetic manager password' };
 const quote = { action: 'create', request: 'test-01', customer: 'Fixture buyer', dueDate: '2027-01-20',
@@ -63,6 +64,24 @@ function workspace(t) {
   }
   return { env, start, close, writeSite };
 }
+
+test('the browser and Workflow share the same 13-column export without private notes or addresses', async t => {
+  const { start } = workspace(t);
+  const page = (await start())();
+  const script = await page('/orders-csv.js');
+  assert.match(script.headers['content-type'], /^text\/javascript/);
+  assert.match(script.body,/export function ordersCsv/);
+  const csv = ordersCsv([{ id:'SO-1001', reference:'SO-1001-abcdef12', stage:'sent',
+    customer:'Buyer, "North"', customerId:'CUS-0001', po:'=test', notes:'Private', shipTo:'Private address',
+    total:12345, dueDate:'2027-01-01', signals:[{id:'DS-0001'}], shipments:[{id:'SH-0001'}],
+    materials:[{id:'MR-0001', documents:[{id:'PR-0001'}]}], review:true }]);
+  const [header,row,end] = csv.split('\r\n');
+  assert.equal(header.split(',').length,13);
+  assert.ok(header.startsWith('\uFEFF"Order"'));
+  assert.equal(row, `"SO-1001","Buyer, ""North""","CUS-0001","'=test","2027-01-01","sent","123.45","SO-1001-abcdef12","DS-0001","SH-0001","MR-0001","PR-0001","Yes"`);
+  assert.equal(end,'');
+  assert.doesNotMatch(csv,/Private/);
+});
 
 test('default is local, private configuration requires HTTPS and the demo ignores live settings', () => {
   const config = configuration({});

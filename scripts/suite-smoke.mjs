@@ -216,6 +216,7 @@ async function run() {
     dueDate:week(4), po:'QA-80', lines:[{ item:'Kit', qty:3, price:12345 }]
   });
   const order = await api('orders', { ...quote, action:'confirm' });
+  const pendingOrders = workflow ? (await api('refresh')).orders : [];
   const sent = await api('orders', { ...order, action:'send' });
   assert.equal(sent.stage, 'sent', sent.issue);
   await plan('outbox', { command:'publish' });
@@ -260,7 +261,7 @@ async function run() {
   assert.deepEqual([departure.id,departure.lines[0].qty], [shipment,2]);
   if (workflow) await checkWorkflow({
     directory:join(parent,'Workflow'), root, reference:booked.reference,
-    signal:signal.id, need, request:request.id, shipment
+    signal:signal.id, need, request:request.id, shipment, pendingOrders, sentOrders:final.orders
   });
   await checkReturn({ shipping, shipment, plan, id, api });
   return [booked.id,signal.id,need,request.id,shipment].join(' → ');

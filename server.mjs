@@ -14,6 +14,7 @@ import { readFeeds, readSite } from './lib/feeds.mjs';
 import { seed } from './lib/demo.mjs';
 
 const files = new Map([['/', ['index.html','text/html']], ['/style.css',['style.css','text/css']],
+  ['/orders-csv.js',['orders-csv.js','text/javascript']],
   ['/app.js',['app.js','text/javascript']], ['/mark.svg',['mark.svg','image/svg+xml']]]);
 const headers = {
   'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'no-referrer',

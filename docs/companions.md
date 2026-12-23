@@ -64,7 +64,13 @@ For automation use `node scripts/check-site.mjs --json`. It emits one object wit
 - **Demand Desk.** Enable sign-in, set Week 1 Monday and check the USD currency, product names, units and planning horizon. Under **Settings → Export files**, select the correct desk. **Only one desk can publish per site and this choice is permanent.** Use **Publish now** for the first check. The planner bundled with Purchasing has a separate workflow.
 - **Sales.** Set `SALES_DESK_ID` to the publishing desk's ID shown beside its name. Supply the same private `DESK_POS_TOKEN` to Sales and standalone Desk, then restart both. Leave sending off until the [Desk connection](https://github.com/bartytime4life/production-demand-desk#orders-from-sales) is ready. Keep the token out of browser settings, URLs and Git.
 - **Operations.** Check the site name and **Checks & feeds**. With the folder variable set, `node server.mjs --watch --report` saves a summary immediately, prints a detailed private report and exits. Use `node server.mjs --watch` for the dashboard and daily reports from 02:00 site time. Refresh after publication. Repair damaged feeds in the source app.
-- **Workflow.** Open **Connections**, refresh, and assign duties under **Team**. **Order progress** gets the Sales reference from Desk after publication. Quotes and unsent orders stay in Sales. Duties affect task lists, while approval permissions stay in the source apps. Confirm customer invoice and credit tasks manually after checking Ledger.
+- **Workflow.** Open **Connections**, refresh, and assign duties under **Team**. **Order progress** gets the Sales reference from Desk after publication. Duties affect task lists, while approval permissions stay in the source apps. Confirm customer invoice and credit tasks manually after checking Ledger.
+
+### Optional checks before Desk publishes
+
+For booking reminders in a recent Workflow installation, export the order list from Sales. Save the original CSV in a private local folder outside the repositories, shared site and web root. Set `WORKFLOW_SALES_CSV` to that file’s absolute path in the Workflow process. It contains customer details and prices. Limit access to the appropriate users and use only the matching site’s export.
+
+Workflow can flag confirmed orders and interrupted handoffs from this snapshot. Export again after changes and refresh Workflow. A filtered export can leave orders out, so verify each order in Sales and Desk before sending or retrying. Shared order progress after publication works without a CSV.
 
 ## Private access
 

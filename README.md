@@ -81,4 +81,4 @@ The second command needs Node 24, Python 3.11+ with Ledger dependencies and trus
 
 The test creates an isolated temporary site. Three kits at $123.45 need six tubes. One in stock leaves a request for five. Shipping dispatches two kits, Operations sees one remaining, and Ledger previews two units to invoice. The test dispatches the last kit and follows a return through acknowledgement and reversal. It removes its test data when finished.
 
-With an additional `Workflow` checkout, run `node scripts/suite-smoke.mjs /path/to/parent-of-checkouts --workflow`. This also verifies the same order in Workflow, the links to its documents, the open tasks and stable task IDs after refresh.
+With an additional `Workflow` checkout, run `node scripts/suite-smoke.mjs /path/to/parent-of-checkouts --workflow`. This also verifies the same order in Workflow, the links to its documents, the open tasks and stable task IDs after refresh. On versions with [optional CSV reminders](docs/companions.md#optional-checks-before-desk-publishes), the test checks that an older confirmation triggers review and the matching sent export clears that reminder.

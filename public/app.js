@@ -1,3 +1,5 @@
+import { ordersCsv } from './orders-csv.js';
+
 const $ = (s, root = document) => root.querySelector(s);
 const app = $('#app'), drawer = $('#drawer'), notice = $('#notice');
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
@@ -416,16 +418,7 @@ function accountForm(member) {
     `${button('close','Cancel','ghost')}<button class="button primary">${member?'Add member':'Save password'}</button>`,member?'team':'password');
 }
 function csv() {
-  const cell = v => {
-    const s = String(v??'');
-    const safe = /^[\s]*[=+\-@]/.test(s) ? "'"+s : s;
-    return '"'+safe.replaceAll('"','""')+'"';
-  };
-  const rows=[['Order','Customer','Ledger ID','Customer PO','Due','Stage','USD before tax and freight','Desk reference','Demand signals','Dispatches','Material needs','Purchasing records','Review'],
-    ...results().map(o=>[o.id,o.customer,o.customerId,o.po,o.dueDate,o.stage,(o.total/100).toFixed(2),o.reference,
-      o.signals.map(s=>s.id).join(' '),o.shipments.map(s=>s.id).join(' '),o.materials.map(m=>m.id).join(' '),
-      [...new Set(o.materials.flatMap(m=>m.documents.map(d=>d.id)))].join(' '),o.review||o.issue?'Yes':'No'])];
-  const file=new Blob(['\uFEFF'+rows.map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'});
+  const file=new Blob([ordersCsv(results())],{type:'text/csv;charset=utf-8'});
   const a=document.createElement('a');
   a.href=URL.createObjectURL(file);
   a.download=(data.demo?'Sample-':'')+'Sales-orders.csv';
