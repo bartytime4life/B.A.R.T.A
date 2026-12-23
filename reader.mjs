@@ -109,9 +109,10 @@ function check(kind, r) {
       "its address, reference or description is not valid",
     );
     need(
-      r.shipments === undefined ||
-        (Array.isArray(r.shipments) && r.shipments.every((s) => text(s))),
-      "its shipments are not valid",
+      [r.shipments, r.returns].every(
+        (v) => v === undefined || (Array.isArray(v) && v.every(text)),
+      ),
+      "its shipments or returns are not valid",
     );
   }
   if (kind === "customer") {

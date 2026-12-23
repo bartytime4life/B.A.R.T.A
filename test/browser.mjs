@@ -1,5 +1,5 @@
 // Drives the app in Chrome: first account, recording an arrival, matching its receipt,
-// then shipping part of a sale.
+// shipping part of a sale, returns both ways, and closing a check.
 // Set SHOTS to a folder to keep screenshots.
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -17,6 +17,7 @@ await once(server, "listening");
 const browser = await chromium.launch({ channel: "chrome" });
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(10000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -95,6 +96,36 @@ try {
   await page.getByText("Delivered", { exact: true }).waitFor();
   await fits();
   await shot("shipments");
+
+  await page.getByRole("button", { name: "Customer returned goods" }).click();
+  await page.getByLabel("Quantity returned").fill("2");
+  await page.getByLabel("Of those, damaged").fill("1");
+  await fits();
+  await shot("customer-return");
+  await page.getByRole("button", { name: "Save return" }).click();
+  await page.getByText("Waiting for Production Demand Desk").waitFor();
+  await page.getByRole("button", { name: "Return to vendor" }).click();
+  await page.getByLabel("Ship to").fill("1 Rim Road");
+  await page.getByLabel("Quantity to return").fill("3");
+  await fits();
+  await shot("vendor-return");
+  await page.getByRole("button", { name: "Save shipment" }).click();
+  await page.getByText("Return to the vendor, from AV-0001").waitFor();
+  await page.getByText("2 came back").waitFor();
+  await shot("returns");
+
+  site.add("receipt", "GR-1007", (r) => {
+    r.lines = [{ po_line: 1, item: "WHEEL-26", qty: 28, bin: "MAIN/GENERAL" }];
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Checks (1)" }).click();
+  await page.getByText("30 arrived (1 damaged), 28 posted").waitFor();
+  await fits();
+  await shot("checks");
+  await page.getByText("Close with a reason").click();
+  await page.getByLabel("Reason").fill("One was kept for testing");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByText("Everything agrees.").waitFor();
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByText("Matched AV-0001 to GR-1007").waitFor();
   await fits();
