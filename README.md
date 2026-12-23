@@ -6,15 +6,20 @@ Back up any of the seven business apps on one Windows PC while they are running.
 
 Each companion includes an offline copy of this app. On Windows, run its **Install.cmd** or start its normal server. Direct npm installs and the Windows setup scripts for Demand Desk and Accounting also request setup. The first app checks the bundled ZIP and installs Central Storage Backup in a sibling folder named **Business-Central-storage-Backup**. Later apps reuse the scheduled task. An existing installation, disabled task or custom schedule stays in place. No cloud service is enabled during setup.
 
-Setup checks for Python 3.13 or newer, starts Tk briefly without showing a window, and checks SQLite and pythonw.exe. If a working copy is available, setup works offline. Otherwise it downloads the full Python 3.14.11 Windows runtime from [Python.org](https://www.python.org/ftp/python/index-windows.json) and verifies the SHA-256 checksum before extraction. This one-time download requires internet access. If interrupted, reconnect and rerun **Install.cmd**.
+Setup checks for Node.js 24 or newer with built-in SQLite and Python 3.13 or newer with Tk, SQLite and pythonw.exe. It reuses compatible installations. If either runtime is missing, Windows setup downloads only what is needed and verifies its SHA-256 checksum before extraction. The downloads require internet access. If interrupted, reconnect and rerun **Install.cmd**.
 
-The fallback runtime lives under `%LOCALAPPDATA%\Business Central Storage Backup\Runtime`. It is private to the signed-in account. Setup leaves existing Python installations and the system PATH alone. Open **Launch.cmd** inside the backup folder to view status. The task runs when you are signed in to the same Windows account. For a dedicated Ledger service, retain its separate service backups. The central task uses only the signed-in account's data paths.
+| Private runtime | Windows location |
+| --- | --- |
+| [Node.js 24.24.0 with npm](https://nodejs.org/dist/v24.24.0/) for x64 or ARM64 | `%LOCALAPPDATA%\CentralStorage\Node` |
+| [Python 3.14.11 with Tk](https://www.python.org/ftp/python/index-windows.json) | `%LOCALAPPDATA%\Business Central Storage Backup\Runtime` |
+
+Setup leaves other installations and the system PATH alone. Use the Windows launchers to select the compatible runtime even when an older version is on PATH. For a terminal command in a companion folder, use `.\Ensure-Node.ps1 --version` or `.\Ensure-Node.ps1 npm start` in PowerShell. Open **Launch.cmd** inside the backup folder to view status. The task runs when you are signed in to the same Windows account. For a dedicated Ledger service, retain its separate service backups. The central task uses only the signed-in account's data paths.
 
 The initial archive can cover just one project. Later installs add projects without invalidating older archives. Keep one active copy of each app. The installer records nonstandard project locations in `apps.json` under your private backup folder. If a protected project or database disappears, the next run reports the missing source. Keep old sets and verify any migration before updating the saved paths and baseline.
 
 ## Install on Windows
 
-1. Sign in as the Windows user who runs the apps. Python setup is automatic. The companion Node apps use Node 24.
+1. Sign in as the Windows user who runs the apps. Node.js and Python setup are automatic.
 2. [Download the ZIP](https://github.com/bartytime4life/Business-Central-storage-Backup/archive/refs/heads/main.zip) and extract it into a permanent folder **beside the installed apps**. Alternatively, open PowerShell in their parent folder and run `git clone https://github.com/bartytime4life/Business-Central-storage-Backup.git`.
 3. Double-click **Install.cmd**. It checks Python and the source folders, registers the Windows task, verifies the task and opens the control panel. Standard installation uses your signed-in account and needs no administrator password. If Windows blocks a downloaded script, use the Git checkout above.
 4. Select **Back up now** to check the first archive. Later, open **Launch.cmd** to view status or change secondary destinations. The control panel can stay closed between runs.

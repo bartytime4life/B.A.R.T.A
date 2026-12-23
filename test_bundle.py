@@ -20,6 +20,8 @@ class Bundle(unittest.TestCase):
                 checksum = bundle.build(app, folder)
                 self.assertEqual((folder / 'Ensure-Python.ps1').read_bytes(),
                                  bundle.normalized(bundle.ROOT / 'Ensure-Python.ps1'))
+                self.assertEqual((folder / 'Ensure-Node.ps1').read_bytes(),
+                                 bundle.normalized(bundle.ROOT / 'Ensure-Node.ps1'))
                 checksums.add(checksum)
                 script = (folder / 'Install-Backup.ps1').read_text()
                 self.assertIn(checksum, script)
@@ -45,6 +47,7 @@ class Bundle(unittest.TestCase):
         original = bundle.normalized
         # Optional local copy of the official ZIP for a repeatable no-Python test.
         cached = env.get('CENTRAL_TEST_PYTHON_ZIP')
+        node_zip = env.get('CENTRAL_TEST_NODE_ZIP')
         def isolated(file):
             data = original(file)
             if file.name in ('Schedule.ps1', 'Install-Backup.ps1'):
@@ -53,6 +56,14 @@ class Bundle(unittest.TestCase):
             if file.name == 'live.py':
                 self.assertIn(b'HOME = Path.home()', data)
                 data = data.replace(b'HOME = Path.home()', b'HOME = BASE')
+            if node_zip and file.name == 'Ensure-Node.ps1':
+                data += b"""
+function Get-CentralNodeCandidates { return }
+function Get-CentralNodePackage($Url,$File) {
+    [IO.File]::Copy($env:CENTRAL_TEST_NODE_ZIP, $File)
+    [IO.File]::AppendAllText(($env:LOCALAPPDATA + '\\node-downloads.txt'), 'x')
+}
+"""
             if cached and file.name == 'Ensure-Python.ps1':
                 data += b"""
 function Get-CentralPythonCandidates { return }
@@ -67,8 +78,9 @@ function Invoke-WebRequest {
         with tempfile.TemporaryDirectory(dir=Path.cwd(), prefix="First install ") as tmp:
             parent = Path(tmp)
             target = parent / 'Business-Central-storage-Backup'
-            if cached:
+            if cached or node_zip:
                 env['LOCALAPPDATA'] = str(parent)
+            if cached:
                 env['PATH'] = os.path.join(os.environ['SYSTEMROOT'], 'System32')
             try:
                 for app in live.PROJECTS:
@@ -89,7 +101,7 @@ function Invoke-WebRequest {
                         self.assertFalse(target.exists())
                         package.write_bytes(good)
                     subprocess.run([str(folder / 'Install.cmd'), '/quiet'], cwd=folder,
-                                   env=env, check=True, timeout=60)
+                                   env=env, check=True, timeout=120)
                     stamp = target / 'keep-me.txt'
                     if app == live.PROJECTS[0]:
                         stamp.write_text("original")
@@ -97,6 +109,11 @@ function Invoke-WebRequest {
                     self.assertEqual(stamp.read_text(), 'original')
                     self.assertEqual((target / 'live.py').stat().st_mtime_ns, installed)
                 self.assertEqual(ps(f"(Get-ScheduledTask -TaskName '{task}').Actions.WorkingDirectory"), str(target))
+                if node_zip:
+                    self.assertEqual((parent / 'node-downloads.txt').read_text(), 'x')
+                    nodes = list((parent / 'CentralStorage/Node').glob('node-*/node.exe'))
+                    self.assertEqual(len(nodes), 1)
+                    subprocess.run([nodes[0], '--no-warnings', '-e', "require('node:sqlite')"], env=env, check=True)
                 if cached:
                     executable = ps(f"(Get-ScheduledTask -TaskName '{task}').Actions.Execute")
                     self.assertTrue(Path(executable).is_relative_to(parent))

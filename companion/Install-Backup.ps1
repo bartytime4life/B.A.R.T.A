@@ -10,7 +10,7 @@ $account = [Security.Principal.WindowsIdentity]::GetCurrent()
 $mutex = [Threading.Mutex]::new($false, 'Local\BusinessCentralStorageSetup-' + $account.User.Value)
 $held = $false
 try {
-    try { $held = $mutex.WaitOne(360000) } catch [Threading.AbandonedMutexException] { $held = $true }
+    try { $held = $mutex.WaitOne(660000) } catch [Threading.AbandonedMutexException] { $held = $true }
     if (-not $held) { throw 'Another backup setup is still busy. Retry Install.cmd.' }
 
     $task = Get-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction SilentlyContinue
@@ -54,6 +54,9 @@ try {
             throw "Incomplete backup app at $target. No files were overwritten."
         }
     }
+    . (Join-Path $PSScriptRoot 'Ensure-Node.ps1')
+    $node = Resolve-CentralNode
+    $env:Path = (Split-Path -Parent $node) + ';' + $env:Path
     . (Join-Path $PSScriptRoot 'Ensure-Python.ps1')
     $preferred = if ($task) { $action.Execute } else { '' }
     $python = Resolve-CentralPython -Preferred $preferred

@@ -7,7 +7,7 @@ from pathlib import Path
 from live import PROJECTS
 
 ROOT = Path(__file__).resolve().parent
-FILES = ("Install.cmd", "Launch.cmd", "Schedule.ps1", "Ensure-Python.ps1", "Central.pyw", "live.py", "backup.py",
+FILES = ("Install.cmd", "Launch.cmd", "Schedule.ps1", "Ensure-Python.ps1", "Ensure-Node.ps1", "Central.pyw", "live.py", "backup.py",
          "README.md", "integrate.py", "app-backup.mjs", "central-backup.cjs", "central_backup.py")
 
 
@@ -32,6 +32,7 @@ def build(name, dest):
     (dest / "Install-Backup.ps1").write_bytes(script.replace(b"@HASH@", checksum.encode()).replace(b"@APP@", name.encode()))
     (dest / "Install.cmd").write_bytes(normalized(ROOT / "companion/Install.cmd"))
     (dest / "Ensure-Python.ps1").write_bytes(normalized(ROOT / "Ensure-Python.ps1"))
+    (dest / "Ensure-Node.ps1").write_bytes(normalized(ROOT / "Ensure-Node.ps1"))
     if name != "Accounting":
         (dest / "install-backup.cjs").write_bytes(normalized(ROOT / "companion/install-backup.cjs"))
     if name in ("Sales", "Workflow"):

@@ -2,6 +2,7 @@ param([switch]$Snapshots, [switch]$OpenPanel)
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Ensure-Python.ps1')
+. (Join-Path $PSScriptRoot 'Ensure-Node.ps1')
 
 function Install-CentralStorageTask {
     param([switch]$UseSnapshots, [guid]$TestId = [guid]::Empty)
@@ -20,6 +21,8 @@ function Install-CentralStorageTask {
             throw "Missing $file. Extract the complete app before installing."
         }
     }
+    $node = Resolve-CentralNode
+    Write-Host "Node.js ready at $node"
     $python = Resolve-CentralPython
     $pythonw = Join-Path (Split-Path -Parent $python) 'pythonw.exe'
     if (-not (Test-Path -LiteralPath $pythonw -PathType Leaf)) { throw 'Install Python with pythonw.exe and Tk.' }
