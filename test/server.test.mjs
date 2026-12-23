@@ -179,3 +179,25 @@ test('changing the configured site blocks refresh, writes and restart until rest
   await restored('/api/login', manager);
   assert.deepEqual((await restored('/api/state')).body.orders, []);
 });
+
+test('demo provides the documented partial dispatch, matching materials and isolated editing', async t => {
+  const { start } = workspace(t);
+  const sample = (await start({}, true))();
+  for (const path of ['/', '/app.js', '/style.css', '/mark.svg']) assert.ok((await sample(path)).body.length);
+  const { body: data } = await sample('/api/state');
+  assert.equal(data.demo, true);
+  assert.equal(data.orders.length, 8);
+  assert.ok(!data.orders.some(o => o.review));
+  const [partial] = data.orders;
+  assert.equal(partial.id, 'SO-1008');
+  assert.equal(partial.shipments[0].lines[0].qty, 4);
+  assert.equal(partial.signals[0].fulfilledQty, 4);
+  assert.equal(partial.filled, false);
+  assert.equal(partial.materials[0].documents[1].id, 'PO-4001');
+  assert.equal(data.orders.filter(o => o.filled).length, 1);
+  await sample('/api/orders', { ...data.orders.find(o => o.stage === 'confirmed'), action: 'send' }, 409);
+  await sample('/api/orders', quote);
+  assert.equal((await sample('/api/state')).body.orders.length, 9);
+  const restarted = (await start({}, true))();
+  assert.equal((await restarted('/api/state')).body.orders.length, 8);
+});
