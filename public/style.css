@@ -74,6 +74,7 @@ main { width:100%; min-width:0; max-width:1550px; margin:0 auto; padding:36px cl
 .error,.message.warn { background:#fff1e6; color:#883511 }
 .error:empty { display:none }
 .message { margin:0; padding:14px }
+.demo-note.message { margin-bottom:23px }
 .card { background:white; border:1px solid var(--line); border-radius:var(--radius); box-shadow:0 2px 5px #193a2f04 }
 .kpis { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:28px }
 .kpi { padding:21px 22px; text-align:left; font-weight:500; min-width:0; display:flex; flex-direction:column; align-items:stretch; justify-content:space-between; gap:11px }
@@ -208,7 +209,7 @@ input[type=checkbox] { width:17px; height:17px; flex:none; accent-color:var(--ac
   .demo-note { margin-bottom:15px; font-size:11px }
   aside { padding:13px 12px 8px; gap:10px }
   aside nav { gap:2px }
-  .nav { flex-direction:column; font-size:10.5px; gap:3px; padding:7px 1px }
+  .nav { flex-direction:column; font-size:10.5px; gap:3px; padding:7px 1px; text-align:center }
   .profile small { display:none }
   .heading { align-items:start; gap:7px; margin-bottom:17px }
   .heading .row { gap:6px }
@@ -266,7 +267,58 @@ input[type=checkbox] { width:17px; height:17px; flex:none; accent-color:var(--ac
   .tools select { flex:1; font-size:16px }
 }
 
-.export-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 18px; border-bottom:1px solid var(--line) }
+.export-row { display:flex; align-items:center; gap:10px; padding:12px 18px; border-bottom:1px solid var(--line) }
+.export-row small { margin-right:auto }
+.switch { display:inline-flex; gap:2px; padding:3px; border-radius:10px; background:#edf3ef }
+.switch button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:28px; padding:0 10px; border-radius:8px; font-size:13px; font-weight:600; color:var(--dim); white-space:nowrap }
+.switch button:hover { color:var(--ink) }
+.switch button[aria-pressed=true] { background:white; color:#155a48; box-shadow:0 1px 3px #17362b26 }
+.switch svg { width:15px; height:15px }
+.calendar { overflow-x:auto; overscroll-behavior-x:contain }
+.calendar table { min-width:700px; table-layout:fixed }
+.calendar th,.calendar td { border:0; padding:9px 3px; text-align:center }
+.calendar th { background:none; text-transform:none; letter-spacing:0; font-size:12.5px; font-weight:600; color:var(--dim) }
+.calendar thead th { padding-top:14px; vertical-align:bottom; line-height:27px }
+.calendar tr>:first-child { position:sticky; left:0; z-index:1; width:182px; padding-inline:22px 12px; background:white; text-align:left; white-space:normal }
+.calendar tr>:last-child { padding-right:12px }
+.calendar tr>:nth-child(2),.calendar tr>:nth-last-child(-n+2) { width:11.5% }
+.calendar tbody th { color:var(--ink); font-size:13.5px; letter-spacing:-.01em; overflow-wrap:anywhere }
+.calendar tbody tr>* { border-top:1px solid #e7ede9; height:47px }
+.calendar tbody th small { font-weight:500 }
+.calendar .avatar { width:27px; height:27px; font-size:10.5px }
+.calendar thead small,.calendar thead b { display:block; font-size:12px; line-height:1.25 }
+.calendar thead b { width:27px; height:27px; margin:3px auto 0; border-radius:50%; line-height:27px; font-size:13px; font-weight:600; color:var(--ink) }
+.calendar .today b { background:var(--forest); color:white }
+.calendar tbody td:nth-child(2) { background:#fdf3f0 }
+.calendar tbody td:nth-child(3) { background:#eef3f0 }
+.calendar tbody .weekend { background:#f9fbf9 }
+.squares { display:flex; flex-wrap:wrap; justify-content:center; gap:4px }
+.square { display:inline-grid; place-items:center; width:28px; height:28px; padding-top:1px; border-radius:8px; background:#2f9c7c; color:#06231b; font-size:10.5px; font-weight:700; line-height:1 }
+.square.late { background:#c0341f; color:white }
+.square.soon { background:#e39a2f; color:#33240b }
+.square.undated { background:#b1c1bb; color:#24403a }
+.square.blocked { box-shadow:0 0 0 1px white,0 0 0 3px var(--forest) }
+.square.unsure { padding-top:0; border:2px dashed; background:white; color:#17674a }
+.square.unsure.late { color:#b02f1b } .square.unsure.soon { color:#8f5b0c } .square.unsure.undated { color:#5b716c }
+.square[data-task]:hover { box-shadow:0 0 0 2px white,0 0 0 4px #56b9a3 }
+.legend { display:flex; flex-wrap:wrap; gap:8px 22px; font-size:13px; border-top:1px solid #e7ede9 }
+.legend span { display:inline-flex; align-items:center; gap:6px }
+.legend b { color:var(--ink) }
+.legend .square { width:14px; height:14px; padding:0; border-radius:4px }
+.legend .square.blocked { background:none; box-shadow:inset 0 0 0 2px var(--forest) }
+.legend .square.unsure { color:var(--dim) }
+#tip { position:fixed; z-index:4; width:max-content; max-width:min(340px,calc(100vw - 16px)); padding:13px 15px; border:1px solid var(--line); border-radius:12px; background:white; box-shadow:0 9px 30px #112d2333; pointer-events:none }
+#tip p { margin:3px 0 10px; font-size:13px; color:#405c54; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden }
+#tip .row { gap:6px }
+@media(max-width:700px){
+  .export-row { flex-wrap:wrap; padding:12px }
+  .export-row .switch { order:3; width:100% }
+  .switch button { flex:1; min-height:38px }
+  .calendar tr>:first-child { width:128px; padding-inline:12px 8px }
+  .calendar thead .switch button { flex:auto; min-height:32px; padding:0 6px; font-size:12px }
+  .calendar tr>:last-child { padding-right:6px }
+  .square { width:32px; height:32px }
+}
 .counts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px }
 .counts div { padding:10px 12px; border-radius:10px; background:var(--page); overflow-wrap:anywhere }
 .counts b { display:block; font-size:18px; letter-spacing:-.025em }
