@@ -269,6 +269,21 @@ const path=require("node:path");
     page.once("dialog",d=>d.accept());
     await click("Already recorded here");
     await page.getByRole("heading",{name:/^Customer return/}).waitFor({state:"detached"});
+    // An order from the Sales app shows its own number, and its reference stays as Sales set it.
+    for(const line of [1,2]){
+      const r=await fetch(origin+"/api/pos",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer test-only"},
+        body:JSON.stringify({id:await page.evaluate(()=>active),action:{source:"Sales",id:"78080cec-c503-4c45-8b2e-bc9db510eff9-"+line,item:await page.evaluate(()=>c.products[0].name),
+          qty:line,price:100,date:"2026-03-10",orderReference:"SO-1001-78080cec",shipTo:"1 Test Lane"}})});
+      assert.equal(r.status,200);
+      await page.getByRole("cell",{name:"SO-1001 line "+line,exact:true}).waitFor();
+    }
+    const orderField=buyer.getByLabel("Customer order (optional)");
+    assert.equal(await orderField.isEditable(),true);
+    await buyer.getByLabel("Sale to send").selectOption({label:await buyer.getByLabel("Sale to send").locator("option").filter({hasText:"SO-1001 line 2"}).textContent()});
+    assert.equal(await orderField.isEditable(),false);
+    await buyer.getByLabel("Ship to (optional)").fill("9 New Road");
+    await click("Save details");
+    await page.waitForFunction(()=>d.sales.filter(s=>s.source==="Sales"&&s.shipTo==="9 New Road"&&s.orderReference==="SO-1001-78080cec").length===2);
     // A separate sale has both a manual fulfillment and a shipment.
     await booking.getByLabel("Receipt ID").fill("mixed-return");
     await booking.getByLabel("Units",{exact:true}).fill("7");

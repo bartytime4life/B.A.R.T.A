@@ -256,6 +256,14 @@ const Ops = (() => {
     const next={customer,shipTo:text(a.shipTo,300),orderReference:text(a.orderReference,60)};
     for(const [k,v] of Object.entries(next))if(v)s[k]=v;else delete s[k];
   }
+  // The reference the Sales app gives an order, such as SO-1001-78080cec. Sales, Shipping & Receiving
+  // and Operations all find the order by it. Null for sales that came from anywhere else.
+  const salesOrder=s=>s.source==="Sales"&&/^SO-\d{4,9}-[0-9a-f]{8}$/.test(s.orderReference??"")?s.orderReference:null;
+  // Sales numbers its lines with a long key, so show the order number people know instead.
+  function receiptName(s){
+    const line=salesOrder(s)&&/-(\d+)$/.exec(s.id)?.[1];
+    return line?s.orderReference.slice(0,-9)+" line "+line:s.id;
+  }
   function balance(d,item,location){
     return sum(d.moves.filter(m=>m.item===item&&(!location||m.location===location)).map(m=>m.qty));
   }
@@ -483,7 +491,14 @@ const Ops = (() => {
       case "saleBuyer":{
         const s=d.sales.find(s=>s.id===a.id&&s.source===a.source);
         check(s,"Unknown sale");
-        buyer(s,a);
+        const {customer,orderReference:reference}=s,order=salesOrder(s);
+        check(!order||a.orderReference===undefined||a.orderReference===order,
+          "Keep the customer order "+order+". Sales and Shipping & Receiving find the order by it.");
+        buyer(s,order?{...a,orderReference:order}:a);
+        // Shipping & Receiving packs the lines of one order together, for one customer and address.
+        if(reference&&s.orderReference===reference)for(const l of d.sales)
+          if(l!==s&&l.customer===customer&&l.orderReference===reference&&l.filled<saleUnits(l))
+            buyer(l,{customer:s.customer,shipTo:s.shipTo,orderReference:reference});
         break;
       }
       // Something Shipping & Receiving sent. It is counted once, and undone if it is cancelled there.
@@ -733,6 +748,6 @@ const Ops = (() => {
     return {input,result,stats,signals,revenue,margin,inventory,committed,outstanding,proposals,labor,overtimeMinutes,
       budgetLeft:c.budget-committed-proposals};
   }
-  return {inbound,linked,recorded,renameItem,removeItem,create,change,upgrade,openDesk,analyze,balance,buildPreview,normalize,resize,supplierDrive,saleUnits,returnSources,validReturnLines};
+  return {inbound,linked,recorded,renameItem,removeItem,create,change,upgrade,openDesk,analyze,balance,buildPreview,normalize,resize,supplierDrive,saleUnits,salesOrder,receiptName,returnSources,validReturnLines};
 })();
 if(typeof module!=="undefined") module.exports=Ops;
