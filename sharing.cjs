@@ -124,7 +124,7 @@ async function privateAudit({directory,env,db,graph,report,stopped,desktop}){
 }
 
 function startSharing({db,state,connectors,directory,env={},graph=require("./graph.cjs")(env),
-  googleClient=require("./google-permissions.cjs")(env),notify,clock=Date.now}){
+  googleClient=require("./google-permissions.cjs")(env),notify,clock=Date.now,held=()=>false}){
   const log=require("./permission-log.cjs")(db);
   const connection=(ok,message)=>{if(!stopped)log.record({scope:"connection",outcome:ok?"connected":"offline",message})};
   function observation(details,desktop,verified,failure,message){
@@ -153,7 +153,7 @@ function startSharing({db,state,connectors,directory,env={},graph=require("./gra
   let intervalMinutes=intervals.includes(savedMinutes)?savedMinutes:5;
   let resumeVerified=false;
   const googleMonitor=require("./google-monitor.cjs")({db,state,connectors,client:googleClient,log,notify,clock,privateAudit,
-    settings:()=>({minutes:intervalMinutes,paused:!!pausedUntil})});
+    settings:()=>({minutes:intervalMinutes,paused:!!pausedUntil,held:held()})});
   const status=()=>({google:googleMonitor.status(),account:graph.account,configured:!!saved(),connecting,privateOnly,resumeVerified,audit,auditing,native,desktopAudit,lastProbe,pausedUntil,profileNames,
     intervalMinutes,overdue:!!graph.account&&!pausedUntil&&clock()-lastProbe>intervalMinutes*180000,
     checking:busy||requested,page:connecting?graph.page:undefined,error,results:[...results.values()]});
@@ -200,10 +200,10 @@ function startSharing({db,state,connectors,directory,env={},graph=require("./gra
     for(const {id,data} of state())for(const name of data.suppliers??data.supplierAccess?.map(e=>e.name)??[])enqueue(id,name,data);
   }
   async function drain(){
-    if(stopped||pausedUntil||busy||connecting||(!graph.account&&!native))return;
+    if(stopped||held()||pausedUntil||busy||connecting||(!graph.account&&!native))return;
     busy=true;
     try{
-      while(!stopped&&!pausedUntil&&(graph.account||native)&&queue.size){
+      while(!stopped&&!held()&&!pausedUntil&&(graph.account||native)&&queue.size){
         const key=queue.values().next().value;
         queue.delete(key);
         const [id,name]=JSON.parse(key);
@@ -327,7 +327,7 @@ function startSharing({db,state,connectors,directory,env={},graph=require("./gra
     return status();
   }
   function poll(){
-    if(stopped)return;
+    if(stopped||held())return;
     if(pausedUntil){
       if(clock()<pausedUntil)return;
       pausedUntil=0;requested=true;retryAt=0;notify();
@@ -357,6 +357,6 @@ function startSharing({db,state,connectors,directory,env={},graph=require("./gra
   void googleMonitor.poll();
   if(saved())void connect("resume",saved());
   else if(native)all();
-  return {command,status,enqueue,refresh,poll,log,close(){stopped=true;clearInterval(timer);googleMonitor.close();graph.close()}};
+  return {command,status,idle:()=>!busy&&!connecting&&!googleMonitor.status().busy,enqueue,refresh,poll,log,close(){stopped=true;clearInterval(timer);googleMonitor.close();graph.close()}};
 }
 module.exports={startSharing,reconcile};

@@ -336,9 +336,10 @@ function backups(){
     try{await work();window.scrollTo(0,0)}catch(e){notice(e.message);window.scrollTo(0,0)}
   };
   async function show(){
-    const {enabled,directory,error,files}=await (await api("/api/backups")).json();
+    const {enabled,directory,error,files,pausedUntil}=await (await api("/api/backups")).json();
     if(!host.isConnected)return;
     host.replaceChildren();
+    if(pausedUntil)node(host,"p","Paused while backup software copies the desk. Changes can be saved again by "+new Date(pausedUntil).toLocaleTimeString()+".","warn");
     if(!enabled){node(host,"p","Backups are off for this server.");return}
     if(error)node(host,"p","Last backup failed · "+error,"warn");
     node(host,"p",files.length?"Latest · "+new Date(files[0].at).toLocaleString()+" · "+size(files[0].size)+" · "+files.length+" saved":"No backups yet.");
@@ -359,6 +360,14 @@ function backups(){
     });
   }
   show().catch(()=>{if(host.isConnected)host.textContent="Backup status unavailable."});
+  node(a,"p","Download records saves everything this desk holds, with its change history, as a text file that other programs can read. It has no passwords and cannot be restored from.");
+  button(a,"Download records",()=>run(async()=>{
+    const response=await api("/api/export?desk="+active);
+    if(!response.ok)throw Error(await response.json());
+    const link=document.createElement("a"),url=URL.createObjectURL(await response.blob());
+    link.href=url;link.download=active+"-records.jsonl";link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }));
 }
 function overview(){
   backupWarning();

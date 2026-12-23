@@ -2,7 +2,7 @@ const fs=require("node:fs/promises");
 const path=require("node:path");
 
 // Connector addresses and credentials come only from the local server environment.
-function startFeeds({directory,env={},request=fetch,apply,notify}){
+function startFeeds({directory,env={},request=fetch,apply,notify,paused=()=>false}){
   const health={},timers=new Set();
   let stopped=false;
   function report(name,info){
@@ -13,7 +13,7 @@ function startFeeds({directory,env={},request=fetch,apply,notify}){
   async function consume(source,name,load){
     try{
       const events=await load();
-      if(stopped)return;
+      if(stopped||paused())return; // The next read finds the same events.
       if(!Array.isArray(events)||events.length>2000)throw Error("Expected up to 2,000 events");
       let rejected=0;
       // Preserve the newest event even if an upstream snapshot is unordered.

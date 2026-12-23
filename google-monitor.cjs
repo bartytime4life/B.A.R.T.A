@@ -32,7 +32,7 @@ module.exports=function startGoogle({db,state,connectors,client,log,notify,clock
       overdue:connected&&!settings().paused&&clock()-lastProbe>settings().minutes*180000};
   }
   async function cycle(mode="poll"){
-    if(stopped||busy||settings().paused)return;
+    if(stopped||busy||settings().paused||settings().held)return;
     busy=true;requested=false;error="";lastAttempt=clock();notify();
     try{
       if(mode==="disconnect"){
@@ -101,7 +101,7 @@ module.exports=function startGoogle({db,state,connectors,client,log,notify,clock
   }
   function poll(force=false){
     if(force)requested=true;
-    if(stopped||busy||settings().paused)return;
+    if(stopped||busy||settings().paused||settings().held)return;
     if(requested||!lastAttempt||clock()-lastAttempt>=settings().minutes*60000)return cycle();
   }
   function changed(id,name,google){
