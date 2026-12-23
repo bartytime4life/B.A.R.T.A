@@ -6,7 +6,7 @@ $taskName = "Central Storage Backup Install Test $id"
 $trial = Join-Path $source "Installer test $id"
 if (Get-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction SilentlyContinue) { throw 'Test name taken.' }
 New-Item -Path $trial -ItemType Directory -ErrorAction Stop | Out-Null
-$files = 'Schedule.ps1','live.py','backup.py','Central.pyw','Launch.cmd'
+$files = 'Schedule.ps1','Ensure-Python.ps1','live.py','backup.py','Central.pyw','Launch.cmd'
 try {
     foreach ($file in $files) { Copy-Item -LiteralPath (Join-Path $source $file) -Destination $trial }
     . (Join-Path $trial 'Schedule.ps1')

@@ -10,7 +10,7 @@ $account = [Security.Principal.WindowsIdentity]::GetCurrent()
 $mutex = [Threading.Mutex]::new($false, 'Local\BusinessCentralStorageSetup-' + $account.User.Value)
 $held = $false
 try {
-    try { $held = $mutex.WaitOne(90000) } catch [Threading.AbandonedMutexException] { $held = $true }
+    try { $held = $mutex.WaitOne(360000) } catch [Threading.AbandonedMutexException] { $held = $true }
     if (-not $held) { throw 'Another backup setup is still busy. Retry Install.cmd.' }
 
     $task = Get-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction SilentlyContinue
@@ -54,11 +54,11 @@ try {
             throw "Incomplete backup app at $target. No files were overwritten."
         }
     }
-    $python = if ($task -and (Test-Path -LiteralPath $action.Execute -PathType Leaf)) {
-        $action.Execute
-    } else {
-        (Get-Command python.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
-    }
+    . (Join-Path $PSScriptRoot 'Ensure-Python.ps1')
+    $preferred = if ($task) { $action.Execute } else { '' }
+    $python = Resolve-CentralPython -Preferred $preferred
+    # Older Central Storage checkouts resolve python.exe from the process PATH.
+    $env:Path = (Split-Path -Parent $python) + ';' + $env:Path
     $live = Join-Path $target 'live.py'
     if (Select-String -LiteralPath $live -SimpleMatch 'def register_project(' -Quiet) {
         & $python $live register $app $PSScriptRoot
@@ -66,9 +66,9 @@ try {
     } elseif ((Split-Path -Parent $target) -ne $parent) {
         throw 'Update Central Storage Backup to support apps in other folders.'
     }
-    if (-not $task -or -not (Test-Path -LiteralPath $action.Execute -PathType Leaf)) {
+    if (-not $task -or $action.Execute -ne $python) {
         & "$PSHOME\powershell.exe" -NoLogo -NoProfile -ExecutionPolicy RemoteSigned -File (Join-Path $target 'Schedule.ps1')
-        if ($LASTEXITCODE) { throw 'Central Storage setup needs attention. Check Python 3.13+ with Tk and run Install.cmd again.' }
+        if ($LASTEXITCODE) { throw 'Central Storage setup needs attention. Review the error above and run Install.cmd again.' }
     }
     if ($StartBackup) { Start-ScheduledTask -TaskName $taskName -TaskPath '\' }
     Write-Host "Central Storage Backup ready at $target"

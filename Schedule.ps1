@@ -1,6 +1,7 @@
 param([switch]$Snapshots, [switch]$OpenPanel)
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'Ensure-Python.ps1')
 
 function Install-CentralStorageTask {
     param([switch]$UseSnapshots, [guid]$TestId = [guid]::Empty)
@@ -19,11 +20,7 @@ function Install-CentralStorageTask {
             throw "Missing $file. Extract the complete app before installing."
         }
     }
-    $pythonCommand = Get-Command python.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $pythonCommand) { throw 'Install Python 3.13 or newer with Tk and add python.exe to PATH.' }
-    # Resolve the real executable even when python.exe is a Windows launcher alias.
-    $python = & $pythonCommand.Source -I -c 'import sys, tkinter, sqlite3; print(sys.executable) if sys.version_info >= (3,13) else sys.exit(1)'
-    if ($LASTEXITCODE -ne 0 -or -not $python) { throw 'Python 3.13 or newer with Tk and SQLite is required.' }
+    $python = Resolve-CentralPython
     $pythonw = Join-Path (Split-Path -Parent $python) 'pythonw.exe'
     if (-not (Test-Path -LiteralPath $pythonw -PathType Leaf)) { throw 'Install Python with pythonw.exe and Tk.' }
     $script = Join-Path $PSScriptRoot 'live.py'

@@ -6,18 +6,26 @@ Back up any of the seven business apps on one Windows PC while they are running.
 
 Each companion includes an offline copy of this app. On Windows, run its **Install.cmd** or start its normal server. Direct npm installs and the Windows setup scripts for Demand Desk and Accounting also request setup. The first app checks the bundled ZIP and installs Central Storage Backup in a sibling folder named **Business-Central-storage-Backup**. Later apps reuse the scheduled task. An existing installation, disabled task or custom schedule stays in place. No cloud service is enabled during setup.
 
-Python 3.13 or newer with Tk and SQLite must be on PATH. If setup reports a missing prerequisite, install it and run the business app's **Install.cmd** again. Run **Launch.cmd** inside the backup folder to view status. The task runs when you are signed in to the same Windows account. For a dedicated Ledger service, retain its separate service backups. The central task uses only the signed-in account's data paths.
+Setup checks for Python 3.13 or newer, starts Tk briefly without showing a window, and checks SQLite and pythonw.exe. If a working copy is available, setup works offline. Otherwise it downloads the full Python 3.14.11 Windows runtime from [Python.org](https://www.python.org/ftp/python/index-windows.json) and verifies the SHA-256 checksum before extraction. This one-time download requires internet access. If interrupted, reconnect and rerun **Install.cmd**.
+
+The fallback runtime lives under `%LOCALAPPDATA%\Business Central Storage Backup\Runtime`. It is private to the signed-in account. Setup leaves existing Python installations and the system PATH alone. Open **Launch.cmd** inside the backup folder to view status. The task runs when you are signed in to the same Windows account. For a dedicated Ledger service, retain its separate service backups. The central task uses only the signed-in account's data paths.
 
 The initial archive can cover just one project. Later installs add projects without invalidating older archives. Keep one active copy of each app. The installer records nonstandard project locations in `apps.json` under your private backup folder. If a protected project or database disappears, the next run reports the missing source. Keep old sets and verify any migration before updating the saved paths and baseline.
 
 ## Install on Windows
 
-1. Sign in as the Windows user who runs the apps. Install Python 3.13 or later with Tk, SQLite and the Python executables on PATH. The companion Node apps use Node 24.
+1. Sign in as the Windows user who runs the apps. Python setup is automatic. The companion Node apps use Node 24.
 2. [Download the ZIP](https://github.com/bartytime4life/Business-Central-storage-Backup/archive/refs/heads/main.zip) and extract it into a permanent folder **beside the installed apps**. Alternatively, open PowerShell in their parent folder and run `git clone https://github.com/bartytime4life/Business-Central-storage-Backup.git`.
 3. Double-click **Install.cmd**. It checks Python and the source folders, registers the Windows task, verifies the task and opens the control panel. Standard installation uses your signed-in account and needs no administrator password. If Windows blocks a downloaded script, use the Git checkout above.
 4. Select **Back up now** to check the first archive. Later, open **Launch.cmd** to view status or change secondary destinations. The control panel can stay closed between runs.
 
-Keep the installation in place. Run **Install.cmd** again after moving it or changing Python. Repeat installs reuse the task and keep a customized schedule. If an existing task is disabled, enable it in Task Scheduler. The installer refuses to take over an unrelated task. Use `Install.cmd /quiet` for setup without opening the panel. Exit code 2 means the task exists but some backup sources need attention. Run `python live.py check` to review the paths.
+Keep the installation in place. Run **Install.cmd** again after moving it or changing Python. Repeat installs reuse the task and keep a customized schedule. If an existing task is disabled, enable it in Task Scheduler. The installer refuses to take over an unrelated task. Use `Install.cmd /quiet` for setup without opening the panel. Exit code 2 means the task exists but some backup sources need attention. Review the paths in PowerShell from the backup app folder.
+
+```powershell
+. .\Ensure-Python.ps1
+$python = Resolve-CentralPython
+& $python live.py check
+```
 
 ## Daily live backups on Windows
 
@@ -65,8 +73,10 @@ Use a trusted archive. Download a cloud copy fully before recovery. In PowerShel
 ```powershell
 $set = Get-ChildItem "$HOME\Central Storage Backups" -Filter 'Central-*.zip' |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
-python live.py verify $set.FullName
-python live.py restore $set.FullName "$HOME\Central Recovery Trial"
+. .\Ensure-Python.ps1
+$python = Resolve-CentralPython
+& $python live.py verify $set.FullName
+& $python live.py restore $set.FullName "$HOME\Central Recovery Trial"
 ```
 
 Recovery requires a new directory. Check manifest.json and data/projects, plus data/site, data/sales, data/workflow, data/overrides and data/inputs when present. Reinstall dependencies. Reconnect any explicitly overridden paths to the corresponding recovered files. Test in isolation. Stop writers only for an actual switch to replacement data. Never overwrite an open live database. Preserve the old installation until the checks below pass.

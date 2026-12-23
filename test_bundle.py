@@ -18,6 +18,8 @@ class Bundle(unittest.TestCase):
             for app in live.PROJECTS:
                 folder = Path(tmp) / app
                 checksum = bundle.build(app, folder)
+                self.assertEqual((folder / 'Ensure-Python.ps1').read_bytes(),
+                                 bundle.normalized(bundle.ROOT / 'Ensure-Python.ps1'))
                 checksums.add(checksum)
                 script = (folder / 'Install-Backup.ps1').read_text()
                 self.assertIn(checksum, script)
@@ -41,6 +43,8 @@ class Bundle(unittest.TestCase):
                 "$ErrorActionPreference='Stop'; " + script], text=True).strip()
 
         original = bundle.normalized
+        # Optional local copy of the official ZIP for a repeatable no-Python test.
+        cached = env.get('CENTRAL_TEST_PYTHON_ZIP')
         def isolated(file):
             data = original(file)
             if file.name in ('Schedule.ps1', 'Install-Backup.ps1'):
@@ -49,11 +53,23 @@ class Bundle(unittest.TestCase):
             if file.name == 'live.py':
                 self.assertIn(b'HOME = Path.home()', data)
                 data = data.replace(b'HOME = Path.home()', b'HOME = BASE')
+            if cached and file.name == 'Ensure-Python.ps1':
+                data += b"""
+function Get-CentralPythonCandidates { return }
+function Invoke-WebRequest {
+    param($Uri, $OutFile, [switch]$UseBasicParsing, $TimeoutSec, $ErrorAction)
+    [IO.File]::Copy($env:CENTRAL_TEST_PYTHON_ZIP, $OutFile)
+    [IO.File]::AppendAllText(($env:LOCALAPPDATA + '\\downloads.txt'), 'x')
+}
+"""
             return data
 
         with tempfile.TemporaryDirectory(dir=Path.cwd(), prefix="First install ") as tmp:
             parent = Path(tmp)
             target = parent / 'Business-Central-storage-Backup'
+            if cached:
+                env['LOCALAPPDATA'] = str(parent)
+                env['PATH'] = os.path.join(os.environ['SYSTEMROOT'], 'System32')
             try:
                 for app in live.PROJECTS:
                     folder = parent / app
@@ -81,5 +97,10 @@ class Bundle(unittest.TestCase):
                     self.assertEqual(stamp.read_text(), 'original')
                     self.assertEqual((target / 'live.py').stat().st_mtime_ns, installed)
                 self.assertEqual(ps(f"(Get-ScheduledTask -TaskName '{task}').Actions.WorkingDirectory"), str(target))
+                if cached:
+                    executable = ps(f"(Get-ScheduledTask -TaskName '{task}').Actions.Execute")
+                    self.assertTrue(Path(executable).is_relative_to(parent))
+                    self.assertEqual((parent / 'downloads.txt').read_text(), 'x')
+                    subprocess.run([executable, str(target / 'live.py'), 'check'], check=True, env=env)
             finally:
                 ps(f"if (Get-ScheduledTask -TaskName '{task}' -ErrorAction SilentlyContinue) {{ Unregister-ScheduledTask -TaskName '{task}' -Confirm:$false }}")

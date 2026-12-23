@@ -1,3 +1,4 @@
 @echo off
 cd /d "%~dp0"
-start "" pythonw.exe "%~dp0Central.pyw"
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0Ensure-Python.ps1"
+if errorlevel 1 pause
