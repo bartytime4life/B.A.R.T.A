@@ -93,6 +93,8 @@ export function createServer(store, publicOrigin) {
         v = JSON.parse(Buffer.concat(chunks));
       } catch {}
       check(v && typeof v === "object" && !Array.isArray(v), "Check the data.");
+      if (path === "/api/suite-drafts")
+        return (await import("./suite-drafts.cjs")).default(req,res,"Shipping",store.who(token),v);
       if (path === "/api/first") {
         // Whoever makes the first account runs the app, so only this computer can.
         check(

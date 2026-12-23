@@ -18,8 +18,10 @@ function version(app, root) {
 
 function watch(app, { busy = () => false, closeStreams = () => {} } = {}) {
   const initial = version(app, __dirname);
-  if (!initial || process.argv.includes('--demo')) return server => server;
-  const client = ['disk-drafts.js','restart-client.js'].map(name =>
+  const store = path.join(process.env.USERPROFILE || require('node:os').homedir(), 'Central Storage Backups');
+  if (process.argv.includes('--demo') || (!initial && !fs.existsSync(path.join(store, 'draft-sync.json'))))
+    return server => server;
+  const client = (initial ? ['disk-drafts.js','restart-client.js'] : ['disk-drafts.js']).map(name =>
     fs.readFileSync(path.join(__dirname, name), 'utf8')).join('\n');
   const pages = new Map(), servers = new Set(), active = new Set();
   let pending = false, stopping = false;
@@ -43,6 +45,7 @@ function watch(app, { busy = () => false, closeStreams = () => {} } = {}) {
       res.writeHead(200, {'Cache-Control':'no-store', 'Cross-Origin-Resource-Policy':'same-origin',
         'Content-Type':script ? 'text/javascript' : 'text/plain'});
       if (script) return res.end(client);
+      if (!initial) return res.end('running');
       if (action === 'resume' && req.headers['x-suite-page'] === id) {
         pages.set(id, 'editing');
         return res.end('resumed');
@@ -70,7 +73,7 @@ function watch(app, { busy = () => false, closeStreams = () => {} } = {}) {
     res.end = function(body, ...args) {
       if (html && body) {
         const id = randomUUID();
-        pages.set(id, 'loading');
+        if (initial) pages.set(id, 'loading');
         const tag = '<script src="/_suite/' + id + '/client.js"></script>';
         body = body.toString().replace(/<meta\s+charset=[^>]+>/i, match => match + tag);
         if (!body.includes(tag)) body = body.replace(/<html\b[^>]*>/i, match => match + tag);
@@ -80,6 +83,7 @@ function watch(app, { busy = () => false, closeStreams = () => {} } = {}) {
     return next(req, res);
   }
   const timer = setInterval(() => {
+    if (!initial) return;
     const current = version(app, __dirname);
     if (!current || current === initial || stopping) return;
     pending = true;
