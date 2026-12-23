@@ -81,7 +81,9 @@ function ask(button, kids, send, props = {}) {
         error.textContent = "";
         go.disabled = true;
         try {
+          const entered = !!state;
           await send(e.target.elements, e.target);
+          if (entered) globalThis.suiteDrafts?.discard();
         } catch (problem) {
           if (problem.status === 401 && state) return start();
           error.textContent = problem.message;
@@ -98,9 +100,39 @@ function ask(button, kids, send, props = {}) {
 async function refresh() {
   state = await call("state");
   render();
+  const owner = state.user.id;
+  globalThis.suiteDrafts?.start(["Shipping",state.site,owner,state.user.role], {
+    active: () => state?.user.id === owner,
+    root: () => $("main"),
+    context() {
+      const kind = form && Object.keys(form)[0];
+      return {view, kind, record:kind && form[kind], carrier:form?.carrier?.id, request:form?.key};
+    },
+    open(d) {
+      if (!["expected","arrivals","ship","shipments","checks","settings"].includes(d.view)) return false;
+      if (d.kind) {
+        const list = {order:state.orders,sale:state.shipping.sales,label:state.shipping.shipments,
+          customerReturn:state.shipping.shipments,vendorReturn:state.arrivals}[d.kind];
+        const record = list?.find(row => row.id === d.record.id);
+        if (!record || JSON.stringify(record) !== JSON.stringify(d.record)) return false;
+        form = {[d.kind]:record,key:d.request};
+        if (d.kind === "label") form.carrier = state.shipping.carriers.find(c => c.id === d.carrier);
+      } else if (d.view !== "expected") return false;
+      view = d.view;
+      render();
+      return true;
+    },
+    after() {
+      if (!form && view === "expected") {
+        search = $("main").querySelector("input")?.value || "";
+        render();
+      }
+    },
+  });
 }
 
 function door(first) {
+  globalThis.suiteDrafts?.stop();
   state = undefined;
   replace($("nav"));
   $("site").textContent = "";
@@ -165,6 +197,7 @@ function enter(what) {
   scrollTo(0, 0);
 }
 function leave() {
+  globalThis.suiteDrafts?.discard();
   form = null;
   render();
 }
@@ -1536,6 +1569,7 @@ function render() {
         {
           "aria-current": id === view && "page",
           onclick: () => {
+            globalThis.suiteDrafts?.discard();
             view = id;
             form = null;
             render();
