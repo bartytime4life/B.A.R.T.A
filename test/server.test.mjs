@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { hash } from 'node:crypto';
 import { once } from 'node:events';
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -185,10 +185,31 @@ test('Workflow is useful alone, and the sample resets', async t => {
   assert.equal((await restarted('/api/state')).body.tasks[0].assignee, null);
 });
 
+test('a Sales export adds its orders, and a bad one leaves the other apps alone', async t => {
+  const { start, root } = workspace(t);
+  const file = join(root, '..', 'Sales-orders.csv');
+  const head = ['Order','Customer','Ledger ID','Customer PO','Due','Stage','USD before tax and freight','Desk reference','Demand signals','Dispatches','Material needs','Purchasing records','Review'];
+  const save = stage => writeFileSync(file, [head, ['SO-1009','Secret customer','','','2027-01-08',stage,'10.00','SO-1009-5e1f0a09','','','','','No']]
+    .map(r => r.map(c => `"${c}"`).join(',')).join('\r\n'));
+  save('confirmed');
+  const page = (await start({ WORKFLOW_SALES_CSV:realpathSync(file) }))();
+  await page('/api/setup', manager);
+  const handoff = body => body.tasks.find(x => x.kind === 'handoff');
+  const { body:first } = await page('/api/state');
+  assert.deepEqual([first.feeds.sales.state, handoff(first).refs], ['verified', ['SO-1009-5e1f0a09']]);
+  assert.doesNotMatch(JSON.stringify(first), /Secret customer/);
+  writeFileSync(file, 'broken');
+  const { body:bad } = await page('/api/refresh');
+  assert.deepEqual([bad.feeds.sales.state, bad.feeds.purchasing.state], ['invalid', 'verified']);
+  assert.deepEqual([handoff(bad).state, handoff(bad).listed, bad.tasks.length], ['open', false, first.tasks.length]);
+  save('sent');
+  assert.equal(handoff((await page('/api/refresh')).body).state, 'done');
+});
+
 test('settings refuse unsafe addresses', () => {
   const home = { WORKFLOW_HOME:tmpdir() };
   assert.equal(configuration(home).port, 4370);
-  for (const bad of [{ WORKFLOW_HOME:'data' }, { WORKFLOW_DATA_ROOT:' ' }, { WORKFLOW_PORT:'0' }, { WORKFLOW_BIND:'0.0.0.0' },
+  for (const bad of [{ WORKFLOW_HOME:'data' }, { WORKFLOW_DATA_ROOT:' ' }, { WORKFLOW_SALES_CSV:'orders.csv' }, { WORKFLOW_SALES_CSV:join(tmpdir(), 'orders.csv') }, { WORKFLOW_PORT:'0' }, { WORKFLOW_BIND:'0.0.0.0' },
     { WORKFLOW_ORIGIN:'http://work.example.test' }, { WORKFLOW_ORIGIN:'https://work.example.test/' }, { WORKFLOW_SALES_URL:'javascript:alert(1)' }]) {
     assert.throws(() => configuration({ ...home, ...bad }), JSON.stringify(bad));
   }

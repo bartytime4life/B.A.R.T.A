@@ -1,5 +1,0 @@
-# Example for a private DNS name on a LAN or VPN. Restrict network access on the host.
-workflow.example.internal {
-    tls internal
-    reverse_proxy 127.0.0.1:4370
-}

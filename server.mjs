@@ -13,6 +13,7 @@ import { demoSnapshot } from './lib/demo.mjs';
 import { Problem, requireThat } from './lib/problem.mjs';
 import { readSite, readSnapshot } from './lib/reader.mjs';
 import { digestOf, readReport, siteDate } from './lib/report.mjs';
+import { readSales, SalesError } from './lib/sales.mjs';
 import { duties, kinds, readWork } from './lib/steps.mjs';
 
 const files = new Map([['/', ['index.html','text/html']], ['/style.css',['style.css','text/css']],
@@ -38,6 +39,9 @@ async function body(req) {
   return value;
 }
 
+// The sample site's Sales orders that have not reached Demand Desk.
+const demoOrders = new Map([{ id:'SO-1006', ref:'SO-1006-5e1f0a06', stage:'confirmed', due:'2027-01-08', review:false, started:false }].map(o => [o.ref, o]));
+
 // Billing steps need a person to confirm them. On a site with years of history,
 // only ask about goods that moved shortly before Workflow was first used.
 const lookback = 30;
@@ -45,7 +49,7 @@ const demoTeam = [['alex','manager',['buyer','receiver']], ['jordan','member',['
   ['casey','member',['shipper','planner']], ['riley','member',['purchase_approver','payment_approver']]];
 
 export function buildServer(config) {
-  const { demo, origin, home, root } = config;
+  const { demo, origin, home, root, salesFile } = config;
   const site = demo ? demoSnapshot().site : root ? readSite(root) : null;
   if (home) mkdirSync(home, { recursive:true, mode:0o700 });
   const db = new DatabaseSync(home ? join(home, 'workflow.sqlite') : ':memory:');
@@ -92,7 +96,8 @@ export function buildServer(config) {
     requireThat(snapshot.site.site === site.site, 'The shared site changed. Restore the original site.', 503);
     const today = demo ? '2026-12-22' : siteDate(snapshot.site.time_zone);
     const { report } = found;
-    const work = readWork(snapshot, report, { today, since });
+    const sales = exported();
+    const work = readWork(snapshot, report, { today, since, orders:sales.orders });
     board.sync(work);
     const { name, time_zone } = snapshot.site;
     const feeds = Object.fromEntries(Object.entries(snapshot.feeds).map(([m, f]) =>
@@ -100,9 +105,18 @@ export function buildServer(config) {
     feeds.operations = { state:found.state, records:report?.findings.length ?? 0, latestAt:report?.today ?? null, issue:found.issue, types:[],
       // Say so when the other apps have published since Operations last looked.
       stale:!!report && !demo && report.digest !== digestOf(site.site, report.today, snapshot) };
+    feeds.sales = { state:sales.state, records:sales.orders?.size ?? 0, latestAt:sales.savedAt, issue:sales.issue, types:[] };
     cache = { site:{ site:site.site, name, time_zone }, today, feeds, sales:work.sales };
     cachedAt = Date.now();
     return cache;
+  }
+  // Sales has no published feed. A bad export must not stop the other apps' tasks.
+  function exported() {
+    const none = { orders:null, savedAt:null, issue:null };
+    if (demo) return { ...none, state:'sample', orders:demoOrders };
+    if (!salesFile) return { ...none, state:'missing' };
+    try { return { ...none, state:'verified', ...readSales(salesFile) }; }
+    catch (error) { return { ...none, state:'invalid', issue:error instanceof SalesError ? error.message : 'Workflow cannot read the Sales export. Check the file and its permissions.' }; }
   }
   const cookieName = origin ? '__Host-workflow' : 'workflow_local';
   const cookie = id => cookieName + '=' + id + '; HttpOnly; SameSite=Strict; Path=/' +

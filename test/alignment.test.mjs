@@ -21,7 +21,7 @@ test('duties and source apps use the names in the contract', () => {
   const { roles } = json('roles.json'), { modules } = json('ownership.json');
   for (const duty of Object.keys(duties)) assert.ok(Object.hasOwn(roles, duty), duty);
   for (const [name, k] of Object.entries(kinds)) {
-    assert.ok(Object.hasOwn(duties, k.duty) && modules.includes(k.app) && k.reads.every(m => modules.includes(m)), name);
+    assert.ok(Object.hasOwn(duties, k.duty) && (name === 'handoff' ? k.app === 'sales' : modules.includes(k.app)) && k.reads.every(m => modules.includes(m)), name);
   }
   for (const { resolver } of Object.values(json('reconciliation.json').checks)) assert.ok(Object.hasOwn(duties, resolver), resolver);
 });

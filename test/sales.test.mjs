@@ -18,31 +18,29 @@ function fixture(t, data, name = 'Sales-orders.csv') {
   return { file, dir };
 }
 
-test('Sales import keeps only handoffs and no customer, PO, amount or Ledger data', t => {
+test('Sales import keeps the handoff facts and no customer, PO, amount or Ledger data', t => {
   const data = csv(row(1001, 'quote'), row(1002, 'confirmed'), row(1003, 'retry', 'Yes'),
     row(1004, 'sending'), row(1005, 'sent'), row(1006, 'cancelled'), row(1007, 'confirmed', 'Yes'));
   const { file } = fixture(t, data);
-  const result = readSales(file);
-  assert.equal(result.count, 7);
-  assert.deepEqual(result.tasks.map(task => [task.evidence[0].value, task.priority]), [
-    ['confirmed', 'medium'], ['retry', 'high'], ['sending', 'high'], ['confirmed', 'high']
+  const { orders, savedAt } = readSales(file);
+  assert.ok(Date.parse(savedAt));
+  assert.deepEqual([...orders.values()].map(o => [o.id, o.stage, o.review, o.started]), [
+    ['SO-1001', 'quote', false, false], ['SO-1002', 'confirmed', false, false], ['SO-1003', 'retry', true, true],
+    ['SO-1004', 'sending', false, true], ['SO-1005', 'sent', false, false], ['SO-1006', 'cancelled', false, false],
+    ['SO-1007', 'confirmed', true, false]
   ]);
-  const task = result.tasks[0];
-  assert.equal(task.id, 'sales-file:SO-1002-abcd0001');
-  assert.deepEqual(task.refs, ['SO-1002-abcd0001']);
-  assert.equal(task.due, '2028-02-29');
-  assert.equal(task.app, 'sales');
-  assert.equal(result.tasks[2].evidence[1].value, 'No');
-  assert.doesNotMatch(JSON.stringify(result), /Private|Office|CUS-|647\.50/);
+  assert.deepEqual(orders.get('SO-1002-abcd0001'),
+    { id: 'SO-1002', ref: 'SO-1002-abcd0001', stage: 'confirmed', due: '2028-02-29', review: false, started: false });
+  assert.doesNotMatch(JSON.stringify([...orders]), /Private|Office|CUS-|647\.50/);
   assert.equal(readFileSync(file, 'utf8'), data);
 });
 
 test('Sales supports header alone, LF, linked multi-line IDs, no BOM and no final newline', t => {
   const { file } = fixture(t, csv());
-  assert.deepEqual(readSales(file), { count: 0, tasks: [] });
+  assert.equal(readSales(file).orders.size, 0);
   const linked = row(1001, 'confirmed').replace('"","","",""', '"DS-1001 DS-1002","SH-0001","MR-1001","PR-1200 PO-6000"');
   writeFileSync(file, header + '\n' + linked);
-  assert.equal(readSales(file).tasks[0].priority, 'high');
+  assert.equal(readSales(file).orders.get('SO-1001-abcd0001').started, true);
 });
 
 test('Sales rejects duplicate orders even across stages or different reference suffixes', t => {

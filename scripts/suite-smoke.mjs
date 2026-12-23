@@ -29,6 +29,10 @@ const set = dir => JSON.parse(text(join(dir, 'docs/alignment/CHECKSUMS.json'))).
 for (const dir of [purchasing, operations, folder('Accounting', 'accounting'), folder('production-demand-desk')]) {
   assert.equal(set(dir), set(join(import.meta.dirname, '..')), 'Contract differs in ' + dir);
 }
+// Workflow also reads the order list Sales exports. Its columns must stay the same.
+const columns = code => /\[?\s*('Order',\s*'Customer'[^\]]*'Review')/.exec(code)?.[1].replace(/\s+/g, '');
+assert.ok(columns(text(join(import.meta.dirname, '../lib/sales.mjs'))));
+assert.equal(columns(text(join(folder('Sales', 'sales'), 'public/app.js'))), columns(text(join(import.meta.dirname, '../lib/sales.mjs'))), 'The Sales export has different columns');
 
 const { initial, apply, reconcile } = await load(purchasing, 'workflow.mjs');
 const { createOutbox, numberSuppliers } = await load(purchasing, 'outbox.mjs');

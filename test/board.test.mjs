@@ -102,3 +102,34 @@ test('manual tasks are checked, saved once and left alone by the records', t => 
     assert.throws(() => board.create({ ...input, request:'request-2', ...bad }, ann), status(400));
   }
 });
+
+test('a blocked task keeps its reason until it is unblocked or finished', t => {
+  const { sync, task, act, events } = setup(t);
+  sync([step()]);
+  assert.throws(() => act(ann, 'block', { note:'Waiting' }), status(403));
+  act(ann, 'take');
+  assert.throws(() => act(ann, 'block', { note:' ' }), /Enter a reason/);
+  act(ann, 'block', { note:' Waiting for a quote ' });
+  assert.deepEqual([task().state, task().blocked], ['open', 'Waiting for a quote']);
+  sync([step({ basis:'6' })]);
+  assert.equal(task().blocked, 'Waiting for a quote');
+  assert.throws(() => act(bob, 'unblock'), status(403));
+  act(ann, 'unblock');
+  assert.equal(task().blocked, null);
+  assert.equal(events()[0], 'No longer blocked');
+  act(ann, 'block', { note:'Again' });
+  sync([]);
+  assert.deepEqual([task().state, task().blocked], ['done', null]);
+  sync([step()]);
+  act(ann, 'block', { note:'Again' });
+  act(ann, 'close', { note:'Not needed' });
+  assert.deepEqual([task().blocked, task().reason], [null, 'Not needed']);
+});
+
+test('a database made before tasks could be blocked is upgraded and keeps its tasks', t => {
+  const { board, sync, task } = setup(t);
+  sync([step()]);
+  board.db.exec('ALTER TABLE tasks DROP COLUMN blocked');
+  new Board(board.db); new Board(board.db);
+  assert.deepEqual([task().title, task().blocked], ['Review purchase request', null]);
+});

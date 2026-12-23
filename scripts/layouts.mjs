@@ -2,7 +2,7 @@
 // widths. Needs Playwright and Chrome: npm install --no-save playwright
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { buildServer } from '../server.mjs';
 
@@ -60,6 +60,25 @@ async function exercise(width, height) {
     await page.getByRole('button', { name:'Mark done' }).click();
     await page.getByText('Marked done').first().waitFor();
     await click('close');
+    // Block a task, find it again and export what the filter shows.
+    await page.locator('#search').fill('');
+    await page.getByRole('button', { name:'Send order to Demand Desk' }).click();
+    await click('take');
+    await page.locator('#history', { hasText:'Took this task' }).waitFor();
+    await page.locator('#note textarea').fill('=1+1 waiting on the customer');
+    await page.getByRole('button', { name:'Mark blocked' }).click();
+    await page.locator('#history', { hasText:'Marked blocked' }).waitFor();
+    await capture('blocked');
+    await click('close');
+    await page.locator('[data-filter="blocked"]').click();
+    assert.equal(await page.locator('.task').count(), 1);
+    const saved = page.waitForEvent('download');
+    await click('export');
+    const file = await saved;
+    assert.equal(file.suggestedFilename(), 'Sample-Workflow-2026-12-22.csv');
+    const lines = readFileSync(await file.path(), 'utf8').trim().split('\r\n');
+    assert.equal(lines.length, 2);
+    assert.match(lines[1], /"Blocked","medium","SO-1006-5e1f0a06","Sales","'=1\+1 waiting on the customer"$/);
     await click('new');
     await page.locator('[name=title]').fill('Count finished bikes');
     await page.locator('[name=duty]').selectOption('shipper');

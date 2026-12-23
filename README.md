@@ -28,7 +28,7 @@ Run **Launch.cmd** or `node server.mjs`, open [Workflow](http://127.0.0.1:4370/)
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | Arrivals and shipments | Packing, dispatch and dock records |
 | [Accounting · Ledger](https://github.com/bartytime4life/Accounting) | Vendor bills for shared orders, and customer names if sharing is on | Bills, invoices, credits and payments |
 | [Operations](https://github.com/bartytime4life/Operations) | The latest saved check | The checks themselves |
-| [Sales](https://github.com/bartytime4life/Sales) | Nothing directly. A sale arrives through Demand Desk and keeps its Sales reference | Quotes, orders and prices |
+| [Sales](https://github.com/bartytime4life/Sales) | Sales arrive through Demand Desk and keep their Sales reference. [An exported order list](docs/setup.md#orders-not-yet-sent-from-sales) adds orders not sent yet, if you want them | Quotes, orders and prices |
 
 Workflow uses the [shared contract](docs/alignment/README.md), version 0.2.3, and the same verified file reader as Operations. It never opens another app's database, writes to its folder, or approves, orders, ships or pays for anything. Its own tasks, notes and accounts stay in its own database.
 
@@ -36,6 +36,7 @@ Workflow uses the [shared contract](docs/alignment/README.md), version 0.2.3, an
 
 | Task | Duty | Appears when | Finishes when |
 | --- | --- | --- | --- |
+| Send order to Demand Desk | Planner | An exported Sales order is confirmed but not sent | A newer export shows it was sent or cancelled |
 | Request parts | Buyer | A material requirement is open and nobody has requested it | A request or order names it |
 | Review purchase request | Purchase approver | A request is waiting | It is approved, rejected or withdrawn |
 | Create purchase order | Buyer | A request is approved | It becomes an order |
@@ -53,6 +54,8 @@ Workflow uses the [shared contract](docs/alignment/README.md), version 0.2.3, an
 
 - **Two tasks need a person to confirm them.** Ledger does not share customer invoices or credits, so Workflow cannot see them. It lists them only for goods that moved from 30 days before you first connected it.
 - **A quiet list does not hide a broken feed.** When an app's files are missing or damaged, its tasks stay open and are marked **Cannot be checked now**.
+- **Mark a task blocked** when it is waiting on something, and say what. It stays open under **Blocked** until someone clears it or the work is finished.
+- **Export what you see.** The download button in **All work** saves the filtered list as a CSV file.
 - **Closing a task by hand needs a reason.** It changes nothing in the other apps. The task comes back if the facts behind it change.
 - **Time limits come from the contract:** 2 days to post an arrival, 10 days for a vendor bill and 5 days for a customer invoice.
 - **Three Operations findings are left out** because they are already tasks here: R02, R05 and R15.
@@ -64,7 +67,7 @@ Workflow does not know about finished stock, work on the shop floor or records a
 | Access | Can do |
 | --- | --- |
 | Read only | See tasks, sales and notes |
-| Member | Take tasks, add tasks and notes, and hand over, release or close their own |
+| Member | Take tasks, add tasks and notes, and hand over, block, release or close their own |
 | Manager | Everything a member can, for anyone's tasks, plus accounts and duties |
 
 Duties decide what appears under **My work**. They use the contract's role names but grant nothing in the other apps, and each app keeps its own sign-in and approval rules. Everyone signed in can see all tasks, vendor and customer names, and quantities.
@@ -77,6 +80,6 @@ node scripts/suite-smoke.mjs /path/to/parent-of-checkouts
 node scripts/layouts.mjs
 ```
 
-The first needs only Node. It includes files captured from all four real apps. The second needs checkouts of Purchasing Manager, Operations, Accounting and Demand Desk. It moves a purchase through the real Purchasing Manager code from request to receipt, checks that each task appears and finishes, and fails if the copied reader or contract differs from the originals. The third needs Playwright and Chrome.
+The first needs only Node. It includes files captured from all four real apps. The second needs checkouts of Purchasing Manager, Operations, Accounting, Demand Desk and Sales. It moves a purchase through the real Purchasing Manager code from request to receipt, checks that each task appears and finishes, and fails if the copied reader, the contract or the columns of the Sales export differ from the originals. The third needs Playwright and Chrome.
 
 `lib/reader.mjs`, `lib/dispatch.mjs`, `lib/returns.mjs` and `lib/demo.mjs` are exact copies from Operations. Change them there first.

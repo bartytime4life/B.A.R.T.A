@@ -24,11 +24,22 @@ Run one copy, on the same computer as the other apps. The team uses it from a br
 
 The first site you connect is tied to this Workflow database. Workflow checks the files every five minutes, when someone opens a page, and when someone selects **Refresh**.
 
+## Orders not yet sent from Sales
+
+Sales does not share quotes or orders until they are sent to Demand Desk. To see confirmed orders that still need sending:
+
+1. In Sales, open the order list, clear its filters and export it as CSV.
+2. Save it on the server, outside the shared folder, and set `WORKFLOW_SALES_CSV` to its full path. Restart Workflow.
+3. Save each new export over the same file, then select **Refresh**.
+
+The list is only as current as the last export. **Connections** shows when the file was saved. An order missing from a newer export keeps its task open, because exports can be filtered. The file holds customer names and prices, so limit who can open it. Workflow keeps only the order number, reference, stage, due date and review flag. It refuses sample exports, links, damaged files, and files over 8 MiB or 10,000 orders.
+
 ## Settings
 
 | Setting | Meaning |
 | --- | --- |
 | `WORKFLOW_DATA_ROOT` | The shared site folder. Leave it out to use Workflow alone |
+| `WORKFLOW_SALES_CSV` | Full path to an exported Sales order list. Optional |
 | `WORKFLOW_HOME` | Where Workflow keeps its database. The default is `.workflow` in the server user's home folder |
 | `WORKFLOW_PORT` | Default 4370. The sample uses 4371 |
 | `WORKFLOW_ORIGIN` | The HTTPS address people use, without a trailing slash |
