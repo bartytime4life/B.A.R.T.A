@@ -8,6 +8,7 @@ New here? Take the [tour](tour.md), then [install](install.md) it. For everyday 
 | --- | --- |
 | [Tour](tour.md) | What does it look like, and what does each page do? |
 | [Data gallery](gallery.md) | What can it show us, in charts and pictures? |
+| [One-page summary](workflow-brief.pdf) (PDF) | What can I print, or send to a colleague? |
 | [Questions and answers](faq.md) | Is it right for us? What does it need? What can it not do? |
 | [History](history.md) | How did it get here, and why does it work this way? |
 

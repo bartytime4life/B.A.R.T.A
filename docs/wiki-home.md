@@ -9,6 +9,7 @@
 <td width="33%" valign="top"><h3>Is it for us?</h3>
 <a href="tour.md">Product tour</a><br>
 <a href="gallery.md">Data gallery</a><br>
+<a href="workflow-brief.pdf">One-page PDF</a><br>
 <a href="faq.md">Questions and answers</a><br>
 <a href="suite.md">The Business Suite</a><br>
 <a href="security.md">Security and privacy</a></td>
@@ -38,7 +39,9 @@
 
 ## What each person sees
 
-<p align="center"><a href="tour.md#my-work"><img src="screens/my-work.webp" width="100%" alt="The My work page for a buyer called Sam. Five tasks are late across the team. Sam has two tasks, one of them blocked, and can take one more."></a></p>
+<p align="center"><a href="tour.md#half-a-minute-with-one-task"><picture><source media="(prefers-reduced-motion: reduce)" srcset="screens/my-work.webp"><img src="screens/walkthrough.webp" width="100%" alt="A short silent film of Workflow. Sam takes the task for a late delivery and writes a note. At noon the wheels arrive and are booked in with Purchasing. The task finishes by itself, and the order shows what comes next."></picture></a></p>
+
+A late delivery, from “four days late” to done, in half a minute. [Read what happens](tour.md#half-a-minute-with-one-task).
 
 <p align="center"><img src="screens/phones.webp" width="100%" alt="Three phones showing My work, an open task and Order progress."></p>
 

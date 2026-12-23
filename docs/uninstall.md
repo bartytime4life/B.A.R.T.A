@@ -16,6 +16,7 @@ There is no uninstall button. Removing Workflow means moving two folders, in the
 | Stop using it for a while | [Stop it](#stop-workflow) and delete its shortcut. Backups and updates carry on, and nothing is lost |
 | Start again with an empty list | Stop it, rename the folder `.workflow` in your user folder, start it and create a new manager |
 | Move it to another computer | Follow [move to another computer](backup-and-updates.md#move-to-another-computer) |
+| Remove every app | Start with [the whole suite](#if-you-are-removing-every-app), because the order is different |
 | Fix a problem | Look in [troubleshooting](troubleshooting.md) first. Reinstalling rarely helps, because your data stays the same |
 
 People who use Workflow from another computer have nothing to uninstall. They only delete their bookmark.
@@ -120,6 +121,10 @@ Unregister-ScheduledTask -TaskName 'Central Storage Backup' -TaskPath '\'
 ```
 
 After that you can delete the folder **Business-Central-storage-Backup** next to where Workflow was, and `CentralStorage` and `Business Central Storage Backup` in `%LOCALAPPDATA%`. Keep `Central Storage Backups` in your user folder for as long as you may need an old record.
+
+### If you are removing every app
+
+Save the data of each app first, because some keep it inside their program folder. The Sales guide has [the steps for the whole suite](https://github.com/bartytime4life/Sales/blob/main/docs/uninstall.md#remove-the-whole-suite), in the right order. Workflow’s own data is the folder `.workflow` in your user folder.
 
 ## If the backup complains
 

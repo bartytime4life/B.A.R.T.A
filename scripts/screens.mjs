@@ -2,54 +2,13 @@
 // made-up team with the sample company's files. Run it after a change to the page:
 //   npm install --no-save --ignore-scripts playwright@1.56.0
 //   npm run screens
-import { randomUUID } from 'node:crypto';
-import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { mock } from 'node:test';
-import { configuration } from '../lib/config.mjs';
-import { writeDemo } from '../lib/demo.mjs';
-import { buildServer } from '../server.mjs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { stage } from './art/stage.mjs';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
 const out = new URL('../docs/screens/', import.meta.url);
-const temp = mkdtempSync(join(tmpdir(), 'workflow-screens-'));
-const root = join(temp, 'site'), password = randomUUID();
-// The sample ends on this day, so everyone's morning looks the same every time.
-const morning = Date.parse('2026-12-22T14:40:00Z');
-mock.timers.enable({ apis:['Date'], now:morning });
 mkdirSync(out, { recursive:true });
-let browser, server, studio;
-
-const team = { sam:['buyer'], lee:['receiver'], casey:['shipper', 'planner'], jordan:['payables_clerk'], riley:['purchase_approver', 'payment_approver'] };
-const address = () => 'http://127.0.0.1:' + server.address().port;
-
-async function open(viewport, scale = 2) {
-  const context = await browser.newContext({ viewport, deviceScaleFactor:scale, reducedMotion:'reduce', timezoneId:'America/Chicago' });
-  const page = await context.newPage();
-  await page.clock.setFixedTime(morning);
-  page.setDefaultTimeout(9000);
-  page.on('pageerror', error => { throw error; });
-  await page.goto(address());
-  return page;
-}
-async function signIn(page, login, form = '#login') {
-  await page.locator(form + ' [name=login]').fill(login);
-  await page.locator(form + ' [name=password]').fill(password);
-  await page.locator(form + ' button').click();
-  await page.locator('.profile', { hasText:login }).waitFor();
-}
-const go = async (page, name) => {
-  await page.locator(`.nav[data-page=${name}]`).click();
-  await page.locator(`.nav.active[data-page=${name}]`).waitFor();
-};
-const close = page => page.locator('.drawer-head [data-action=close]').click();
-const openTask = async (page, title, ref) => {
-  await page.locator('.task', { hasText:title }).filter({ hasText:ref }).getByRole('button', { name:title }).first().click();
-  await page.locator('#history li').first().waitFor();
-};
+const { browser, open, signIn, go, close, openTask, hire, shareOut, stop } = await stage();
+const studio = await browser.newPage();
 
 // Draw a picture around the captured page and save it as WebP.
 async function save(name, draw, input, quality = .9) {
@@ -106,46 +65,15 @@ async function desktop(page, name, { marks = [], title = '127.0.0.1:4370' } = {}
 }
 
 try {
-  writeDemo(root);
-  server = buildServer(configuration({ WORKFLOW_DATA_ROOT:root, WORKFLOW_HOME:join(temp, 'home') }));
-  await once(server.listen(0, '127.0.0.1'), 'listening');
-  browser = await chromium.launch(process.env.BROWSER_EXE ? { executablePath:process.env.BROWSER_EXE } : {});
-  studio = await browser.newPage();
   const size = { width:1280, height:800 };
   const dana = await open(size);
   await desktop(dana, 'first-account');
   await signIn(dana, 'dana', '#setup');
 
-  // Build the team the way a manager would, then share out the morning's work.
-  await go(dana, 'team');
-  for (const [login, duties] of Object.entries(team)) {
-    await dana.locator('[data-action=addMember]').click();
-    await dana.locator('#team [name=login]').fill(login);
-    await dana.locator('#team [name=password]').fill(password);
-    for (const duty of duties) await dana.locator(`#team [value=${duty}]`).check();
-    await dana.locator('#team .drawer-foot .primary').click();
-    await dana.locator('.directory tr', { hasText:login }).waitFor();
-  }
-  await dana.locator('.directory tr', { hasText:'dana' }).locator('[data-duties]').click();
-  for (const duty of ['requester', 'purchase_approver', 'receiver', 'shipper', 'payables_clerk', 'payment_approver']) await dana.locator(`#duties [value=${duty}]`).uncheck();
-  await dana.locator('#duties .drawer-foot .primary').click();
-  await dana.locator('dialog[open]').waitFor({ state:'hidden' });
+  await hire(dana);
   await desktop(dana, 'team');
 
-  const hand = async (title, ref, who) => {
-    await openTask(dana, title, ref);
-    await dana.locator('#assign select').selectOption(who);
-    await dana.locator('#assign button').click();
-    await dana.locator('#history', { hasText:'Gave this task to ' + who }).waitFor();
-    await close(dana);
-  };
-  await go(dana, 'all');
-  await hand('Match a dock arrival', 'AV-5003', 'lee');
-  await hand('Check the receipt for an unlinked bill', 'GR-6005', 'jordan');
-  await hand('Verify customer billing', 'SH-8005', 'jordan');
-  await hand('Pack and ship sale', 'DS-2002', 'casey');
-  await hand('Request parts', 'MR-1004', 'sam');
-
+  await shareOut(dana);
   const sam = await open(size);
   await desktop(sam, 'sign-in', { title:'work.example.internal' });
   await signIn(sam, 'sam');
@@ -192,8 +120,4 @@ try {
   shots.push(await phone.screenshot());
   await save('phones', phones, { images:shots.map(data), scale:2 });
   console.log('Saved the screenshots in docs/screens.');
-} finally {
-  await browser?.close();
-  if (server?.listening) { server.closeAllConnections(); await new Promise(done => server.close(done)); }
-  rmSync(temp, { recursive:true, force:true, maxRetries:4 });
-}
+} finally { await stop(); }

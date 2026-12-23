@@ -7,6 +7,23 @@
 
 Every picture here shows the built-in sample, a made-up bicycle maker called Smoky Hill Cycles on December 22, 2026. The company and the people are fictional. The pages and the rules are real, and you can open them yourself with [the two-minute sample](../README.md#try-it-in-two-minutes).
 
+To show it to somebody who is not at a computer, print the [one-page summary](workflow-brief.pdf).
+
+## Half a minute with one task
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="screens/my-work.webp">
+  <img src="screens/walkthrough.webp" width="100%" alt="A short silent film of Workflow. Sam takes the task for a late delivery and writes a note. At noon the wheels arrive and are booked in with Purchasing. The task finishes by itself, and the order shows what comes next.">
+</picture>
+
+| Time | What happens |
+| --- | --- |
+| 8:40 | Twelve wheels are four days late, and nobody is on it. Sam takes the task. |
+| 8:55 | The vendor promises the wheels for noon. Sam writes that down, so everyone knows. |
+| 12:10 | The wheels arrive. Lee books them in with Purchasing, as always. |
+| 12:14 | Workflow reads the new receipt and finishes the task. Nobody ticks a box. |
+| 12:15 | The order shows what comes next for the customer. |
+
 ## The morning problem
 
 It is 8:40 on a Tuesday. Thirty trail bikes are due next week. Twelve wheels are four days late. Eight frames have been at the dock since Friday, and nobody has booked them in. A vendor has billed for 42 wheels and sent 36.

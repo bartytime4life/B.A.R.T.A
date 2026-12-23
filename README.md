@@ -7,6 +7,7 @@
   <b><a href="#try-it-in-two-minutes">Try the sample</a></b> &nbsp;·&nbsp;
   <b><a href="docs/install.md">Install</a></b> &nbsp;·&nbsp;
   <b><a href="docs/uninstall.md">Uninstall</a></b> &nbsp;·&nbsp;
+  <b><a href="docs/workflow-brief.pdf">One-page PDF</a></b> &nbsp;·&nbsp;
   <b><a href="docs/README.md">All guides</a></b>
 </p>
 
@@ -17,7 +18,11 @@ Sales has promised a date. Purchasing is waiting for wheels. There is a pallet a
 **Workflow does.** It reads the records your business apps already keep, works out what has to happen next, and gives the team one shared to-do list with owners and due dates. When the records show that a job is done, the task finishes by itself.
 
 <p align="center">
-  <a href="docs/tour.md#my-work"><img src="docs/screens/my-work.webp" width="100%" alt="The My work page for a buyer called Sam. Five tasks are late across the team. Sam has two tasks, one of them blocked, and can take one more."></a>
+  <a href="docs/tour.md#half-a-minute-with-one-task"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/screens/my-work.webp">
+    <img src="docs/screens/walkthrough.webp" width="100%" alt="A short silent film of Workflow. Sam takes the task for a late delivery and writes a note. At noon the wheels arrive and are booked in with Purchasing. The task finishes by itself, and the order shows what comes next.">
+  </picture></a>
+  <br><sub>One late delivery, from “four days late” to done. Recorded in the app with the sample company.</sub>
 </p>
 
 <picture>
@@ -146,6 +151,8 @@ Read [how it works](docs/how-it-works.md) for the details, or [what creates a ta
   <source media="(prefers-color-scheme: dark)" srcset="docs/art/suite-dark.svg">
   <img src="docs/art/suite-light.svg" width="100%" alt="Sales sends orders to Production Demand Desk. Demand Desk, Purchasing Manager, Shipping and Receiving, and Ledger add files to one shared folder. Workflow and Operations only read them. Central Storage Backup installs, updates and backs up every app.">
 </picture>
+
+Every app keeps its own records and stays in charge of them:
 
 | App | What Workflow reads | What stays there |
 | --- | --- | --- |

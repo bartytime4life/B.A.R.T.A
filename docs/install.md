@@ -126,6 +126,8 @@ You can start adding tasks at once. To fill the list from your other apps, [conn
   <img src="art/folders-light.svg" width="100%" alt="Only Workflow uses its program folder, its data folder, its shortcut and its settings. The shared business files, the backups, the backup and update tasks, and Node.js and Python belong to every app.">
 </picture>
 
+These are the full paths, in case you need to look something up:
+
 | What | Windows | Linux |
 | --- | --- | --- |
 | The program | `%LOCALAPPDATA%\Programs\Business Suite\Workflow`, or the folder you extracted the ZIP to | The folder you cloned |

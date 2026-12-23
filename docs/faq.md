@@ -122,7 +122,7 @@ Yes. **Export CSV** saves the list as a spreadsheet at any time. The complete da
 
 ### What if this project ends one day?
 
-What you have keeps running. There is no license server, no account with us and no subscription that could switch it off. The whole program is on your computer in readable form.
+What you have keeps running. There is no license server and no online account that could switch it off. The whole program is on your computer in readable form.
 
 ### Is there a backup?
 

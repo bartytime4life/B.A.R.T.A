@@ -97,11 +97,14 @@ The pictures are drawn by code from the same sample that people can try, so thei
 
 ```sh
 npm install --no-save --ignore-scripts opentype.js@2.0.2 @fontsource/inter@5.3.2 playwright@1.56.0
-npm run art        # diagrams and charts in docs/art, light and dark
-npm run screens    # screenshots in docs/screens, from the running app
+npm run art            # diagrams and charts in docs/art, light and dark
+npm run screens        # screenshots in docs/screens, from the running app
+npm run walkthrough    # the short film in docs/screens, also from the running app
+npm run brief          # the one-page PDF, made from the pictures above
 ```
 
 - `scripts/art/diagrams.mjs` holds the diagrams, `scripts/art/charts.mjs` the charts and `scripts/art/kit.mjs` the colors and shapes.
+- `scripts/art/stage.mjs` starts the sample company for the screenshots and the film, with a fixed date and a made-up team.
 - Text is stored as outlines, so the pictures look the same everywhere and load no fonts.
 - Look at every changed picture in light **and** dark mode before you commit it.
 - `docs/art/social-preview.jpg` is the picture shown when somebody shares a link. GitHub takes it only by hand, under **Settings > General > Social preview**.

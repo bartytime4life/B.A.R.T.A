@@ -20,6 +20,8 @@
     "test:suite": "node scripts/network-smoke.mjs",
     "art": "node scripts/art.mjs",
     "screens": "node scripts/screens.mjs",
+    "walkthrough": "node scripts/walkthrough.mjs",
+    "brief": "node scripts/brief.mjs",
     "wiki": "node scripts/wiki.mjs"
   }
 }
