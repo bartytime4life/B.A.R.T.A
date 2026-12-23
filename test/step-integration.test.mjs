@@ -121,12 +121,21 @@ test('vendor bill exceptions replace the ordinary balance review, including a ne
   assert.ok(overpaid.steps.some(t => t.kind === 'R08'));
   revise(s,'PAY-9001',{amount:14000});
   const inconsistent = read(s);
-  assert.equal(find(inconsistent,key), undefined);
-  assert.match(find(inconsistent,'bill_hold:VI-7006').title,/Reconcile/);
+  // Operations reports the mismatch, so Workflow must not add a second bill task.
+  const onlyR08 = work => {
+    const steps = work.steps.filter(t => t.refs.includes('VI-7006'));
+    assert.deepEqual(steps.map(t => [t.kind, t.duty]), [['R08','payment_approver']]);
+    assert.match(steps[0].title,/Refresh bill and payment history/);
+    assert.ok(steps[0].refs.includes('PAY-9001'));
+  };
+  onlyR08(inconsistent);
   revise(s,'PAY-9001',{amount:15000});
   const matched = find(read(s),key);
   assert.ok(matched.refs.includes('PAY-9001'));
   assert.doesNotMatch(JSON.stringify(matched),/private account/);
+  // A voided payment leaves the bill's paid amount without a matching record.
+  revise(s,'PAY-9001',{status:'void'});
+  onlyR08(read(s));
 });
 
 function dropStream(s, module, type) {
