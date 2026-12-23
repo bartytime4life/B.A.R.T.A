@@ -121,7 +121,7 @@ function select(records,data,site){
   return {items:Object.fromEntries(Object.entries(items).sort(([a],[b])=>a<b?-1:1))};
 }
 
-function startPurchasing({root,desks,write,every=15000}){
+function startPurchasing({root,desks,write,every=15000,paused=()=>false}){
   let error=null,checked=null,site=null,read=null;
   function records(){
     if(!root)throw Error("Set DESK_DATA_ROOT to the folder Purchasing Manager uses first.");
@@ -134,6 +134,7 @@ function startPurchasing({root,desks,write,every=15000}){
   const connected=()=>desks().find(r=>r.data.shared);
   // Brings the connected desk up to date. On a problem it keeps its last figures.
   function refresh(){
+    if(paused())return;
     const row=connected();
     if(!row){error=null;checked=null;return}
     try{

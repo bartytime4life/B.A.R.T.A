@@ -7,9 +7,9 @@ const path=require("node:path");
 const Ops=require("./core/operations.js");
 const HOUR=3600000, pattern=/^desk-(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)-(\d{3})Z\.sqlite$/;
 
-function startBackups({db,directory,recent=24,days=30,now=Date.now}){
-  if(!directory)return {status:()=>({enabled:false,files:[]}),create(){throw Error("Backups are off")},restore(){throw Error("Backups are off")},close(){}};
-  let error=null,saved={};
+function startBackups({db,directory,recent=24,days=30,now=Date.now,paused=()=>false}){
+  if(!directory)return {status:()=>({enabled:false,files:[]}),create(){throw Error("Backups are off")},restore(){throw Error("Backups are off")},catchUp(){},close(){}};
+  let error=null,saved={},missed=false;
   // Every account change also adds a change record, so the last one stands for them.
   // Published export files are counted too: a copy without them could not publish again.
   const print=source=>createHash("sha256").update(JSON.stringify([
@@ -95,11 +95,11 @@ function startBackups({db,directory,recent=24,days=30,now=Date.now}){
     }catch(e){db.exec("ROLLBACK");throw e}
     return version+1;
   }
-  const attempt=()=>{try{create()}catch(e){console.error("Backup failed: "+e.message)}};
+  const attempt=()=>{missed=paused();if(!missed)try{create()}catch(e){console.error("Backup failed: "+e.message)}};
   attempt();
   const timer=setInterval(attempt,HOUR);
   timer.unref();
-  return {create,restore,close:()=>clearInterval(timer),status:()=>{
+  return {create,restore,catchUp(){if(missed)attempt()},close:()=>clearInterval(timer),status:()=>{
     try{return {enabled:true,directory,error,files:list()}}
     catch(e){return {enabled:true,directory,error:e.message,files:[]}}
   }};
