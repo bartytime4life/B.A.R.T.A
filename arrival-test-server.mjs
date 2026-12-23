@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import {
   cpSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -32,6 +33,9 @@ export async function setup(t, qty = 80) {
     rmSync(root, { recursive: true, force: true });
   });
   writeFileSync(join(root, "site.json"), JSON.stringify(site));
+  // Use a fresh, explicit target even when a local workspace exists beside the app.
+  mkdirSync(join(root, "purchasing"));
+  writeFileSync(join(root, "purchasing", "purchasing.sqlite"), "");
   cpSync(fixture, dir, { recursive: true });
   const probe = createServer().listen(0, "127.0.0.1");
   await once(probe, "listening");

@@ -88,15 +88,18 @@ try {
     await click(p, "AV-0001");
     await p.getByText(/3 arrived · 1 damaged · 2 to receive/).waitFor();
     await click(p, "Receive a separate delivery");
-    assert.equal(await p.getByRole("checkbox").isChecked(), false);
+    const confirm = p.getByRole("checkbox");
+    assert.ok(await confirm.evaluate((x) => x.validity.valueMissing));
     await click(p, "Record receipt");
     assert.equal((await state(p)).revision, first.revision);
-    await p.keyboard.press("Escape");
+    await p.locator("dialog").getByRole("button", { name: "Close" }).click();
     await p.setViewportSize({ width: 390, height: 844 });
     await click(p, "AV-0001");
     const choice = p.getByRole("radio", { name: new RegExp(receipt) });
     assert.equal(await choice.isChecked(), false);
-    assert.ok(await p.locator("dialog").evaluate((d) => d.scrollWidth <= d.clientWidth));
+    assert.ok(
+      await p.locator("dialog").evaluate((d) => d.scrollWidth <= d.clientWidth),
+    );
     await choice.check();
     await click(p, "Link receipt");
     await click(p, "Unlink AV-0001");

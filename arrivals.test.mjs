@@ -1,7 +1,7 @@
 // What reached the dock is read from files made by Shipping & Receiving
 // (fixtures/shipping), and an arrival must never be posted twice.
 import assert from "node:assert/strict";
-import { appendFileSync, cpSync } from "node:fs";
+import { appendFileSync, cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { arrivalReader, checkArrival, waiting } from "./arrivals.mjs";
@@ -269,6 +269,37 @@ test("a mistaken link can be removed with a reason without undoing the delivery"
     [1, undefined], [2, link.arrival], [3, undefined],
   ]);
   await change(remove, 409);
+});
+
+test("a manifest change revalidates cached arrivals before linking", async (t) => {
+  const { call, change, po, dir } = await setup(t);
+  const first = await change({
+    type: "receive",
+    id: po,
+    data: { q0: 2, lot0: "L1", serials0: "S1, S2" },
+  });
+  const link = {
+    type: "linkArrival",
+    id: po,
+    arrival: "AV-0001",
+    receipt: first.db.receipts[0].id,
+  };
+  const file = join(dir, "manifest.json");
+  const original = readFileSync(file, "utf8");
+  for (const field of ["records", "bytes"]) {
+    const manifest = JSON.parse(original);
+    manifest.files[0][field]++;
+    writeFileSync(file, JSON.stringify(manifest));
+    await change(link, 409);
+    const paused = await call("state");
+    assert.match(paused.arrivals.error, /was refused/);
+    assert.equal(paused.revision, first.revision);
+    assert.deepEqual(paused.arrivals.rows, first.arrivals.rows);
+  }
+  writeFileSync(file, original);
+  const linked = await change(link);
+  assert.equal(linked.arrivals.error, null);
+  assert.equal(linked.db.receipts[0].arrival, link.arrival);
 });
 
 test("a separate delivery requires review of the matching receipts and a valid feed", async (t) => {
