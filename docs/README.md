@@ -1,6 +1,6 @@
 # Sales help
 
-Find the page that matches what you are doing.
+[Desk quick reference](quick-help.md) · [Pilot and handover](pilot.md) · [Project history](history.md) · [Wiki](https://github.com/bartytime4life/Sales/wiki)
 
 <img src="images/order-status.png" alt="Order statuses. A quote is confirmed, sent line by line, and marked sent. A confirmed order can be revised back to a quote or cancelled. An interrupted send becomes Retry needed." width="860">
 
@@ -26,6 +26,8 @@ Find the page that matches what you are doing.
 - [Uninstall it](uninstall.md)
 
 ## I am evaluating Sales
+
+- [Read the client brief](sales-brief.pdf) or [explore the interactive example](order-review.md)
 
 - [Take the product tour](tour.md)
 - [See how the suite fits together](suite.md)

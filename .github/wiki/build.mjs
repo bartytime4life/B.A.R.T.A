@@ -9,6 +9,7 @@ const out = resolve(process.argv[2] ?? join(root, 'dist/wiki'));
 const repo = 'https://github.com/bartytime4life/Sales';
 const media = 'https://raw.githubusercontent.com/wiki/bartytime4life/Sales/images/';
 const titles = {
+  'order-review':'Order-Review', pilot:'Pilot-Checklist', 'quick-help':'Quick-Reference', history:'Project-History',
   tour:'Product-Tour', install:'Installation', 'user-guide':'User-Guide', 'how-it-works':'How-It-Works',
   suite:'The-Business-Suite', companions:'Connect-the-Apps', configuration:'Settings', backup:'Backup-and-Restore',
   security:'Security-and-Privacy', troubleshooting:'Troubleshooting', uninstall:'Uninstall', development:'Development'
@@ -45,6 +46,8 @@ function target(file, link) {
   if (anchor && !anchorsOf(full).has(anchor)) return fail('missing heading');
   const hash = anchor ? '#' + anchor : '';
   if (!path) return hash;
+  if (['sales-brief.pdf', 'order-review.html'].some(name => full === join(root, 'docs', name)))
+    return media + basename(full);
   if (dirname(full) === join(root, 'docs/images')) return media + basename(full);
   if (pages.has(full)) return repo + '/wiki/' + pages.get(full) + hash;
   if (full === join(root, 'README.md')) {
@@ -79,6 +82,8 @@ for (const file of checked) {
   writeFileSync(join(out, pages.get(file) + '.md'), text);
 }
 cpSync(join(root, 'docs/images'), join(out, 'images'), { recursive:true });
+for (const file of ['sales-brief.pdf', 'order-review.html'])
+  cpSync(join(root, 'docs', file), join(out, 'images', file));
 if (problems.length) {
   console.error('Broken links:\n  ' + problems.join('\n  '));
   process.exit(1);

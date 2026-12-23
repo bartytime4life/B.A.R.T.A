@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sales | Prairie Cycle Works • Order review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf2ee;color:#123c35;font:16px/1.45 "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:960px;margin:auto;background:white}
+header,section,footer{padding:30px 5%}header{background:#103b34;color:white}
+small,nav,label{font:bold 12px/1.4 "Segoe UI",sans-serif;text-transform:uppercase;letter-spacing:1.6px}
+nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+nav{color:#c6f381}h1,h2,p{margin:0}h1{font-size:clamp(32px,5vw,50px);letter-spacing:-.045em;line-height:1.1;margin:26px 0 12px}
+h2{font-size:25px;letter-spacing:-.035em;line-height:1.2;margin:4px 0 10px}header p{color:#e2eee9;max-width:660px}
+.split{display:grid;grid-template-columns:repeat(2,1fr);gap:24px}strong{font-size:34px;display:block;letter-spacing:-.04em}
+.meter{display:flex;gap:3px;height:18px;margin:18px 0 12px;border-radius:4px;overflow:hidden}
+.sent{background:#126855}.confirmed{background:#68c1a7}.quote{background:#e9b85d}
+.legend{display:flex;gap:24px;flex-wrap:wrap;font-size:14px}
+i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px}
+section+section{border-top:1px solid #d4e1db}
+button{font:inherit;color:inherit;background:white;cursor:pointer;border:1px solid #9ab7ad;padding:9px 14px;border-radius:6px}
+button:hover,button[aria-pressed=true]{background:#103b34;color:#fff}
+.controls{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0}
+.order{margin:19px 0 0;display:grid;grid-template-columns:1fr auto;column-gap:10px}
+.order span{color:#47685e;font-size:14px}.order .meter{grid-column:1/-1;height:12px;margin:7px 0;background:#e4ece7;gap:0}
+aside{background:#eff6e5;border-left:4px solid #61933e;padding:16px 20px;margin-top:22px}
+small{color:#126855}.detail{font-size:14px;color:#47685e}
+footer{background:#103b34;color:white;font-size:14px}a{color:#c6f381}p a{color:#126855}
+@media(max-width:620px){.split{grid-template-columns:1fr;gap:14px}nav,footer{align-items:start;flex-direction:column}.legend{gap:8px}.order b{font-size:14px}section{padding-block:22px}}
+@page{size:letter;margin:0}
+@media print{*{print-color-adjust:exact}body{font-size:15px}header,section,footer{padding-block:16px}.controls{display:none}.order{margin-top:14px}h1{font-size:41px}main{display:flex;flex-direction:column;min-height:10.94in}footer{margin-top:auto}}
+</style>
+<main>
+<header><nav><span>Sales &nbsp; / &nbsp; Barta AI Solutions</span><span>Prairie Cycle Works · Fictional demo</span></nav>
+<h1>What do we still owe our customers?</h1>
+<p>Start with the order book. Then check what left the dock, what came back and which customers still need a delivery.</p></header>
+<section>
+<div class="split"><div><small>Booked orders</small><strong id="booked"></strong>Confirmed or sent to Demand Desk</div>
+<div><small>Open quotes</small><strong id="open"></strong>Awaiting a customer decision</div></div>
+<div class="meter" id="mix"></div><div class="legend" id="legend"></div>
+</section>
+<section>
+<small>Dispatch review &nbsp; / &nbsp; Sent orders only</small><h2 id="headline"></h2>
+<div class="controls" role="group" aria-label="Choose orders"></div>
+<div aria-live="polite"><div id="rows"></div><aside id="note"></aside></div>
+</section>
+<section class="split">
+<div><small>At the sales desk</small><h2>Quote and confirm</h2><p>Start with Sales on one Windows or Linux host. Print a quote, confirm the order and export your filtered list. Prices are USD before tax and freight.</p></div>
+<div><small>With the suite</small><h2>Follow the order</h2><p>Send the order to Demand Desk. Trace materials in Purchasing and dispatches in Shipping. Accounting reviews invoices separately.</p></div>
+</section>
+<footer><span>Sales &nbsp; / &nbsp; Sample figures, not live business data</span><a href="https://github.com/bartytime4life/Sales/wiki/Product-Tour">Take the product tour →</a></footer>
+</main>
+<script>
+const data = [{"id": "SO-1008", "customer": "Flint Hills Outfitters", "stage": "sent", "total": 920000, "units": 10, "item": "Trail 29", "balance": {"dispatched": 4, "counted": 4, "packed": 0, "applied": 0, "unconfirmed": 0, "remaining": 6}}, {"id": "SO-1007", "customer": "Riverbend Bikes", "stage": "quote", "total": 387000, "units": 6, "item": "City commuter", "balance": null}, {"id": "SO-1006", "customer": "Summit Trail Co.", "stage": "confirmed", "total": 298000, "units": 2, "item": "Cargo bike", "balance": null}, {"id": "SO-1005", "customer": "Wheatland Rentals", "stage": "quote", "total": 460000, "units": 5, "item": "Trail 29", "balance": null}, {"id": "SO-1004", "customer": "Blue Stem Supply", "stage": "sent", "total": 774000, "units": 12, "item": "City commuter", "balance": {"dispatched": 2, "counted": 2, "packed": 0, "applied": 1, "unconfirmed": 0, "remaining": 11}}, {"id": "SO-1003", "customer": "Riverbend Bikes", "stage": "confirmed", "total": 632000, "units": 8, "item": "Roadster", "balance": null}, {"id": "SO-1002", "customer": "Cedar Creek Cycles", "stage": "quote", "total": 258000, "units": 4, "item": "City commuter", "balance": null}, {"id": "SO-1001", "customer": "Tallgrass Tours", "stage": "sent", "total": 736000, "units": 8, "item": "Trail 29", "balance": {"dispatched": 8, "counted": 8, "packed": 0, "applied": 0, "unconfirmed": 0, "remaining": 0}}];
+const el = id => document.getElementById(id);
+const money = cents => '$'+(cents/100).toLocaleString('en-US');
+const sum = rows => rows.reduce((n,r)=>n+r.total,0);
+const total = stage => sum(data.filter(r=>r.stage===stage));
+el('booked').textContent=money(total('sent')+total('confirmed'));
+el('open').textContent=money(total('quote'));
+for(const [key,label] of Object.entries({sent:'Sent',confirmed:'Confirmed',quote:'Quoted'})){
+  el('mix').innerHTML+='<div class="'+key+'" style="flex:'+total(key)+'"></div>';
+  el('legend').innerHTML+='<span><i class="'+key+'"></i>'+label+' <b>'+money(total(key))+'</b></span>';
+}
+const orders=data.filter(o=>o.balance);
+const notes={
+  All:'Blue Stem has one bike counted as fulfilled. Two shipped, then one came back damaged. Demand Desk already counted the return, so eleven remain.',
+  'SO-1008':'Check wheel availability before promising the next delivery. MR-1001 calls for two wheel sets. PO-4001 was issued, but that alone does not establish a receipt.',
+  'SO-1004':'Search AV-0001 for the damaged return. Demand Desk has already reduced fulfillment to one bike. Confirm the next step with the dock before sending a replacement.',
+  'SO-1001':'SH-0006 accounts for all eight bikes. There is no further dispatch to plan. Check Accounting separately for invoice and payment status.'
+};
+function show(which){
+  const selected=orders.filter(o=>which==='All'||o.id===which);
+  const left=selected.reduce((n,o)=>n+o.balance.remaining,0);
+  const units=selected.reduce((n,o)=>n+o.units,0);
+  el('headline').textContent=left+' of '+units+' bikes still due';
+  el('rows').replaceChildren();
+  for(const o of selected){
+    const b=o.balance, row=document.createElement('div');
+    row.className='order';
+    row.innerHTML='<b></b><b>'+b.remaining+' left</b><div class="meter"><div class="sent" style="width:'+100*(1-b.remaining/o.units)+'%"></div></div><span>'+b.dispatched+' shipped · '+b.applied+' returned</span><span>'+ (o.units-b.remaining)+' of '+o.units+' fulfilled</span>';
+    row.firstChild.textContent=o.customer+' · '+o.id;
+    el('rows').append(row);
+  }
+  el('note').textContent=notes[which];
+  for(const button of document.querySelectorAll('button'))button.setAttribute('aria-pressed',button.value===which);
+}
+for(const key of ['All',...orders.map(o=>o.id)]){
+  const btn=document.createElement('button');
+  btn.textContent=key==='All'?'All sent orders':key;
+  btn.value=key;
+  btn.onclick=()=>show(key);
+  document.querySelector('.controls').append(btn);
+}
+show('All');
+</script></html>

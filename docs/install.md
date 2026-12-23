@@ -2,6 +2,8 @@
 
 Choose one way to install. You can start with Sales alone and add the other apps later.
 
+For a rehearsal with fictional data, follow the [pilot checklist](pilot.md). **Installing the suite puts the programs on disk.** Each app still needs to point to the same site and publish its records before Sales can show a connected order.
+
 | | Best for | Updates |
 | --- | --- | --- |
 | [Business Suite on Windows](#install-the-whole-suite-on-windows) | Most businesses | Automatic |
@@ -54,6 +56,15 @@ The demo creates no database and requests no backup. On Windows it may still dow
 If setup stops, read the last message, fix that item and run it again. It reuses what is already installed and does not overwrite existing app folders.
 
 ## Install Sales alone on Windows
+
+| File | What it does | How to verify |
+| --- | --- | --- |
+| `Demo.cmd` | Starts the in-memory sample with sending disabled | Port 4361 shows **Sample workspace** |
+| `Install.cmd` | Prepares the runtimes and registers or reuses Central Storage Backup. It does not launch the order book. | Look for **Central Storage Backup ready** and check the task under your account |
+| `Launch.cmd` | Starts Sales, opens the browser and requests backup setup after the server starts listening | Check the manager screen or sign-in on port 4360, then check Central separately |
+| `Check-Setup.cmd` | Checks settings and published files. The launcher can provision Node first. | Use `.\Check-Setup.cmd --json` for a report without a pause. See [exit codes](companions.md#check-the-sales-host). |
+
+### First launch from a ZIP
 
 1. [Download the ZIP](https://github.com/bartytime4life/Sales/archive/refs/heads/main.zip).
 2. Extract it to a **permanent folder on a local disk**, such as `C:\Apps\Sales`. The extracted folder may be named `Sales-main`, which also works. Avoid Downloads, OneDrive, Dropbox and network drives.
@@ -126,7 +137,7 @@ Follow [Connect the apps](companions.md). Sales works alone until you do.
 
 ## Check your setup
 
-Run this in the same account and with the same settings as Sales. It reads settings and files, and changes nothing.
+Run the command for your platform in the same account and environment as Sales. The check reads settings and published files. Test logins, browser links, backups and actual sending separately.
 
 ```powershell
 .\Check-Setup.cmd
@@ -154,6 +165,8 @@ node scripts/check-site.mjs
 Your orders are not in the program folder, so none of this moves them.
 
 ## Move to another computer
+
+If you set `SALES_HOME`, use that actual folder in place of `.barta-sales` below. Set the new absolute path under the destination account before launching. Keep the old host stopped during cutover.
 
 1. On the old computer, stop Sales and copy the whole `.barta-sales` folder.
 2. On the new computer, install Sales but **do not start it**.

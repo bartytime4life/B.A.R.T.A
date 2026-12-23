@@ -20,7 +20,11 @@
 
 # Sales
 
-Sales is order management for a small manufacturer or workshop. Write a quote, confirm it as an order, then see where it stands in production, purchasing and shipping without calling around.
+**“We ordered ten bikes. When can we expect the other six?”** Open the order, match the four bikes that shipped to the four counted by production, then follow the outstanding wheel sets to the supplier order.
+
+Sales helps small manufacturers and workshops write quotes, confirm orders and answer delivery questions. Use it on its own for the order book. Connect the Business Suite for production, purchasing and shipping records.
+
+**[Read the one-page brief](docs/sales-brief.pdf)** · [Explore three customer calls](docs/order-review.md) · [Plan a pilot](docs/pilot.md) · [Browse the wiki](https://github.com/bartytime4life/Sales/wiki)
 
 It runs on one Windows or Linux computer that you control. Your team uses it from a browser. Your orders stay in one database file on that computer.
 
@@ -35,7 +39,7 @@ It runs on one Windows or Linux computer that you control. Your team uses it fro
 | **The parts behind the promise** | See which material an order is waiting for, and whether it has been requested or ordered. |
 | **A warning when records disagree** | If production and shipping tell different stories, the order is flagged for review and the remaining quantity is withheld. |
 | **Safe sending** | Every order line has a permanent ID. If a connection drops halfway, a retry does not book the line twice. |
-| **Access by role** | Managers run accounts, sales staff write orders, viewers can only read. |
+| **Access by role** | Managers run accounts, sales staff write orders, viewers can read and export. |
 
 ## See your order book at a glance
 
@@ -69,7 +73,7 @@ The [product tour](docs/tour.md) walks through each screen with pictures.
 
 Then open [Sales on this computer](http://127.0.0.1:4360/) and create the first manager account. The [installation guide](docs/install.md) covers requirements, what gets put on the PC, team access, updates and moving to a new computer.
 
-## Works alone. Better with the suite.
+## Follow an order through the Business Suite
 
 <p align="center"><img src="docs/images/suite-map.png" alt="Sales sends orders to Production Demand Desk. Demand Desk passes material needs to Purchasing Manager and sales to Shipping and Receiving. Both feed Accounting. Operations, Workflow and Central Storage Backup support all of them." width="860"></p>
 
@@ -77,7 +81,7 @@ Sales handles quotes, orders, printing and CSV exports by itself. Connect the ot
 
 ## Your data stays yours
 
-- Orders are stored in `.barta-sales` in your user folder, apart from the program. Replacing or deleting the program leaves them alone.
+- Orders live in `.barta-sales` in the host user's home folder by default. If you set `SALES_HOME`, keep that folder separate from the program. [Check backup dependencies before removal](docs/uninstall.md).
 - Sales listens only on its own computer until you set up private HTTPS for your team.
 - On Windows, setup adds a daily backup of the database. Each archive is checked before it counts as done.
 - There is no telemetry in the app. It sends orders only to Demand Desk on the same computer, when you press **Send to Desk**. Cloud copies of backups and drafts are off until you connect them.
@@ -88,6 +92,9 @@ More in [security and privacy](docs/security.md) and [backup and restore](docs/b
 
 | Guide | Read it when |
 | --- | --- |
+| [Desk quick reference](docs/quick-help.md) | You need the next step while a customer is on the phone |
+| [Pilot checklist](docs/pilot.md) | You want to verify the workflow with your own team |
+| [Project history](docs/history.md) | You want to trace delivery, backup and draft behavior to the code changes |
 | [Product tour](docs/tour.md) | You are deciding whether Sales fits |
 | [Installation](docs/install.md) | You are setting it up, updating it or moving it |
 | [User guide](docs/user-guide.md) | You write quotes and orders |
