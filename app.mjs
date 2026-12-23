@@ -5004,7 +5004,8 @@ function detail(o) {
     tools += transition("Mark in transit", "In transit");
   if (open(o) && can("Receiver"))
     tools += btn("Receive items", () => receive(o), "package-check", "primary");
-  if (po && committed(o) && can("Finance") && db.demo && !db.invoices.some(i => i.po === o.id)) tools += btn("Invoice", () => invoiceForm(null, o), "receipt-text");
+  if (po && committed(o) && can("Finance") && db.demo)
+    tools += btn("Invoice", () => invoiceForm(db.invoices.find(i => i.po === o.id), o), "receipt-text");
   if (po && committed(o)) {
     for (const i of db.invoices.filter((i) => i.po === o.id))
       tools += btn(i.id, () => invoiceForm(i), "receipt-text");
@@ -9147,7 +9148,7 @@ function exchange(o) {
     amounts.some((q) => q > 0)
   )
     tools += btn("Announce shipment", dispatch, "truck");
-  if (external && committed(o) && !o.invoice && bill?.status !== "Submitted")
+  if (external && db.demo && committed(o) && !o.invoice && bill?.status !== "Submitted")
     tools += btn("Submit invoice", invoice, "receipt-text");
   if (external || can("Buyer"))
     tools += btn(
@@ -9245,7 +9246,7 @@ function exchange(o) {
             ]) +
             (can("Finance") && b.status === "Submitted"
               ? '<div class="tools">' +
-                btn("Review invoice", review) +
+                (db.demo ? btn("Review invoice", review) : "") +
                 reason("Return invoice", "reviewBill") +
                 "</div>"
               : ""),

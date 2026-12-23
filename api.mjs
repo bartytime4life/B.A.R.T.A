@@ -424,6 +424,7 @@ function snapshot(user, desk = false) {
       user,
       db: {
         ...supplierView(db, user.supplier),
+        demo: db.demo,
         development: portalDevelopment(db, user.supplier),
         compliance: supplierCompliance(db, user.supplier),
       },
@@ -1074,6 +1075,8 @@ export async function api(req, res, path) {
         run("DELETE FROM sessions WHERE uid=? AND token<>?", user.id, token);
         msg = "Password changed";
       } else {
+        if (!db.demo && (v.type === "submitBill" || (v.type === "reviewBill" && v.data?.accept)))
+          check(false, "Vendor bills are recorded in Ledger now.");
         const recordAlerts = alerts.watch(db);
         const link = ["linkArrival", "unlinkArrival"].includes(v.type);
         const postArrival = v.type === "receive" && v.arrival !== undefined;
