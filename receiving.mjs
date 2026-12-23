@@ -20,6 +20,16 @@ export const words = (value, max, name) => {
   check(s.length <= max, `Use up to ${max} characters for the ${name}.`);
   return s;
 };
+export function past(date, today, message) {
+  check(
+    typeof date === "string" &&
+      /^\d{4}-\d\d-\d\d$/.test(date) &&
+      new Date(date + "T00:00:00Z").toJSON()?.slice(0, 10) === date &&
+      date <= today,
+    message + " It can't be in the future.",
+  );
+  return date;
+}
 const sum = (list, f) => list.reduce((n, x) => n + f(x), 0);
 
 // An arrival is posted once a receipt in Purchasing Manager is matched to it. If that
@@ -81,14 +91,7 @@ export function arrival(entry, order, today, arrivals) {
     "That order isn't open for receiving. Reload to see the latest orders.",
     409,
   );
-  const date = entry.date;
-  check(
-    typeof date === "string" &&
-      /^\d{4}-\d\d-\d\d$/.test(date) &&
-      new Date(date + "T00:00:00Z").toJSON()?.slice(0, 10) === date &&
-      date <= today,
-    "Enter the date the goods arrived. It can't be in the future.",
-  );
+  const date = past(entry.date, today, "Enter the date the goods arrived.");
   check(
     Array.isArray(entry.lines) && entry.lines.length <= order.lines.length,
     "Check the quantities.",

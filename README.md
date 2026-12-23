@@ -2,7 +2,7 @@
 
 Records what arrives at and leaves the dock and shares it with [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager), [Accounting](https://github.com/bartytime4life/Accounting) and [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk).
 
-Returns are not built yet. See the [integration plan](docs/integration-plan.md).
+The [integration plan](docs/integration-plan.md) says how the four apps fit together.
 
 ## Start
 
@@ -47,21 +47,46 @@ At pickup, Shipping rechecks the delivery address on every packed sale against t
 
 To correct a shipment, cancel it with a reason. The desk puts the units back in stock. If it was invoiced, void that invoice in Accounting. A delivered shipment can't be cancelled.
 
+## Take goods back from a customer
+
+1. Under **Shipments**, open the one the goods came from and choose **Customer returned goods**. Enter how many came back and how many of those are damaged.
+2. In Production Demand Desk, **Sales & POS** asks whether the units are refunded or still owed. Good units go back into stock there. Units still owed appear under **To ship** again.
+3. In Accounting, **Invoices → Shipments** shows what to credit if the units were already invoiced.
+
+To correct a return, cancel its arrival with a reason. The desk undoes it.
+
+## Return goods to a vendor
+
+1. Under **Arrivals**, open the one the goods came in on and choose **Return to vendor**. Enter the address, the quantities or serial numbers, and save.
+2. In Purchasing Manager, **Receiving → Vendor returns** takes the units out of stock. Damaged units left out of the receipt were never in stock, so enter 0 for those.
+
+The order keeps its received quantity, so order any replacement again. Goods received without an arrival here are returned in Purchasing Manager alone.
+
+## Checks
+
+**Checks** lists records that don't agree:
+
+- An arrival not posted in Purchasing Manager after two days.
+- A receipt whose quantity differs from its arrival. Damaged units may be counted or left out.
+- More units shipped than were sold.
+
+Each one goes away once the records agree. If they never will, close it with a reason. It opens again if the figures change. Accounting shows shipments with no invoice after five days, because it has the invoices.
+
 ## Roles
 
 | Role | Can do |
 | --- | --- |
 | Admin | Everything, including people |
 | Receiver and shipper | Everything a receiver and a shipper can do |
-| Receiver | Record, match and cancel arrivals |
-| Shipper | Record, send and cancel shipments |
+| Receiver | Record, match and cancel arrivals and customer returns. Close checks on receipts |
+| Shipper | Record, send and cancel shipments and vendor returns. Close checks on units shipped |
 | Viewer | Look only |
 
 ## Shared files
 
 Arrivals and shipments are published to `outbox/shipping` in the shared folder, in the format of [docs/alignment/outbox.md](docs/alignment/outbox.md). Notes and people's names are not shared. Shipments include the address they went to. The app only reads `outbox/purchasing`, `outbox/desk` and `outbox/ledger`. If a file there is missing or altered, it shows a warning and the records from before that file.
 
-`docs/alignment/` here is version 0.2.2, which adds what shipments need. The same version goes to the other three repositories. It only adds, so nothing they did before changes.
+`docs/alignment/` here is version 0.2.3, which adds what returns need. The same version goes to the other three repositories. It only adds, so nothing they did before changes.
 
 ## Settings
 

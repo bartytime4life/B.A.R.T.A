@@ -1,5 +1,5 @@
 // The shipping rules: which sales can leave, and what a shipment must say.
-import { check, count, words } from "./receiving.mjs";
+import { check, count, past, words } from "./receiving.mjs";
 
 const sum = (list, f) => list.reduce((n, x) => n + f(x), 0);
 
@@ -55,16 +55,8 @@ export function sales(signals, customers, shipments) {
   );
 }
 
-export function shippedOn(date, today) {
-  check(
-    typeof date === "string" &&
-      /^\d{4}-\d\d-\d\d$/.test(date) &&
-      new Date(date + "T00:00:00Z").toJSON()?.slice(0, 10) === date &&
-      date <= today,
-    "Enter the date the goods left. It can't be in the future.",
-  );
-  return date;
-}
+export const shippedOn = (date, today) =>
+  past(date, today, "Enter the date the goods left.");
 export const carriage = (v) => ({
   carrier: words(v.carrier, 80, "carrier") || null,
   tracking: words(v.tracking, 100, "tracking number") || null,

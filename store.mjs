@@ -8,6 +8,7 @@ import {
 } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { checks, resolvers } from "./checks.mjs";
 import { createOutbox } from "./outbox.mjs";
 import { createReader } from "./reader.mjs";
 import {
@@ -19,6 +20,12 @@ import {
   posting,
   progress,
 } from "./receiving.mjs";
+import {
+  customerReturn,
+  returnable,
+  returned,
+  vendorReturn,
+} from "./returns.mjs";
 import { carriage, sales, shipment, shippedOn } from "./shipping.mjs";
 import { dailyBackup } from "./snapshot.mjs";
 
@@ -88,6 +95,7 @@ CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT NOT NULL,login
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER NOT NULL,expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS arrival(n INTEGER PRIMARY KEY AUTOINCREMENT,key TEXT UNIQUE NOT NULL,data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS shipment(n INTEGER PRIMARY KEY AUTOINCREMENT,key TEXT UNIQUE NOT NULL,data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS closed(key TEXT PRIMARY KEY,reason TEXT NOT NULL,name TEXT NOT NULL,at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,name TEXT NOT NULL,event TEXT NOT NULL,at TEXT NOT NULL);`);
   const all = (s, ...p) => sql.prepare(s).all(...p);
   const get = (s, ...p) => sql.prepare(s).get(...p);
@@ -170,6 +178,7 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
           kind: s.kind,
           customer: s.customer,
           vendor: s.vendor,
+          ...(s.arrival && { arrival: s.arrival }),
           ship_to: s.ship_to,
           shipped_date: s.shipped_date,
           carrier: s.carrier,
@@ -277,41 +286,106 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     return { id: Number(id), name, login, role };
   }
 
+  // Saves a new arrival or shipment under the next number. A second press or a resend
+  // returns the one already saved.
+  function create(table, prefix, key, build) {
+    check(!setup, setup);
+    check(
+      typeof key === "string" && /^[\w-]{8,64}$/.test(key),
+      "Reload the page and try again.",
+    );
+    const saved = get(`SELECT data FROM ${table} WHERE key=?`, key);
+    if (saved) return { id: JSON.parse(saved.data).id };
+    const made = build();
+    const n = Number(
+      run(`INSERT INTO ${table}(key,data) VALUES(?,'{}')`, key).lastInsertRowid,
+    );
+    const id = prefix + String(n).padStart(4, "0");
+    made.save(n, { id, ...made.data, at: new Date().toISOString() });
+    return { id };
+  }
+  const discrepancies = (list, out, receipts, signals) => {
+    const closed = new Map(all("SELECT * FROM closed").map((c) => [c.key, c]));
+    return checks({
+      arrivals: list,
+      receipts,
+      shipments: out,
+      signals,
+      today: today(),
+    }).map((c) => {
+      const { reason, name } = closed.get(c.key) ?? {};
+      return { ...c, closed: reason ? { reason, name } : null };
+    });
+  };
+
+  // Saves goods that leave now, or are packed and waiting.
+  function outgoing(user, v, build) {
+    shipper(user);
+    check(typeof v.sent === "boolean", "Choose packed or shipped.");
+    return create("shipment", "SH-", v.key, () => ({
+      data: {
+        status: v.sent ? "shipped" : "packed",
+        ...build(),
+        ...(v.sent && { shipped_date: shippedOn(v.date, today()) }),
+        by: user.name,
+      },
+      save(n, full) {
+        ship(full, n);
+        publishShipment(user, full);
+        log(user, `${v.sent ? "Shipped" : "Packed"} ${full.id}`);
+      },
+    }));
+  }
+
   const actions = {
     arrival(user, v) {
       receiver(user);
-      check(!setup, setup);
-      check(
-        typeof v.key === "string" && /^[\w-]{8,64}$/.test(v.key),
-        "Reload the page and try again.",
-      );
-      // A second press or a resend returns the arrival already saved.
-      const saved = get("SELECT data FROM arrival WHERE key=?", v.key);
-      if (saved) return { id: JSON.parse(saved.data).id };
-      const list = arrivals();
-      const order = orders(shared(), list).find((o) => o.id === v.order);
-      const a = arrival(v, order, today(), list);
-      const n = Number(
-        run("INSERT INTO arrival(key,data) VALUES(?,'{}')", v.key)
-          .lastInsertRowid,
-      );
-      const id = "AV-" + String(n).padStart(4, "0");
-      const full = {
-        id,
-        status: "recorded",
-        ...a,
-        vendor: order.vendor,
-        names: a.lines.map(
-          (l) => order.lines.find((x) => x.line === l.po_line).name,
-        ),
-        by: user.name,
-        at: new Date().toISOString(),
-        receipt: null,
-      };
-      store(n, full);
-      publish(user, [full]);
-      log(user, `Recorded ${id} for ${order.id}`);
-      return { id };
+      return create("arrival", "AV-", v.key, () => {
+        const list = arrivals();
+        const order = orders(shared(), list).find((o) => o.id === v.order);
+        const a = arrival(v, order, today(), list);
+        return {
+          data: {
+            status: "recorded",
+            ...a,
+            vendor: order.vendor,
+            names: a.lines.map(
+              (l) => order.lines.find((x) => x.line === l.po_line).name,
+            ),
+            by: user.name,
+            receipt: null,
+          },
+          save(n, full) {
+            store(n, full);
+            publish(user, [full]);
+            log(user, `Recorded ${full.id} for ${order.id}`);
+          },
+        };
+      });
+    },
+    // Goods a customer sent back. The desk decides about stock and what is still owed.
+    customerReturn(user, v) {
+      receiver(user);
+      return create("arrival", "AV-", v.key, () => {
+        const { a: s } = look("shipment", v.shipment);
+        const a = customerReturn(v, s, today(), arrivals());
+        return {
+          data: {
+            status: "recorded",
+            ...a,
+            vendor: null,
+            name: s.name,
+            names: a.lines.map((l) => l.description),
+            by: user.name,
+            receipt: null,
+          },
+          save(n, full) {
+            store(n, full);
+            publish(user, [full]);
+            log(user, `Recorded ${full.id}, returned from ${s.id}`);
+          },
+        };
+      });
     },
     cancel(user, v) {
       receiver(user);
@@ -319,6 +393,13 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       check(
         a.status !== "cancelled",
         "This arrival is already cancelled.",
+        409,
+      );
+      check(
+        !shipments().some(
+          (s) => s.arrival === a.id && s.status !== "cancelled",
+        ),
+        "Goods from this arrival went back to the vendor. Cancel that shipment first.",
         409,
       );
       check(
@@ -337,6 +418,7 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       receiver(user);
       const { n, a } = find(v.id);
       check(a.status === "recorded", "This arrival is cancelled.", 409);
+      check(a.kind === "purchase", "A customer return has no receipt.", 409);
       if (v.receipt !== null)
         check(
           matches(a, shared().receipt, arrivals()).some(
@@ -355,53 +437,45 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       );
     },
     shipment(user, v) {
-      shipper(user);
-      check(!setup, setup);
-      check(
-        typeof v.key === "string" && /^[\w-]{8,64}$/.test(v.key),
-        "Reload the page and try again.",
-      );
-      check(typeof v.sent === "boolean", "Choose packed or shipped.");
-      const saved = get("SELECT data FROM shipment WHERE key=?", v.key);
-      if (saved) return { id: JSON.parse(saved.data).id };
-      const { signals, customers } = demand();
-      const sale = sales(signals, customers, shipments()).find(
-        (g) => g.id === v.sale,
-      );
-      const s = shipment(v, sale, customers);
-      if (!v.sent)
-        s.deskAddressHash = digest(JSON.stringify(deskAddresses(s, signals)));
-      if (v.sent) s.shipped_date = shippedOn(v.date, today());
-      const n = Number(
-        run("INSERT INTO shipment(key,data) VALUES(?,'{}')", v.key)
-          .lastInsertRowid,
-      );
-      const id = "SH-" + String(n).padStart(4, "0");
-      const full = {
-        id,
-        status: v.sent ? "shipped" : "packed",
-        ...s,
-        name: customers.get(s.customer)?.name ?? s.customer,
-        reference: sale.reference,
-        by: user.name,
-        at: new Date().toISOString(),
-      };
-      ship(full, n);
-      publishShipment(user, full);
-      log(user, `${v.sent ? "Shipped" : "Packed"} ${id}`);
-      return { id };
+      return outgoing(user, v, () => {
+        const { signals, customers } = demand();
+        const sale = sales(signals, customers, shipments()).find(
+          (g) => g.id === v.sale,
+        );
+        const s = shipment(v, sale, customers);
+        if (!v.sent)
+          s.deskAddressHash = digest(JSON.stringify(deskAddresses(s, signals)));
+        return {
+          ...s,
+          name: customers.get(s.customer)?.name ?? s.customer,
+          reference: sale.reference,
+        };
+      });
+    },
+    vendorReturn(user, v) {
+      return outgoing(user, v, () => {
+        const { a } = find(v.arrival);
+        const order = shared().purchase_order.get(a.purchase_order);
+        return {
+          ...vendorReturn(v, a, order, shipments()),
+          name: a.vendor,
+          reference: a.purchase_order,
+        };
+      });
     },
     send(user, v) {
       shipper(user);
       const { n, a: s } = look("shipment", v.id);
       check(s.status === "packed", "This shipment is no longer waiting.", 409);
-      const desk = readDesk?.();
-      check(
-        desk && !desk.problems.length,
-        "Can't verify delivery addresses. Check the Production Demand Desk files and try again.",
-        409,
-      );
-      checkDestination(s, desk.demand_signal);
+      if (s.kind === "sale") {
+        const desk = readDesk?.();
+        check(
+          desk && !desk.problems.length,
+          "Can't verify delivery addresses. Check the Production Demand Desk files and try again.",
+          409,
+        );
+        checkDestination(s, desk.demand_signal);
+      }
       Object.assign(s, {
         status: "shipped",
         shipped_date: shippedOn(v.date, today()),
@@ -433,10 +507,36 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
         "This shipment was delivered or is already cancelled.",
         409,
       );
+      check(
+        !arrivals().some((a) => a.shipment === s.id && a.status === "recorded"),
+        "Goods from this shipment came back. Cancel that return first.",
+        409,
+      );
       Object.assign(s, { status: "cancelled", reason: because(v) });
       ship(s, n);
       publishShipment(user, s);
       log(user, `Cancelled ${s.id}: ${s.reason}`);
+    },
+    // Closes a check that a person has looked into and that will not agree by itself.
+    close(user, v) {
+      const { signals } = demand();
+      const c = discrepancies(
+        arrivals(),
+        shipments(),
+        shared().receipt,
+        signals,
+      ).find((c) => c.key === v.key && !c.closed);
+      check(c, "That check has changed or is already closed.", 409);
+      ({ receiver, shipper })[resolvers[c.code]](user);
+      const reason = because(v);
+      run(
+        "INSERT INTO closed VALUES(?,?,?,?)",
+        c.key,
+        reason,
+        user.name,
+        new Date().toISOString(),
+      );
+      log(user, `Closed the check on ${c.id}: ${reason}`);
     },
     person(user, v) {
       admin(user);
@@ -508,14 +608,34 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
           counted: s.lines.every((l) =>
             signals.get(l.demand_signal)?.shipments?.includes(s.id),
           ),
+          lines: s.lines.map((l) => ({
+            ...l,
+            returned: s.kind === "sale" ? returned(s, l, list) : 0,
+          })),
         })),
       },
       sharing,
+      checks: discrepancies(list, out, from.receipt, signals),
       orders: orders(from, list),
       arrivals: list.map((a) => {
         const status = progress(a, from.receipt);
+        if (a.kind === "customer_return")
+          return {
+            ...a,
+            progress:
+              status === "waiting" &&
+              a.lines.every((l) =>
+                signals.get(l.demand_signal)?.returns?.includes(a.id),
+              )
+                ? "counted"
+                : status,
+            receipt: null,
+            matches: [],
+            returnable: [],
+          };
         return {
           ...a,
+          returnable: returnable(a, out),
           progress: status,
           receipt: posting(a, from.receipt) ?? null,
           matches: status === "waiting" ? matches(a, from.receipt, list) : [],
