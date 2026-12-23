@@ -382,7 +382,7 @@ function arrivals() {
     h(
       "p",
       { class: "muted" },
-      "Post each one from Arrivals to post, under Receiving in Purchasing Manager. If it was received there another way, choose its receipt here.",
+      "Open Receiving in Purchasing Manager. If the delivery already has a receipt, use Link receipt there to avoid adding stock twice. A manual match here is visible only in Shipping.",
     ),
     !state.receiptsReady &&
       h(
@@ -435,6 +435,12 @@ function arrivalCard(a) {
           {},
           h("strong", {}, number(l.qty) + " × " + a.names[i]),
           l.damaged_qty ? `, ${number(l.damaged_qty)} damaged` : "",
+          !back && !l.item && a.status === "recorded" &&
+            h(
+              "div",
+              { class: "muted" },
+              "No item ID. Handle any vendor return for this line in Purchasing Manager.",
+            ),
           l.lot && h("div", { class: "muted" }, "Lot " + l.lot),
           l.serials.length > 0 &&
             h("div", { class: "muted" }, "Serials " + l.serials.join(", ")),

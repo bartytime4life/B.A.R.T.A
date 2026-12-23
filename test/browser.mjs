@@ -149,6 +149,18 @@ try {
   await page.locator("#SH-0001:focus").waitFor();
   await page.getByText("1Z999", { exact: false }).waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
+
+  // Paint has no item ID. It can arrive, but neither shipment reader
+  // accepts a vendor return for an unnumbered item.
+  await page.getByRole("button", { name: "Expected" }).click();
+  await page.getByLabel("Find an order").fill("PO-1005");
+  await page.getByRole("button", { name: "Record arrival" }).click();
+  await page.getByLabel("Quantity arrived").fill("1");
+  await page.getByRole("button", { name: "Save arrival" }).click();
+  const paint = page.locator("#AV-0003");
+  await paint.getByText("No item ID.", { exact: false }).waitFor();
+  assert.equal(await paint.getByRole("button", { name: "Return to vendor" }).count(), 0);
+  await fits();
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByText("Matched AV-0001 to GR-1007").waitFor();
   await fits();

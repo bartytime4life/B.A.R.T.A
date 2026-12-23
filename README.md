@@ -28,9 +28,9 @@ If Purchasing Manager already has records, follow [Moving an existing installati
 3. In Purchasing Manager, open the arrival under **Receiving → Arrivals to post**, choose the bins and record the receipt. This app never changes stock.
 4. The arrival shows as posted here within a minute.
 
-If someone receives the order in Purchasing Manager without choosing the arrival, open **Arrivals** here and choose the receipt it was posted as. Until then, those units count twice and **Expected** shows too few still to come. Versions of Purchasing Manager without **Arrivals to post** always need this step.
+If the delivery already has a receipt, check the order, quantities and tracking details in **Receiving** in Purchasing Manager. Choose **Link receipt** there when it matches. This shares the arrival number with Shipping and Operations without adding stock twice. On older installations, choosing a receipt here under **Arrivals** creates a match visible only in Shipping.
 
-Use **Remove manual match** to correct a link you made here. If Purchasing Manager linked the receipt itself, undo it there. When Shipping can't verify the receipt files, it pauses matching and cancellation of purchase arrivals until it can check again.
+Use **Remove manual match** to correct a link you made here. In Purchasing Manager, **Unlink** corrects a link added later and leaves stock alone. **Undo** reverses a delivery. When Shipping can't verify the receipt files, it pauses matching and cancellation of purchase arrivals until it can check again.
 
 To correct an arrival, cancel it with a reason and record it again. If its receipt is undone in Purchasing Manager, the arrival goes back to waiting.
 
@@ -64,7 +64,7 @@ To correct a return, cancel its arrival with a reason. The desk undoes it.
 1. Under **Arrivals**, open the one the goods came in on and choose **Return to vendor**. Enter the address, the quantities or serial numbers, and save.
 2. In Purchasing Manager, **Receiving → Vendor returns** takes the units out of stock. Damaged units left out of the receipt were never in stock, so enter 0 for those.
 
-The order keeps its received quantity, so order any replacement again. Goods received without an arrival here are returned in Purchasing Manager alone.
+Only lines with an item ID appear in the return form. Other lines can still be received. Handle their returns and any goods received without an arrival here directly in Purchasing Manager. The order keeps its received quantity, so order any replacement again.
 
 ## Checks
 

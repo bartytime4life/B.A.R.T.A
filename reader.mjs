@@ -17,6 +17,7 @@ const statuses = spec("statuses").records;
 const ids = spec("ids");
 const number = new RegExp(ids.pattern);
 const sku = new RegExp(ids.other_formats.item.pattern);
+export const isSku = (value) => typeof value === "string" && sku.test(value);
 const sources = {
   purchasing: {
     name: "Purchasing Manager",
@@ -48,7 +49,7 @@ function lines(list, shape) {
       object(l) && shape.every((f) => Object.hasOwn(l, f)),
       "a line is missing a field",
     );
-    need(l.item === null || sku.test(l.item), "an item ID is not valid");
+    need(l.item === null || isSku(l.item), "an item ID is not valid");
     need(whole(l.qty), "a quantity is not a whole number");
   }
 }
@@ -101,7 +102,7 @@ function check(kind, r) {
   }
   if (kind === "demand_signal") {
     need(["sale", "forecast"].includes(r.kind), "its kind is not known");
-    need(sku.test(r.item), "an item ID is not valid");
+    need(isSku(r.item), "an item ID is not valid");
     need(day(r.due_date), "the due date is not valid");
     need(
       whole(r.qty) && whole(r.fulfilled_qty ?? 0),

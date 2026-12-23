@@ -10,7 +10,7 @@ import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { checks, resolvers } from "./checks.mjs";
 import { createOutbox } from "./outbox.mjs";
-import { createReader } from "./reader.mjs";
+import { createReader, isSku } from "./reader.mjs";
 import {
   Problem,
   arrival,
@@ -473,6 +473,11 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       shipper(user);
       const { n, a: s } = look("shipment", v.id);
       check(s.status === "packed", "This shipment is no longer waiting.", 409);
+      check(
+        s.lines.every((l) => isSku(l.item)),
+        "A packed line has no valid item ID. Check the shipment before pickup.",
+        409,
+      );
       if (s.kind === "sale")
         checkPickup(s, currentSales().signals, shipments(), arrivals());
       Object.assign(s, {
