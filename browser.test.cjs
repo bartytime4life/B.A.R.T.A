@@ -448,6 +448,27 @@ const path=require("node:path");
       await click("Inventory");
       await preview.getByText(/^Engineering approval pending/).waitFor();
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+      // Parts, costs and vendors picked from Purchasing Manager instead of typed again.
+      await share("purchasing","item",{id:"SHADE-1",status:"active",name:"Glass shade",base_unit:"ea",tracking:"quantity",default_vendor:null,standard_cost:1250,currency:"USD"});
+      await share("purchasing","vendor",{id:"VEN-0001",status:"active",name:"Example Glass Co.",terms_days:30});
+      await click("Settings");
+      if(!await page.evaluate(()=>c.weekStart)){
+        await click("Save calendar");
+        await page.waitForFunction(()=>c.weekStart);
+      }
+      await click("Purchasing");
+      page.once("dialog",d=>d.accept());
+      await click("Use Purchasing Manager");
+      await page.waitForFunction(()=>d.shared);
+      await page.locator('#vendorNames option',{hasText:"Example Glass Co."}).waitFor({state:"attached"});
+      await click("Settings");
+      const pick=page.locator("form").filter({has:page.getByRole("button",{name:"Add from Purchasing Manager"})});
+      await pick.getByLabel("Item in Purchasing Manager").selectOption("SHADE-1 · Glass shade");
+      await pick.getByLabel("Per unit").fill("2");
+      await pick.getByRole("button",{name:"Add from Purchasing Manager"}).click();
+      await page.getByText("Cost from Purchasing Manager · $12.50").waitFor();
+      assert.deepEqual(await page.evaluate(()=>[c.items.at(-1).id,c.items.at(-1).cost,c.items[0].parts["Glass shade"]]),["SHADE-1",1250,2]);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
     }
     // Sign-in: turn it on, add a viewer, and keep unsaved edits when a session ends.
     await click("Turn on sign-in");

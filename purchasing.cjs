@@ -51,7 +51,10 @@ function check(kind,r){
     }
   }
   if(kind==="vendor")need(text(r.name),"the vendor has no name");
-  if(kind==="item")need(text(r.name)&&text(r.base_unit),"the item has no name or unit");
+  if(kind==="item"){
+    need(text(r.name)&&text(r.base_unit),"the item has no name or unit");
+    need(whole(r.standard_cost)&&r.standard_cost<=1e9,"the item's cost is not valid");
+  }
   if(kind==="stock_balance")need(sku.test(r.item)&&whole(r.qty)&&whole(r.available)&&r.available<=r.qty,"a quantity is not valid");
   if(kind!=="purchase_order")return;
   need(number.test(r.vendor),"the vendor's number is not valid");
@@ -128,8 +131,10 @@ function select(records,data,site){
   if(!c.weekStart)throw Error("Set the Week 1 Monday in Settings first.");
   const wanted=new Set(c.items.filter(i=>!i.center).map(i=>i.id));
   const vendors=new Map(records.vendor.map(v=>[v.id,v.name])),items={};
-  for(const i of records.item)if(i.status==="active"&&wanted.has(i.id))
-    items[i.id]={name:i.name,unit:i.base_unit,stock:0,held:0,orders:[]};
+  for(const i of records.item)if(i.status==="active"&&wanted.has(i.id)){
+    if(i.currency!==c.currency)throw Error(i.id+" is priced in "+i.currency+", and this desk uses "+c.currency+".");
+    items[i.id]={name:i.name,unit:i.base_unit,cost:i.standard_cost,stock:0,held:0,orders:[]};
+  }
   for(const b of records.stock_balance){
     const item=Object.hasOwn(items,b.item)?items[b.item]:null;
     if(item&&b.status==="active"){item.stock+=b.available;item.held+=b.qty-b.available}
@@ -149,8 +154,15 @@ function select(records,data,site){
   return {items:Object.fromEntries(Object.entries(items).sort(([a],[b])=>a<b?-1:1))};
 }
 
+// What a person can pick from instead of typing it again.
+function choices({item,vendor}){
+  const active=rows=>rows.filter(r=>r.status==="active").sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+  return {items:active(item).map(({id,name,base_unit,standard_cost})=>({id,name,unit:base_unit,cost:standard_cost})),
+    vendors:active(vendor).map(({id,name})=>({id,name}))};
+}
+
 function startPurchasing({root,desks,write,every=15000,paused=()=>false}){
-  let error=null,checked=null,site=null,read=null;
+  let error=null,checked=null,site=null,read=null,list={items:[],vendors:[]};
   function records(){
     if(!root)throw Error("Set DESK_DATA_ROOT to the folder Purchasing Manager uses first.");
     const now=readSite(root);
@@ -169,6 +181,7 @@ function startPurchasing({root,desks,write,every=15000,paused=()=>false}){
       const found=records(),shared=select(found,row.data,site);
       const next=Ops.change(row.data,{type:"purchasing",shared});
       if(next!==row.data)write(row,next);
+      list=choices(found);
       error=null;checked=Date.now();
     }catch(e){
       if(error!==e.message)console.error("Purchasing Manager: "+e.message);
@@ -185,7 +198,7 @@ function startPurchasing({root,desks,write,every=15000,paused=()=>false}){
   }
   function status(){
     const row=connected();
-    if(row)return {connected:row.id,error,checked};
+    if(row)return {connected:row.id,error,checked,...list};
     try{records();return {connected:null,ready:true}}
     catch(e){return {connected:null,ready:false,error:e.message}}
   }
