@@ -25,6 +25,8 @@ Open [Operations on this computer](http://127.0.0.1:4350/). Stop it with Ctrl+C.
 7. Search for **SO-1002** in **Outbound**, **Orders** or the queue. Open DS-2002 and select the Sales order to see both of its lines, the purchases behind them and the findings on linked records.
 8. Open **Checks & feeds** for the inputs and limits behind each check. Export the filtered queue as CSV or all current findings and coverage as JSON. Keep exports private.
 
+For a second shift, run `npm run preview` and open `dist/Operations-Pickup-Review.html`. Search for **SH-8003** to investigate a sale reduced after packing, then **SH-8006** for a cancelled vendor return. Follow the order to compare the original shipment with the cancellation. Both examples work offline.
+
 ## Connect an existing site
 
 Use the local folder that already contains `site.json` and `outbox`. Point Operations there without moving any app databases. Never put the site data in this repository.

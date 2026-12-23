@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { serverFor } from '../server.mjs';
-import { demoSnapshot, writeDemo } from '../src/demo.mjs';
+import { writeDemo } from '../src/demo.mjs';
 import { readSnapshot } from '../src/reader.mjs';
 import { buildReport } from '../src/report.mjs';
 import { writeReplay } from './replay.mjs';
@@ -26,10 +26,6 @@ const url = 'http://127.0.0.1:' + server.address().port;
 replay.listen(0, '127.0.0.1');
 await once(replay,'listening');
 const replayUrl = 'http://127.0.0.1:' + replay.address().port;
-const changed = buildReport(demoSnapshot({followUp:true}), {demo:true});
-const followUp = serverFor(() => changed).listen(0, '127.0.0.1');
-await once(followUp, 'listening');
-const followUpUrl = 'http://127.0.0.1:' + followUp.address().port;
 const failures = [];
 const profiles = [[1440,900], [1024,768], [768,1024], [390,844], [320,640]];
 let browser;
@@ -206,7 +202,7 @@ async function exercise(width, height) {
     for(const id of ['DS-0002','MR-0001','AV-0001','GR-1003','VI-0001']) await button(new RegExp(id),drawer).waitFor();
     await fit('producer-trace');
     await close();
-    await page.goto(followUpUrl);
+    await page.goto(new URL('../dist/Operations-Pickup-Review.html',import.meta.url).href);
     await click(button(/Check stock for a cancelled vendor return/));
     await drawer.getByText(/Stock and credit reversals are unconfirmed/).waitFor();
     await click(drawer.locator('.lineCard').filter({hasText:'PO-4001'}));
@@ -238,6 +234,5 @@ try {
   await browser?.close();
   server.close();
   replay.close();
-  followUp.close();
   rmSync(root,{recursive:true,force:true});
 }
