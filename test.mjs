@@ -542,6 +542,19 @@ try {
   await elsewhere(vendor("Shared Vendor", "Net 30"));
   await p.reload();
   await click(p, "Suppliers");
+  await click(p, "Import list");
+  const choose = (text) =>
+    p.setInputFiles("#list", {
+      name: "suppliers.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(text),
+    });
+  await choose("Name,Category\nListed Vendor,Parts\n,Tools\n");
+  await p.getByText(/Row 3: Name is empty/).waitFor();
+  await choose("Name,Category\nListed Vendor,Parts\nShared Vendor,Tools\n");
+  await wait(p, "1 to add · 1 already here");
+  await click(p, "Import suppliers");
+  await wait(p, "Listed Vendor");
   const openVendor = () =>
     p.locator("tbody tr").filter({ hasText: "Shared Vendor" }).click();
   await openVendor();
