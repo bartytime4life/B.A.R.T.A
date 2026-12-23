@@ -20,6 +20,7 @@ import { dailyBackup, database, outboxPlace } from "./snapshot.mjs";
 import { createOutbox, numberSuppliers } from "./outbox.mjs";
 import { requestNeeds, watchNeeds } from "./needs.mjs";
 import { checkArrival, watchArrivals } from "./arrivals.mjs";
+import { settleReturn, watchReturns } from "./returns.mjs";
 import { checkBills, watchBills } from "./bills.mjs";
 const sql = new DatabaseSync(database);
 sql.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000;
@@ -129,16 +130,22 @@ const needs =
 // What reached the dock, from Shipping & Receiving. Also only read.
 const arrivals =
   outboxPlace?.site && watchArrivals(outboxPlace.shipping, outboxPlace.site);
+// What Shipping & Receiving sent back to vendors. Also only read.
+const returns =
+  outboxPlace?.site && watchReturns(outboxPlace.shipping, outboxPlace.site);
 // The vendor bills Ledger keeps for this app's orders. Also only read.
 const bills =
   outboxPlace?.site && watchBills(outboxPlace.ledger, outboxPlace.site);
 // Changes whenever another app shares something new.
 const feedVersion = () =>
-  needs ? needs.version() + arrivals.version() + bills.version() : 0;
+  needs
+    ? needs.version() + arrivals.version() + returns.version() + bills.version()
+    : 0;
 if (needs)
   setInterval(() => {
     needs.refresh();
     arrivals.refresh();
+    returns.refresh();
     bills.refresh();
   }, 15000).unref();
 let held = [];
@@ -349,6 +356,7 @@ function snapshot(user, desk = false) {
     db,
     needs: needs && !db.demo ? needs.view(db) : null,
     arrivals: arrivals && !db.demo ? arrivals.view(db) : null,
+    returns: returns && !db.demo ? returns.view(db) : null,
     bills: bills && !db.demo ? bills.view(db) : null,
     feedVersion: feedVersion(),
     roles,
@@ -552,6 +560,13 @@ export async function api(req, res, path) {
           check(needs && !db.demo, "The Demand Desk has shared nothing yet.");
           needs.refresh();
           msg = requestNeeds(db, user, v, needs.records());
+        } else if (v.type === "vendorReturn") {
+          check(
+            returns && !db.demo,
+            "Shipping & Receiving has shared nothing yet.",
+          );
+          returns.refresh();
+          msg = settleReturn(db, user, v, returns.records());
         } else {
           if (v.type === "receive" && v.arrival !== undefined) {
             check(
@@ -584,6 +599,7 @@ export async function api(req, res, path) {
             "document",
             "placeOrder",
             "requestNeeds",
+            "vendorReturn",
             "csv",
             "importList",
             "clearPlan",
