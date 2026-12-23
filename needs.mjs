@@ -18,16 +18,14 @@ const spec = (name) =>
 const { common, records: required } = spec("records");
 const statuses = spec("statuses").records.material_requirement;
 const skuPattern = RegExp(spec("ids").other_formats.item.pattern);
-const type = "material_requirement";
-const fileName = /^desk\.([a-z]+(?:_[a-z]+)*)\.(\d{6})\.jsonl$/;
-const whole = (n) => Number.isSafeInteger(n) && n >= 0;
-const object = (v) => !!v && typeof v === "object" && !Array.isArray(v);
-const date = (v) =>
+export const whole = (n) => Number.isSafeInteger(n) && n >= 0;
+export const object = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+export const date = (v) =>
   /^\d{4}-\d\d-\d\d$/.test(v) &&
   Number.isFinite(Date.parse(v)) &&
   new Date(v).toISOString().slice(0, 10) === v;
 class Refused extends Error {}
-const need = (ok, reason) => {
+export const need = (ok, reason) => {
   if (!ok) throw new Refused(reason);
 };
 const reason = (e) =>
@@ -35,7 +33,9 @@ const reason = (e) =>
 
 function valid(r) {
   need(
-    [...common, ...required[type]].every((f) => Object.hasOwn(r, f)),
+    [...common, ...required.material_requirement].every((f) =>
+      Object.hasOwn(r, f),
+    ),
     "a required field is missing",
   );
   need(statuses.includes(r.status), "its status is not one of the shared ones");
@@ -51,9 +51,20 @@ function valid(r) {
   );
 }
 
-// Returns a function that gives the newest version of every requirement, or null
-// when the desk has shared nothing. It throws the reason when a file is refused.
-export function reader(dir, site) {
+const requirement = {
+  module: "desk",
+  type: "material_requirement",
+  id: /^MR-\d{4,9}$/,
+  valid,
+};
+
+// Returns a function that gives the newest version of every record of one kind, or
+// null when nothing has been shared. It throws the reason when a file is refused.
+export function reader(dir, site, kind = requirement) {
+  const { module, type } = kind;
+  const fileName = RegExp(
+    "^" + module + "\\.([a-z]+(?:_[a-z]+)*)\\.(\\d{6})\\.jsonl$",
+  );
   let seen = new Map();
   function manifest() {
     let text;
@@ -66,20 +77,20 @@ export function reader(dir, site) {
     try {
       const data = JSON.parse(text);
       need(object(data) && Array.isArray(data.files), "it is not a file list");
-      need(data.module === "desk", "it belongs to another module");
+      need(data.module === module, "it belongs to another module");
       need(data.site === site.site, "it belongs to another site");
       // A later 0.2.x only adds. Anything else could mean something different.
       need(/^0\.2\.\d+$/.test(data.spec), "its format is not supported");
       return data.files
         .map((f) => {
-          const [, kind, seq] = fileName.exec(f?.name) ?? [];
+          const [, name, seq] = fileName.exec(f?.name) ?? [];
           need(
-            kind && whole(f.bytes) && typeof f.sha256 === "string",
+            name && whole(f.bytes) && typeof f.sha256 === "string",
             "an entry is not valid",
           );
-          return { ...f, kind, seq: +seq };
+          return { ...f, type: name, seq: +seq };
         })
-        .filter((f) => f.kind === type)
+        .filter((f) => f.type === type)
         .sort((a, b) => a.seq - b.seq);
     } catch (e) {
       throw Error("manifest.json was refused: " + reason(e) + ".");
@@ -106,19 +117,19 @@ export function reader(dir, site) {
         need(object(line), "a line is not a record");
         const { id, rev, record } = line;
         need(
-          line.site === site.site && line.module === "desk",
+          line.site === site.site && line.module === module,
           "a line belongs somewhere else",
         );
         need(
           line.type === type &&
-            /^MR-\d{4,9}$/.test(id) &&
+            kind.id.test(id) &&
             whole(rev) &&
             object(record) &&
             record.id === id,
           "a line has no valid number",
         );
         try {
-          valid(record);
+          kind.valid(record);
         } catch (e) {
           throw new Refused(id + ": " + reason(e));
         }
@@ -295,32 +306,38 @@ export function requestNeeds(db, user, command, requirements) {
   return made.join(", ") + " · Requested for production";
 }
 
-// Keeps the latest requirements in memory and says when they change.
-export function watchNeeds(dir, site) {
-  const read = reader(dir, site);
-  let requirements = null,
+// Keeps the latest records in memory and says when they change.
+export function watch(read, name) {
+  let records = null,
     error = null,
     version = 0;
   function refresh() {
-    const before = JSON.stringify([requirements, error]);
+    const before = JSON.stringify([records, error]);
     try {
-      requirements = read();
+      records = read();
       error = null;
     } catch (e) {
-      if (error !== e.message)
-        console.error("Production Demand Desk files", e.message);
+      if (error !== e.message) console.error(name + " files", e.message);
       error = e.message;
     }
-    if (JSON.stringify([requirements, error]) !== before) version++;
+    if (JSON.stringify([records, error]) !== before) version++;
   }
   refresh();
   return {
     refresh,
     version: () => version,
-    requirements: () => requirements ?? [],
+    records: () => records ?? [],
+    error: () => error,
+    shared: () => !!(records || error),
+  };
+}
+export function watchNeeds(dir, site) {
+  const feed = watch(reader(dir, site), "Production Demand Desk");
+  return {
+    ...feed,
     view: (db) =>
-      requirements || error
-        ? { error, rows: outstanding(db, requirements ?? []) }
+      feed.shared()
+        ? { error: feed.error(), rows: outstanding(db, feed.records()) }
         : null,
   };
 }

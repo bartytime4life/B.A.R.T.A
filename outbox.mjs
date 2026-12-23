@@ -1,4 +1,4 @@
-// Publishes this module's records for Ledger and the Production Demand Desk, as
+// Publishes this module's records for the other apps, as
 // described in docs/alignment/outbox.md. Nothing is read back from the folder:
 // what has been published is remembered in the database, in the same transaction
 // as the change itself, so a crash can delay a file but never lose or repeat one.
@@ -223,6 +223,7 @@ export function records(db) {
     add("receipt", r.id, () => ({
       status: r.undone ? "reversed" : "posted",
       purchase_order: r.po,
+      ...(r.arrival ? { arrival: r.arrival } : {}),
       received_date: r.date,
       received_by: person(r.by),
       lines: (r.lines ?? fail("it was recorded without line details"))
@@ -339,7 +340,7 @@ CREATE TABLE IF NOT EXISTS outbox_file(type TEXT,seq INTEGER,site TEXT NOT NULL,
     const fd = openSync(partial, "w");
     try {
       const bytes = Buffer.from(text);
-      for (let n = 0; n < bytes.length;) n += writeSync(fd, bytes, n);
+      for (let n = 0; n < bytes.length; ) n += writeSync(fd, bytes, n);
       fsyncSync(fd);
     } finally {
       closeSync(fd);

@@ -174,4 +174,15 @@ The same need is not requested twice. Requests and orders awaiting approval or i
 
 If a file is missing or was altered, the list keeps the last figures it could trust and says why. Demo workspaces do not show it.
 
+### Arrivals from Shipping & Receiving
+
+When Shipping & Receiving publishes to the same shared data folder, **Receiving** lists what reached the dock and has no receipt yet. The app reads `outbox/shipping` every 15 seconds and never writes to it.
+
+1. Open a row. The receipt form starts with the quantities, lots and serial numbers recorded at the dock. Damaged units are left out.
+2. Check the quantities, choose the bins and press **Record receipt**. Stock changes only now.
+
+An arrival can be posted once. Its number is shared on the receipt, so Shipping & Receiving marks it posted. Undoing the receipt puts the arrival back on the list. To correct an arrival, cancel it there and record it again. Deliveries can still be received without one.
+
+If a file is missing or was altered, the list keeps the last arrivals it could trust and says why. Demo workspaces do not show it.
+
 Run `node verify.mjs` for role, workflow, database restart and backup tests. With Chrome installed, `npm ci` and `npm test` also run two-session browser tests on port 4397 using an isolated in-memory database. The optional TEST_DESK environment variable selects a connected checkout for the browser test and requires ports 3000 and 4320 to be free. Lucide and Inter license files are included in assets.

@@ -22,7 +22,8 @@ let backup = null,
   shared = null,
   db = null,
   needs = null,
-  needsVersion,
+  arrivals = null,
+  feedVersion,
   period = 30,
   filter = "",
   query = "",
@@ -143,7 +144,7 @@ async function api(path, body) {
 function accept(state) {
   if (revision > state.revision) return;
   ({ user, revision, users, roles, db, backup, shared } = state);
-  ({ needs, needsVersion } = state);
+  ({ needs, arrivals, feedVersion } = state);
   stale = false;
   document.body.classList.remove("locked");
   render();
@@ -211,7 +212,7 @@ async function save(command) {
           ),
         );
       ({ user, revision, users, roles, db, backup, shared } = latest);
-      ({ needs, needsVersion } = latest);
+      ({ needs, arrivals, feedVersion } = latest);
       behind = true;
     }
   }
@@ -291,8 +292,8 @@ async function refresh() {
       }
       const s = await api("state");
       if (!busy && !modal.open && s.revision > revision) accept(s);
-    } else if (r.needsVersion !== needsVersion && !busy && !modal.open) {
-      // The Demand Desk shared new figures. No record here has changed.
+    } else if (r.feedVersion !== feedVersion && !busy && !modal.open) {
+      // Another app shared something new. No record here has changed.
       const s = await api("state");
       if (!busy && !modal.open) accept(s);
     } else if (
@@ -504,7 +505,76 @@ function alerts() {
           ],
         ]
       : []),
+    ...(arrivals
+      ? [
+          [
+            "package-check",
+            "Arrivals to post",
+            arrivals.rows.length,
+            "Receiving",
+            "",
+            "orange",
+          ],
+        ]
+      : []),
   ];
+}
+// Goods that Shipping & Receiving recorded at the dock.
+function atDock() {
+  if (!arrivals) return "";
+  const { rows, error } = arrivals;
+  if (!rows.length && !error) return "";
+  return (
+    '<section class="card table needs"><div class="toolbar"><h2>Arrivals to post</h2></div>' +
+    (error
+      ? '<p class="danger">The files from Shipping &amp; Receiving could not be used: ' +
+        esc(error) +
+        " The list below may be out of date.</p>"
+      : "") +
+    (rows.length
+      ? table([
+          ["Arrival", "Order", "Supplier", "Arrived", "Items", "Next step"],
+          rows.map((a) =>
+            row(
+              [
+                esc(a.id),
+                esc(a.po),
+                esc(a.supplier),
+                date(a.date),
+                esc(
+                  a.lines
+                    .map(
+                      (l) =>
+                        l.qty +
+                        " × " +
+                        l.name +
+                        (l.damaged ? " (" + l.damaged + " damaged)" : ""),
+                    )
+                    .join(", "),
+                ),
+                esc(
+                  a.problem || (can("Receiver") ? "Post receipt" : "Waiting"),
+                ),
+              ],
+              () => arrivalDetail(a),
+            ),
+          ),
+        ])
+      : "") +
+    "</section>"
+  );
+}
+function arrivalDetail(a) {
+  const o = db.orders.find((o) => o.id === a.po);
+  if (o && !a.problem && can("Receiver")) return receive(o, a);
+  show(
+    a.id,
+    "<p>" +
+      esc(a.problem || "A Receiver or Admin can post this arrival.") +
+      (a.problem ? "<br>Correct it in Shipping &amp; Receiving." : "") +
+      "</p>" +
+      (o ? btn("View " + o.id, () => detail(o)) : ""),
+  );
 }
 // Material requirements shared by the Production Demand Desk.
 function production() {
@@ -2534,6 +2604,7 @@ function listing() {
     (page === "Counts" ? countOverview() : "") +
     (page === "Inventory" ? stockOverview() : "") +
     (page === "Requisitions" ? production() : "") +
+    (page === "Receiving" ? atDock() : "") +
     (page === "Traceability"
       ? '<p>Search a lot, serial, work order, barcode or purchase order. Choose a record to trace movements and related products. Enable tracking under Inventory → Edit rules.</p><div class="tools">' +
         ["Expired", "Expiring", "On hold"]
@@ -3231,43 +3302,82 @@ function quote(o) {
     },
   );
 }
-function receive(o) {
+// With an arrival from the dock, the form starts with what was recorded there.
+function receive(o, a = null) {
+  const others = a ? [] : (arrivals?.rows ?? []).filter((r) => r.po === o.id);
+  const note = a
+    ? [
+        a.id + " arrived " + date(a.date),
+        a.carrier,
+        a.tracking,
+        a.lines.some((l) => l.damaged) &&
+          "Damaged units are left out. Add them only if you are keeping them" +
+            (a.lines.some((l) => l.damaged && l.serials.length)
+              ? ", and remove their serial numbers if not"
+              : ""),
+        a.over && "More arrived than the order has left. Check the quantities",
+      ]
+        .filter(Boolean)
+        .join(" · ") + "."
+    : others.length
+      ? others.map((r) => r.id).join(", ") +
+        " from the dock is waiting for this order. To post it, close this and choose it under Arrivals to post."
+      : "";
   form(
     "Receive against " + o.id,
-    o.lines
-      .map((l, i) => {
-        const remain = +(l.qty - l.received).toFixed(3);
-        const x = db.inventory.find((x) => x.id === l.sku);
-        return (
-          field(
-            esc(l.item) + " (" + esc(l.unit) + ")",
-            "q" + i,
-            remain,
-            "number",
-            'required step="' +
-              (l.sku ? "1" : "0.001") +
-              '" min="0" max="' +
-              remain +
-              '"',
-          ) +
-          (l.sku ? chooseBin("Receive into", "bin" + i, l.bin) : "") +
-          (tracked(x) && remain
-            ? '<div class="wide fields"><strong class="wide">' +
-              esc(x.id + " · " + x.tracking) +
-              "</strong>" +
-              traceFields(x, i) +
-              "</div>"
-            : "")
-        );
-      })
-      .join(""),
+    (note ? '<p class="wide">' + esc(note) + "</p>" : "") +
+      o.lines
+        .map((l, i) => {
+          const remain = +(l.qty - l.received).toFixed(3);
+          const x = db.inventory.find((x) => x.id === l.sku);
+          const from = a?.lines.find((v) => v.index === i);
+          const good = from ? from.qty - from.damaged : 0;
+          return (
+            field(
+              esc(l.item) + " (" + esc(l.unit) + ")",
+              "q" + i,
+              a ? Math.min(good, remain) : remain,
+              "number",
+              'required step="' +
+                (l.sku ? "1" : "0.001") +
+                '" min="0" max="' +
+                remain +
+                '"',
+            ) +
+            (l.sku ? chooseBin("Receive into", "bin" + i, l.bin) : "") +
+            (tracked(x) && remain
+              ? '<div class="wide fields"><strong class="wide">' +
+                esc(x.id + " · " + x.tracking) +
+                "</strong>" +
+                traceFields(x, i) +
+                "</div>"
+              : "")
+          );
+        })
+        .join(""),
     "Record receipt",
     (v) => {
       if (!Object.values(v).some(Number))
         return toast("Enter a received quantity.");
-      change({ type: "receive", id: o.id, data: v }, true);
+      change(
+        {
+          type: "receive",
+          id: o.id,
+          data: v,
+          ...(a ? { arrival: a.id } : {}),
+        },
+        true,
+      );
     },
   );
+  for (const l of a?.lines ?? []) {
+    const fill = (name, value) => {
+      const input = modal.querySelector('[name="' + name + l.index + '"]');
+      if (input && value) input.value = value;
+    };
+    fill("lot", l.lot);
+    fill("serials", l.serials.join(", "));
+  }
 }
 function vendorForm(s) {
   if (!can("Buyer"))

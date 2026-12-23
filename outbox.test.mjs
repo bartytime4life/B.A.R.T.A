@@ -47,7 +47,7 @@ const place = (t) => {
 // newest revision of each record.
 function read(dir) {
   const manifest = JSON.parse(readFileSync(join(dir, "manifest.json")));
-  assert.equal(manifest.spec, "0.2.0");
+  assert.equal(manifest.spec, spec("CHECKSUMS.json").version);
   assert.equal(manifest.site, site.site);
   assert.equal(manifest.module, "purchasing");
   assert.deepEqual(
