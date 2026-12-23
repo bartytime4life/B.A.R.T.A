@@ -19,7 +19,8 @@ function version(app, root) {
 function watch(app, { busy = () => false, closeStreams = () => {} } = {}) {
   const initial = version(app, __dirname);
   if (!initial || process.argv.includes('--demo')) return server => server;
-  const client = fs.readFileSync(path.join(__dirname, 'restart-client.js'));
+  const client = ['disk-drafts.js','restart-client.js'].map(name =>
+    fs.readFileSync(path.join(__dirname, name), 'utf8')).join('\n');
   const pages = new Map(), servers = new Set(), active = new Set();
   let pending = false, stopping = false;
   const ready = () => [...pages.values()].every(v => v === 'locked' || v === 'idle');

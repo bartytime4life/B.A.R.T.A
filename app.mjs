@@ -105,7 +105,10 @@ document.addEventListener("click", (e) => {
 let dirty = false;
 const discard = () => !dirty || confirm("Discard what you have typed?");
 function dismiss() {
-  if (discard()) modal.close();
+  if (discard()) {
+    globalThis.suiteDrafts?.discard();
+    modal.close();
+  }
 }
 modal.addEventListener("input", (e) => {
   if (e.target.closest("form")) dirty = true;
@@ -152,6 +155,7 @@ function accept(state) {
   stale = false;
   document.body.classList.remove("locked");
   render();
+  startDrafts();
 }
 // The records a command edits, without calculated stock figures.
 function edited(command, { db, users }) {
@@ -229,6 +233,7 @@ async function change(command, follow = false) {
   busy = true;
   try {
     const state = await save(command);
+    globalThis.suiteDrafts?.discard();
     modal.close();
     accept(state);
     toast(state.message);
@@ -398,13 +403,46 @@ async function start() {
 modal.addEventListener("close", () => {
   if ($("#toast")) document.body.append($("#toast"));
   if (modal.open) return;
+  globalThis.suiteDrafts?.discard();
   dirty = false;
   if (behind) render();
 });
 modal.addEventListener("cancel", (e) => {
   if (e.target === modal && !discard()) e.preventDefault();
 });
+let draftEditor;
+function startDrafts() {
+  const owner = user.id;
+  globalThis.suiteDrafts?.start(["Purchasing", owner, user.role, db.company], {
+    active: () => user?.id === owner,
+    root: () => modal.open ? modal : null,
+    context: () => ({
+      revision, ...draftEditor,
+      rows: [...modal.querySelectorAll("#lines .line")].map(row => ({
+        mr: row.dataset.mr, sku: row.querySelector("[name=sku]")?.value,
+      })),
+    }),
+    open(d) {
+      if (modal.open || d.revision !== revision) return false;
+      if (d.kind === "supplier") vendorForm(db.suppliers.find(s => s.name === d.id));
+      else if (d.kind === "contract") contractForm(db.contracts.find(c => c.id === d.id));
+      else if (d.kind === "invoice") invoiceForm(db.invoices.find(i => i.id === d.id));
+      else if (d.kind === "stock") stockForm(db.inventory.find(i => i.id === d.id));
+      else if (["PR","PO"].includes(d.kind) && d.rows.length && d.rows.length <= 1000) {
+        const record = [...db.orders,...db.requests].find(o => o.id === d.id);
+        if (d.id && !record) return false;
+        editor(d.kind, {...record, demand:d.demand, lines:d.rows}, d.edit);
+      } else return false;
+      return modal.open;
+    },
+    after() {
+      dirty = true;
+      if (modal.querySelector("#lines")) modal.querySelector("form").oninput?.();
+    },
+  });
+}
 function show(title, body) {
+  draftEditor = null;
   if (!user) return;
   document.body.append($("#toast"));
   modal.innerHTML =
@@ -1997,6 +2035,7 @@ function stockForm(x) {
       ),
     );
   };
+  draftEditor = { kind: "stock", id: x?.id };
 }
 function movement(x, path = x.defaultBin, trace = "") {
   form(
@@ -3366,10 +3405,12 @@ function editor(kind, source = {}, edit = false) {
     dirty = true;
     icons();
     update();
+    globalThis.suiteDrafts?.save();
   };
   $("#lines").onclick = (e) => {
     if (e.target.closest(".remove") && $("#lines").children.length > 1) {
       e.target.closest(".line").remove();
+      globalThis.suiteDrafts?.save();
       dirty = true;
       update();
     }
@@ -3398,6 +3439,7 @@ function editor(kind, source = {}, edit = false) {
       $("dialog [name=supplier]").value = x.supplier;
     update();
   };
+  draftEditor = { kind, id: source.id, demand: source.demand, edit };
   $("dialog form").oninput = update;
   update();
 }
@@ -3857,6 +3899,7 @@ function vendorForm(s) {
       change({ type: "vendor", id: s?.name, data: v });
     },
   );
+  draftEditor = { kind: "supplier", id: s?.name };
 }
 function contractForm(c) {
   if (!can("Buyer"))
@@ -3878,6 +3921,7 @@ function contractForm(c) {
       change({ type: "contract", id: c?.id, data: v });
     },
   );
+  draftEditor = { kind: "contract", id: c?.id };
 }
 // An invoice recorded here before Ledger took over. New ones are entered there.
 function invoiceForm(i) {
@@ -3928,6 +3972,7 @@ function invoiceForm(i) {
         )
       : "",
   );
+  draftEditor = { kind: "invoice", id: i?.id };
 }
 function demandDetail(a) {
   show(
