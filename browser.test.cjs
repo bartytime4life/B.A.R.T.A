@@ -468,6 +468,15 @@ const path=require("node:path");
       await pick.getByRole("button",{name:"Add from Purchasing Manager"}).click();
       await page.getByText("Cost from Purchasing Manager · $12.50").waitFor();
       assert.deepEqual(await page.evaluate(()=>[c.items.at(-1).id,c.items.at(-1).cost,c.items[0].parts["Glass shade"]]),["SHADE-1",1250,2]);
+      // The purchasing budget follows Ledger once it is chosen.
+      await share("ledger","budget",{id:"BUD-0001",status:"active",account:"5000",name:"Cost of goods sold",period_start:"2026-01-01",period_end:"2099-12-31",amount:750000,currency:"USD"});
+      await click("Financials");
+      await page.getByLabel("Budget in Ledger").waitFor();
+      await click("Use Ledger's budget");
+      await page.getByText(/^Budget from Ledger · BUD-0001 · 5000 Cost of goods sold .*\$7,500\.00/).waitFor();
+      assert.equal(await page.getByLabel("Budget (USD)",{exact:true}).count(),0);
+      assert.equal(await page.evaluate(()=>c.budget),750000);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
     }
     // Sign-in: turn it on, add a viewer, and keep unsaved edits when a session ends.

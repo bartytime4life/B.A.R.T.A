@@ -115,12 +115,14 @@ const Ops = (() => {
   function linked(d,item){
     return item&&!item.center&&d.shared&&Object.hasOwn(d.shared.items,item.id)?d.shared.items[item.id]:null;
   }
-  // Purchasing Manager sets the cost of its items. An item it has not priced yet keeps the desk's cost.
+  // Ledger sets the budget chosen from it. Purchasing Manager sets the cost of its items, and an item
+  // it has not priced yet keeps the desk's cost.
   function price(d){
     for(const i of d.config.items){
       const cost=linked(d,i)?.cost;
       if(cost)i.cost=cost;
     }
+    if(d.ledgerBudget)d.config.budget=d.ledgerBudget.amount;
   }
   // Permanent IDs shared with Purchasing Manager and Ledger, as set out in
   // docs/alignment/ids.json. A number is never reused, even after a cancellation.
@@ -365,6 +367,15 @@ const Ops = (() => {
         check(c.weekStart,"Set the Week 1 Monday in Settings first.");
         if(JSON.stringify(d.shared)===JSON.stringify(a.shared))return original;
         d.shared=structuredClone(a.shared);
+        break;
+      case "budget":
+        if(!a.budget){
+          check(d.ledgerBudget,"This desk does not use a budget from Ledger.");
+          delete d.ledgerBudget;
+          break;
+        }
+        if(JSON.stringify(d.ledgerBudget)===JSON.stringify(a.budget))return original;
+        d.ledgerBudget=structuredClone(a.budget);
         break;
       case "location":
         check(!d.locations.includes(label(a.name)),"Location already exists");

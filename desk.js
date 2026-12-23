@@ -403,7 +403,7 @@ function setupNeeded(){
 }
 function overview(){
   backupWarning();
-  sharedWarning();shippingWarning();
+  sharedWarning();shippingWarning();budgetWarning();
   outboxWarning();
   setupNeeded();
   calendarNeeded();
@@ -936,10 +936,43 @@ function signals(){
     chart(b,s.downstream,s.upstream);
   }
 }
+// What is wrong with the budget taken from Ledger, on Overview and Financials.
+function budgetWarning(){
+  const b=d.ledgerBudget;
+  if(!b)return;
+  const host=node($("content"),"div");
+  const say=text=>node(host,"p",text,"warn");
+  if(!b.active)say("Ledger no longer shares "+b.id+". The desk keeps its last amount. Choose another budget in Financials.");
+  else if(c.weekStart&&monday(now)>b.end)say(b.id+" ended on "+b.end+". Choose the next budget in Financials.");
+  if(online)api("/api/budgets").then(r=>r.json()).then(({problems})=>{
+    if(problems[active]&&host.isConnected)say("The budget from Ledger could not be read · "+problems[active]+" The desk keeps the last amount.");
+  }).catch(()=>{});
+}
+const budgetLabel=b=>b.id+" · "+b.account+(b.name?" "+b.name:"")+" · "+b.start+" to "+b.end;
+function ledgerBudget(a){
+  const b=d.ledgerBudget;
+  if(b){
+    node(a,"p","Budget from Ledger · "+budgetLabel(b)+" · "+cash(b.amount)+". Change the amount in Ledger.");
+    // Purchases carry no account here, so the desk can't leave out those from before the period.
+    if(c.weekStart&&monday(1)<b.start)node(a,"p","This desk also counts purchases from its Week 1, "+monday(1)+", which is before this budget starts.","warn");
+    if(!viewOnly())button(a,"Stop using Ledger's budget",()=>{
+      if(confirm("Set the budget in this desk again? The amount stays as it is now. Ledger is not changed."))save({type:"budget",id:null});
+    });
+  }
+  if(!online||viewOnly())return;
+  const host=node(a,"div");
+  api("/api/budgets").then(r=>r.json()).then(({budgets})=>{
+    if(!host.isConnected||!budgets.length)return;
+    form(host,{budget:["Budget in Ledger",budgets.map(b=>budgetLabel(b)+" · "+cash(b.amount))]},"Use Ledger's budget",v=>
+      save({type:"budget",id:v.budget.split(" · ")[0]}));
+  }).catch(()=>{});
+}
 function finance(){
+  budgetWarning();
   metrics({"Booked sales":cash(x.revenue),"Standard margin":cash(x.margin),"Stock value":cash(x.inventory),"Budget left":cash(x.budgetLeft)});
   const a=card("Purchasing budget","Budget covers received and open purchases plus outstanding MRP proposals. Labor is shown separately.");
-  form(a,{budget:["Budget ("+c.currency+")","money",c.budget],rate:["Hourly labor ("+c.currency+")","money",c.rate],overtimeRate:["OT hourly ("+c.currency+")","money",c.overtimeRate??c.rate]},"Update costs",v=>save({type:"config",config:{...c,...v}}));
+  ledgerBudget(a);
+  form(a,{...!d.ledgerBudget&&{budget:["Budget ("+c.currency+")","money",c.budget]},rate:["Hourly labor ("+c.currency+")","money",c.rate],overtimeRate:["OT hourly ("+c.currency+")","money",c.overtimeRate??c.rate]},"Update costs",v=>save({type:"config",config:{...c,...v}}));
   table(a,["Measure",c.currency],[["Total committed",cash(x.committed)],["Still open",cash(x.outstanding)],["Additional proposals",cash(x.proposals)],["Planned labor",cash(x.labor)],["Overtime minutes",x.overtimeMinutes]]);
   const ratio=(v,t)=>t?(100*v/t).toFixed(1)+"%":"—";
   table(card("Product economics"),["Product","Unit cost","Sales","Standard margin","Units fulfilled"],x.stats.map(p=>[
