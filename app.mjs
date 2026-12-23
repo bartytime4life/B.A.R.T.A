@@ -29,6 +29,7 @@ const $ = (s) => document.querySelector(s),
   key = "purchasing-v1";
 let backup = null,
   shared = null,
+  tour = null,
   db = null,
   needs = null,
   arrivals = null,
@@ -62,6 +63,8 @@ const date = (v) =>
     year: "numeric",
   });
 const sum = (a) => a.reduce((s, o) => s + total(o), 0);
+const logo =
+  '<svg class="logo" viewBox="0 0 36 39" aria-hidden="true"><path fill="#36d6bc" d="M1 10 18 1l17 9-17 9z"/><path fill="#14ad9d" d="M1 14l17 9 17-9v6l-17 9-17-9z"/><path fill="#83f1d6" d="M1 24l17 9 17-9v5l-17 9-17-9z"/></svg>';
 const icon = (n) => '<i data-lucide="' + n + '"></i>',
   icons = () => lucide.createIcons();
 let actions = [],
@@ -340,7 +343,7 @@ function lock(setup) {
   const hasLegacy = setup && localStorage.getItem(key);
   $("main").innerHTML =
     '<section class="card auth"><div class="authbrand">' +
-    icon("layers") +
+    logo +
     " Purchasing Manager</div><h1>" +
     (setup ? "Set up your workspace" : "Welcome back") +
     "</h1><p>" +
@@ -396,10 +399,60 @@ function lock(setup) {
     }
   };
 }
+// In the sample company, a person is chosen instead of a login typed in.
+function seats() {
+  const initials = (name) => name.replace(/[^A-Z]/g, "");
+  return (
+    '<div class="seats">' +
+    tour.people
+      .map(
+        (p) =>
+          '<button class="seat' +
+          (p.login === user?.login ? " here" : "") +
+          '" ' +
+          act(() => sit(p)) +
+          '><span class="avatar">' +
+          esc(initials(p.name)) +
+          "</span><span><strong>" +
+          esc(p.name) +
+          "</strong><em>" +
+          esc(p.role) +
+          "</em><small>" +
+          esc(p.tip) +
+          "</small></span></button>",
+      )
+      .join("") +
+    "</div>"
+  );
+}
+async function sit({ login, page = "" }) {
+  try {
+    if (user) await api("logout", {});
+    user = null;
+    await api("login", { login, password: tour.password });
+    history.replaceState({}, "", "#" + encodeURIComponent(page));
+    location.reload();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+function welcome() {
+  document.body.classList.add("locked");
+  $("main").innerHTML =
+    '<section class="card auth visit"><div class="authbrand">' +
+    logo +
+    " Purchasing Manager</div><h1>Welcome to " +
+    esc(tour.company) +
+    "</h1><p>A sample bike maker with a year of purchasing behind it. Choose whose desk to sit at. You can switch at any time.</p>" +
+    seats() +
+    "<p><small>Every name and number here is invented. Try anything: changes are gone when the sample stops.</small></p></section>";
+}
 async function start() {
   try {
     const status = await api("session");
+    tour = status.tour;
     if (status.user) accept(await api("state"));
+    else if (tour) welcome();
     else lock(status.setup);
     setInterval(refresh, 1300);
   } catch {
@@ -1282,6 +1335,16 @@ function needDetail(r) {
         : ""),
   );
 }
+// Says that this is the sample, and lets a visitor look from another desk.
+function sampleTag() {
+  return tour
+    ? '<button class="sample" title="Sit at another desk" ' +
+        act(() => show("Whose desk next?", seats())) +
+        ">" +
+        icon("users-round") +
+        "<span>Sample company</span></button>"
+    : "";
+}
 function attention() {
   return alerts()
     .map(
@@ -1329,7 +1392,9 @@ function render() {
   const title = labels[page] || page;
   document.title = title + " · Purchasing Manager";
   $("aside").innerHTML =
-    `<div class="brand"><svg width="36" height="39" viewBox="0 0 36 39"><path fill="#36d6bc" d="M1 10 18 1l17 9-17 9z"/><path fill="#14ad9d" d="M1 14l17 9 17-9v6l-17 9-17-9z"/><path fill="#83f1d6" d="M1 24l17 9 17-9v5l-17 9-17-9z"/></svg><strong>Purchasing<small>MANAGER</small></strong></div><nav>` +
+    '<div class="brand">' +
+    logo +
+    "<strong>Purchasing<small>MANAGER</small></strong></div><nav>" +
     Object.entries(nav)
       .filter(
         ([k]) =>
@@ -1369,7 +1434,11 @@ function render() {
     "<span>" +
     esc(db.company) +
     "<small>" +
-    (db.demo ? "Demo workspace" : esc(user.role)) +
+    (tour
+      ? "Sample company"
+      : db.demo
+        ? "Demo workspace"
+        : esc(user.role)) +
     "</small></span>" +
     icon("chevrons-up-down") +
     "</button></div>";
@@ -1381,6 +1450,7 @@ function render() {
     icon("chevron-right") +
     "</span>" +
     title +
+    sampleTag() +
     '<button class="search" ' +
     act(search) +
     ">" +
@@ -8898,9 +8968,10 @@ function renderSupplier() {
   document.body.classList.add("supplierPortal");
   $("aside").innerHTML = "";
   $("header").innerHTML =
-    icon("layers") +
+    logo +
     " Supplier portal · " +
     esc(db.company) +
+    sampleTag() +
     '<span id="network">Live</span>' +
     btn("Sign out", logout, "log-out");
   const views = {

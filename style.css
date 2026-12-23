@@ -581,13 +581,13 @@ h3 {
   overflow: hidden;
   margin: 20px 0;
 }
-.table > .split,
 .needs .toolbar h2 {
   margin-right: auto;
 }
 .needs > p:not(.empty) {
   padding: 0 22px 16px;
 }
+.table > .split,
 .toolbar {
   padding: 19px 22px;
 }
@@ -990,8 +990,12 @@ dialog h2 {
   }
 }
 @media (max-width: 560px) {
-  .crumb {
+  .crumb,
+  .sample span {
     display: none;
+  }
+  .visit {
+    padding: 24px 18px;
   }
   main {
     padding: 20px 14px;
@@ -1092,9 +1096,9 @@ dialog h2 {
   color: var(--green);
   margin-bottom: 26px;
 }
-.authbrand svg {
+.logo {
   width: 28px;
-  height: 28px;
+  height: 30px;
 }
 .auth form,
 .auth label {
@@ -1116,6 +1120,86 @@ dialog h2 {
 .auth .primary {
   height: 43px;
   margin-top: 6px;
+}
+.visit {
+  width: min(860px, 94vw);
+  padding: 36px 38px 24px;
+  margin: 24px 0;
+}
+.visit h1 + p {
+  margin: 8px 0 24px;
+  max-width: 62ch;
+}
+.visit > p:last-child {
+  margin: 20px 0 0;
+}
+.seats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+  gap: 12px;
+}
+.seat {
+  height: auto;
+  padding: 14px;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  border-color: var(--line);
+  border-radius: 11px;
+}
+.seat:hover,
+.seat.here {
+  border-color: #58bdb0;
+  background: #f4fbfa;
+}
+.seat .avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.seat strong,
+.seat em,
+.seat small {
+  display: block;
+}
+.seat strong {
+  font-weight: 640;
+}
+.seat em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--green);
+  margin: 2px 0 6px;
+}
+.seat small {
+  font-size: 12.5px;
+  font-weight: 430;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.sample {
+  height: 28px;
+  padding: 0 11px;
+  gap: 7px;
+  border: 0;
+  border-radius: 20px;
+  font-size: 12px;
+  color: #6547b8;
+  background: #f1ecff;
+}
+.sample:hover {
+  background: #e6ddff;
+}
+.sample svg {
+  width: 15px;
+  height: 15px;
+}
+.supplierPortal header .sample {
+  color: #e7deff;
+  background: #ffffff1f;
 }
 #error {
   color: #ab332f;
@@ -1289,6 +1373,7 @@ dialog video {
 }
 .capacityCell small {
   color: var(--load);
+}
 .fields label.tick {
   display: flex;
   align-items: center;
