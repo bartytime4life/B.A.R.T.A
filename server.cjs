@@ -259,6 +259,7 @@ function start(file,port,token,options={}){
   });
   server.on("close",()=>{contract.close();backups.close();purchasing.close();budgets.close();shipping.close();outbox.close();sharing.close();connectors.close();feeds.close();db.close()});
   server.listen(port,"127.0.0.1",()=>{
+    if(require.main===module)require("./central-backup.cjs")();
     console.log("Production Demand Desk http://127.0.0.1:"+server.address().port);
     // Only after the port is ours, so a second copy cannot replace the running server's key.
     if(options.keyFile)try{fs.writeFileSync(options.keyFile,accounts.key,{mode:0o600})}

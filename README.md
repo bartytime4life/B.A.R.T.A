@@ -414,3 +414,9 @@ Book the hall separately for the shoot and event. Adjacent slots are allowed. If
 Run `node test.cjs` from this directory with Node 24. No package installation is needed. The checks load SQLite in memory and exercise the planner logic with a simulated document.
 
 The schema enforces references within a business, booking conflicts and acceptance limits on ordinary inserts. The profile fields and proof labels are illustrative. The database does not save checklist progress or enforce profile definitions. The next implementation step is a service that saves versioned profile choices and validates job transitions, ownership, evidence and cancellation in transactions. Add authenticated business access, an audit trail and a correction process for accepted quantities before live use. Composite keys alone do not control read access.
+
+## Central Storage Backup on Windows
+
+After the server starts listening, it asks Windows Task Scheduler to run the **Central Storage Backup** task. Starting or restarting the server through the desktop monitor also requests a backup.
+
+Updates and fresh checkouts include this integration. Keep the separate Central Storage Backup app installed and the task registered under the server account. On a new PC, run `./Schedule.ps1` in the backup app folder, then confirm the new archive in its control panel. Keep the expected project folder names and data paths. If the task is unavailable, the app continues running. Set `CENTRAL_BACKUP_ON_START=0` to skip the startup request during testing.
