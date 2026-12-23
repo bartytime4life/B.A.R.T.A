@@ -74,12 +74,12 @@ with open("starts", "a") as record:
             if entry.endswith('.pyw'):
                 code = code.replace('root = tk.Tk()', 'root = tk.Tk(); root.withdraw()')
                 code = code.replace('root.mainloop()', '''
-def exercise_edit():
-    if Path("saved").exists():
-        rows[PROVIDERS[0]][1].set("")
-    root.after(100, exercise_edit)
-rows[PROVIDERS[0]][1].set("unfinished")
-exercise_edit()
+if len(Path("starts").read_text().splitlines()) == 1:
+    rows[PROVIDERS[0]][0].set(True)
+    rows[PROVIDERS[0]][1].set("unfinished")
+else:
+    Path("restored").write_text(json.dumps([form_values()[0], saved_values[0],
+        (HOME / "cloud.json").exists(), draft_path.exists()]))
 root.mainloop()''')
             script.write_text(marker + code, encoding='utf8')
         else:
@@ -106,16 +106,16 @@ setTimeout(()=>process.exit(2),60000).unref();
                 wait(lambda: len(starts()) == 1)
                 if '--browser' in sys.argv:
                     node = BASE.parent/'Purchasing Manager/node_modules/playwright'
-                    subprocess.run(['node', Path(__file__).with_name('test_restart_browser.cjs'), node, base, control],
-                                   cwd=root, check=True, timeout=45)
-                    assert len(starts()) == 2
+                    page = '/login' if entry == 'src/online.py' else '/'
+                    subprocess.run(['node', Path(__file__).with_name('test_restart_browser.cjs'), node, base + page, control],
+                                   cwd=root, check=True, timeout=50)
+                    assert len(starts()) == (2 if app in ('Sales', 'Workflow') else 3)
                     return
                 if entry.endswith('.pyw'):
                     time.sleep(1)
                     version('b')
-                    time.sleep(4)
-                    assert len(starts()) == 1
-                    (root/'saved').touch()
+                    wait(lambda: json.loads((root/'restored').read_text()) ==
+                         [[True, "unfinished"], [False, ""], False, False])
                 else:
                     page = '/login' if entry == 'src/online.py' else '/'
                     wait(lambda: bool(get('/_suite/00000000-0000-0000-0000-000000000000/idle', True)))
@@ -151,6 +151,6 @@ if __name__ == '__main__':
                     'Production-demand-desk':'server.cjs'}.get(app,'server.mjs')) for app in APPS]
     cases.append(('Accounting','src/online.py'))
     if '--browser' in sys.argv:
-        cases = [('Sales', 'server.mjs')]
+        cases = [case for case in cases if not case[1].endswith('.pyw')]
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         list(pool.map(exercise, cases))

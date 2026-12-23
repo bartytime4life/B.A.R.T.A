@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 import tkinter as tk
+from uuid import UUID, uuid4
 from tkinter import ttk, filedialog, messagebox
 from pathlib import Path
 from live import HOME, BASE, PROVIDERS, discover, load, save, separate
@@ -68,6 +69,22 @@ def dialog(action):
 
 
 initial_version = installed_version()
+draft_key = "BUSINESS_SUITE_PANEL_DRAFT"
+draft_id = UUID(os.environ.pop(draft_key)) if draft_key in os.environ else uuid4()
+draft_path = HOME / f"panel-{draft_id.hex}.json"
+
+
+def restart_panel():
+    if form_values() != saved_values:
+        draft = {name: [flag.get(), path.get()] for name, (flag, path) in rows.items()}
+        save(draft_path, draft)
+        if load(draft_path) != draft:
+            raise OSError("Draft verification failed")
+        os.environ[draft_key] = draft_id.hex
+    try:
+        os.execv(sys.executable, [sys.executable, *sys.argv])
+    finally:
+        os.environ.pop(draft_key, None)
 
 
 def refresh():
@@ -78,11 +95,11 @@ def refresh():
     state = load(HOME / "status.json")
     current = installed_version()
     if initial_version and current and current != initial_version:
-        if form_values() != saved_values:
-            root.title("Update ready - save destination edits to restart Central Storage Backup")
-        elif not (in_dialog or proc or root.grab_current() or state.get("result") == "Running"):
-            # Reopen only this panel. Never stop a backup or close an active file dialog.
-            os.execv(sys.executable, [sys.executable, *sys.argv])
+        if not (in_dialog or proc or root.grab_current() or state.get("result") == "Running"):
+            try:
+                restart_panel()
+            except (ValueError, OSError):
+                root.title("Central Storage Backup - keeping edits open and retrying update")
     status.set(state.get("result", "Ready for first backup") + "   " + state.get("attempt", ""))
     lines = [state.get("mode", "Local") + "   |   " + Path(state.get("last", "")).name,
              "Databases in last verified set: " + (", ".join(Path(p).name for p in state.get("databases", [])) or "None")]
@@ -165,5 +182,11 @@ ttk.Button(frame, text="Save destinations", style="Primary.TButton", command=app
 ttk.Label(frame, textvariable=copies, wraplength=710, style="Small.TLabel").grid(row=11, sticky="w")
 ttk.Label(frame, text="Check each provider's sync status for upload confirmation.", style="Small.TLabel").grid(row=12, sticky="w", pady=6)
 saved_values = form_values()
+if draft_path.exists():
+    for name, (enabled, folder) in load(draft_path).items():
+        if name in rows:
+            rows[name][0].set(enabled)
+            rows[name][1].set(folder)
+    draft_path.unlink(missing_ok=True)
 refresh()
 root.mainloop()

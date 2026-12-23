@@ -25,7 +25,12 @@ function watch(app, { busy = () => false, closeStreams = () => {} } = {}) {
   const ready = () => [...pages.values()].every(v => v === 'locked' || v === 'idle');
 
   function route(req, res, next) {
-    const match = /^\/_suite\/([a-f0-9-]{36})\/(client\.js|idle|editing|locked|closed)$/.exec(req.url);
+    // Requests already queued on keep-alive sockets can arrive after close().
+    if (stopping) {
+      res.writeHead(503, {Connection:'close', 'Retry-After':'2', 'Cache-Control':'no-store'});
+      return res.end();
+    }
+    const match = /^\/_suite\/([a-f0-9-]{36})\/(client\.js|idle|editing|locked|closed|resume)$/.exec(req.url);
     if (match) {
       const [, id, action] = match;
       const script = action === 'client.js';
@@ -37,6 +42,10 @@ function watch(app, { busy = () => false, closeStreams = () => {} } = {}) {
       res.writeHead(200, {'Cache-Control':'no-store', 'Cross-Origin-Resource-Policy':'same-origin',
         'Content-Type':script ? 'text/javascript' : 'text/plain'});
       if (script) return res.end(client);
+      if (action === 'resume' && req.headers['x-suite-page'] === id) {
+        pages.set(id, 'editing');
+        return res.end('resumed');
+      }
       if (!pages.has(id)) return res.end('restarted');
       if (action === 'closed') pages.delete(id);
       else pages.set(id, action);
