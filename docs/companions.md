@@ -1,4 +1,10 @@
-# Connect the other apps
+# Connect the apps
+
+This guide is for the person who sets up the host. It links Sales to the rest of [the Business Suite](suite.md) and opens the apps to your team over a private network. Installing the suite puts the programs in place. These steps connect them.
+
+<img src="images/suite-map.png" alt="Sales sends orders to Demand Desk, which feeds Purchasing and Shipping, which feed Accounting" width="860">
+
+**Work through it in order:** [1. Prepare one site](#prepare-one-site) · [2. Check the host](#check-the-sales-host) · [3. Enable the feeds](#enable-the-feeds) · [4. Check one order](#check-one-order) · [5. Open private access](#private-access)
 
 Run one copy of each service on the same computer. Keep the databases and shared files on its local disk. Team members can open Sales, Purchasing, Shipping, Ledger and optional Workflow through private HTTPS on the LAN or VPN. Standalone Demand Desk and Operations use a browser on the host.
 
@@ -11,7 +17,7 @@ Run one copy of each service on the same computer. Keep the databases and shared
 
 | Service | Folder variable | Start command | Local port |
 | --- | --- | --- | --- |
-| [Sales](../README.md) | `SALES_DATA_ROOT` | `node server.mjs` | 4360 |
+| [Sales](install.md) | `SALES_DATA_ROOT` | `node server.mjs` | 4360 |
 | [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | `DESK_DATA_ROOT` | `node server.cjs` | 4387 |
 | [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | `PURCHASING_DATA_ROOT` | `node server.mjs` | 4320 |
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | `SHIPPING_DATA_ROOT` | `node server.mjs` | 4340 |
@@ -66,6 +72,29 @@ For automation use `node scripts/check-site.mjs --json`. It emits one object wit
 - **Operations.** Check the site name and **Checks & feeds**. With the folder variable set, `node server.mjs --watch --report` saves a summary immediately, prints a detailed private report and exits. Use `node server.mjs --watch` for the dashboard and daily reports from 02:00 site time. Refresh after publication. Repair damaged feeds in the source app.
 - **Workflow.** Open **Connections**, refresh, and assign duties under **Team**. **Order progress** gets the Sales reference from Desk after publication. Duties affect task lists, while approval permissions stay in the source apps. Confirm customer invoice and credit tasks manually after checking Ledger.
 
+### Connect Sales to Demand Desk
+
+Do this after Demand Desk is publishing. For a permanent setup on Windows, save these as [user variables](configuration.md). To try it in one PowerShell window, set `DESK_POS_TOKEN` privately first, then run the following. Replace the folder and desk ID with yours.
+
+```powershell
+$env:SALES_DATA_ROOT = 'C:\SiteData'
+$env:SALES_DESK_ID = 'bikes'
+node server.mjs
+```
+
+On Linux, set `DESK_POS_TOKEN` in the service's private environment file and use `SALES_DATA_ROOT=/srv/site-data SALES_DESK_ID=bikes node server.mjs`.
+
+Before you send a real order, check that:
+
+- the desk uses US dollars, has a Week 1 Monday, and its plan covers the due dates
+- product names in Sales and Demand Desk match exactly
+- you have the right site and the right desk. Demand Desk accepts the desk ID it is given and does not check the business name or currency for Sales
+- customers are picked from the shared list where possible. A typed name stays in Sales
+
+Each line carries the Sales reference, product, units, price and due date, plus the Ledger customer number and delivery address if you entered them. The customer PO and internal notes stay in Sales.
+
+Leave out `SALES_DESK_ID` to read the other apps without sending orders. **Connections** shows sending and reading separately. Demand Desk publishes after it accepts an order, so refresh Sales after that. If a send is interrupted, see [Sending an order](how-it-works.md#sending-an-order).
+
 ### Optional checks before Desk publishes
 
 For booking reminders in a recent Workflow installation, export the order list from Sales. Save the original CSV in a private local folder outside the repositories, shared site and web root. Set `WORKFLOW_SALES_CSV` to that file’s absolute path in the Workflow process. It contains customer details and prices. Limit access to the appropriate users and use only the matching site’s export.
@@ -73,6 +102,8 @@ For booking reminders in a recent Workflow installation, export the order list f
 Workflow can flag confirmed orders and interrupted handoffs from this snapshot. Export again after changes and refresh Workflow. A filtered export can leave orders out, so verify each order in Sales and Desk before sending or retrying. Shared order progress after publication works without a CSV.
 
 ## Private access
+
+<img src="images/private-access.png" alt="Office PCs and phones reach Sales, Workflow, Purchasing, Shipping and Ledger through private HTTPS on the host. The public internet is refused. Demand Desk and Operations stay on the host" width="860">
 
 Choose separate internal DNS names pointing to the same host. Configure a single HTTPS reverse proxy there with certificates trusted by team devices. Restrict access to authorized LAN or VPN clients. Preserve the browser's `Host` and `Origin` and keep the upstream services on loopback. Replace these example names and omit trailing slashes.
 
@@ -106,6 +137,16 @@ Set each link variable in the app that displays the link. Use the matching priva
 4. Run `caddy validate --config Caddyfile --adapter caddyfile` from the private directory. For a new foreground instance use `caddy run --config Caddyfile --adapter caddyfile` after validation. Keep a dedicated account allowed to bind port 443 and a persistent data directory for subsequent runs.
 5. Caddy issues certificates with its internal authority. Automatic trust installation is disabled. Have the administrator verify and distribute **only** `pki/authorities/local/root.crt` from Caddy's data directory through a trusted channel. Keep private keys on the server. Install the verified root on each authorized device, including any separate browser trust store. See [Caddy's trust instructions](https://caddyserver.com/docs/running#local-https-with-systemd).
 6. From a second device, open Sales by its HTTPS name. Check for a valid certificate, confirm signed-out users cannot see records, sign in and verify the correct site. Test each link separately. Each app keeps its own accounts. Stop on certificate warnings. A 403 can indicate a different client subnet or a mismatch between the hostname and configured app origin.
+
+### Direct HTTPS without a proxy
+
+If Sales is the only app you share, it can serve HTTPS itself. You need a certificate your team's devices trust.
+
+1. Create the first manager, then set `SALES_BIND` to the host's private IPv4 address and `SALES_PORT` to `4360`.
+2. Set `SALES_ORIGIN` to the full address with its port, such as `https://sales.example.internal:4360`. Use the exact hostname on the certificate.
+3. Set `SALES_CERT` and `SALES_KEY` to the full paths of the PEM certificate chain and key.
+4. Point the hostname at that address in internal DNS and allow only the team's subnet through the firewall.
+5. Start Sales and open the address from a second device. Confirm that a signed-out browser sees no orders and that a viewer cannot change a quote.
 
 ### Local operator access
 
