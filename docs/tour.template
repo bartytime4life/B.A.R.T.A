@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Purchasing Manager | A buyer’s walkthrough</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:30px 5%;max-width:1220px;color:#112d41;background:#fff;font:18px/1.55 'Segoe UI',sans-serif}svg{width:100%;height:auto;display:block}h1,h2,h3{line-height:1.13;letter-spacing:-.035em}h1,h2{font-size:clamp(30px,4vw,48px);margin:10px 0 20px}p{max-width:74ch}b,a,summary{color:#03695e}section{padding:40px 0;border-bottom:1px solid #cbdcde}small{letter-spacing:.13em;font-weight:700;color:#087065}article{display:grid;grid-template-columns:1fr 1fr;gap:5%;align-items:center}.card{padding:26px;background:#102b41;color:white;border-radius:16px}.bar{height:20px;background:#f8c47b;border-radius:6px;overflow:hidden;margin:20px 0}.bar div{background:#5ae2bd;height:100%;width:60%}input{width:100%;accent-color:#59e5c0;cursor:pointer}output{display:block;font-size:1.3em;font-weight:600}summary{cursor:pointer;padding:16px 0}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:7px 10px;text-align:right;border-bottom:1px solid #cedee1}th:first-child{text-align:left}footer{padding:25px 0}nav{display:flex;gap:20px;flex-wrap:wrap;margin:18px 0;font-size:.95em}figure{margin:20px 0 0;overflow:auto}figure svg{min-width:690px}.hint{display:none}@media(max-width:770px){.hint{display:block;font-size:14px}}a{font-weight:600}a:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #d88220;outline-offset:4px}@media(max-width:740px){article{display:block}body{font-size:16px}section{padding:25px 0}}@media print{body{padding:0;font-size:11pt}section{break-inside:avoid}.card{color:#102b41;background:white;border:1px solid}input,nav{display:none}figure svg{min-width:0}}
+</style>
+<header>COVER_SVG</header>
+<nav><a href="#need">Demand</a><a href="#order">Order</a><a href="#dock">Receipt</a><a href="#handoff">Ledger</a></nav>
+<main>
+<section id="need"><small>01 &nbsp; / &nbsp; PLANNING</small><h1>What changed on the production floor?</h1>
+<p>Compare the first four weeks with the last four. FRAME demand rose from <b>148 to 260 units</b>. Before ordering components, check the bill of materials, eligible stock and deliveries already on their way.</p>
+<p class="hint">Scroll the chart sideways for later weeks or expand the table below.</p><figure tabindex="0" aria-label="Weekly sample demand">CHART_SVG</figure>
+<details><summary>Read all 32 weeks of sample data</summary><table><thead><tr><th>Week of</th><th>FRAME</th><th>DECK</th></tr></thead><tbody>TABLE_ROWS</tbody></table></details></section>
+<section id="order"><small>02 &nbsp; / &nbsp; BUYING</small><h2>Who can commit the spend?</h2>
+<p>Suppose the planner confirms a shortage of 40 brackets. A buyer selects a quote at $25 each. An approver checks the supplier, quantity and due date before the buyer issues the <b>$1,000 order</b>. The approval history stays with the work.</p></section>
+<details><summary>Inspect the example purchase order and receipt</summary><img alt="PO-1001 shows 24 of 40 brackets received on GR-1002" style="max-width:100%" src="PARTIAL_PNG"></details>
+<section id="dock"><small>03 &nbsp; / &nbsp; RECEIVING</small><h2>What if the truck arrives short?</h2>
+<article><div><p>Move the slider to record a hypothetical delivery. Each accepted bracket moves $25 from the open balance to received value. The supplier still owes the difference.</p><p>Assumes a single line with no tax, freight, returns or quality holds. This illustration never writes to Purchasing Manager.</p></div>
+<div class="card"><label for="qty">Brackets received out of 40</label><input id="qty" type="range" min="0" max="40" value="24">
+<div class="bar"><div id="fill"></div></div><output id="totals" for="qty" aria-live="polite">24 received · $600<br>16 outstanding · $400</output></div></article></section>
+<section id="handoff"><small>04 &nbsp; / &nbsp; FINANCE</small><h2>Does the bill match the delivery?</h2><p>Open the order and compare the receipt with the vendor bill. A bill for all 40 brackets may show <b>Awaiting delivery</b> while 16 are outstanding. In a live workspace, Finance records the bill and payment in Ledger. Purchasing shows the shared status.</p></section>
+</main><footer><a href="https://bartaaisolutions.com/#contact">Discuss a pilot</a> &nbsp; · &nbsp; Illustrative purchase and synthetic demand &nbsp; · &nbsp; <a href="https://github.com/bartytime4life/purchasing-manager/wiki">Open the help center</a></footer>
+<script>
+const slider=document.querySelector('#qty');
+slider.oninput=()=>{const n=Number(slider.value);document.querySelector('#fill').style.width=n*2.5+'%';document.querySelector('#totals').innerHTML=n+' received · $'+(n*25).toLocaleString('en-US')+'<br>'+(40-n)+' outstanding · $'+((40-n)*25).toLocaleString('en-US')};
+</script></html>
