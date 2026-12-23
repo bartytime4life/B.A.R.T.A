@@ -18,6 +18,7 @@ import {
 } from "./workflow.mjs";
 import { dailyBackup, database, outboxPlace } from "./snapshot.mjs";
 import { createOutbox, numberSuppliers } from "./outbox.mjs";
+import { requestNeeds, watchNeeds } from "./needs.mjs";
 const sql = new DatabaseSync(database);
 sql.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT NOT NULL,login TEXT UNIQUE NOT NULL,role TEXT NOT NULL,hash TEXT NOT NULL,active INTEGER DEFAULT 1);
@@ -120,6 +121,10 @@ let shared =
   (outbox
     ? { files: 0, folder: outboxPlace.dir, held: 0, reasons: [] }
     : { off: "There is no site.json in the data folder." });
+// What the Production Demand Desk says it needs. It is read, never stored here.
+const needs =
+  outboxPlace?.site && watchNeeds(outboxPlace.desk, outboxPlace.site);
+if (needs) setInterval(needs.refresh, 15000).unref();
 let held = [];
 let staged = false;
 function shareFailed(err) {
@@ -326,6 +331,8 @@ function snapshot(user, desk = false) {
     revision,
     user,
     db,
+    needs: needs && !db.demo ? needs.view(db) : null,
+    needsVersion: needs ? needs.version() : 0,
     roles,
     backup: user.role === "Admin" ? backup : null,
     shared: user.role === "Admin" ? shared : null,
@@ -447,6 +454,7 @@ export async function api(req, res, path) {
       return send(200, {
         revision: exists.revision,
         uid: user.id,
+        needsVersion: needs ? needs.version() : 0,
         ...(user.role === "Admin" && !desk ? { backup, shared } : {}),
       });
     if (!post && ["/api/state", "/api/desk/state"].includes(path))
@@ -522,7 +530,11 @@ export async function api(req, res, path) {
         run("DELETE FROM sessions WHERE uid=? AND token<>?", user.id, token);
         msg = "Password changed";
       } else {
-        msg = apply(db, user, v);
+        if (v.type === "requestNeeds") {
+          check(needs && !db.demo, "The Demand Desk has shared nothing yet.");
+          needs.refresh();
+          msg = requestNeeds(db, user, v, needs.requirements());
+        } else msg = apply(db, user, v);
         if (
           [
             "plan",
@@ -536,6 +548,7 @@ export async function api(req, res, path) {
             "undoReceipt",
             "document",
             "placeOrder",
+            "requestNeeds",
             "csv",
             "clearPlan",
             "inventory",

@@ -21,6 +21,8 @@ const $ = (s) => document.querySelector(s),
 let backup = null,
   shared = null,
   db = null,
+  needs = null,
+  needsVersion,
   period = 30,
   filter = "",
   query = "",
@@ -141,6 +143,7 @@ async function api(path, body) {
 function accept(state) {
   if (revision > state.revision) return;
   ({ user, revision, users, roles, db, backup, shared } = state);
+  ({ needs, needsVersion } = state);
   stale = false;
   document.body.classList.remove("locked");
   render();
@@ -208,6 +211,7 @@ async function save(command) {
           ),
         );
       ({ user, revision, users, roles, db, backup, shared } = latest);
+      ({ needs, needsVersion } = latest);
       behind = true;
     }
   }
@@ -287,6 +291,10 @@ async function refresh() {
       }
       const s = await api("state");
       if (!busy && !modal.open && s.revision > revision) accept(s);
+    } else if (r.needsVersion !== needsVersion && !busy && !modal.open) {
+      // The Demand Desk shared new figures. No record here has changed.
+      const s = await api("state");
+      if (!busy && !modal.open) accept(s);
     } else if (
       (r.backup || r.shared) &&
       !busy &&
@@ -484,7 +492,159 @@ function alerts() {
       "Due within 30 days",
       "blue",
     ],
+    ...(needs
+      ? [
+          [
+            "factory",
+            "Needed by production",
+            needs.rows.filter((r) => r.left).length,
+            "Requisitions",
+            "",
+            "orange",
+          ],
+        ]
+      : []),
   ];
+}
+// Material requirements shared by the Production Demand Desk.
+function production() {
+  if (!needs) return "";
+  const { rows, error } = needs,
+    ready = rows.filter((r) => r.left && r.stocked),
+    unaware = [...new Set(rows.filter((r) => r.unaware).map((r) => r.item))];
+  const mayRequest = can("Buyer", "Requester");
+  const documents = (r) => {
+    const names = r.documents.join(", ");
+    if (!r.left) return names || "Covered by other requests";
+    if (!r.stocked) return "Add this item ID in Inventory first";
+    return (
+      (names ? names + " · " : "") + (mayRequest ? "Request" : "Not requested")
+    );
+  };
+  return (
+    '<section class="card table needs"><div class="toolbar"><h2>Needed by production</h2>' +
+    (ready.length > 1 && mayRequest
+      ? btn(
+          "Request all " + ready.length,
+          () =>
+            confirm(
+              "Submit requests for all " +
+                ready.length +
+                " open needs? Needs with the same supplier and date go on one request.",
+            ) && change({ type: "requestNeeds", ids: ready.map((r) => r.id) }),
+          "plus",
+          "primary",
+        )
+      : "") +
+    "</div>" +
+    (error
+      ? '<p class="danger">The Demand Desk\'s files could not be used: ' +
+        esc(error) +
+        " The list below may be out of date.</p>"
+      : "") +
+    (unaware.length
+      ? "<p>The desk is not counting this app's stock and orders for " +
+        esc(unaware.join(", ")) +
+        ". Check stock before requesting, or turn on <b>Purchasing → Use Purchasing Manager</b> in the desk.</p>"
+      : "") +
+    (rows.length
+      ? table([
+          [
+            "Requirement",
+            "Item",
+            "Needed by",
+            "Order by",
+            "Needed",
+            "Requested or ordered",
+            "Still to request",
+            "Next step",
+          ],
+          rows.map((r) =>
+            row(
+              [
+                esc(r.id),
+                esc(r.item),
+                date(r.need),
+                r.left && r.release < day()
+                  ? '<span class="danger">' + date(r.release) + "</span>"
+                  : date(r.release),
+                esc(r.qty),
+                esc(r.requested + r.ordered),
+                esc(r.left),
+                esc(documents(r)),
+              ],
+              () => needDetail(r),
+            ),
+          ),
+        ])
+      : '<p class="empty">Production needs nothing beyond stock and orders.</p>') +
+    "</section>"
+  );
+}
+function needDetail(r) {
+  const x = db.inventory.find((x) => x.id === r.item);
+  show(
+    x?.name || r.item,
+    "<p>" +
+      esc(r.id + " · " + r.item) +
+      "<br>Needed by " +
+      date(r.need) +
+      " · order by " +
+      date(r.release) +
+      "<br>" +
+      esc(
+        [
+          r.qty + " needed",
+          r.requested && r.requested + " requested",
+          r.ordered && r.ordered + " ordered",
+          r.left + " still to request",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      ) +
+      (r.left && r.suggest !== r.left
+        ? "<br>Sold in multiples of " +
+          esc(x.multiple) +
+          ", so the request is for " +
+          esc(r.suggest) +
+          "."
+        : "") +
+      (x
+        ? ""
+        : "<br>No inventory item has this ID. Add it in Inventory, or correct the item ID in the desk under Settings → Item policies.") +
+      "</p>" +
+      r.documents
+        .map((id) =>
+          btn("View " + id, () =>
+            detail([...db.orders, ...db.requests].find((o) => o.id === id)),
+          ),
+        )
+        .join("") +
+      (x && r.left
+        ? btn(
+            "Create requisition",
+            () =>
+              editor("PR", {
+                supplier: x.supplier,
+                due: r.need,
+                category: "Materials",
+                notes: "Production Demand Desk · " + r.id,
+                lines: [
+                  {
+                    item: x.name,
+                    sku: x.id,
+                    qty: r.suggest,
+                    unit: x.unit,
+                    price: x.price,
+                    mr: r.id,
+                  },
+                ],
+              }),
+            "plus",
+            "primary",
+          )
+        : ""),
+  );
 }
 function attention() {
   return alerts()
@@ -2373,6 +2533,7 @@ function listing() {
     "</div></div>" +
     (page === "Counts" ? countOverview() : "") +
     (page === "Inventory" ? stockOverview() : "") +
+    (page === "Requisitions" ? production() : "") +
     (page === "Traceability"
       ? '<p>Search a lot, serial, work order, barcode or purchase order. Choose a record to trace movements and related products. Enable tracking under Inventory → Edit rules.</p><div class="tools">' +
         ["Expired", "Expiring", "On hold"]
@@ -2650,7 +2811,9 @@ function editor(kind, source = {}, edit = false) {
   const po = kind === "PO",
     lines = source.lines || [{ qty: 1, unit: "ea" }];
   const line = (l) =>
-    '<div class="line">' +
+    '<div class="line" data-mr="' +
+    esc(l.mr || "") +
+    '">' +
     (db.inventory.length
       ? '<label class="wide">Inventory SKU<select name="sku"><option value="">Untracked item or service</option>' +
         db.inventory
@@ -2715,6 +2878,7 @@ function editor(kind, source = {}, edit = false) {
           price: +price,
           received: 0,
           sku: div.querySelector("[name=sku]")?.value,
+          mr: div.dataset.mr || null,
           bin: div.querySelector("[name=destination]")?.value,
         };
       });
@@ -2774,6 +2938,8 @@ function editor(kind, source = {}, edit = false) {
     if (e.target.name !== "sku") return;
     const x = db.inventory.find((a) => a.id === e.target.value);
     const r = e.target.closest(".line");
+    // Another item no longer answers the same production requirement.
+    r.dataset.mr = "";
     r.querySelector(".destination").hidden = !x;
     if (!x) return;
     r.querySelector("[name=destination]").value = x.defaultBin;
