@@ -20,6 +20,7 @@ import { dailyBackup, database, outboxPlace } from "./snapshot.mjs";
 import { createOutbox, numberSuppliers } from "./outbox.mjs";
 import { requestNeeds, watchNeeds } from "./needs.mjs";
 import { checkArrival, watchArrivals } from "./arrivals.mjs";
+import { checkBills, watchBills } from "./bills.mjs";
 const sql = new DatabaseSync(database);
 sql.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT NOT NULL,login TEXT UNIQUE NOT NULL,role TEXT NOT NULL,hash TEXT NOT NULL,active INTEGER DEFAULT 1);
@@ -128,12 +129,17 @@ const needs =
 // What reached the dock, from Shipping & Receiving. Also only read.
 const arrivals =
   outboxPlace?.site && watchArrivals(outboxPlace.shipping, outboxPlace.site);
-// Changes whenever either app shares something new.
-const feedVersion = () => (needs ? needs.version() + arrivals.version() : 0);
+// The vendor bills Ledger keeps for this app's orders. Also only read.
+const bills =
+  outboxPlace?.site && watchBills(outboxPlace.ledger, outboxPlace.site);
+// Changes whenever another app shares something new.
+const feedVersion = () =>
+  needs ? needs.version() + arrivals.version() + bills.version() : 0;
 if (needs)
   setInterval(() => {
     needs.refresh();
     arrivals.refresh();
+    bills.refresh();
   }, 15000).unref();
 let held = [];
 let staged = false;
@@ -343,6 +349,7 @@ function snapshot(user, desk = false) {
     db,
     needs: needs && !db.demo ? needs.view(db) : null,
     arrivals: arrivals && !db.demo ? arrivals.view(db) : null,
+    bills: bills && !db.demo ? bills.view(db) : null,
     feedVersion: feedVersion(),
     roles,
     backup: user.role === "Admin" ? backup : null,
@@ -554,6 +561,8 @@ export async function api(req, res, path) {
             arrivals.refresh();
             checkArrival(db, v, arrivals.records());
           }
+          if (bills && !db.demo && v.type === "transition") bills.refresh();
+          checkBills(db, v, bills && !db.demo ? bills.records() : []);
           msg = apply(db, user, v);
         }
         if (
