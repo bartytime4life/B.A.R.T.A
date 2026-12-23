@@ -1,0 +1,37 @@
+{
+ "spec": "0.2.1",
+ "site": "prairie-test",
+ "module": "ledger",
+ "files": [
+  {
+   "name": "ledger.vendor_invoice.000001.jsonl",
+   "bytes": 917,
+   "sha256": "e0c1ed7f86d9aa480d897764549f0eb53f6050939b01c52b794a055c45c750ac",
+   "records": 1
+  },
+  {
+   "name": "ledger.vendor_invoice.000002.jsonl",
+   "bytes": 651,
+   "sha256": "dad9d714a7fd529bfda0c161425ad553df30223bc797e897a838fb6473ec3e35",
+   "records": 1
+  },
+  {
+   "name": "ledger.vendor_invoice.000003.jsonl",
+   "bytes": 640,
+   "sha256": "c31d901f80f00d0001a29ef677f85ef7e71c255d16704396b0e9006bd2dc3077",
+   "records": 1
+  },
+  {
+   "name": "ledger.vendor_invoice.000004.jsonl",
+   "bytes": 927,
+   "sha256": "cac600e168457d0368d0fc5ab51b80526042f08f2a4842a9b8b3f41db80269ff",
+   "records": 1
+  },
+  {
+   "name": "ledger.vendor_invoice.000005.jsonl",
+   "bytes": 636,
+   "sha256": "cb90dd6355cc89c6a988e38c86e8867e0a0ba79b10735cefa1e56e6c763ec4fc",
+   "records": 1
+  }
+ ]
+}

@@ -24,6 +24,7 @@ const placed =
 export const outboxPlace = placed && {
   dir: join(process.env.PURCHASING_DATA_ROOT, "outbox", "purchasing"),
   desk: join(process.env.PURCHASING_DATA_ROOT, "outbox", "desk"),
+  ledger: join(process.env.PURCHASING_DATA_ROOT, "outbox", "ledger"),
   shipping: join(process.env.PURCHASING_DATA_ROOT, "outbox", "shipping"),
   site: placed.site,
 };
