@@ -49,7 +49,8 @@ Open **Returns** and search for a shipment, arrival, order, sale or item. Each r
 | R04 | Closed order quantity compared with cumulative received units and available posted lines. A deliberate short closure may be valid. |
 | R05–R06 | Posted receipt over 10 days old without a linked bill, or a published bill without a known order. Additional freight on a linked bill is allowed. |
 | R07 | Cumulative billed quantity above ordered or received units, missing lines, vendor or order state conflicts. Partial bills are allowed. Unit price variance is flagged when it exceeds **both** 1% and $5, an explicit interpretation of the two contract thresholds. |
-| R08, R14 | Requires payment or actor evidence for payment checks. Compares gross payments and current bill state, and surfaces possible requester conflicts. Explicit sole-operator flags are reported independently. Actor IDs spanning apps need human confirmation. |
+| R08 | Compares the payments Ledger records on order-linked bills with each bill's state and total. Void payments are left out. An older Ledger that publishes no payments leaves this check unavailable. |
+| R14 | Looks for a requester who also approved the payment. Ledger does not publish a payment approver, so this stays unavailable. Review payment approval in Ledger. Explicit sole-operator flags are reported independently. Actor IDs spanning apps need human confirmation. |
 | R09–R11 | Known catalogs, conflicting identifiers or units, and file integrity. Wrong site currency rejects a feed during import. Finished goods from Desk need not be purchased parts. |
 | R12, R13, R17 | Unavailable until payables control totals, inventory valuation and customer invoices are published with comparable dates and references. |
 | R15–R16 | Purchase arrival over two days old without a shared posted receipt link, or posted quantity outside the range from undamaged units to all units received. Compares each order, line and item separately. |

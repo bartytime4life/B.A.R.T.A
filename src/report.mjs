@@ -53,6 +53,7 @@ function orderLines(data, has, vendorLines) {
     const sum = rows.reduce((s, r) => s + r.line.qty, 0);
     return Number.isSafeInteger(sum) ? sum : null;
   };
+  const payments = Map.groupBy((data.payment ?? []).filter(p => ['recorded', 'reconciled'].includes(p.status)), p => p.vendor_invoice);
   const lines = [];
   const outbound = new Map();
   for (const r of vendorLines) {
@@ -78,7 +79,8 @@ function orderLines(data, has, vendorLines) {
         billed: has('ledger', 'vendor_invoice') ? total(billed) : null,
         mismatch,
         refs: unique([...(need?.sources ?? []), line.mr, order.requisition, order.id,
-          ...linked.map(r => r.id), ...(outbound.get(k) ?? []), order.vendor, line.item])
+          ...linked.map(r => r.id), ...billed.flatMap(b => (payments.get(b.id) ?? []).map(p => p.id)),
+          ...(outbound.get(k) ?? []), order.vendor, line.item])
       });
     }
   }

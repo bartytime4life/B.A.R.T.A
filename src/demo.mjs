@@ -144,7 +144,13 @@ export function demoSnapshot({ followUp = false } = {}) {
         lines: [{ line: 1, description: name, qty: units, price: rate, account: '1300', purchase_order, po_line: 1, mr }],
       });
     }
-    return { plan, request, order, dock, receive, invoice };
+    function pay(id, day, amount) {
+      add('ledger', 'payment', id, day, 19, 'u-9', 'recorded', {
+        vendor_invoice: 'VI-700' + n, amount, currency: 'USD', account: '1000',
+        payment_date: december(day), proposed_by: null, approved_by: null,
+      });
+    }
+    return { plan, request, order, dock, receive, invoice, pay };
   }
 
   const racks = material(1, 'RACK-26', 'Cargo rack · 26 in', 'VEN-3001', 5600, 12, 1, 1, 7, 14);
@@ -155,6 +161,7 @@ export function demoSnapshot({ followUp = false } = {}) {
   racks.plan(14, 12, 'covered');
   racks.invoice(11, 11, 'approved');
   racks.invoice(16, 11, 'paid', 67200);
+  racks.pay('PAY-0001', 16, 67200);
   add('shipping', 'shipment', 'SH-8006', 21, 14, 'u-8', 'shipped', {
     kind: 'vendor_return', arrival: 'AV-5001', vendor: 'VEN-3001', customer: null,
     ship_to: 'Example vendor', shipped_date: december(21), carrier: null, tracking: null,
@@ -196,6 +203,7 @@ export function demoSnapshot({ followUp = false } = {}) {
   baskets.plan(22, 8, 'covered');
   baskets.invoice(21, 21, 'approved');
   baskets.invoice(22, 21, 'partially_paid', 15000);
+  baskets.pay('PAY-0002', 22, 15000);
 
   material(7, 'FORK-26', 'Cargo fork · 26 in', 'VEN-3001', 6900, 15, 5, 17, 21, 28).request(21, 'requested');
   const tires = material(8, 'TIRE-26', 'Reinforced cargo tire', 'VEN-3004', 3400, 30, 5, 17, 21, 28);

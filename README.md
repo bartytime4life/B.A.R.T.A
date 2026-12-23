@@ -49,11 +49,15 @@ Select **Refresh** after a source app publishes. Operations rejects an invalid c
 | [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | `DESK_DATA_ROOT` | Sales, forecasts, net material requirements and acknowledged returns |
 | [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | `PURCHASING_DATA_ROOT` | Vendors, items, stock by bin, requests, purchase orders, receipts |
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | `SHIPPING_DATA_ROOT` | Arrivals and shipments. Customer and vendor returns require a producer that publishes the 0.2.3 return links. |
-| [Ledger / Accounting](https://github.com/bartytime4life/Accounting) | `LEDGER_DATA_ROOT` | Order-linked vendor bills and their payment status. Customer sharing is optional on supporting versions. |
+| [Ledger / Accounting](https://github.com/bartytime4life/Accounting) | `LEDGER_DATA_ROOT` | Order-linked vendor bills, their payment status and each recorded payment. Customer sharing is optional on supporting versions. |
 
 ### Work with Sales
 
 [Sales](https://github.com/bartytime4life/Sales) has no outbox. It sends each confirmed order line to Demand Desk, and Desk publishes the line with the Sales order number. Operations reads that number, so searching for `SO-1001` finds the sale, its shipments, the purchases behind it and any findings on them. Order references typed in Desk or sent by another POS are not shown. In return, Sales shows the finding count from the latest summary in `reconcile`. Run Operations with `--watch` to keep it current. To set up all six apps, follow [the Sales companion guide](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md).
+
+### Work with Workflow
+
+[Workflow](https://github.com/bartytime4life/Workflow) turns the shared records into a task list for the team. It reads the summary Operations saves in `reconcile` and lists the findings as tasks. It also bundles a copy of the Operations reader and quantity rules, so after a change under `src` or `docs/alignment`, update that copy and run Workflow's tests.
 
 ```mermaid
 flowchart TD
@@ -67,6 +71,7 @@ flowchart TD
   Q --> B[Investigate a finding]
   Q --> C[Export a report]
   Q -->|Saved summary| S0
+  Q -->|Saved summary| W[Workflow]
 ```
 
 ## Reports and tests

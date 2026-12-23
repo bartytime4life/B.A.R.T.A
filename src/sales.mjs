@@ -28,7 +28,7 @@ export function salesOrders(data, dispatched, lines) {
     for (const r of data.requisition ?? []) if (r.lines.some(l => mrs.has(l.mr))) refs.add(r.id);
     // A line also refers to its vendor, item and any other sales behind the need.
     for (const l of lines) if (mrs.has(l.mr)) {
-      for (const id of l.refs) if (/^(?:PO|PR|AV|GR|VI|SH)-/.test(id)) refs.add(id);
+      for (const id of l.refs) if (/^(?:PO|PR|AV|GR|VI|PAY|SH)-/.test(id)) refs.add(id);
     }
     return { ...order, shared: needs.some(m => m.sources.some(id => !own.has(id))), refs: [...refs] };
   }).sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }) || a.reference.localeCompare(b.reference));
