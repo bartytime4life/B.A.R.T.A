@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { calculate, exportActions } from "./desk/planning.mjs";
 import { parseCSV, blank, merge, invoiceStatus } from "./model.mjs";
-import { readFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 const list = calculate(JSON.parse(readFileSync("desk/demo.json"))).actions;
 const db = blank();
 assert.equal(merge(db, parseCSV(exportActions(list))), list.length);
@@ -110,6 +110,43 @@ try {
     assert.equal(current.revision, first.revision + 2);
     assert.deepEqual(current.db.receipts, first.db.receipts);
     assert.deepEqual(current.db.inventory, first.db.inventory);
+  });
+  await test("verify a shipment before settling a linked return on mobile", async (t) => {
+    const { base, po, change, password, dir } = await arrivalWorkspace(t, 10, {
+      returns: true,
+    });
+    const received = await change({
+      type: "receive", id: po, arrival: "AV-0001", data: { q0: 10 },
+    });
+    const file = join(dir, "shipping.shipment.000001.jsonl");
+    const original = readFileSync(file);
+    appendFileSync(file, "x");
+    const command = { type: "vendorReturn", id: "SH-0001", lines: [] };
+    await change(command, 409);
+    const p = watch(await browser.newPage());
+    t.after(() => p.close());
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.goto(base + "/#Receiving");
+    await fill(p, "login", "pat");
+    await fill(p, "password", password);
+    await click(p, "Sign in");
+    await click(p, "SH-0001");
+    await p.getByText(/Stock changes are paused/).waitFor();
+    const debit = p.getByRole("button", { name: "Take out of stock" });
+    assert.equal(await debit.count(), 0);
+    assert.equal((await state(p)).revision, received.revision);
+
+    writeFileSync(file, original);
+    await change(command, 400); // Valid feed again, still missing the quantities.
+    await p.reload();
+    await click(p, "SH-0001");
+    await p.getByText("AV-0001 · Receipt " + received.db.receipts[0].id).waitFor();
+    await fill(p, "q1", "1");
+    await debit.click();
+    await p.locator("dialog").waitFor({ state: "hidden" });
+    const settled = await state(p);
+    assert.equal(settled.db.inventory[0].onHand, 9);
+    assert.deepEqual(settled.db.receipts, received.db.receipts);
   });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 960 },

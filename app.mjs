@@ -753,11 +753,13 @@ function goingBack() {
                 esc(s.supplier),
                 s.date ? date(s.date) : "",
                 esc(s.lines.map((l) => l.qty + " × " + l.name).join(", ")),
-                !can("Receiver")
-                  ? "Waiting"
-                  : s.cancelled
-                    ? "Cancelled · Put back in stock"
-                    : "Take out of stock",
+                returns.error
+                  ? "Check shared files"
+                  : !can("Receiver")
+                    ? "Waiting"
+                    : s.cancelled
+                      ? "Cancelled · Put back in stock"
+                      : "Take out of stock",
               ],
               () => returnDetail(s),
             ),
@@ -768,6 +770,11 @@ function goingBack() {
   );
 }
 function returnDetail(s) {
+  if (returns.error)
+    return show(
+      s.id,
+      "<p>Stock changes are paused until Purchasing can verify the shipment files from Shipping &amp; Receiving.</p>",
+    );
   if (!can("Receiver"))
     return show(s.id, "<p>A Receiver or Admin can settle this return.</p>");
   if (s.cancelled)
@@ -785,9 +792,14 @@ function returnDetail(s) {
           change({ type: "vendorReturn", id: s.id, byHand: true }),
         ),
     );
+  const receipt = s.arrival && db.receipts.find(
+    (r) => !r.undone && r.arrival === s.arrival,
+  );
   form(
     "Take " + s.id + " out of stock",
-    '<p class="wide">Enter 0 for units that never went into stock, such as damaged ones left out of the receipt.</p>' +
+    '<p class="wide">' +
+      (receipt ? esc(s.arrival + " · Receipt " + receipt.id) + "<br>" : "") +
+      "Enter only the quantity that went into stock. Enter 0 if all units on a line were left out of the receipt.</p>" +
       s.lines
         .map((l) => {
           const x = db.inventory.find((x) => x.id === l.sku);

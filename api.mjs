@@ -583,6 +583,11 @@ export async function api(req, res, path) {
             "Shipping & Receiving has shared nothing yet.",
           );
           returns.refresh();
+          check(
+            !returns.error(),
+            "Check the shipment files from Shipping & Receiving before adjusting stock.",
+            409,
+          );
           msg = settleReturn(db, user, v, returns.records());
         } else {
           if (postArrival) checkArrival(db, v, arrivals.records());

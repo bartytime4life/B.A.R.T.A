@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { need, object, date, reader, watch, whole } from "./needs.mjs";
 import { committed, open } from "./model.mjs";
 import { sameCode, tracked } from "./trace.mjs";
-import { check, requireRole } from "./workflow.mjs";
+import { check, checkReceiptReturns, requireRole } from "./workflow.mjs";
 
 const spec = (name) =>
   JSON.parse(
@@ -224,6 +224,7 @@ function changeLink(db, user, command, arrivals) {
     "Only a link added after receiving can be removed.",
     409,
   );
+  checkReceiptReturns(db, r);
   const reason = command.data?.reason;
   check(
     typeof reason === "string" && reason.trim() && reason.length <= 250,
