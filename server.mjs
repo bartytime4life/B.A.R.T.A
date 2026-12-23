@@ -1,3 +1,4 @@
+import requestStartupBackup from "./central-backup.cjs";
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -136,6 +137,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   createServer(createStore(place()), process.env.PUBLIC_ORIGIN).listen(
     port,
     "127.0.0.1",
-    () => console.log("Shipping & Receiving: http://127.0.0.1:" + port),
+    () => {
+      requestStartupBackup();
+      console.log("Shipping & Receiving: http://127.0.0.1:" + port);
+    },
   );
 }

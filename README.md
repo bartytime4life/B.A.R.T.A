@@ -124,3 +124,9 @@ To restore, stop the app, move `shipping/shipping.sqlite` and any `-wal` and `-s
 ## Tests
 
 `npm test` needs nothing installed. `npm ci` and `npm run test:browser` drive the app in Chrome. The sample files in `test/fixtures` were written by the other apps' own code and hold made-up records.
+
+## Central Storage Backup on Windows
+
+After the server starts listening, it asks Windows Task Scheduler to run the **Central Storage Backup** task. Keep the database and published outbox together when recovering the site.
+
+Updates and fresh checkouts include this integration. Keep the separate Central Storage Backup app installed and the task registered under the server account. On a new PC, run `./Schedule.ps1` in the backup app folder, then confirm the new archive in its control panel. Keep the expected project folder names and data paths. If the task is unavailable, the app continues running. Set `CENTRAL_BACKUP_ON_START=0` to skip the startup request during testing.
