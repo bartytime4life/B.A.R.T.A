@@ -18,6 +18,10 @@ class Bundle(unittest.TestCase):
             for app in live.PROJECTS:
                 folder = Path(tmp) / app
                 checksum = bundle.build(app, folder)
+                extra = app in ('Accounting', 'Production-demand-desk')
+                self.assertEqual(extra, (folder / 'Ensure-Dependencies.ps1').is_file())
+                entry = 'Install-Backup.ps1' if app == 'Production-demand-desk' else 'Install.cmd'
+                self.assertEqual(extra, 'Ensure-Dependencies.ps1' in (folder / entry).read_text())
                 self.assertEqual((folder / 'Ensure-Python.ps1').read_bytes(),
                                  bundle.normalized(bundle.ROOT / 'Ensure-Python.ps1'))
                 self.assertEqual((folder / 'Ensure-Node.ps1').read_bytes(),
@@ -78,8 +82,8 @@ function Invoke-WebRequest {
         with tempfile.TemporaryDirectory(dir=Path.cwd(), prefix="First install ") as tmp:
             parent = Path(tmp)
             target = parent / 'Business-Central-storage-Backup'
-            if cached or node_zip:
-                env['LOCALAPPDATA'] = str(parent)
+            env['LOCALAPPDATA'] = str(parent)
+            env.pop('DESK_RCLONE', None)
             if cached:
                 env['PATH'] = os.path.join(os.environ['SYSTEMROOT'], 'System32')
             try:
@@ -90,6 +94,8 @@ function Invoke-WebRequest {
                     marker = {'Accounting':'src/app.py','Production-demand-desk':'server.cjs'}.get(app,'server.mjs')
                     (folder / marker).parent.mkdir(exist_ok=True)
                     (folder / marker).touch()
+                    if app == 'Accounting':
+                        (folder / 'requirements.txt').write_text('reportlab>=4.4,<5\nwaitress>=3.0.1,<4\n')
                     if not target.exists():
                         package = folder / 'CentralStorage.zip'
                         good = package.read_bytes()
@@ -101,7 +107,20 @@ function Invoke-WebRequest {
                         self.assertFalse(target.exists())
                         package.write_bytes(good)
                     subprocess.run([str(folder / 'Install.cmd'), '/quiet'], cwd=folder,
-                                   env=env, check=True, timeout=120)
+                                   env=env, check=True, timeout=300)
+                    if app == 'Accounting':
+                        python = folder / '.venv/Scripts/python.exe'
+                        subprocess.run([python, '-I', '-c', 'import reportlab, waitress, PIL, charset_normalizer'], check=True)
+                        (folder / marker).write_text('from reportlab.pdfgen.canvas import Canvas\nimport waitress\n')
+                        subprocess.run([str(folder / 'Launch.cmd')], cwd=folder, check=True, timeout=45,
+                                       env=dict(env, PIP_NO_INDEX='1'), input=b'\r\n')
+                    if app == 'Production-demand-desk':
+                        exe, = (parent / 'ProductionDemandDesk').glob('rclone-*/rclone.exe')
+                        subprocess.run([exe, 'version'], check=True, capture_output=True)
+                        subprocess.run(['powershell.exe','-NoProfile','-ExecutionPolicy','RemoteSigned','-Command',
+                                        "function Invoke-WebRequest { throw 'Unexpected download' }; "
+                                        "$WarningPreference='Stop'; . .\\Ensure-Dependencies.ps1"],
+                                       cwd=folder, check=True, env=env, timeout=30)
                     stamp = target / 'keep-me.txt'
                     if app == live.PROJECTS[0]:
                         stamp.write_text("original")

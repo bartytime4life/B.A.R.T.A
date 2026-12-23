@@ -29,8 +29,21 @@ def build(name, dest):
             z.writestr(entry, normalized(ROOT / filename), compress_type=zipfile.ZIP_DEFLATED)
     checksum = hashlib.sha256(package.read_bytes()).hexdigest()
     script = normalized(ROOT / "companion/Install-Backup.ps1")
+    if name == "Production-demand-desk":
+        # Both npm postinstall and Install.cmd use this entry point. Skip background backup requests.
+        script = script.replace(b"$app = '@APP@'", b"if (!$StartBackup) { & (Join-Path $PSScriptRoot 'Ensure-Dependencies.ps1') }\r\n$app = '@APP@'")
     (dest / "Install-Backup.ps1").write_bytes(script.replace(b"@HASH@", checksum.encode()).replace(b"@APP@", name.encode()))
-    (dest / "Install.cmd").write_bytes(normalized(ROOT / "companion/Install.cmd"))
+    install = normalized(ROOT / "companion/Install.cmd")
+    if name in ("Accounting", "Production-demand-desk"):
+        source = ROOT / "companion" / name
+        for file in source.iterdir():
+            if file.suffix in (".cmd", ".ps1"):
+                (dest / file.name).write_bytes(normalized(file))
+    if name == "Accounting":
+        call = next(line for line in install.splitlines() if b"Install-Backup.ps1" in line)
+        setup = call.replace(b"Install-Backup.ps1", b"Ensure-Dependencies.ps1")
+        install = install.replace(call, setup + b"\r\nif not errorlevel 1 " + call)
+    (dest / "Install.cmd").write_bytes(install)
     (dest / "Ensure-Python.ps1").write_bytes(normalized(ROOT / "Ensure-Python.ps1"))
     (dest / "Ensure-Node.ps1").write_bytes(normalized(ROOT / "Ensure-Node.ps1"))
     if name != "Accounting":
