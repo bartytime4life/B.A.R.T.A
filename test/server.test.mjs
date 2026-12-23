@@ -1,201 +1,195 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { hash } from 'node:crypto';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { test } from 'node:test';
 import { configuration } from '../lib/config.mjs';
+import { writeDemo } from '../lib/demo.mjs';
 import { buildServer } from '../server.mjs';
 
-// Simulate just the reader and report interfaces. No sister checkouts or real site needed.
+const manager = { login:'manager', password:'synthetic manager password' };
 function workspace(t) {
-  const dir = mkdtempSync(join(tmpdir(), 'workflow-http-'));
-  t.after(() => rmSync(dir, {recursive:true, force:true, maxRetries:4}));
-  const root = join(dir, 'data'), operations = join(dir, 'Operations');
-  const src = join(operations, 'src');
-  mkdirSync(root);
-  mkdirSync(src, {recursive:true});
-  writeFileSync(join(src, 'reader.mjs'), `
-    import { readFileSync } from 'node:fs';
-    import { join } from 'node:path';
-    export function readSnapshot(root) {
-      return JSON.parse(readFileSync(join(root,'fixture.json'),'utf8'));
-    }`);
-  writeFileSync(join(src, 'report.mjs'), `
-    export function buildReport({site,feeds}) {
-      return {schema:'operations.report/1',site,feeds,today:'2026-12-22',checks:[],findings:[],dispatch:[],orders:[],returns:[]};
-    }`);
-  function publish(site = 'plant-a', state = 'missing') {
-    writeFileSync(join(root,'fixture.json'), JSON.stringify({
-      site:{site,name:'Confidential plant'}, feeds:{shipping:{state,types:[]}}, events:[]
-    }));
-  }
-  publish();
-  return {publish, config:configuration([], {
-    WORKFLOW_DATA_ROOT:root, WORKFLOW_OPERATIONS:operations, WORKFLOW_HOME:join(dir, 'home')
-  })};
-}
-
-// Each client tracks its own session. All network traffic goes to the temporary loopback listener.
-async function serve(config, run) {
-  const server = await buildServer(config);
-  await once(server.listen(0, '127.0.0.1'), 'listening');
-  const port = server.address().port;
-  const origin = config.origin || 'http://127.0.0.1:' + port;
-  function client() {
-    let cookie = '';
-    return async (route, body, expected = 200, extra = {}) => {
-      const method = body === undefined ? 'GET' : 'POST';
-      const headers = {host:new URL(origin).host, cookie, origin, 'content-type':'application/json', ...extra};
-      const req = request({host:'127.0.0.1',port,method,headers,path:'/api/'+route,agent:false});
-      const response = once(req, 'response');
-      req.end(JSON.stringify(body));
-      const [res] = await response;
-      let raw = '';
-      res.setEncoding('utf8');
-      for await (const chunk of res) raw += chunk;
-      assert.equal(res.statusCode, expected, method+' '+route);
-      assert.equal(res.headers['cache-control'], 'no-store');
-      const issued = res.headers['set-cookie']?.[0];
-      if (issued) {
-        assert.match(issued, /HttpOnly; SameSite=Strict/);
-        if (config.origin) {
-          assert.match(issued, /^__Host-workflow=/);
-          assert.match(issued, /; Secure/);
-        } else assert.match(issued, /^workflow_local_/);
-        cookie = issued.split(';')[0];
-      }
-      return JSON.parse(raw);
+  const dir = mkdtempSync(join(tmpdir(), 'workflow-test-')), root = join(dir, 'site');
+  writeDemo(root);
+  const env = { WORKFLOW_HOME:join(dir, 'home'), WORKFLOW_DATA_ROOT:root };
+  let server;
+  const close = async () => { if (server) { const s = server; server = null; s.close(); s.closeAllConnections(); await once(s, 'close'); } };
+  t.after(async () => { await close(); rmSync(dir, { recursive:true, force:true, maxRetries:4 }); });
+  async function start(more = {}, demo = false) {
+    await close();
+    const config = configuration({ ...env, ...more }, demo);
+    server = buildServer(config);
+    await once(server.listen(0, '127.0.0.1'), 'listening');
+    const origin = config.origin ?? 'http://127.0.0.1:' + server.address().port, port = server.address().port;
+    return () => {
+      let cookie = '';
+      return async (path, body, status = 200, { headers = {}, raw, bare } = {}) => {
+        const req = request({ host:'127.0.0.1', port, path, method:body ? 'POST' : 'GET', agent:false,
+          headers:{ host:new URL(origin).host, cookie, ...(body ? { 'content-type':'application/json' } : {}), ...(body && !bare ? { origin } : {}), ...headers } });
+        req.end(raw ?? (body ? JSON.stringify(body) : undefined));
+        const [res] = await once(req, 'response');
+        const issued = res.headers['set-cookie']?.[0];
+        if (issued) cookie = issued.split(';')[0];
+        let text = '';
+        for await (const part of res.setEncoding('utf8')) text += part;
+        assert.equal(res.statusCode, status, path + ' ' + text.slice(0,200));
+        return { body:res.headers['content-type'].startsWith('application/json') ? JSON.parse(text) : text, issued, headers:res.headers };
+      };
     };
   }
-  try { await run(client); }
-  finally { await new Promise(resolve => server.close(resolve)); }
+  return { start, close, root, env };
 }
-const manual = {title:'Check the parts list',app:'purchasing',owner:'staff',refs:['MR-9001']};
-const credentials = login => ({login,password:randomUUID()});
+// Save a summary the way Operations --watch does, with or without its findings.
+function saveReport(root, change = r => r) {
+  const report = change({ ...JSON.parse(readFileSync(new URL('../lib/demo-report.json', import.meta.url))), demo:false });
+  mkdirSync(join(root, 'reconcile'), { recursive:true });
+  writeFileSync(join(root, 'reconcile', `operations-${report.today}-${report.digest}.json`), JSON.stringify(report));
+}
 
-test('configuration keeps sample, local and proxy settings separate', () => {
-  const env = {WORKFLOW_DATA_ROOT:tmpdir(), WORKFLOW_ORIGIN:'https://workflow.example.test',
-    WORKFLOW_SALES_URL:'https://sales.example.test'};
-  const shared = configuration([], env);
-  assert.deepEqual(shared.links, {sales:env.WORKFLOW_SALES_URL});
-  assert.equal(shared.port, 4370);
-  assert.equal(configuration(['--root',tmpdir()],{}).links.ledger, 'http://127.0.0.1:8766');
-  const demo = configuration(['--demo'], env);
-  assert.deepEqual(demo.links, {});
-  assert.equal(demo.port, 4371);
-  assert.equal(demo.root, undefined);
-  assert.throws(() => configuration([], {}), /DATA_ROOT/);
-  assert.throws(() => configuration(['--demo','--root',tmpdir()], {}), /Demo/);
-  assert.throws(() => configuration(['--port','65536'], env), /port/);
-  for (const url of ['http://workflow.example.test','https://workflow.example.test/site']) {
-    assert.throws(() => configuration([], {...env, WORKFLOW_ORIGIN:url}), /HTTPS/);
+test('first account is created locally, then HTTPS sign-in protects every record', async t => {
+  const { start, env } = workspace(t);
+  const secure = { WORKFLOW_ORIGIN:'https://work.example.test' };
+  assert.throws(() => buildServer(configuration({ ...env, ...secure })), /first manager/);
+  const local = (await start())();
+  assert.equal((await local('/api/session')).body.setup, true);
+  for (const path of ['/api/state','/api/refresh','/api/history/1']) await local(path, undefined, 401);
+  for (const path of ['/api/tasks','/api/team','/api/password']) await local(path, { action:'create' }, 401);
+  await local('/api/setup', { ...manager, password:'short' }, 400);
+  assert.match((await local('/api/setup', manager)).issued, /^workflow_local=/);
+  await local('/api/setup', manager, 403);
+  const page = (await start(secure))();
+  await page('/api/setup', manager, 403);
+  await page('/api/login', manager, 403, { headers:{ origin:'https://other.example.test' } });
+  await page('/api/login', manager, 403, { bare:true });
+  await page('/api/login', manager, 403, { headers:{ host:'other.example.test' } });
+  await page('/api/login', { ...manager, password:'a wrong password' }, 401);
+  const { issued, headers } = await page('/api/login', manager);
+  for (const part of ['HttpOnly','SameSite=Strict','Path=/','Secure']) assert.ok(issued.split('; ').includes(part));
+  assert.match(issued, /^__Host-workflow=/);
+  assert.match(headers['content-security-policy'], /default-src 'self'/);
+  const { body } = await page('/api/state');
+  assert.deepEqual(body.links, {});
+  assert.doesNotMatch(JSON.stringify(body), /password|"salt"|"key"|"basis"/);
+  await page('/api/logout', {});
+  await page('/api/state', undefined, 401);
+});
+
+test('members work, viewers read, managers run the team', async t => {
+  const client = await workspace(t).start();
+  const lead = client(), member = client(), viewer = client();
+  await lead('/api/setup', manager);
+  const casey = { login:'Casey', role:'member', password:'synthetic member password', duties:['buyer'] };
+  const vic = { login:'vic', role:'viewer', password:'synthetic viewer password', duties:['buyer'] };
+  await lead('/api/team', casey); await lead('/api/team', vic);
+  await lead('/api/team', { ...casey, login:'other', duties:['king'] }, 400);
+  await member('/api/login', casey); await viewer('/api/login', vic);
+  await member('/api/team', { action:'duties', login:'casey', duties:[] }, 403);
+  const state = (await member('/api/state')).body;
+  assert.deepEqual([state.user.duties, state.team], [['buyer'], []]);
+  assert.deepEqual(state.people.map(p => p.login), ['casey','manager']);
+  const task = state.tasks.find(x => x.kind === 'request');
+  await viewer('/api/tasks', { action:'take', id:task.id, version:task.version }, 403);
+  await viewer('/api/tasks', { action:'create', request:'request-1', title:'x', duty:'buyer' }, 403);
+  const { body:taken } = await member('/api/tasks', { action:'take', id:task.id, version:task.version });
+  await lead('/api/tasks', { action:'release', id:task.id, version:task.version }, 409);
+  await member('/api/tasks', { action:'note', id:task.id, note:'Asked for a quote' });
+  assert.deepEqual((await viewer('/api/history/' + task.id)).body.map(h => [h.actor, h.event]),
+    [['casey','Added a note'], ['casey','Took this task'], [null,'Added from the shared records']]);
+  await lead('/api/team', { action:'duties', login:'casey', duties:['receiver'] });
+  assert.deepEqual((await member('/api/state')).body.user.duties, ['receiver']);
+  await lead('/api/team', { action:'toggle', login:'Casey', active:false });
+  await member('/api/state', undefined, 401);
+  const after = (await lead('/api/state')).body.tasks.find(x => x.id === task.id);
+  assert.equal(after.assignee, null);
+  assert.ok(after.version > taken.version);
+});
+
+test('malformed requests change nothing', async t => {
+  const page = (await workspace(t).start())();
+  await page('/api/setup', manager);
+  const before = (await page('/api/state')).body.tasks;
+  await page('/api/tasks', {}, 415, { headers:{ 'content-type':'text/plain' } });
+  await page('/api/tasks', {}, 400, { raw:'{' });
+  await page('/api/tasks', [], 400);
+  await page('/api/tasks', { note:'x'.repeat(70000) }, 413);
+  for (const id of [undefined, '1', -1, 1e9, { a:1 }]) await page('/api/tasks', { action:'take', id }, 404);
+  await page('/api/tasks', { action:'constructor', id:before[0].id, version:before[0].version }, 400);
+  await page('/api/tasks', { action:'note', id:before[0].id, note:{} }, 400);
+  await page('/api/history/1%20OR%201', undefined, 404);
+  await page('/../server.mjs', undefined, 404);
+  assert.deepEqual((await page('/api/state')).body.tasks, before);
+});
+
+test('people and their work survive a restart, and the other apps\' files are never touched', async t => {
+  const { start, root, env, close } = workspace(t);
+  saveReport(root);
+  const fingerprint = () => readdirSync(root, { recursive:true, withFileTypes:true }).filter(f => f.isFile())
+    .map(f => join(f.parentPath, f.name)).sort().map(f => f + hash('sha256', readFileSync(f)));
+  const files = fingerprint();
+  const page = (await start())();
+  await page('/api/setup', manager);
+  const { body:first } = await page('/api/state');
+  assert.equal(first.feeds.operations.state, 'verified');
+  const finding = first.tasks.find(x => x.kind === 'R07');
+  await page('/api/tasks', { action:'take', id:finding.id, version:finding.version });
+  // A damaged batch leaves its tasks open, and says so.
+  const batch = join(root, 'outbox', 'purchasing', 'purchasing.requisition.000001.jsonl'), good = readFileSync(batch);
+  appendFileSync(batch, ' ');
+  const { body:damaged } = await page('/api/refresh');
+  assert.equal(damaged.feeds.purchasing.state, 'invalid');
+  const review = damaged.tasks.find(x => x.kind === 'review');
+  assert.deepEqual([review.state, review.listed], ['open', false]);
+  writeFileSync(batch, good);
+  assert.equal((await page('/api/refresh')).body.tasks.find(x => x.kind === 'review').listed, true);
+  // A later check without the finding settles it.
+  saveReport(root, r => ({ ...r, today:'2026-12-23', findings:r.findings.filter(f => f.code !== 'R07') }));
+  assert.equal((await page('/api/refresh')).body.tasks.find(x => x.id === finding.id).state, 'done');
+  rmSync(join(root, 'reconcile', readdirSync(join(root, 'reconcile')).at(-1)));
+  assert.deepEqual(fingerprint(), files);
+  const again = (await start())();
+  await again('/api/login', manager);
+  assert.equal((await again('/api/state')).body.tasks.length, first.tasks.length);
+  await close();
+  const other = JSON.parse(readFileSync(join(root, 'site.json')));
+  writeFileSync(join(root, 'site.json'), JSON.stringify({ ...other, site:'another-site' }));
+  assert.throws(() => buildServer(configuration(env)), /original WORKFLOW_DATA_ROOT/);
+});
+
+test('a damaged or foreign Operations summary is refused', async t => {
+  const { start, root } = workspace(t);
+  saveReport(root, r => ({ ...r, site:{ ...r.site, site:'another-site' } }));
+  const page = (await start())();
+  await page('/api/setup', manager);
+  const { body } = await page('/api/state');
+  assert.equal(body.feeds.operations.state, 'invalid');
+  assert.ok(!body.tasks.some(x => x.source === 'finding'));
+});
+
+test('Workflow is useful alone, and the sample resets', async t => {
+  const { start, env } = workspace(t);
+  delete env.WORKFLOW_DATA_ROOT;
+  const alone = (await start())();
+  await alone('/api/setup', manager);
+  await alone('/api/tasks', { action:'create', request:'request-1', title:'Order labels', duty:'buyer' });
+  const { body } = await alone('/api/state');
+  assert.deepEqual([body.site, body.tasks.length], [null, 1]);
+  const sample = (await start({}, true))();
+  for (const path of ['/','/app.js','/style.css','/mark.svg']) assert.ok((await sample(path)).body.length);
+  const task = (await sample('/api/state')).body.tasks[0];
+  await sample('/api/tasks', { action:'take', id:task.id, version:task.version });
+  await sample('/api/team', { login:'x' }, 404);
+  const restarted = (await start({}, true))();
+  assert.equal((await restarted('/api/state')).body.tasks[0].assignee, null);
+});
+
+test('settings refuse unsafe addresses', () => {
+  const home = { WORKFLOW_HOME:tmpdir() };
+  assert.equal(configuration(home).port, 4370);
+  for (const bad of [{ WORKFLOW_HOME:'data' }, { WORKFLOW_DATA_ROOT:' ' }, { WORKFLOW_PORT:'0' }, { WORKFLOW_BIND:'0.0.0.0' },
+    { WORKFLOW_ORIGIN:'http://work.example.test' }, { WORKFLOW_ORIGIN:'https://work.example.test/' }, { WORKFLOW_SALES_URL:'javascript:alert(1)' }]) {
+    assert.throws(() => configuration({ ...home, ...bad }), JSON.stringify(bad));
   }
-});
-
-test('demo rejects wrong host, origin and invalid input, tracks decisions and resets on restart', async () => {
-  const config = configuration(['--demo'], {});
-  await serve(config, async client => {
-    const api = client();
-    assert.equal((await api('session')).demo, true);
-    await api('board', undefined, 403, {host:'wrong.example.test'});
-    await api('tasks', manual, 403, {origin:'https://other.example.test'});
-    await api('tasks', manual, 403, {origin:''});
-    await api('tasks', manual, 415, {'content-type':'text/plain'});
-    await api('tasks', [], 400);
-    await api('tasks', {detail:'x'.repeat(33000)}, 413);
-    const board = await api('board');
-    assert.ok(board.tasks.length && board.orders.length);
-    const task = await api('tasks', manual);
-    const edit = {...task,status:'done',note:'Compared both lists.'};
-    await api('tasks', edit);
-    await api('tasks', edit, 409);
-    const log = await api('history', {id:task.id});
-    assert.deepEqual(log.map(row=>[row.version,row.status,row.actor]), [[2,'done','alex'],[1,'todo','alex']]);
-  });
-  await serve(config, async client => {
-    assert.ok(!(await client()('board')).tasks.some(t=>t.title === manual.title));
-  });
-});
-
-test('live workspace protects business data, enforces permissions and revokes sessions', async t => {
-  const {config} = workspace(t);
-  await serve(config, async client => {
-    const lead = client(), staff = client(), viewer = client();
-    const admin = credentials('lead');
-    assert.deepEqual(await lead('session'), {setup:true,demo:false,user:null});
-    assert.deepEqual(Object.keys(await viewer('board',undefined,401)), ['error']);
-    await viewer('history',{id:'feed:shipping'},401);
-    await viewer('tasks',manual,401);
-    assert.equal((await lead('setup', admin)).user.role, 'admin');
-    await staff('setup', credentials('another'), 403);
-    for (const [login,role,api] of [['staff','operator',staff],['reader','viewer',viewer]]) {
-      const user = credentials(login);
-      await lead('team', {...user,action:'add',role});
-      assert.equal((await api('login', user)).user.role, role);
-      await api('team', {action:'add'}, 403);
-    }
-    const task = await staff('tasks', manual);
-    assert.equal((await viewer('history', {id:task.id}))[0].actor, 'staff');
-    await viewer('tasks', manual, 403);
-    await viewer('tasks', {...task,status:'doing'}, 403);
-    const board = await viewer('board');
-    assert.equal(board.site.name,'Confidential plant');
-    assert.ok(board.team.every(row => !('verifier' in row || 'salt' in row)));
-    await lead('team',{action:'toggle',login:'reader',active:false});
-    await viewer('board',undefined,401);
-    await staff('logout',{});
-    await staff('board',undefined,401);
-    await lead('password',{current:admin.password,password:randomUUID()});
-    assert.equal((await lead('session')).user,null);
-  });
-});
-
-test('live saves recheck source evidence and stop when a different site appears', async t => {
-  const {config,publish} = workspace(t);
-  await serve(config, async client => {
-    const api = client();
-    await api('setup',credentials('lead'));
-    const task = (await api('board')).tasks.find(t=>t.id==='feed:shipping');
-    assert.ok(task);
-    publish('plant-a','invalid');
-    await api('tasks',{...task,status:'doing'},409);
-    const diagnostics = t.mock.method(console,'error',() => {});
-    publish('plant-b');
-    const failure = await api('board',undefined,503);
-    assert.deepEqual(Object.keys(failure),['error']);
-    assert.ok(!failure.error.includes(config.root));
-    await api('tasks',manual,503);
-    assert.ok(diagnostics.mock.calls.every(c => !c.arguments.join(' ').includes(config.root)));
-    diagnostics.mock.restore();
-    publish();
-    assert.ok(!(await api('board')).tasks.some(t=>t.manual));
-    publish('plant-b');
-  });
-  await assert.rejects(buildServer(config), /different site/);
-});
-
-test('private origin requires local bootstrap and preserves work across a server restart', async t => {
-  const {config} = workspace(t);
-  const privateConfig = {...config,origin:'https://workflow.example.test',links:{}};
-  const admin = credentials('lead');
-  await assert.rejects(buildServer({...config,home:join(config.root,'home')}), /WORKFLOW_HOME/);
-  assert.equal(existsSync(join(config.root,'home')),false);
-  await assert.rejects(buildServer(privateConfig), /first admin locally/);
-  await serve(config, async client => {
-    const api = client();
-    await api('setup',admin);
-    await api('tasks',manual);
-  });
-  await serve(privateConfig, async client => {
-    const api = client();
-    assert.deepEqual(await api('session'), {setup:false,demo:false,user:null});
-    await api('board',undefined,401);
-    await api('login',admin);
-    assert.ok((await api('board')).tasks.some(t=>t.manual && t.title === manual.title));
-    await api('logout',{});
-    await api('board',undefined,401);
-  });
 });

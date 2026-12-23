@@ -1,4 +1,4 @@
 @echo off
 cd /d "%~dp0"
-node server.mjs --demo --open
+node server.mjs --open --demo
 if errorlevel 1 pause
