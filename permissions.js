@@ -7,7 +7,7 @@ if(online)(()=>{
   const drive=r=>r.source==="Google Drive"?"Google Drive":"OneDrive";
   const scope=r=>drive(r)+(r.scope==="connection"?"":r.scope==="test"?" · Profile test":" · "+r.business+" · "+r.desk+" / "+r.supplier);
   const when=ms=>new Date(ms).toLocaleString();
-  const outcome={offline:"Disconnected",shared:"Sharing detected",unknown:"Check incomplete",connected:"Connected",private:"Private",local:"Windows status"};
+  const outcome={reauthorize:"Sign-in required",offline:"Disconnected",shared:"Sharing detected",unknown:"Check incomplete",connected:"Connected",private:"Private",local:"Windows status"};
   let cursor=[],ticket=0,lastSummary="",lastPanel="";
   open.hidden=false;
   const intro=node(settings,"p","Alerts cover every desk. Only a successful cloud check clears an issue. Checks run while the desk server is running.");

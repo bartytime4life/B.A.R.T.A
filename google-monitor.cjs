@@ -9,15 +9,17 @@ module.exports=function startGoogle({db,state,connectors,client,log,notify,clock
   const results=new Map();
   const key=(id,name)=>JSON.stringify([id,name]);
   const source="Google Drive";
+  let expiresAt=0,lastRenewal=0,needsSignIn=false;
   const suppliers=()=>state().flatMap(({id,data})=>(data.suppliers||[])
     .filter(name=>supplierDrive(data,name)===source).map(name=>({id,name,data})));
   function record(event){
     if(!stopped)log.record({...event,source});
   }
-  function connection(ok,message){
+  function connection(ok,message,reauth=false){
     connected=ok;
+    needsSignIn=reauth;
     if(ok)lastProbe=clock();
-    record({scope:"connection",outcome:ok?"connected":"offline",message});
+    record({scope:"connection",outcome:ok?"connected":reauth?"reauthorize":"offline",message});
   }
   function observe(details,failure){
     const outcome=!failure?"private":failure.sharing?"shared":"unknown";
@@ -28,7 +30,7 @@ module.exports=function startGoogle({db,state,connectors,client,log,notify,clock
     return {verified:!failure,message,checked:clock()};
   }
   function status(){
-    return {configured:!!identity,connected,busy,error,lastProbe,audit,page:client.page||undefined,results:[...results.values()],
+    return {configured:!!identity,connected,busy,error,lastProbe,audit,expiresAt,lastRenewal,needsSignIn,page:client.page||undefined,results:[...results.values()],
       overdue:connected&&!settings().paused&&clock()-lastProbe>settings().minutes*180000};
   }
   async function cycle(mode="poll"){
@@ -38,11 +40,14 @@ module.exports=function startGoogle({db,state,connectors,client,log,notify,clock
       if(mode==="disconnect"){
         await client.disconnect();
         db.exec("DELETE FROM google_connection");
-        identity=null;results.clear();audit=[];
+        identity=null;results.clear();audit=[];expiresAt=lastRenewal=0;
         connection(false,"Google Drive disconnected. Monitoring paused.");
         return;
       }
-      if(mode==="connect"||mode==="authorize"){
+      const login=mode==="authorize";
+      const before=!login&&client.expiry&&(identity||mode==="connect")?await client.expiry():0;
+      if(stopped)return;
+      if(mode==="connect"||login){
         const next=await client.connect(mode==="authorize");
         if(stopped)return;
         if(!next||identity&&identity!==next)throw Error("Google Drive account or supplier root changed.");
@@ -57,7 +62,7 @@ module.exports=function startGoogle({db,state,connectors,client,log,notify,clock
         if(stopped)return;
         if(current!==identity)throw Error("Google Drive account or supplier root changed.");
       }
-      connection(true,"Google Drive connection verified.");
+      if(login)expiresAt=lastRenewal=0;
       if(mode==="audit"||mode==="authorize"){
         audit=profiles.map(({id,name})=>({id,name,message:"Waiting for Google Drive sync"}));
         notify();
@@ -65,10 +70,12 @@ module.exports=function startGoogle({db,state,connectors,client,log,notify,clock
           await privateAudit({directory:client.directory,env:{OneDrive:client.mount},db,graph:client,
             stopped:()=>stopped||settings().paused,report(id,message,verified,failure){
               if(stopped)return;
+              if(failure?.reauthorize)throw failure;
               Object.assign(audit.find(r=>r.id===id),observe({scope:"test",profile:id},verified?null:failure||{}));
               notify();
             }});
         }catch(e){
+          if(e.reauthorize)throw e;
           error=e.message;
           for(const r of audit.filter(r=>!r.checked))Object.assign(r,observe({scope:"test",profile:r.id},e));
         }
@@ -84,15 +91,26 @@ module.exports=function startGoogle({db,state,connectors,client,log,notify,clock
           if(!file?.file)throw Error("Waiting for local file.");
           const relative=path.relative(client.mount,path.dirname(file.file)).split(path.sep).join("/");
           await client.checkPrivate(relative);
-        }catch(e){failure=e}
+        }catch(e){if(e.reauthorize)throw e;failure=e}
         if(stopped||results.get(k)!==result)continue;
         Object.assign(result,observe({scope:"supplier",desk:id,supplier:name,
           business:data.config?.name,profile:data.config?.profile},failure));
       }
+      if(stopped)return;
+      // rclone refreshes during metadata requests. Count only an observed
+      // advance during a non-interactive check with a verified account.
+      const after=client.expiry?await client.expiry():0;
+      if(stopped)return;
+      expiresAt=after;
+      if(after&&after<=clock())throw Error("Google Drive renewal pending. Check the connection and retry.");
+      const renewed=before>0&&after>before;
+      if(renewed)lastRenewal=clock();
+      connection(true,renewed?"Google Drive access renewed automatically.":"Google Drive connection verified.");
     }catch(e){
       if(!stopped){
         error=e.message;results.clear();
-        connection(false,"Google Drive unavailable. Check the connection in Purchasing.");
+        if(e.reauthorize){audit=[];expiresAt=0}
+        connection(false,e.reauthorize?e.message:"Google Drive unavailable. Check the connection in Purchasing.",!!e.reauthorize);
       }
     }finally{
       busy=false;

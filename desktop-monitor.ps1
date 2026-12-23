@@ -161,6 +161,8 @@ function Send-DeskIncidents($Alerts, [long]$Last, $Recovered=@()) {
     if ($pending.Count -or $Recovered.Count) {
         $messages = @()
         $g = @($pending | Where-Object { $_.source -eq 'Google Drive' })
+        if ($g.outcome -contains 'reauthorize') { $messages += 'Google Drive cannot renew access. Choose Connect Google Drive in Purchasing.' }
+        if ($Recovered -contains 'Google:reauthorize') { $messages += 'Google Drive authorization restored.' }
         if ($g.outcome -contains 'offline') { $messages += 'Google Drive disconnected.' }
         if ($g.outcome -contains 'shared') { $messages += 'Google Drive sharing detected.' }
         if ($g.outcome -contains 'unknown') { $messages += 'Google Drive privacy check incomplete.' }
@@ -350,7 +352,7 @@ try {
             }
             elseif (!$cloud.account -and !$cloud.google.connected) {
                 $status = 'Disconnected'
-                if ($data.alerts.outcome -notcontains 'offline') { throw 'No active connection' }
+                if ($data.alerts.outcome -notcontains 'offline' -and $data.alerts.outcome -notcontains 'reauthorize') { throw 'No active connection' }
             }
             $failures = 0
             $warned = $false

@@ -7,6 +7,64 @@ const profiles=require("./profiles.js");
 const {startSharing}=require("./sharing.cjs");
 const {inspect}=require("./google-permissions.cjs");
 const google="Google Drive";
+test("renewal metadata stays private and transient errors do not request sign-in",()=>{
+  const {tokenExpiry,driveError}=require("./google-permissions.cjs");
+  const expiry="2026-12-22T18:00:00Z";
+  const ini=token=>"[other]\r\ntoken = {}\r\n[deskgoogle]\r\ntoken = "+JSON.stringify(token)+"\r\n";
+  assert.equal(tokenExpiry(ini({expiry,refresh_token:"example"})),Date.parse(expiry));
+  assert.throws(()=>tokenExpiry(ini({expiry})),e=>e.reauthorize);
+  assert.throws(()=>tokenExpiry("[deskgoogle]\n[other]\ntoken = {}"),e=>e.reauthorize);
+  assert.throws(()=>tokenExpiry("[deskgoogle]\ntoken = confidential"),/Cannot read Google Drive renewal status/);
+  for(const detail of ["invalid_grant","Token has been expired or revoked.","empty token found","no refresh token"]){
+    const e=driveError(1,detail+" confidential");
+    assert.ok(e.reauthorize);
+    assert.doesNotMatch(e.message,/confidential/);
+  }
+  for(const detail of ["timeout","429","temporarily_unavailable","503","connection refused"])
+    assert.ok(!driveError(1,detail).reauthorize);
+});
+
+test("scheduled refresh, account-wide escalation, deduplication and all-profile recovery",async t=>{
+  const db=new DatabaseSync(":memory:"),log=require("./permission-log.cjs")(db);
+  const state=()=>profiles.map(({id})=>({id,data:{config:{profile:id},suppliers:["West"],supplierAccess:[{name:"West",drive:google}]}}));
+  const files=profiles.map(({id})=>({desk:id,supplier:"West",drive:google,file:path.resolve(id,"shipments.csv")}));
+  let now=1000000,expiry=now+500,mode="",count=0;
+  const denied=()=>require("./google-permissions.cjs").driveError(1,"invalid_grant private");
+  const client={mount:path.resolve("."),close(){},async expiry(){return expiry},async connect(){return "user"},
+    async probe(){
+      if(mode==="network")throw Error("Offline");
+      if(mode==="revoked")throw denied();
+      if(expiry<=now)expiry=now+3600000;
+      return "user";
+    },async checkPrivate(){if(++count===5&&mode==="midway")throw denied()}};
+  const start=()=>require("./google-monitor.cjs")({db,state,client,log,clock:()=>now,notify(){},
+    connectors:{status:()=>({files})},settings:()=>({minutes:5,paused:false})});
+  let monitor=start();
+  t.after(()=>{monitor.close();db.close()});
+  const step=async next=>{now+=300001;mode=next;count=0;await monitor.poll()};
+  await monitor.command("connect");
+  await step("ok");
+  assert.equal(monitor.status().lastRenewal,now);
+  assert.equal(monitor.status().expiresAt,expiry);
+  assert.equal(count,10);
+  await step("network");
+  assert.equal(log.view().alerts[0].outcome,"offline");
+  await step("revoked");
+  const incident=log.view().alerts[0];
+  assert.equal(incident.outcome,"reauthorize");
+  assert.equal(monitor.status().needsSignIn,true);
+  assert.equal(monitor.status().results.length,0);
+  monitor.close();monitor=start();
+  await step("midway");
+  assert.equal(count,5);
+  assert.deepEqual(log.view().alerts.map(a=>a.id),[incident.id]);
+  assert.doesNotMatch(JSON.stringify(log.view()),/invalid_grant| private"/);
+  await step("ok");
+  assert.equal(monitor.status().needsSignIn,false);
+  assert.equal(monitor.status().results.filter(r=>r.verified).length,10);
+  assert.equal(log.view().alerts.length,0);
+  assert.equal(log.view({changes:true}).history[0].transition,"Recovered");
+});
 test("dedicated OAuth requires desktop credentials and metadata-only access",()=>{
   const {desktopClient}=require("./google-permissions.cjs");
   const installed={client_id:"123-demo.apps.googleusercontent.com",client_secret:"sample",redirect_uris:["http://localhost"]};

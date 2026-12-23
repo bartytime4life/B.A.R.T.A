@@ -20,9 +20,9 @@ function permissionLog(db){
     const google=source==="Google Drive";
     const key=JSON.stringify([scope,desk,supplier,scope==="test"?profile:"",...(google?[source]:[])]);
     const prior=find.get(key);
-    const problem=["offline","shared","unknown"].includes(outcome);
+    const problem=["offline","shared","unknown","reauthorize"].includes(outcome);
     const clear=prior&&(source==="Cloud"||google)&&["private","connected"].includes(outcome);
-    const alert=problem&&(!prior||(outcome==="shared"&&prior.outcome!=="shared"));
+    const alert=problem&&(!prior||(["shared","reauthorize"].includes(outcome)&&prior.outcome!==outcome));
     const transition=clear?"Recovered":alert?"Alert":problem?"Ongoing":"Check";
     db.exec("SAVEPOINT permission_write");
     try{

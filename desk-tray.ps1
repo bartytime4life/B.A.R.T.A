@@ -86,7 +86,7 @@ function Update-DeskTray {
         $toggle.Text = if ($cloud.pausedUntil) {'Resume monitoring'} else {'Pause monitoring for 30 minutes'}
         $probe.Enabled = !$cloud.pausedUntil -and !$cloud.checking -and !$cloud.connecting -and !$cloud.google.busy
         $probe.Text = if ($cloud.checking -or $cloud.connecting -or $cloud.google.busy) {'Checking...'} else {'Check now'}
-        $googleState = if ($cloud.google.busy) {'Checking'} elseif ($cloud.google.overdue) {'Overdue'} elseif ($cloud.google.connected) {'Connected'} elseif ($cloud.google.configured) {'Disconnected'} else {'Not connected'}
+        $googleState = if ($cloud.google.busy) {'Checking'} elseif ($cloud.google.needsSignIn) {'Sign in required'} elseif ($cloud.google.overdue) {'Overdue'} elseif ($cloud.google.connected) {'Connected'} elseif ($cloud.google.configured) {'Disconnected'} else {'Not connected'}
         $state = if ($cloud.connecting) {'Connecting'} elseif (!$cloud.account) {'Disconnected'} elseif ($cloud.overdue) {'Check overdue'} else {'Connected'}
         if ($health -ne 'Active') {
             Set-DeskStatus "Desktop alerts | $health" 'error'

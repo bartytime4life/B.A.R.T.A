@@ -3,6 +3,29 @@ const fs=require("node:fs/promises");
 const {execFile}=require("node:child_process");
 const {createHash}=require("node:crypto");
 
+function reauthorize(){
+  return Object.assign(Error("Google Drive cannot renew access. Choose Connect Google Drive in Purchasing."),{reauthorize:true});
+}
+
+// Never forward rclone diagnostics or credential material to the event log.
+function driveError(code,stderr){
+  if(/\binvalid_grant\b|token has been expired or revoked|refresh token (?:is )?(?:missing|expired|revoked)|empty token found|no refresh token|token expired and there's no refresh token/i.test(stderr))
+    return reauthorize();
+  return Object.assign(Error("Check Google Drive connection and sync."),{status:[3,4].includes(code)?404:503});
+}
+
+function tokenExpiry(config){
+  const section=config.replace(/^\uFEFF/,"").split(/^\s*\[deskgoogle\]\s*$/m)[1]?.split(/^\s*\[/m)[0];
+  const entry=section?.match(/^\s*token\s*=\s*(.+)$/m);
+  if(!entry)throw reauthorize();
+  let token;
+  try{token=JSON.parse(entry[1])}catch{throw Error("Cannot read Google Drive renewal status.")}
+  if(!token?.refresh_token)throw reauthorize();
+  const expires=Date.parse(token.expiry);
+  if(!Number.isFinite(expires))throw Error("Google Drive expiration time unavailable.");
+  return expires;
+}
+
 function desktopClient(json){
   const client=json?.installed;
   if(!/^\d+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(client?.client_id||"")||
@@ -55,9 +78,9 @@ function googlePermissions(env){
       if(child)return reject(Error("Google Drive check in progress."));
       const proc=child=execFile(exe,["--config",config,"--ask-password=false","--retries","1",
         "--low-level-retries","2",...args],{env:{...process.env,...options},windowsHide:true,timeout:login?600000:45000,maxBuffer:2000000},
-        (err,out)=>{
+        (err,out,stderr)=>{
           if(child===proc){child=null;page=""}
-          if(err)return reject(Object.assign(Error(login?"Google sign-in incomplete.":"Check Google Drive connection and sync."),{status:[3,4].includes(err.code)?404:503}));
+          if(err)return reject(login?Error("Google sign-in incomplete."):driveError(err.code,stderr));
           if(login)return resolve();
           try{resolve(JSON.parse(out))}catch{reject(Error("Google Drive metadata unavailable."))}
         });
@@ -133,10 +156,20 @@ function googlePermissions(env){
     if(inspect(rows[0],"Shipment CSV")!==owner)throw Error("Unexpected shipment file owner.");
   }
   function close(){child?.kill();owner=null}
-  return {connect,probe,checkPrivate,close,mount,directory,get page(){return page},
+  async function expiry(){
+    let contents;
+    try{contents=await fs.readFile(config,"utf8")}catch(e){
+      if(e.code==="ENOENT")throw reauthorize();
+      throw Error("Cannot read Google Drive renewal status.");
+    }
+    return tokenExpiry(contents);
+  }
+  return {connect,probe,checkPrivate,expiry,close,mount,directory,get page(){return page},
     async disconnect(){close();await fs.rm(config,{force:true})}};
 }
 module.exports=googlePermissions;
 module.exports.inspect=inspect;
 module.exports.desktopClient=desktopClient;
 module.exports.validateGoogleRequest=validateGoogleRequest;
+module.exports.tokenExpiry=tokenExpiry;
+module.exports.driveError=driveError;

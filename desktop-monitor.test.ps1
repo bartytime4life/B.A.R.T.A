@@ -85,6 +85,14 @@ $restored = @(Get-DeskRecoveries $mixed 23)
 if ($restored.Count -ne 1 -or $restored[0] -ne 'Google:shared') {throw 'Missing Google recovery'}
 [void](Send-DeskIncidents @() $next $restored)
 if ($sent[-1] -notmatch 'Google Drive privacy restored') {throw 'Missing Google recovery notice'}
+$auth = @([pscustomobject]@{id=30;source='Google Drive';outcome='reauthorize';acknowledged=$null})
+$from = Send-DeskIncidents $auth 29
+if ($from -ne 30 -or $sent[-1] -notmatch 'Connect Google Drive in Purchasing') {throw 'Missing sign-in instruction'}
+$total = $sent.Count
+[void](Send-DeskIncidents $auth $from)
+if ($sent.Count -ne $total) {throw 'Duplicate sign-in warning'}
+[void](Send-DeskIncidents @() $from @('Google:reauthorize'))
+if ($sent[-1] -notmatch 'Google Drive authorization restored') {throw 'Missing renewal recovery'}
 function Show-DeskAlert { throw 'Blocked' }
 try { $cursor = Send-DeskIncidents $alerts 10 } catch { if ($_.Exception.Message -ne 'Blocked') { throw } }
 if ($cursor -ne 13) { throw 'Delivery failed' }
