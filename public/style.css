@@ -117,6 +117,10 @@ progress::-moz-progress-bar {background:#128a7d;border-radius:8px}
 .numbers>span {flex:1}
 .numbers small {font-size:12px;margin:0 0 4px}
 .numbers b {font-size:16px}
+.returnRow .origin {width:20%;min-width:90px}
+.returnRow .badge {min-width:138px}
+article .returnRow {flex-wrap:wrap}
+article .returnRow .origin {display:none}
 footer {font-size:12px;padding:23px 0 30px;color:var(--muted);gap:12px;flex-wrap:wrap}
 footer span {gap:6px}
 dialog {padding:0;margin:0 0 0 auto;border:0;max-width:100%;width:560px;height:100%;max-height:100%;color:var(--ink);overflow-wrap:anywhere}
@@ -159,7 +163,7 @@ dd {margin:0;text-align:right}
  .owner {max-width:85px}
  .tools {flex-wrap:wrap}
 }
-@media(max-width:870px) {
+@media(max-width:950px) {
  .bar {flex-wrap:wrap;padding-top:14px;gap:10px}
  nav {order:3;min-height:44px;width:100%;gap:24px}
  .heading {padding-top:24px}
@@ -169,6 +173,11 @@ dd {margin:0;text-align:right}
  .metric {gap:1px}
  .orderRow {flex-wrap:wrap}
  .orderRow .numbers {order:4;width:100%;padding-top:8px}
+ .returnRow {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 12px}
+ .returnRow .rowText {grid-column:1/3}
+ .returnRow .origin {width:auto}
+ .returnRow .badge {grid-column:2;justify-self:end;min-width:0}
+ .returnRow>svg {grid-row:1/3;grid-column:3}
  .due {width:auto}
  .version {display:none}
 }
@@ -218,8 +227,14 @@ dd {margin:0;text-align:right}
  .drawerHead {padding:12px 18px}
  .lineCard {padding:12px}
 }
+@media(max-width:475px) {
+ nav {display:grid;grid-template-columns:repeat(3,1fr);gap:0 4px}
+ nav a {text-align:center;font-size:13px}
+ nav a[aria-current=page] {background:#1d3b4c;border-radius:6px 6px 0 0}
+ .returnRow .badge {font-size:11px;padding-inline:6px}
+ .returnRow .origin {min-width:0}
+}
 @media(max-width:380px) {
- nav a {font-size:11px}
  .metric strong {font-size:21px}
  .metrics {gap:8px}
  .metricTitle {min-height:34px}

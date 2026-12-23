@@ -12,7 +12,7 @@ export function saveReport(root, report) {
   const target = join(directory, 'operations-' + report.today + '-' + report.digest + '.json');
   if (existsSync(target)) return false;
   const partial = join(directory, randomUUID() + '.partial');
-  writeFileSync(partial, JSON.stringify({ ...report, records: undefined, orders: undefined, dispatch: undefined }, null, 2) + '\n',
+  writeFileSync(partial, JSON.stringify({ ...report, records: undefined, orders: undefined, dispatch: undefined, returns: undefined }, null, 2) + '\n',
     { flag: 'wx', mode: 0o600, flush: true });
   try { linkSync(partial, target); }
   catch (error) { if (error.code === 'EEXIST') return false; throw error; }

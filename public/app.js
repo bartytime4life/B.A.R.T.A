@@ -28,7 +28,8 @@ const modeLabel = {verified:'Verified', missing:'No feed', invalid:'Rejected'};
 const empty = text => `<div class="empty">${e(text)}</div>`;
 let report, view, query='', filter='', role='', page=0, previous=[], current;
 const offline = !!window.operationsDemo;
-const views = { overview:'Shift overview', orders:'Order tracker', dispatch:'Outbound sales', records:'Records', checks:'Checks & feeds' };
+const views = { overview:'Shift overview', orders:'Order tracker', dispatch:'Outbound sales', returns:'Returns', records:'Records', checks:'Checks & feeds' };
+const stages = {pending:'Awaiting Desk',applied:'Counted by Desk',sent:'Sent to vendor',review:'Check links',unknown:'Limited evidence'};
 const last = r => r.versions[0].values;
 const count = n => n == null ? '—' : n.toLocaleString('en-US');
 const sourceNames = ['desk','purchasing','shipping','ledger'];
@@ -79,6 +80,9 @@ function overview() {
         <progress aria-label="${e(l.po)} line ${l.line} received" max="${Math.max(1,l.qty)}" value="${l.received}"></progress>
         <span class="fine"><span>${e(l.po)} · L${l.line}</span><span class="${overdue(l)?'late':''}">${overdue(l)?'Past due':'Due'} ${date(l.due)}</span></span></button>`).join('') :
         empty(report.metrics.orders?'No open order lines.':'Order feed unavailable.')}</section>
+    ${report.returns.length?`<section class="panel"><div class="panelhead"><h2>Returns</h2><a href="#returns">All returns ${icon('arrow',15)}</a></div>
+      <div class="feeds">${report.returns.slice(0,3).map(r=>`<button class="feedRow" data-act="returned" data-id="${report.returns.indexOf(r)}">
+        <span>${e(r.id)} · L${r.line}</span><span>${e(stages[r.state])} ${icon('arrow',14)}</span></button>`).join('')}</div></section>`:''}
     <section class="panel"><div class="panelhead"><h2>Source feeds</h2><a href="#checks">Inspect ${icon('arrow',15)}</a></div>
       <div class="feeds">${sourceNames.map(m=>feedRow(m)).join('')}</div>
     </section></aside></div>`;
@@ -92,18 +96,20 @@ function browse() {
   const types = [...new Set(report.records.map(r=>r.type))].sort().map(t=>[t,title(t)]);
   const filters = {
     dispatch:[['confirmed','Confirmed sales'],['fulfilled','Fulfilled sales']],
+    returns:[['customer','Customer returns'],['vendor','Vendor returns'],...Object.entries(stages)],
     orders:[['active','Active'],['late','Past due'],['received','Received'],['closed_short','Closed short']],
     records:types, checks:[['checked','Checked'],['partial','Partial'],['unavailable','Unavailable']]
   };
   const intro = {
     dispatch:'Follow each sale from Demand Desk to Shipping. Remaining excludes packed units and counts each shipped unit once. A dash means the record is insufficient.',
+    returns:'Review recorded customer returns and dispatched vendor returns by line. Only returns acknowledged by Demand Desk reduce fulfilled sales. Confirm credits in Ledger.',
     orders:'Compare each purchase order line with dock arrivals, posted receipts and vendor bills. Quantities are separate stages and never added together.',
     records:'Find a document, follow its links and compare revisions. Names are for display. Links use record IDs.',
     checks:'Coverage describes the evidence available for each check. Partial checks can still raise findings.' };
   return (view==='checks'?sourceCards():'')+`<section class="panel browse">
     <p class="intro">${intro[view]}</p>
     <div class="tools">${search(view==='orders'?'Search vendor, item or linked ID':'Search '+view)}
-    ${options('filter',view==='records'?'All record types':view==='orders'?'All orders':view==='dispatch'?'All sales':'All checks',filters[view],filter)}
+    ${options('filter',view==='records'?'All record types':view==='orders'?'All orders':view==='dispatch'?'All sales':view==='returns'?'All returns':'All checks',filters[view],filter)}
     ${view==='records'?options('role','All sources',Object.entries(labels),role):''}</div>
     <div id="list"></div></section>`;
 }
@@ -150,6 +156,14 @@ function saleRow(row) {
     <span class="due">${date(row.due,true)}<small>${e(title(row.status))}</small></span>
     ${saleNumbers(row)}${icon('arrow')}</button>`;
 }
+function returnRow(r) {
+  const tone = {pending:'partial',applied:'verified',sent:'verified',review:'high',unknown:'missing'}[r.state];
+  return `<button class="row returnRow" data-act="returned" data-id="${report.returns.indexOf(r)}">
+    <span class="rowText"><b>${e(r.item)} · ${count(r.qty)} ${r.kind==='customer'?'from customer':'to vendor'}</b>
+    <small>${e(r.id)} · L${r.line} · ${date(r.date,true)}${r.damaged?' · '+count(r.damaged)+' damaged':''}</small></span>
+    <span class="origin">${e(r.source)}<small>${e(r.signal || r.po)}</small></span>
+    ${badge(tone,stages[r.state])}${icon('arrow')}</button>`;
+}
 function recordRow(r) {
   const v = last(r);
   return `<button data-act="record" data-id="${report.records.indexOf(r)}" class="row recordRow">
@@ -175,6 +189,10 @@ function list() {
   }
   if(view==='dispatch') {
     rows=report.dispatch.filter(l=>(!filter || filter===l.status) && matches(l.id,l.item,...l.refs)); render=saleRow;
+  }
+  if(view==='returns') {
+    rows=report.returns.filter(r=>(!filter || filter===r.kind || filter===r.state) &&
+      matches(r.item, r.kind, ...r.refs, stages[r.state], r.date)); render=returnRow;
   }
   if(view==='records') {
     rows=report.records.filter(r=>(!filter || filter===r.type) && (!role || role===r.module) &&
@@ -223,14 +241,28 @@ function inspect(action,id,push=true) {
       ${f.refs.length?'<h3>Source records</h3>'+refs(f.refs):''}
       ${relatedLines(f.refs.filter(r=>!f.refs.some(n=>n.startsWith('PO-')) || r.startsWith('PO-')))}
       <h3>Check coverage</h3>${checkRow(report.checks.find(c=>c.code===f.code))}`;
+  } else if(action==='returned') {
+    const r=report.returns[id];
+    heading=r.kind==='customer'?'Customer return':'Vendor return';
+    sub=r.id+' / Line '+r.line+' · '+date(r.date,true);
+    const sale=report.dispatch.find(s=>s.id===r.signal);
+    html=`<p><b>${count(r.qty)} × ${e(r.item)}</b> · ${e(stages[r.state])}</p>
+      <p>Original ${r.kind==='customer'?'shipment':'arrival'} <b>${e(r.source)}</b>${r.sourceLine?' · Line '+r.sourceLine:''}</p>
+      ${r.kind==='customer'?`<dl><dt>Returned</dt><dd>${count(r.qty)}</dd><dt>Damaged</dt><dd>${count(r.damaged)}</dd>
+        <dt>Undamaged</dt><dd>${count(r.qty-r.damaged)}</dd></dl>`:''}
+      <div class="${r.state==='review'?'notice':'advice'}">${e(r.note)}</div>
+      ${sale?`<h3>Related sale</h3><button class="lineCard" data-act="sale" data-id="${report.dispatch.indexOf(sale)}">
+        <b>${e(sale.id)} ${icon('go',15)}</b>${saleNumbers(sale)}</button>`:''}
+      <h3>Source records</h3>${refs(r.refs)}${relatedLines([r.id])}`;
   } else if(action==='sale') {
     const row=report.dispatch[id];
-    const reminders=report.findings.filter(f=>f.code==='OPS01' && f.refs.includes(row.id));
+    const reminders=report.findings.filter(f=>f.code.startsWith('OPS') && f.refs.includes(row.id));
     heading=row.item; sub=row.id+' / '+title(row.status);
     html=`<div class="lineCard">${saleNumbers(row)}</div>
       <p>Demand Desk reports <b>${count(row.fulfilled)}</b> fulfilled. Shipping reports departures separately.</p>
       <div class="advice">${e(row.note)}</div>
       ${reminders.map(findingRow).join('')}
+      ${report.returns.filter(r=>r.signal===row.id).map(returnRow).join('')}
       <h3>Sale and shipments</h3>${refs(row.refs)}${relatedLines([row.id])}`;
   } else if(action==='order') {
     const l=report.orders[id];
@@ -248,6 +280,7 @@ function inspect(action,id,push=true) {
     const r=report.records[id];
     heading=r.id; sub=labels[r.module]+' / '+title(r.type);
     const v=last(r), linked= [...new Set([v.item,v.vendor,v.purchase_order,v.arrival,v.requisition,...(v.sources??[]),
+      v.shipment,...(v.returns??[]),...(v.shipments??[]),
       ...(v.lines??[]).flatMap(l=>[l.mr,l.item,l.purchase_order,l.demand_signal])].filter(Boolean))];
     html=refs(linked)+relatedLines([r.id])+'<h3>Revision history</h3>'+r.versions.map((v,i)=>`<details ${i===0?'open':''}>
       <summary>Revision ${v.rev} · ${e(title(v.values.status))}</summary>
@@ -301,7 +334,7 @@ function inspect(action,id,push=true) {
 }
 
 function download(kind) {
-  const {records,orders,dispatch,...summary}=report;
+  const {records,orders,dispatch,returns,...summary}=report;
   let blob;
   if(kind==='json') blob=new Blob([JSON.stringify(summary,null,2)+'\n'],{type:'application/json'});
   else {
