@@ -23,6 +23,12 @@ https://sales.example.internal {
 	reverse_proxy 127.0.0.1:4360
 }
 
+# This block already covers Workflow. Omit it if Workflow is not installed.
+https://work.example.internal {
+	import team
+	reverse_proxy 127.0.0.1:4370
+}
+
 https://buy.example.internal {
 	import team
 	reverse_proxy 127.0.0.1:4320

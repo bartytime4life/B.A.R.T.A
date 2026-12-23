@@ -1,5 +1,5 @@
 // Opt-in only. Run with trusted sibling checkouts. Data lives in a new temp site.
-// node scripts/suite-smoke.mjs [parent-of-checkouts]
+// node scripts/suite-smoke.mjs [parent-of-checkouts] [--workflow]
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -10,9 +10,15 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
 import { buildServer } from '../server.mjs';
+import { checkWorkflow } from './check-workflow.mjs';
 
-const parent = resolve(process.argv[2] || join(import.meta.dirname, '../..'));
+const { positionals, values:{ workflow } } = parseArgs({
+  allowPositionals:true, options:{ workflow:{ type:'boolean', default:false } }
+});
+assert.ok(positionals.length <= 1, 'Usage: node scripts/suite-smoke.mjs [parent-of-checkouts] [--workflow]');
+const parent = resolve(positionals[0] || join(import.meta.dirname, '../..'));
 const dock = ['bartytime4life-Shipping---Receiving', 'Shipping---Receiving']
   .find(name => existsSync(join(parent, name, 'store.mjs')));
 const repos = {
@@ -26,6 +32,7 @@ const required = {
 };
 const missing = Object.keys(repos).flatMap(k => required[k].map(f => join(repos[k], f)))
   .filter(path => !existsSync(join(parent, path)));
+if (workflow && !existsSync(join(parent,'Workflow','server.mjs'))) missing.push(join('Workflow','server.mjs'));
 if (missing.length) {
   console.error('Missing companion code in ' + parent + '\n  ' + missing.join('\n  '));
   console.error('Run node scripts/suite-smoke.mjs <parent-of-checkouts> with the runnable Shipping app.');
@@ -49,7 +56,7 @@ const site = {
 };
 const root = mkdtempSync(join(realpathSync(tmpdir()), 'sales-suite-'));
 const servers = [];
-let inventory;
+let inventory, store;
 
 function ledger(action) {
   const python = process.env.SALES_SMOKE_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
@@ -116,20 +123,59 @@ function purchasing(sql) {
   };
 }
 
-function dispatch(signal) {
-  const store = createStore(place({ SHIPPING_DATA_ROOT:root, SHIPPING_DB:join(root,'shipping','shipping.sqlite') }));
-  try {
-    const token = store.first({ login:'test-dock', name:'Test shipper', password:randomUUID() });
-    const user = store.who(token);
-    const { shipping, today } = store.state(user);
-    const sale = shipping.sales.find(s => s.lines.some(l => l.demand_signal === signal));
-    assert.equal(sale?.customer, 'CUS-0001');
-    assert.equal(sale.ship_to, '1 Test Lane');
-    return store.act(user,'shipment',{
+function shippingDesk(signal) {
+  store = createStore(place({ SHIPPING_DATA_ROOT:root, SHIPPING_DB:join(root,'shipping','shipping.sqlite') }));
+  const token = store.first({ login:'test-dock', name:'Test shipper', password:randomUUID() });
+  const user = store.who(token);
+  const { shipping, today } = store.state(user);
+  const sale = shipping.sales.find(s => s.lines.some(l => l.demand_signal === signal));
+  assert.equal(sale?.customer, 'CUS-0001');
+  assert.equal(sale.ship_to, '1 Test Lane');
+  return {
+    dispatch:qty => store.act(user,'shipment',{
       key:randomUUID(), sale:sale.id, customer:sale.customer, ship_to:sale.ship_to,
-      sent:true, date:today, carrier:'Test carrier', lines:[{ demand_signal:signal, qty:2 }]
-    },token).id;
-  } finally { store.close(); }
+      sent:true, date:today, carrier:'Test carrier', lines:[{ demand_signal:signal, qty }]
+    },token).id,
+    receive:shipment => store.act(user,'customerReturn',{
+      key:randomUUID(), shipment, date:today, lines:[{ line:1, qty:1, damaged_qty:0 }]
+    },token).id,
+    cancel:id => store.act(user,'cancel',{ id, reason:'Synthetic correction' },token)
+  };
+}
+
+async function checkReturn({ shipping, shipment, plan, id, api }) {
+  async function publish(action) {
+    const [{ version }] = await plan('desks');
+    await plan('desks', { id, version, action });
+    await plan('outbox', { command:'publish' });
+  }
+  async function status(step, review, filled) {
+    const [order] = (await api('refresh')).orders;
+    assert.deepEqual([order.review, order.filled], [review, filled], step);
+    return order;
+  }
+  // Each stock change makes Desk reconcile the latest Shipping events.
+  const stock = (direction, qty) => publish({
+    type:'adjust', item:'Kit', location:'Main', direction, qty, reason:'Synthetic stock count'
+  });
+  shipping.dispatch(1);
+  await stock('in', 3);
+  await status('Both shipments acknowledged', false, true);
+  const arrival = shipping.receive(shipment);
+  const pending = await status('Return awaiting Desk', true, false);
+  assert.deepEqual([pending.returns[0].id,pending.returns[0].state,pending.signals[0].balance],
+    [arrival,'pending',null]);
+  await stock('in', 1);
+  await publish({ type:'return', arrival, location:'Main', refund:false });
+  const reopened = await status('Return acknowledged by Desk', false, false);
+  assert.equal(reopened.returns[0].state, 'applied');
+  assert.equal(reopened.signals[0].balance.remaining, 1);
+  shipping.cancel(arrival);
+  await status('Dock cancellation awaiting Desk reversal', true, false);
+  await stock('out', 1);
+  const complete = await status('Return reversed by Desk', false, true);
+  assert.deepEqual(complete.returns, []);
+  assert.equal(complete.signals[0].balance.remaining, 0);
 }
 
 async function run() {
@@ -180,7 +226,8 @@ async function run() {
   assert.deepEqual([signal.item,signal.qty,signal.price,signal.dueDate], ['KIT',3,12345,week(4)]);
 
   const need = requestParts();
-  const shipment = dispatch(signal.id);
+  const shipping = shippingDesk(signal.id);
+  const shipment = shipping.dispatch(2);
   const report = buildReport(readSnapshot(root));
   const [line] = report.dispatch;
   assert.deepEqual([line.id,line.shipped,line.remaining], [signal.id,2,1]);
@@ -188,6 +235,14 @@ async function run() {
   const request = report.records.find(r => r.type === 'requisition');
   const [part] = request.versions[0].values.lines;
   assert.deepEqual([part.mr,part.item,part.qty], [need,'TUBE',5]);
+  if (report.sales) {
+    const sale = report.sales.find(s => s.reference === booked.reference);
+    assert.ok(sale, 'Operations omitted the Sales reference');
+    assert.deepEqual([sale.id, sale.signals], [booked.id, [signal.id]]);
+    for (const ref of [signal.id, need, request.id, shipment]) {
+      assert.ok(sale.refs.includes(ref), 'Missing Operations link to ' + ref);
+    }
+  }
   saveReport(root,report);
 
   const preview = JSON.parse(ledger('read'));
@@ -203,6 +258,11 @@ async function run() {
   assert.deepEqual([material.id, material.item, material.qty, material.documents[0].id], [need, 'TUBE', 5, request.id]);
   const [departure] = final.orders[0].shipments;
   assert.deepEqual([departure.id,departure.lines[0].qty], [shipment,2]);
+  if (workflow) await checkWorkflow({
+    directory:join(parent,'Workflow'), root, reference:booked.reference,
+    signal:signal.id, need, request:request.id, shipment
+  });
+  await checkReturn({ shipping, shipment, plan, id, api });
   return [booked.id,signal.id,need,request.id,shipment].join(' → ');
 }
 
@@ -211,8 +271,10 @@ try {
   trace = await run();
 } finally {
   await Promise.all(servers.map(server => new Promise(done => server.close(done))));
+  store?.close();
   inventory?.close();
   rmSync(root, { recursive:true, force:true, maxRetries:4 });
 }
-console.log('PASS • Six apps • ' + trace);
-console.log('3 kits sold, 5 tubes requested, 2 kits shipped, 1 left. Ledger shows 2 to invoice at $123.45 each.');
+console.log('PASS • ' + (workflow ? 'Seven' : 'Six') + ' apps • ' + trace);
+console.log('3 kits sold, 5 tubes requested. Ledger showed 2 to invoice at $123.45 each after the first shipment.');
+console.log('Shipped the last kit, recorded a return, acknowledged it in Desk and reversed it. All 3 kits fulfilled.');

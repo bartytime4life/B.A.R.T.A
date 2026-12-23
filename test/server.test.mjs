@@ -69,6 +69,9 @@ test('default is local, private configuration requires HTTPS and the demo ignore
   assert.equal(config.host, '127.0.0.1');
   assert.equal(config.port, 4360);
   assert.equal(config.links.desk, 'http://127.0.0.1:4387');
+  assert.equal(config.links.workflow, 'http://127.0.0.1:4370');
+  assert.deepEqual(configuration({ SALES_ORIGIN: origin }).links, {});
+  assert.throws(() => configuration({ SALES_WORKFLOW_URL:'http://work.example.test' }));
   for (const settings of [
     { SALES_ORIGIN: 'http://sales.example.test' }, { SALES_ORIGIN: origin + '/sales' },
     { SALES_BIND: '192.168.1.5', SALES_ORIGIN: origin }, { SALES_BIND: '0.0.0.0' },
@@ -86,7 +89,7 @@ test('default is local, private configuration requires HTTPS and the demo ignore
 test('first manager signs in locally, proxy preserves HTTPS origin and private links after restart', async t => {
   const { start, env } = workspace(t);
   const proxy = { SALES_ORIGIN: origin, SALES_OPERATIONS_URL: 'https://operations.example.test',
-    SALES_DESK_ID: 'team', DESK_POS_TOKEN: 'fixture-token-only' };
+    SALES_WORKFLOW_URL:'https://work.example.test', SALES_DESK_ID: 'team', DESK_POS_TOKEN: 'fixture-token-only' };
   assert.throws(() => buildServer(configuration({ ...env, ...proxy })), /manager/);
   const local = (await start())();
   assert.equal((await local('/api/session')).body.setup, true);
@@ -107,7 +110,8 @@ test('first manager signs in locally, proxy preserves HTTPS origin and private l
   assert.match(login.issued, /^__Host-sales=/);
   for (const attribute of ['HttpOnly','SameSite=Strict','Path=/','Secure']) assert.ok(login.issued.split('; ').includes(attribute));
   const { body } = await privatePage('/api/state');
-  assert.deepEqual(body.links, { operations: proxy.SALES_OPERATIONS_URL });
+  assert.deepEqual(body.links, { operations: proxy.SALES_OPERATIONS_URL, workflow:proxy.SALES_WORKFLOW_URL });
+  assert.equal(body.setup.mode,'proxy');
   assert.equal(body.deskId, 'team');
   assert.equal(body.orders[0].total, 3750);
   assert.doesNotMatch(JSON.stringify(body), /fixture-token-only|password|"salt"|"key"/);
@@ -195,6 +199,10 @@ test('demo provides the documented partial dispatch, matching materials and isol
   assert.equal(partial.filled, false);
   assert.equal(partial.materials[0].documents[1].id, 'PO-4001');
   assert.equal(data.orders.filter(o => o.filled).length, 1);
+  assert.equal('customerReturns' in data,false);
+  const returned = data.orders.find(o=>o.id==='SO-1004');
+  assert.equal(returned.returns[0].id,'AV-0001');
+  assert.equal(returned.signals[0].balance.remaining,11);
   await sample('/api/orders', { ...data.orders.find(o => o.stage === 'confirmed'), action: 'send' }, 409);
   await sample('/api/orders', quote);
   assert.equal((await sample('/api/state')).body.orders.length, 9);

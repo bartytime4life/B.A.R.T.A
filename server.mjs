@@ -9,6 +9,7 @@ import { parseArgs } from 'node:util';
 import { Accounts } from './lib/accounts.mjs';
 import { Orders, Problem, requireThat, tracked } from './lib/orders.mjs';
 import { configuration } from './lib/config.mjs';
+import { setupSummary } from './lib/setup.mjs';
 import { readFeeds, readSite } from './lib/feeds.mjs';
 import { seed } from './lib/demo.mjs';
 
@@ -108,8 +109,8 @@ export function buildServer(config) {
       requireThat(user, 'Sign in again.', 401);
       if (!post && ['/api/state','/api/refresh'].includes(route)) {
         const data = snapshot(route === '/api/refresh');
-        const { sales, shipments, requirements, purchases, ...publicData } = data;
-        return send({ ...publicData, user, demo:!!demo, links:config.links,
+        const { sales, shipments, customerReturns, requirements, purchases, ...publicData } = data;
+        return send({ ...publicData, user, demo:!!demo, links:config.links ?? {}, setup:setupSummary(config,data),
           deskId: desk?.deskId || null, orders:orders.list().map(o => tracked(o,data)),
           team:user.role === 'manager' ? accounts.list() : [] });
       }

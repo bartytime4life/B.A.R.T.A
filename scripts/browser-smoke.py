@@ -1,4 +1,4 @@
-"""Optional browser checks. Requires Python Playwright and Google Chrome. Uses only the isolated demo."""
+"""Optional checks with Playwright and Chrome. Uses disposable in-memory Sales servers."""
 from contextlib import contextmanager
 from pathlib import Path
 from subprocess import Popen, PIPE
@@ -10,14 +10,16 @@ OUT = ROOT / "dist" / "layouts"
 OUT.mkdir(parents=True, exist_ok=True)
 START = """
 import { buildServer } from './server.mjs';
-const server = buildServer({demo:true, links:{}});
+const server = buildServer(process.argv[1] === 'demo'
+  ? { demo:true, links:{} }
+  : { links:{workflow:'https://work.example.test'} });
 server.listen(0, '127.0.0.1', () => console.log(server.address().port));
 """
 
 
 @contextmanager
-def sample():
-    proc = Popen(["node", "--input-type=module", "-e", START], cwd=ROOT, text=True, stdout=PIPE)
+def sample(mode="demo"):
+    proc = Popen(["node", "--input-type=module", "-e", START, mode], cwd=ROOT, text=True, stdout=PIPE)
     try:
         port = int(proc.stdout.readline())
         yield f"http://127.0.0.1:{port}/"
@@ -53,9 +55,25 @@ def exercise(browser, width, height):
             page.wait_for_selector("#history li")
             capture("detail")
             click("close")
+            page.locator("#search").fill("AV-0001")
+            expect(page.locator("table.orders tbody tr")).to_have_count(1)
+            page.locator("tr[data-order]").first.click()
+            page.wait_for_selector("#history li")
+            expect(page.locator("dialog")).to_contain_text("11 remaining")
+            expect(page.locator("dialog")).to_contain_text("AV-0001 · 1 returned · 1 damaged")
+            expect(page.locator("dialog")).to_contain_text("Counted by Desk")
+            click("copy")
+            expect(page.locator('[data-action="copy"]')).not_to_have_text("Copy reference")
+            page.get_by_text("Customer returns", exact=True).scroll_into_view_if_needed()
+            capture("return")
+            click("close")
+            page.locator("#search").fill("")
             for view in ["stock", "connections", "customers"]:
                 page.locator(f'[data-page="{view}"]').click()
                 page.wait_for_selector(f'[data-page="{view}"].active')
+                if view == "connections":
+                    expect(page.locator("main")).to_contain_text("Workflow")
+                    expect(page.locator("main a")).to_have_count(0)
                 capture(view)
             page.locator("[data-customer]").first.click()
             page.wait_for_selector("#quote")
@@ -88,6 +106,23 @@ def exercise(browser, width, height):
                 click("csv")
             assert "370.35" in exported.value.path().read_text(encoding="utf-8-sig")
             assert not errors, errors
+            if width in (390, 1470):
+                with sample("standalone") as standalone:
+                    # Use a fresh browser context so sample cookies cannot affect setup.
+                    local = browser.new_page(viewport={"width": width, "height": height})
+                    local.set_default_timeout(7000)
+                    try:
+                        local.goto(standalone)
+                        local.locator("#setup [name=login]").fill("tester")
+                        local.locator("#setup [name=password]").fill("Disposable local workspace")
+                        local.locator("#setup button").click()
+                        local.locator('[data-page="connections"]').click()
+                        expect(local.locator(".setup")).to_contain_text("SALES_DATA_ROOT")
+                        expect(local.locator(".connect a")).to_have_attribute("href", "https://work.example.test")
+                        assert local.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+                        local.screenshot(path=OUT / f"setup-{width}.png", full_page=True)
+                    finally:
+                        local.close()
             print(f"PASS {width} × {height}")
         except Exception:
             print("Page errors", errors)

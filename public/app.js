@@ -162,7 +162,8 @@ function search(prompt, csv=false) {
 const includes = text => text.toLowerCase().includes(query.toLowerCase().trim());
 const results = () => data.orders.filter(o => matches(o,filter) && includes([
   o.id,o.reference,o.po,o.customer,o.customerId,o.stage,...o.lines.map(l=>l.item),...o.signals.map(s=>s.id),
-  ...o.shipments.flatMap(s=>[s.id,s.tracking]),...o.materials.flatMap(m=>[m.id,m.item,...m.documents.map(d=>d.id)])].join(' ')));
+  ...o.shipments.flatMap(s=>[s.id,s.tracking]),...o.returns.map(r=>r.id),...o.signals.flatMap(s=>s.returns||[]),
+  ...o.materials.flatMap(m=>[m.id,m.item,...m.documents.map(d=>d.id)])].join(' ')));
 function empty(title, note, action='') {
   return `<div class="empty"><h3>${title}</h3><p>${note}</p>${action}</div>`;
 }
@@ -170,8 +171,10 @@ function stage(o) {
   if (o.review) return badge('retry','Check records');
   if (o.filled) return badge('fulfilled','Fulfilled');
   if (o.stage==='sent') {
+    const returned = o.returns.filter(r=>r.state==='applied').reduce((n,r)=>n+r.qty,0);
     const dispatched = o.shipments.filter(s=>['shipped','delivered'].includes(s.status)).reduce((n,s)=>n+quantity(s),0);
-    if (dispatched) return badge('shipped',dispatched<quantity(o)?'Part shipped':'Dispatched');
+    if (returned && returned===dispatched) return badge('confirmed','Returned');
+    if (dispatched) return badge('shipped',dispatched-returned<quantity(o)?'Part shipped':'Dispatched');
   }
   return badge(o.stage,status[o.stage]);
 }
@@ -216,25 +219,41 @@ function directoryRows() {
       `<td>${esc(r.id)}</td><td>${esc(r.unit)}</td><td class="right money">${r.available??'Unknown'}</td>`}</tr>`).join('')}</tbody></table>`;
 }
 
+function openApp(key,label='Open') {
+  return data.links[key] ? `<a class="link" href="${esc(data.links[key])}" target="_blank" rel="noopener noreferrer">${label} ${icon('launch')}</a>` : '';
+}
 function connections() {
   const apps = [
     ['desk','Production Demand Desk','send','Send confirmed lines through the local POS connector. Desk publishes sales and material needs.'],
     ['purchasing','Purchasing Manager','stock','View component availability. Buyers review material requests in Purchasing.'],
-    ['shipping','Shipping & Receiving','shipping','Trace dispatches and tracking numbers on an order after Desk publishes it.'],
+    ['shipping','Shipping & Receiving','shipping','Trace dispatches, tracking numbers and customer returns after Desk publishes a sale.'],
     ['ledger','Accounting · Ledger','customers','Choose shared customers. Invoices and payments stay in Ledger.'],
     ['operations','Operations','operations','Read the latest saved Operations summary. Run Operations with --watch to save reports.']
   ];
-  return `<p class="muted">Refresh after each app publishes. A loaded feed describes saved files, not a live server check.</p>
+  const mode = {local:'This computer',proxy:'HTTPS proxy',https:'Direct HTTPS',demo:'Demo'}[data.setup.mode];
+  const checks = data.setup.checks.filter(c=>!c.source);
+  return `<p class="muted">Refresh after each app publishes. Sales checks saved files. Open each link to check the live app.</p>
+    ${data.demo?'':`<details class="card setup" ${!data.setup.ok||!data.site?'open':''}>
+      <summary>Host setup · ${mode}</summary>
+      ${checks.map(c=>`<div><h4>${esc(c.name)}</h4><p class="muted">${esc(c.note)}</p></div>`).join('')}</details>`}
     <section class="grid connect">${apps.map(([key,name,symbol,desc])=>{
       const f=data.feeds[key], ops=data.operations;
+      const check=data.setup.checks.find(c=>c.source===key);
       const state = {missing:'No files',unconfigured:'Not connected',verified:key==='operations'?'Summary loaded':'Files verified',invalid:'Check files',sample:'Sample'}[f.state];
       return `<div class="card info-card"><div class="between"><div class="pair"><span class="symbol">${icon(symbol)}</span><h3>${name}</h3></div>
-        ${data.links[key]?`<a class="link" href="${esc(data.links[key])}" target="_blank" rel="noopener noreferrer">Open ${icon('launch')}</a>`:''}</div>
+        ${openApp(key)}</div>
         <div class="row wrap status">${badge(f.state,state)}<small>${f.latestAt?esc(f.latestAt.slice(0,10)):''}</small></div><p class="muted">${desc}</p>
         ${key==='desk'?`<div class="message">${data.deskId?'Sending configured for '+esc(data.deskId):'Sending is off. Configure a desk ID and POS token on the host.'}</div>`:''}
         ${key==='operations'&&ops?`<div class="message">${ops.findings} findings · ${ops.high} high priority · ${date(ops.today)}</div>`:''}
+        ${!data.demo&&check?`<p class="check-note">${esc(check.note)}</p>`:''}
         ${f.issue?`<div class="message warn">${esc(f.issue)}</div>`:''}</div>`;
-    }).join('')}</section>`;
+    }).join('')}
+      <div class="card info-card"><div class="between"><div class="pair"><span class="symbol">${icon('connections')}</span><h3>Workflow</h3></div>
+        ${openApp('workflow')}</div>
+        <div class="row status">${badge('optional',data.links.workflow?'Launch link':'Optional')}</div>
+        <p class="muted">Copy a sent order’s reference into Order progress in Workflow to follow tasks across the team. Workflow reads the same published files.</p>
+        ${!data.demo&&!data.links.workflow?'<p class="check-note">Set SALES_WORKFLOW_URL on the host to add a private link.</p>':''}</div>
+    </section>`;
 }
 function team() {
   return `<section class="card panel"><div class="toolbar"><h3>Workspace access</h3>
@@ -268,19 +287,32 @@ function materials(o) {
       <p class="muted">Quantities are net material needs from Desk. They can cover multiple sales and forecasts.</p></section>`;
 }
 
+function balance(s) {
+  const b = s.balance;
+  if (!b) return '<p class="muted">Remaining quantity unavailable until records agree.</p>';
+  return `<div class="balance stack small">
+    <div class="between wrap"><span>${b.dispatched} dispatched · ${b.packed} packed</span><strong>${b.remaining} remaining</strong></div>
+    <small>${b.counted} dispatched units counted by Desk · ${b.unconfirmed} awaiting Desk${b.applied?' · '+b.applied+' returned':''}</small></div>`;
+}
 function delivery(o) {
   if (!['sent','retry','sending'].includes(o.stage)) return '';
   const signal = o.signals.map(s=>`<div><h4>${esc(s.id)} · ${esc(s.description)}</h4>
-      <small>${esc(s.status)} · ${s.fulfilledQty??'Unknown'} of ${s.qty} counted by Desk</small></div>`).join('');
+      <small>Desk reports ${s.fulfilledQty??'unknown'} of ${s.qty} fulfilled</small>${balance(s)}</div>`).join('');
   const shipment = o.shipments.map(s=>`<div class="between wrap">
     <div><h4>${esc(s.id)} · ${quantity(s)} units</h4><small>${esc([s.carrier,s.tracking,s.shippedDate].filter(Boolean).join(' · '))}</small></div>
     ${badge(s.status)}</div>`).join('');
-  return `<section class="stack segment no-print"><div class="between"><h3>Demand & shipping</h3>
+  const arrivals = o.returns.map(r=>`<div class="between wrap">
+    <div><h4>${esc(r.id)} · ${r.qty} returned${r.damaged?' · '+r.damaged+' damaged':''}</h4>
+    <small>${date(r.date)} · ${esc(r.shipment)} line ${r.sourceLine} · ${esc(r.signal)}</small></div>
+    ${r.state==='applied'?badge('verified','Counted by Desk'):r.state==='pending'?badge('confirmed','Awaiting Desk'):badge('retry','Check return')}</div>`).join('');
+  return `<section class="stack segment no-print"><div class="between wrap"><h3>Demand & shipping</h3>
     <small>${o.accepted} of ${o.lines.length} lines accepted</small></div>
+    ${o.review?`<div class="message warn"><ul class="review-notes">${o.reasons.map(reason=>`<li>${esc(reason)}</li>`).join('')}</ul></div>`:''}
     ${signal||'<p class="muted">No matching sale published yet. Check the Desk feed and refresh after publication.</p>'}
     ${shipment||'<p class="muted">No linked dispatch in the current feed.</p>'}
-    ${o.review?'<div class="message warn">Check changes, returns or delivery details in Desk and Operations before taking further action.</div>':''}
-    <p class="muted">Desk may already count shipped units. Verify balances in Operations and invoices in Ledger.</p></section>`;
+    ${arrivals?`<h3>Customer returns</h3>${arrivals}<p class="muted">Confirm the customer’s choice in Desk and check Ledger for credits before replacing goods.</p>`:''}
+    <p class="muted">Remaining excludes packed units and dispatches awaiting Desk. Check Operations before promising delivery.</p>
+    ${o.signals.length&&data.links.workflow?`<div class="between wrap"><small>Find this reference in Order progress</small>${openApp('workflow','Open Workflow')}</div>`:''}</section>`;
 }
 
 async function detail(id) {
@@ -300,7 +332,8 @@ async function detail(id) {
     <p>${data.demo?'SAMPLE · ':''}${date(o.created.slice(0,10))}</p></div>
     <div class="between wrap"><h2>${esc(o.customer)}</h2>${stage(o)}</div>
     <div class="grid"><div><small>Due date</small><h4>${date(o.dueDate)}</h4></div><div><small>Customer PO</small><h4>${esc(o.po||'—')}</h4></div>
-      <div><small>Ship to</small><p>${esc(o.shipTo||'—')}</p></div><div><small>Reference</small><p>${esc(o.reference)}</p><small>${esc(o.customerId)}</small></div></div>
+      <div><small>Ship to</small><p>${esc(o.shipTo||'—')}</p></div><div><small>Reference</small><p class="reference">${esc(o.reference)}</p>
+        <div class="row wrap"><small>${esc(o.customerId)}</small><button type="button" class="link no-print" data-action="copy" aria-live="polite">Copy reference</button></div></div></div>
     <section class="stack segment"><h3>Products</h3>
       ${o.lines.map(l=>`<div class="order-line"><div><h4>${esc(l.item)}</h4><small>${l.qty} × ${money(l.price)}</small></div>
         <b class="money">${money(l.qty*l.price)}</b></div>`).join('')}
@@ -437,6 +470,20 @@ async function execute(target) {
     case 'new': return editor(null);
     case 'edit': return editor(active);
     case 'print': return window.print();
+    case 'copy': {
+      try {
+        await navigator.clipboard.writeText(active.reference);
+        target.textContent='Copied';
+      } catch {
+        const range=document.createRange();
+        range.selectNodeContents($('.reference',drawer));
+        const selection=window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        target.textContent='Selected · copy manually';
+      }
+      return;
+    }
     case 'csv': return csv();
     case 'close':
       if (!editing || confirm('Discard these unsaved changes?')) drawer.close();

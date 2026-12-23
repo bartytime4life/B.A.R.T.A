@@ -18,6 +18,24 @@ jobs:
         with:
           node-version: 24
       - run: npm run check
+      - name: Check Windows launcher without pausing
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $report = .\Check-Setup.cmd --json | ConvertFrom-Json
+          if (!$report.ok -or $report.mode -ne 'local') { throw 'Check-Setup.cmd failed' }
+  proxy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate the private Caddy configuration
+        run: |
+          docker run --rm --network none --read-only --tmpfs /data --tmpfs /config --tmpfs /tmp \
+            -v "$PWD/docs/Caddyfile.example:/etc/caddy/Caddyfile:ro" caddy:2-alpine \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 8

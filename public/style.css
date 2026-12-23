@@ -131,6 +131,14 @@ td.tight svg { width:15px; vertical-align:middle }
 .info-card .message { margin-top:12px }
 .connect { margin-top:18px; align-items:start }
 .connect .card { min-width:0; height:100% }
+.setup { margin-top:18px; padding:16px 22px; overflow-wrap:anywhere }
+.setup summary { cursor:pointer; font-weight:650; color:var(--accent) }
+.setup div,.check-note { border-top:1px solid var(--line); margin-top:12px; padding-top:12px }
+.check-note { font-size:13px }
+.balance { margin-top:8px; padding:10px 12px; background:var(--page); border-radius:9px; font-size:13px }
+.balance strong { color:var(--accent) }
+.reference { user-select:all }
+.review-notes { display:grid; gap:6px; padding-left:15px }
 dialog { margin:0 0 0 auto; inset:0; height:100dvh; max-height:none; width:min(640px,100%); max-width:100%; padding:0; color:inherit; border:0; background:white; overflow:auto; overscroll-behavior:contain }
 dialog::backdrop { background:#092a2466; backdrop-filter:blur(2px) }
 body:has(dialog[open]) { overflow:hidden }

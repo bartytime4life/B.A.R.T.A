@@ -4,14 +4,15 @@ Create a quote, confirm the order and follow it from production planning to the 
 
 **Node.js 24** · **No runtime packages to install** · **One SQLite database per site** · **USD**
 
-[Download Sales](https://github.com/bartytime4life/Sales/archive/refs/heads/main.zip) · [Connect all six apps](docs/companions.md) · [Private HTTPS setup](#share-sales-with-the-team) · [Run the integration test](#verify-the-workflow)
+[Download Sales](https://github.com/bartytime4life/Sales/archive/refs/heads/main.zip) · [Connect the apps](docs/companions.md) · [Check the host](docs/companions.md#check-the-sales-host) · [Private HTTPS setup](#share-sales-with-the-team) · [Run the integration test](#verify-the-workflow)
 
 ## Try it in two minutes
 
 1. Extract the ZIP and double-click **Demo.cmd** on Windows or run `node server.mjs --demo`. Open [the sample workspace](http://127.0.0.1:4361/).
 2. Open **SO-1008**. Compare the ten units ordered with the four dispatched. Scroll down to the Demand Desk and Shipping records. Both can refer to the same four units. Under **Materials & purchasing**, follow the wheel requirement to the issued purchase order.
-3. Open **Customers**, choose **New quote** and enter a finished product, due date, quantity and unit price. Save it, print it or save as PDF, then select **Confirm order**. Use **Revise** if the buyer makes a change.
-4. Filter the order list, search by customer or PO and export the matching rows as CSV. Stop the server with Ctrl+C.
+3. Search for **AV-0001**. Open **SO-1004** and scroll down to **Customer returns**. Two units left the dock and one came back damaged. Desk counts one fulfilled, leaving eleven of twelve outstanding.
+4. Open **Customers**, choose **New quote** and enter a finished product, due date, quantity and unit price. Save it, print it or save as PDF, then select **Confirm order**. Use **Revise** if the buyer makes a change.
+5. Filter the order list, search by customer or PO and export the matching rows as CSV. Stop the server with Ctrl+C.
 
 The sample uses fictional records in memory. It ignores real connections and cannot send orders.
 
@@ -30,9 +31,10 @@ The local database is `.barta-sales/sales.sqlite` in the server user's home dire
 | --- | --- |
 | [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | Books each confirmed line through the authenticated POS endpoint on the same host. Matches published demand signals by Sales reference and product. |
 | [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | Shows available component stock by SKU and traces material needs to requisitions and purchase orders. Desk computes net requirements. Purchasing owns requests, approvals and receipts. |
-| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | Ships against Desk signals. Sales shows the linked dispatch, carrier, tracking and status. The shorter [Shipping repository](https://github.com/bartytime4life/Shipping---Receiving) contains the plan. |
+| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | Use the runnable dock with `store.mjs`. Sales traces dispatches, tracking, physical returns and the return decisions published by Desk. |
 | [Accounting](https://github.com/bartytime4life/Accounting) | Select a shared Ledger customer and shipping address. Ledger matches shipped units to Desk prices for human invoice review. No invoice or payment is posted by Sales. |
 | [Operations](https://github.com/bartytime4life/Operations) | Reconciles the apps' published records. Sales reads the latest dated summary in `reconcile` when available. Start Operations with `--watch --report` to save one now. |
+| [Workflow](https://github.com/bartytime4life/Workflow) (optional) | Open a sent order and choose **Copy reference**. After Desk publishes, paste the full reference into **Order progress** in Workflow to find the related tasks. |
 
 Follow [the companion setup guide](docs/companions.md) to use the same existing `site.json` and `outbox` root in each service. The first configured site ID is bound to the Sales database. Outboxes are read-only here. No Sales process opens another application's database.
 
@@ -50,13 +52,17 @@ Use a USD desk with a Week 1 Monday and dates inside its horizon. Match its fini
 
 **Interrupted handoff.** A multi-line order can be accepted in part. Sales remembers every acknowledged line. Retry the same order on the same desk. A lost response reuses the original source and line ID. An explicit product or calendar rejection on the first attempt allows revision. If a later line fails, correct the catalog or calendar in Desk before retrying. After a possible booking, make corrections and cancellations in Desk. Check Shipping and Ledger for downstream work. Never resend as a new order just to clear a warning.
 
-**Reading totals.** Booked value is the original Sales commitment, including orders sent to Desk. Later returns, invoice credits, tax and freight are outside that figure. Due counts include overdue bookings without verified completion. Available stock covers published purchasing bins and does not reserve finished goods. Review missing feeds and flagged orders before making promises.
+**Check the host.** Run `node scripts/check-site.mjs` or `.\Check-Setup.cmd` in the same environment as Sales before sharing it. On the **Connections** page, expand **Host setup** to review the configuration and refresh after publishing. These checks read settings and files. Test logins, links and certificate trust separately. See [setup results and exit codes](docs/companions.md#check-the-sales-host).
+
+**Reading totals.** Booked value is the original Sales commitment, including orders sent to Desk. Later returns, invoice credits, tax and freight are outside that figure. Due counts include overdue bookings without verified completion. Available stock covers published purchasing bins and does not reserve finished goods.
+
+**Following returns.** Use the `AV-`, `SH-` or `DS-` number to find an order. An arrival pending a Desk decision puts the order under **Check records**. After Desk acknowledges the return, its fulfilled quantity already reflects that decision. Sales subtracts fulfillment, dispatches still awaiting Desk and packed units from the order quantity once each. It withholds the remaining quantity when records conflict or required evidence is missing. Verify corrections in the source apps. Sales never authorizes replacement goods or posts a refund.
 
 ## Share Sales with the team
 
 Set up the first manager on loopback before using either mode. Use a trusted certificate, restrict access to authorized LAN or VPN clients, and keep the raw service ports off the public internet.
 
-- **Private website.** Follow the [Caddy setup](docs/companions.md#same-host-https-with-caddy) using [Caddyfile.example](docs/Caddyfile.example). Set `SALES_ORIGIN=https://sales.example.internal` without a trailing slash. Leave Sales on `127.0.0.1:4360` behind the same-host proxy. Set `SALES_PURCHASING_URL`, `SALES_SHIPPING_URL` and `SALES_LEDGER_URL` to the respective private HTTPS origins to add launch links. Each app has its own login.
+- **Private website.** Follow the [Caddy setup](docs/companions.md#same-host-https-with-caddy) using [Caddyfile.example](docs/Caddyfile.example). Set `SALES_ORIGIN=https://sales.example.internal` without a trailing slash. Leave Sales on `127.0.0.1:4360` behind the same-host proxy. Set `SALES_PURCHASING_URL`, `SALES_SHIPPING_URL`, `SALES_LEDGER_URL` and optionally `SALES_WORKFLOW_URL` to their private HTTPS origins to add launch links. Each app has its own login.
 - **Direct LAN HTTPS.** Set `SALES_BIND` to the host's private IPv4 address, `SALES_PORT=4360`, `SALES_ORIGIN=https://sales.example.internal:4360`, and `SALES_CERT` and `SALES_KEY` to the full PEM certificate chain and key paths. Use the exact hostname on the certificate and point it at that address in internal DNS. Allow only the team subnet through the firewall.
 - **Local-only apps.** Desk and Operations keep their loopback interfaces. Sales sends orders and reads status on the host. For their full interfaces use the server workstation or the [authorized planner instructions](docs/companions.md#local-operator-access).
 
@@ -73,4 +79,6 @@ The first command uses Node's test runner. The optional TLS test uses the OpenSS
 
 The second command needs Node 24, Python 3.11+ with Ledger dependencies and trusted sibling checkouts named `production-demand-desk`, `purchasing-manager`, `Accounting`, `Operations` and `bartytime4life-Shipping---Receiving`. It also recognizes `Shipping---Receiving` if it contains the runnable dock. Override the Python executable with `SALES_SMOKE_PYTHON` if needed.
 
-The test creates an isolated temporary site. Three kits at $123.45 need six tubes. One in stock leaves a request for five. Shipping dispatches two kits, Operations sees one remaining, and Ledger previews two units to invoice. The script verifies each link and removes its test data.
+The test creates an isolated temporary site. Three kits at $123.45 need six tubes. One in stock leaves a request for five. Shipping dispatches two kits, Operations sees one remaining, and Ledger previews two units to invoice. The test dispatches the last kit and follows a return through acknowledgement and reversal. It removes its test data when finished.
+
+With an additional `Workflow` checkout, run `node scripts/suite-smoke.mjs /path/to/parent-of-checkouts --workflow`. This also verifies the same order in Workflow, the links to its documents, the open tasks and stable task IDs after refresh.
