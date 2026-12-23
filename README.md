@@ -182,7 +182,7 @@ Vendor bills and payments are recorded only in Ledger, so nothing is entered twi
 2. In Ledger, choose **Settings → Purchasing Manager → Read orders**.
 3. In Ledger, enter each bill from its order under **Bills → Orders**. Correct, pay or void it there too.
 
-**Awaiting delivery** means Ledger is holding payment until the goods are received here. **On hold** means Ledger could not check the order. An order with a bill in Ledger can't be cancelled until the bill is voided there. Undoing a receipt does not check whether Ledger has already paid for it.
+**Awaiting delivery** means Ledger is holding payment until the goods are received here. **On hold** means Ledger could not check the order. An order with a bill in Ledger can't be cancelled until the bill is voided there. Undoing a delivery that Ledger has already paid for shows the paid bills and asks you to confirm. It does not change the bill or the payment.
 
 Invoices recorded here earlier stay below that list. Finish those here and don't enter them in Ledger as well. Orders without a bill in Ledger work as before.
 

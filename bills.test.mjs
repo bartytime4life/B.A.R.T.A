@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { billed, billReader, checkBills } from "./bills.mjs";
+import { paidFor } from "./model.mjs";
 
 const site = JSON.parse(
   readFileSync(new URL("./docs/alignment/site.example.json", import.meta.url)),
@@ -73,6 +74,35 @@ test("new invoices and cancelling a billed order are refused", () => {
   run({ type: "invoice", id: "OLD-1" });
   run({ type: "transition", id: "PO-1001", status: "Issued" });
   cancel("PO-1003");
+});
+
+test("undoing a delivery finds the bills already paid for it", () => {
+  const order = { id: "PO-1", lines: [{ received: 50 }, { received: 5 }] };
+  const bill = (n, qty, rest) => ({
+    ...{ id: "VI-" + n, number: "B" + n, status: "Paid", paid: 10 },
+    lines: [
+      { order: "PO-1", line: 1, qty },
+      { order: null, line: null, qty: 1 },
+    ],
+    ...rest,
+  });
+  const hit = (qty, bills, second = 0) =>
+    paidFor(order, { lines: [{ qty }, { qty: second }] }, bills).map(
+      (b) => b.number,
+    );
+  assert.deepEqual(hit(20, [bill("0001", 40)]), ["B0001"]);
+  assert.deepEqual(hit(10, [bill("0001", 40)]), []);
+  // The goods that stay count toward the oldest bill first.
+  const two = [bill("10000", 20), bill("9999", 30)];
+  assert.deepEqual(hit(20, two), ["B10000"]);
+  assert.deepEqual(hit(50, two), ["B9999", "B10000"]);
+  // Unpaid, void and credited bills, other lines and other orders don't warn.
+  assert.deepEqual(hit(50, [bill("0001", 40, { paid: 0 })]), []);
+  assert.deepEqual(hit(50, [bill("0001", 40, { status: "Void" })]), []);
+  assert.deepEqual(hit(50, [bill("0001", 40, { status: "Credited" })]), []);
+  assert.deepEqual(hit(0, [bill("0001", 40)], 5), []);
+  order.id = "PO-2";
+  assert.deepEqual(hit(50, [bill("0001", 40)]), []);
 });
 
 test("the server shows Ledger's bills and keeps them when a file is damaged", async (t) => {
@@ -153,6 +183,20 @@ test("the server shows Ledger's bills and keeps them when a file is damaged", as
     state.bills.rows.map((b) => b.number),
     ["ER-5512", "ER-5513"],
   );
+
+  // Undoing a delivery Ledger has paid for needs the paid bill confirmed.
+  await change({ type: "receive", id: po, data: { q0: 60 } });
+  const undo = {
+    ...{ type: "undoReceipt", id: state.db.receipts[0].id },
+    data: { reason: "Wrong count" },
+  };
+  const warned = await change(undo, 409);
+  assert.match(warned.error, /already paid for these goods on bill ER-5512\./);
+  await change({ ...undo, paid: ["VI-0002"] }, 409);
+  state = await call("state");
+  assert.equal(state.db.orders[0].lines[0].received, 60);
+  await change({ ...undo, paid: ["VI-0001"] });
+  assert.equal(state.db.orders[0].lines[0].received, 0);
 
   const before = state.feedVersion;
   appendFileSync(join(dir, "ledger.vendor_invoice.000001.jsonl"), "x");

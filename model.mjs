@@ -308,6 +308,26 @@ export const billed = (db, o, except) =>
 // Items are payable once received. Paid and earlier invoices use up the
 // delivered value first. Invoices for extra charges alone need no receipt.
 // New invoices are stored at the front of the list.
+// Bills paid in Ledger for goods this receipt covers, which undoing it would leave paid
+// but not received. What did arrive counts toward the oldest bill first, as in Ledger.
+export function paidFor(order, receipt, bills) {
+  const oldest = bills
+    .filter((b) => b.status !== "Void" && b.status !== "Credited")
+    .sort((a, b) => a.id.slice(3) - b.id.slice(3));
+  const found = new Set();
+  receipt.lines?.forEach((r, i) => {
+    if (!r.qty) return;
+    const left = order.lines[i].received - r.qty;
+    let claimed = 0;
+    for (const b of oldest)
+      for (const l of b.lines)
+        if (l.order === order.id && l.line === i + 1) {
+          claimed += l.qty;
+          if (b.paid && claimed > left + 0.0005) found.add(b);
+        }
+  });
+  return [...found];
+}
 export function invoiceStatus(db, invoice) {
   if (invoice.status === "Paid") return "Paid";
   const o = db.orders.find((o) => o.id === invoice.po);

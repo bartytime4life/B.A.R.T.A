@@ -576,7 +576,12 @@ export async function api(req, res, path) {
             arrivals.refresh();
             checkArrival(db, v, arrivals.records());
           }
-          if (bills && !db.demo && v.type === "transition") bills.refresh();
+          if (
+            bills &&
+            !db.demo &&
+            ["transition", "undoReceipt"].includes(v.type)
+          )
+            bills.refresh();
           checkBills(db, v, bills && !db.demo ? bills.records() : []);
           msg = apply(db, user, v);
         }

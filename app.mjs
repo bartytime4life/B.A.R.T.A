@@ -10,6 +10,7 @@ import {
   payable,
   delivered,
   billed,
+  paidFor,
   requiredReviews,
   selfReview,
   exceedsLimit,
@@ -3477,16 +3478,53 @@ function detail(o) {
       "</div>",
   );
 }
-function undoReceipt(r) {
+async function undoReceipt(r) {
+  // The page can be a moment behind, and a bill may just have been paid.
+  let latest;
+  try {
+    latest = await api("state");
+  } catch (e) {
+    return toast(e.message);
+  }
+  const order = latest.db.orders.find((o) => o.id === r.po);
+  const paid = paidFor(order, r, latest.bills?.rows ?? []);
   form(
     "Undo " + r.id,
     '<p class="wide">' +
       esc(r.items) +
       '</p><p class="wide">Use this for a delivery recorded by mistake. The units leave stock and the order goes back to waiting for them. Undoing is refused if the stock was used or a paid invoice covers it.</p>' +
+      (latest.bills?.error
+        ? '<p class="wide danger">The files from Ledger could not be used, so newer payments may be missing here. Check Ledger first.</p>'
+        : "") +
+      (paid.length
+        ? '<p class="wide danger">Ledger has already paid for these goods: ' +
+          paid
+            .map(
+              (b) =>
+                esc(b.number) +
+                " (" +
+                money(b.paid) +
+                " of " +
+                money(b.total) +
+                " paid)",
+            )
+            .join(", ") +
+          ". Undoing leaves them paid but not received. It does not change the bill or the payment.</p>" +
+          '<label class="wide tick"><input type="checkbox" name="known" required> Undo the delivery anyway</label>'
+        : "") +
       field("Reason", "reason", "", "text", 'required maxlength="250"'),
     "Undo receipt",
-    (data) =>
-      change({ type: "undoReceipt", id: r.id, order: r.po, data }, true),
+    ({ reason }) =>
+      change(
+        {
+          type: "undoReceipt",
+          id: r.id,
+          order: r.po,
+          data: { reason },
+          paid: paid.map((b) => b.id),
+        },
+        true,
+      ),
   );
 }
 function quote(o) {
