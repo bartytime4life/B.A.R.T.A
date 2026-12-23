@@ -64,3 +64,12 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 ## Deploy an update
 
 Run `npm run backup` from the live installation before updating it. Keep a protected copy outside the repository. Stop the app, update the source, retain the database and environment settings, then restart and verify the workflow with test accounts. Never commit a production database, exports, private keys or real user data.
+
+## Maintain the help center
+
+Edit the public overview in [README.md](README.md), detailed procedures in [REFERENCE.md](REFERENCE.md) and task guides in [docs/guide](docs/guide/Home.md). Keep live Ledger behavior separate from the finance demo. Use fictional data and a temporary workspace for screenshots. Do not change shared alignment fixtures to illustrate a guide.
+
+1. Run `node docs/build-tour.mjs` to rebuild the offline walkthrough and demand chart from the template, demo CSV and artwork. If the CSV changes, check the narrative totals and date labels in the Markdown and template too.
+2. Run `node docs/guides.mjs` to check file links and heading anchors. Open the HTML locally, try 0, 24 and 40 units, and inspect the narrow layout. Commit the sources and generated files together.
+3. After pushing the source revision, run `node docs/guides.mjs ../wiki-preview` with a new folder name. This writes Markdown for the GitHub wiki with images and reference links pinned to that commit. It does not publish anything.
+4. Fetch the latest wiki checkout, compare its pages to the export, preserve independent edits and review the diff before publishing. Confirm the sidebar, graphics and next-page links on GitHub.
