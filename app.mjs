@@ -384,6 +384,12 @@ function arrivals() {
       { class: "muted" },
       "Post each one from Arrivals to post, under Receiving in Purchasing Manager. If it was received there another way, choose its receipt here.",
     ),
+    !state.receiptsReady &&
+      h(
+        "p",
+        { class: "notice" },
+        "Receipt status may be out of date. Matching and cancellation of purchase arrivals are paused.",
+      ),
     state.arrivals.length
       ? state.arrivals.map(arrivalCard)
       : h("p", { class: "card muted" }, "Nothing has been recorded yet."),
@@ -394,7 +400,7 @@ function arrivalCard(a) {
   const back = a.kind === "customer_return";
   return h(
     "section",
-    { class: "card" },
+    { class: "card", id: a.id, tabindex: -1 },
     h(
       "div",
       { class: "row" },
@@ -452,6 +458,7 @@ function arrivalCard(a) {
         "Return to vendor",
       ),
     canReceive() &&
+      (back || state.receiptsReady) &&
       (waiting || a.progress === "counted") &&
       h(
         "div",
@@ -467,7 +474,7 @@ function arrivalCard(a) {
                   a.id + " matched to " + r.id,
                 ),
             },
-            `Posted as ${r.id}` + (r.same ? "" : " (different quantities)"),
+            `Posted as ${r.id}` + (r.same ? "" : " (different quantities or items)"),
           ),
         ),
         h(
@@ -486,7 +493,8 @@ function arrivalCard(a) {
         ),
       ),
     canReceive() &&
-      a.progress === "posted" &&
+      state.receiptsReady &&
+      a.manualReceipt &&
       h(
         "button",
         {
@@ -497,19 +505,25 @@ function arrivalCard(a) {
               "Receipt removed from " + a.id,
             ),
         },
-        "Wrong receipt",
+        "Remove manual match to " + a.manualReceipt,
       ),
   );
 }
 
 function hints() {
-  const { problems } = state.shipping;
+  const { problems, deskReady } = state.shipping;
   return (
-    problems.length > 0 &&
+    (!deskReady || problems.length > 0) &&
     h(
       "div",
       { class: "notice" },
       problems.map((p) => h("p", {}, p)),
+      !deskReady &&
+        h(
+          "p",
+          {},
+          "Packing and pickup for sales are paused until the desk shares complete sales files.",
+        ),
     )
   );
 }
@@ -545,6 +559,7 @@ function saleCard(g) {
         (late ? "Late, due " : "Due ") + date(g.due),
       ),
       canShip() &&
+        state.shipping.deskReady &&
         h(
           "button",
           {
@@ -704,7 +719,7 @@ function shipmentCard(s) {
   const back = s.kind === "vendor_return";
   return h(
     "section",
-    { class: "card" },
+    { class: "card", id: s.id, tabindex: -1 },
     h(
       "div",
       { class: "row" },
@@ -777,7 +792,7 @@ function shipmentCard(s) {
         "div",
         { class: "row" },
         s.status === "packed"
-          ? h(
+          ? (back || state.shipping.deskReady) && h(
               "details",
               {},
               h("summary", {}, "Mark as shipped"),
@@ -1026,6 +1041,14 @@ function sendingBack() {
   ];
 }
 
+function openRecord(id) {
+  view = id.startsWith("AV-") ? "arrivals" : "shipments";
+  render();
+  const record = $(id);
+  record.focus({ preventScroll: true });
+  record.scrollIntoView({ block: "center" });
+}
+
 const openChecks = () => state.checks.filter((c) => !c.closed);
 function reviewing() {
   const open = openChecks();
@@ -1033,8 +1056,25 @@ function reviewing() {
   const card = (c) =>
     h(
       "section",
-      { class: "card" },
+      { class: "card check" + (c.closed ? "" : " review") },
+      h(
+        "div",
+        { class: "row" },
+        h("span", { class: "tag" + (c.closed ? "" : " waiting") }, c.code),
+        h("h2", {}, {
+          R15: "Waiting for a receipt",
+          R16: "Receipt quantities differ",
+          R18: "Shipped above sale quantity",
+        }[c.code]),
+      ),
       h("p", {}, c.text),
+      h(
+        "div",
+        { class: "row" },
+        c.records.map((id) =>
+          h("button", { onclick: () => openRecord(id) }, "Open " + id),
+        ),
+      ),
       c.closed
         ? h(
             "p",
@@ -1058,15 +1098,52 @@ function reviewing() {
             ),
     );
   return [
-    h("h1", {}, "Checks"),
+    h(
+      "div",
+      { class: "row" },
+      h("h1", {}, "Checks"),
+      h(
+        "button",
+        {
+          class: "primary end",
+          async onclick() {
+            this.disabled = true;
+            try {
+              await refresh();
+              toast("Checks updated");
+            } catch (e) {
+              if (e.status === 401) return start();
+              toast(e.message);
+            } finally {
+              this.disabled = false;
+            }
+          },
+        },
+        "Check again",
+      ),
+    ),
     h(
       "p",
       { class: "muted" },
-      "Records that don't agree between the apps. Each one goes away by itself once they do. Shipments that still need an invoice are in Accounting.",
+      `Site date ${date(state.today)} · Checks use the latest shared files. Review missing invoices (R17) in Accounting.`,
     ),
+    state.checkNotes.length > 0 &&
+      h(
+        "div",
+        { class: "notice", role: "status" },
+        state.checkNotes.map((note) => h("p", {}, note)),
+      ),
     open.length
       ? open.map(card)
-      : h("p", { class: "card muted" }, "Everything agrees."),
+      : h(
+          "p",
+          { class: "card muted" },
+          state.checkNotes.length
+            ? "Some checks are incomplete. No open issues in the records compared."
+            : closed.length
+              ? "No open checks. See the decisions below."
+              : "No differences found.",
+        ),
     closed.length > 0 &&
       h(
         "details",
@@ -1280,6 +1357,7 @@ function render() {
     ...(form?.sale || view === "ship" || view === "shipments"
       ? []
       : state.problems),
+    ...(view === "checks" && !state.shipping.deskReady ? state.shipping.problems : []),
     state.sharing && "Your records are saved, but not shared: " + state.sharing,
   ].filter(Boolean);
   show(

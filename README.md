@@ -30,6 +30,8 @@ If Purchasing Manager already has records, follow [Moving an existing installati
 
 If someone receives the order in Purchasing Manager without choosing the arrival, open **Arrivals** here and choose the receipt it was posted as. Until then, those units count twice and **Expected** shows too few still to come. Versions of Purchasing Manager without **Arrivals to post** always need this step.
 
+Use **Remove manual match** to correct a link you made here. If Purchasing Manager linked the receipt itself, undo it there. When Shipping can't verify the receipt files, it pauses matching and cancellation of purchase arrivals until it can check again.
+
 To correct an arrival, cancel it with a reason and record it again. If its receipt is undone in Purchasing Manager, the arrival goes back to waiting.
 
 ## Ship a sale
@@ -42,6 +44,10 @@ To set up, turn on **Settings → Export files** in Production Demand Desk, with
 4. In Accounting, **Invoices → Shipments** creates the invoice.
 
 A sale can go out in several shipments. You can't ship more than was sold, so if the customer ordered more, change the sale in the desk first.
+
+**At pickup**, Shipping checks every packed line against the latest shared sale. If the sale has changed or there aren't enough units left, the whole shipment stays packed. Check the order in the desk, then retry or cancel and repack. If the sales files are missing or incomplete, the last readable sales may still appear, but packing and pickup for sales pause. Vendor returns remain separate.
+
+The available quantity includes other packed reservations and counts dispatched units once. A replacement becomes available when the desk counts both the original shipment and its return. If the desk still counts a cancelled return, wait for the corrected sale before shipping again.
 
 To correct a shipment, cancel it with a reason. The desk puts the units back in stock. If it was invoiced, void that invoice in Accounting. A delivered shipment can't be cancelled.
 
@@ -62,13 +68,13 @@ The order keeps its received quantity, so order any replacement again. Goods rec
 
 ## Checks
 
-**Checks** lists records that don't agree:
+Open **Checks** to compare dock records with the latest shared files. Choose **Open** on a finding to review the arrival or shipment. Choose **Check again** after correcting the source record.
 
-- An arrival not posted in Purchasing Manager after two days.
-- A receipt whose quantity differs from its arrival. Damaged units may be counted or left out.
-- More units shipped than were sold.
+- **R15** flags purchase arrivals more than two site calendar days old without a linked posted receipt. Look for an existing receipt before posting.
+- **R16** compares the posted receipts for an arrival by order, line and item. It adds split bins together and allows damaged units to be kept or left out.
+- **R18** compares shipped and delivered units with each sale, subtracting customer returns the desk has recorded. Packed and cancelled shipments and vendor returns do not count.
 
-Each one goes away once the records agree. If they never will, close it with a reason. It opens again if the figures change. Accounting shows shipments with no invoice after five days, because it has the invoices.
+Each finding goes away once the records agree. If they never will, close it with a reason. It opens again if the figures change. Missing or incomplete files are listed separately. Check **R17** in Accounting, which holds the invoices.
 
 ## Roles
 

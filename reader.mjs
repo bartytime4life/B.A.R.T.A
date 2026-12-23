@@ -87,8 +87,17 @@ function check(kind, r) {
   }
   if (kind === "receipt") {
     need(number.test(r.purchase_order), "the order's number is not valid");
+    need(
+      r.arrival == null ||
+        (typeof r.arrival === "string" && /^AV-\d{4,9}$/.test(r.arrival)),
+      "the arrival number is not valid",
+    );
     need(day(r.received_date), "the received date is not valid");
     lines(r.lines, shapes.records.receipt_line);
+    need(
+      r.lines.every((l) => whole(l.po_line)),
+      "an order line number is not valid",
+    );
   }
   if (kind === "demand_signal") {
     need(["sale", "forecast"].includes(r.kind), "its kind is not known");
@@ -207,8 +216,12 @@ export function createReader(folder, site, module = "purchasing") {
   return function read() {
     const newest = Object.fromEntries(kinds.map((k) => [k, new Map()]));
     const problems = [];
+    // Earlier rows can still be displayed after a refusal. Only complete
+    // streams can support decisions about missing receipts or units left.
+    const stopped = new Set();
     const result = () => ({
       problems,
+      complete: new Set(files ? kinds.filter((k) => !stopped.has(k)) : []),
       ...Object.fromEntries(
         kinds.map((k) => [
           k,
@@ -228,7 +241,6 @@ export function createReader(folder, site, module = "purchasing") {
       return result();
     }
     const expected = {};
-    const stopped = new Set();
     for (const f of files) {
       expected[f.kind] = (expected[f.kind] ?? 0) + 1;
       if (!kinds.includes(f.kind) || stopped.has(f.kind)) continue;
@@ -250,17 +262,18 @@ export function createReader(folder, site, module = "purchasing") {
     const names = new Set(files.map((f) => f.name));
     seen = new Map([...seen].filter(([name]) => names.has(name)));
     try {
-      for (const name of readdirSync(folder))
-        if (
-          name.endsWith(".jsonl") &&
-          !names.has(name) &&
-          Date.now() - statSync(join(folder, name)).mtimeMs > unlistedAfter
-        )
+      for (const name of readdirSync(folder)) {
+        if (!name.endsWith(".jsonl") || names.has(name)) continue;
+        const kind = fileName.exec(name)?.[1];
+        if (kind) stopped.add(kind);
+        if (Date.now() - statSync(join(folder, name)).mtimeMs > unlistedAfter)
           problems.push(
             `${name.slice(0, 80)} was ignored because manifest.json doesn't list it.`,
           );
+      }
     } catch {
-      // The folder changed while it was being listed. The next read looks again.
+      // The folder changed while it was being listed. Try again on the next read.
+      for (const k of kinds) stopped.add(k);
     }
     return result();
   };

@@ -17,7 +17,7 @@ import {
   check,
   matches,
   orders,
-  posting,
+  receiptLinks,
   progress,
 } from "./receiving.mjs";
 import {
@@ -26,7 +26,7 @@ import {
   returned,
   vendorReturn,
 } from "./returns.mjs";
-import { carriage, sales, shipment, shippedOn } from "./shipping.mjs";
+import { carriage, checkPickup, sales, shipment, shippedOn } from "./shipping.mjs";
 import { dailyBackup } from "./snapshot.mjs";
 
 export const roles = [
@@ -137,8 +137,19 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     return {
       problems: [...desk.problems, ...ledger.problems],
       signals: desk.demand_signal,
+      deskReady: desk.demand_signal.size > 0 && desk.complete.has("demand_signal"),
       customers: ledger.customer,
     };
+  }
+
+  function currentSales() {
+    const data = demand();
+    check(
+      data.deskReady,
+      "Can't verify sales in Production Demand Desk. Check its export files and try again.",
+      409,
+    );
+    return data;
   }
 
   // Only the fields other apps need. Notes and people's names stay here.
@@ -278,19 +289,21 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     made.save(n, { id, ...made.data, at: new Date().toISOString() });
     return { id };
   }
-  const discrepancies = (list, out, receipts, signals) => {
+  function discrepancies(list, out, from, desk, links, date) {
     const closed = new Map(all("SELECT * FROM closed").map((c) => [c.key, c]));
-    return checks({
+    const { found, notes } = checks({
       arrivals: list,
-      receipts,
+      links: from.complete?.has("receipt") && from.receipt.size ? links : null,
       shipments: out,
-      signals,
-      today: today(),
-    }).map((c) => {
+      signals: desk.deskReady ? desk.signals : null,
+      today: date,
+    });
+    const items = found.map((c) => {
       const { reason, name } = closed.get(c.key) ?? {};
       return { ...c, closed: reason ? { reason, name } : null };
     });
-  };
+    return { checks: items, checkNotes: notes };
+  }
 
   // Saves goods that leave now, or are packed and waiting.
   function outgoing(user, v, build) {
@@ -376,11 +389,19 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
         "Goods from this arrival went back to the vendor. Cancel that shipment first.",
         409,
       );
-      check(
-        progress(a, shared().receipt) !== "posted",
-        "This arrival is posted. Undo its receipt in Purchasing Manager first.",
-        409,
-      );
+      if (a.kind === "purchase") {
+        const from = shared();
+        check(
+          from.complete?.has("receipt"),
+          "Check the receipt files in Purchasing Manager before cancelling.",
+          409,
+        );
+        check(
+          !receiptLinks([a], from.receipt).has(a.id),
+          "This arrival is posted. Undo its receipt in Purchasing Manager first.",
+          409,
+        );
+      }
       const reason = because(v);
       Object.assign(a, { status: "cancelled", reason, receipt: null });
       store(n, a);
@@ -393,14 +414,27 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       const { n, a } = find(v.id);
       check(a.status === "recorded", "This arrival is cancelled.", 409);
       check(a.kind === "purchase", "A customer return has no receipt.", 409);
-      if (v.receipt !== null)
+      const from = shared();
+      check(
+        from.complete?.has("receipt"),
+        "Check the receipt files in Purchasing Manager and try again.",
+        409,
+      );
+      if (v.receipt !== null) {
         check(
-          matches(a, shared().receipt, arrivals()).some(
-            (r) => r.id === v.receipt,
-          ),
+          !receiptLinks([a], from.receipt).has(a.id) &&
+            matches(a, from.receipt, arrivals()).some((r) => r.id === v.receipt),
           "That receipt can't be matched. Reload to see the latest receipts.",
           409,
         );
+      } else {
+        const receipt = from.receipt.get(a.receipt);
+        check(
+          receipt?.status === "posted" && !receipt.arrival,
+          "Only a manual match can be removed here. Check the receipt in Purchasing Manager.",
+          409,
+        );
+      }
       a.receipt = v.receipt;
       store(n, a);
       log(
@@ -412,8 +446,8 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     },
     shipment(user, v) {
       return outgoing(user, v, () => {
-        const { signals, customers } = demand();
-        const sale = sales(signals, customers, shipments()).find(
+        const { signals, customers } = currentSales();
+        const sale = sales(signals, customers, shipments(), arrivals()).find(
           (g) => g.id === v.sale,
         );
         const s = shipment(v, sale, customers);
@@ -439,6 +473,8 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       shipper(user);
       const { n, a: s } = look("shipment", v.id);
       check(s.status === "packed", "This shipment is no longer waiting.", 409);
+      if (s.kind === "sale")
+        checkPickup(s, currentSales().signals, shipments(), arrivals());
       Object.assign(s, {
         status: "shipped",
         shipped_date: shippedOn(v.date, today()),
@@ -482,13 +518,12 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     },
     // Closes a check that a person has looked into and that will not agree by itself.
     close(user, v) {
-      const { signals } = demand();
-      const c = discrepancies(
-        arrivals(),
-        shipments(),
-        shared().receipt,
-        signals,
-      ).find((c) => c.key === v.key && !c.closed);
+      const list = arrivals();
+      const from = shared();
+      const current = discrepancies(
+        list, shipments(), from, demand(), receiptLinks(list, from.receipt), today(),
+      );
+      const c = current.checks.find((c) => c.key === v.key && !c.closed);
       check(c, "That check has changed or is already closed.", 409);
       ({ receiver, shipper })[resolvers[c.code]](user);
       const reason = because(v);
@@ -550,18 +585,23 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     const from = shared();
     const list = arrivals();
     const out = shipments();
-    const { problems, signals, customers } = demand();
+    const desk = demand();
+    const { problems, signals, customers, deskReady } = desk;
+    const date = today();
+    const receiptsReady = from.complete?.has("receipt") ?? false;
+    const links = receiptLinks(list, from.receipt);
     return {
       user,
       setup,
       site: site?.name ?? null,
-      today: today(),
+      today: date,
       roles,
       problems: from.problems,
       // Shown only with outgoing goods, because receiving works without these files.
       shipping: {
         problems,
-        sales: sales(signals, customers, out),
+        deskReady,
+        sales: sales(signals, customers, out, list),
         customers: [...customers.values()]
           .filter((c) => c.status === "active")
           .map(({ id, name, address }) => ({ id, name, address }))
@@ -578,10 +618,12 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
         })),
       },
       sharing,
-      checks: discrepancies(list, out, from.receipt, signals),
-      orders: orders(from, list),
+      ...discrepancies(list, out, from, desk, links, date),
+      orders: orders(from, list, links),
+      receiptsReady,
       arrivals: list.map((a) => {
-        const status = progress(a, from.receipt);
+        const linked = links.get(a.id) ?? [];
+        const status = progress(a, links);
         if (a.kind === "customer_return")
           return {
             ...a,
@@ -600,8 +642,12 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
           ...a,
           returnable: returnable(a, out),
           progress: status,
-          receipt: posting(a, from.receipt) ?? null,
-          matches: status === "waiting" ? matches(a, from.receipt, list) : [],
+          receipt: linked[0]?.id ?? null,
+          manualReceipt: linked.find((r) => !r.arrival)?.id ?? null,
+          matches:
+            receiptsReady && status === "waiting"
+              ? matches(a, from.receipt, list)
+              : [],
         };
       }),
       ...(user.role === "Admin" && {

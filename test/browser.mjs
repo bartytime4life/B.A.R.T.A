@@ -32,7 +32,7 @@ try {
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
-      "the page is wider than the phone",
+      "the page is wider than the viewport",
     );
 
   site.add(
@@ -76,7 +76,9 @@ try {
   await page.getByRole("button", { name: "Arrivals" }).click();
   await shot("arrivals");
   await page.getByRole("button", { name: "Posted as GR-1007" }).click();
-  await page.getByText("Posted as GR-1007").waitFor();
+  await page
+    .getByRole("button", { name: "Remove manual match to GR-1007" })
+    .waitFor();
 
   await page.getByRole("button", { name: "To ship" }).click();
   await page.getByText("Corner Bike Shop · PO 7781").waitFor();
@@ -90,6 +92,12 @@ try {
   await page.getByText("Packed, waiting for pickup").waitFor();
   await page.getByText("Mark as shipped").first().click();
   await page.getByLabel("Tracking number").fill("1Z999");
+  site.add("demand_signal", "DS-0002", (r) => (r.qty = 3));
+  await page.getByRole("button", { name: "Mark as shipped" }).click();
+  await page.getByText(/exceed sale DS-0002 by 1/).waitFor();
+  assert.equal(await page.getByLabel("Tracking number").inputValue(), "1Z999");
+  assert.equal(site.published().rows.at(-1).record.status, "packed");
+  site.add("demand_signal", "DS-0002", (r) => (r.qty = 10));
   await page.getByRole("button", { name: "Mark as shipped" }).click();
   await page.getByText("Not taken out of stock").waitFor();
   await page.getByRole("button", { name: "Mark as delivered" }).click();
@@ -122,18 +130,33 @@ try {
   await page.getByText("30 arrived (1 damaged), 28 posted").waitFor();
   await fits();
   await shot("checks");
+  await page.getByRole("button", { name: "Open AV-0001" }).click();
+  await page.locator("#AV-0001:focus").waitFor();
+  await page.getByRole("button", { name: "Checks (1)" }).click();
   await page.getByText("Close with a reason").click();
   await page.getByLabel("Reason").fill("One was kept for testing");
   await page.getByRole("button", { name: "Close", exact: true }).click();
-  await page.getByText("Everything agrees.").waitFor();
+  await page.getByText("No open checks. See the decisions below.").waitFor();
+
+  site.add("demand_signal", "DS-0002", (r) => (r.qty = 3));
+  await page.getByRole("button", { name: "Check again" }).click();
+  await page.getByText("4 of Bicycle were shipped for DS-0002").waitFor();
+  await fits();
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await fits();
+  await shot("checks-desktop");
+  await page.getByRole("button", { name: "Open SH-0001" }).click();
+  await page.locator("#SH-0001:focus").waitFor();
+  await page.getByText("1Z999", { exact: false }).waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByText("Matched AV-0001 to GR-1007").waitFor();
   await fits();
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.getByRole("heading", { name: "Sign in" }).waitFor();
-  // The one refused save is the only error the browser may log.
+  // Only the refused overage and stale pickup may log a request error.
   assert.deepEqual(
-    errors.filter((e) => !e.includes("status of 400")),
+    errors.filter((e) => !/status of (400|409)/.test(e)),
     [],
   );
   console.log("Browser test passed");
