@@ -1,8 +1,10 @@
-# Integration plan: Shipping & Receiving with its sister apps
+# Integration plan
 
-Status: 22 December 2026. The approach is agreed. Steps 0 to 4 are merged. Step 5, the last one, is built and in review as pull requests.
+Status: December 23, 2026. Everything in this plan is built and merged, steps 0 to 5.
 
-Written from the code of the three sister apps, listed under [Sources](#sources). The app here is new, written in Node like Purchasing Manager.
+This is the plan that the app was built from, written on December 22, 2026 from the code of the three sister apps listed under [Sources](#sources). It's kept for its reasons. To learn how things work today, read [How it works](how-it-works.md) and [The suite](suite.md).
+
+Three more apps have joined since: Sales, Operations and Workflow. They read the shared folder and nothing in this plan changed for them. Sales sends its orders to the desk, which shares them as described here. “Ledger” is the product name of the Accounting app.
 
 ## Summary
 
@@ -118,8 +120,8 @@ Each step is its own set of pull requests and leaves every app working if the ne
 | 1. Contract (done) | All four | Publish 0.2.1 with new checksums. One pull request in each repository | The `set` checksum matches in all four, and Ledger and the desk still read Purchasing files |
 | 2. Foundation (done) | Shipping | Shared folder setting, `site.json` checks, outbox writer and reader | It passes `data-root.cases.json`, and refuses altered, missing and out-of-order files |
 | 3. Receiving (done) | Shipping, Purchasing | Arrival screen. Purchasing reads arrivals and posts receipts from them | A partial delivery reaches stock once, and Ledger shows it ready to bill |
-| 4. Outbound (in review) | Desk, Shipping, Ledger. Purchasing takes the contract only | Customer numbers, sale details, shipment screen, shipment readers, draft invoices | One sale ships in two parts, stock falls once for each, and two correct invoices are drafted |
-| 5. Checks and returns | All four | Returns, plus the checks below | Each check finds a planted error |
+| 4. Outbound (done) | Desk, Shipping, Ledger. Purchasing takes the contract only | Customer numbers, sale details, shipment screen, shipment readers, draft invoices | One sale ships in two parts, stock falls once for each, and two correct invoices are drafted |
+| 5. Checks and returns (done) | All four | Returns, plus the checks below | Each check finds a planted error |
 
 Receiving comes first. Purchasing already publishes everything Shipping needs for it, while outbound needs changes in all four apps.
 
@@ -175,7 +177,7 @@ A receipt that carries an `arrival` number is matched without help. One posted w
 
 ## Sources
 
-Read on 22 December 2026, on each default branch:
+Read on December 22, 2026, on each default branch:
 
 - `bartytime4life/purchasing-manager` at `cb34357`
 - `bartytime4life/Accounting` at `7be4c58`

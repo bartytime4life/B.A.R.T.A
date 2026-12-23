@@ -1,1 +1,3 @@
 * text=auto eol=lf
+# The pictures are for the guides on GitHub. Installers and updates leave them out.
+docs/images export-ignore
