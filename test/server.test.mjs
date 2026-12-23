@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import { once } from 'node:events';
 import { strict as assert } from 'node:assert';
 import { get } from 'node:http';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, appendFileSync } from 'node:fs';
@@ -46,17 +48,17 @@ test('explicit root wins, implicit demo never masks broken settings',()=>{
   assert.throws(()=>selectRoot({}, {OPERATIONS_DATA_ROOT:''}));
 });
 
-test('HTTP serves the four assets and report only, and refuses remote origins and writes',async t=>{
+test('HTTP serves the app, its help and the report only, and refuses remote origins and writes',async t=>{
   const root=site(t);
   const url=await listen(t,()=>buildReport(readSnapshot(root)));
-  for(const path of ['/','/app.js','/style.css','/mark.svg','/api/report']){
+  for(const path of ['/','/app.js','/style.css','/mark.svg','/help','/help.css','/api/report']){
     const response=await fetch(url+path);
     assert.equal(response.status,200);
     assert.equal(response.headers.get('cache-control'),'no-store');
     assert.match(response.headers.get('content-security-policy'),/frame-ancestors 'none'/);
     assert.ok((await response.text()).length>100);
   }
-  for(const path of ['/site.json','/src/demo.mjs','/api/report?root=other','/outbox/ledger/manifest.json']){
+  for(const path of ['/site.json','/src/demo.mjs','/help.html','/docs/README.md','/api/report?root=other','/outbox/ledger/manifest.json']){
     assert.equal((await fetch(url+path)).status,404);
   }
   assert.equal((await fetch(url+'/api/report',{method:'POST'})).status,405);
@@ -65,6 +67,26 @@ test('HTTP serves the four assets and report only, and refuses remote origins an
   assert.equal(response.statusCode,403);
   response.resume();
   assert.deepEqual(readdirSync(root).sort(),['outbox','site.json']);
+});
+
+test('the help page has no script or inline style, and every section it lists exists',()=>{
+  const html=readFileSync(new URL('../public/help.html',import.meta.url),'utf8');
+  assert.doesNotMatch(html,/<script|<style|\sstyle=|\son\w+=/);
+  const ids=new Set([...html.matchAll(/ id="([^"]+)"/g)].map(m=>m[1]));
+  const sections=[...html.matchAll(/ href="#([^"]+)"/g)].map(m=>m[1]);
+  assert.ok(sections.length>10);
+  for(const id of sections) assert.ok(ids.has(id),'missing section '+id);
+  const app=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+  for(const [,view] of html.matchAll(/ href="\/#([^"]+)"/g)) assert.ok(app.includes('href="#'+view+'"'),'missing view '+view);
+});
+
+test('--help describes every option and starts nothing',()=>{
+  const server=new URL('../server.mjs',import.meta.url);
+  const text=execFileSync(process.execPath,[fileURLToPath(server),'--help'],{encoding:'utf8'});
+  const options=readFileSync(server,'utf8').match(/parseArgs\(\{ options: \{([\s\S]*?)\n  \}\}\);/)[1];
+  const names=[...options.matchAll(/(\w+): \{ type:/g)].map(m=>m[1]);
+  assert.ok(names.includes('watch') && names.includes('help'));
+  for(const name of names) assert.match(text,new RegExp('\\n  --'+name+'\\b'));
 });
 
 test('next report rechecks bytes and withdraws invalid balances without touching sibling modules',async t=>{

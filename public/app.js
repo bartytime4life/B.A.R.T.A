@@ -366,8 +366,10 @@ function inspect(action,id,push=true) {
     heading='Using Operations'; sub='Quick guide';
     const sources=Object.keys(report.feeds);
     const verified=sources.filter(m=>report.feeds[m].state==='verified').length;
+    // The offline demo is a single file, so its full help is the wiki.
     html=`<p class="guideStatus"><b>${report.demo?'Sample data':e(report.site.name)}</b><br>${verified} of ${sources.length} feeds verified. Check the latest changes before acting.</p>
     <p>Operations compares published records. Make corrections in the app that owns the record, republish and select <b>Refresh</b>.</p>
+    <a class="btn" href="${offline?'https://github.com/bartytime4life/Operations/wiki':'/help'}" target="_blank" rel="noopener">Open full help ${icon('go',14)}</a>
     <details class="guide" open><summary>${report.demo?'Try the sample order':'Start a shift review'}</summary>
     <p>${report.demo?'In Overview, open <b>Bill needs a three-way review</b>. Select PO-4002. Compare 36 wheels received with 42 billed, then check the $87 order price against the $98 bill.':'Open <b>Checks &amp; feeds</b> first. Then filter Overview by role or priority. Open a finding, follow the order line and select a record ID to inspect its revisions.'}</p></details>
     <details class="guide"><summary>Why is a number missing?</summary>
@@ -377,8 +379,7 @@ function inspect(action,id,push=true) {
     <details class="guide"><summary>Share a review</summary>
     <p>Use Overview filters before exporting the queue as CSV. The JSON review includes all findings and check coverage. Keep both files private.</p></details>
     <details class="guide"><summary>Connect a local site</summary>
-    <p>Use the existing folder containing <code>site.json</code> and <code>outbox</code>. Set <code>OPERATIONS_DATA_ROOT</code> or put its absolute path in <code>operations-root.txt</code> beside the server. Restart without <code>--demo</code>.</p></details>
-    <p><a class="guideLink" href="https://github.com/bartytime4life/Operations/wiki" target="_blank" rel="noopener noreferrer">Open the field guide on GitHub ↗</a></p>`;
+    <p>Use the existing folder containing <code>site.json</code> and <code>outbox</code>. Set <code>OPERATIONS_DATA_ROOT</code> or put its absolute path in <code>operations-root.txt</code> beside the server. Restart without <code>--demo</code>.</p></details>`;
   }
   if(push && current) previous.push(current);
   current=[action,id];
