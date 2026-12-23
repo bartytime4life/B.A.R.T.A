@@ -1481,7 +1481,7 @@ function settings() {
         h("h2", {}, "Backup"),
         h(
           "p",
-          {},
+          { class: "path" },
           state.backup?.error
             ? "The last backup failed: " + state.backup.error
             : state.backup

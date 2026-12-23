@@ -12,7 +12,12 @@ import { createStore } from "../store.mjs";
 import { makeSite } from "./site.mjs";
 
 const site = makeSite();
-const store = createStore(place(site.env));
+// A long backup directory must wrap on a phone without hiding the file name.
+const backupFolder = "ShippingBackup".repeat(5);
+const store = createStore(place({
+  ...site.env,
+  SHIPPING_BACKUPS: join(site.root, "snapshots", backupFolder),
+}));
 const server = createServer(store).listen(0, "127.0.0.1");
 await once(server, "listening");
 const browser = await chromium.launch({ channel: "chrome" });
@@ -244,6 +249,9 @@ try {
   assert.equal(sale.ship_to, "3 Local Pickup Lane");
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByText("Matched AV-0001 to GR-1007").waitFor();
+  await page.getByText(backupFolder).waitFor();
+  await fits();
+  await page.setViewportSize({ width: 320, height: 844 });
   await fits();
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.getByRole("heading", { name: "Sign in" }).waitFor();
