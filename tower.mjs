@@ -1,4 +1,4 @@
-import { day, open } from "./model.mjs";
+import { day, open, selfReview } from "./model.mjs";
 import { shift } from "./desk/planning.mjs";
 import { check, stamp, text } from "./compliance.mjs";
 import { exposure } from "./continuity.mjs";
@@ -305,7 +305,8 @@ export function towerAction(db, user, cmd) {
     c.status = "Review";
   } else {
     check(
-      c.status === "Review" && c.owner.id !== user.id,
+      c.status === "Review" &&
+        (c.owner.id !== user.id || selfReview(db, user)),
       "Independent review required.",
       403,
     );

@@ -1,4 +1,4 @@
-import { day, committed, open } from "./model.mjs";
+import { day, committed, open, selfReview } from "./model.mjs";
 import { shift } from "./desk/planning.mjs";
 import { check, text, date, stamp } from "./compliance.mjs";
 import { scorecards } from "./performance.mjs";
@@ -260,7 +260,8 @@ export function continuityAction(db, user, c) {
   const review = (item) => {
     allow("Approver");
     check(
-      item?.status === "Pending" && item.uid !== user.id,
+      item?.status === "Pending" &&
+        (item.uid !== user.id || selfReview(db, user)),
       "Independent approval required.",
     );
     check(["Approved", "Rejected"].includes(v.status), "Choose a decision.");

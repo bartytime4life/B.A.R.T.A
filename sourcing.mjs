@@ -1,4 +1,4 @@
-import { day, total, committed } from "./model.mjs";
+import { day, total, committed, selfReview } from "./model.mjs";
 import { shift } from "./desk/planning.mjs";
 import { cents } from "./costing.mjs";
 
@@ -132,7 +132,8 @@ export function contractAction(db, u, c, ensure) {
     } else if (review) {
       check(a.status === "Pending approval", "No review pending.");
       check(
-        !a.authors.includes(u.id) && a.submittedBy !== u.id,
+        (!a.authors.includes(u.id) && a.submittedBy !== u.id) ||
+          selfReview(db, u),
         "A different person must review this contract.",
         403,
       );

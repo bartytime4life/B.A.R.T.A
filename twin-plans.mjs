@@ -1,4 +1,4 @@
-import { day } from "./model.mjs";
+import { day, selfReview } from "./model.mjs";
 import { text, stamp, check } from "./compliance.mjs";
 import { exposure } from "./continuity.mjs";
 import { networkSummary } from "./network.mjs";
@@ -104,7 +104,8 @@ export function twinAction(db, user, c) {
   if (c.type === "reviewTwin") {
     allow("Approver");
     check(
-      plan.status === "Pending" && plan.uid !== user.id,
+      plan.status === "Pending" &&
+        (plan.uid !== user.id || selfReview(db, user)),
       "Independent approval required.",
     );
     check(["Approved", "Returned"].includes(v.status), "Choose a decision.");

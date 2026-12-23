@@ -1,5 +1,5 @@
 import { calculate, shift } from "./desk/planning.mjs";
-import { day } from "./model.mjs";
+import { day, selfReview } from "./model.mjs";
 import { check, stamp, text, date } from "./compliance.mjs";
 import { recommendations } from "./inventory.mjs";
 import { budgetProblem } from "./budgets.mjs";
@@ -558,7 +558,9 @@ export function forecastAction(db, user, c) {
     return id + " · Submitted";
   }
   check(
-    pending && pending.id === c.id && pending.uid !== user.id,
+    pending &&
+      pending.id === c.id &&
+      (pending.uid !== user.id || selfReview(db, user)),
     "Independent review required.",
   );
   check(["Publish", "Return"].includes(v.decision), "Choose a decision.");

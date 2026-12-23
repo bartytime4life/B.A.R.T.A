@@ -4,6 +4,7 @@ import {
   invoiceIssues,
   convertCents,
   rateAt,
+  selfReview,
 } from "./model.mjs";
 import { cents } from "./costing.mjs";
 import { shift } from "./desk/planning.mjs";
@@ -306,7 +307,9 @@ export function treasuryAction(db, user, c) {
     }
     if (c.type === "approveRun") {
       check(
-        run.status === "Pending" && run.uid !== user.id && run.date >= day(),
+        run.status === "Pending" &&
+          (run.uid !== user.id || selfReview(db, user)) &&
+          run.date >= day(),
         "An independent reviewer must approve before the run expires.",
       );
       check(

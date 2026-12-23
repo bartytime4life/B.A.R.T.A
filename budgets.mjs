@@ -1,4 +1,4 @@
-import { total, payable, committed } from "./model.mjs";
+import { total, payable, committed, selfReview } from "./model.mjs";
 import { calculate, shift } from "./desk/planning.mjs";
 import { cents } from "./costing.mjs";
 
@@ -220,7 +220,7 @@ export function budgetAction(db, user, c) {
   const b = db.budgets.find((b) => b.id === c.id);
   check(review && b?.status === "Pending approval", "No pending budget.", 409);
   check(
-    b.author.uid !== user.id,
+    b.author.uid !== user.id || selfReview(db, user),
     "A different person must review this budget.",
     403,
   );
