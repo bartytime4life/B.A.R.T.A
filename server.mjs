@@ -19,10 +19,14 @@ import { digestOf, readReport, siteDate } from './lib/report.mjs';
 import { duties, kinds } from './lib/steps.mjs';
 
 const files = new Map([['/', ['index.html','text/html']], ['/style.css',['style.css','text/css']],
-  ['/app.js',['app.js','text/javascript']], ['/mark.svg',['mark.svg','image/svg+xml']]]);
+  ['/app.js',['app.js','text/javascript']], ['/mark.svg',['mark.svg','image/svg+xml']],
+  // The help page also opens from disk, so its pictures keep the paths they have there.
+  ['/help',['help.html','text/html']], ['/help.css',['help.css','text/css']],
+  ['/docs/art/life-light.svg',['../docs/art/life-light.svg','image/svg+xml']],
+  ['/docs/screens/my-work-guide.webp',['../docs/screens/my-work-guide.webp','image/webp']]]);
 const headers = {
   'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'no-referrer',
-  'Cross-Origin-Resource-Policy':'same-origin', 'X-Frame-Options':'DENY',
+  'Cross-Origin-Resource-Policy':'same-origin', 'Cross-Origin-Opener-Policy':'same-origin', 'X-Frame-Options':'DENY',
   'Content-Security-Policy':"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 };
 
@@ -123,8 +127,11 @@ export function buildServer(config) {
       res.end(type === 'application/json' ? JSON.stringify(value) : value);
     };
     try {
+      // A link on a website or in web mail may open a page. The page itself holds no records.
+      const opening = req.method === 'GET' && files.has(req.url) && req.headers['sec-fetch-mode'] === 'navigate' &&
+        req.headers['sec-fetch-dest'] === 'document';
       requireThat(req.headers.host === new URL(expected).host && (!req.headers.origin || req.headers.origin === expected) &&
-        req.headers['sec-fetch-site'] !== 'cross-site', 'Open the configured Workflow address.', 403);
+        (opening || req.headers['sec-fetch-site'] !== 'cross-site'), 'Open the configured Workflow address.', 403);
       const route = req.url;
       const post = req.method === 'POST';
       requireThat(post || req.method === 'GET', 'Unsupported method.', 405);
@@ -204,15 +211,36 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const { values } = parseArgs({ options:{ demo:{type:'boolean'},open:{type:'boolean'} } });
   const config = configuration(process.env, values.demo);
   const url = config.origin || 'http://127.0.0.1:' + config.port;
-  const server = buildServer(config);
-  if (!config.demo) watchUpdates('Workflow', {busy: () => server.backupBusy?.()})(server);
-  server.listen(config.port, config.host, () => {
-    if (!config.demo) requestStartupBackup();
-    console.log(config.demo ? 'Workflow demo · resets when stopped' : 'Workflow', url);
-    if (values.open) {
-      const launch = { win32:['rundll32.exe','url.dll,FileProtocolHandler'], darwin:['open'] }[process.platform] ?? ['xdg-open'];
-      spawn(launch[0], [...launch.slice(1),url], { stdio:'ignore' }).on('error',()=>console.log('Open',url)).unref();
-    }
-  });
-  for (const signal of ['SIGTERM','SIGINT']) process.once(signal, () => server.close());
+  const show = () => {
+    const launch = { win32:['rundll32.exe','url.dll,FileProtocolHandler'], darwin:['open'] }[process.platform] ?? ['xdg-open'];
+    spawn(launch[0], [...launch.slice(1),url], { stdio:'ignore' }).on('error',()=>console.log('Open',url)).unref();
+  };
+  // An automatic update restarts Workflow without a window. The shortcut then only has to show the page.
+  const running = () => { console.log('Workflow is already running.'); show(); };
+  let server;
+  try { server = buildServer(config); }
+  catch (error) {
+    if (!values.open || error.errcode !== 5) throw error; // SQLITE_BUSY
+    running();
+  }
+  if (server) {
+    if (!config.demo) watchUpdates('Workflow', {busy: () => server.backupBusy?.()})(server);
+    server.once('error', async error => {
+      if (error.code !== 'EADDRINUSE') throw error;
+      server.close();
+      // The sample has no database file to lock, so ask the port whether the sample is what answers there.
+      const sample = config.demo && values.open && await fetch(url + '/api/session', { signal:AbortSignal.timeout(3000) })
+        .then(answer => answer.json()).then(session => session?.demo, () => false);
+      if (sample) return running();
+      console.error(`Error: Port ${config.port} is already in use. Close the program that uses it${
+        config.demo ? '' : ' or set WORKFLOW_PORT to another number'}, then start Workflow again.`);
+      process.exitCode = 1;
+    });
+    server.listen(config.port, config.host, () => {
+      if (!config.demo) requestStartupBackup();
+      console.log(config.demo ? 'Workflow demo · resets when stopped' : 'Workflow', url);
+      if (values.open) show();
+    });
+    for (const signal of ['SIGTERM','SIGINT']) process.once(signal, () => server.close());
+  }
 }

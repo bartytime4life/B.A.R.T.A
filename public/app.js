@@ -1,5 +1,5 @@
 const $ = (s, root = document) => root.querySelector(s);
-const app = $('#app'), drawer = $('#drawer'), notice = $('#notice');
+const app = $('#app'), drawer = $('#drawer'), notice = $('#notice'), tip = $('#tip');
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const icons = {
@@ -15,7 +15,8 @@ const icons = {
   refresh:'M20 4v6h-6m6 0a8 8 0 1 0-1 7',
   search:'M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0M15.5 15.5 21 21',
   logout:'M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5',
-  info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.5'
+  info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.5',
+  help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9.4a3 3 0 1 1 4.6 2.5q-1.6 1-1.6 2.3M12 17v.5'
 };
 const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
 const brand = '<div class="brand"><img src="/mark.svg" alt="">Workflow</div>';
@@ -23,6 +24,9 @@ const button = (action, label, kind = '', symbol = '') =>
   `<button type="button" class="button ${kind}" data-action="${action}">${symbol ? icon(symbol) : ''}${label}</button>`;
 const tool = (action, symbol, label, kind = '') =>
   `<button type="button" class="icon ${kind}" data-action="${action}" title="${label}" aria-label="${label}">${icon(symbol)}</button>`;
+// Reuse one help tab, so that reading help does not fill the browser with them.
+const help = (topic, content, kind = 'icon') =>
+  `<a class="${kind}" href="/help#${topic}" target="workflow-help" ${kind === 'icon' ? 'title="Help" aria-label="Help"' : ''}>${content}</a>`;
 const badge = (kind, label) => `<span class="badge ${kind}">${esc(label)}</span>`;
 const date = value => new Date(value + 'T12:00:00').toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' });
 // Details from the records carry dates as YYYY-MM-DD.
@@ -36,7 +40,7 @@ const pages = { mine:'My work', all:'All work', orders:'Order progress', connect
 const apps = { desk:'Production Demand Desk', purchasing:'Purchasing Manager', shipping:'Shipping & Receiving',
   ledger:'Ledger', operations:'Operations', sales:'Sales' };
 const access = { manager:'Manager', member:'Member', viewer:'Read only' };
-let data, page = 'mine', filter = 'open', query = '', duty = '', active, busy = false, editing = false, timer;
+let data, page = 'mine', filter = 'open', query = '', duty = '', view = 'list', rowsBy = 'duty', active, busy = false, editing = false, timer;
 const canWrite = () => data.user.role !== 'viewer';
 
 
@@ -114,12 +118,13 @@ function credentials(first = false) {
     minlength="12" maxlength="256" autocomplete="${first ? 'new' : 'current'}-password" required></label>`;
 }
 function auth(setup) {
+  tip.hidden = true;
   app.innerHTML = `<section class="auth"><div>${brand}<div class="card">
     <h2>${setup ? 'Create your manager account' : 'Sign in to Workflow'}</h2>
     <p class="muted">${setup ? 'Set up the first account on this computer. You can add colleagues under Team.' : 'Use the account from your Workflow manager.'}</p>
     <form class="stack" id="${setup ? 'setup' : 'login'}">${credentials(setup)}
     <div class="error" role="alert"></div><button class="button primary">${setup ? 'Create account' : 'Sign in'}${icon('arrow')}</button></form>
-    </div></div></section>`;
+    </div>${help(setup ? 'start' : 'sign-in', setup ? 'What is Workflow?' : 'Help with signing in', 'link')}</div></section>`;
 }
 async function start() {
   const session = await api('session');
@@ -162,6 +167,7 @@ async function refresh(force = false) {
 }
 
 function render() {
+  tip.hidden = true;
   const { user, site, demo } = data;
   const manager = user.role === 'manager';
   if (page === 'team' && (!manager || demo)) page = 'mine';
@@ -182,7 +188,7 @@ function render() {
     <main>
       ${demo ? `<div class="demo-note">${icon('info')}Sample workspace · Fictional records from December 22, 2026. Changes reset on restart.</div>` : ''}
       <div class="between heading"><div><h1>${pages[page]}</h1><p class="muted">${esc(site?.name || 'Local workspace')} · ${date(data.today)}</p></div>
-        <div class="row">${tool('refresh', 'refresh', 'Refresh records')}
+        <div class="row">${help(page, icon('help'))}${tool('refresh', 'refresh', 'Refresh records')}
         ${canWrite() && ['mine','all'].includes(page) ? button('new', 'New task', 'primary', 'plus') : ''}
         ${page === 'team' ? button('addMember', 'Add member', 'primary', 'plus') : ''}</div>
       </div>
@@ -255,9 +261,13 @@ function all() {
       `<button class="chip ${id === filter ? 'active' : ''}" data-filter="${id}" aria-pressed="${id === filter}">${label}<span>${data.tasks.filter(test).length}</span></button>`).join('')}</div>
     <div class="row tools"><select id="duty" aria-label="Duty"><option value="">All duties</option>${Object.entries(data.duties).map(([id, label]) =>
       `<option value="${id}" ${id === duty ? 'selected' : ''}>${label}</option>`).join('')}</select>${search('Search tasks or records…')}</div></div>
-    <div class="export-row"><small id="matchCount"></small>${button('export','Export CSV','slim')}</div>
+    <div class="export-row"><small id="matchCount"></small>
+      ${filter === 'finished' ? '' : choice('view', { list:icon('all') + 'List', calendar:icon('calendar') + 'Calendar' }, view, 'Show the tasks as')}
+      ${button('export','Export CSV','slim')}</div>
     <div id="results"></div></section>`;
 }
+const choice = (name, options, current, label) => `<div class="switch" role="group" aria-label="${label}">${Object.entries(options).map(([id, text]) =>
+  `<button type="button" data-${name}="${id}" aria-pressed="${id === current}">${text}</button>`).join('')}</div>`;
 const search = prompt => `<label class="search">${icon('search')}<input id="search" type="search" value="${esc(query)}" placeholder="${prompt}" aria-label="${prompt}"></label>`;
 const includes = text => text.toLowerCase().includes(query.toLowerCase().trim());
 function matchingTasks() {
@@ -288,10 +298,48 @@ function showResults() {
   const rows=matchingTasks();
   $('#matchCount').textContent=plural(rows.length, 'matching task');
   $('[data-action="export"]').disabled=!rows.length;
-  target.innerHTML = rows.length ? taskList(rows) + `<div class="foot">${plural(rows.length, 'task')}</div>`
+  target.innerHTML = rows.length ? view === 'calendar' && filter !== 'finished' ? calendar(rows)
+      : taskList(rows) + `<div class="foot">${plural(rows.length, 'task')}</div>`
     : empty(data.tasks.some(open) || query || filter !== 'open' ? 'No matching tasks' : 'All clear',
       data.site ? 'New steps appear here when the other apps publish them.' : 'Connect the other apps, or add a task by hand.',
       query || duty || filter !== 'open' ? button('clear', 'Show all open tasks') : '');
+}
+
+// The open tasks as a calendar, with one square for each task.
+const urgencies = { late:'Late', soon:'Due in 7 days', later:'Due later', undated:'No due date' };
+const urgency = t => !t.due ? 'undated' : late(t) ? 'late' : soon(t) ? 'soon' : 'later';
+const owner = t => t.assignee ? t.assignee === data.user.login ? 'You' : t.assignee : 'Nobody yet';
+function square(t) {
+  const when = !t.due ? 'no date' : late(t) ? plural(-days(t.due), 'day') + ' late' : 'due ' + date(t.due);
+  return `<button class="square ${urgency(t)} ${t.blocked ? 'blocked' : ''} ${t.listed ? '' : 'unsure'}" data-task="${t.id}"
+    aria-label="${esc([t.title, t.refs[0], when, owner(t), t.blocked && 'blocked', !t.listed && 'cannot be checked now'].filter(Boolean).join(', '))}">${esc((t.refs[0] ?? '').split('-')[0])}</button>`;
+}
+function calendar(tasks) {
+  const columns = [{ name:'Late', holds:late }, ...Array.from({ length:8 }, (_, n) => {
+    const day = new Date(Date.parse(data.today) + n * 86400000).toISOString().slice(0, 10);
+    return { day, weekend:[0, 6].includes(new Date(day).getUTCDay()), holds:t => t.due === day };
+  }), { name:'Later', holds:t => urgency(t) === 'later' }, { name:'No date', holds:t => !t.due }];
+  const head = c => c.day ? `<th scope="col" ${c.day === data.today ? 'class="today"' : ''}><small>${new Date(c.day + 'T12:00:00').toLocaleDateString('en-US', { weekday:'short' })}</small>
+    <b>${Number(c.day.slice(8))}</b></th>` : `<th scope="col">${c.name}</th>`;
+  const rows = rowsBy === 'duty' ? Object.entries(data.duties).map(([id, name]) => [esc(name), tasks.filter(t => t.duty === id)])
+    : [...new Set(tasks.map(t => t.assignee ?? ''))].sort().map(who => [who ? avatar(who) + esc(who) : 'Nobody yet', tasks.filter(t => (t.assignee ?? '') === who)]);
+  const legend = [...Object.entries(urgencies).map(([id, label]) => [id, label, t => urgency(t) === id]),
+    ['blocked', 'Blocked', t => t.blocked], ['unsure', 'Cannot be checked now', t => !t.listed]].map(([id, label, test]) => [id, label, tasks.filter(test).length]);
+  return `<div class="calendar"><table aria-label="Open tasks by ${rowsBy} and by day"><thead><tr><th>${choice('rows', { duty:'Duty', person:'Person' }, rowsBy, 'One row for each')}</th>${columns.map(head).join('')}</tr></thead>
+    <tbody>${rows.filter(([, own]) => own.length).map(([name, own]) => `<tr><th scope="row"><span class="between"><span class="row">${name}</span><small>${own.length}</small></span></th>
+      ${columns.map(c => `<td${c.weekend ? ' class="weekend"' : ''}><div class="squares">${own.filter(c.holds).map(square).join('')}</div></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <div class="legend foot">${legend.filter(([,, n]) => n).map(([id, label, n]) => `<span><i class="square ${id}"></i><b>${n}</b>${label}</span>`).join('')}</div>`;
+}
+// A few words about the square under the pointer or the keyboard. Selecting it opens the task.
+function describe(e) {
+  const at = data && e.pointerType !== 'touch' && e.target.closest?.('.square[data-task]' + (e.type === 'focusin' ? ':focus-visible' : ''));
+  tip.hidden = !at;
+  if (!at) return;
+  const t = data.tasks.find(x => x.id === Number(at.dataset.task));
+  tip.innerHTML = `<h4>${esc(t.title)}</h4><p>${prose(t.detail)}</p><div class="row wrap">${dueBadge(t)}${t.refs[0] ? badge('id', t.refs[0]) : ''}${badge('plain', data.duties[t.duty])}${badge('plain', owner(t))}</div>`;
+  const box = at.getBoundingClientRect(), above = box.top - tip.offsetHeight - 9;
+  tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, box.left + (box.width - tip.offsetWidth) / 2)) + 'px';
+  tip.style.top = (above > 8 ? above : box.bottom + 9) + 'px';
 }
 
 function orders() {
@@ -476,6 +524,8 @@ async function execute(target) {
     return;
   }
   if (d.filter) { page = 'all'; filter = d.filter; return render(); }
+  if (d.view) { view = d.view; render(); return $(`[data-view=${view}]`).focus(); }
+  if (d.rows) { rowsBy = d.rows; showResults(); return $(`[data-rows=${rowsBy}]`).focus(); }
   if (d.duties) return accountForm('duties', data.team.find(u => u.login === d.duties));
   if (d.toggle) {
     const u = data.team.find(x => x.login === d.toggle);
@@ -508,7 +558,7 @@ async function guarded(run) {
   try { await run(); } catch (error) { fail(error); } finally { busy = false; }
 }
 document.addEventListener('click', e => {
-  const target = e.target.closest('[data-take],[data-action],[data-task],[data-sale],[data-page],[data-filter],[data-toggle],[data-duties]');
+  const target = e.target.closest('[data-take],[data-action],[data-task],[data-sale],[data-page],[data-filter],[data-view],[data-rows],[data-toggle],[data-duties]');
   if (target) guarded(() => execute(target));
 });
 drawer.addEventListener('cancel', e => {
@@ -521,6 +571,9 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   if (e.target.id === 'duty') { duty = e.target.value; showResults(); }
 });
+for (const event of ['pointerover', 'pointerleave', 'focusin']) document.documentElement.addEventListener(event, describe);
+document.addEventListener('scroll', () => tip.hidden = true, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') tip.hidden = true; });
 document.addEventListener('submit', e => {
   e.preventDefault();
   const form = e.target, values = new FormData(form), input = Object.fromEntries(values);

@@ -30,7 +30,7 @@ async function exercise(width, height) {
   };
   async function capture(name) {
     await page.screenshot({ path:`${out}${name}-${width}.png` });
-    const wide = await page.evaluate(() => ['html','main','dialog[open]','.panel'].flatMap(s =>
+    const wide = await page.evaluate(() => ['html','main','dialog[open]','.panel','.help table'].flatMap(s =>
       [...document.querySelectorAll(s)].filter(el => el.scrollWidth > el.clientWidth + 1).map(el => [s, el.scrollWidth, el.clientWidth])));
     assert.deepEqual(wide, [], `${name} is wider than the ${width} pixel screen`);
   }
@@ -54,6 +54,28 @@ async function exercise(width, height) {
     await click('close');
     await view('all');
     await capture('all');
+    // The calendar shows the same tasks. A square explains itself and opens its task.
+    await page.locator('[data-view=calendar]').click();
+    const squares = page.locator('.calendar .square'), cell = (row, column) =>
+      page.locator('.calendar tbody tr', { hasText:row }).locator('td').nth(column).locator('.square');
+    assert.equal(await squares.count(), 21);
+    assert.deepEqual(await page.locator('.legend b').allInnerTexts(), ['5','7','4','5']);
+    assert.deepEqual(await page.locator('.calendar thead b').allInnerTexts(), ['22','23','24','25','26','27','28','29']);
+    assert.deepEqual(await Promise.all([0,1,5,10].map(n => cell('Payables clerk', n).count())), [1,0,1,2]);
+    await capture('calendar');
+    await cell('Buyer', 0).first().hover();
+    assert.match(await page.locator('#tip').innerText(), /Chase late delivery[^]*4 days late[^]*PO-4002[^]*Nobody yet/);
+    await page.locator('[data-rows=person]').click();
+    assert.deepEqual(await page.locator('.calendar tbody th small').allInnerTexts(), ['20','1']);
+    await page.getByRole('button', { name:'Request parts, MR-1004, 8 days late, casey' }).click();
+    await page.locator('dialog h2', { hasText:'Request parts' }).waitFor();
+    assert.equal(await page.locator('#tip').isVisible(), false);
+    await click('close');
+    await page.locator('[data-filter=late]').first().click();
+    assert.equal(await squares.count(), 5);
+    await page.locator('[data-view=list]').click();
+    assert.equal(await page.locator('.task').count(), 5);
+    await page.locator('[data-filter=open]').click();
     await page.locator('#search').fill('SH-8005');
     const [download] = await Promise.all([page.waitForEvent('download'), click('export')]);
     assert.equal(download.suggestedFilename(), 'Sample-Workflow-2026-12-22.csv');
@@ -101,6 +123,14 @@ async function exercise(width, height) {
     assert.equal(await page.locator('.connect .info-card').count(), 6);
     await page.locator('.connect .info-card h3').filter({ hasText:'Sales' }).waitFor();
     await capture('connections');
+    // The question mark opens the help at the topic of the page, in one tab.
+    const [help] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', { name:'Help' }).click()]);
+    await help.waitForLoadState();
+    assert.match(help.url(), /\/help#connections$/);
+    await help.close();
+    await page.goto(`http://127.0.0.1:${server.address().port}/help`);
+    await page.getByRole('heading', { name:'Help', exact:true }).waitFor();
+    await capture('help');
     assert.deepEqual(errors, []);
   } finally { await page.close(); server.close(); server.closeAllConnections(); }
 }

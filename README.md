@@ -1,104 +1,225 @@
+<p align="center">
+  <a href="docs/tour.md"><img src="docs/art/banner.svg" width="100%" alt="Workflow. Everyone knows what to do next. One shared to-do list, built from the records your business apps already keep."></a>
+</p>
+
+<p align="center">
+  <b><a href="docs/tour.md">Take the tour</a></b> &nbsp;·&nbsp;
+  <b><a href="#try-it-in-two-minutes">Try the sample</a></b> &nbsp;·&nbsp;
+  <b><a href="docs/install.md">Install</a></b> &nbsp;·&nbsp;
+  <b><a href="docs/uninstall.md">Uninstall</a></b> &nbsp;·&nbsp;
+  <b><a href="docs/workflow-brief.pdf">One-page PDF</a></b> &nbsp;·&nbsp;
+  <b><a href="docs/README.md">All guides</a></b>
+</p>
+
 # Workflow
 
-Workflow turns sales, purchasing, dock and accounting records into one task list. Take a task, hand it to a teammate and follow the order from requested parts to the last shipment. When the source app publishes a change, Workflow checks whether the task is finished.
+Sales has promised a date. Purchasing is waiting for wheels. There is a pallet at the dock that nobody has booked in, and a vendor has billed for more than it sent. Every app knows its own part. Nobody sees the whole list.
 
-**Node.js 24** · **No packages to install** · **One SQLite database per site** · **Windows and Linux**
+**Workflow does.** It reads the records your business apps already keep, works out what has to happen next, and gives the team one shared to-do list with owners and due dates. When the records show that a job is done, the task finishes by itself.
 
-[Download Workflow](https://github.com/bartytime4life/Workflow/archive/refs/heads/main.zip) · [Set up a site](docs/setup.md) · [What creates a task](#what-creates-a-task) · [Tests](#tests)
+<p align="center">
+  <a href="docs/tour.md#one-task-in-40-seconds"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/screens/my-work.webp">
+    <img src="docs/screens/walkthrough.webp" width="100%" alt="A short silent film of Workflow. Sam takes the task for a late delivery and writes a note. At noon the wheels arrive and are booked in with Purchasing. The task finishes by itself, the order shows what comes next, and a calendar shows the whole week.">
+  </picture></a>
+  <br><sub>One late delivery, from “four days late” to done. Recorded in the app with the sample company.</sub>
+</p>
 
-![My work at Smoky Hill Cycles showing due dates and tasks a buyer or receiver can take](docs/screens/desktop-queue.png)
+<p><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/art/facts-dark.svg">
+  <img src="docs/art/facts-light.svg" width="100%" alt="Six business apps read and none of them changed. Five minutes between checks. One file holds every account, task and note. No cloud accounts, packages or trackers.">
+</picture></p>
 
-[Phone view](docs/screens/mobile-queue.png) · [Order details](docs/screens/order-trace.png)
+## What your team gets
 
-## Try the sample
+<table>
+<tr>
+<td width="50%" valign="top"><b>One list for everyone</b><br>
+People see the work that matches their duties. Managers see who has what, what is late and what nobody has taken.</td>
+<td width="50%" valign="top"><b>Tasks that finish themselves</b><br>
+Nobody ticks a box to say an order was placed. The order says so.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>An answer to “where is my order?”</b><br>
+One page follows a sale from the parts it needs to the last shipment, with every record in between.</td>
+<td width="50%" valign="top"><b>Problems before they cost money</b><br>
+A bill for goods that never arrived shows up as a task, so someone looks before anyone pays.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>No false calm</b><br>
+If an app’s files are missing or damaged, its tasks stay open and say so. A quiet list never means “we could not check”.</td>
+<td width="50%" valign="top"><b>Records that stay yours</b><br>
+Everything runs on your own computer. Nothing is sent to a cloud service.</td>
+</tr>
+</table>
 
-1. Extract the ZIP and double-click **Demo.cmd** on Windows, or run `node server.mjs --demo`. Open [the sample workspace](http://127.0.0.1:4371/).
-2. Under **My work**, open **Request parts**. MR-1004 needs 36 brake sets and nobody has requested them. Select **Take this task**, add a note, then hand it to someone else.
-3. Open **Order progress** and select **DS-2002**. It shows how far the sale has got, each open task and every linked record from the wheel requirement to the shipments.
-4. In **Order progress**, check the dispatch counts on DS-2002. Ten units shipped, two are packed and eighteen remain to pack.
-5. Under **All work**, select **Problems** or **Unavailable** to see exceptions and missing evidence. Search by record number, then choose **Export CSV** to download just the matching tasks.
+## A busy morning, made clear
 
-The sample is the same fictional bike shop that Operations uses. Changes reset when you stop it.
+The pictures below show the built-in sample, a made-up bicycle maker called Smoky Hill Cycles. The company is fictional. The rules are the ones the app uses, so you can look up every number in [the sample](#try-it-in-two-minutes) yourself.
 
-## Start a real workspace
+### 21 jobs, already sorted by duty and by day
 
-Run **Launch.cmd** or `node server.mjs`, open [Workflow](http://127.0.0.1:4370/) and create the first manager account. It works on its own for tasks you type in. To connect the other apps and share it with the team, follow [the setup guide](docs/setup.md).
+<p><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/art/morning-dark.svg">
+  <img src="docs/art/morning-light.svg" width="100%" alt="A calendar with one square for each of 21 tasks, in rows by duty. Five are late, seven are due within a week, four are due later and five have no date. The payables clerk has the most, with eight.">
+</picture></p>
 
-## How it fits with the other apps
+Nobody typed these in. Workflow found them in the records of four apps and gave each one to the right duty, with a due date wherever the records allow it. In the app, this is the **Calendar** under **All work**, and every square opens its task.
+
+<details>
+<summary>The same numbers as a table</summary>
+
+| Duty | Late | Due in 7 days | Due later | No date | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Planner | 0 | 1 | 0 | 1 | 2 |
+| Sales / requester | 0 | 0 | 0 | 1 | 1 |
+| Buyer | 2 | 0 | 0 | 1 | 3 |
+| Purchase approver | 1 | 0 | 0 | 0 | 1 |
+| Receiver | 1 | 0 | 0 | 0 | 1 |
+| Shipper | 0 | 1 | 3 | 0 | 4 |
+| Payables clerk | 1 | 5 | 0 | 2 | 8 |
+| Payment approver | 0 | 0 | 1 | 0 | 1 |
+| **Everyone** | **5** | **7** | **4** | **5** | **21** |
+
+</details>
+
+### $984 to question before anyone pays
+
+<p><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/art/bill-dark.svg">
+  <img src="docs/art/bill-light.svg" width="100%" alt="48 wheels were ordered at $87 each and 36 arrived, worth $3,132. The vendor billed 42 wheels at $98, which is $4,116. Six wheels that never arrived add $522 and the higher price adds $462.">
+</picture></p>
+
+The order, the receipt and the bill live in two different apps. Workflow puts them side by side and asks the payables clerk to look.
+
+<details>
+<summary>The same numbers as a table</summary>
+
+| Step | Wheels | Price each | Amount |
+| --- | ---: | ---: | ---: |
+| Arrived, at the agreed price | 36 | $87 | $3,132 |
+| Billed but not received | 6 | $87 | + $522 |
+| Billed above the agreed price | 42 | $11 more | + $462 |
+| **What the bill says** | **42** | **$98** | **$4,116** |
+
+</details>
+
+### One sale, every record, every next step
+
+<p><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/art/trace-dark.svg">
+  <img src="docs/art/trace-light.svg" width="100%" alt="Sale DS-2002 for 30 bikes: 10 shipped, 2 packed and 18 left. Lines join ten records in four apps to the seven open tasks that depend on them.">
+</picture></p>
+
+When a customer calls, the whole story is on one page. See it in [the tour](docs/tour.md#order-progress).
+
+## Try it in two minutes
+
+You do not need the other apps, an account or an internet connection for this. You need [Node.js 24](https://nodejs.org/en/download) or, on Windows, just the download. It fetches a private copy of Node.js if the computer has none.
+
+1. [Download Workflow](https://github.com/bartytime4life/Workflow/archive/refs/heads/main.zip). On Windows, right-click the ZIP, choose **Properties**, tick **Unblock** and choose **OK**. Then extract it.
+2. On Windows, double-click **Demo.cmd**. On Linux, run `node server.mjs --demo` in the folder.
+3. Open the [sample workspace](http://127.0.0.1:4371/) if your browser does not open it for you.
+
+Then try these:
+
+- **Take a job.** In **My work**, open **Request parts**. 36 brake sets are needed and nobody has asked for them. Select **Take this task**, add a note, then hand it to someone else.
+- **See the week.** In **All work**, select **Calendar**. Point at a square to read what it is. Select **Person** to see who has what.
+- **Follow an order.** In **Order progress**, select **DS-2002**. Ten bikes have shipped, two are packed and eighteen are left.
+- **Look for trouble.** In **All work**, select **Problems**. Search for `PO-4002`, then choose **Export CSV** to save what you see.
+
+Changes disappear when you close the sample.
+
+## How it works
+
+<p><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/art/journey-dark.svg">
+  <img src="docs/art/journey-light.svg" width="100%" alt="An order travels from Sales to Demand Desk to Shipping. If parts are missing it takes a second line through a purchase request, an order, a dock arrival, a receipt, a vendor bill and a payment. Workflow raises a task for the right person at each stop.">
+</picture></p>
+
+Each app saves the records it wants to share as files in one folder on your computer. Workflow reads that folder, checks that every file is complete and unchanged, and turns what it finds into tasks. It looks again every five minutes, when someone opens a page, and when someone selects **Refresh**.
+
+<p><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/art/life-dark.svg">
+  <img src="docs/art/life-light.svg" width="100%" alt="A record changes, a task appears, someone takes it, the work is done in the app that owns the record, and the task finishes itself. A task can also be blocked, impossible to check for now, waiting for a person to confirm it, or come back after someone closed it.">
+</picture></p>
+
+Read [how it works](docs/how-it-works.md) for the details, or [what creates a task](docs/tasks.md) for every rule.
+
+## Part of a suite
+
+<p><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/art/suite-dark.svg">
+  <img src="docs/art/suite-light.svg" width="100%" alt="Sales sends orders to Production Demand Desk. Demand Desk, Purchasing Manager, Shipping and Receiving, and Ledger add files to one shared folder. Workflow and Operations only read them. Central Storage Backup installs, updates and backs up every app.">
+</picture></p>
+
+Every app keeps its own records and stays in charge of them:
 
 | App | What Workflow reads | What stays there |
 | --- | --- | --- |
-| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | Sales, returns it has counted and the parts each sale needs | Plans, finished stock and returns |
+| [Sales](https://github.com/bartytime4life/Sales) | Order references through Demand Desk, and an optional order export | Quotes, orders and prices |
+| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | Sales, the parts each one needs and returns it has counted | Plans and finished stock |
 | [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | Requests, orders, receipts and vendor names | Every request, approval, order and receipt |
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | Arrivals and shipments | Packing, dispatch and dock records |
-| [Accounting · Ledger](https://github.com/bartytime4life/Accounting) | Vendor bills for shared orders, linked recorded payments and optional customer names | Posting bills, invoices, credits and payments |
-| [Operations](https://github.com/bartytime4life/Operations) | A matching saved check or an in-memory check of the latest publications | Scheduled summaries and report files |
-| [Sales](https://github.com/bartytime4life/Sales) | Order references from Demand Desk and an optional order export for pending or interrupted bookings | Quotes, orders and prices |
+| [Ledger](https://github.com/bartytime4life/Accounting) | Vendor bills for shared orders, payments and optional customer names | Posting bills, invoices, credits and payments |
+| [Operations](https://github.com/bartytime4life/Operations) | Its checks for records that disagree | Scheduled reports |
+| [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) | Nothing. It backs Workflow up | Backups, the Windows installer and updates |
 
-Workflow uses the [shared contract](docs/alignment/README.md), version 0.2.3, and the same verified file reader as Operations. It never opens another app's database, writes to its folder, or approves, orders, ships or pays for anything. Its own tasks, notes and accounts stay in its own database.
+You can start with one or two apps and add the rest later. Workflow also works alone, for tasks you type in yourself. See [the Business Suite](docs/suite.md) for how the apps link to each other.
 
-## What creates a task
+## Install
 
-| Task | Duty | Appears when | Finishes when |
+| You have | Do this | Guide |
+| --- | --- | --- |
+| Windows, and you want every app | Run [BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe), then open **Start > Business Suite > Workflow** | [Windows, the whole suite](docs/install.md#windows-the-whole-suite) |
+| Windows, and you want only Workflow | [Download the ZIP](https://github.com/bartytime4life/Workflow/archive/refs/heads/main.zip), unblock it, extract it to a folder you will keep, and double-click **Launch.cmd** | [Windows, only Workflow](docs/install.md#windows-only-workflow) |
+| Linux | Install Node.js 24, download Workflow and run `node server.mjs` | [Linux](docs/install.md#linux) |
+
+Then open [Workflow](http://127.0.0.1:4370/) on that computer and create the first manager account. Next, [connect the other apps and share it with the team](docs/setup.md).
+
+> [!NOTE]
+> The Windows installer is not signed yet, so Windows may ask you to confirm it. The [install guide](docs/install.md#check-the-download) shows how to check the download first.
+
+## Uninstall
+
+<p><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/art/folders-dark.svg">
+  <img src="docs/art/folders-light.svg" width="100%" alt="Only Workflow uses its program folder, its data folder, its shortcut and its settings. The shared business files, the backups, the backup and update tasks, and Node.js and Python belong to every app.">
+</picture></p>
+
+Workflow never changes the other apps’ records, so removing it loses nothing but its own accounts, tasks and notes. Follow the [uninstall guide](docs/uninstall.md). It keeps a copy in case you change your mind.
+
+> [!IMPORTANT]
+> Do not just delete the folders on a computer that runs the other apps. Their shared backup stops when a protected app disappears, and updates stop with it. The guide shows the one extra step that prevents this.
+
+## What Workflow does not do
+
+- It never approves, orders, ships or pays for anything. The app that owns the record still decides.
+- It never changes another app’s files or opens another app’s database.
+- It cannot see customer invoices or credits, because Ledger keeps them private. A person confirms those tasks.
+- It does not know about finished stock, work on the shop floor or anything an app has not shared.
+- It is not a hosted service. One computer runs it, and the team reaches it over your own network or VPN.
+
+## Guides
+
+| See it | Set it up | Use it | Understand it |
 | --- | --- | --- | --- |
-| Request parts | Buyer | A material requirement is open and nobody has requested it | A request or order names it |
-| Review purchase request | Purchase approver | A request is waiting | It is approved, rejected or withdrawn |
-| Create purchase order | Buyer | A request is approved | It becomes an order |
-| Review a draft or check issue status | Buyer | The order is a draft or still awaiting issue after a review | Purchasing publishes the next stage |
-| Review purchase order | Purchase approver | The order is pending without a published review | A review is published or its status changes |
-| Chase late delivery | Buyer | An open order is past its due date and the goods are not at the dock | They arrive, or the due date changes |
-| Match a dock arrival | Receiver | An arrival has no linked receipt | A receipt names it |
-| Check for an unlinked bill | Payables clerk | A receipt has no linked bill | A bill names the order line |
-| Resolve bill on hold | Payables clerk | Ledger holds a bill | Ledger releases it |
-| Check vendor bill match or balance | Payment approver | A bill is matched, approved or partially paid | Its status or supporting evidence changes |
-| Pack and ship sale, Send packed shipment | Shipper | Units are left to pack, or a shipment is packed | Shipping marks them shipped |
-| Review customer return | Planner | Demand Desk has not counted a return | It counts it |
-| Invoice shipped goods, Decide credit for return | Payables clerk | Goods left or came back | **A person marks it done** |
-| Check a booking or delivery promise | Sales / requester | An export shows an unfinished booking or Desk shows an at-risk order | A person confirms the outcome or verified records resolve it |
-| Review a return | Planner, Sales or buyer | A customer return needs acknowledgment or a vendor return leaves the dock | Desk records the return or the responsible person confirms the review |
-| Problems | As Operations assigns | A check finds a discrepancy | A later available check clears it |
+| [Tour](docs/tour.md) | [Install](docs/install.md) | [User guide](docs/user-guide.md) | [How it works](docs/how-it-works.md) |
+| [Data gallery](docs/gallery.md) | [Connect and share](docs/setup.md) | [What creates a task](docs/tasks.md) | [The Business Suite](docs/suite.md) |
+| [Questions and answers](docs/faq.md) | [Settings](docs/settings.md) | [Troubleshooting](docs/troubleshooting.md) | [Security and privacy](docs/security.md) |
+| [History](docs/history.md) | [Backups and updates](docs/backup-and-updates.md) | [Words we use](docs/glossary.md) | [Development](docs/development.md) |
+| | [Uninstall](docs/uninstall.md) | | [Bundled Operations checks](docs/operations.md) |
 
-- **Customer billing and credit reviews require confirmation.** Ledger does not share customer invoices or credits, so Workflow cannot see them. It lists them only for goods that moved from 30 days before you first connected it.
-- **A quiet list does not hide a broken feed.** When an app's files are missing or damaged, its tasks stay open and are marked **Cannot be checked now**.
-- **Mark a task blocked** when it is waiting on something, and say what. It stays open under **Blocked** until someone clears it or the work is finished.
-- **Closing a task by hand needs a reason.** It changes nothing in the other apps. The task comes back if the facts behind it change.
-- **Purchasing owns approval.** A published review count cannot establish that all required people have signed off. Verify the decision in Purchasing before issuing an order.
-- **The contract allows** 2 days to post an arrival, 10 days for a vendor bill and 5 days for a customer invoice.
-- **R02, R05 and R15** appear as ordinary follow-up tasks to avoid listing each problem twice.
-- **A damaged shipment needs review.** If eight units arrive and three are damaged, Workflow only counts five against the outstanding delivery. If receipt records disagree with the order, check the Purchasing balance and the dock record before calling the vendor.
-- **Order progress follows the product and order line.** A matching requirement number for another product cannot satisfy a request. A short closure ends the late-delivery reminder. It leaves the unreceived materials out of the received count.
-- **Check data** on a sale means Workflow cannot verify all stages. Open **Connections** and look for missing publications. Each missing or damaged publisher gets its own task under **Problems**.
+The same guides are on the [wiki](https://github.com/bartytime4life/Workflow/wiki), which is easier to browse. Help is also inside the app. Select the question mark on any page, or double-click **Help.cmd** in the program folder when Workflow is not running.
 
-Workflow does not know about finished stock, work on the shop floor or records an app has not published. "Parts still open" on a shipping task means a linked requirement is not covered yet. Some units may still be ready to go.
+## For developers
 
-## Accounts
+[![Workflow checks](https://github.com/bartytime4life/Workflow/actions/workflows/checks.yml/badge.svg)](https://github.com/bartytime4life/Workflow/actions/workflows/checks.yml)
 
-| Access | Can do |
-| --- | --- |
-| Read only | See tasks, sales and notes |
-| Member | Take tasks, add tasks and notes, and hand over, block, release or close their own |
-| Manager | Everything a member can, for anyone's tasks, plus accounts and duties |
+Node.js 24, no packages to install, one SQLite database. Run `npm run check` for the tests, which need no network and use fictional records. The [development guide](docs/development.md) covers the layout of the code, the browser and cross-app tests, and how the pictures and the wiki are made.
 
-Duties decide what appears under **My work**. They use the contract's role names but grant nothing in the other apps, and each app keeps its own sign-in and approval rules. Everyone signed in can see all tasks, vendor and customer names, and quantities.
+---
 
-## Tests
+Built by [Barta AI Solutions](https://bartaaisolutions.com). Get in touch there about setup or a version for your business.
 
-Run `npm run check` with Node 24. It includes offline replays from four publishers, access and history checks, partial deliveries, damaged feeds, Sales exports and a local HTTPS test. The temporary certificate test needs the OpenSSL command.
-
-For integration checks, place the six trusted repositories in `companions/` using the names and commits in [Workflow checks](.github/workflows/checks.yml). Use the runnable [Shipping & Receiving app](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) containing `store.mjs`. The full order test also needs Python and Accounting’s requirements. Each scenario uses a temporary site with fictional data.
-
-| Command | Check |
-| --- | --- |
-| `npm run test:operations -- companions/Operations` | Compare the [bundled reader and rules](docs/operations.md) with Operations and verify that a damaged feed stays isolated. |
-| `npm run test:purchase-cycle -- companions` | Follow a request through Purchasing, a receipt and Operations reconciliation. |
-| `npm run test:purchasing -- companions` | Verify two reviews, issue and deliveries of four then six units. |
-| `npm run test:dock -- companions` | Exercise customer returns, cancelled vendor returns and pickup holds. |
-| `npm run test:suite -- companions` | Book three kits in Sales, request five tubes, ship two kits, check Ledger and retain the last kit’s assignment after refresh. |
-| `npm run test:layouts` | Test task handoffs, filtered CSV, order details and six connections from 320 to 1440 pixels. Install Playwright for development and set `BROWSER_EXE` to Chrome or Chromium. |
-| `npm run test:team` | With the same browser setup, sign in as a manager, a mobile buyer and a read-only viewer. Verify an assignment and note across all three sessions. |
-
-## Central Storage Backup on Windows
-
-After the server starts listening, it asks Windows Task Scheduler to run the **Central Storage Backup** task. The normal server also handles live copy requests through its open SQLite connection. Demo runs skip backups.
-
-Windows setup includes an offline copy of [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup). Run **Install.cmd** to set up backups. Windows setup reuses Node.js 24+ with SQLite and Python 3.13+ with Tk and SQLite. On x64 and ARM64, setup downloads missing runtimes from Nodejs.org and Python.org, verifies their checksums and installs private copies for this account. Downloads require internet access. Existing installations and the system PATH stay unchanged. To run npm without a system installation, use **powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Ensure-Node.ps1 npm --version** and replace **--version** with your npm arguments. Direct npm installs also run setup. The first app installs the backup panel in a sibling folder and registers the daily 9 AM task for the signed-in account. Subsequent installs reuse it. Existing schedules and cloud settings are preserved. Open **Launch.cmd** in the backup folder to check the last archive. If setup fails, correct the reported issue and rerun Install.cmd. Set `CENTRAL_BACKUP_ON_START=0` to skip automatic setup and backup requests during testing.
+Smoky Hill Cycles is a made-up company. So are the people and the records in every picture.

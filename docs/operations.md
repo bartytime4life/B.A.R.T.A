@@ -1,6 +1,8 @@
-# Operations reader for Workflow
+# Bundled Operations checks
 
-These files come from [bartytime4life/Operations at 29af8058266793918bf54cf5b066cef7a583e257](https://github.com/bartytime4life/Operations/tree/29af8058266793918bf54cf5b066cef7a583e257). Workflow includes the six unchanged modules needed to read and reconcile published outboxes and the complete [0.2.3 alignment contract](alignment/README.md).
+Workflow notices when two apps disagree because it carries the same checks as [Operations](https://github.com/bartytime4life/Operations). You do not need Operations for that. [What creates a task](tasks.md) explains the tasks they lead to. This page is for developers who refresh the copy.
+
+The files come from [bartytime4life/Operations at 29af8058266793918bf54cf5b066cef7a583e257](https://github.com/bartytime4life/Operations/tree/29af8058266793918bf54cf5b066cef7a583e257). Workflow includes the six unchanged modules needed to read and reconcile published outboxes and the complete [0.2.3 alignment contract](alignment/README.md).
 
 - `reader.mjs` verifies the site and its published batches.
 - `report.mjs` builds the report using `reconcile.mjs`, `returns.mjs`, `dispatch.mjs` and `sales.mjs`.
@@ -24,3 +26,5 @@ npm run test:suite -- companions
 ```
 
 The Operations test compares each file with the supplied checkout, ignoring CRLF versus LF line endings. It then uses the upstream demo writer and the bundled reader on a temporary site. The offline tests also check the contract hashes, task routing and producer fixtures.
+
+**Next:** [development](development.md), or [the shared file contract](alignment/README.md).

@@ -1,66 +1,188 @@
-# Set up Workflow
+# Connect and share Workflow
 
-Run one copy, on the same computer as the other apps. The team uses it from a browser.
+[Installing](install.md) gives you an empty task list. This guide fills it from your other apps, then opens it to the team.
+
+1. [Connect the other apps](#connect-the-other-apps)
+2. [Give people duties](#give-people-duties)
+3. [Share it with the team](#share-it-with-the-team)
+4. [Link the apps to each other](#link-the-apps-to-each-other)
+
+Two extras are optional: [a Sales export](#add-a-sales-export) for orders that have not reached production, and [a nightly Operations report](#save-a-nightly-operations-report).
 
 ## Connect the other apps
 
-1. Set up the shared site folder first. If Sales or Operations already runs there, it exists. Otherwise follow [the Sales companion guide](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md).
-2. Point Workflow at that folder and start it. Workflow only needs to read it.
+The apps share one folder, called the site folder. Each app publishes its records there, and Workflow reads them.
 
-   ```powershell
-   # Windows PowerShell. Use your actual folder.
-   $env:WORKFLOW_DATA_ROOT = 'C:\SiteData'
-   node server.mjs
-   ```
+### 1. Find the site folder
 
-   ```sh
-   # Linux
-   WORKFLOW_DATA_ROOT=/srv/site-data node server.mjs
-   ```
+If Sales, Purchasing or Operations already uses one, you have it. It contains `site.json` and a folder named `outbox`.
 
-3. Open **Connections**. Check the four publishers, the Sales references and the Operations summary. **Files verified** describes the files present. Confirm the site and latest publication date in each app. **Check files** means the original publisher needs attention. Never edit published batches by hand.
-4. Workflow can run the [included Operations checks](operations.md) in memory when a saved report is missing or its inputs have changed. To keep a nightly report, run `node server.mjs --watch --root <site-folder>` from Operations. An invalid saved summary is flagged for replacement. During an outage, use **All work → Unavailable** to see tasks waiting on evidence.
-5. Under **Team**, give people duties. Assign **Sales / requester** for pending bookings and delivery promises. A duty controls **My work**. Only the owning app can authorize a purchase, shipment or payment.
+If not, create it by following [Prepare one site](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#prepare-one-site) and [Enable the feeds](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#enable-the-feeds). Those steps cover every app in the right order.
 
-The first site you connect is tied to this Workflow database. Workflow checks the files every five minutes, when someone opens a page, and when someone selects **Refresh**.
+### 2. Point Workflow at it
 
-## Optional Sales export
+**Windows.** Save the folder as a permanent setting. Paste this into PowerShell with your own path:
 
-Sales sends confirmed order lines to Desk. Workflow groups the full Sales reference across products and keeps the shipped, packed and remaining counts separate. For orders that have yet to reach Desk, export the order list from Sales as CSV and set `WORKFLOW_SALES_CSV` to its absolute path before starting Workflow.
+```powershell
+[Environment]::SetEnvironmentVariable('WORKFLOW_DATA_ROOT', 'C:\SiteData', 'User')
+```
 
-Use a current export from the same site. The CSV has no site identifier or guaranteed export date. A filtered-out order cannot prove completion. A booking clears when someone confirms the review, when the same reference is cancelled, or when a sent order also appears in Desk. Replace the export and press **Refresh** when Sales changes. The queue omits the CSV’s private customer, pricing and PO fields. Customer names already shared through other apps may appear on their records.
+Then [stop Workflow](uninstall.md#stop-workflow) and start it again from the Start menu or with **Launch.cmd**.
 
-Keep exports private. The reader accepts the original quoted 13-column format, up to 10,000 rows and 8 MiB. It rejects malformed or duplicate rows, symbolic links and sample-prefixed exports. Remove the setting to turn off CSV checks.
+> [!IMPORTANT]
+> Set up all the apps on the same folder before you rely on the daily backup. With the whole suite installed, the backup expects the records of every app as soon as one of them uses a shared folder, and it fails until they are there. [More about this](backup-and-updates.md#when-the-apps-share-a-folder).
 
-## Settings
+**Linux.** Add the setting in front of the command, or as an `Environment=` line in [the service file](install.md#start-it-with-the-computer).
 
-| Setting | Meaning |
+```sh
+WORKFLOW_DATA_ROOT=/srv/site-data node server.mjs
+```
+
+Workflow only needs permission to read this folder. Keep it on the computer’s own disk, not in a synced folder.
+
+### 3. Check the connections
+
+Open **Connections** and select **Refresh**.
+
+![The Connections page has a card for each app with its state, the date of its latest records and a link to open it.](screens/connections.webp)
+
+| You see | It means | What to do |
+| --- | --- | --- |
+| **Files verified** | The app’s files are complete and unchanged | Check that the date is recent. Workflow checks the files, not whether the app is running |
+| **Linked via Desk** | Sales orders are arriving through Demand Desk | Nothing |
+| **Export loaded** | Your [Sales export](#add-a-sales-export) was read | Replace it when Sales changes |
+| **Computed here** | Workflow ran the Operations checks itself | Nothing. This is normal without a saved report |
+| **No files** | This app has not published anything | Turn on publishing in that app, or ignore it if you do not use the app |
+| **Check files** | Something in the files is damaged or does not add up | Open that app and publish again. Never edit the files by hand |
+| **Not connected** | Workflow has no site folder | Check step 2 and restart Workflow |
+
+> [!NOTE]
+> The first site you connect stays tied to this Workflow. That keeps tasks from one business out of the list of another. To follow a second site, use a second `WORKFLOW_HOME` and a second port.
+
+Billing and credit reminders start with goods that moved up to 30 days before you connected, so years of old shipments do not land on your list.
+
+## Give people duties
+
+Every task belongs to a duty, such as Buyer or Receiver. **My work** shows the tasks of your own duties, so the duties decide who sees what first.
+
+1. Open **Team** and select **Add member**.
+2. Enter a username and a first password of at least 12 characters. Choose the access and the duties.
+3. Give the person the address and the password in private. Ask them to choose their own password by selecting their name at the bottom left.
+
+![The Team page lists each person with their access and duties.](screens/team.webp)
+
+| Duty | Looks after |
 | --- | --- |
-| `WORKFLOW_DATA_ROOT` | The shared site folder. Leave it out to use Workflow alone |
-| `WORKFLOW_HOME` | Where Workflow keeps its database. The default is `.workflow` in the server user's home folder |
-| `WORKFLOW_SALES_CSV` | Optional absolute path to the Sales order list for this site |
-| `WORKFLOW_PORT` | Default 4370. The sample uses 4371 |
-| `WORKFLOW_ORIGIN` | The HTTPS address people use, without a trailing slash |
-| `WORKFLOW_BIND`, `WORKFLOW_CERT`, `WORKFLOW_KEY` | Serve HTTPS directly on a private IPv4 address |
-| `WORKFLOW_PURCHASING_URL`, `WORKFLOW_SHIPPING_URL`, `WORKFLOW_LEDGER_URL`, `WORKFLOW_SALES_URL`, `WORKFLOW_DESK_URL`, `WORKFLOW_OPERATIONS_URL` | HTTPS addresses for the **Open** links. On the server itself the usual local ports are used |
+| **Planner** | Changed requirements and customer returns |
+| **Sales / requester** | Delivery promises, bookings and what a customer wants done with a return |
+| **Buyer** | Requesting parts, sending orders and chasing late deliveries |
+| **Purchase approver** | Requests and orders that wait for a decision |
+| **Receiver** | Matching what arrived to what was ordered |
+| **Shipper** | Packing, shipping and pickups |
+| **Payables clerk** | Vendor bills, and checking that shipped goods were billed |
+| **Payment approver** | Approving bills and checking what is still owed |
+| **Site admin** | Files that fail their checks, and who approves what |
 
-Keep `WORKFLOW_HOME` on a local disk, outside this repository, synced folders and the shared site folder. To back up, stop Workflow and copy the whole folder. Keep the site’s publisher backups separately. Restore the same home and site together and verify a known task’s history. The filtered CSV is a report and omits account and note history.
+One person can have several duties. Make sure each duty has somebody. Otherwise its tasks only appear under **All work**. [What creates a task](tasks.md) lists every task by duty.
 
-The earlier [site-bound queue](https://github.com/bartytime4life/Workflow/tree/c28fc0f32892b15e4faf5098c5c5baf9b79889e2) used a separate `.barta-workflow` database. Workflow refuses incompatible files before adding tables. Keep that database intact and use the current `.workflow` home. There is no automatic account or history migration between these formats.
+| Access | Can do |
+| --- | --- |
+| **Manager** | Everything, including accounts and other people’s tasks |
+| **Member** | Take, finish, hand over and add tasks, and write notes |
+| **Read only** | Look at everything and change nothing |
+
+A duty never gives permission in another app. A **Payment approver** in Workflow still needs the right to pay in Ledger.
 
 ## Share it with the team
 
-Create the first manager on the server **before** setting `WORKFLOW_ORIGIN`. Then choose one:
+Out of the box, Workflow only answers on its own computer. To let others in, give it a private web address with HTTPS.
 
-- **Behind the same Caddy server as Sales.** Add this block to [the Sales Caddyfile](https://github.com/bartytime4life/Sales/blob/main/docs/Caddyfile.example), add the name to internal DNS, and set `WORKFLOW_ORIGIN=https://work.example.internal`.
+<p><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/network-dark.svg">
+  <img src="art/network-light.svg" width="100%" alt="Office computers and phones reach Workflow through a private web address on your own network. Workflow and the other apps run on one computer. Demand Desk and Operations only open on that computer. The public internet has no way in.">
+</picture></p>
 
-  ```text
-  https://work.example.internal {
-  	import team
-  	reverse_proxy 127.0.0.1:4370
-  }
-  ```
+Before you start:
 
-- **Direct HTTPS.** Set `WORKFLOW_BIND` to the server's private IPv4 address, `WORKFLOW_ORIGIN=https://work.example.internal:4370`, and `WORKFLOW_CERT` and `WORKFLOW_KEY` to the certificate chain and key.
+- Create your manager account on the server first. With a web address and no manager, Workflow refuses to start.
+- Give the server a fixed private IP address and a name in your internal DNS, such as `work.example.internal`.
+- Never open the port on your internet router. People outside the office connect through your VPN.
 
-Keep the port off the public internet. Demand Desk and Operations only open on the server itself, so leave their links unset for other computers. Sessions end after eight hours and when Workflow restarts.
+### With Caddy, for several apps
+
+[Caddy](https://caddyserver.com/) is a small free web server that handles HTTPS for all the apps at once. Choose this if you also share Sales, Purchasing or Ledger.
+
+1. Follow [Same-host HTTPS with Caddy](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#same-host-https-with-caddy). Its example file already has a block for Workflow. If you share only Workflow, start from [this shorter example](Caddyfile.example).
+2. Tell Workflow its address, then restart it. On Linux, set the same variable in the service file.
+
+   ```powershell
+   [Environment]::SetEnvironmentVariable('WORKFLOW_ORIGIN', 'https://work.example.internal', 'User')
+   ```
+
+3. Install Caddy’s root certificate on each device, as step 5 of that guide explains.
+
+### Without Caddy, for Workflow alone
+
+Workflow can serve HTTPS itself. You need a certificate that your team’s devices trust, with its key.
+
+| Setting | Example |
+| --- | --- |
+| `WORKFLOW_BIND` | `192.168.50.10`, the server’s private IPv4 address |
+| `WORKFLOW_ORIGIN` | `https://work.example.internal:4370` |
+| `WORKFLOW_CERT` | `C:\Certificates\work-chain.pem` |
+| `WORKFLOW_KEY` | `C:\Certificates\work-key.pem` |
+
+Allow the port through the server’s firewall for your own network only.
+
+### Check it from another computer
+
+1. Open the address. There must be no certificate warning.
+2. Before signing in, no tasks are visible.
+3. Sign in, open **Connections** and check that the business name is right.
+
+From now on, use the web address on the server too. The old `http://127.0.0.1:4370/` stops working once an address is set.
+
+## Link the apps to each other
+
+Tasks and records have an **Open** link that takes people to the right app. On the server these links work by themselves. For other computers, tell each app where the others are.
+
+| To link to | Set this for Workflow |
+| --- | --- |
+| Sales | `WORKFLOW_SALES_URL` |
+| Purchasing Manager | `WORKFLOW_PURCHASING_URL` |
+| Shipping & Receiving | `WORKFLOW_SHIPPING_URL` |
+| Ledger | `WORKFLOW_LEDGER_URL` |
+| Production Demand Desk | `WORKFLOW_DESK_URL`, usually left out |
+| Operations | `WORKFLOW_OPERATIONS_URL`, usually left out |
+
+Use each app’s HTTPS address without a slash at the end, such as `https://buy.example.internal`. Demand Desk and Operations only open on the server itself, so leave them out.
+
+To link back to Workflow, set `SALES_WORKFLOW_URL` for Sales and `PURCHASING_WORKFLOW_URL` for Purchasing to Workflow’s address. [The Business Suite](suite.md#links-between-the-apps) shows every link in one table.
+
+A link opens the app’s front page. People still sign in there with that app’s own account.
+
+## Add a Sales export
+
+Sales orders reach Workflow by themselves once they are sent to Demand Desk. An export also covers the ones that have **not** been sent yet, so a forgotten booking becomes a task.
+
+1. In Sales, choose **All orders** and export the list as CSV.
+2. Save the original file in a private folder on the server. It contains customer names and prices, which Workflow does not keep or show.
+3. Set `WORKFLOW_SALES_CSV` to its full path and restart Workflow.
+4. When Sales changes, export again over the same file and select **Refresh**.
+
+- Use a complete export from the same business. The file does not say which site it came from, and a filtered list leaves orders out.
+- A booking task closes when a person confirms it, when the order is cancelled in the export, or when the order is sent and also appears in Demand Desk. An order that is only missing from the file proves nothing, so its task stays.
+- The file must be an unchanged Sales export with up to 10,000 orders and 8 MB. Exports from the Sales demo are refused.
+- To stop using it, remove the setting and restart.
+
+## Save a nightly Operations report
+
+Workflow includes the [Operations checks](operations.md) and runs them itself, so you do not need this. If you use the Operations app and want its own dated report each night, start it from its folder:
+
+```sh
+node server.mjs --watch --root /srv/site-data
+```
+
+Workflow uses the saved report while it matches the records. When the records are newer, Workflow runs its own check and says so under **Connections**.
+
+**Next:** [the user guide](user-guide.md), or [all settings](settings.md) on one page.
