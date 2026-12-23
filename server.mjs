@@ -1,3 +1,4 @@
+import watchUpdates from "./suite-restart.cjs";
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -75,6 +76,7 @@ async function main() {
     return;
   }
   const server = serverFor(report);
+  if (!values.demo) watchUpdates('Operations')(server);
   server.on('error', error => { console.error(error.message); process.exitCode = 1; });
   server.listen(port, '127.0.0.1', () => {
     if (!values.demo) requestStartupBackup();
