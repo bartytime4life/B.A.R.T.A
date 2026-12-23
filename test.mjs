@@ -111,6 +111,31 @@ try {
     assert.deepEqual(current.db.receipts, first.db.receipts);
     assert.deepEqual(current.db.inventory, first.db.inventory);
   });
+  await test("mark an order that production does not use", async (t) => {
+    const { base, po, password } = await arrivalWorkspace(t);
+    const p = watch(await browser.newPage());
+    t.after(() => p.close());
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.goto(base + "/#Purchase%20orders");
+    await fill(p, "login", "pat");
+    await fill(p, "password", password);
+    await click(p, "Sign in");
+    await click(p, po);
+    await click(p, "Production use");
+    await p.getByRole("checkbox", { name: "26 inch wheel" }).check();
+    await click(p, "Save");
+    const mark = p.getByText("Not for production", { exact: true });
+    await mark.waitFor();
+    assert.equal((await state(p)).db.orders[0].lines[0].nonProduction, true);
+    // Vendors get a printed copy, so it leaves internal notes out.
+    await p.emulateMedia({ media: "print" });
+    assert.equal(await mark.isVisible(), false);
+    await p.emulateMedia({ media: "screen" });
+    await p.goto(base + "/#Settings");
+    await wait(p, "Other apps");
+    const sales = p.getByRole("link", { name: "Sales", exact: true });
+    assert.equal(await sales.getAttribute("href"), "http://127.0.0.1:4360");
+  });
   await test("verify a shipment before settling a linked return on mobile", async (t) => {
     const { base, po, change, password, dir } = await arrivalWorkspace(t, 10, {
       returns: true,

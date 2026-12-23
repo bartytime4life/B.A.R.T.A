@@ -192,6 +192,48 @@ test("payment terms become days", () => {
     assert.equal(termsDays(terms), days, terms);
 });
 
+test("a line that production does not use is shared with that mark", (t) => {
+  const { dir, db, act, publish } = harness(t);
+  const paper = { item: "Paper", unit: "box", qty: 3, price: 20 };
+  const marks = (po) => {
+    publish();
+    return read(dir)["purchase_order " + po].record.lines.map(
+      (l) => l.not_for_production,
+    );
+  };
+  act(item("WHEEL-26"));
+  act(item("SOAP", { name: "Soap", nonProduction: true }));
+  const soap = { sku: "SOAP", item: "Soap", unit: "ea", qty: 5, price: 25 };
+  act({ type: "policy", data: { second: null, maximum: null, solo: true } });
+  // An item can carry the mark. A production requirement always wins.
+  const first = act(
+    order([wheel, soap, { ...wheel, mr: "MR-0001", nonProduction: true }]),
+  );
+  assert.deepEqual(marks(first), [undefined, true, undefined]);
+  // A request keeps its mark on the order made from it.
+  const lines = [{ ...paper, nonProduction: true }, soap];
+  const request = act({ ...order(lines), kind: "PR" });
+  act({ ...step(request, "Approved"), kind: "PR" });
+  const po = act({ ...order([paper, soap]), request, place: true });
+  assert.deepEqual(marks(po), [true, true]);
+  // It can be corrected after issue, by a buyer only, and changes nothing else.
+  const use = (lines) => ({ type: "productionUse", id: po, lines });
+  const before = structuredClone(db.orders[0]);
+  assert.throws(
+    () => act(use([false, true]), { id: 5, name: "Rex", role: "Receiver" }),
+    /role/,
+  );
+  assert.throws(() => act(use([true])), /Choose the lines/);
+  assert.throws(
+    () => act({ ...use([false, false, true]), id: first }),
+    /requirement/,
+  );
+  act(use([false, true]));
+  delete before.lines[0].nonProduction;
+  assert.deepEqual(db.orders[0], before);
+  assert.deepEqual(marks(po), [undefined, true]);
+});
+
 test("an order is shared at each step", (t) => {
   const { dir, db, act, publish } = harness(t);
   act(item("WHEEL-26"));

@@ -204,7 +204,13 @@ export function configure(db, c, user) {
     lead: count(v.lead, 0, 52),
     price: v.price,
     auto: v.auto,
+    // Lines for this item start as not for production.
+    nonProduction: v.nonProduction ?? current?.nonProduction ?? false,
   };
+  valid(
+    typeof values.nonProduction === "boolean",
+    "Choose whether production uses this item.",
+  );
   valid(
     usable(db, values, values.defaultBin),
     "Choose an available default bin within the planning warehouse.",

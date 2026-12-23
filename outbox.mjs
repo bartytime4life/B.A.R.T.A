@@ -148,6 +148,8 @@ export function records(db) {
       price: cents(l.price),
       currency,
       mr: l.mr ?? null,
+      // Operations reads this mark in its check R01. Present only when set.
+      ...(l.nonProduction && !l.mr ? { not_for_production: true } : {}),
       description: l.item,
       unit: l.unit,
       ...more(l),

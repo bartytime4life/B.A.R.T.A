@@ -20,6 +20,30 @@ Use Node.js 24. On Windows run Launch.cmd or run `node server.mjs` in this folde
 2. If you work alone, skip this and see [Working alone](#working-alone). Otherwise, open **Settings → Add member**. Create at least one other Approver or Admin. Choose a unique login and an initial password of at least 12 characters. Share it privately. Each user can set a new password from Settings.
 3. Open a separate browser profile for each simultaneous account on the same PC. Tabs in one profile share the session. Select the avatar to sign out. Sessions expire after eight hours. Administrators can change another member’s role, disable access or reset a password in Settings. These changes revoke that member’s sessions.
 
+## Works with your other apps
+
+Purchasing Manager works on its own. With one shared data folder it also works with these apps on the same computer. No app opens another's database.
+
+| App | What passes between them | Usual address |
+| --- | --- | --- |
+| [Sales](https://github.com/bartytime4life/Sales) | Sales shows the stock, requests and orders kept here. **Requisitions** names the sales order each production need is for. | http://127.0.0.1:4360 |
+| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | The desk shares what production needs to buy. It can plan with the stock and orders kept here. | http://127.0.0.1:4387 |
+| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | The dock sees orders to expect, and shares arrivals and goods sent back to vendors. | http://127.0.0.1:4340 |
+| [Ledger](https://github.com/bartytime4life/Accounting) | Ledger enters bills from orders and receipts, and shares what is due and paid. | http://127.0.0.1:8766 |
+| [Operations](https://github.com/bartytime4life/Operations) | Compares all the shared files and lists what disagrees. It changes nothing. | http://127.0.0.1:4350 |
+
+To connect them, follow [Shared data folder](#shared-data-folder). Then **Settings → Other apps** links to each one and says whether its files could be read. A link works only while that app is running. To use another address, set `PURCHASING_SALES_URL`, `PURCHASING_DESK_URL`, `PURCHASING_SHIPPING_URL`, `PURCHASING_LEDGER_URL` or `PURCHASING_OPERATIONS_URL` to it, without a trailing slash. With `PUBLIC_ORIGIN` set, only those addresses are linked, because other devices cannot open the usual ones.
+
+### Orders that are not for production
+
+Operations asks about every order line that has no production requirement, because one may have been forgotten. Mark the lines production does not use:
+
+- Tick **Not for production** on the line when you write the request or order. An order keeps the mark from its request.
+- For an item production never uses, tick **Not used in production** under **Inventory → item → Edit rules**. New lines for it, including automatic requests, start with the mark.
+- For an order that already exists, open it and choose **Production use**. This works after issue too, and does not affect its approval.
+
+The mark is shared as `not_for_production` on the line and is left off the printed order. These choices appear once the shared data folder is set up.
+
 ## Load your own data
 
 A new workspace is empty, and **Overview** shows the first steps. The repository contains only invented sample data. What you enter is saved in `purchasing.sqlite` on your computer, and Git ignores that file, its backups and any CSV files.
@@ -152,13 +176,13 @@ The default database is purchasing.sqlite beside server.mjs. PURCHASING_DB can s
 
 ### Shared data folder
 
-To keep Purchasing Manager's data beside Ledger's and the Production Demand Desk's, set PURCHASING_DATA_ROOT to one folder that all three use. The database then lives at `purchasing/purchasing.sqlite` inside it and the daily copies in `snapshots/purchasing`. PURCHASING_DB and PURCHASING_BACKUPS still win when set, and without PURCHASING_DATA_ROOT nothing changes.
+To keep Purchasing Manager's data beside Ledger's and the Production Demand Desk's, set PURCHASING_DATA_ROOT to one folder that all the apps use. The database then lives at `purchasing/purchasing.sqlite` inside it and the daily copies in `snapshots/purchasing`. PURCHASING_DB and PURCHASING_BACKUPS still win when set, and without PURCHASING_DATA_ROOT nothing changes.
 
 The folder must be on the computer's own disk. The server refuses to start if it is inside a Dropbox, OneDrive or Google Drive folder, because syncing a live database can damage it. It also refuses to start empty when a database is still beside server.mjs: stop the server, run `npm run backup`, move purchasing.sqlite into the `purchasing` folder, then start again. An optional `site.json` in the folder names the site, currency and time zone, and the server refuses a `site.json` that breaks the shared rules. See [docs/alignment/data-root.md](docs/alignment/data-root.md).
 
 ### Shared files
 
-With PURCHASING_DATA_ROOT set and a `site.json` in that folder, each saved change also publishes the changed records to `outbox/purchasing` for Ledger and the Production Demand Desk to read, in the format of [docs/alignment/outbox.md](docs/alignment/outbox.md): suppliers, items, stock by bin, requests, orders and receipts. Files are only added, never changed, and `manifest.json` lists them with their checksums. The first start publishes everything already recorded. The app never reads this folder back as data, and demo workspaces publish nothing. An Admin can see the latest files, or why something was not shared, in **Settings**. A problem there never blocks a save, and the app retries every minute. Restart after editing `site.json`.
+With PURCHASING_DATA_ROOT set and a `site.json` in that folder, each saved change also publishes the changed records to `outbox/purchasing` for the other apps to read, in the format of [docs/alignment/outbox.md](docs/alignment/outbox.md): suppliers, items, stock by bin, requests, orders and receipts. Files are only added, never changed, and `manifest.json` lists them with their checksums. The first start publishes everything already recorded. The app never reads this folder back as data, and demo workspaces publish nothing. An Admin can see the latest files, or why something was not shared, in **Settings**. A problem there never blocks a save, and the app retries every minute. Restart after editing `site.json`.
 
 A few records need care when read elsewhere:
 
@@ -174,7 +198,7 @@ The database keeps a copy of every published file, so a missing file is written 
 
 ### Requests from the Production Demand Desk
 
-When the Production Demand Desk publishes to the same shared data folder, **Requisitions** lists what production needs to buy, with the date it is needed, the date to order by and how much is still to be requested. The app reads `outbox/desk` every 15 seconds and never writes to it.
+When the Production Demand Desk publishes to the same shared data folder, **Requisitions** lists what production needs to buy, with the sales order or forecast it is for, the date it is needed, the date to order by and how much is still to be requested. The app reads `outbox/desk` every 15 seconds and never writes to it.
 
 1. Give each purchased item the same item ID in both apps. An item that is not in Inventory is listed, but cannot be requested until it is added.
 2. In the desk, choose **Purchasing → Use Purchasing Manager**, so it subtracts the stock and issued orders kept here. Without it, the list warns that the figures leave out this app's stock.

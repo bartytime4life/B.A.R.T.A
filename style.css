@@ -898,7 +898,8 @@ dialog h2 {
   }
 }
 @media print {
-  body:has(dialog[open]) :is(aside, #shell, .controls, .bare, .link, #toast) {
+  body:has(dialog[open])
+    :is(aside, #shell, .controls, .bare, .link, .internal, #toast) {
     display: none;
   }
   dialog[open] {
@@ -1019,6 +1020,9 @@ dialog video {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+.fields label.tick[hidden] {
+  display: none;
 }
 .tick input {
   flex: none;
