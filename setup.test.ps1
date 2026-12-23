@@ -117,8 +117,16 @@ try {
     Restart-DeskServer
     Assert (Test-DeskServer) 'The desk was not recognized after a restart with sign-in on'
     Assert ($null -ne (Get-DeskData '/api/backups').enabled) 'The monitor did not pick up the new key'
-    & $shell -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $local 'desk-tray.ps1') -SmokeTest | Out-Host
+    # The monitor checks every 15 seconds. Its own check must pass with sign-in on before the tray can show it.
+    $since = [DateTimeOffset]::UtcNow
+    $checked = Wait-Desk {
+        $script:beat = Get-Content -Raw -Encoding UTF8 -LiteralPath $stateFile | ConvertFrom-Json
+        $beat.status -eq 'Running' -and [DateTimeOffset]::Parse($beat.checked) -gt $since
+    } 45
+    Assert $checked "The monitor did not pass a check with sign-in on: $($beat.status)"
+    & $shell -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $local 'desk-tray.ps1') -SmokeTest | Tee-Object -Variable tray | Out-Host
     Assert (!$LASTEXITCODE) 'Tray window check failed with sign-in on'
+    Assert (($tray -join ' ') -match 'Desk running \| no drive connected') 'Tray is red with sign-in on'
     Write-Output 'Tray and monitor with sign-in on passed'
 
     $server = Get-Listener
