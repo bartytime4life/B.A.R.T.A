@@ -1,0 +1,62 @@
+# Home
+
+<p align="center"><a href="tour.md"><img src="art/banner.svg" width="100%" alt="Workflow. Everyone knows what to do next. One shared to-do list, built from the records your business apps already keep."></a></p>
+
+**Workflow** gives a small manufacturer or workshop one shared to-do list. Nobody has to fill it in. It reads the records your business apps already keep, works out what has to happen next and gives each job to the right person. When the records show that a job is done, it disappears by itself.
+
+<table>
+<tr>
+<td width="33%" valign="top"><h3>Is it for us?</h3>
+<a href="tour.md">Product tour</a><br>
+<a href="gallery.md">Data gallery</a><br>
+<a href="faq.md">Questions and answers</a><br>
+<a href="suite.md">The Business Suite</a><br>
+<a href="security.md">Security and privacy</a></td>
+<td width="33%" valign="top"><h3>I use it</h3>
+<a href="user-guide.md">User guide</a><br>
+<a href="tasks.md">What creates a task</a><br>
+<a href="user-guide.md#how-tasks-finish">How tasks finish</a><br>
+<a href="glossary.md">Words we use</a><br>
+<a href="troubleshooting.md">Troubleshooting</a></td>
+<td width="33%" valign="top"><h3>I look after it</h3>
+<a href="install.md">Install</a><br>
+<a href="setup.md">Connect and share</a><br>
+<a href="settings.md">Settings</a><br>
+<a href="backup-and-updates.md">Backups and updates</a><br>
+<a href="uninstall.md">Uninstall</a></td>
+</tr>
+</table>
+
+## What a morning looks like
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/morning-dark.svg">
+  <img src="art/morning-light.svg" width="100%" alt="A calendar with one square for each of 21 tasks, in rows by duty. Five are late, seven are due within a week, four are due later and five have no date. The payables clerk has the most, with eight.">
+</picture>
+
+21 jobs, each with an owner, most with a date, and nobody typed them in. They come from the records of four different apps at a made-up bicycle maker. [See how to read it](gallery.md#who-has-to-do-what-and-when).
+
+## What each person sees
+
+<p align="center"><a href="tour.md#my-work"><img src="screens/my-work.webp" width="100%" alt="The My work page for a buyer called Sam. Five tasks are late across the team. Sam has two tasks, one of them blocked, and can take one more."></a></p>
+
+<p align="center"><img src="screens/phones.webp" width="100%" alt="Three phones showing My work, an open task and Order progress."></p>
+
+## Try it in two minutes
+
+1. [Download Workflow](https://github.com/bartytime4life/Workflow/archive/refs/heads/main.zip). On Windows, right-click the ZIP, choose **Properties**, tick **Unblock** and choose **OK**. Then extract it.
+2. On Windows, double-click **Demo.cmd**. On Linux, run `node server.mjs --demo` with Node.js 24.
+3. Open the [sample workspace](http://127.0.0.1:4371/) if your browser does not open it for you.
+
+It is a complete little company with fictional records. Click on anything. Everything resets when you close it. When you are ready, [install it for real](install.md).
+
+## One of eight apps
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/suite-dark.svg">
+  <img src="art/suite-light.svg" width="100%" alt="Sales sends orders to Production Demand Desk. Demand Desk, Purchasing Manager, Shipping and Receiving, and Ledger add files to one shared folder. Workflow and Operations only read them. Central Storage Backup installs, updates and backs up every app.">
+</picture>
+
+Workflow works alone and gets better with each app you add. [See what each one brings](suite.md#which-ones-do-you-need).
+
+**Curious about the inside?** Read [how it works](how-it-works.md), [how it got here](history.md) or [how to change it](development.md).

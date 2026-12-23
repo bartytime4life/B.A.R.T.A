@@ -1,0 +1,138 @@
+# Data gallery
+
+What Workflow knows, in pictures. The numbers come from the built-in sample, a made-up bicycle maker called Smoky Hill Cycles, on December 22, 2026. The company is fictional. The rules that turn its records into tasks are the real ones, so you can [open the same screens yourself](../README.md#try-it-in-two-minutes).
+
+**On this page:** [The charts](#the-charts) · [How it works](#how-it-works) · [The app itself](#the-app-itself) · [How these pictures are made](#how-these-pictures-are-made)
+
+## The charts
+
+### Who has to do what, and when
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/morning-dark.svg">
+  <img src="art/morning-light.svg" width="100%" alt="A calendar with one square for each of 21 tasks, in rows by duty. Five are late, seven are due within a week, four are due later and five have no date. The payables clerk has the most, with eight.">
+</picture>
+
+**Read it like this.** Each row is a duty and each square is one task. The letters say what kind of record is behind it. Everything in the red area should have happened already.
+
+**What to notice.** The buyer has two old problems, and both hold up other people. The payables clerk has the longest list, but most of it is not urgent. A manager sees in one look who needs help today.
+
+<details>
+<summary>The numbers</summary>
+
+| Duty | Late | Due in 7 days | Due later | No date | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Buyer | 2 | 0 | 0 | 1 | 3 |
+| Purchase approver | 1 | 0 | 0 | 0 | 1 |
+| Receiver | 1 | 0 | 0 | 0 | 1 |
+| Payables clerk | 1 | 5 | 0 | 2 | 8 |
+| Payment approver | 0 | 0 | 1 | 0 | 1 |
+| Planner | 0 | 1 | 0 | 1 | 2 |
+| Shipper | 0 | 1 | 3 | 0 | 4 |
+| Sales | 0 | 0 | 0 | 1 | 1 |
+| **Everyone** | **5** | **7** | **4** | **5** | **21** |
+
+</details>
+
+### Where $984 went
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/bill-dark.svg">
+  <img src="art/bill-light.svg" width="100%" alt="48 wheels were ordered at $87 each and 36 arrived, worth $3,132. The vendor billed 42 wheels at $98, which is $4,116. Six wheels that never arrived add $522 and the higher price adds $462.">
+</picture>
+
+**Read it like this.** Start with what arrived at the agreed price and add what is different, until you reach the amount on the bill.
+
+**What to notice.** There are two separate problems in one bill: six wheels that never arrived and a price that nobody agreed to. The order and the receipt are in Purchasing and the bill is in Ledger, so neither app sees both.
+
+<details>
+<summary>The numbers</summary>
+
+| Step | Wheels | Price each | Amount |
+| --- | ---: | ---: | ---: |
+| Arrived, at the agreed price | 36 | $87 | $3,132 |
+| Billed but not received | 6 | $87 | + $522 |
+| Billed above the agreed price | 42 | $11 more | + $462 |
+| **What the bill says** | **42** | **$98** | **$4,116** |
+
+</details>
+
+### One sale and everything it depends on
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/trace-dark.svg">
+  <img src="art/trace-light.svg" width="100%" alt="Sale DS-2002 for 30 bikes: 10 shipped, 2 packed and 18 left. Lines join ten records in four apps to the seven open tasks that depend on them.">
+</picture>
+
+**Read it like this.** The bar at the top is the order: one block for each bike. On the left are its records and on the right the open tasks. A line shows which record a task depends on.
+
+**What to notice.** Almost every record leads to a next step. The late wheels touch the buyer, the planner and the payables clerk at the same time.
+
+The full tables are in [the tour](tour.md#order-progress).
+
+## How it works
+
+### The path of an order
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/journey-dark.svg">
+  <img src="art/journey-light.svg" width="100%" alt="An order travels from Sales to Demand Desk to Shipping. If parts are missing it takes a second line through a purchase request, an order, a dock arrival, a receipt, a vendor bill and a payment. Workflow raises a task for the right person at each stop.">
+</picture>
+
+At every stop somebody has to do something. Those are the tasks. [What creates a task](tasks.md) lists them all.
+
+### The life of a task
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/life-dark.svg">
+  <img src="art/life-light.svg" width="100%" alt="A record changes, a task appears, someone takes it, the work is done in the app that owns the record, and the task finishes itself. A task can also be blocked, impossible to check for now, waiting for a person to confirm it, or come back after someone closed it.">
+</picture>
+
+Nobody ticks it off. The records do. [How it works](how-it-works.md) explains each step.
+
+### Eight apps, one folder
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/suite-dark.svg">
+  <img src="art/suite-light.svg" width="100%" alt="Sales sends orders to Production Demand Desk. Demand Desk, Purchasing Manager, Shipping and Receiving, and Ledger add files to one shared folder. Workflow and Operations only read them. Central Storage Backup installs, updates and backs up every app.">
+</picture>
+
+Four apps publish and two only read. See [the Business Suite](suite.md).
+
+### Your own network, and no way in from outside
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/network-dark.svg">
+  <img src="art/network-light.svg" width="100%" alt="Office computers and phones reach Workflow through a private web address on your own network. Workflow and the other apps run on one computer. Demand Desk and Operations only open on that computer. The public internet has no way in.">
+</picture>
+
+How to set this up is in [connect and share](setup.md#share-it-with-the-team).
+
+### What belongs to Workflow, and what belongs to everyone
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/folders-dark.svg">
+  <img src="art/folders-light.svg" width="100%" alt="Only Workflow uses its program folder, its data folder, its shortcut and its settings. The shared business files, the backups, the backup and update tasks, and Node.js and Python belong to every app.">
+</picture>
+
+Good to know before you [install](install.md) or [uninstall](uninstall.md) it.
+
+## The app itself
+
+| | |
+| --- | --- |
+| ![My work, with Sam’s tasks and what he can take next.](screens/my-work.webp) **My work.** What is yours, and what is waiting for someone like you | ![All work, with 21 tasks and filters.](screens/all-work.webp) **All work.** Everything, with filters and export |
+| ![An open task with its records and history.](screens/task.webp) **One task.** What is wrong, what to do and who did what | ![Order progress with four sales.](screens/orders.webp) **Order progress.** Every sale from parts to shipment |
+| ![Connections with a card for each app.](screens/connections.webp) **Connections.** Is every app still sharing? | ![Team with people, access and duties.](screens/team.webp) **Team.** Who looks after what |
+
+<p align="center"><img src="screens/phones.webp" width="100%" alt="Three phones showing My work, an open task and Order progress."></p>
+
+[The tour](tour.md) walks through each page.
+
+## How these pictures are made
+
+A program draws the charts from the sample records, with the same rules that fill the task list. If a rule or a record changes, the pictures change with it. Nobody types a number into them.
+
+The colors were checked for contrast and for the common kinds of color blindness, in light and in dark mode. Every chart also has its numbers as text. [Development](development.md#pictures-and-screenshots) explains how to draw them again.
+
+**Next:** [take the tour](tour.md), or [try the sample](../README.md#try-it-in-two-minutes).

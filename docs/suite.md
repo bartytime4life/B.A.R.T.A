@@ -1,0 +1,123 @@
+# The Business Suite
+
+Workflow is one of eight apps that run a small manufacturer or workshop together. Each app does one job, owns its own records and works without the others. Workflow is the one that turns everybody’s records into a to-do list.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/suite-dark.svg">
+  <img src="art/suite-light.svg" width="100%" alt="Sales sends orders to Production Demand Desk. Demand Desk, Purchasing Manager, Shipping and Receiving, and Ledger add files to one shared folder. Workflow and Operations only read them. Central Storage Backup installs, updates and backs up every app.">
+</picture>
+
+## The eight apps
+
+| App | Its job | What Workflow gets from it | Its guide |
+| --- | --- | --- | --- |
+| **Sales** | Quotes and customer orders | The order number on each sale, through Demand Desk. [An export](setup.md#add-a-sales-export) adds orders that were not sent yet | [Sales](https://github.com/bartytime4life/Sales/blob/main/docs/README.md) |
+| **Production Demand Desk** | Plans production and works out which parts are needed | Sales, needed parts and counted returns | [Demand Desk](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/README.md) |
+| **Purchasing Manager** | Requests, approvals, orders, receipts and stock | Requests, orders, receipts and vendor names | [Purchasing](https://github.com/bartytime4life/purchasing-manager#readme) |
+| **Shipping & Receiving** | What arrives at the dock and what leaves it | Arrivals, returns and shipments | [Shipping](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving#readme) |
+| **Ledger**, in the Accounting repository | Bills, invoices and payments | Vendor bills for shared orders, payments, and customer names if you choose | [Accounting](https://github.com/bartytime4life/Accounting#readme) |
+| **Operations** | Compares the records and lists what disagrees | The same checks, which are built into Workflow | [Operations](https://github.com/bartytime4life/Operations#readme) |
+| **Workflow** | Who has to do what next | | You are here |
+| **Central Storage Backup** | Installs, updates and backs up all of them | Nothing. It protects Workflow’s data | [Backup and installer](https://github.com/bartytime4life/Business-Central-storage-Backup#readme) |
+
+## Which ones do you need?
+
+Workflow needs none of them, but it is most useful with a few.
+
+| You use | Workflow can help with |
+| --- | --- |
+| Workflow alone | A shared to-do list with owners, due dates, notes and history |
+| Demand Desk and Purchasing | Missing parts, requests to approve, orders to place and late deliveries |
+| Those and Shipping | Arrivals to book in, sales to pack, shipments to send and returns |
+| Those and Ledger | Bills that do not match, bills to approve and pay, and goods nobody has billed for |
+| Sales as well | Delivery promises, forgotten bookings and searching by order number |
+
+Start with what you have. When another app starts sharing, its tasks appear by themselves.
+
+## One order through all of them
+
+| Step | Record | App | Task in Workflow while it waits |
+| ---: | --- | --- | --- |
+| 1 | `SO-` Customer order | Sales | Check booking, with a Sales export |
+| 2 | `DS-` Sale to fulfill | Demand Desk | Pack and ship sale |
+| 3 | `MR-` Parts needed | Demand Desk | Request parts |
+| 4 | `PR-` Purchase request | Purchasing | Review purchase request, then Create purchase order |
+| 5 | `PO-` Purchase order | Purchasing | Submit draft order, Review purchase order, Chase late delivery |
+| 6 | `AV-` Arrival | Shipping | Match a dock arrival |
+| 7 | `GR-` Receipt into stock | Purchasing | Check the receipt for an unlinked bill |
+| 8 | `VI-` Vendor bill | Ledger | Review the vendor bill match, Verify the vendor bill balance |
+| 9 | `PAY-` Payment | Ledger | None, unless the numbers disagree |
+| 10 | `SH-` Shipment | Shipping | Send packed shipment, Verify customer billing |
+
+[What creates a task](tasks.md) has the complete list.
+
+## How the apps are connected
+
+There are three kinds of connection, and each one works without the others.
+
+### The shared folder
+
+This is the one that matters. Four apps publish their records into one folder on your computer. The others read them.
+
+```text
+C:\SiteData
+├── site.json            business name, site ID, currency and time zone
+├── outbox
+│   ├── desk             published by Demand Desk
+│   ├── purchasing       published by Purchasing Manager
+│   ├── shipping         published by Shipping & Receiving
+│   └── ledger           published by Ledger
+└── reconcile            reports saved by Operations
+```
+
+- Every app has its own setting for this folder. All of them must point at the same one.
+- Each app writes only to its own part. Workflow writes nothing here at all.
+- The folder has to be on the computer’s own disk. The apps refuse one inside OneDrive, Dropbox or Google Drive.
+
+| App | Setting | Port |
+| --- | --- | ---: |
+| Sales | `SALES_DATA_ROOT` | 4360 |
+| Production Demand Desk | `DESK_DATA_ROOT` | 4387 |
+| Purchasing Manager | `PURCHASING_DATA_ROOT` | 4320 |
+| Shipping & Receiving | `SHIPPING_DATA_ROOT` | 4340 |
+| Ledger | `LEDGER_DATA_ROOT` | 8766 |
+| Operations | `OPERATIONS_DATA_ROOT` | 4350 |
+| **Workflow** | `WORKFLOW_DATA_ROOT` | 4370 |
+
+[Connect and share](setup.md) has the steps for Workflow. The [Sales companion guide](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md) covers all the apps in order.
+
+### Links between the apps
+
+A link opens the other app in a new tab. It carries no data, and people sign in there with that app’s own account.
+
+| From | To Workflow | From Workflow |
+| --- | --- | --- |
+| Sales | `SALES_WORKFLOW_URL` | `WORKFLOW_SALES_URL` |
+| Production Demand Desk | None | `WORKFLOW_DESK_URL` |
+| Purchasing Manager | `PURCHASING_WORKFLOW_URL` | `WORKFLOW_PURCHASING_URL` |
+| Shipping & Receiving | None | `WORKFLOW_SHIPPING_URL` |
+| Ledger | None | `WORKFLOW_LEDGER_URL` |
+| Operations | None | `WORKFLOW_OPERATIONS_URL` |
+
+On the computer that runs everything, the links work without any settings. Once people use a private web address, only the links you set are shown. [Link the apps to each other](setup.md#link-the-apps-to-each-other) explains when to set them.
+
+### The backup and the installer
+
+Central Storage Backup puts all eight apps on a Windows computer, keeps them up to date and copies their data every day. It expects every app it has protected before to stay in place, so follow the [uninstall guide](uninstall.md) if you ever remove one. [Backups and updates](backup-and-updates.md) has the details.
+
+## Who decides what
+
+Workflow shows work. It does not do it.
+
+| Question | Decided in |
+| --- | --- |
+| May we buy this? | Purchasing Manager |
+| Is this bill right, and may we pay it? | Ledger |
+| Has this left the building? | Shipping & Receiving |
+| How many do we have to build? | Production Demand Desk |
+| What did we promise the customer? | Sales |
+| Who is on it, and is it late? | **Workflow** |
+
+A duty in Workflow gives no rights in another app, and an account in one app does not open another.
+
+**Next:** [connect and share](setup.md).
