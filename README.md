@@ -57,7 +57,7 @@ Everything runs on your own computer. Nothing is sent to a cloud service.</td>
 
 The pictures below show the built-in sample, a made-up bicycle maker called Smoky Hill Cycles. The company is fictional. The rules are the ones the app uses, so you can look up every number in [the sample](#try-it-in-two-minutes) yourself.
 
-### 21 jobs, already sorted by person and by day
+### 21 jobs, already sorted by duty and by day
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/art/morning-dark.svg">

@@ -29,7 +29,7 @@ export function morning(t) {
     title:`One morning at a sample company: ${tasks.length} tasks for ${Object.keys(people).length} duties`,
     description:`${total.late} tasks are late, ${total.soon} are due within seven days, ${total.later} are due later and ${total.none} have no due date.`
   });
-  s.frame('A morning in Workflow', `${tasks.length} things to do, already sorted by person and by day`, 'December 22 at a sample bicycle maker. Each square is one task, marked with the kind of record behind it.');
+  s.frame('A morning in Workflow', `${tasks.length} things to do, already sorted by duty and by day`, 'December 22 at a sample bicycle maker. Each square is one task, marked with the kind of record behind it.');
   const label = 192, cell = 32, first = 14, top = 152;
   const columns = [...Array.from({ length:18 }, (_, i) => `2026-12-${first + i}`), 'gap', '2027-01-20', 'gap', 'none'];
   const widths = columns.map(c => c === 'gap' ? 9 : c === '2027-01-20' ? 40 : c === 'none' ? 60 : cell);
