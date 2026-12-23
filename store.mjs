@@ -22,6 +22,7 @@ import {
   Problem,
   arrival,
   check,
+  duplicateSerial,
   matches,
   orders,
   receiptLinks,
@@ -373,14 +374,26 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     return { checks: items, checkNotes: notes };
   }
 
-  function departure(s, date) {
-    const day = shippedOn(date, today());
-    if (s.kind === "vendor_return")
-      check(
-        day >= find(s.arrival).a.arrived_date,
-        "Goods can't go back to the vendor before they arrived.",
-      );
-    return day;
+  // Check both new returns and packs saved before the arrival checks existed.
+  function checkReturn(s, date) {
+    if (s.kind !== "vendor_return") return;
+    const { a } = find(s.arrival);
+    check(
+      a.kind === "purchase" && a.status === "recorded",
+      "Check the original purchase arrival before returning these goods.",
+      409,
+    );
+    check(
+      !date || date >= a.arrived_date,
+      "Goods can't go back to the vendor before they arrived on " + a.arrived_date + ".",
+    );
+    const items = new Set(s.lines.map((l) => l.item));
+    const repeated = duplicateSerial(a.lines.filter((l) => items.has(l.item)));
+    check(
+      repeated === null,
+      "Check repeated serial " + repeated + " on " + a.id + " before returning this item.",
+      409,
+    );
   }
 
   // Saves goods that leave now, or are packed and waiting.
@@ -390,7 +403,8 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     return create("shipment", "SH-", v.key, () => {
       const data = build();
       data.status = v.sent ? "shipped" : "packed";
-      if (v.sent) data.shipped_date = departure(data, v.date);
+      if (v.sent) data.shipped_date = shippedOn(v.date, today());
+      checkReturn(data, data.shipped_date);
       data.by = user.name;
       return {
         data,
@@ -404,7 +418,7 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
   }
 
   // Check the same reservation before handing off the address and at pickup.
-  function checkPacked(s) {
+  function checkPacked(s, date) {
     check(
       s.lines.every((l) => isSku(l.item)),
       "A packed line has no valid item ID. Check the shipment before pickup.",
@@ -412,6 +426,7 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     );
     if (s.kind === "sale")
       checkPickup(s, currentSales().signals, shipments(), arrivals());
+    else checkReturn(s, date);
   }
 
   const actions = {
@@ -563,7 +578,8 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       shipper(user);
       const { n, a: s } = look("shipment", v.id);
       check(s.status === "packed", "This shipment is no longer waiting.", 409);
-      checkPacked(s);
+      const date = shippedOn(v.date, today());
+      checkPacked(s, date);
       check(
         (v.previousCarrier === undefined || v.previousCarrier === s.carrier) &&
           (v.previousTracking == null || v.previousTracking === s.tracking),
@@ -584,7 +600,7 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       }
       Object.assign(s, {
         status: "shipped",
-        shipped_date: departure(s, v.date),
+        shipped_date: date,
         ...details,
       });
       ship(s, n);

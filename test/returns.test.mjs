@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { DatabaseSync } from "node:sqlite";
 import { place } from "../snapshot.mjs";
 import { createStore } from "../store.mjs";
 import { makeSite } from "./site.mjs";
@@ -127,25 +128,6 @@ test("a customer return names its shipment and waits for the desk", (t) => {
   assert.equal(state().shipping.shipments[1].lines[0].returned, 0);
 });
 
-test("a vendor return cannot leave before its arrival, immediately or at pickup", (t) => {
-  const { site, act, arrive } = launch(t);
-  const arrival = arrive([{ po_line: 1, qty: 2 }], { date: ago(1) });
-  const back = (sent, date) =>
-    act("vendorReturn", {
-      arrival, sent, date, ship_to: "1 Rim Road", lines: [{ line: 1, qty: 1 }],
-    });
-  const early = { status: 400, message: /before.*arriv/i };
-  assert.throws(() => back(true, ago(2)), early);
-  assert.equal(site.published().rows.length, 1);
-  assert.equal(back(true, ago(1)).id, "SH-0001");
-  const { id } = back(false);
-  const packed = site.published().rows;
-  assert.throws(() => act("send", { id, date: ago(2) }), early);
-  assert.deepEqual(site.published().rows, packed);
-  act("send", { id, date: today() });
-  assert.equal(site.published().rows.at(-1).record.shipped_date, today());
-});
-
 test("goods go back to the vendor from the arrival they came in on", (t) => {
   const { site, act, state, arrive } = launch(t);
   arrive([{ po_line: 1, qty: 12, damaged_qty: 2 }]);
@@ -199,6 +181,72 @@ test("goods go back to the vendor from the arrival they came in on", (t) => {
   );
   act("unship", { id: "SH-0001", reason: "Vendor sent a credit instead" });
   assert.equal(state().arrivals[0].returnable[0].left, 12);
+});
+
+test("a vendor return cannot ship before arrival, even at later pickup", (t) => {
+  const { site, act, state, arrive } = launch(t);
+  const arrival = arrive([{ po_line: 1, qty: 3 }], { date: ago(2) });
+  const entry = {
+    arrival,
+    ship_to: "1 Rim Road",
+    lines: [{ line: 1, qty: 1 }],
+  };
+  const before = site.published().rows;
+  assert.throws(
+    () => act("vendorReturn", { ...entry, sent: true, date: ago(3) }),
+    /before.*arrived/,
+  );
+  assert.deepEqual(site.published().rows, before);
+  const { id } = act("vendorReturn", { ...entry, sent: false });
+  const packed = site.published().rows;
+  assert.equal(id, "SH-0001");
+  assert.throws(() => act("send", { id, date: ago(3) }), /before.*arrived/);
+  assert.deepEqual(site.published().rows, packed);
+  assert.equal(state().shipping.shipments[0].status, "packed");
+  act("send", { id, date: ago(2) });
+  assert.equal(state().shipping.shipments[0].shipped_date, ago(2));
+  act("vendorReturn", { ...entry, sent: true, date: ago(2) });
+  assert.equal(state().arrivals[0].returnable[0].left, 1);
+});
+
+test("ambiguous serials on a legacy arrival block new and packed returns", (t) => {
+  const { site, act, state, arrive } = launch(t);
+  site.add("item", "WHEEL-26", (r) => (r.tracking = "serial"));
+  const arrival = arrive([{ po_line: 1, qty: 2, serials: ["A", "B"] }]);
+  const entry = {
+    arrival, ship_to: "1 Rim Road", sent: false,
+    lines: [{ line: 1, qty: 1, serials: ["A"] }],
+  };
+  const { id } = act("vendorReturn", entry);
+  // Earlier versions could accept the same serial on two lines of one SKU.
+  const db = new DatabaseSync(place(site.env).database);
+  try {
+    const old = JSON.parse(db.prepare("SELECT data FROM arrival WHERE n=1").get().data);
+    old.lines.push({
+      ...old.lines[0], line: 2, po_line: 2, qty: 1, serials: ["a"],
+    });
+    old.names.push(old.names[0]);
+    db.prepare("UPDATE arrival SET data=? WHERE n=1").run(JSON.stringify(old));
+  } finally {
+    db.close();
+  }
+  act("carriers", { ups: true, fedex: false });
+  const before = site.published().rows;
+  assert.throws(
+    () => act("label", { id, carrier: "ups" }),
+    { status: 409, message: /serial/i },
+  );
+  assert.throws(() => act("send", { id, date: today() }), /serial/i);
+  assert.throws(
+    () => act("vendorReturn", {
+      ...entry, lines: [{ line: 2, qty: 1, serials: ["a"] }],
+    }),
+    /serial/i,
+  );
+  assert.deepEqual(site.published().rows, before);
+  assert.equal(state().shipping.shipments[0].status, "packed");
+  act("unship", { id, reason: "Correct the arrival" });
+  assert.equal(state().shipping.shipments[0].status, "cancelled");
 });
 
 test("serial numbers going back are the ones that came in", (t) => {

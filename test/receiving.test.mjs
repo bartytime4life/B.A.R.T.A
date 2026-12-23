@@ -5,6 +5,7 @@ import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
 import http from "node:http";
 import { join } from "node:path";
 import { test } from "node:test";
+import { duplicateSerial } from "../receiving.mjs";
 import { createServer } from "../server.mjs";
 import { place, snapshot } from "../snapshot.mjs";
 import { createStore } from "../store.mjs";
@@ -198,6 +199,55 @@ test("wrong entries are refused with a reason", async (t) => {
     200,
   );
   await refuse(lines({ lot: "L2", serials: ["b", "C"] }), /another arrival/);
+});
+
+test("a serial can appear on two lines of one arrival only for different items", async (t) => {
+  const { site, admin } = await launch(t);
+  site.add("item", "WHEEL-26", (r) => (r.tracking = "serial"));
+  site.add("item", "WHEEL-26", (r) => (r.id = "WHEEL-28"));
+  site.add("purchase_order", "PO-1001", (r) => {
+    const [wheel] = r.lines;
+    r.lines = [
+      wheel,
+      { ...wheel, line: 2, received_qty: 0 },
+      { ...wheel, line: 3, item: "WHEEL-28", received_qty: 0 },
+    ];
+  });
+  const record = (po_line, serial) =>
+    admin(
+      "arrival",
+      entry({
+        lines: [
+          { po_line: 1, qty: 1, serials: ["Ax-7"] },
+          { po_line, qty: 1, serials: [serial] },
+        ],
+      }),
+    );
+  for (const value of ["Ax-7", "AX-7", "  Ax-7  "]) {
+    const response = await record(2, value);
+    assert.equal(response.status, 400);
+    assert.match(response.error, /twice/);
+  }
+  assert.deepEqual((await admin("state")).arrivals, []);
+  assert.equal((await record(3, "  Ax-7  ")).status, 200);
+  assert.deepEqual(
+    site.published().rows[0].record.lines.map((l) => [l.item, l.serials]),
+    [
+      ["WHEEL-26", ["Ax-7"]],
+      ["WHEEL-28", ["Ax-7"]],
+    ],
+  );
+});
+
+test("an old duplicate only blocks reusing that serial while recorded", () => {
+  const wheel = (s) => ({ item: "WHEEL-26", serials: [s] });
+  const lines = [wheel("  Ax-7 "), wheel("AX-7")];
+  assert.equal(duplicateSerial(lines), "AX-7");
+  const old = { status: "recorded", lines };
+  assert.equal(duplicateSerial([wheel("Ax-8")], [old]), null);
+  assert.notEqual(duplicateSerial([wheel("ax-7")], [old]), null);
+  old.status = "cancelled";
+  assert.equal(duplicateSerial([wheel("ax-7")], [old]), null);
 });
 
 test("year zero cannot enter the shipment stream or consume a shipment number", async (t) => {
