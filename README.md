@@ -185,6 +185,36 @@ Add people under **People & changes**. Accounts are closed, not deleted, so the 
 
 The Windows tray and monitor keep working without a password. They use a key that the server writes to `%LOCALAPPDATA%\ProductionDemandDesk\desk.key` at each start. It only reaches drive alerts, backups and the records download. The desk database and its backups contain scrambled (hashed) passwords, so keep them private.
 
+### How the desk fits with the other apps
+
+The desk plans production. Each of the other apps does its own part, and they share an order mostly through files in one [shared data folder](#shared-data-folder). The desk also works alone.
+
+| App | Gives the desk | Gets from the desk |
+| --- | --- | --- |
+| [Sales](https://github.com/bartytime4life/Sales) | Confirmed orders, through the [register connection](#orders-from-sales) | Which `DS-` number each line has, and how much is fulfilled |
+| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | [Stock and open orders](#stock-and-orders-from-purchasing-manager) for purchased parts | Material requirements to buy |
+| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | [Shipments and returns](#shipments-from-shipping--receiving) | Sales to ship, with customer and address |
+| [Ledger](https://github.com/bartytime4life/Accounting) | The customer list | Agreed prices, for invoices |
+| [Operations](https://github.com/bartytime4life/Operations) | Nothing. It only checks the shared files | Sales and requirements to compare with the other apps |
+
+To connect them, set up the desk in this order. Sales has [a guide to the other apps' settings](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md).
+
+1. Set `DESK_DATA_ROOT` to the shared data folder, with its `site.json`.
+2. Save the Week 1 Monday, and match item IDs with Purchasing Manager.
+3. Turn on [export files](#export-files-for-purchasing-manager-and-ledger). This choice of desk is permanent.
+4. In **Purchasing**, choose **Use Purchasing Manager**.
+5. Connect Sales as described below.
+
+### Orders from Sales
+
+1. Set `DESK_POS_TOKEN` to the same private value for the desk and for Sales, then restart both. On Windows, save it as a user variable.
+2. In Sales, set `SALES_DESK_ID` to this desk's ID, shown after its name in the desk list. It must be the desk that has export files turned on, or Sales cannot follow the order.
+3. Use the same product names in Sales as here.
+
+**Send to Desk** in Sales books each line as a sale. **Sales & POS** lists it under the channel `Sales` with its order number, such as `SO-1001 line 2`. A due date must fall inside the planning weeks.
+
+After that, make changes here. Sales does not send a changed order again. It marks the order for review when the units, price, date or customer differ. The customer order stays as Sales set it, because Sales, Shipping & Receiving and Operations find the order by it.
+
 ### Shared IDs and dates
 
 The desk gives its records permanent IDs so Purchasing Manager and Ledger can refer to them. The formats come from the [alignment spec](docs/alignment/README.md). [Export files](#export-files-for-purchasing-manager-and-ledger) share the records with them, and the desk can [read stock and orders from Purchasing Manager](#stock-and-orders-from-purchasing-manager).
@@ -241,7 +271,7 @@ If a batch was damaged, move that file outside the export folder for review and 
 
 [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) can ship the sales of the desk that has [export files](#export-files-for-purchasing-manager-and-ledger) turned on. Both apps need the same [shared data folder](#shared-data-folder). The desk only reads the other app's files.
 
-1. In **Sales & POS**, give a sale its customer, address and customer order when you record it, or later under **Customer and delivery**. All are optional. Sales with the same customer and customer order are packed together. The list of customers comes from Ledger when an owner shares it there.
+1. In **Sales & POS**, give a sale its customer, address and customer order when you record it, or later under **Customer and delivery**. All are optional. Sales with the same customer and customer order are packed together, so a new customer or address applies to every open line of that order. The list of customers comes from Ledger when an owner shares it there.
 2. The sale shows in Shipping & Receiving within a minute. A sale can leave in several shipments.
 3. When a shipment leaves, the desk counts its units as fulfilled and takes them out of stock, once. **People & changes** lists this under Shipping & Receiving.
 

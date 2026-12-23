@@ -733,9 +733,10 @@ function purchasing(){
   }
   if(open.length)form(log,{id:["PO number",open.map(p=>p.id)],location:["Receive at",d.locations],qty:["Units","number",1]},"Receive",v=>save({...v,id:+v.id,type:"receive"}));
 }
+const saleName=s=>s.source+" / "+Ops.receiptName(s);
 function saleChanges(open){
   if(!d.sales.length)return;
-  const names=list=>list.map((s,i)=>(i+1)+" · "+s.item+" · "+s.source+" / "+s.id);
+  const names=list=>list.map((s,i)=>(i+1)+" · "+s.item+" · "+saleName(s));
   const a=card("Change a sale","The plan recalculates after each change. No payment is refunded and nothing is sent to the register.");
   if(open.length){
     node(a,"strong","Cancel open units");
@@ -787,7 +788,7 @@ function saleChanges(open){
     f.item.value=s.item;f.week.value=s.week;f.qty.value=Ops.saleUnits(s);f.price.value=(s.price/100).toFixed(2);
   };
   f.sale.onchange();
-  const history=d.sales.flatMap(s=>(s.changes??[]).map(e=>({...e,sale:s.source+" / "+s.id}))).sort((p,q)=>q.time.localeCompare(p.time));
+  const history=d.sales.flatMap(s=>(s.changes??[]).map(e=>({...e,sale:saleName(s)}))).sort((p,q)=>q.time.localeCompare(p.time));
   const describe=e=>e.type==="cancelSale"?"Cancelled "+n(e.qty):e.type==="returnSale"?"Returned "+n(e.qty)+(e.refund?" · Refunded":" · Still owed"):e.type==="returnCancelled"?"Return of "+n(e.qty)+" undone":
     Object.keys(e.after).filter(k=>e.after[k]!==e.before[k]).map(k=>{
       const show=v=>k==="price"?cash(v):k==="week"?"W"+v:typeof v==="number"?n(v):v;
@@ -877,20 +878,23 @@ function sales(){
   const a=card("Record sale","Sales are confirmed demand until fulfilled. Use a unique receipt ID per source.");
   optionalBuyer(form(a,{item:["Product",c.products.map(p=>p.name),selected],source:["Channel",null,"Store"],id:["Receipt ID"],week:["Demand week",weeks,now],qty:["Units","number",1],price:["Unit price ("+c.currency+")","money"],...buyerFields()},"Book sale",v=>save({...v,...buyerValues(v),week:+v.week,type:"sale"})));
   const log=card("Sales register","Only stocked products draw inventory at fulfillment.");
-  table(log,["Demand ID","Channel","Receipt","Product","Week","Units","Filled","Cancelled","Value"],d.sales.slice().reverse().map(s=>[s.signal,s.source,s.id,s.item,dated(s.week),Ops.saleUnits(s),s.filled,s.cancelled??0,cash(s.price*Ops.saleUnits(s))]));
+  table(log,["Demand ID","Channel","Receipt","Product","Week","Units","Filled","Cancelled","Value"],d.sales.slice().reverse().map(s=>[s.signal,s.source,Ops.receiptName(s),s.item,dated(s.week),Ops.saleUnits(s),s.filled,s.cancelled??0,cash(s.price*Ops.saleUnits(s))]));
   const open=d.sales.filter(s=>s.filled<Ops.saleUnits(s));
   if(open.length){
-    const names=open.map((s,i)=>(i+1)+" · "+s.item+" · "+s.source+" / "+s.id);
+    const names=open.map((s,i)=>(i+1)+" · "+s.item+" · "+saleName(s));
     form(log,{sale:["Sale",names],...(c.products.some(p=>p.stocked)?{location:["From",d.locations]}:{}),qty:["Units","number",1]},"Fulfill",v=>{
       const s=open[names.indexOf(v.sale)];save({type:"fill",id:s.id,source:s.source,qty:v.qty,location:v.location});
     });
   }
   if(open.length){
-    const list=open.map((s,i)=>(i+1)+" · "+s.item+" · "+s.source+" / "+s.id),b=card("Customer and delivery","Shipping & Receiving sends each open sale to this customer and address. Sales with the same customer and customer order are packed together.");
+    const list=open.map((s,i)=>(i+1)+" · "+s.item+" · "+saleName(s)),b=card("Customer and delivery","Shipping & Receiving sends each open sale to this customer and address. Sales with the same customer and customer order are packed together, so saving updates every open line of that order.");
     const pick=form(b,{sale:["Sale to send",list],...buyerFields(open[0])},"Save details",v=>{
       const s=open[list.indexOf(v.sale)];save({...buyerValues(v),type:"saleBuyer",source:s.source,id:s.id});
     });
     optionalBuyer(pick);
+    // Sales finds its order by this reference, so it can't be changed here.
+    const lock=s=>{pick.orderReference.readOnly=!!Ops.salesOrder(s);pick.orderReference.title=pick.orderReference.readOnly?"Set by Sales":""};
+    lock(open[0]);
     pick.sale.addEventListener("change",()=>{
       const s=open[list.indexOf(pick.sale.value)],known=shipping.customers.find(v=>v.id===s.customer),value=known?buyerLabel(known):s.customer??"None";
       if(pick.customer){
@@ -898,6 +902,7 @@ function sales(){
         pick.customer.value=value;
       }
       pick.shipTo.value=s.shipTo??"";pick.orderReference.value=s.orderReference??"";
+      lock(s);
     });
   }
   saleChanges(open);
