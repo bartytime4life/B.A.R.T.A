@@ -16,8 +16,19 @@ import {
   merge,
 } from "./model.mjs";
 import { calculate, validate, shift } from "./desk/planning.mjs";
+import {
+  complianceActions,
+  complianceAction,
+  requireQualified,
+} from "./compliance.mjs";
+import { portalAction, updateOrder, priorBills } from "./portal.mjs";
+import { treasuryAction } from "./treasury.mjs";
+import { lockPrices, financeAction } from "./finance.mjs";
+import { ledgerAction, postCharges } from "./ledger.mjs";
+import { payableAction } from "./payables.mjs";
 import { readFileSync } from "node:fs";
 import {
+  move,
   prepare,
   supply,
   recommendations,
@@ -35,15 +46,33 @@ import {
 import { lists, readList } from "./intake.mjs";
 import { traceHold } from "./trace.mjs";
 import { countAction } from "./counts.mjs";
+import { cents } from "./costing.mjs";
+import {
+  continuityActions,
+  continuityAction,
+  linkRecovery,
+} from "./continuity.mjs";
+import { forecastActions, forecastAction, publishInto } from "./forecast.mjs";
+import { towerActions, towerAction } from "./tower.mjs";
+import { twinActions, twinAction } from "./twin-plans.mjs";
+import { networkActions, changeNetwork } from "./network.mjs";
+import { intelligenceActions, intelligenceAction } from "./intelligence.mjs";
+import { developmentActions, develop } from "./development.mjs";
+import { benchmark, scorecards } from "./performance.mjs";
+import { qualityAction, receiveGoods } from "./quality.mjs";
+import { contractAction, rfqAction, checkOrder } from "./sourcing.mjs";
+import { budgetAction, budgetProblem, checkBudget } from "./budgets.mjs";
 export const roles = [
   "Admin",
   "Buyer",
   "Requester",
   "Approver",
   "Receiver",
+  "Quality",
   "Finance",
   "Planner",
   "Viewer",
+  "Supplier",
 ];
 export const demandKey = (a) => JSON.stringify([a.id, a.supplier, a.date]);
 export function check(ok, message = "Invalid entry", status = 400) {
@@ -145,6 +174,7 @@ export function reconcile(db) {
     return;
   }
   const { plan, included, skipped } = supply(db);
+  publishInto(db, plan);
   const actions = calculate(plan, db.scenario).actions;
   const old = new Map(
     db.demand
@@ -192,6 +222,19 @@ export function replenish(db) {
   for (const x of db.inventory) {
     const { qty, due, reason, waiting, hold } = x.summary;
     if (!x.auto || !qty || waiting || hold) continue;
+    const file = db.continuity?.find((f) => f.id === x.id);
+    if (
+      file?.responses.some((r) => !r.closed) ||
+      file?.incidents.some(
+        (i) =>
+          i.status !== "Resolved" &&
+          i.severity === "Critical" &&
+          i.supplier === x.supplier,
+      )
+    ) {
+      x.summary.hold = "Continuity review";
+      continue;
+    }
     const c = {
       type: "document",
       kind: "PR",
@@ -200,6 +243,7 @@ export function replenish(db) {
         supplier: x.supplier,
         due,
         requester: "Automatic replenishment",
+        center: x.center || "",
         notes:
           x.id +
           " · " +
@@ -211,6 +255,11 @@ export function replenish(db) {
         lines: [{ sku: x.id, item: x.name, qty, price: x.price, unit: x.unit }],
       },
     };
+    const fundingIssue = budgetProblem(db, c.data);
+    if (fundingIssue) {
+      x.summary.hold = fundingIssue;
+      continue;
+    }
     apply(db, { id: 0, name: "Replenishment", role: "Buyer" }, c);
     const req = db.requests[0];
     req.automatic = true;
@@ -227,6 +276,35 @@ export function replenish(db) {
   return generated;
 }
 export function apply(db, user, c) {
+  if (forecastActions.includes(c.type)) return forecastAction(db, user, c);
+  if (towerActions.includes(c.type)) return towerAction(db, user, c);
+  if (twinActions.includes(c.type)) return twinAction(db, user, c);
+  if (networkActions.includes(c.type)) return changeNetwork(db, user, c);
+  if (intelligenceActions.includes(c.type))
+    return intelligenceAction(db, user, c);
+  if (continuityActions.includes(c.type)) return continuityAction(db, user, c);
+  if (developmentActions.includes(c.type))
+    return develop(db, user, c, scorecards);
+  if (complianceActions.includes(c.type)) return complianceAction(db, user, c);
+  if (
+    user.role === "Supplier" ||
+    ["reviewAck", "reviewBill", "portalMessage"].includes(c.type)
+  )
+    return portalAction(db, user, c);
+  if (c.type === "invoice")
+    check(
+      !db.orders.some(
+        (o) =>
+          o.id === c.data?.po && o.portal?.bills[0]?.status === "Submitted",
+      ),
+      "Review the supplier submission first.",
+    );
+  const before = priorBills(db, c);
+  const result = internalAction(db, user, c);
+  updateOrder(db, c, before);
+  return result;
+}
+function internalAction(db, user, c) {
   const allow = (...r) => requireRole(user, ...r),
     buyer = () => allow("Buyer");
   const byId = (list, id) => {
@@ -291,6 +369,21 @@ export function apply(db, user, c) {
   const v = c.data || {},
     doc = () => byId([...db.orders, ...db.requests], c.id);
   switch (c.type) {
+    case "costCenter":
+    case "assignCenter":
+    case "fundDocument":
+    case "proposeBudget":
+    case "approveBudget":
+    case "rejectBudget":
+    case "budgetControl":
+      return budgetAction(db, user, c);
+    case "openRFQ":
+    case "cancelRFQ":
+    case "bid":
+    case "closeRFQ":
+    case "awardRFQ":
+      buyer();
+      return rfqAction(db, user, c, ensure, (cmd) => apply(db, user, cmd));
     case "traceHold":
       allow("Receiver", "Planner");
       return traceHold(db, c, user);
@@ -353,9 +446,80 @@ export function apply(db, user, c) {
         (solo ? "on" : "off")
       );
     }
+    case "openingCost": {
+      allow("Finance");
+      const x = byId(db.inventory, c.id),
+        cost = x.cost;
+      check(
+        x.onHand && !cost.active && !cost.confirmed,
+        "Opening cost can only be confirmed once, before subsequent stock activity.",
+      );
+      const value = cents(v.price) * x.onHand;
+      check(
+        Number.isSafeInteger(value),
+        "Opening value exceeds the supported range.",
+      );
+      const reason = label(v.reason),
+        time = new Date().toISOString();
+      const change = value - cost.average;
+      move(
+        db,
+        x,
+        0,
+        "Opening valuation · " + reason,
+        user.name,
+        "",
+        x.defaultBin,
+        {
+          cost: {
+            average: change,
+            fifo: change,
+            averageBalance: value,
+            fifoBalance: value,
+          },
+        },
+      );
+      cost.confirmed = true;
+      cost.estimated = false;
+      cost.zero = !value;
+      cost.average = cost.fifo = value;
+      cost.layers = [
+        { qty: x.onHand, value, time, source: "Confirmed opening" },
+      ];
+      return (
+        x.id +
+        " · Opening value " +
+        db.currency +
+        " " +
+        (value / 100).toFixed(2) +
+        " · " +
+        reason
+      );
+    }
     case "settings":
       allow();
       check(typeof v.currency === "string" && /^[A-Z]{3}$/.test(v.currency));
+      check(
+        v.currency === db.currency ||
+          !db.inventory.some(
+            (x) => x.cost?.active || x.cost?.confirmed || x.cost?.average,
+          ),
+        "Changing currency would relabel existing inventory values.",
+      );
+      check(
+        v.currency === db.currency || !db.budgets?.length,
+        "Budget currency cannot be relabeled.",
+      );
+      check(
+        v.currency === db.currency ||
+          (!db.suppliers.some((s) => s.compliance) &&
+            !db.banks?.length &&
+            !db.feed?.length &&
+            !db.journals?.length &&
+            !db.rates?.length &&
+            !db.orders.length),
+        "Currency is locked after adding rates, orders or journals.",
+      );
       db.currency = v.currency;
       db.company = label(v.company);
       return "Workspace updated";
@@ -390,7 +554,9 @@ export function apply(db, user, c) {
           "Check the production requirement.",
         );
       const parent =
-        po && c.request ? db.requests.find((r) => r.id === c.request) : null;
+        po && !prior && c.request
+          ? db.requests.find((r) => r.id === c.request)
+          : null;
       const demand =
         !po && c.demand
           ? db.demand.find((a) => demandKey(a) === c.demand && a.live)
@@ -460,8 +626,36 @@ export function apply(db, user, c) {
         lines,
         quotes: [],
       };
+      if (po) lockPrices(db, o, v.currency);
       check(Number.isSafeInteger(Math.round(total(o) * 100)));
+      const inherited = parent?.center || (prior?.request && prior.center);
+      o.center = inherited || v.center || prior?.center || "";
+      check(
+        !inherited || !v.center || v.center === inherited,
+        "Keep the approved cost center.",
+      );
+      checkBudget(
+        db,
+        o,
+        parent ? [parent.id] : [],
+        inherited ? undefined : user,
+      );
+      check(!prior?.award, "Cancel the awarded order before sourcing again.");
+      if (po) {
+        o.contract = v.contract || "";
+        checkOrder(db, o);
+      }
+      if (parent?.rfq)
+        check(
+          ["Cancelled", "Awarded"].includes(parent.rfq.status),
+          "Award or cancel the RFQ before converting this request.",
+        );
       if (!po) o.requiredReviews = requiredReviews(db, o);
+      if (!po && (prior?.recovery || c.recovery)) {
+        buyer();
+        check(!c.demand, "Select one request origin.");
+        linkRecovery(db, o, prior?.recovery || c.recovery);
+      }
       if (po && !prior && c.request) {
         const req = byId(db.requests, c.request);
         check(
@@ -518,10 +712,14 @@ export function apply(db, user, c) {
       const o = doc(),
         s = o.status,
         t = c.status;
+      if (["Pending approval", "Approved", "Issued"].includes(t))
+        checkBudget(db, o);
       if (
         db.orders.includes(o) &&
         ["Pending approval", "Approved", "Issued"].includes(t)
       ) {
+        requireQualified(db, o.supplier);
+        checkOrder(db, o);
         check(
           !exceedsLimit(db, o),
           "Order exceeds the current purchase order limit.",
@@ -575,6 +773,7 @@ export function apply(db, user, c) {
             "Draft",
             "Approved",
             "Pending approval",
+            "Rejected",
             "Issued",
             "In transit",
           ],
@@ -600,7 +799,35 @@ export function apply(db, user, c) {
         }
         if (t === "Cancelled") check(!db.invoices.some((i) => i.po === o.id));
       }
+      if (t === "Issued") benchmark(db, o);
       o.status = t;
+      if (t === "Cancelled" && o.award) {
+        const req = byId(db.requests, o.request);
+        req.rfq.history ??= [];
+        req.rfq.history.unshift({
+          ...req.rfq.award,
+          cancelled: new Date().toISOString(),
+        });
+        delete req.rfq.award;
+        delete req.link;
+        req.rfq.status = "Closed";
+        req.status = "Sourcing";
+        // A later purchase may already have used the savings from this award.
+        // Allow cancellation without silently restoring a now-unfunded reservation.
+        const hold = budgetProblem(db, req);
+        if (hold) {
+          req.status = "Rejected";
+          req.rfq.status = "Cancelled";
+          req.rfq.cancelled = {
+            reason: hold,
+            by: user.name,
+            time: new Date().toISOString(),
+          };
+          return (
+            o.id + " · Cancelled · " + req.id + " requires revision · " + hold
+          );
+        }
+      }
       if (t === "Issued") o.issuedAt = new Date().toISOString();
       return (
         o.id +
@@ -713,6 +940,10 @@ export function apply(db, user, c) {
       buyer();
       const o = byId(db.requests, c.id);
       check(["Approved", "Sourcing"].includes(o.status));
+      check(
+        !o.rfq || o.rfq.status === "Cancelled",
+        "Use the current RFQ to record bids.",
+      );
       const supplier = vendorName(v.supplier);
       ensure(supplier, o.category);
       o.quotes.push({
@@ -724,11 +955,19 @@ export function apply(db, user, c) {
       o.status = "Sourcing";
       return o.id + " quote recorded";
     }
+    case "inspect":
+    case "authorizeReturn":
+    case "shipReturn":
+    case "vendorCredit":
+    case "supplierResponse":
+    case "verifyResponse":
+      return qualityAction(db, user, c);
     case "receive": {
       allow("Receiver");
       const o = byId(db.orders, c.id);
       check(open(o));
       const receipt = next("GR");
+      const charges = [];
       let n = 0;
       const items = o.lines
         .map((l, i) => {
@@ -741,20 +980,46 @@ export function apply(db, user, c) {
             );
           l.received = +(l.received + q).toFixed(3);
           check(l.received <= l.qty, "Receipt exceeds remaining quantity");
+          const freight = cents(v["landed" + i] ?? 0),
+            duty = cents(v["duty" + i] ?? 0),
+            other = cents(v["other" + i] ?? 0);
+          const landed = freight + duty + other;
+          if (landed)
+            charges.push({
+              sku: l.sku,
+              line: i + 1,
+              qty: q,
+              freight,
+              duty,
+              other,
+            });
+          check(
+            !landed || (l.sku && q),
+            "Allocate landed charges only to inventory received now.",
+          );
           if (l.sku && q)
-            receiveUnits(
+            receiveGoods(
               db,
               stock(db, l.sku),
               q,
               v["bin" + i] ?? l.bin,
               {
+                inspect: v["inspect" + i] === "Inspect",
                 lot: v["lot" + i],
                 serials: v["serials" + i],
                 expiry: v["expiry" + i],
                 barcode: v["barcode" + i],
               },
               user,
-              { kind: "PO", po: o.id, supplier: o.supplier, receipt },
+              {
+                kind: "PO",
+                po: o.id,
+                supplier: o.supplier,
+                receipt,
+                unitCents: cents(l.price),
+                vendorCents: l.vendorCents,
+                landed,
+              },
               "Purchase receipt",
             );
           n += q;
@@ -762,11 +1027,16 @@ export function apply(db, user, c) {
             l.item +
             " × " +
             q +
-            (l.sku && q ? " → " + (v["bin" + i] ?? l.bin) : "")
+            (l.sku && q
+              ? (stock(db, l.sku).inspection || v["inspect" + i] === "Inspect"
+                  ? " · Quarantine → "
+                  : " → ") + (v["bin" + i] ?? l.bin)
+              : "")
           );
         })
         .join(", ");
       check(n > 0, "Enter a quantity");
+      postCharges(db, user, o, receipt, charges);
       db.receipts.unshift({
         id: receipt,
         ...(c.arrival ? { arrival: c.arrival } : {}),
@@ -784,6 +1054,36 @@ export function apply(db, user, c) {
         ? "Received"
         : "Partial";
       return o.id + " · " + o.status + (c.arrival ? " · " + c.arrival : "");
+    }
+    case "supplierRisk": {
+      buyer();
+      const name = label(c.id);
+      check(
+        db.suppliers.some((s) => s.name === name) ||
+          db.inventory.some((x) => x.supplier === name) ||
+          db.plan?.materials.some((m) => m.supplier === name) ||
+          db.orders.some((o) => o.supplier === name),
+        "Unknown supplier.",
+      );
+      check(
+        ["High", "Watch", "Reviewed"].includes(v.level),
+        "Choose a review level.",
+      );
+      const reason = label(v.reason),
+        due = v.level === "Reviewed" ? "" : date(v.due);
+      check(!due || due >= day(), "Select a follow-up date today or later.");
+      ensure(name);
+      const s = db.suppliers.find((s) => s.name === name);
+      s.riskHistory ??= [];
+      s.riskHistory.unshift({
+        level: v.level,
+        reason,
+        due,
+        by: user.name,
+        uid: user.id,
+        time: new Date().toISOString(),
+      });
+      return name + " · Risk review · " + v.level + (due ? " · " + due : "");
     }
     case "vendor": {
       buyer();
@@ -807,6 +1107,43 @@ export function apply(db, user, c) {
       else db.suppliers.push(data);
       return name + " saved";
     }
+    case "contract":
+    case "submitContract":
+    case "approveContract":
+    case "rejectContract":
+    case "signContract":
+    case "terminateContract":
+      return contractAction(db, user, c, ensure);
+    case "approveRun":
+      allow("Approver", "Finance");
+      return treasuryAction(db, user, c);
+    case "feed":
+    case "bank":
+    case "reserve":
+    case "bankImport":
+    case "bankMatch":
+    case "bankUndo":
+    case "createRun":
+    case "cancelRun":
+    case "settleRun":
+      allow("Finance");
+      return treasuryAction(db, user, c);
+    case "rate":
+    case "statement":
+      allow("Finance");
+      return financeAction(db, user, c);
+    case "reverse":
+    case "accounts":
+    case "postInvoice":
+    case "taxCode":
+    case "closePeriod":
+      allow("Finance");
+      return ledgerAction(db, user, c);
+    case "schedulePayment":
+    case "scheduleBatch":
+    case "unschedule":
+      allow("Finance");
+      return payableAction(db, user, c);
     case "importList": {
       check(Object.hasOwn(lists, c.kind), "Choose what to import.");
       const suppliers = c.kind === "suppliers";
@@ -839,22 +1176,9 @@ export function apply(db, user, c) {
         (list.known ? " · " + list.known + " already here" : "")
       );
     }
-    case "contract": {
-      buyer();
-      const data = {
-        name: label(v.name),
-        supplier: vendorName(v.supplier),
-        due: date(v.due),
-        value: num(+v.value),
-        notes: label(v.notes, true),
-      };
-      ensure(data.supplier);
-      if (c.id) Object.assign(byId(db.contracts, c.id), data);
-      else db.contracts.unshift({ ...data, id: next("CT") });
-      return data.name + " saved";
-    }
     case "invoice": {
       allow("Finance");
+      if (v.lines || db.invoices.find(i => i.id === c.id)?.lines) return payableAction(db, user, c);
       const o = byId(db.orders, v.po),
         i = c.id ? byId(db.invoices, c.id) : null;
       const data = {
@@ -890,6 +1214,7 @@ export function apply(db, user, c) {
     case "pay": {
       allow("Finance");
       const i = byId(db.invoices, c.id);
+      if (i.lines) return payableAction(db, user, c);
       check(
         i.status === "Unpaid" && match(db, i),
         "Receive the invoiced items before payment.",
@@ -908,6 +1233,10 @@ export function apply(db, user, c) {
       allow("Planner");
       const p = validate(c.plan);
       check(
+        !p.products.some((x) => x.scheduledBuild !== undefined),
+        "Load the original plan without an approved schedule.",
+      );
+      check(
         !p.purchasingOrders?.length,
         "Use the original base plan without exported purchase orders.",
       );
@@ -915,6 +1244,13 @@ export function apply(db, user, c) {
         db.planEpoch++;
         db.demand = db.demand.filter((a) => !a.live);
         db.decisions = {};
+      }
+      if (db.prediction) {
+        delete db.prediction.live;
+        delete db.prediction.centers;
+        delete db.prediction.signals;
+        for (const r of db.prediction.runs)
+          if (r.status === "Pending") r.status = "Superseded";
       }
       db.plan = p;
       db.scenario = { uplift: 0, delay: 0 };

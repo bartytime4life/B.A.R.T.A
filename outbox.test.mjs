@@ -103,10 +103,12 @@ function workspace() {
   return db;
 }
 function harness(t) {
+  let sql;
+  t.after(() => sql?.isOpen && sql.close());
   const root = place(t),
     dir = join(root, "outbox", "purchasing"),
-    sql = new DatabaseSync(join(root, "p.sqlite"));
-  t.after(() => sql.isOpen && sql.close());
+    path = join(root, "p.sqlite");
+  sql = new DatabaseSync(path);
   const db = workspace();
   const box = createOutbox(sql, dir, site);
   const act = (c, user = boss) => {
@@ -411,6 +413,8 @@ test("a crash, a lost file or a lost manifest is repaired", (t) => {
 });
 
 test("a restored older database never overwrites newer files", (t) => {
+  let back;
+  t.after(() => back?.close());
   const { root, sql, dir, db, act, publish } = harness(t);
   act(item("WHEEL-26"));
   publish();
@@ -420,8 +424,7 @@ test("a restored older database never overwrites newer files", (t) => {
   act(item("RIM-26"));
   publish();
   const newer = read(dir);
-  const back = new DatabaseSync(join(root, "old.sqlite"));
-  t.after(() => back.close());
+  back = new DatabaseSync(join(root, "old.sqlite"));
   const box = createOutbox(back, dir, site);
   assert.throws(() => box.flush(true), /was not written from this database/);
   apply(old, boss, item("OTHER"));
@@ -438,6 +441,10 @@ test("a restored older database never overwrites newer files", (t) => {
 test("the server shares each save and survives being killed", async (t) => {
   if (existsSync(new URL("./purchasing.sqlite", import.meta.url)))
     return t.skip("a database sits beside the server");
+  let server;
+  t.after(async () => {
+    if (server?.kill("SIGKILL")) await once(server, "exit");
+  });
   const root = place(t),
     dir = join(root, "outbox", "purchasing");
   writeFileSync(join(root, "site.json"), JSON.stringify(site));
@@ -446,8 +453,7 @@ test("the server shares each save and survives being killed", async (t) => {
   const { port } = probe.address();
   probe.close();
   const base = "http://127.0.0.1:" + port;
-  let server, cookie, state;
-  t.after(() => server?.kill("SIGKILL"));
+  let cookie, state;
   async function call(path, body) {
     const r = await fetch(base + "/api/" + path, {
       method: body ? "POST" : "GET",

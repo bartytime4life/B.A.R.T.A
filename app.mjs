@@ -1,13 +1,18 @@
 import {
   lineage,
+  rateAt,
+  convertCents,
+  vendorBase,
   day,
   total,
   open,
   committed,
   parseCSV,
   match,
-  invoiceStatus,
   payable,
+  invoiceIssues,
+  discountCents,
+  invoiceStatus,
   delivered,
   billed,
   paidFor,
@@ -15,8 +20,10 @@ import {
   selfReview,
   exceedsLimit,
 } from "./model.mjs";
+import { defaults, twin } from "./assets/twin.mjs";
+import { modelNetwork, emptyNetwork } from "./assets/cascade.mjs";
+import { calculate, shift } from "./desk/planning.mjs";
 import { lists, readList, template } from "./intake.mjs";
-import { shift } from "./desk/planning.mjs";
 const $ = (s) => document.querySelector(s),
   modal = $("dialog"),
   key = "purchasing-v1";
@@ -244,7 +251,7 @@ async function change(command, follow = false) {
         ),
       );
   } catch (e) {
-    if (e.status === 409 && !e.keep) {
+    if ((e.status === 409 && !e.keep) || (command.type === "deliver" && e.status === 502)) {
       modal.close();
       accept(await api("state"));
     }
@@ -460,25 +467,32 @@ function show(title, body) {
 }
 const nav = {
   Overview: "layout-dashboard",
+  "Control tower": "radio",
   Demand: "layers",
+  Forecast: "chart-column",
   Requisitions: "clipboard-list",
   Sourcing: "git-compare-arrows",
   "Purchase orders": "shopping-cart",
   Approvals: "circle-check-big",
   Suppliers: "building-2",
+  Scorecards: "chart-column",
   Contracts: "file-signature",
   Receiving: "package-check",
+  Quality: "clipboard-check",
   Inventory: "boxes",
   Traceability: "scan-barcode",
   Counts: "clipboard-list",
+  Valuation: "calculator",
   Warehouses: "warehouse",
   Invoices: "receipt-text",
+  Budgets: "wallet",
   Reports: "chart-column",
   Activity: "history",
   Settings: "settings",
 };
 const labels = {
   Demand: "Demand Desk",
+  Forecast: "Demand intelligence",
   Sourcing: "Sourcing & RFQs",
   Overview: "Overview",
 };
@@ -501,10 +515,207 @@ const pending = () => [
   ...db.orders.filter((o) => o.status === "Pending approval"),
 ];
 const late = (o) => open(o) && o.due < day();
-const expiring = (o) => o.due <= day(30);
+const expiring = (o) => o.summary?.status === "Expiring";
 const held = (i) => invoiceStatus(db, i) === "On hold";
 function alerts() {
+  const plans = (db.twinPlans || []).filter((p) => !p.archived);
+  const reviews =
+    can("Approver") &&
+    plans.filter((p) => p.status === "Pending" && p.uid !== user.id).length;
+  const due =
+    can("Planner", "Buyer") &&
+    plans
+      .filter((p) => p.status === "Approved")
+      .reduce(
+        (n, p) =>
+          n +
+          p.result.tasks.filter(
+            (x, i) => x.due <= day() && !p.done.some((d) => d.index === i),
+          ).length,
+        0,
+      );
+  const signals = (db.watches || [])
+    .filter((s) => !s.stopped)
+    .reduce(
+      (n, s) => n + s.signals.filter((e) => e.current && !e.review).length,
+      0,
+    );
+  const outages = db.network?.events.filter((e) => !e.closed).length || 0;
+  const degraded = (db.watches || []).filter(
+    (s) =>
+      !s.stopped && s.health.some((h) => h !== "Pending" && h !== "Current"),
+  ).length;
+  const forecast = can("Buyer", "Quality", "Planner", "Approver")
+    ? db.exposure.filter((r) => r.outlook.predictive).length
+    : 0;
+  const responses =
+    can("Approver") &&
+    db.tower?.cases.filter(
+      (c) => c.status === "Review" && c.owner.id !== user.id,
+    ).length;
+  const urgent = db.tower?.cases.filter(
+    (c) => c.status === "New" && c.severity === "Critical",
+  ).length;
   return [
+    ...(can("Approver") &&
+    db.prediction?.runs.some((r) => r.status === "Pending" && r.uid !== user.id)
+      ? [
+          [
+            "chart-column",
+            "Supply plan awaiting review",
+            1,
+            "Forecast",
+            "",
+            "blue",
+          ],
+        ]
+      : []),
+    ...(responses
+      ? [
+          [
+            "clipboard-check",
+            "Responses to review",
+            responses,
+            "Control tower",
+            "Review",
+            "blue",
+          ],
+        ]
+      : []),
+    ...(urgent
+      ? [
+          [
+            "radio",
+            "Unclaimed critical exceptions",
+            urgent,
+            "Control tower",
+            "Critical",
+            "red",
+          ],
+        ]
+      : []),
+    ...(db.tower?.daily.at(-1)?.escalated
+      ? [
+          [
+            "radio",
+            "Escalated exceptions",
+            db.tower.daily.at(-1).escalated,
+            "Control tower",
+            "Escalated",
+            "red",
+          ],
+        ]
+      : []),
+    ...(reviews
+      ? [["layers", "Contingency reviews", reviews, "Twin", "", "orange"]]
+      : []),
+    ...(due
+      ? [["layers", "Contingency tasks due", due, "Twin", "", "red"]]
+      : []),
+    ...(outages
+      ? [["network", "Open facility outages", outages, "Network", "", "red"]]
+      : []),
+    ...(degraded
+      ? [
+          [
+            "radio",
+            "Risk feeds need attention",
+            degraded,
+            "Intelligence",
+            "",
+            "orange",
+          ],
+        ]
+      : []),
+    ...(forecast
+      ? [
+          [
+            "chart-column",
+            "Predicted delay exposure",
+            forecast,
+            "Intelligence",
+            "",
+            "orange",
+          ],
+        ]
+      : []),
+    ...(signals
+      ? [
+          [
+            "radio",
+            "New external risk alerts",
+            signals,
+            "Intelligence",
+            "",
+            "orange",
+          ],
+        ]
+      : []),
+    ...(can("Buyer", "Planner", "Quality", "Approver") &&
+    db.exposure.some((r) => r.incidents || r.active)
+      ? [
+          [
+            "shield-alert",
+            "Active supply disruptions or responses",
+            db.exposure.filter((r) => r.incidents || r.active).length,
+            "Continuity",
+            "",
+            "orange",
+          ],
+        ]
+      : []),
+    [
+      "shield-alert",
+      "Supplier compliance alerts",
+      db.scorecards.filter(
+        (s) => s.qualification.blocked || s.qualification.warning,
+      ).length,
+      "Scorecards",
+      "Compliance alert",
+      "orange",
+    ],
+    [
+      "calendar-clock",
+      "Scheduled payments due",
+      db.invoices.filter(
+        (i) => i.status !== "Paid" && i.scheduled && i.scheduled <= day(),
+      ).length,
+      "Invoices",
+      "Payment due",
+      "orange",
+    ],
+    [
+      "calendar-clock",
+      "RFQs ready to close",
+      db.requests.filter(readyToClose).length,
+      "Sourcing",
+      "Ready to close",
+      "orange",
+    ],
+    [
+      "clipboard-check",
+      "Incoming inspections",
+      inspections().filter(pendingQuality).length,
+      "Quality",
+      "Pending inspection",
+      "orange",
+    ],
+    [
+      "calendar-clock",
+      "Corrective actions due",
+      inspections().filter((q) => scarOpen(q) && q.scar.due <= day()).length,
+      "Quality",
+      "Follow-up due",
+      "red",
+    ],
+    [
+      "calendar-clock",
+      "Supplier follow-ups",
+      db.scorecards.filter((s) => s.reviewDue).length,
+      "Scorecards",
+      "Follow-up due",
+      "orange",
+    ],
     [
       "clipboard-check",
       "Pending approvals",
@@ -1072,7 +1283,17 @@ function attention() {
     .map(
       ([ic, s, n, p, f, c]) =>
         '<button class="alert" ' +
-        act(() => go(p, f)) +
+        act(() =>
+          p === "Twin"
+            ? showTwin()
+            : p === "Network"
+              ? supplierNetwork()
+              : p === "Continuity"
+                ? continuityList()
+                : p === "Intelligence"
+                  ? intelligence()
+                  : go(p, f),
+        ) +
         '><span class="tile ' +
         c +
         '">' +
@@ -1093,13 +1314,24 @@ function render() {
   if (!user) return;
   behind = false;
   actions = [];
+  if (user.role === "Supplier") return renderSupplier();
   let p = decodeURIComponent(location.hash.slice(1));
-  page = Object.hasOwn(nav, p) ? p : "Overview";
+  page =
+    Object.hasOwn(nav, p) &&
+    (p !== "Control tower" || db.tower) &&
+    (p !== "Forecast" || forecastAccess())
+      ? p
+      : "Overview";
   const title = labels[page] || page;
   document.title = title + " · Purchasing Manager";
   $("aside").innerHTML =
     `<div class="brand"><svg width="36" height="39" viewBox="0 0 36 39"><path fill="#36d6bc" d="M1 10 18 1l17 9-17 9z"/><path fill="#14ad9d" d="M1 14l17 9 17-9v6l-17 9-17-9z"/><path fill="#83f1d6" d="M1 24l17 9 17-9v5l-17 9-17-9z"/></svg><strong>Purchasing<small>MANAGER</small></strong></div><nav>` +
     Object.entries(nav)
+      .filter(
+        ([k]) =>
+          (k !== "Control tower" || db.tower) &&
+          (k !== "Forecast" || forecastAccess()),
+      )
       .map(
         ([k, ic]) =>
           (({
@@ -1170,6 +1402,8 @@ function render() {
     "</button>";
   if (page === "Settings")
     $("main").innerHTML = "<h1>Settings</h1>" + settingsBody();
+  else if (page === "Forecast") forecastDashboard();
+  else if (page === "Control tower") towerDashboard();
   else if (page === "Overview") dashboard();
   else if (page === "Reports") reports();
   else listing();
@@ -1297,6 +1531,7 @@ function dashboard() {
 }
 function badge(s) {
   const c = [
+    "Reviewed",
     "Received",
     "Paid",
     "Matched",
@@ -1309,9 +1544,16 @@ function badge(s) {
       ? "blue"
       : ["Issued", "Requested"].includes(s)
         ? "purple"
-        : ["Overdue", "On hold", "Expired", "Rejected", "Revised"].includes(s)
+        : [
+              "High",
+              "Overdue",
+              "On hold",
+              "Expired",
+              "Rejected",
+              "Revised",
+            ].includes(s)
           ? "red"
-          : ["Draft", "Cancelled", "Withdrawn"].includes(s)
+          : ["Unreviewed", "Draft", "Cancelled", "Withdrawn"].includes(s)
             ? "gray"
             : "orange";
   return '<span class="badge ' + c + '">' + esc(s) + "</span>";
@@ -1434,6 +1676,7 @@ function chooseBin(title, name, selected, x, locations = binList()) {
     name +
     '">' +
     locations
+      .filter((b) => !b.quality)
       .map(
         (b) =>
           '<option value="' +
@@ -1701,6 +1944,10 @@ function traceDetail(x, l) {
     ),
   ];
   const bins = Object.entries(l.bins).filter(([, q]) => q);
+  const movable = bins.find(
+    ([path]) => !binList().some((b) => b.quality && b.path === path),
+  );
+  const inspection = inspections().find((q) => q.trace === l.id);
   const order = db.orders.find((o) => o.id === l.source.po);
   show(
     traceLabel(l),
@@ -1754,17 +2001,26 @@ function traceDetail(x, l) {
             "shield",
           )
         : "") +
-      (can("Receiver") && bins.length
+      (inspection
+        ? btn(
+            "Inspection " + inspection.id,
+            () => qualityDetail(inspection),
+            "clipboard-check",
+          )
+        : "") +
+      (can("Receiver") && movable
         ? btn(
             "Record movement",
-            () => movement(x, bins[0][0], l.id),
+            () => movement(x, movable[0], l.id),
             "clipboard-list",
           )
         : "") +
-      (can("Receiver") && bins.length && binList().length > 1
+      (can("Receiver") &&
+      movable &&
+      binList().filter((b) => !b.quality).length > 1
         ? btn(
             "Transfer",
-            () => transferForm(x, bins[0][0], l.id),
+            () => transferForm(x, movable[0], l.id),
             "arrow-left-right",
           )
         : "") +
@@ -1826,8 +2082,8 @@ function traceDetail(x, l) {
   );
 }
 function transferForm(x, from, trace) {
-  const sources = binList().filter((b) => x.balances[b.path] > 0);
-  const source = from || sources[0]?.path;
+  const sources = binList().filter((b) => !b.quality && x.balances[b.path] > 0);
+  const source = sources.find((b) => b.path === from)?.path || sources[0]?.path;
   form(
     "Transfer · " + x.id,
     chooseBin("From bin", "from", source, x, sources) +
@@ -1891,11 +2147,11 @@ function binDetail(b) {
               x.balances[b.path] || 0,
               x.summary.byBin[b.path] || 0,
             ],
-            () => stockDetail(x, b.path),
+            () => (b.quality ? go("Quality", b.path) : stockDetail(x, b.path)),
           ),
         ),
       ]) +
-      (can("Receiver") && db.inventory.length
+      (can("Receiver") && !b.quality && db.inventory.length
         ? "<h3>Record stock in this bin</h3>" +
           db.inventory
             .map((x) =>
@@ -1908,6 +2164,178 @@ function binDetail(b) {
             )
             .join("")
         : ""),
+  );
+}
+const valueAmount = (n) => money(n / 100);
+function costRows(item) {
+  const list = item ? [item] : db.inventory;
+  const rows = [];
+  for (const x of list) {
+    const events = db.movements.filter((m) => m.sku === x.id && m.cost);
+    const opening = x.cost.opening;
+    if (opening)
+      events.push({
+        time: opening.time,
+        reason: opening.source,
+        delta: opening.qty,
+        by: "Migration",
+        cost: {
+          average: opening.value,
+          fifo: opening.value,
+          averageBalance: opening.value,
+          fifoBalance: opening.value,
+        },
+      });
+    for (const m of events)
+      rows.push(
+        row([
+          esc(m.time),
+          esc(x.id),
+          esc(m.reason),
+          esc(m.receipt || m.reference),
+          esc(m.reference),
+          esc(m.bin),
+          esc(m.trace),
+          m.delta,
+          (m.landed || 0) / 100,
+          m.cost.average / 100,
+          m.cost.fifo / 100,
+          m.cost.averageBalance / 100,
+          m.cost.fifoBalance / 100,
+          esc(db.currency),
+          esc(m.by),
+        ]),
+      );
+  }
+  return [
+    [
+      "Time (UTC)",
+      "SKU",
+      "Event",
+      "Source",
+      "Reference",
+      "Bin",
+      "Trace",
+      "Units",
+      "Landed charges",
+      "Average change",
+      "FIFO change",
+      "Average balance",
+      "FIFO balance",
+      "Currency",
+      "By",
+    ],
+    rows,
+  ];
+}
+function valuationOverview() {
+  const items = db.inventory;
+  const sum = (k) => items.reduce((s, x) => s + x.cost[k], 0);
+  const average = sum("average"),
+    fifo = sum("fifo");
+  return (
+    '<div class="count-summary"><strong>Weighted average ' +
+    valueAmount(average) +
+    "</strong><strong>FIFO " +
+    valueAmount(fifo) +
+    "</strong><strong>FIFO less average " +
+    valueAmount(fifo - average) +
+    "</strong></div>" +
+    "<p>All warehouses, including held and expired stock. Choose a SKU to review cost layers and movement values. Zero-cost units can understate both totals. Physical picking follows each item’s rotation rule.</p>"
+  );
+}
+function valuationRows() {
+  return [
+    [
+      "SKU",
+      "Item",
+      "On hand",
+      "Avg. per unit",
+      "Weighted average",
+      "FIFO",
+      "Difference",
+      "Review",
+    ],
+    db.inventory.map((x) => {
+      const c = x.cost;
+      const status = c.zero
+        ? "Zero cost"
+        : !c.active && !c.confirmed && x.onHand
+          ? "Opening estimate"
+          : c.estimated
+            ? "Includes estimates"
+            : "Recorded";
+      return row(
+        [
+          esc(x.id),
+          esc(x.name),
+          x.onHand,
+          x.onHand ? money(c.average / 100 / x.onHand, 4) : "—",
+          valueAmount(c.average),
+          valueAmount(c.fifo),
+          valueAmount(c.fifo - c.average),
+          badge(status),
+        ],
+        () => valueDetail(x),
+        status,
+      );
+    }),
+  ];
+}
+function valueDetail(x) {
+  const c = x.cost;
+  const [head, events] = costRows(x);
+  const layers = c.layers.map((l) =>
+    row([
+      esc(l.time.slice(0, 10)),
+      esc(l.source),
+      l.qty,
+      money(l.value / 100 / l.qty, 4),
+      valueAmount(l.value),
+    ]),
+  );
+  show(
+    x.id + " · " + x.name,
+    '<div class="count-summary"><strong>On hand ' +
+      x.onHand +
+      " " +
+      esc(x.unit) +
+      "</strong><strong>Weighted average " +
+      valueAmount(c.average) +
+      "</strong><strong>FIFO " +
+      valueAmount(c.fifo) +
+      "</strong></div>" +
+      "<h3>Remaining FIFO layers</h3>" +
+      table([["Date", "Source", "Units", "Cost per unit", "Value"], layers]) +
+      "<h3>Value movements · " +
+      esc(db.currency) +
+      "</h3>" +
+      table([head, events]) +
+      '<div class="controls">' +
+      btn(
+        "Export cost ledger",
+        () => csv(head, events, x.id + "-costs"),
+        "download",
+      ) +
+      (can("Finance") && x.onHand && !c.active && !c.confirmed
+        ? btn(
+            "Confirm opening cost",
+            () =>
+              form(
+                "Confirm opening cost · " + x.id,
+                '<p class="wide">This sets both opening values for ' +
+                  x.onHand +
+                  " units once. Enter the documented cost per unit and a source reference. The planning price stays unchanged.</p>" +
+                  amount("Opening cost per unit", "price", "") +
+                  field("Source reference", "reason"),
+                "Confirm valuation",
+                (data) => change({ type: "openingCost", id: x.id, data }),
+              ),
+            "check",
+            "primary",
+          )
+        : "") +
+      "</div>",
   );
 }
 function stockOverview() {
@@ -1923,8 +2351,8 @@ function stockOverview() {
     ["refresh-cw", "Automatic", items.filter((x) => x.auto).length, "teal"],
     [
       "wallet",
-      "Stock value",
-      money(items.reduce((sum, x) => sum + x.price * x.onHand, 0)),
+      "Weighted average value",
+      valueAmount(items.reduce((sum, x) => sum + x.cost.average, 0)),
       "purple",
     ],
   ];
@@ -1944,7 +2372,7 @@ function stockOverview() {
           "</strong></section>",
       )
       .join("") +
-    "</div><p>Choose an item to record a movement or set replenishment rules. Suggestions use the base production plan. Stock value uses the current unit cost.</p>"
+    "</div><p>Choose an item to record a movement or set replenishment rules. Suggestions use the base production plan. Open Valuation to compare weighted average and FIFO costs.</p>"
   );
 }
 const whole = (title, name, value, min = 0, max = 1000000) =>
@@ -1971,6 +2399,12 @@ function stockForm(x) {
         x?.lots.length
           ? [x.tracking]
           : ["Quantity", "Lot", "Serial", "Lot + serial"],
+      ) +
+      field(
+        "Incoming inspection",
+        "inspection",
+        x?.inspection ? "Required" : "Optional",
+        ["Optional", "Required"],
       ) +
       field("Rotation", "rotation", x?.rotation || "FIFO", ["FIFO", "FEFO"]) +
       scanField("Item barcode", "barcode", x?.barcode) +
@@ -2007,6 +2441,7 @@ function stockForm(x) {
         ...v,
         site: v.site === "All warehouses" ? "" : v.site,
         auto: v.mode === "Automatic",
+        inspection: v.inspection === "Required",
         nonProduction: Object.hasOwn(v, "nonProduction"),
       };
       for (const k of [
@@ -2194,13 +2629,28 @@ function stockDetail(x, path = x.defaultBin) {
         ? '<p class="danger">' + esc(s.hold) + " · Review manually</p>"
         : "") +
       '<div class="tools">' +
+      btn("View valuation", () => valueDetail(x), "calculator") +
+      (centers().length && can("Finance")
+        ? btn(
+            "Funding · " + (x.center || "Unassigned"),
+            () =>
+              form(
+                "Replenishment funding",
+                fundingSelect(x.center),
+                "Save funding",
+                (data) => change({ type: "assignCenter", id: x.id, data }),
+              ),
+            "wallet",
+          )
+        : "") +
       (can("Buyer", "Planner")
         ? btn("Edit rules", () => stockForm(x), "settings") +
           (unused(x) ? btn("Remove item", () => removeForm(x)) : "")
         : "") +
       (can("Receiver")
         ? btn("Record movement", () => movement(x, path), "clipboard-list") +
-          (x.onHand && binList().length > 1
+          (binList().some((b) => !b.quality && x.balances[b.path] > 0) &&
+          binList().filter((b) => !b.quality).length > 1
             ? btn(
                 "Transfer",
                 () => transferForm(x, x.balances[path] ? path : null),
@@ -2335,10 +2785,453 @@ function traceRows(item) {
       ),
   ];
 }
+const centers = () => db.centers || [];
+const budgets = () => db.budgets || [];
+const pendingBudgets = () =>
+  budgets().filter((b) => b.status === "Pending approval");
+const balanceFor = (b) => db.budgetReport.balances.find((r) => r.id === b.id);
+const fundingSelect = (selected = "", locked = false) =>
+  '<label>Cost center<select name="center" ' +
+  (locked ? "disabled" : "") +
+  '><option value="">Unassigned</option>' +
+  centers()
+    .map(
+      (c) =>
+        '<option value="' +
+        esc(c.code) +
+        '" ' +
+        (selected === c.code ? "selected" : "") +
+        ">" +
+        esc(c.code + " · " + c.department + " · " + c.name) +
+        "</option>",
+    )
+    .join("") +
+  "</select></label>";
+function centerForm(c) {
+  form(
+    c ? "Edit " + c.code : "New cost center",
+    field(
+      "Code",
+      "code",
+      c?.code,
+      "text",
+      c ? "readonly" : "required maxlength=20",
+    ) +
+      field(
+        "Department",
+        "department",
+        c?.department,
+        "text",
+        c ? "readonly" : "required",
+      ) +
+      field("Center name", "name", c?.name) +
+      field(
+        "Allowed purchaser logins",
+        "buyers",
+        c?.buyers.join(", "),
+        "text",
+        "",
+      ) +
+      '<p class="wide">Separate logins with commas. Leave blank for all Buyers and Requesters. Admins and automatic replenishment use the same spending limits.</p>',
+    "Save center",
+    (data) => change({ type: "costCenter", id: c?.code, data }),
+  );
+}
+function centersPanel() {
+  const manage = can("Finance");
+  show(
+    "Cost centers",
+    table([
+      ["Code", "Department", "Name", "Allowed purchasers"],
+      centers().map((c) =>
+        row(
+          [
+            esc(c.code),
+            esc(c.department),
+            esc(c.name),
+            esc(c.buyers.join(", ") || "All"),
+          ],
+          manage ? () => centerForm(c) : null,
+        ),
+      ),
+    ]) +
+      (manage
+        ? btn("Add cost center", () => centerForm(), "plus", "primary")
+        : "") +
+      "<h3>Replenishment funding</h3>" +
+      table([
+        ["SKU", "Material", "Center", "Estimated cost"],
+        db.inventory.map((x) =>
+          row(
+            [
+              esc(x.id),
+              esc(x.name),
+              esc(x.center || "Unassigned"),
+              money(x.price),
+            ],
+            manage
+              ? () =>
+                  form(
+                    "Funding · " + x.id,
+                    fundingSelect(x.center),
+                    "Save funding",
+                    (data) => change({ type: "assignCenter", id: x.id, data }),
+                  )
+              : null,
+          ),
+        ),
+      ]),
+  );
+}
+function budgetForm(prior) {
+  if (!centers().length) return centerForm();
+  const departments = [...new Set(centers().map((c) => c.department))];
+  form(
+    prior ? "Revise " + prior.id : "New budget",
+    field(
+      "Department",
+      "department",
+      prior?.department,
+      prior ? [prior.department] : departments,
+    ) +
+      amount(
+        "Department ceiling",
+        "limit",
+        prior ? prior.limit / 100 : "",
+        0.01,
+      ) +
+      field(
+        "From",
+        "start",
+        prior?.start || day().slice(0, 4) + "-01-01",
+        "date",
+        prior ? "readonly" : "required",
+      ) +
+      field(
+        "Through",
+        "end",
+        prior?.end || day().slice(0, 4) + "-12-31",
+        "date",
+        prior ? "readonly" : "required",
+      ) +
+      '<p class="wide">Center limits share the department ceiling. Use zero to block spending at a center. Approval replaces the prior version for the entire period.</p><div class="fields wide" id="allocations"></div>' +
+      field("Business justification", "reason"),
+    "Submit budget",
+    (v) => {
+      const allocations = Object.fromEntries(
+        centers()
+          .filter((c) => c.department === v.department)
+          .map((c) => [c.code, v["limit_" + c.code]]),
+      );
+      change({
+        type: "proposeBudget",
+        id: prior?.id,
+        data: {
+          department: v.department,
+          start: v.start,
+          end: v.end,
+          limit: v.limit,
+          reason: v.reason,
+          allocations,
+        },
+      });
+    },
+  );
+  const select = $("dialog [name=department]");
+  select.onchange = () => {
+    $("#allocations").innerHTML = centers()
+      .filter((c) => c.department === select.value)
+      .map((c) =>
+        amount(
+          esc(c.code + " · " + c.name),
+          "limit_" + c.code,
+          (prior?.allocations.find((a) => a.code === c.code)?.limit || 0) / 100,
+        ),
+      )
+      .join("");
+  };
+  select.onchange();
+}
+const budgetFigures = (s) =>
+  [
+    s.limit,
+    s.reserved,
+    s.committed,
+    s.paid,
+    s.free,
+    s.base,
+    s.scenario,
+    s.free - s.scenario,
+  ].map(valueAmount);
+const budgetHeads = [
+  "Limit",
+  "Reserved",
+  "Committed",
+  "Paid",
+  "Available",
+  "Base needs",
+  "Scenario needs",
+  "Projected balance",
+];
+function budgetRows() {
+  return [
+    ["Budget", "Department", "Period", ...budgetHeads, "Status"],
+    budgets().map((b) => {
+      const s = balanceFor(b);
+      return row(
+        [
+          esc(b.id),
+          esc(b.department),
+          esc(b.start + " → " + b.end),
+          ...(s
+            ? budgetFigures(s)
+            : [valueAmount(b.limit), ...Array(7).fill("—")]),
+          badge(b.status),
+        ],
+        () => budgetDetail(b),
+        b.status,
+        b.allocations.map((a) => a.code).join(" "),
+      );
+    }),
+  ];
+}
+function fundingRows(list) {
+  return [
+    ["Document", "Center", "Supplier", "Delivery", "Stage", "Amount"],
+    list.map((e) =>
+      row(
+        [
+          esc(e.id),
+          esc(e.center || "Unassigned"),
+          esc(e.supplier),
+          esc(e.due),
+          esc(e.stage),
+          valueAmount(e.amount),
+        ],
+        () => detail([...db.requests, ...db.orders].find((o) => o.id === e.id)),
+      ),
+    ),
+  ];
+}
+function budgetDetail(b) {
+  const s = balanceFor(b),
+    canReview =
+      b.status === "Pending approval" &&
+      can("Approver") &&
+      b.author.uid !== user.id;
+  const decide = (type, label) =>
+    form(label + " · " + b.id, field("Review note", "reason"), label, (data) =>
+      change({ type, id: b.id, data }),
+    );
+  const allocations = [
+    ["Center", ...budgetHeads],
+    (s || b).allocations.map((a) =>
+      row([
+        esc(a.code),
+        ...(s
+          ? budgetFigures(a)
+          : [valueAmount(a.limit), ...Array(7).fill("—")]),
+      ]),
+    ),
+  ];
+  const docs = fundingRows(
+    db.budgetReport.entries.filter((e) => e.budget === b.id),
+  );
+  show(
+    b.id + " · " + b.department,
+    '<div class="count-summary">' +
+      badge(b.status) +
+      "<strong>" +
+      valueAmount(b.limit) +
+      "</strong>" +
+      esc(b.start + " → " + b.end) +
+      "</div><p>" +
+      esc(b.author.by + " · " + b.reason) +
+      (b.prior ? " · Revises " + esc(b.prior) : "") +
+      "</p>" +
+      (b.review
+        ? "<p>" +
+          esc(
+            b.review.by +
+              " · " +
+              b.review.reason +
+              " · " +
+              b.review.time.slice(0, 10),
+          ) +
+          "</p>"
+        : "") +
+      table(allocations) +
+      '<div class="tools">' +
+      (canReview
+        ? btn("Reject budget", () =>
+            decide("rejectBudget", "Confirm rejection"),
+          ) +
+          btn(
+            "Approve budget",
+            () => decide("approveBudget", "Confirm approval"),
+            "check",
+            "primary",
+          )
+        : "") +
+      (s && can("Finance")
+        ? btn("Revise budget", () => budgetForm(b), "pencil")
+        : "") +
+      (s
+        ? btn(
+            "Export centers",
+            () => csv(...allocations, b.id + "-centers"),
+            "download",
+          ) +
+          btn(
+            "Export documents",
+            () => csv(...docs, b.id + "-documents"),
+            "download",
+          )
+        : "") +
+      "</div>" +
+      (s ? "<h3>Funding ledger</h3>" + table(docs) : ""),
+  );
+}
+function budgetForecast() {
+  const { entries, forecast } = db.budgetReport;
+  const months = new Map();
+  function add(e, key) {
+    const date = e.due.slice(0, 7);
+    if (!months.has(date))
+      months.set(date, {
+        reserved: 0,
+        committed: 0,
+        paid: 0,
+        base: 0,
+        scenario: 0,
+      });
+    months.get(date)[key] += e.amount;
+  }
+  entries.forEach((e) => add(e, e.stage));
+  forecast.forEach((e) => add(e, e.mode));
+  const monthly = [
+    [
+      "Delivery month",
+      "Reserved",
+      "Committed",
+      "Paid",
+      "Base total",
+      "Scenario total",
+    ],
+    [...months.keys()].sort().map((m) => {
+      const e = months.get(m),
+        funded = e.reserved + e.committed + e.paid;
+      return row([
+        m,
+        ...[
+          e.reserved,
+          e.committed,
+          e.paid,
+          funded + e.base,
+          funded + e.scenario,
+        ].map(valueAmount),
+      ]);
+    }),
+  ];
+  const items = [
+    [
+      "Plan",
+      "Need date",
+      "SKU",
+      "Center",
+      "Budget",
+      "Units",
+      "Unit cost",
+      "Value",
+    ],
+    forecast.map((e) =>
+      row([
+        e.mode,
+        e.due,
+        esc(e.sku),
+        esc(e.center || "Unassigned"),
+        esc(e.budget || "Unfunded"),
+        e.qty,
+        e.price || "Missing",
+        e.price ? e.amount / 100 : "—",
+      ]),
+    ),
+  ];
+  show(
+    "Financial forecast",
+    "<p>All delivery months, including unassigned documents. Each total combines documents with the remaining production needs for that scenario. Missing prices contribute zero.</p>" +
+      table(monthly) +
+      '<div class="controls">' +
+      btn(
+        "Export months",
+        () => csv(...monthly, "Monthly-forecast"),
+        "download",
+      ) +
+      btn("Export needs", () => csv(...items, "Production-needs"), "download") +
+      "</div><h3>Additional production needs</h3>" +
+      table(items),
+  );
+}
+function budgetOverview() {
+  const { balances, forecast, entries } = db.budgetReport;
+  const noBudget = entries.filter((e) => !e.budget);
+  const risk = balances.filter((b) =>
+    [b, ...b.allocations].some((a) => a.free < a.scenario),
+  );
+  const control = () =>
+    form(
+      "Budget controls",
+      field(
+        "Cost center on new purchases",
+        "mode",
+        db.enforceBudgets ? "Required" : "Optional",
+        ["Required", "Optional"],
+      ) +
+        '<p class="wide">Assigned purchases always follow approved limits. Required also blocks unassigned submissions, approvals, issues and automatic requests.</p>',
+      "Save controls",
+      (v) =>
+        change({
+          type: "budgetControl",
+          data: { enabled: v.mode === "Required" },
+        }),
+    );
+  return (
+    '<div class="tools">' +
+    btn("Cost centers", centersPanel, "building-2") +
+    btn("Financial forecast", budgetForecast, "chart-column") +
+    btn(
+      "Unfunded documents · " + noBudget.length,
+      () => show("Unfunded documents", table(fundingRows(noBudget))),
+      "file-text",
+    ) +
+    (can() ? btn("Budget controls", control, "settings") : "") +
+    "</div>" +
+    "<p>Cost centers are " +
+    (db.enforceBudgets ? "required" : "optional") +
+    ". Open a department budget for center balances and source documents. Available funds exclude reservations, commitments and payments.</p>" +
+    '<div class="count-summary"><strong>Approved periods ' +
+    balances.length +
+    "</strong><strong>At risk " +
+    risk.length +
+    "</strong><strong>Unfunded scenario needs " +
+    valueAmount(
+      forecast
+        .filter((e) => e.mode === "scenario" && !e.budget)
+        .reduce((s, e) => s + e.amount, 0),
+    ) +
+    "</strong><strong>Missing prices " +
+    new Set(forecast.filter((e) => !e.price).map((e) => e.sku)).size +
+    "</strong></div>"
+  );
+}
 const counts = () => db.counts || [];
 const pendingCounts = () =>
   counts().filter((a) => a.status === "Pending approval");
-const pendingTotal = () => pending().length + pendingCounts().length;
+const pendingTotal = () =>
+  pending().length +
+  pendingCounts().length +
+  pendingContracts().length +
+  pendingBudgets().length;
 const scopeName = (a) =>
   [a.scope.location || "All warehouses", a.scope.sku]
     .filter(Boolean)
@@ -2658,8 +3551,450 @@ function countOverview() {
     "</div>"
   );
 }
+const cardFor = (name) => db.scorecards.find((s) => s.name === name);
+const onTime = (s) => (s.rate == null ? "—" : s.rate + "%");
+const riskBadge = (name) => {
+  const s = cardFor(name);
+  return s ? badge(s.risk) : "—";
+};
+function scoreRows() {
+  return [
+    [
+      "Supplier",
+      "POs",
+      "Committed",
+      "On time",
+      "Late",
+      "Overdue",
+      "Open corrective actions",
+      "Net PPV",
+      "Follow-up",
+      "Risk",
+      "Qualification",
+      "Renewal",
+    ],
+    db.scorecards.map((s) =>
+      row(
+        [
+          esc(s.name),
+          s.orders.length,
+          valueAmount(s.spend),
+          onTime(s),
+          s.late,
+          s.overdue,
+          s.corrective,
+          s.priced ? valueAmount(s.ppv) : "—",
+          s.review?.due ? date(s.review.due) : "—",
+          badge(s.risk),
+          esc(s.qualification.status),
+          esc(s.qualification.next || "—"),
+        ],
+        () => scoreDetail(s),
+        s.risk,
+        [
+          ...s.materials,
+          ...s.orders.map((o) => o.id),
+          s.reviewDue ? "Follow-up due" : "",
+          s.qualification.blocked || s.qualification.warning
+            ? "Compliance alert"
+            : "",
+        ].join(" "),
+      ),
+    ),
+  ];
+}
+function scoreOverview() {
+  const cards = db.scorecards;
+  const sum = (k) => cards.reduce((t, s) => t + s[k], 0);
+  const measured = sum("onTime") + sum("late") + sum("overdue");
+  return (
+    '<div class="count-summary"><strong>On time ' +
+    sum("onTime") +
+    " / " +
+    measured +
+    "</strong><strong>Overdue " +
+    sum("overdue") +
+    "</strong><strong>Net price variance " +
+    (sum("priced") ? valueAmount(sum("ppv")) : "—") +
+    "</strong><strong>Lines without benchmark " +
+    sum("missing") +
+    "</strong></div>" +
+    "<p>All committed POs. On-time delivery requires full receipt by the due date. Open overdue orders count as misses. Positive purchase price variance (PPV) means PO prices exceeded the benchmark. Choose a supplier to inspect the source orders.</p>" +
+    '<div class="tools">' +
+    ["High", "Watch", "Follow-up due"]
+      .map((k) =>
+        btn(
+          k +
+            " · " +
+            cards.filter((s) =>
+              k === "Follow-up due" ? s.reviewDue : s.risk === k,
+            ).length,
+          () => go("Scorecards", k),
+        ),
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function riskForm(s) {
+  form(
+    "Risk review · " + s.name,
+    field("Assessment", "level", s.review?.level || "Watch", [
+      "Watch",
+      "High",
+      "Reviewed",
+    ]) +
+      field(
+        "Follow-up",
+        "due",
+        s.review?.due >= day() ? s.review.due : day(14),
+        "date",
+      ) +
+      field("Findings and next action", "reason") +
+      '<p class="wide">Reviewed clears the manual flag. Overdue orders still trigger Watch. Risk flags are advisory and do not block orders.</p>',
+    "Save review",
+    (data) => change({ type: "supplierRisk", id: s.name, data }),
+  );
+  const f = $("dialog form").elements;
+  f.level.onchange = () => {
+    f.due.disabled = f.level.value === "Reviewed";
+  };
+  f.level.onchange();
+}
+function scoreDetail(s) {
+  const vendor = db.suppliers.find((v) => v.name === s.name);
+  const orders = new Map(db.orders.map((o) => [o.id, o]));
+  const ppv = [
+    [
+      "Order",
+      "Item",
+      "Received",
+      "Unit",
+      "PO price",
+      "Benchmark",
+      "Source",
+      "PPV (" + esc(db.currency) + ")",
+    ],
+    s.orders.flatMap((o) =>
+      orders
+        .get(o.id)
+        .lines.map((l, i) =>
+          row(
+            [
+              esc(o.id),
+              esc(l.sku || l.item),
+              l.received,
+              esc(l.unit),
+              l.price,
+              l.benchmark?.price ?? "—",
+              esc(l.benchmark?.source || "—"),
+              o.lines[i] == null ? "—" : o.lines[i] / 100,
+            ],
+            () => detail(orders.get(o.id)),
+          ),
+        ),
+    ),
+  ];
+  const delivery = [
+    ["Order", "Due", "Completed", "Delivery", "Committed"],
+    s.orders.map((o) =>
+      row(
+        [
+          esc(o.id),
+          esc(o.due),
+          esc(o.completed || "—"),
+          esc(o.outcome),
+          money(total(orders.get(o.id))),
+        ],
+        () => detail(orders.get(o.id)),
+      ),
+    ),
+  ];
+  show(
+    s.name,
+    '<div class="count-summary">' +
+      badge(s.risk) +
+      "<strong>On time " +
+      onTime(s) +
+      "</strong><strong>Overdue " +
+      s.overdue +
+      "</strong><strong>Net PPV " +
+      (s.priced ? valueAmount(s.ppv) : "—") +
+      "</strong></div>" +
+      "<p>" +
+      s.onTime +
+      " on time · " +
+      s.late +
+      " late · " +
+      s.unknown +
+      " missing completion dates · " +
+      s.missing +
+      " received lines without benchmarks</p>" +
+      (s.signals.length
+        ? "<p>Risk signals · " + esc(s.signals.join(" · ")) + "</p>"
+        : "") +
+      (vendor && can("Buyer", "Quality", "Approver")
+        ? btn(
+            "Qualification file",
+            () => qualificationFile(vendor.name),
+            "shield-check",
+          )
+        : "") +
+      (s.materials.length
+        ? "<p>Materials · " + esc(s.materials.join(", ")) + "</p>"
+        : "") +
+      '<div class="tools">' +
+      (can("Buyer")
+        ? btn("Review risk", () => riskForm(s), "shield-check", "primary")
+        : "") +
+      (vendor
+        ? btn("Supplier details", () => vendorForm(vendor), "building-2")
+        : "") +
+      btn(
+        "Export deliveries",
+        () => csv(...delivery, "Deliveries-" + s.name),
+        "download",
+      ) +
+      btn("Export PPV", () => csv(...ppv, "PPV-" + s.name), "download") +
+      "</div>" +
+      "<h3>Risk reviews</h3>" +
+      ((vendor?.riskHistory || [])
+        .map(
+          (h) =>
+            "<p>" +
+            badge(h.level) +
+            " " +
+            esc(h.by) +
+            " · " +
+            esc(h.time.slice(0, 10)) +
+            (h.due ? " · Follow-up " + esc(h.due) : "") +
+            "<br>" +
+            esc(h.reason) +
+            "</p>",
+        )
+        .join("") || "<p>No manual reviews recorded.</p>") +
+      "<h3>Delivery history</h3>" +
+      table(delivery) +
+      "<h3>Purchase price variance</h3><p>Received quantity × (PO price − benchmark at issue). Excludes landed charges and lines without a benchmark.</p>" +
+      table(ppv),
+  );
+}
+const inspections = () => db.quality || [];
+const pendingQuality = (q) => q.status === "Pending inspection";
+const scarOpen = (q) => q.scar && q.scar.status !== "Closed";
+const heldQuality = (q) => (q.shipment ? 0 : (q.rejected ?? q.qty));
+function qualityRows() {
+  return [
+    [
+      "Inspection",
+      "Receipt",
+      "PO",
+      "Supplier",
+      "SKU",
+      "Lot / serial",
+      "Received",
+      "Accepted",
+      "Rejected",
+      "Quarantined",
+      "Status",
+      "Return",
+      "Corrective action",
+      "Target",
+    ],
+    inspections().map((q) =>
+      row(
+        [
+          esc(q.id),
+          esc(q.receipt),
+          esc(q.po),
+          esc(q.supplier),
+          esc(q.sku),
+          esc([q.lot, q.serial].filter(Boolean).join(" / ") || "—"),
+          q.qty,
+          q.accepted ?? "—",
+          q.rejected ?? "—",
+          heldQuality(q),
+          badge(q.status),
+          esc(q.rtv || "—"),
+          q.scar ? esc(q.scar.id + " · " + q.scar.status) : "—",
+          esc(q.scar?.due || "—"),
+        ],
+        () => qualityDetail(q),
+        q.status,
+        [
+          q.path,
+          q.destination,
+          q.sku,
+          q.trace,
+          q.authorization?.reference,
+          q.shipment?.reference,
+          q.credit?.reference,
+          scarOpen(q) ? "Corrective actions" : "",
+          scarOpen(q) && q.scar.due <= day() ? "Follow-up due" : "",
+        ].join(" "),
+      ),
+    ),
+  ];
+}
+function qualityOverview() {
+  const groups = [
+    ["Pending inspection", pendingQuality],
+    ["Rejected", (q) => q.status === "Rejected"],
+    ["Return authorized", (q) => q.status === "Return authorized"],
+    ["Awaiting credit", (q) => q.status === "Awaiting credit"],
+    ["Corrective actions", scarOpen],
+    ["Follow-up due", (q) => scarOpen(q) && q.scar.due <= day()],
+  ];
+  return (
+    '<p>Choose Inspect during receiving or require it under Inventory → Edit rules. Quarantine keeps units out of production until accepted. Open a record to inspect, return, or verify corrective action.</p><div class="tools">' +
+    groups
+      .map(([label, test]) =>
+        btn(label + " · " + inspections().filter(test).length, () =>
+          go("Quality", label),
+        ),
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function qualityDetail(q) {
+  const id = q.id,
+    credit = valueAmount((q.rejected || 0) * q.unitCents);
+  const submit = (type, label, body) =>
+    form(label + " · " + id, body, label, (v) =>
+      change({
+        type,
+        id,
+        data: type === "inspect" ? { ...v, accepted: Number(v.accepted) } : v,
+      }),
+    );
+  const action = (type, label, body) =>
+    btn(label, () => submit(type, label, body), "check", "primary");
+  const history = [
+    ["Received", q.received],
+    ["Inspection", q.inspected],
+    ["Authorization", q.authorization],
+    ["Shipment", q.shipment],
+    ["Credit", q.credit],
+    ["Supplier response", q.scar?.response],
+    ["Verification", q.scar?.verification],
+  ]
+    .filter(([, v]) => v)
+    .map(([label, v]) =>
+      row([
+        label,
+        esc(v.by),
+        esc(v.time.slice(0, 10)),
+        esc(
+          [v.reference, v.findings, v.cause, v.action, v.evidence]
+            .filter(Boolean)
+            .join(" · "),
+        ),
+      ]),
+    );
+  show(
+    q.id + " · " + q.sku,
+    '<div class="count-summary">' +
+      badge(q.status) +
+      "<strong>" +
+      esc(q.supplier) +
+      "</strong>" +
+      esc(q.po + " · " + q.receipt) +
+      "</div><p>" +
+      esc([q.trace, q.lot, q.serial].filter(Boolean).join(" · ")) +
+      "</p><p>" +
+      esc(q.path + " → " + q.destination) +
+      " · " +
+      q.qty +
+      " " +
+      esc(q.unit) +
+      " received · " +
+      heldQuality(q) +
+      " in quarantine</p>" +
+      (q.inspected
+        ? "<p>" + q.accepted + " accepted · " + q.rejected + " rejected</p>"
+        : "") +
+      '<div class="tools">' +
+      (pendingQuality(q) && can("Quality")
+        ? action(
+            "inspect",
+            "Record inspection",
+            whole("Accepted units", "accepted", "", 0, q.qty) +
+              field("Findings or test reference", "findings") +
+              '<p class="wide">All remaining units will be rejected and held for return. This decision is final.</p>',
+          )
+        : "") +
+      btn(
+        "View order",
+        () => detail(db.orders.find((o) => o.id === q.po)),
+        "file-text",
+      ) +
+      "</div>" +
+      (q.scar
+        ? "<h3>" +
+          esc(q.rtv) +
+          " · " +
+          credit +
+          '</h3><div class="tools">' +
+          (q.status === "Rejected" && can("Buyer")
+            ? action(
+                "authorizeReturn",
+                "Authorize return",
+                field("Supplier authorization or RMA", "reference"),
+              )
+            : "") +
+          (q.status === "Return authorized" && can("Receiver")
+            ? action(
+                "shipReturn",
+                "Record shipment",
+                field("Carrier / tracking reference", "reference") +
+                  '<p class="wide">This removes ' +
+                  q.rejected +
+                  " rejected units from physical stock.</p>",
+              )
+            : "") +
+          (q.status === "Awaiting credit" && can("Finance")
+            ? action(
+                "vendorCredit",
+                "Confirm credit",
+                field("Credit memo reference", "reference") +
+                  '<p class="wide">Confirm a supplier credit for ' +
+                  credit +
+                  " at the PO price. Enter the net invoice separately.</p>",
+              )
+            : "") +
+          "</div>" +
+          "<h3>" +
+          esc(q.scar.id) +
+          " · " +
+          badge(q.scar.status) +
+          "</h3><p>Corrective action due " +
+          date(q.scar.due) +
+          "</p>" +
+          (q.scar.status === "Open" && can("Buyer", "Quality")
+            ? action(
+                "supplierResponse",
+                "Record response",
+                field("Root cause", "cause") +
+                  field("Corrective action", "action"),
+              )
+            : "") +
+          (q.scar.status === "Verify" && can("Quality")
+            ? action(
+                "verifyResponse",
+                "Verify action",
+                field("Effectiveness evidence", "evidence"),
+              )
+            : "")
+        : "") +
+      "<h3>History</h3>" +
+      table([["Step", "By", "Date", "Details"], history]),
+  );
+}
 function records(p) {
   switch (p) {
+    case "Valuation":
+      return valuationRows();
     case "Counts":
       return countRows();
     case "Traceability":
@@ -2737,9 +4072,9 @@ function records(p) {
     case "Requisitions":
       return reqRows(db.requests);
     case "Sourcing":
-      return reqRows(
-        db.requests.filter((o) => ["Approved", "Sourcing"].includes(o.status)),
-      );
+      return sourcingRows();
+    case "Budgets":
+      return budgetRows();
     case "Approvals":
       return [
         [
@@ -2752,6 +4087,36 @@ function records(p) {
           "Status",
         ],
         [
+          ...pendingBudgets().map((b) =>
+            row(
+              [
+                esc(b.id),
+                esc(b.department),
+                "—",
+                date(b.end),
+                valueAmount(b.limit),
+                "0 of 1",
+                badge(b.status),
+              ],
+              () => budgetDetail(b),
+              b.status,
+            ),
+          ),
+          ...pendingContracts().map((c) =>
+            row(
+              [
+                esc(c.id),
+                esc(c.name),
+                supplier(c.supplier),
+                date(c.due),
+                money(c.value),
+                "0 of 1",
+                badge(c.status),
+              ],
+              () => contractDetail(c),
+              c.status,
+            ),
+          ),
           ...pendingCounts().map((a) =>
             row(
               [
@@ -2790,6 +4155,10 @@ function records(p) {
       return orderRows(
         db.orders.filter(committed).sort((a, b) => open(b) - open(a)),
       );
+    case "Quality":
+      return qualityRows();
+    case "Scorecards":
+      return scoreRows();
     case "Suppliers":
       return [
         [
@@ -2822,44 +4191,35 @@ function records(p) {
       ];
     case "Contracts":
       return [
-        ["Contract", "Supplier", "Agreement", "Value", "Expires", "Status"],
+        [
+          "Contract",
+          "Supplier",
+          "Agreement",
+          "Ceiling",
+          "Remaining",
+          "Expires",
+          "Status",
+        ],
         db.contracts.map((c) => {
-          let s =
-            c.due < day() ? "Expired" : expiring(c) ? "Expiring" : "Active";
+          const s = c.summary.status;
           return row(
             [
               esc(c.id),
               supplier(c.supplier),
               esc(c.name),
               money(c.value),
+              valueAmount(c.summary.remaining),
               date(c.due),
               badge(s),
             ],
-            () => contractForm(c),
+            () => contractDetail(c),
             s,
             expiring(c) ? "Due within 30 days" : "",
           );
         }),
       ];
     case "Invoices":
-      return [
-        ["Invoice", "Supplier", "Order", "Amount", "Due", "Status"],
-        db.invoices.map((i) => {
-          const s = invoiceStatus(db, i);
-          return row(
-            [
-              esc(i.id),
-              supplier(i.supplier),
-              esc(i.po),
-              money(payable(i)),
-              date(i.due),
-              badge(s),
-            ],
-            () => invoiceForm(i),
-            s,
-          );
-        }),
-      ];
+      return invoiceRows();
     case "Activity":
       return [
         ["Event", "Buyer", "Recorded"],
@@ -2901,6 +4261,12 @@ function listing() {
   const selectedWarehouse =
     page === "Warehouses" ? $("#siteFilter")?.value || "" : "";
   const create = {
+    Budgets:
+      can("Finance") && centers().length
+        ? ["New budget", () => budgetForm()]
+        : can("Finance")
+          ? ["New cost center", () => centerForm()]
+          : null,
     Counts:
       can("Receiver") && db.inventory.length
         ? ["New count", () => startSheet()]
@@ -2935,11 +4301,31 @@ function listing() {
     '<div class="heading"><h1>' +
     (labels[page] || page) +
     '</h1><div class="tools">' +
+    (["Suppliers", "Scorecards", "Demand", "Inventory"].includes(page) &&
+    can("Buyer", "Quality", "Approver", "Planner")
+      ? btn("Continuity", continuityList, "shield-alert") +
+        btn("Digital twin", () => showTwin(), "layers")
+      : "") +
+    (["Suppliers", "Scorecards"].includes(page) &&
+    can("Buyer", "Quality", "Approver")
+      ? btn("Qualification", qualificationList, "shield-check") +
+        btn("Development", developmentList, "trending-up")
+      : "") +
     (["Inventory", "Traceability", "Receiving"].includes(page)
       ? btn("Scan barcode", () => scanner(), "scan-barcode", "primary")
       : "") +
+    (page === "Suppliers"
+      ? btn("View scorecards", () => go("Scorecards"), "chart-column")
+      : "") +
     (page === "Warehouses" && can("Planner")
       ? btn("Add bin", () => locationForm(true), "plus")
+      : "") +
+    (page === "Valuation"
+      ? btn(
+          "Export cost ledger",
+          () => csv(...costRows(), "Inventory-costs"),
+          "download",
+        )
       : "") +
     (page === "Inventory"
       ? btn("View warehouses", () => go("Warehouses"), "warehouse")
@@ -2961,6 +4347,20 @@ function listing() {
       ? btn(...action, page === "Demand" ? "arrow-up-right" : "plus", "primary")
       : "") +
     "</div></div>" +
+    (["Invoices", "Purchase orders", "Receiving", "Suppliers"].includes(page)
+      ? '<div class="tools">' +
+        btn("Supplier activity", supplierInbox, "messages-square") +
+        "</div>"
+      : "") +
+    (page === "Invoices" ? apOverview() : "") +
+    (page === "Budgets" ? budgetOverview() : "") +
+    (page === "Sourcing" ? sourcingOverview() : "") +
+    (page === "Contracts"
+      ? "<p>Submit drafts for independent approval, then record the signed document. Submitted orders reserve contract capacity.</p>"
+      : "") +
+    (page === "Quality" ? qualityOverview() : "") +
+    (page === "Scorecards" ? scoreOverview() : "") +
+    (page === "Valuation" ? valuationOverview() : "") +
     (page === "Counts" ? countOverview() : "") +
     (page === "Inventory" ? stockOverview() : "") +
     (page === "Requisitions" ? production() : "") +
@@ -3155,7 +4555,12 @@ function search() {
   update();
 }
 document.addEventListener("keydown", (e) => {
-  if (user && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+  if (
+    user &&
+    user.role !== "Supplier" &&
+    (e.ctrlKey || e.metaKey) &&
+    e.key.toLowerCase() === "k"
+  ) {
     e.preventDefault();
     if (discard()) search();
   }
@@ -3311,7 +4716,7 @@ function editor(kind, source = {}, edit = false) {
     field("Item or service", "item", l.item) +
     field("Qty", "qty", l.qty, "number", 'required min="0.001" step="0.001"') +
     field("Unit", "unit", l.unit) +
-    amount("Unit cost", "price", l.price) +
+    amount("Unit cost", "price", source.fx ? l.vendorCents / 100 : l.price) +
     '<button type="button" class="bare remove" aria-label="Remove line">' +
     icon("x") +
     "</button>" +
@@ -3326,6 +4731,16 @@ function editor(kind, source = {}, edit = false) {
   form(
     (edit ? "Edit " : "New ") + (po ? "purchase order" : "requisition"),
     supplierInput(source.supplier, po) +
+      (po
+        ? contractChoices("", source.contract) +
+          field(
+            "Supplier currency",
+            "currency",
+            source.fx?.currency || db.currency,
+            currencies(),
+          ) +
+          '<p class="wide" id="fxQuote"></p>'
+        : "") +
       field("Category", "category", source.category || "General") +
       field(
         po ? "Expected delivery" : "Needed by",
@@ -3338,7 +4753,14 @@ function editor(kind, source = {}, edit = false) {
         "requester",
         source.requester || (po ? db.company : db.buyer),
       ) +
-      field("Cost center / project", "project", source.project, "text", "") +
+      (centers().length
+        ? fundingSelect(
+            source.center ||
+              db.inventory.find((x) => x.id === lines[0]?.sku)?.center,
+            !!(po && source.center && (source.request || (!edit && source.id))),
+          )
+        : "") +
+      field("Project", "project", source.project, "text", "") +
       field("Notes / terms", "notes", source.notes, "text", "") +
       '<div class="wide" id="lines">' +
       lines.map(line).join("") +
@@ -3365,10 +4787,13 @@ function editor(kind, source = {}, edit = false) {
         date: edit ? source.date : day(),
         status: po ? "Draft" : "Requested",
         supplier: v.supplier,
+        currency: v.currency,
+        contract: v.contract,
         category: v.category,
         due: v.due,
         requester: v.requester,
         project: v.project,
+        center: v.center || source.center || "",
         notes: v.notes,
         lines: data,
         quotes: [],
@@ -3379,6 +4804,7 @@ function editor(kind, source = {}, edit = false) {
           kind,
           id: edit ? source.id : null,
           request: po && !edit ? source.id : null,
+          recovery: source.recovery,
           demand: source.demand ? keyOf(source.demand) : null,
           data: o,
           place,
@@ -3390,6 +4816,22 @@ function editor(kind, source = {}, edit = false) {
     po && selfReview(db, user) ? "Place order" : "",
   );
   function update() {
+    const unit = modal.querySelector("[name=currency]")?.value || db.currency;
+    const fx = rateAt(db, unit, day());
+    if (po)
+      $("#fxQuote").textContent = fx
+        ? "Enter supplier unit prices in " +
+          unit +
+          ". Saving locks " +
+          fx.rate / 1e6 +
+          " " +
+          db.currency +
+          " per " +
+          unit +
+          " (" +
+          fx.date +
+          ")."
+        : "Prices in " + db.currency;
     $("#total").textContent = money(
       [...modal.querySelectorAll(".line")].reduce(
         (s, r) =>
@@ -3398,6 +4840,8 @@ function editor(kind, source = {}, edit = false) {
             Number(r.querySelector("[name=price]").value),
         0,
       ),
+      2,
+      unit,
     );
   }
   $("#add").onclick = () => {
@@ -3432,13 +4876,23 @@ function editor(kind, source = {}, edit = false) {
     for (const [name, value] of Object.entries({
       item: x.name,
       unit: x.unit,
-      price: x.price,
+      price:
+        modal.querySelector("[name=currency]")?.value &&
+        modal.querySelector("[name=currency]").value !== db.currency
+          ? ""
+          : x.price,
     }))
       r.querySelector("[name=" + name + "]").value = value;
     if (!$("dialog [name=supplier]").value)
       $("dialog [name=supplier]").value = x.supplier;
     update();
   };
+  if (po)
+    $("dialog [name=currency]").onchange = () => {
+      for (const input of modal.querySelectorAll("[name=price]"))
+        input.value = "";
+      update();
+    };
   draftEditor = { kind, id: source.id, demand: source.demand, edit };
   $("dialog form").oninput = update;
   update();
@@ -3466,8 +4920,12 @@ function detail(o) {
       "",
       primary ? "primary" : "",
     );
-  let tools = "";
+  let tools =
+    po && (committed(o) || o.portal)
+      ? btn("Supplier activity", () => exchange(o), "messages-square")
+      : "";
   if (
+    !o.award &&
     ["Draft", "Rejected"].includes(s) &&
     (can("Buyer") || (!po && can("Requester") && o.author === user.id))
   )
@@ -3476,6 +4934,8 @@ function detail(o) {
       (po && s === "Draft" && !blocked && !quick
         ? transition("Submit for approval", "Pending approval", true)
         : "");
+  if (po && o.award && s === "Draft" && can("Buyer") && !blocked)
+    tools += transition("Submit for approval", "Pending approval", true);
   if (po && can("Buyer") && ["Pending approval", "Approved"].includes(s))
     tools += btn("Return to draft", () => {
       if (confirm("Clear all approvals and return this order to draft?"))
@@ -3491,8 +4951,14 @@ function detail(o) {
     tools +=
       transition("Reject", "Rejected") +
       (blocked || quick ? "" : transition("Approve", "Approved", true));
-  if (!po && can("Buyer") && ["Approved", "Sourcing"].includes(s))
+  if (
+    !po &&
+    can("Buyer") &&
+    (!o.rfq || o.rfq.status === "Cancelled") &&
+    ["Approved", "Sourcing"].includes(s)
+  )
     tools +=
+      btn("Start RFQ", () => startRFQ(o), "send", "primary") +
       btn("RFQ", () => exportRFQ(o), "download") +
       btn("Record quote", () => quote(o), "plus") +
       btn(
@@ -3501,6 +4967,20 @@ function detail(o) {
         "shopping-cart",
         "primary",
       );
+  if (
+    !o.center &&
+    centers().length &&
+    can("Finance") &&
+    db.budgetReport.entries.some((e) => e.id === o.id)
+  )
+    tools += btn(
+      "Assign funding",
+      () =>
+        form("Fund " + o.id, fundingSelect(), "Assign center", (data) =>
+          change({ type: "fundDocument", id: o.id, data }, true),
+        ),
+      "wallet",
+    );
   if (quick)
     tools += btn(
       "Place order",
@@ -3524,6 +5004,8 @@ function detail(o) {
     tools += transition("Mark in transit", "In transit");
   if (open(o) && can("Receiver"))
     tools += btn("Receive items", () => receive(o), "package-check", "primary");
+  if (po && committed(o) && can("Finance") && db.demo)
+    tools += btn("Invoice", () => invoiceForm(db.invoices.find(i => i.po === o.id), o), "receipt-text");
   if (po && committed(o)) {
     for (const i of db.invoices.filter((i) => i.po === o.id))
       tools += btn(i.id, () => invoiceForm(i), "receipt-text");
@@ -3539,9 +5021,14 @@ function detail(o) {
   if (
     po &&
     can("Buyer") &&
-    ["Draft", "Approved", "Pending approval", "Issued", "In transit"].includes(
-      s,
-    ) &&
+    [
+      "Draft",
+      "Approved",
+      "Rejected",
+      "Pending approval",
+      "Issued",
+      "In transit",
+    ].includes(s) &&
     !db.invoices.some((i) => i.po === o.id) &&
     !bills?.rows.some((b) => b.status !== "Void" && b.orders.includes(o.id))
   )
@@ -3586,6 +5073,14 @@ function detail(o) {
     o.id,
     '<div class="split"><h3>' +
       esc(o.supplier || "Supplier pending") +
+      (cardFor(o.supplier)
+        ? " " +
+          btn(
+            "Scorecard · " + cardFor(o.supplier).risk,
+            () => scoreDetail(cardFor(o.supplier)),
+            "chart-column",
+          )
+        : "") +
       "</h3>" +
       badge(s) +
       "</div><p>" +
@@ -3600,8 +5095,25 @@ function detail(o) {
       esc(o.requester) +
       " " +
       esc(o.project) +
+      (o.center ? " · Center " + esc(o.center) : "") +
       "<br>" +
       esc(o.notes) +
+      (o.fx
+        ? "<br>Supplier prices · " +
+          esc(o.fx.currency) +
+          " @ " +
+          o.fx.rate / 1e6 +
+          " " +
+          esc(db.currency) +
+          " · " +
+          esc(o.fx.date) +
+          " · " +
+          money(
+            o.lines.reduce((s, l) => s + (l.qty * l.vendorCents) / 100, 0),
+            2,
+            o.fx.currency,
+          )
+        : "") +
       "</p>" +
       table([
         ["Item", "Qty", "Unit", "Cost", "Received", "Total"],
@@ -3621,7 +5133,10 @@ function detail(o) {
             esc(l.qty) +
               (l.ordered ? "<br><small>of " + esc(l.ordered) + "</small>" : ""),
             esc(l.unit),
-            money(l.price),
+            money(l.price) +
+              (o.fx
+                ? "<br>" + money(l.vendorCents / 100, 2, o.fx.currency)
+                : ""),
             esc(l.received),
             money(l.price * l.qty),
           ]),
@@ -3630,14 +5145,37 @@ function detail(o) {
       "<h3>Total " +
       money(total(o)) +
       "</h3>" +
+      (o.contract ? "<p>Contract · " + esc(o.contract) + "</p>" : "") +
+      (o.award
+        ? "<p>" +
+          esc(
+            o.award.rfq +
+              " · " +
+              o.award.bid +
+              " · " +
+              o.award.reason +
+              " · Valid through " +
+              o.award.valid,
+          ) +
+          "</p>"
+        : "") +
+      bidPanel(o) +
       (o.quotes?.length
         ? "<h3>Supplier quotes</h3>" +
           table([
-            ["Supplier", "Lead days", "Total", "Award"],
+            ["Supplier", "Risk", "Lead days", "Total", "Award"],
             o.quotes.map((q) =>
               row(
-                [esc(q.supplier), esc(q.lead), money(total(q)), "Select"],
-                o.link || !can("Buyer")
+                [
+                  esc(q.supplier),
+                  riskBadge(q.supplier),
+                  esc(q.lead),
+                  money(total(q)),
+                  "Select",
+                ],
+                o.link ||
+                  (o.rfq && o.rfq.status !== "Cancelled") ||
+                  !can("Buyer")
                   ? null
                   : () => editor("PO", { ...o, ...q, requester: db.company }),
               ),
@@ -3794,8 +5332,3946 @@ function quote(o) {
     },
   );
 }
+let supplierFilter = "All orders";
+const transit = (o) =>
+  (o.portal?.shipments || []).filter((s) => s.status === "In transit");
+const portalBill = (o) => o.portal?.bills[0];
+function intelligence(offset = 0) {
+  if (!Number.isInteger(offset)) offset = 0;
+  const sites = (db.watches || []).filter((s) => !s.stopped);
+  const events = sites
+    .flatMap((site) => site.signals.map((e) => ({ site, e })))
+    .sort(
+      (a, b) =>
+        Number(b.e.current && !b.e.review) -
+          Number(a.e.current && !a.e.review) || b.e.created - a.e.created,
+    );
+  const time = (ms) => (ms ? new Date(ms).toLocaleString() : "Never");
+  const add = () =>
+    form(
+      "Monitor a location",
+      '<p class="wide">Enter a public port, country or regional name. The server sends the place name to the news service and GOV.UK and the coordinates to Open-Meteo when enabled. Material IDs stay local.</p>' +
+        field("Public place name", "place") +
+        field("Material IDs · comma separated", "skus") +
+        field(
+          "Latitude",
+          "lat",
+          "",
+          "number",
+          'required min="-90" max="90" step="any"',
+        ) +
+        field(
+          "Longitude",
+          "lon",
+          "",
+          "number",
+          'required min="-180" max="180" step="any"',
+        ),
+      "Start monitoring",
+      (data) => change({ type: "watchSite", data }),
+    );
+  const detail = (s) =>
+    show(
+      s.place,
+      "<p>" +
+        esc(s.skus.join(", ")) +
+        " · " +
+        s.lat +
+        ", " +
+        s.lon +
+        "</p>" +
+        table([
+          ["Feed", "Status", "Last attempt", "Last success"],
+          ["news", "weather", "government"].map((key, i) => {
+            const f = s.feeds[key];
+            return row([
+              esc(f?.provider || key),
+              esc(s.health[i]),
+              time(f?.attempt),
+              time(f?.success),
+            ]);
+          }),
+        ]) +
+        (can()
+          ? btn("Stop monitoring", () =>
+              form(
+                "Stop monitoring",
+                '<p class="wide">Stop updates and remove this site from active alerts and forecasts?</p>',
+                "Stop watch",
+                () => change({ type: "stopWatch", id: s.id }),
+              ),
+            )
+          : "") +
+        btn("Back", intelligence),
+    );
+  const signal = (s, e) => {
+    const review =
+      !e.review && can("Buyer", "Quality", "Planner")
+        ? btn("Review signal", () =>
+            form(
+              "Review signal",
+              field("Decision", "status", "Acknowledged", [
+                "Acknowledged",
+                "Dismissed",
+              ]) + field("Review notes", "notes"),
+              "Save review",
+              (data) =>
+                change({
+                  type: "reviewSignal",
+                  id: s.id,
+                  data: { ...data, signal: e.id },
+                }),
+            ),
+          )
+        : "";
+    show(
+      e.kind + " · " + s.place,
+      "<h3>" +
+        esc(e.title) +
+        "</h3><p>" +
+        esc(e.provider) +
+        " · " +
+        time(e.at) +
+        " · " +
+        esc(s.skus.join(", ")) +
+        "</p>" +
+        (e.url
+          ? '<p><a target="_blank" rel="noopener noreferrer" href="' +
+            esc(e.url) +
+            '">Read article · ' +
+            esc(new URL(e.url).hostname) +
+            "</a></p>"
+          : "") +
+        (e.review
+          ? "<p>" +
+            esc(
+              e.review.status + " · " + e.review.by + " · " + e.review.notes,
+            ) +
+            "</p>"
+          : "") +
+        '<p>Verify the source before reporting an incident. Select a material to review its suppliers and report confirmed impact.</p><div class="tools">' +
+        review +
+        s.skus
+          .map((id) => db.exposure.find((x) => x.id === id))
+          .filter(Boolean)
+          .map((r) => btn(r.id, () => continuityFile(r)))
+          .join("") +
+        btn("Back", intelligence) +
+        "</div>",
+    );
+  };
+  show(
+    "Risk intelligence",
+    '<div class="tools">' +
+      (can() ? btn("Monitor location", add, "plus", "primary") : "") +
+      btn("Supply continuity", continuityList) +
+      "</div>" +
+      '<p>News covers the last 24 hours. GOV.UK announcements cover seven days. Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence v3.0</a>. Weather flags forecast daily precipitation of 50 mm or gusts of 80 km/h and above over seven days. Feeds refresh about every 15 minutes. <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo</a> · thresholds applied locally.</p>' +
+      table([
+        ["Location", "Materials", "News", "Weather", "GOV.UK", "Last poll"],
+        sites.map((s) =>
+          row(
+            [
+              esc(s.place),
+              esc(s.skus.join(", ")),
+              ...s.health.map(esc),
+              time(s.checked),
+            ],
+            () => detail(s),
+          ),
+        ),
+      ]) +
+      "<h3>Disruption alerts</h3>" +
+      table([
+        ["Location", "Signal", "Source", "Headline or forecast", "Status"],
+        events
+          .slice(offset, offset + 100)
+          .map(({ site, e }) =>
+            row(
+              [
+                esc(site.place),
+                e.kind,
+                e.provider,
+                esc(e.title),
+                e.review?.status ||
+                  (e.current ? "New" : e.withdrawn ? "Withdrawn" : "Inactive"),
+              ],
+              () => signal(site, e),
+            ),
+          ),
+      ]) +
+      (events.length > 100
+        ? '<div class="tools">' +
+          (offset
+            ? btn("Previous alerts", () => intelligence(offset - 100))
+            : "") +
+          (offset + 100 < events.length
+            ? btn("More alerts", () => intelligence(offset + 100))
+            : "") +
+          "</div>"
+        : "") +
+      "<h3>Delay outlook</h3><p>Late estimates use up to 365 days of completed orders, with a minimum of five. A one-week receipt delay is applied to the base forecast. Weighted extra units estimate added peak shortages using historical delays rounded up to weeks and capped at four. Estimates include one on-time and one week-late example for smoothing.</p>" +
+      table([
+        [
+          "Material",
+          "Late / sample",
+          "Late estimate",
+          "Base shortage",
+          "One-week delay",
+          "First short week",
+          "Weighted extra units",
+        ],
+        db.exposure.map((r) => {
+          const o = r.outlook;
+          return row(
+            [
+              esc(r.id),
+              o.late + " / " + o.sample,
+              o.rate == null ? "Insufficient history" : o.rate + "%",
+              o.normal ?? "—",
+              o.shock ?? "—",
+              o.first || "—",
+              o.weighted ?? "—",
+            ],
+            () => continuityFile(r),
+          );
+        }),
+      ]),
+  );
+}
+function facilityForm(s) {
+  const watches = (db.watches || []).filter((w) => !w.stopped);
+  const suppliers = [
+    ...new Set([
+      ...db.exposure.flatMap((r) => [
+        r.primary,
+        ...r.routes.map((a) => a.supplier),
+      ]),
+      ...db.suppliers.map((s) => s.name),
+    ]),
+  ].filter(Boolean);
+  form(
+    s ? "Edit facility" : "Add facility",
+    field("Facility name", "name", s?.name) +
+      field(
+        "Supplier",
+        "supplier",
+        s?.supplier,
+        "text",
+        'required list="plantVendors"',
+      ) +
+      '<datalist id="plantVendors">' +
+      suppliers
+        .map((n) => '<option value="' + esc(n) + '"></option>')
+        .join("") +
+      "</datalist>" +
+      field("Country or region", "region", s?.region) +
+      (watches.length
+        ? '<label>Existing risk watch<select name="watch"><option value="">No watch</option>' +
+          watches
+            .map(
+              (w) =>
+                '<option value="' +
+                esc(w.id) +
+                '" ' +
+                (s?.watch === w.id ? "selected" : "") +
+                ">" +
+                esc(w.place + " · " + w.lat + ", " + w.lon) +
+                "</option>",
+            )
+            .join("") +
+          "</select></label>"
+        : "") +
+      field(
+        "Latitude",
+        "lat",
+        s?.lat,
+        "number",
+        'required step="any" min="-90" max="90"',
+      ) +
+      field(
+        "Longitude",
+        "lon",
+        s?.lon,
+        "number",
+        'required step="any" min="-180" max="180"',
+      ) +
+      '<p class="wide">For a direct facility use the exact material supplier name. For upstream sites you can enter a new supplier. Mapping does not onboard a vendor.</p>',
+    "Save facility",
+    (data) => change({ type: s ? "editPlant" : "addPlant", id: s?.id, data }),
+  );
+}
+function supplierNetwork(simulation = null) {
+  const net = db.network || emptyNetwork();
+  const report = modelNetwork(db, db.exposure, day(), simulation);
+  const byId = (id) => net.sites.find((s) => s.id === id);
+  const point = (id) => {
+    const s = byId(id);
+    return [(180 + s.lon) * 4, (90 - s.lat) * 4];
+  };
+  const arrows = net.links
+    .map((e) => {
+      const [x, y] = point(e.from),
+        [a, b] = point(e.to);
+      const wrap = Math.abs(x - a) > 720 ? (a > x ? -1440 : 1440) : 0;
+      return (
+        '<path d="M' +
+        x +
+        " " +
+        y +
+        "L" +
+        (a + wrap) +
+        " " +
+        b +
+        (wrap ? "M" + (x - wrap) + " " + y + "L" + a + " " + b : "") +
+        '" stroke="#638592" stroke-width="3" opacity=".7" marker-end="url(#head)"/>'
+      );
+    })
+    .join("");
+  const color = (s) =>
+    s.incident || s.simulated
+      ? "#bf3443"
+      : s.loss
+        ? "#bb6004"
+        : s.alerts
+          ? "#2563b9"
+          : s.materials.length > 1
+            ? "#6947bd"
+            : "#04796b";
+  const pins = report.sites
+    .map((s, i) => {
+      const [x, y] = point(s.id);
+      return (
+        '<button type="button" class="mapPin" title="' +
+        esc(s.name) +
+        '" aria-label="Locate ' +
+        esc(s.name) +
+        '" style="left:' +
+        x / 14.4 +
+        "%;top:" +
+        y / 7.2 +
+        "%;background:" +
+        color(s) +
+        '" ' +
+        act(() => plant(s.id)) +
+        ">" +
+        (i + 1) +
+        "</button>"
+      );
+    })
+    .join("");
+  let scale = 1;
+  const zoom = (step) => {
+    const pane = $(".networkViewport"),
+      canvas = $(".networkMap");
+    const centerX =
+      (pane.scrollLeft + pane.clientWidth / 2) / canvas.offsetWidth;
+    const centerY =
+      (pane.scrollTop + pane.clientHeight / 2) / canvas.offsetHeight;
+    scale = step ? Math.max(1, Math.min(8, scale * step)) : 1;
+    canvas.style.width = scale * 100 + "%";
+    pane.scrollLeft = centerX * canvas.offsetWidth - pane.clientWidth / 2;
+    pane.scrollTop = centerY * canvas.offsetHeight - pane.clientHeight / 2;
+  };
+  const map =
+    '<div class="networkViewport" tabindex="0" role="region" aria-label="Facility map"><div class="networkMap"><svg viewBox="0 0 1440 720" aria-hidden="true"><defs><marker id="head" orient="auto" markerWidth="8" markerHeight="8" refX="13" refY="4"><path fill="#426978" d="M0 0L8 4L0 8Z"/></marker></defs>' +
+    arrows +
+    "</svg>" +
+    pins +
+    '</div></div><div class="networkKey">' +
+    tool("zoom-in", "Zoom in", () => zoom(2)) +
+    tool("zoom-out", "Zoom out", () => zoom(0.5)) +
+    tool("maximize", "Fit world", () => zoom(0)) +
+    '<span style="--mark:#bf3443">Outage</span><span style="--mark:#bb6004">Affected</span><span style="--mark:#2563b9">Location alert</span><span style="--mark:#6947bd">Shared site</span><span style="--mark:#04796b">Other site</span> Land data by Natural Earth</div>';
+  const button = (label, type, body, save, id, extra = {}) =>
+    btn(label, () =>
+      form(label, body, save, (data) =>
+        change({ type, id, data: { ...data, ...extra } }),
+      ),
+    );
+  const back = () => supplierNetwork(simulation);
+  const simulate = (id) =>
+    form(
+      "Simulate outage",
+      field(
+        "Facility",
+        "site",
+        byId(id)?.name,
+        net.sites.map((s) => s.name),
+      ) +
+        field("Scope", "scope", "Single facility", [
+          "Single facility",
+          "Entire region",
+        ]) +
+        whole("Lost capacity %", "percent", 100, 1, 100) +
+        whole("Duration · days", "days", 28, 1, 365) +
+        '<p class="wide">Starts ' +
+        report.start +
+        " and includes other open facility outages. No records or orders will change.</p>",
+      "Run simulation",
+      (v) =>
+        supplierNetwork({
+          site: net.sites.find((s) => s.name === v.site).id,
+          regional: v.scope === "Entire region",
+          percent: +v.percent,
+          days: +v.days,
+        }),
+    );
+  function plant(id) {
+    const s = byId(id),
+      state = report.sites.find((n) => n.id === id);
+    const open = net.events.find((e) => e.site === id && !e.closed);
+    const edit = !simulation && can("Buyer"),
+      operator = !simulation && can("Planner", "Buyer", "Quality");
+    const sources = net.sites.filter(
+      (a) =>
+        a.id !== id && !net.links.some((e) => e.to === id && e.from === a.id),
+    );
+    const skus = db.exposure
+      .filter(
+        (r) =>
+          [r.primary, ...r.routes.map((a) => a.supplier)].includes(
+            s.supplier,
+          ) &&
+          !net.bindings.some(
+            (b) => b.supplier === s.supplier && b.sku === r.id,
+          ),
+      )
+      .map((r) => r.id);
+    const attached = net.bindings.filter((b) => b.site === id);
+    const remove = (data) =>
+      edit
+        ? button(
+            "Remove link",
+            "unlinkPlant",
+            '<p class="wide">Remove this dependency from the live network?</p>',
+            "Remove",
+            id,
+            data,
+          )
+        : "";
+    const deps = net.links.filter((e) => e.to === id || e.from === id);
+    show(
+      s.name,
+      "<p>" +
+        esc(s.supplier + " · " + s.region + " · " + s.lat + ", " + s.lon) +
+        "</p><p>Linked materials · " +
+        esc(state.materials.join(", ") || "None") +
+        '</p><div class="tools">' +
+        btn("Network", back) +
+        (s.watch ? btn("Risk intelligence", intelligence) : "") +
+        btn("Simulate outage", () => simulate(id)) +
+        (edit ? btn("Edit facility", () => facilityForm(s)) : "") +
+        (edit && !deps.length && !attached.length && !open
+          ? button(
+              "Archive facility",
+              "archivePlant",
+              '<p class="wide">Remove this facility from the map? Its history remains in the database.</p>',
+              "Confirm archive",
+              id,
+            )
+          : "") +
+        (edit && skus.length
+          ? button(
+              "Map material",
+              "plantSupply",
+              field("Direct material", "sku", skus[0], skus),
+              "Save mapping",
+              id,
+            )
+          : "") +
+        (edit && sources.length
+          ? btn("Add upstream", () =>
+              form(
+                "Add upstream · " + s.name,
+                field(
+                  "Upstream facility",
+                  "from",
+                  sources[0].name,
+                  sources.map((s) => s.name),
+                ) +
+                  whole("Share of supply %", "share", 100, 1, 100) +
+                  whole("Buffer days", "buffer", 0, 0, 365),
+                "Link facility",
+                (data) =>
+                  change({
+                    type: "plantLink",
+                    id,
+                    data: {
+                      ...data,
+                      from: sources.find((s) => s.name === data.from).id,
+                    },
+                  }),
+              ),
+            )
+          : "") +
+        (operator
+          ? open
+            ? button(
+                "Restore facility",
+                "restorePlant",
+                field("Recovery notes", "notes"),
+                "Confirm restoration",
+                id,
+              )
+            : button(
+                "Report outage",
+                "plantLoss",
+                field("Cause and impact", "reason") +
+                  whole("Lost capacity %", "percent", 100, 1, 100) +
+                  field("Expected recovery", "due", day(14), "date"),
+                "Confirm outage",
+                id,
+              )
+          : "") +
+        "</div>" +
+        (edit && !skus.length && !attached.length
+          ? "<p>To map a material directly, match its primary or alternate supplier. Otherwise link this facility from a downstream site.</p>"
+          : "") +
+        "<h3>Direct materials</h3>" +
+        table([
+          ["Material", ""],
+          attached.map((b) => row([esc(b.sku), remove({ sku: b.sku })])),
+        ]) +
+        "<h3>Dependencies</h3>" +
+        table([
+          ["Upstream", "Downstream", "Share", "Buffer", ""],
+          deps.map((e) =>
+            row([
+              btn(byId(e.from).name, () => plant(e.from)),
+              btn(byId(e.to).name, () => plant(e.to)),
+              e.share + "%",
+              e.buffer + "d",
+              e.to === id ? remove({ from: e.from }) : "",
+            ]),
+          ),
+        ]) +
+        "<h3>Outage history</h3>" +
+        table([
+          ["Start", "Cause", "Loss", "Expected", "Outcome"],
+          net.events
+            .filter((e) => e.site === id)
+            .map((e) =>
+              row([
+                e.start,
+                esc(e.reason),
+                e.percent + "%",
+                e.due,
+                esc(e.closed?.notes || "Open"),
+              ]),
+            ),
+        ]),
+    );
+  }
+  const sites = [
+    [
+      "Facility",
+      "Region",
+      "Deepest tier",
+      "Materials",
+      "Capacity loss",
+      "Alerts",
+    ],
+    report.sites.map((s, i) =>
+      row(
+        [
+          esc(i + 1 + " · " + s.name),
+          esc(s.region),
+          s.tier || "—",
+          esc(s.materials.join(", ") || "—"),
+          s.loss + "%",
+          s.alerts,
+        ],
+        () => plant(s.id),
+      ),
+    ),
+  ];
+  const impact = [
+    [
+      "Material",
+      "Tiers",
+      "Upstream outages",
+      "Products",
+      "Missed units",
+      "Added deficit",
+      "Mitigation",
+    ],
+    report.rows.map((r, i) =>
+      row(
+        [
+          esc(r.id),
+          r.depth || "—",
+          esc(r.affected.join(", ") || "—"),
+          esc(r.products.join(", ") || "—"),
+          r.extra == null ? "—" : r.missed,
+          r.extra ?? "—",
+          esc(r.advice),
+        ],
+        () =>
+          show(
+            r.id + " · Cascade analysis",
+            "<p>" +
+              esc(r.advice) +
+              "</p><p>Common upstream sites · " +
+              esc(r.shared.join(", ") || "None mapped") +
+              "</p>" +
+              btn("Network", back) +
+              btn("Review continuity", () => continuityFile(db.exposure[i])) +
+              "<h3>Primary dependencies</h3>" +
+              table([
+                ["Tier", "Facility", "Supplier", "Feeds", "Capacity loss"],
+                r.dependencies.map((d) =>
+                  row(
+                    [
+                      d.tier,
+                      esc(byId(d.id).name),
+                      esc(byId(d.id).supplier),
+                      esc(
+                        net.links
+                          .filter(
+                            (e) =>
+                              e.from === d.id &&
+                              r.dependencies.some((a) => a.id === e.to),
+                          )
+                          .map((e) => byId(e.to).name + " · " + e.share + "%")
+                          .join(", ") || r.id,
+                      ),
+                      d.loss + "%",
+                    ],
+                    () => plant(d.id),
+                  ),
+                ),
+              ]) +
+              "<h3>Weekly balances</h3>" +
+              table([
+                [
+                  "Week",
+                  "Scheduled balance",
+                  "Missed receipts",
+                  "Revised balance",
+                ],
+                r.weeks.map((w) => row([w.date, w.base, w.lost, w.balance])),
+              ]) +
+              "<h3>Ready alternates</h3>" +
+              table([
+                ["Supplier", "Shared dependency", "Exposure"],
+                r.options.map((a) =>
+                  row([
+                    esc(a.supplier),
+                    esc(a.shared.join(", ") || "—"),
+                    !a.mapped
+                      ? "Unmapped"
+                      : a.compromised
+                        ? "Outage"
+                        : a.warning
+                          ? "Verify alert"
+                          : "No mapped outage",
+                  ]),
+                ),
+              ]),
+          ),
+      ),
+    ),
+  ];
+  const affectedRows = report.rows.filter((r) => r.affected.length);
+  const productCount = new Set(affectedRows.flatMap((r) => r.products)).size;
+  show(
+    simulation ? "Outage simulation" : "Supplier network",
+    '<div class="count-summary"><strong>' +
+      report.sites.length +
+      (report.sites.length === 1 ? " facility" : " facilities") +
+      "</strong><strong>" +
+      affectedRows.length +
+      (affectedRows.length === 1 ? " exposed material" : " exposed materials") +
+      "</strong><strong>" +
+      productCount +
+      (productCount === 1 ? " linked product" : " linked products") +
+      "</strong></div>" +
+      (simulation
+        ? "<p>" +
+          esc(
+            simulation.regional
+              ? byId(simulation.site).region + " · entire region"
+              : byId(simulation.site).name,
+          ) +
+          " · " +
+          simulation.percent +
+          "% loss for " +
+          simulation.days +
+          " days from " +
+          report.start +
+          " · Simulation only</p>"
+        : "<p>Map direct suppliers to materials, then open each downstream site to add its upstream dependencies.</p>") +
+      '<div class="tools">' +
+      (simulation
+        ? btn("Live network", () => supplierNetwork())
+        : can("Buyer")
+          ? btn("Add facility", () => facilityForm(), "plus", "primary")
+          : "") +
+      (net.sites.length
+        ? btn("Simulate outage", () =>
+            simulate(simulation?.site || net.sites[0].id),
+          )
+        : "") +
+      btn(
+        "Export analysis",
+        () =>
+          csv(...impact, simulation ? "Simulated-cascade" : "Supply-network"),
+        "download",
+      ) +
+      "</div>" +
+      map +
+      table(sites) +
+      "<h3>Material impact and recommendations</h3><p>Capacity loss at " +
+      report.start +
+      ". Select a material for weekly effects. Product links come from bills of materials. Actual production losses require review.</p>" +
+      table(impact),
+  );
+}
+function towerDetail(c) {
+  const { id, status, owner } = c;
+  const mine = owner?.id === user.id;
+  const operate = can("Buyer", "Quality", "Planner");
+  const action = (type, title) =>
+    btn(title, () =>
+      form(
+        title,
+        (type === "reviewException"
+          ? field("Decision", "decision", "Accept", ["Accept", "Return"])
+          : "") + field("Evidence or reason", "notes"),
+        "Record decision",
+        (data) => change({ type, id, data }),
+      ),
+    );
+  const source = () => {
+    switch (c.kind) {
+      case "Inbound":
+        return detail(db.orders.find((o) => o.id === c.ref));
+      case "Disruption":
+        return continuityFile(db.exposure.find((x) => x.id === c.ref));
+      case "Outage":
+        return supplierNetwork();
+      case "Intelligence":
+        return intelligence();
+      case "Quality":
+        return qualityDetail(inspections().find((q) => q.id === c.ref));
+      case "Contingency":
+        return showTwin(
+          null,
+          db.twinPlans.find((p) => p.id === c.ref),
+        );
+      default:
+        return showTwin();
+    }
+  };
+  show(
+    id + " · " + c.kind + " · " + c.ref,
+    "<p>" +
+      esc(c.detail) +
+      "</p><p><strong>" +
+      esc(c.status + " · " + (owner?.name || c.team) + " · due " + c.due) +
+      "</strong></p><h3>Recommended response</h3><p>" +
+      esc(c.next) +
+      "</p>" +
+      '<div class="tools">' +
+      (!c.closed ? btn("Inspect source", source, "arrow-up-right") : "") +
+      (operate && status === "New"
+        ? btn(
+            "Claim exception",
+            () => change({ type: "claimException", id }),
+            "user-check",
+            "primary",
+          )
+        : "") +
+      (operate && mine && status === "Working"
+        ? action("respondException", "Submit response")
+        : "") +
+      (operate && (mine || can()) && status === "Working"
+        ? action("releaseException", "Release to team")
+        : "") +
+      (can("Approver") && !mine && status === "Review"
+        ? action("reviewException", "Review response")
+        : "") +
+      "</div><p>Accepted responses remain under monitoring until the source clears. A change in impact requires another review.</p>" +
+      table([
+        ["When", "By", "Event", "Notes"],
+        c.log.map((e) =>
+          row([
+            esc(new Date(e.time).toLocaleString()),
+            esc(e.by),
+            esc(e.event),
+            esc(e.notes),
+          ]),
+        ),
+      ]),
+  );
+}
+function towerRules() {
+  const rules = db.tower.rules || [];
+  show(
+    "Response rules",
+    "<p>New cases go to the selected queue. Deadlines use calendar days. Zero means due today. Open cases retain their existing queue and deadlines.</p>" +
+      table([
+        ["Source", "Queue", "Critical days", "High days", "Updated by"],
+        rules.map((r) =>
+          row(
+            [
+              esc(r.kind),
+              esc(r.team),
+              r.critical,
+              r.high,
+              esc(r.updated?.by || "Default"),
+            ],
+            () =>
+              form(
+                "Routing · " + r.kind,
+                field("Queue", "team", r.team, [
+                  "Buyer",
+                  "Planner",
+                  "Quality",
+                ]) +
+                  whole("Critical · days", "critical", r.critical, 0, 30) +
+                  whole("High · days", "high", r.high, 0, 30),
+                "Save rule",
+                (v) =>
+                  change({
+                    type: "setTowerRule",
+                    id: r.kind,
+                    data: {
+                      team: v.team,
+                      critical: +v.critical,
+                      high: +v.high,
+                    },
+                  }),
+              ),
+          ),
+        ),
+      ]),
+  );
+}
+function towerExecutive() {
+  const { cases, daily } = db.tower,
+    stats = daily.at(-1);
+  const active = cases.filter((c) => !c.closed);
+  const n = Number(query) || 7;
+  const start = shift(stats.date, 1 - n);
+  const opened = cases.filter((c) => c.opened >= start);
+  const closed = cases.filter((c) => c.closed >= start);
+  const avg = closed.length
+    ? (
+        closed.reduce(
+          (sum, c) =>
+            sum + (Date.parse(c.closed) - Date.parse(c.opened)) / 86400000,
+          0,
+        ) / closed.length
+      ).toFixed(1) + " days"
+    : "—";
+  const inbound = new Set(
+    active.filter((c) => c.kind === "Inbound").map((c) => c.ref),
+  );
+  const orders = db.orders.filter(open),
+    exposure = orders.filter((o) => inbound.has(o.id));
+  const openValue = (list) =>
+    list.reduce(
+      (sum, o) =>
+        sum +
+        o.lines.reduce(
+          (s, l) =>
+            s + Math.round(Math.max(0, l.qty - l.received) * l.price * 100),
+          0,
+        ),
+      0,
+    ) / 100;
+  const cards = db.scorecards;
+  const ontime = cards.reduce((s, c) => s + c.onTime, 0);
+  const measured = cards.reduce((s, c) => s + c.onTime + c.late + c.overdue, 0);
+  const vendors = cards
+    .map((c) => ({ c, orders: exposure.filter((o) => o.supplier === c.name) }))
+    .filter((x) => x.orders.length || x.c.risk === "High")
+    .sort((a, b) => openValue(b.orders) - openValue(a.orders));
+  const vendorRows = [
+    [
+      "Supplier",
+      "Risk",
+      "On time",
+      "Flagged orders",
+      "Outstanding value",
+      "Corrective actions",
+    ],
+    vendors.map(({ c, orders }) =>
+      row(
+        [
+          esc(c.name),
+          esc(c.risk),
+          onTime(c),
+          orders.length,
+          money(openValue(orders)),
+          c.corrective,
+        ],
+        () => scoreDetail(c),
+      ),
+    ),
+  ];
+  const teams = [
+    [
+      "Queue",
+      "Active",
+      "Unclaimed",
+      "In review",
+      "Past deadline",
+      "Cleared in period",
+    ],
+    ["Buyer", "Planner", "Quality"].map((team) => {
+      const items = active.filter((c) => c.team === team);
+      return row([
+        team,
+        items.length,
+        items.filter((c) => !c.owner).length,
+        items.filter((c) => c.status === "Review").length,
+        items.filter((c) => c.escalated && c.status !== "Monitoring").length,
+        closed.filter((c) => c.team === team).length,
+      ]);
+    }),
+  ];
+  const totals = [
+    [
+      "At-risk inbound value",
+      money(openValue(exposure), 0),
+      exposure.length + " of " + orders.length + " open orders",
+      "truck",
+      "orange",
+      () => {
+        query = "Inbound";
+        filter = "Active";
+        render();
+      },
+    ],
+    [
+      "Delivery performance",
+      measured ? Math.round((1000 * ontime) / measured) / 10 + "%" : "—",
+      ontime + " on time / " + measured + " measured",
+      "chart-column",
+      "blue",
+      () => go("Scorecards"),
+    ],
+    [
+      "Cases cleared",
+      closed.length,
+      opened.length + " opened in " + n + " days",
+      "circle-check-big",
+      "teal",
+      () => {
+        query = "";
+        filter = "Cleared";
+        render();
+      },
+    ],
+    [
+      "Mean time to clear",
+      avg,
+      "Cases cleared in " + n + " days",
+      "history",
+      "blue",
+      () => {
+        query = "";
+        filter = "Cleared";
+        render();
+      },
+    ],
+  ];
+  const history = [
+    [
+      "Date",
+      "Active",
+      "Critical",
+      "Escalated",
+      "Materials short",
+      "Products exposed",
+      "Orders overdue",
+    ],
+    daily
+      .filter((d) => d.date >= start)
+      .reverse()
+      .map((d) =>
+        row([
+          d.date,
+          d.active,
+          d.critical,
+          d.escalated,
+          d.short,
+          d.products,
+          d.late,
+        ]),
+      ),
+  ];
+  $("main").innerHTML =
+    '<div class="heading"><h1>Executive dashboard</h1><div class="tools">' +
+    btn("Operations", () => go("Control tower"), "radio") +
+    btn(
+      "Export daily metrics",
+      () => csv(...history, "Operations-daily"),
+      "download",
+    ) +
+    '</div></div><div class="tools towerPeriod">Reporting window ' +
+    [7, 14, 30]
+      .map((x) =>
+        btn(
+          x + " days",
+          () => {
+            query = String(x);
+            render();
+          },
+          "",
+          x === n ? "primary" : "",
+        ),
+      )
+      .join("") +
+    "</div>" +
+    '<div class="metrics">' +
+    totals
+      .map(
+        ([label, value, note, ic, color, fn]) =>
+          '<button class="card metric" ' +
+          act(fn) +
+          '><div><span class="tile ' +
+          color +
+          '">' +
+          icon(ic) +
+          "</span>" +
+          label +
+          "</div><strong>" +
+          esc(value) +
+          "</strong><small>" +
+          esc(note) +
+          "</small></button>",
+      )
+      .join("") +
+    "</div>" +
+    '<p class="towerStamp">Exposure uses outstanding line value on flagged open orders. Delivery performance covers all dated completions and open overdue orders. The reporting window applies to case activity and daily history.</p>' +
+    '<section class="card towerList"><div class="split"><h2>Supplier exposure</h2>' +
+    btn(
+      "Export suppliers",
+      () => csv(...vendorRows, "Supplier-exposure"),
+      "download",
+    ) +
+    "</div><p>High-risk suppliers and suppliers with inbound exceptions. Select a supplier for its scorecard.</p>" +
+    table(vendorRows) +
+    "</section>" +
+    '<section class="card towerList"><h2>Response by queue</h2>' +
+    table(teams) +
+    "</section>" +
+    '<section class="card towerList"><h2>Daily operations</h2><p>Latest snapshot per recorded day. Today is still in progress.</p>' +
+    table(history) +
+    "</section>";
+}
+const forecastAccess = () => can("Planner", "Buyer", "Approver");
+function importActuals() {
+  const p = db.projection;
+  form(
+    "Import weekly actuals",
+    '<p class="wide">Use completed Monday–Sunday weeks. Matching product and week values will be replaced. Import at least 12 consecutive weeks per product. Enter zero for weeks with no demand. Products · ' +
+      esc(p.products.map((x) => x.id).join(", ")) +
+      '</p><label class="wide">CSV file<input type="file" accept=".csv" id="actualFile"></label><label class="wide">Paste or check CSV<textarea name="csv" rows="9" required placeholder="Product,Week,Actual"></textarea></label>',
+    "Import actuals",
+    (data) => change({ type: "actualDemand", data }),
+  );
+  $("#actualFile").onchange = async (e) => {
+    const f = e.target.files[0];
+    if (f) $("dialog textarea").value = await f.text();
+  };
+}
+function forecastPolicy() {
+  const { weight, service } = db.projection.policy;
+  form(
+    "Planning policy",
+    field("Model weight %", "weight", String(weight), [
+      "25",
+      "50",
+      "70",
+      "100",
+    ]) +
+      field("Buffer percentile", "service", String(service), [
+        "90",
+        "95",
+        "99",
+      ]) +
+      '<p class="wide">The remaining weight comes from the original plan. Safety stock uses historical lead-time errors and never falls below inventory policy. Changes affect the preview until published.</p>',
+    "Update policy",
+    (v) =>
+      change({
+        type: "forecastPolicy",
+        data: { weight: +v.weight, service: +v.service },
+      }),
+  );
+}
+const forecastTotal = (xs) => xs.reduce((a, b) => a + b, 0);
+function forecastChart(t) {
+  const rows = t.dates.map((d, i) => ({
+    d,
+    base: forecastTotal(
+      t.products.map((p) => Math.max(p.base[i], p.orders[i])),
+    ),
+    forecast: forecastTotal(t.products.map((p) => p.forecast[i])),
+    orders: forecastTotal(t.products.map((p) => p.orders[i])),
+  }));
+  const high = Math.max(1, ...rows.flatMap((x) => [x.base, x.forecast]));
+  return (
+    '<div class="networkKey"><span style="--mark:#64748b">Original with firm orders</span><span style="--mark:#00856d">Proposed</span><span style="--mark:#c47710">Firm orders</span></div><div class="twinWeeks">' +
+    rows
+      .map(
+        (x) =>
+          "<div><strong>" +
+          x.base +
+          " → " +
+          x.forecast +
+          '</strong><div class="twinBars">' +
+          [
+            [x.base, "#64748b"],
+            [x.forecast, "#00856d"],
+            [x.orders, "#c47710"],
+          ]
+            .map(
+              ([n, color]) =>
+                '<span title="' +
+                n +
+                ' units" style="background:' +
+                color +
+                ";height:" +
+                (100 * n) / high +
+                '%"></span>',
+            )
+            .join("") +
+          "</div><small>" +
+          x.d +
+          "</small></div>",
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function productForecast(p, t) {
+  const scores = p.scores.map((x) => row([esc(x.name), x.mae]));
+  show(
+    p.id + " · " + p.name,
+    "<p>" +
+      esc(
+        p.reason ||
+          p.model +
+            " · " +
+            p.count +
+            " consecutive weeks through " +
+            p.last +
+            " · " +
+            p.gap +
+            " intervening weeks",
+      ) +
+      "</p><p>Recent shift compares the last two completed weeks with the prior six. The capped adjustment decays each week. Firm orders set the minimum.</p>" +
+      table([
+        ["Week", "Original", "Orders", "Signal", "Proposed"],
+        t.dates.map((d, i) =>
+          row([
+            d,
+            p.base[i],
+            p.orders[i],
+            p.signals.find((s) => s.week === d)?.delta ?? "—",
+            p.forecast[i],
+          ]),
+        ),
+      ]) +
+      (scores.length
+        ? "<h3>One-week backtest · " +
+          p.errors.length +
+          " forecasts</h3><p>Lower mean absolute error is better. Each prediction uses only earlier observations.</p>" +
+          table([["Candidate", "Mean absolute error · units"], scores]) +
+          table([
+            ["Week", "Actual minus model"],
+            p.errors.map((e) => row([e.week, e.delta])),
+          ])
+        : ""),
+  );
+}
+function materialForecast(m, t) {
+  const action = db.demand.find(
+    (a) => a.live && !a.covered && a.id === m.id && a.date === m.due,
+  );
+  show(
+    m.id + " · " + m.name,
+    "<p>" +
+      esc(m.supplier + " · " + m.advice + " · " + m.lead + " weeks lead time") +
+      "</p><p>Safety stock " +
+      m.base +
+      " → " +
+      m.safety +
+      " · " +
+      m.windows +
+      " aligned historical windows. " +
+      (m.windows < 4
+        ? "Inventory safety stock retained."
+        : "Buffer uses the " +
+          t.policy.service +
+          "th percentile of lead-time errors.") +
+      "</p>" +
+      "<p>First planned lot " +
+      m.firstQty +
+      " · " +
+      esc(
+        m.price
+          ? money(m.firstQty * m.price, 2, t.currency)
+          : "Price unavailable",
+      ) +
+      " · " +
+      (m.auto ? "Automatic replenishment enabled" : "Manual purchasing") +
+      "</p><p>" +
+      esc(
+        "Eligible stock " +
+          m.stock +
+          " · order multiple " +
+          m.multiple +
+          " · replenishment including reorder policy " +
+          m.replenish +
+          " · peak shortfall " +
+          m.peak,
+      ) +
+      (m.hold ? " · " + esc(m.hold) : "") +
+      (m.exposed.length
+        ? "</p><p>" +
+          esc(m.atRisk + " receipt units exposed · " + m.exposed.join(", "))
+        : "") +
+      (m.alternate
+        ? "</p><p>" +
+          esc(
+            "Independent alternate for the first lot · " +
+              m.alternate.supplier +
+              " · " +
+              m.alternate.lead +
+              " days · capacity " +
+              m.alternate.capacity +
+              ". Confirm terms and availability.",
+          )
+        : "") +
+      "</p>" +
+      table([
+        [
+          "Week",
+          "Demand",
+          "Receipts",
+          "Expired",
+          "Without new supply",
+          "Proposed lot",
+          "Release by",
+        ],
+        m.weeks.map((w) =>
+          row([
+            w.date,
+            w.demand,
+            w.receipt,
+            w.expired,
+            w.baseline,
+            w.proposed,
+            w.proposed ? w.release : "—",
+          ]),
+        ),
+      ]) +
+      (action
+        ? btn("Inspect live demand", () => demandDetail(action), "layers")
+        : "") +
+      btn("Inventory", () => go("Inventory"), "boxes"),
+  );
+}
+function capacityEditor(t, c) {
+  const number = (key, val) =>
+    '<input required type="number" min="0" step="1" max="1000000" aria-label="' +
+    key +
+    '" name="' +
+    key +
+    '" value="' +
+    val +
+    '">';
+  const weekly = t.dates.map((d, i) =>
+    row([
+      d,
+      number("regular" + i, c?.regular[i] ?? 2400),
+      number("downtime" + i, c?.downtime[i] ?? 0),
+      number("overtime" + i, c?.overtime[i] ?? 0),
+    ]),
+  );
+  form(
+    c ? "Edit work center" : "Add work center",
+    field("Work center name", "name", c?.name || "") +
+      '<p class="wide">Enter whole minutes. Zero minutes per unit skips this center. Only assign products that require this step.</p>' +
+      t.products
+        .map((p, i) =>
+          whole(
+            esc(p.id) + " · minutes per unit",
+            "rate" + i,
+            c?.rates[i] ?? 0,
+          ),
+        )
+        .join("") +
+      '<div class="wide capacityForm">' +
+      btn("Copy first week to all", () => {
+        const f = $("dialog form").elements;
+        for (const k of ["regular", "downtime", "overtime"])
+          t.dates.forEach((_, i) => (f[k + i].value = f[k + 0].value));
+      }) +
+      table([
+        ["Week", "Regular min", "Downtime min", "Overtime limit"],
+        weekly,
+      ]) +
+      "</div>",
+    "Save capacity",
+    (v) => {
+      const data = {
+        name: v.name,
+        rates: t.products.map((_, i) => +v["rate" + i]),
+      };
+      for (const k of ["regular", "downtime", "overtime"])
+        data[k] = t.dates.map((_, i) => +v[k + i]);
+      change({ type: "saveCenterCapacity", id: c?.id, data });
+    },
+    c
+      ? btn("Remove work center", () => {
+          if (
+            confirm(
+              "Remove this center from the preview? The published schedule stays in effect until replaced.",
+            )
+          )
+            change({ type: "removeCenterCapacity", id: c.id });
+        })
+      : "",
+  );
+}
+function capacitySection(t, editable = false) {
+  const cap = t.capacity;
+  if (!cap && !editable) return "";
+  const add = editable
+    ? btn("Add work center", () => capacityEditor(t), "plus")
+    : "";
+  const header =
+    '<section class="card towerList"><div class="split"><h2>Production capacity</h2><div class="tools">' +
+    add;
+  if (!cap)
+    return (
+      header +
+      "</div></div><p>Add work centers to check weekly production time before publishing. Until then the plan assumes unlimited capacity.</p></section>"
+    );
+  const issues = cap.resources.flatMap((c) =>
+    c.weeks
+      .filter((w) => !w.closed && w.over)
+      .map((w) =>
+        row([
+          esc(c.name),
+          w.date,
+          w.firm,
+          w.limit,
+          w.over,
+          w.firm > w.limit
+            ? "Firm orders alone exceed the limit. Review shifts or committed dates."
+            : "No earlier slot found. Review routing, overtime and downtime.",
+        ]),
+      ),
+  );
+  const changes = (cap.changes || []).map((x) =>
+    row([
+      esc(x.id),
+      x.week,
+      x.original + " → " + x.demand,
+      x.priorLot + " → " + x.lot,
+      x.lot ? x.release : "—",
+      x.expedite ? "Expedite or resequence" : "—",
+    ]),
+  );
+  const exportRows = cap.resources.flatMap((c) =>
+    c.weeks.map((w, i) =>
+      row([
+        esc(c.name),
+        w.date,
+        w.firm,
+        w.before,
+        w.regular,
+        c.overtime[i],
+        w.used,
+        w.extra,
+        w.over,
+      ]),
+    ),
+  );
+  const load = cap.resources.map((c) =>
+    row(
+      [
+        esc(c.name),
+        ...c.weeks.map((w) => {
+          const color = w.closed
+            ? "#788698"
+            : w.over
+              ? "#be3e29"
+              : w.extra
+                ? "#b17413"
+                : "#078575";
+          return (
+            '<div class="capacityCell" style="--load:' +
+            color +
+            '"><b>' +
+            w.used +
+            " / " +
+            w.limit +
+            '</b><span><i style="width:' +
+            Math.min(100, (100 * w.used) / (w.limit || 1)) +
+            '%"></i></span><small>' +
+            (w.closed
+              ? "Closed"
+              : w.over
+                ? w.over + " min over"
+                : w.extra
+                  ? w.extra + " min overtime"
+                  : w.regular - w.used + " min free") +
+            "</small></div>"
+          );
+        }),
+      ],
+      editable
+        ? () => capacityEditor(t, c)
+        : () =>
+            show(
+              c.name,
+              table([
+                ["Product", "Minutes per unit"],
+                t.products.map((p, i) => row([esc(p.id), c.rates[i]])),
+              ]),
+            ),
+    ),
+  );
+  return (
+    header +
+    btn(
+      "Export capacity",
+      () =>
+        csv(
+          [
+            "Center",
+            "Week",
+            "Firm load",
+            "Original load",
+            "Net regular",
+            "Overtime limit",
+            "Scheduled",
+            "Overtime used",
+            "Overload",
+          ],
+          exportRows,
+          "Work-center-load",
+        ),
+      "download",
+    ) +
+    "</div></div><p><strong>" +
+    (cap.over
+      ? cap.over + " excess minutes · resolve before submission"
+      : "Within configured limits") +
+    "</strong> · " +
+    cap.extra +
+    " overtime minutes · " +
+    cap.moves.reduce((s, m) => s + m.qty, 0) +
+    " units advanced" +
+    (cap.trials > 1
+      ? " · " + cap.trials + " scheduling sequences compared"
+      : "") +
+    "</p>" +
+    (cap.unmapped.length
+      ? "<p>Unconstrained products · " + esc(cap.unmapped.join(", ")) + "</p>"
+      : "") +
+    "<p>Minutes used / available after downtime, including allowed overtime. Select a center for its routing.</p>" +
+    table([["Work center", ...t.dates], load]) +
+    (issues.length
+      ? "<h3>Capacity exceptions</h3>" +
+        table([
+          ["Center", "Week", "Firm min", "Available", "Excess", "Next step"],
+          issues,
+        ])
+      : "") +
+    "<h3>Scheduled production · units</h3>" +
+    table([
+      ["Product", ...t.dates],
+      cap.schedule.map((s) => row([esc(s.id), ...s.build])),
+    ]) +
+    (changes.length
+      ? '<div class="split"><h3>Material changes from scheduling</h3>' +
+        btn(
+          "Export changes",
+          () =>
+            csv(
+              [
+                "Material",
+                "Week",
+                "Demand before and after",
+                "Lots before and after",
+                "Release",
+                "Action",
+              ],
+              changes,
+              "Capacity-impact",
+            ),
+          "download",
+        ) +
+        "</div>" +
+        table([
+          [
+            "Material",
+            "Week",
+            "Demand",
+            "Purchase lot",
+            "Release by",
+            "Action",
+          ],
+          changes,
+        ])
+      : "") +
+    (cap.moves.length
+      ? "<h3>Advance builds</h3>" +
+        table([
+          ["Product", "Demand week", "Build week", "Units", "Status"],
+          cap.moves.map((m) =>
+            row([
+              esc(m.id),
+              t.dates[m.from],
+              t.dates[m.to],
+              m.qty,
+              m.frozen ? "Prior schedule" : "Advanced",
+            ]),
+          ),
+        ])
+      : "") +
+    "</section>"
+  );
+}
+function forecastTables(t, editable = false) {
+  const signals = t.products.flatMap((p) =>
+    p.signals.map((s) =>
+      row([esc(s.id), s.week, s.delta, esc(s.by), esc(s.notes)]),
+    ),
+  );
+  const products = [
+    [
+      "Product",
+      "Weeks",
+      "Selected model",
+      "Recent shift",
+      "Error · units",
+      "Firm orders",
+      "Proposed units",
+    ],
+    t.products.map((p) =>
+      row(
+        [
+          esc(p.id),
+          p.count,
+          esc(p.reason || p.model),
+          p.signal == null ? "—" : (p.signal > 0 ? "+" : "") + p.signal + "%",
+          p.scores[0]?.mae ?? "—",
+          forecastTotal(p.orders),
+          forecastTotal(p.forecast),
+        ],
+        () => productForecast(p, t),
+      ),
+    ),
+  ];
+  const materials = [
+    [
+      "Material",
+      "Supplier",
+      "Safety → target",
+      "Live → proposed",
+      "First release",
+      "First need",
+      "Recommendation",
+    ],
+    [...t.materials]
+      .sort((a, b) => (a.release || "z").localeCompare(b.release || "z"))
+      .map((m) =>
+        row(
+          [
+            esc(m.id),
+            esc(m.supplier),
+            m.base + " → " + m.safety,
+            m.previous + " → " + m.qty,
+            m.release || "—",
+            m.due || "—",
+            esc(m.advice),
+          ],
+          () => materialForecast(m, t),
+        ),
+      ),
+  ];
+  return (
+    (signals.length
+      ? '<section class="card towerList"><h2>Demand signals</h2>' +
+        table([
+          ["Product", "Week", "Adjustment", "Planner", "Reason"],
+          signals,
+        ]) +
+        "</section>"
+      : "") +
+    capacitySection(t, editable) +
+    '<section class="card towerList"><h2>Weekly demand · units</h2>' +
+    forecastChart(t) +
+    '</section><section class="card towerList"><h2>Demand sensing</h2><p>Select a product for weekly quantities and model comparisons.</p>' +
+    table(products) +
+    '</section><section class="card towerList"><div class="split"><h2>Purchasing recommendations</h2>' +
+    btn(
+      "Export supply plan",
+      () =>
+        csv(
+          [
+            "Material",
+            "Supplier",
+            "Week",
+            "Demand",
+            "Receipts",
+            "Expired",
+            "Safety",
+            "Lot",
+            "Release",
+            "Action",
+          ],
+          t.materials.flatMap((m) =>
+            m.weeks.map((w) =>
+              row([
+                esc(m.id),
+                esc(m.supplier),
+                w.date,
+                w.demand,
+                w.receipt,
+                w.expired,
+                m.safety,
+                w.proposed,
+                w.proposed ? w.release : "",
+                esc(m.advice),
+              ]),
+            ),
+          ),
+          "Supply-plan",
+        ),
+      "download",
+    ) +
+    "</div><p>Totals span the plan horizon. Select a material for lot sizes, expected receipts and release dates.</p>" +
+    table(materials) +
+    "</section>"
+  );
+}
+function forecastRun(r) {
+  const t = r.result;
+  const review = r.status === "Pending" && can("Approver") && r.uid !== user.id;
+  show(
+    r.id + " · " + r.status,
+    "<p>" +
+      esc(
+        t.title +
+          " · " +
+          t.start +
+          " · " +
+          r.by +
+          " · " +
+          t.policy.weight +
+          "% model weight · P" +
+          t.policy.service,
+      ) +
+      "</p>" +
+      (r.review
+        ? "<p>" + esc(r.review.by + " · " + r.review.notes) + "</p>"
+        : "") +
+      (review
+        ? btn(
+            "Review supply plan",
+            () =>
+              form(
+                "Review supply plan",
+                field("Decision", "decision", "Publish", [
+                  "Publish",
+                  "Return",
+                ]) +
+                  field("Review notes", "notes") +
+                  '<p class="wide">Publishing updates shared demand and planning buffers. Enabled replenishment rules can submit requisitions for normal approval. Existing orders stay unchanged.</p>',
+                "Record forecast review",
+                (data) => change({ type: "reviewForecast", id: r.id, data }),
+              ),
+            "clipboard-check",
+            "primary",
+          )
+        : "") +
+      (r.accuracy?.length
+        ? "<h3>Published forecast vs completed demand</h3><p>Errors and bias are in units. Positive bias means the forecast was high. WAPE divides total absolute error by actual volume.</p>" +
+          table([
+            [
+              "Product",
+              "Weeks",
+              "Original MAE",
+              "Published MAE",
+              "Bias",
+              "WAPE",
+            ],
+            r.accuracy.map((a) =>
+              row([
+                esc(a.id),
+                a.count,
+                a.baseMae,
+                a.mae,
+                a.bias,
+                a.wape == null ? "—" : a.wape + "%",
+              ]),
+            ),
+          ])
+        : r.status === "Published"
+          ? "<p>Import actuals for completed forecast weeks to measure accuracy.</p>"
+          : "") +
+      forecastTables(t),
+  );
+}
+function demandSignal(t) {
+  const weeks = t.dates.filter((d) => shift(d, 7) > day());
+  const products = t.products.map((p) => p.id);
+  form(
+    "Demand signal",
+    field("Product", "id", products[0], products) +
+      field("Week", "week", weeks[0], weeks) +
+      whole("Adjustment · units", "delta", 0, -1000000, 1000000) +
+      field("Reason", "notes") +
+      '<p class="wide">Use positive units for additional demand or negative units for a reduction. Each entry replaces the prior adjustment for this week. Zero removes it. Firm orders remain the minimum. Publication requires approval.</p>',
+    "Update signal",
+    (v) => change({ type: "demandSignal", data: { ...v, delta: +v.delta } }),
+  );
+  const fields = $("dialog form").elements;
+  const loadSignal = () => {
+    const s = t.products
+      .find((p) => p.id === fields.id.value)
+      .signals.find((s) => s.week === fields.week.value);
+    fields.delta.value = s?.delta || 0;
+    fields.notes.value = s?.notes || "";
+  };
+  fields.id.onchange = fields.week.onchange = loadSignal;
+  loadSignal();
+}
+function forecastDashboard() {
+  const t = db.projection,
+    state = db.prediction;
+  if (!t) {
+    $("main").innerHTML =
+      "<h1>Demand intelligence</h1><p>Load a shared production plan to start forecasting.</p>" +
+      btn("Open Demand Desk", () => (location.href = "/desk/"));
+    return;
+  }
+  const trained = t.products.filter((p) => !p.reason).length;
+  const adjusted = t.products.some((p) => p.signals.length);
+  const edit = can("Planner");
+  const runRows = (state?.runs || []).map((r) =>
+    row(
+      [
+        r.id,
+        esc(r.result.title),
+        esc(r.by),
+        esc(new Date(r.time).toLocaleString()),
+        r.status + (r.id === state.live?.id ? " · Live" : ""),
+      ],
+      () => forecastRun(r),
+    ),
+  );
+  const history = Object.entries(state?.history || {}).flatMap(([id, items]) =>
+    items.map((h) => row([esc(id), h.week, h.qty])),
+  );
+  const submit = () => {
+    if (
+      confirm(
+        "Submit this forecast and buffer proposal for independent review? Any pending forecast will be superseded.",
+      )
+    )
+      change({ type: "submitForecast" });
+  };
+  const restore = () => {
+    if (
+      confirm(
+        "Restore the original forecast and inventory buffers? This recalculates demand and enabled replenishment rules. Existing documents stay unchanged.",
+      )
+    )
+      change({ type: "restoreForecast" });
+  };
+  $("main").innerHTML =
+    '<div class="heading"><h1>Demand intelligence</h1><div class="tools">' +
+    (history.length
+      ? btn(
+          "Actuals CSV",
+          () => csv(["Product", "Week", "Actual"], history, "Product-demand"),
+          "download",
+        )
+      : "") +
+    (edit
+      ? btn("Import weekly actuals", importActuals, "upload") +
+        btn("Planning policy", forecastPolicy, "settings") +
+        (state?.live ? btn("Restore original", restore, "history") : "") +
+        (t.dates.some((d) => shift(d, 7) > day())
+          ? btn("Demand signal", () => demandSignal(t), "radio")
+          : "") +
+        (!t.capacity?.over &&
+        (trained || adjusted || t.capacity || state?.live?.capacity)
+          ? btn("Submit supply plan", submit, "send", "primary")
+          : "")
+      : "") +
+    "</div></div>" +
+    '<p class="towerStamp">' +
+    esc(
+      t.title +
+        " · " +
+        t.start +
+        " · Live basis " +
+        (state?.live?.id || "original plan"),
+    ) +
+    "</p>" +
+    '<section class="card towerList"><h2>Planning preview</h2><p>' +
+    trained +
+    " of " +
+    t.products.length +
+    " products modeled · " +
+    t.policy.weight +
+    "% model weight · P" +
+    t.policy.service +
+    " buffer · " +
+    t.materials.filter((m) => m.qty).length +
+    " materials need supply</p><p>Uses the original plan, completed demand and eligible receipts. Scenario sliders are excluded. Publication requires independent approval.</p>" +
+    (!trained
+      ? "<p>Import 12 or more consecutive completed weeks per product. Products without recent data use the original plan, adjustments and firm orders.</p>"
+      : "") +
+    (runRows.length
+      ? table([["Run", "Plan", "Submitted by", "Time", "Status"], runRows])
+      : "") +
+    "</section>" +
+    forecastTables(t, edit);
+}
+function towerDashboard() {
+  if (filter === "Executive") return towerExecutive();
+  const { cases, daily } = db.tower,
+    stats = daily.at(-1);
+  const active = cases.filter((c) => !c.closed);
+  const escalated = (c) => c.escalated && c.status !== "Monitoring";
+  const views = {
+    Active: (c) => !c.closed,
+    Critical: (c) => !c.closed && c.severity === "Critical",
+    Escalated: (c) => !c.closed && escalated(c),
+    "My work": (c) => !c.closed && c.owner?.id === user.id,
+    Review: (c) => c.status === "Review",
+    Monitoring: (c) => c.status === "Monitoring",
+    Cleared: (c) => !!c.closed,
+  };
+  const choice = Object.hasOwn(views, filter) ? filter : "Active";
+  const kinds = [...new Set(cases.map((c) => c.kind))].sort();
+  const select = (view, kind = "") => {
+    filter = view;
+    query = kind;
+    render();
+  };
+  const rank = (c) =>
+    Number(!!escalated(c)) * 2 + Number(c.severity === "Critical");
+  const list = cases
+    .filter((c) => views[choice](c) && (!query || query === c.kind))
+    .sort((a, b) => rank(b) - rank(a) || a.due.localeCompare(b.due));
+  const dataset = [
+    ["Case", "Priority", "Source", "Impact", "Owner / queue", "Due", "Status"],
+    list.map((c) =>
+      row(
+        [
+          c.id,
+          '<span class="towerTag ' +
+            (c.severity === "Critical" ? "hot" : "") +
+            '">' +
+            c.severity +
+            "</span>",
+          esc(c.kind + " · " + c.ref),
+          esc(c.detail),
+          esc(c.owner?.name || c.team),
+          c.due,
+          esc(c.status + (!c.closed && escalated(c) ? " · Escalated" : "")),
+        ],
+        () => towerDetail(c),
+      ),
+    ),
+  ];
+  const metrics = [
+    [
+      "radio",
+      "Active exceptions",
+      stats.active,
+      "blue",
+      stats.critical + " critical · " + stats.escalated + " escalated",
+      "Active",
+      "",
+    ],
+    [
+      "boxes",
+      "Material shortages",
+      stats.materials ? stats.short + " / " + stats.materials : "—",
+      "orange",
+      stats.materials
+        ? stats.products + " products exposed"
+        : "No production plan",
+      "Active",
+      "Shortage",
+    ],
+    [
+      "truck",
+      "Overdue orders",
+      stats.late + " / " + stats.orders,
+      "red",
+      "Across open purchase orders",
+      "Active",
+      "Inbound",
+    ],
+    [
+      "clipboard-check",
+      "Awaiting review",
+      cases.filter(views.Review).length,
+      "green",
+      cases.filter((c) => c.closed === day()).length + " cleared today",
+      "Review",
+      "",
+    ],
+  ];
+  const bars = kinds
+    .map((k) => [k, active.filter((c) => c.kind === k).length])
+    .filter((x) => x[1])
+    .sort((a, b) => b[1] - a[1]);
+  const history = daily.slice(-14),
+    max = Math.max(1, ...history.map((d) => d.active));
+  $("main").innerHTML =
+    '<div class="heading"><h1>Control tower</h1><div class="tools">' +
+    btn("Digital twin", () => showTwin(), "layers") +
+    btn("Executive dashboard", () => select("Executive"), "chart-column") +
+    (can() && db.tower.rules
+      ? btn("Response rules", towerRules, "settings")
+      : "") +
+    btn("Export queue", () => csv(...dataset, "Exceptions"), "download") +
+    "</div></div>" +
+    '<p class="towerStamp">' +
+    esc(
+      (db.sync?.plan?.title || "No shared plan") +
+        " · Live operations · revision " +
+        revision +
+        " · " +
+        new Date().toLocaleString(),
+    ) +
+    "</p>" +
+    '<div class="metrics">' +
+    metrics
+      .map(
+        ([ic, label, n, color, note, view, kind]) =>
+          '<button class="card metric" ' +
+          act(() => select(view, kind)) +
+          '><div><span class="tile ' +
+          color +
+          '">' +
+          icon(ic) +
+          "</span>" +
+          label +
+          "</div><strong>" +
+          n +
+          "</strong><small>" +
+          note +
+          "</small></button>",
+      )
+      .join("") +
+    "</div>" +
+    '<div class="towerCharts"><section class="card"><h2>Active by source</h2>' +
+    (bars
+      .map(
+        ([k, n]) =>
+          '<button class="towerBar" ' +
+          act(() => select("Active", k)) +
+          ">" +
+          esc(k) +
+          '<span><i style="width:' +
+          (100 * n) / stats.active +
+          '%"></i></span>' +
+          n +
+          "</button>",
+      )
+      .join("") || "<p>No open exceptions.</p>") +
+    '</section><section class="card"><h2>Daily workload</h2><p>Active cases · critical in red</p><div class="towerTrend">' +
+    history
+      .map(
+        (d) =>
+          '<div title="' +
+          d.date +
+          " · " +
+          d.critical +
+          ' critical"><strong>' +
+          d.active +
+          '</strong><i style="height:' +
+          Math.round((d.active / max) * 80) +
+          'px"><b style="height:' +
+          (100 * d.critical) / (d.active || 1) +
+          '%"></b></i><small>' +
+          d.date.slice(5) +
+          "</small></div>",
+      )
+      .join("") +
+    "</div></section></div>" +
+    '<section class="card towerList"><div class="split"><h2>Exception queue</h2><select aria-label="Exception source" id="towerKind"><option value="">All sources</option>' +
+    kinds
+      .map(
+        (k) =>
+          "<option " +
+          (query === k ? "selected" : "") +
+          ">" +
+          esc(k) +
+          "</option>",
+      )
+      .join("") +
+    '</select></div><div class="tools">' +
+    Object.keys(views)
+      .map((v) =>
+        btn(v, () => select(v, query), "", choice === v ? "primary" : ""),
+      )
+      .join("") +
+    "</div>" +
+    table(dataset) +
+    "</section>";
+  $("#towerKind").onchange = (e) => select(choice, e.target.value);
+}
+function twinChart(weeks) {
+  if (!weeks) return "";
+  const high = Math.max(
+    1,
+    ...weeks.map((w) => Math.max(w.base, w.stress, w.recovery)),
+  );
+  const bar = (count, color, label) =>
+    '<span title="' +
+    label +
+    " · " +
+    count +
+    ' units" style="height:' +
+    (count / high) * 100 +
+    "%;background:" +
+    color +
+    '"></span>';
+  return (
+    '<h3>Weekly shortages · units</h3><div class="networkKey"><span style="--mark:#64748b">Base</span><span style="--mark:#c47710">Scenario</span><span style="--mark:#00856d">With recovery</span></div><div class="twinWeeks">' +
+    weeks
+      .map(
+        (w) =>
+          "<div><strong>" +
+          w.stress +
+          " → " +
+          w.recovery +
+          '</strong><div class="twinBars">' +
+          bar(w.base, "#64748b", "Base") +
+          bar(w.stress, "#c47710", "Scenario") +
+          bar(w.recovery, "#00856d", "With recovery") +
+          "</div><small>" +
+          esc(w.date) +
+          "</small></div>",
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function twinGrid(settings) {
+  const levels = [...new Set([0, 10, 25, 50, settings.uplift])].sort(
+    (a, b) => a - b,
+  );
+  const delays = [0, 1, 2, 3, 4];
+  const rows = levels.map((uplift) =>
+    row([
+      uplift + "%",
+      ...delays.map((delay) => {
+        const scenario = { ...settings, uplift, delay };
+        const t = twin(db, db.exposure, scenario, day());
+        const severity = t.metrics.peak ? "gap" : "clear";
+        return (
+          '<div class="twinCase ' +
+          severity +
+          '">' +
+          btn(t.stress.score + " → " + t.metrics.score, () =>
+            showTwin(scenario),
+          ) +
+          "<small>" +
+          t.metrics.peak +
+          " short</small></div>"
+        );
+      }),
+    ]),
+  );
+  show(
+    "Demand and delivery sensitivity",
+    '<div class="twin"><p>Each cell shows scenario and recovery scores plus the sum of remaining peak shortages. Select a score to open that case. Other inputs stay fixed.</p>' +
+      btn("Back to scenario", () => showTwin(settings)) +
+      table([["Uplift", ...delays.map((n) => n + "w delay")], rows]) +
+      "</div>",
+  );
+}
+function twinForm(seed = db.scenario) {
+  const s = { ...defaults, ...seed },
+    sites = db.network?.sites || [];
+  const suppliers = [
+    ...new Set(
+      [
+        ...sites.map((s) => s.supplier),
+        ...db.exposure.flatMap((r) => [
+          r.primary,
+          ...r.routes.map((a) => a.supplier),
+        ]),
+      ].filter(Boolean),
+    ),
+  ];
+  form(
+    "What-if scenario",
+    whole("Forecast uplift %", "uplift", s.uplift, 0, 100) +
+      whole("Receipt delay · weeks", "delay", s.delay, 0, 4) +
+      field("Unavailable supplier", "blocked", s.blocked || "None", [
+        "None",
+        ...suppliers,
+      ]) +
+      field(
+        "Facility outage",
+        "site",
+        sites.find((x) => x.id === s.site)?.name || "None",
+        ["None", ...sites.map((x) => x.name)],
+      ) +
+      field("Outage area", "scope", s.regional ? "Entire region" : "Facility", [
+        "Facility",
+        "Entire region",
+      ]) +
+      whole("Capacity loss %", "percent", s.percent, 1, 100) +
+      whole("Duration · days", "days", s.days, 1, 365) +
+      field(
+        "Spending limit · " + esc(db.currency),
+        "budget",
+        s.budget == null ? "" : s.budget / 100,
+        "number",
+        'min="0" max="10000000000" step="0.01"',
+      ) +
+      field(
+        "Unit limit per supplier",
+        "cap",
+        s.cap ?? "",
+        "number",
+        'min="1" max="100000000" step="1"',
+      ) +
+      whole("Price premium %", "premium", s.premium, 0, 1000) +
+      field(
+        "Recovery target",
+        "buffer",
+        s.buffer ? "Restore safety stock" : "Cover demand",
+        ["Cover demand", "Restore safety stock"],
+      ) +
+      '<p class="wide">Blank limits are unrestricted. Outages start at the later of today and the plan start. Simulating leaves live orders and inventory unchanged.</p>',
+    "Run what-if",
+    (v) =>
+      showTwin({
+        ...v,
+        uplift: +v.uplift,
+        delay: +v.delay,
+        site: sites.find((x) => x.name === v.site)?.id || "",
+        blocked: v.blocked === "None" ? "" : v.blocked,
+        regional: v.scope === "Entire region",
+        percent: +v.percent,
+        days: +v.days,
+        budget: v.budget === "" ? null : Math.round(+v.budget * 100),
+        cap: v.cap === "" ? null : +v.cap,
+        premium: +v.premium,
+        buffer: v.buffer === "Restore safety stock",
+      }),
+  );
+}
+function showTwin(settings = db.scenario, saved = null) {
+  const t = saved?.result || twin(db, db.exposure, settings, day());
+  const scenarios = (db.twinPlans || []).filter((p) => !p.archived);
+  if (!t)
+    return show(
+      "Digital twin",
+      "<p>Load a production plan in Demand Desk to start.</p>" +
+        btn("Open Demand Desk", () => (location.href = "/desk/")) +
+        scenarios
+          .map((p) => btn(p.id + " · " + p.name, () => showTwin(null, p)))
+          .join(""),
+    );
+  const s = t.settings,
+    edit = can("Planner", "Buyer");
+  const back = () => showTwin(s, saved);
+  const cost = (o) =>
+    money(o.spent / 100, 2, o.currency || t.currency) +
+    (o.unpriced ? " + " + o.unpriced + " unpriced units" : "");
+  const save = () =>
+    form(
+      "Save contingency scenario",
+      field("Scenario name", "name") +
+        field("Response owner", "owner", user.name) +
+        '<p class="wide">Stores a snapshot and submits the proposed tasks for independent approval. Purchasing actions require their usual approvals.</p>',
+      "Submit scenario",
+      (v) => change({ type: "saveTwin", data: { ...v, settings: s } }),
+    );
+  const metric = (title, m) =>
+    "<div><span>" +
+    title +
+    "</span><strong>" +
+    m.score +
+    '<small> / 100</small></strong><meter min="0" max="100" value="' +
+    m.score +
+    '"></meter><span>' +
+    m.service +
+    "% covered · " +
+    m.peak +
+    " units short</span></div>";
+  const playbook = [
+    ["Material", "Due", "Contingency task", "Status"],
+    t.tasks.map((x, i) => {
+      const done = saved?.done.find((d) => d.index === i);
+      return row([
+        esc(x.sku),
+        x.due,
+        esc(x.action),
+        done
+          ? esc("Done · " + done.by + " · " + done.notes)
+          : saved?.status === "Approved" && edit
+            ? btn("Complete", () =>
+                form(
+                  "Complete task · " + x.sku,
+                  field("Completion evidence", "notes"),
+                  "Record completion",
+                  (v) =>
+                    change({
+                      type: "closeTwinTask",
+                      id: saved.id,
+                      data: { ...v, index: i },
+                    }),
+                ),
+              )
+            : saved?.status || "Proposed",
+      ]);
+    }),
+  ];
+  const materials = [
+    [
+      "Material",
+      "Products",
+      "First shortage",
+      "Peak after recovery",
+      "Allocation",
+    ],
+    t.rows.map((r) =>
+      row(
+        [
+          esc(r.id),
+          esc(r.products.join(", ")),
+          r.first || r.weeks?.find((w) => w.balance < 0)?.date || "—",
+          r.gap ?? Math.max(0, ...r.weeks.map((w) => -w.recovered)),
+          esc(
+            r.allocations.map((a) => a.supplier + " × " + a.qty).join(", ") ||
+              "—",
+          ),
+        ],
+        () =>
+          show(
+            r.id + " · Recovery analysis",
+            "<p>" +
+              esc(r.advice) +
+              "</p>" +
+              btn("Back to scenario", back) +
+              btn("Review continuity", () =>
+                continuityFile(db.exposure.find((x) => x.id === r.id)),
+              ) +
+              (r.weeks
+                ? "<h3>Weekly balance</h3>" +
+                  table([
+                    [
+                      "Week",
+                      "Demand",
+                      "Receipts",
+                      "Expired",
+                      "Before outage losses",
+                      "Missed receipts",
+                      "Scenario",
+                      "With recovery",
+                    ],
+                    r.weeks.map((w) =>
+                      row([
+                        w.date,
+                        w.demand,
+                        w.receipt,
+                        w.expired,
+                        w.base,
+                        w.lost,
+                        w.balance,
+                        w.recovered,
+                      ]),
+                    ),
+                  ])
+                : "") +
+              "<h3>Proposed supply</h3>" +
+              table([
+                ["Source", "Release by", "Arrival", "Qty", "Estimated cost"],
+                r.allocations.map((a) =>
+                  row([
+                    esc(a.supplier),
+                    a.deadline,
+                    a.date,
+                    a.qty,
+                    a.cents
+                      ? money((a.qty * a.cents) / 100, 2, t.currency)
+                      : "Unpriced",
+                  ]),
+                ),
+              ]),
+          ),
+      ),
+    ),
+  ];
+  const changes = [
+    "Demand +" + s.uplift + "%",
+    "Delay " + s.delay + "w",
+    s.blocked && "Unavailable · " + s.blocked,
+    s.site &&
+      (s.regional ? "Regional" : "Facility") +
+        " loss " +
+        s.percent +
+        "% · " +
+        s.days +
+        " days · " +
+        (t.siteName ||
+          db.network?.sites.find((x) => x.id === s.site)?.name ||
+          s.site),
+    s.budget != null && "Limit " + money(s.budget / 100, 2, t.currency),
+    s.cap && s.cap + " units per supplier",
+    "Premium " + s.premium + "%",
+    s.buffer && "Include safety stock",
+  ].filter(Boolean);
+  show(
+    saved ? saved.id + " · " + saved.name : "Supply chain digital twin",
+    '<div class="twin"><p>' +
+      esc(
+        t.title +
+          " · " +
+          t.start +
+          " · " +
+          (saved ? "Snapshot " + t.today : "Live inputs"),
+      ) +
+      "</p><p>" +
+      esc(changes.join(" · ")) +
+      "</p>" +
+      '<div class="twinScores">' +
+      metric("Base resilience", t.base) +
+      metric("Scenario", t.stress) +
+      metric("With recovery", t.metrics) +
+      "</div>" +
+      "<p>Score weights · 70% of points for material weeks without shortage, 20% for independent backup coverage and 10% for approved plans. Shortage totals sum each material’s peak.</p>" +
+      "<p><strong>" +
+      esc(t.policy + " strategy · " + cost(t)) +
+      "</strong> · " +
+      t.metrics.backup +
+      " materials with backups · " +
+      t.metrics.plans +
+      " approved plans</p>" +
+      (saved
+        ? "<p>" +
+          esc(
+            saved.status +
+              " · Owner " +
+              saved.owner +
+              " · Submitted by " +
+              saved.by +
+              (saved.review
+                ? " · " + saved.review.by + " · " + saved.review.notes
+                : ""),
+          ) +
+          "</p>"
+        : "") +
+      '<div class="tools">' +
+      btn(
+        saved ? "Recalculate" : "What-if scenario",
+        () => twinForm(s),
+        "sliders-horizontal",
+        "primary",
+      ) +
+      (!saved ? btn("Sensitivity grid", () => twinGrid(s), "grid-3x3") : "") +
+      (!saved && edit ? btn("Save scenario", save, "save") : "") +
+      (saved ? btn("Live twin", () => showTwin()) : "") +
+      (saved?.status === "Pending" && can("Approver") && saved.uid !== user.id
+        ? btn("Review contingency", () =>
+            form(
+              "Review contingency",
+              field("Decision", "status", "Approved", [
+                "Approved",
+                "Returned",
+              ]) + field("Review notes", "notes"),
+              "Record review",
+              (data) => change({ type: "reviewTwin", id: saved.id, data }),
+            ),
+          )
+        : "") +
+      (saved && edit
+        ? btn("Archive scenario", () =>
+            form(
+              "Archive scenario",
+              field("Reason", "notes"),
+              "Archive",
+              (data) => change({ type: "archiveTwin", id: saved.id, data }),
+            ),
+          )
+        : "") +
+      btn(
+        "Export tasks",
+        () => csv(...playbook, "Contingency-tasks"),
+        "download",
+      ) +
+      "</div>" +
+      (!saved && scenarios.length
+        ? "<h3>Saved scenarios</h3>" +
+          table([
+            [
+              "Scenario",
+              "Name",
+              "Owner",
+              "Stress → recovery",
+              "Cost",
+              "Status",
+            ],
+            scenarios.map((p) =>
+              row(
+                [
+                  p.id,
+                  esc(p.name),
+                  esc(p.owner),
+                  p.result.stress.score + " → " + p.result.metrics.score,
+                  esc(cost(p.result)),
+                  p.status,
+                ],
+                () => showTwin(null, p),
+              ),
+            ),
+          ])
+        : "") +
+      twinChart(t.weekly) +
+      "<h3>Network optimization</h3>" +
+      table([
+        ["Priority", "Score", "Short unit-weeks", "Peak deficit", "Cost"],
+        t.comparison.map((c) =>
+          row([c.policy, c.score, c.short, c.peak, esc(cost(c))]),
+        ),
+      ]) +
+      "<h3>Materials</h3>" +
+      table(materials) +
+      "<h3>Contingency tasks</h3>" +
+      table(playbook) +
+      "</div>",
+  );
+}
+function continuityList() {
+  const risks = db.exposure;
+  const report = [
+    [
+      "Material",
+      "Primary",
+      "Risk",
+      "Incidents",
+      "Largest share",
+      "Suppliers",
+      "Ready",
+      "Regions",
+      "Plan",
+      "Response",
+      "Next recovery",
+      "Drivers",
+    ],
+    risks.map((r) =>
+      row(
+        [
+          esc(r.id),
+          esc(r.primary || "—"),
+          badge(r.risk),
+          r.incidents,
+          esc(r.largest ? r.largest + " · " + r.share + "%" : "—"),
+          r.vendors,
+          r.ready,
+          r.regions,
+          r.state,
+          esc(r.active || "—"),
+          r.next || "—",
+          esc(r.signals.join(" · ") || "—"),
+        ],
+        () => continuityFile(r),
+      ),
+    ),
+  ];
+  show(
+    "Supply continuity",
+    '<div class="count-summary"><strong>' +
+      risks.filter((r) => r.risk === "High").length +
+      " high risk</strong><strong>" +
+      risks.filter((r) => !r.ready).length +
+      " without backup</strong><strong>" +
+      risks.reduce((n, r) => n + r.incidents, 0) +
+      " open disruptions</strong></div><p>Select a material to review risk and plan recovery. Supplier shares use ordered units over 365 days. Regions count distinct locations among ready alternates.</p>" +
+      btn("Supplier network", () => supplierNetwork(), "network") +
+      btn("Risk intelligence", intelligence, "radio") +
+      btn(
+        "Export exposure",
+        () => csv(...report, "Supply-continuity"),
+        "download",
+      ) +
+      table(report),
+  );
+}
+function simulateDelay(r, plan) {
+  const input = db.sync.plan;
+  const ready = r.routes.filter((a) => !a.reason);
+  form(
+    "Simulate delay · " + r.id,
+    '<p class="wide">Delay all scheduled receipts for this material from the start of the base production plan. A selected alternate supplies the plan quantity once, at the first weekly boundary after its lead time. Proposed orders are excluded.</p>' +
+      whole("Receipt delay · weeks", "delay", 2, 1, 4) +
+      (plan && ready.length
+        ? field("Backup source", "backup", "None", [
+            "None",
+            ...ready.map((a) => a.id + " · " + a.supplier),
+          ])
+        : ""),
+    "Compare balances",
+    (v) => {
+      const source = ready.find((a) => a.id + " · " + a.supplier === v.backup);
+      const buckets = (delay) =>
+        calculate(input, { delay }).materials.find((m) => m.id === r.id)
+          .buckets;
+      const original = buckets(0),
+        delayed = buckets(+v.delay);
+      const arrival = source ? Math.ceil(source.lead / 7) : Infinity;
+      const balances = delayed.map(
+        (b, i) => b.baseline + (i >= arrival ? plan.qty : 0),
+      );
+      const shortage = delayed.find((b, i) => balances[i] < 0);
+      show(
+        "Delay impact · " + r.id,
+        "<p>" +
+          v.delay +
+          " week delay · " +
+          (source
+            ? esc(source.supplier) +
+              " · " +
+              plan.qty +
+              " units · " +
+              (delayed[arrival]?.date || "arrival outside forecast")
+            : "No backup supply") +
+          "</p><p>" +
+          (shortage
+            ? "First shortage · " + shortage.date
+            : "No shortage in forecast") +
+          " · Peak deficit " +
+          Math.max(0, -Math.min(...balances)) +
+          " units</p>" +
+          table([
+            [
+              "Week",
+              "Demand",
+              "Base balance",
+              "Delayed balance",
+              "With response",
+            ],
+            delayed.map((b, i) =>
+              row([
+                b.date,
+                b.demand,
+                original[i].baseline,
+                b.baseline,
+                balances[i],
+              ]),
+            ),
+          ]) +
+          btn("Change scenario", () => simulateDelay(r, plan)) +
+          btn("Back to material", () => continuityFile(r)),
+      );
+    },
+  );
+}
+function continuityFile(r) {
+  const x = db.inventory.find((x) => x.id === r.id);
+  const f = db.continuity?.find((f) => f.id === x.id) || {
+    sources: [],
+    plans: [],
+    incidents: [],
+    responses: [],
+  };
+  const plan = f.plans[0],
+    active = f.responses.find((a) => !a.closed);
+  const manage = can("Buyer", "Planner"),
+    report = can("Buyer", "Planner", "Quality");
+  const submit =
+    (type, extra = {}) =>
+    (data) =>
+      change({ type, id: x.id, data: { ...data, ...extra } });
+  const action = (label, type, fields, save, extra) =>
+    btn(label, () =>
+      form(label + " · " + x.id, fields, save, submit(type, extra)),
+    );
+  const notes = field("Notes and evidence", "notes");
+  const due = field("Expected recovery", "due", day(7), "date");
+  const decision =
+    field("Decision", "status", "Approved", ["Approved", "Rejected"]) + notes;
+  const line = (label, v) =>
+    v == null ? "" : "<p><strong>" + label + "</strong> · " + esc(v) + "</p>";
+  const stamp = (e) =>
+    [e.time.slice(0, 10), e.by, e.status, e.result, e.notes]
+      .filter(Boolean)
+      .join(" · ");
+  const names = [
+    ...new Set(
+      [
+        r.primary,
+        ...f.sources
+          .filter((s) => s.status === "Approved")
+          .map((s) => s.supplier),
+      ].filter(Boolean),
+    ),
+  ];
+  const alternates = db.suppliers
+    .map((s) => s.name)
+    .filter(
+      (s) =>
+        s !== r.primary &&
+        !f.sources.some(
+          (a) => a.supplier === s && ["Pending", "Approved"].includes(a.status),
+        ),
+    );
+  const tools =
+    btn("All materials", continuityList) +
+    btn("Risk intelligence", intelligence) +
+    (db.sync?.plan.materials.some((m) => m.id === r.id)
+      ? btn("Simulate delay", () => simulateDelay(r, plan))
+      : "") +
+    (report && names.length
+      ? action(
+          "Report disruption",
+          "reportDisruption",
+          field("Affected source", "supplier", r.primary, names) +
+            field("Disruption and impact", "title") +
+            field("Severity", "severity", "Major", [
+              "Moderate",
+              "Major",
+              "Critical",
+            ]) +
+            due,
+          "Submit incident",
+        )
+      : "") +
+    (can("Buyer") && alternates.length
+      ? action(
+          "Add alternate",
+          "addSource",
+          field("Supplier", "supplier", alternates[0], alternates) +
+            field("Supply region", "region") +
+            amount(
+              "Estimated unit price · " +
+                esc(db.currency) +
+                " (0 uses inventory price)",
+              "estimate",
+              0,
+            ) +
+            whole("Lead days", "lead", 7) +
+            whole(
+              "Available capacity · " + esc(x.unit),
+              "capacity",
+              x.multiple || 1,
+              1,
+            ) +
+            field("Valid through", "until", day(180), "date"),
+          "Submit alternate",
+        )
+      : "") +
+    (manage && !active && r.primary
+      ? action(
+          plan ? "Revise plan" : "Create plan",
+          "writeContinuity",
+          field("Recovery owner", "owner", plan?.owner) +
+            whole("Recovery target · days", "days", plan?.days || 14, 1) +
+            whole(
+              "Minimum supply · " + esc(x.unit),
+              "qty",
+              plan?.qty || x.multiple || 1,
+              1,
+            ) +
+            field("Activation criteria", "trigger", plan?.trigger) +
+            field("Recovery steps and contacts", "steps", plan?.steps) +
+            field("Review by", "review", day(90), "date") +
+            '<p class="wide">Submitting replaces the current plan and requires independent approval.</p>',
+          "Submit plan",
+        )
+      : "");
+  const incidents = table([
+    ["Incident", "Source", "Impact", "Severity", "Expected", "Status"],
+    f.incidents.map((i) =>
+      row(
+        [i.id, esc(i.supplier), esc(i.title), i.severity, i.due, i.status],
+        () =>
+          show(
+            i.id + " · " + i.supplier,
+            line("Reported", stamp(i)) +
+              line("Impact", i.title) +
+              line("Expected recovery", i.due) +
+              i.updates.map((e) => line("Update", stamp(e))).join("") +
+              (i.status !== "Resolved" && report
+                ? action(
+                    "Update incident",
+                    "updateDisruption",
+                    field("Status", "status", "Mitigating", [
+                      "Mitigating",
+                      "Resolved",
+                    ]) +
+                      due +
+                      notes,
+                    "Save update",
+                    { incident: i.id },
+                  )
+                : "") +
+              btn("Back", () => continuityFile(r)),
+          ),
+      ),
+    ),
+  ]);
+  const routes = table([
+    [
+      "Source",
+      "Supplier",
+      "Region",
+      "Days",
+      "Capacity",
+      "Valid through",
+      "Readiness",
+    ],
+    f.sources.map((a) => {
+      const route = r.routes.find((s) => s.id === a.id);
+      const status = route ? route.reason || "Ready" : a.status;
+      const extra = { route: a.id };
+      return row(
+        [
+          a.id,
+          esc(a.supplier),
+          esc(a.region),
+          a.lead,
+          a.capacity + " " + esc(a.unit),
+          a.until,
+          status,
+        ],
+        () =>
+          show(
+            a.id + " · " + a.supplier,
+            line("Readiness", status) +
+              line(
+                "Estimated unit price",
+                a.estimate
+                  ? money(a.estimate, 2, a.estimateCurrency)
+                  : "Use inventory price",
+              ) +
+              line("Upstream dependencies", route?.upstream) +
+              line(
+                "Largest supplier share after adding the plan quantity",
+                route?.projectedShare != null
+                  ? route.projectedShare + "%"
+                  : null,
+              ) +
+              line("Submitted", stamp(a)) +
+              line("Review", a.reviewed && stamp(a.reviewed)) +
+              line("Retired", a.retired && stamp(a.retired)) +
+              (can("Approver") && a.status === "Pending" && a.uid !== user.id
+                ? action(
+                    "Review alternate",
+                    "reviewSource",
+                    decision,
+                    "Save decision",
+                    extra,
+                  )
+                : "") +
+              (can("Buyer", "Approver") && a.status === "Approved"
+                ? action(
+                    "Retire alternate",
+                    "reviewSource",
+                    notes,
+                    "Retire source",
+                    { ...extra, status: "Retired" },
+                  )
+                : "") +
+              (manage && !active && status === "Ready" && r.state === "Approved"
+                ? action(
+                    "Activate recovery",
+                    "activatePlan",
+                    line("Recovery steps", plan.steps) + notes,
+                    "Activate response",
+                    extra,
+                  )
+                : "") +
+              btn("Back", () => continuityFile(r)),
+          ),
+      );
+    }),
+  ]);
+  const plans = f.plans
+    .map(
+      (p) =>
+        "<details " +
+        (p === plan ? "open" : "") +
+        "><summary>" +
+        p.id +
+        " · " +
+        esc(p.owner) +
+        " · " +
+        (p === plan ? r.state : p.status) +
+        "</summary>" +
+        line("Submitted", stamp(p)) +
+        line("Primary", p.primary) +
+        line(
+          "Target",
+          p.qty +
+            " " +
+            p.unit +
+            " in " +
+            p.days +
+            " days · review by " +
+            p.review,
+        ) +
+        line("Trigger", p.trigger) +
+        line("Steps", p.steps) +
+        line("Decision", p.reviewed && stamp(p.reviewed)) +
+        p.drills.map((d) => line("Drill", stamp(d))).join("") +
+        (p === plan &&
+        p.status === "Pending" &&
+        can("Approver") &&
+        p.uid !== user.id
+          ? action(
+              "Review plan",
+              "reviewContinuity",
+              decision,
+              "Save decision",
+              { plan: p.id },
+            )
+          : "") +
+        (p === plan && p.status === "Approved" && manage && !active
+          ? action(
+              "Log drill",
+              "exercisePlan",
+              field("Result", "result", "Pass", ["Pass", "Fail"]) + notes,
+              "Record drill",
+            )
+          : "") +
+        "</details>",
+    )
+    .join("");
+  const response = f.responses
+    .map(
+      (a) =>
+        line(a.id + " · " + a.plan, a.supplier + " · target " + a.deadline) +
+        line("Activated", stamp(a)) +
+        line("Requisition", a.request) +
+        line("Closed", a.closed && stamp(a.closed)),
+    )
+    .join("");
+  const route = r.routes.find((s) => s.id === active?.route);
+  const request =
+    can("Buyer") &&
+    !active?.request &&
+    route &&
+    !route.reason &&
+    r.state === "Approved" &&
+    day(route.lead) <= active.deadline
+      ? btn(
+          "Recovery requisition",
+          () =>
+            editor("PR", {
+              recovery: { sku: x.id, response: active.id },
+              supplier: route.supplier,
+              category: "Materials",
+              due: active.deadline,
+              center: x.center,
+              notes: x.id + " · " + active.plan + " · " + active.id,
+              lines: [
+                {
+                  sku: x.id,
+                  item: x.name,
+                  qty: plan.qty,
+                  unit: x.unit,
+                  price: x.price,
+                },
+              ],
+            }),
+          "plus",
+          "primary",
+        )
+      : "";
+  show(
+    x.id + " · " + x.name,
+    badge(r.risk) +
+      line("Primary", r.primary || "Unassigned") +
+      line("Risk signals", r.signals.join(" · ") || "Clear") +
+      line("Suggested mitigation", r.network?.advice) +
+      line("Added shortage", r.network?.extra) +
+      line("Delayed or declined orders", r.late.join(", ") || "None") +
+      line(
+        "External signals",
+        r.outlook.kinds.join(", ") ||
+          (r.outlook.sites
+            ? r.outlook.degraded
+              ? "Check feeds"
+              : "None"
+            : "Monitoring off"),
+      ) +
+      line("Peak shortage with a one-week delay", r.outlook.shock) +
+      line("Projected minimum", r.minimum) +
+      line("Suggested replenishment", r.need + " " + x.unit) +
+      '<div class="tools">' +
+      tools +
+      "</div>" +
+      (active
+        ? "<h3>Active response · " +
+          esc(active.supplier) +
+          "</h3>" +
+          line("Deadline", active.deadline) +
+          line("Current purchasing document", x.summary?.waiting) +
+          (active.request
+            ? btn("View " + active.request, () =>
+                detail(db.requests.find((o) => o.id === active.request)),
+              )
+            : request ||
+              (can("Buyer")
+                ? "<p>Review alternate readiness and the remaining recovery window.</p>"
+                : "")) +
+          (manage
+            ? action("End recovery", "recoverPlan", notes, "Close response")
+            : "")
+        : "") +
+      (r.allocation.length
+        ? "<h3>Supplier mix · last 365 days</h3>" +
+          table([
+            ["Supplier", "Ordered units", "Share"],
+            r.allocation.map((a) => row([esc(a.name), a.qty, a.share + "%"])),
+          ])
+        : "") +
+      "<h3>Disruptions</h3>" +
+      incidents +
+      "<h3>Alternate sources</h3><p>Select a source to review it or activate an approved plan. Only registered suppliers can be added.</p>" +
+      routes +
+      "<h3>Continuity plans</h3>" +
+      (plans || "<p>No plan submitted.</p>") +
+      (response ? "<h3>Response history</h3>" + response : ""),
+  );
+}
+function developmentList() {
+  const rows = db.suppliers.map(({ name }) => {
+    const card = cardFor(name),
+      d = card.development;
+    return row(
+      [
+        esc(name),
+        d.score ?? "—",
+        d.delta == null ? "—" : (d.delta > 0 ? "+" : "") + d.delta,
+        d.audits,
+        d.plans,
+        d.achieved + "/" + d.goals,
+        d.overdue,
+        d.next || "—",
+        card.risk,
+      ],
+      () => developmentFile(name),
+    );
+  });
+  const report = [
+    [
+      "Supplier",
+      "Score / 100",
+      "Change",
+      "Open audits",
+      "Plans",
+      "Goals met",
+      "Overdue",
+      "Next due",
+      "Risk",
+    ],
+    rows,
+  ];
+  show(
+    "Supplier development",
+    '<div class="tools">' +
+      btn(
+        "Export progress",
+        () => csv(...report, "Supplier-development"),
+        "download",
+      ) +
+      "</div><p>Select a supplier to schedule audits, evaluate performance and review progress. Change compares the two latest evaluations.</p>" +
+      table(report),
+  );
+}
+function developmentFile(name) {
+  const external = user.role === "Supplier";
+  const records = external
+    ? db.development
+    : db.suppliers.find((s) => s.name === name).development?.records || [];
+  const supplierFile = external
+    ? null
+    : db.suppliers.find((s) => s.name === name);
+  const history =
+    supplierFile?.compliance?.riskLog ||
+    supplierFile?.development?.riskLog ||
+    [];
+  const latest = records.find((x) => x.kind === "Evaluation");
+  const rows = records.map((x) => {
+    const current = x.events.find((e) => e.value != null)?.value ?? x.baseline;
+    const value =
+      x.kind === "Goal"
+        ? current + " → " + x.target + " " + x.metric
+        : x.kind === "Evaluation"
+          ? x.score + "/100"
+          : x.severity || "—";
+    const due =
+      x.status === "Closed" || (x.kind === "Evaluation" && x !== latest)
+        ? "—"
+        : x.status === "Follow-up"
+          ? "See plan"
+          : x.due;
+    return row(
+      [
+        x.id,
+        esc(x.title),
+        esc(x.owner || x.by),
+        badge(x.status),
+        esc(value),
+        /^20/.test(due) && due < day()
+          ? '<span class="danger">' + due + "</span>"
+          : due,
+      ],
+      () => developmentRecord(name, x),
+    );
+  });
+  const report = [
+    ["ID", "Work", "Owner", "Status", "Result / target", "Due"],
+    rows,
+  ];
+  const card = external ? null : cardFor(name);
+  show(
+    name + " · " + (external ? "Improvement actions" : "Supplier development"),
+    (external
+      ? "<p>Open a plan to respond or a goal to record progress. Provide evidence for independent review.</p>"
+      : '<div class="count-summary"><strong>On time · ' +
+        (card.rate == null ? "—" : card.rate + "%") +
+        "</strong><strong>" +
+        card.corrective +
+        " corrective actions</strong><strong>" +
+        card.development.overdue +
+        " overdue follow-ups</strong></div>") +
+      '<div class="tools">' +
+      (!external
+        ? btn("All suppliers", developmentList) +
+          btn("Export work", () => csv(...report, "Supplier-work"), "download")
+        : "") +
+      (can("Buyer", "Quality") ? developmentButtons(name) : "") +
+      "</div>" +
+      table(report) +
+      (history.length
+        ? "<h3>Risk history</h3>" +
+          table([
+            ["Date", "Risk", "Signals"],
+            history.map((e) =>
+              row([
+                e.date,
+                e.item.risk,
+                esc(e.item.signals.join(" · ") || "Clear"),
+              ]),
+            ),
+          ])
+        : ""),
+  );
+}
+function developmentButtons(name, x) {
+  const submit = (type) => (data) =>
+    change({ type, id: name, data: { ...data, record: x?.id } });
+  const owner =
+    field("Owner", "owner") + field("Due date", "due", day(30), "date");
+  const shared =
+    '<p class="wide">The plan or goal and subsequent updates are visible to this supplier. Audit notes and evaluations stay internal.</p>';
+  const plan =
+    shared +
+    field("Finding and required outcome", "title") +
+    field("Severity", "severity", "Major", ["Minor", "Major", "Critical"]) +
+    owner;
+  const note = field("Evidence and observations", "notes");
+  const create = (label, type, body, save) =>
+    btn(label, () => form(label + " · " + name, body, save, submit(type)));
+  const goal = create(
+    "New goal",
+    "newGoal",
+    shared +
+      field("Development objective", "title") +
+      owner +
+      field("Metric and unit", "metric") +
+      field("Baseline", "baseline", "", "number", 'required step="any"') +
+      field("Target", "target", "", "number", 'required step="any"'),
+    "Set goal",
+  );
+  const corrective = create("Corrective plan", "newPlan", plan, "Create plan");
+  if (!x) {
+    const card = cardFor(name);
+    return (
+      create(
+        "Schedule audit",
+        "scheduleAudit",
+        field("Scope and location", "title") + owner,
+        "Save audit",
+      ) +
+      create(
+        "Evaluate supplier",
+        "evaluateSupplier",
+        '<p class="wide">Current delivery performance · ' +
+          (card.rate == null ? "No measured orders" : card.rate + "% on time") +
+          " · " +
+          card.overdue +
+          " overdue · " +
+          card.corrective +
+          " open corrective actions. Rate each area from 1 (poor) to 5 (excellent). Each contributes 25%.</p>" +
+          field("Evaluation period", "title") +
+          ["Quality", "Delivery", "Service", "Value"]
+            .map((k) =>
+              field(
+                k,
+                k.toLowerCase(),
+                "",
+                "number",
+                'required min="1" max="5"',
+              ),
+            )
+            .join("") +
+          note +
+          field("Next review", "due", day(90), "date"),
+        "Save evaluation",
+      ) +
+      corrective +
+      goal
+    );
+  }
+  let tools = "";
+  if (can("Quality") && x.status === "Scheduled") {
+    tools += btn("Record audit", () => {
+      form(
+        "Audit result · " + x.id,
+        field("Result", "outcome", "Pass", ["Pass", "Finding"]) +
+          note +
+          '<div id="finding" class="wide fields"></div>',
+        "Save result",
+        submit("auditResult"),
+      );
+      $("dialog [name=outcome]").onchange = (e) =>
+        ($("#finding").innerHTML = e.target.value === "Finding" ? plan : "");
+    });
+  }
+  if (can("Buyer", "Quality") && x.kind !== "Goal")
+    tools +=
+      (x.kind === "Evaluation" || (can("Quality") && x.status === "Follow-up")
+        ? corrective
+        : "") + goal;
+  if (can("Buyer", "Quality", "Supplier")) {
+    if (x.kind === "Plan" && ["Open", "Returned"].includes(x.status))
+      tools += create(
+        "Respond to plan",
+        "planResponse",
+        field("Root cause", "cause") +
+          field("Corrective action taken", "action") +
+          field("Prevention measures", "prevention") +
+          note,
+        "Submit response",
+      );
+    if (x.kind === "Goal" && ["Active", "Returned"].includes(x.status))
+      tools += create(
+        "Record progress",
+        "goalProgress",
+        field(esc(x.metric), "value", "", "number", 'required step="any"') +
+          note,
+        "Save progress",
+      );
+  }
+  if (can("Quality") && x.status === "Verify" && x.events[0].uid !== user.id)
+    tools += create(
+      "Verify effectiveness",
+      "verifyImprovement",
+      field("Decision", "status", "Closed", ["Closed", "Returned"]) +
+        field("Verification evidence or required changes · shared", "notes"),
+      "Save verification",
+    );
+  return tools;
+}
+function developmentRecord(name, x) {
+  const line = (k, v) =>
+    v == null ? "" : "<p><strong>" + k + "</strong> · " + esc(v) + "</p>";
+  show(
+    x.id + " · " + x.title,
+    badge(x.status) +
+      line("Owner", x.owner || x.by) +
+      line("Created", x.time?.slice(0, 10)) +
+      line(x.kind === "Evaluation" ? "Next evaluation" : "Due", x.due) +
+      line("Source", x.source) +
+      line("Severity", x.severity) +
+      (x.kind === "Goal"
+        ? line(esc(x.metric), x.baseline + " → " + x.target)
+        : "") +
+      (x.ratings
+        ? line("Score", x.score + "/100") +
+          line(
+            "Quality / delivery / service / value",
+            [
+              x.ratings.quality,
+              x.ratings.delivery,
+              x.ratings.service,
+              x.ratings.value,
+            ].join(" / "),
+          ) +
+          line("On time at review", x.rate == null ? "—" : x.rate + "%") +
+          line("Overdue orders", x.overdue) +
+          line("Open actions", x.corrective) +
+          line("Observations", x.notes)
+        : "") +
+      '<div class="tools">' +
+      btn("Back to work", () => developmentFile(name)) +
+      developmentButtons(name, x) +
+      "</div>" +
+      x.events
+        .map(
+          (e) =>
+            "<h3>" +
+            esc(
+              [e.time.slice(0, 10), e.by, e.status].filter(Boolean).join(" · "),
+            ) +
+            "</h3>" +
+            line("Plan", e.plan) +
+            line("Measurement", e.value) +
+            line("Root cause", e.cause) +
+            line("Corrective action", e.action) +
+            line("Prevention", e.prevention) +
+            line("Evidence", e.notes),
+        )
+        .join(""),
+  );
+}
+function qualificationList() {
+  const records = db.suppliers.map((s) => ({
+    name: s.name,
+    card: cardFor(s.name),
+  }));
+  const report = [
+    [
+      "Supplier",
+      "Qualification",
+      "New business",
+      "Pending files",
+      "Next renewal",
+      "Risk",
+    ],
+    records.map(({ name, card }) => {
+      const q = card.qualification;
+      return row(
+        [
+          esc(name),
+          esc(q.status),
+          q.blocked ? "Hold" : "Allowed",
+          q.checks.filter((c) => c.pending).length,
+          esc(q.next || "—"),
+          esc(card.risk),
+        ],
+        () => qualificationFile(name),
+      );
+    }),
+  ];
+  show(
+    "Supplier qualification",
+    '<div class="count-summary"><strong>' +
+      records.filter((r) => r.card.qualification.blocked).length +
+      " on hold</strong><strong>" +
+      records.filter((r) => r.card.qualification.warning).length +
+      " due within 30 days</strong></div><p>Qualification required for " +
+      (db.requireQualification ? "all" : "enrolled") +
+      ' suppliers. Select a supplier to manage onboarding.</p><div class="tools">' +
+      (can()
+        ? btn("Qualification policy", () =>
+            form(
+              "Qualification policy",
+              field(
+                "Require approval for",
+                "scope",
+                db.requireQualification
+                  ? "All suppliers"
+                  : "Enrolled suppliers",
+                ["Enrolled suppliers", "All suppliers"],
+              ) +
+                '<p class="wide">Applies to new awards, contract signatures, PO submissions, approvals and issue. Existing deliveries and payments continue.</p>',
+              "Save policy",
+              (v) =>
+                change({
+                  type: "requireQualification",
+                  data: { enabled: v.scope === "All suppliers" },
+                }),
+            ),
+          )
+        : "") +
+      btn(
+        "Export status",
+        () => csv(...report, "Supplier-qualification"),
+        "download",
+      ) +
+      "</div>" +
+      table(report),
+  );
+}
+function qualificationFile(name) {
+  const external = user.role === "Supplier";
+  const file = external
+    ? db.compliance
+    : db.suppliers.find((s) => s.name === name)?.compliance;
+  const q = external ? file.summary : cardFor(name).qualification;
+  const submit = (type) => (data) => change({ type, id: name, data });
+  const enroll = () =>
+    form(
+      "Start onboarding · " + name,
+      '<label class="wide">Required certificates · one per line<textarea name="certificates" placeholder="Quality management certificate"></textarea></label>' +
+        '<label class="wide">Other documents · one per line<textarea name="documents" placeholder="Business registration"></textarea></label>' +
+        field("Insurance type", "insurance", "", "text", "") +
+        amount("Minimum coverage · " + esc(db.currency), "minimum", 0) +
+        '<p class="wide">Specify at least one requirement. Starting onboarding blocks new commitments until approval. Requirements are fixed for this file.</p>',
+      "Start onboarding",
+      submit("enrollSupplier"),
+    );
+  if (!file)
+    return show(
+      name,
+      "<p>This supplier has no qualification file.</p>" +
+        (can("Buyer", "Quality")
+          ? btn("Start onboarding", enroll, "clipboard-list", "primary")
+          : ""),
+    );
+  const profile = file.profile;
+  const edit = () =>
+    form(
+      "Business profile",
+      field("Legal business name", "legal", profile?.legal || name) +
+        field("Registration reference", "registration", profile?.registration) +
+        field("Business address", "address", profile?.address) +
+        field("Primary contact", "contact", profile?.contact) +
+        field("Business email", "email", profile?.email, "email"),
+      "Submit profile",
+      submit("supplierProfile"),
+    );
+  const upload = (req) =>
+    form(
+      "Upload · " + req.label,
+      field(
+        req.kind === "Insurance" ? "Insurer" : "Issuing organization",
+        "issuer",
+      ) +
+        field(
+          req.kind === "Insurance" ? "Policy number" : "Document reference",
+          "reference",
+        ) +
+        field("Effective date", "start", day(), "date") +
+        field(
+          "Valid through",
+          "expiry",
+          "",
+          "date",
+          req.kind === "Document" ? "" : "required",
+        ) +
+        (req.kind === "Insurance"
+          ? amount("Coverage · " + esc(db.currency), "limit", "", 0.01)
+          : "") +
+        '<label class="wide">PDF, PNG or JPEG · up to 3 MiB<input id="evidenceFile" type="file" accept=".pdf,.png,.jpg,.jpeg" required></label>',
+      "Submit evidence",
+      (v, f) => {
+        const attachment = $("#evidenceFile").files[0];
+        if (!attachment || attachment.size > 3145728)
+          return toast("Choose a file up to 3 MiB.");
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (modal.open && f.isConnected)
+            submit("supplierEvidence")({
+              ...v,
+              key: req.key,
+              file: reader.result.split(",")[1],
+            });
+        };
+        reader.onerror = () => toast("Cannot read attachment.");
+        reader.readAsDataURL(attachment);
+      },
+    );
+  const review = (d, req, state) =>
+    form(
+      state + " · " + req.label,
+      field("Feedback shared with supplier", "feedback") +
+        (state === "Verified" && req.kind === "Insurance"
+          ? field("Confirmation date", "checked", day(), "date") +
+            field(
+              "Insurer or broker confirmation reference · internal",
+              "confirmation",
+            ) +
+            '<p class="wide">Confirm policy status, insured legal name, coverage and dates directly with the insurer or broker before verifying.</p>'
+          : ""),
+      state === "Verified" ? "Confirm verification" : "Save review",
+      (v) => submit("reviewEvidence")({ ...v, state, document: d.id }),
+    );
+  const decision = (status) =>
+    form(
+      status + " · " + name,
+      field("Reason shared with supplier", "reason") +
+        (status === "Qualified"
+          ? field("Qualified through", "until", day(365), "date")
+          : ""),
+      "Record decision",
+      (v) => submit("supplierDecision")({ ...v, status }),
+    );
+  const controls =
+    (external || can("Buyer")) &&
+    (!profile ||
+      (file.decisions?.[0]?.status !== "Qualified" &&
+        q.status !== "Qualified" &&
+        q.status !== "Lapsed"))
+      ? btn(profile ? "Edit profile" : "Complete profile", edit, "building-2")
+      : "";
+  show(
+    name + " · " + q.status,
+    "<p>" +
+      esc(
+        [
+          q.blocked
+            ? "New commitments on hold"
+            : "Qualified through " + q.until,
+          ...q.reasons,
+          q.warning ? "Renewal due " + q.next : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      ) +
+      "</p>" +
+      (profile
+        ? "<p>" +
+          esc(
+            [
+              profile.legal,
+              profile.registration,
+              profile.address,
+              profile.contact,
+              profile.email,
+            ].join(" · "),
+          ) +
+          "</p>"
+        : "") +
+      '<div class="tools">' +
+      controls +
+      (can("Approver")
+        ? (q.ready
+            ? btn(
+                "Qualify supplier",
+                () => decision("Qualified"),
+                "check",
+                "primary",
+              )
+            : "") +
+          btn("Suspend", () => decision("Suspended")) +
+          btn("Reject", () => decision("Rejected"))
+        : "") +
+      "</div>" +
+      q.checks
+        .map(
+          (req) =>
+            "<h3>" +
+            esc(req.label) +
+            " · " +
+            esc(req.state) +
+            "</h3><p>" +
+            esc(req.kind) +
+            (req.kind === "Insurance"
+              ? " · Minimum " + valueAmount(req.minimum)
+              : "") +
+            (req.pending ? " · Awaiting review" : "") +
+            "</p>" +
+            (profile && !req.pending && (external || can("Buyer"))
+              ? btn("Upload " + req.label, () => upload(req), "upload")
+              : "") +
+            file.documents
+              .filter((d) => d.key === req.key)
+              .map(
+                (d) =>
+                  '<div class="orderNote"><p><a download href="/api/evidence/' +
+                  encodeURIComponent(d.id) +
+                  '">' +
+                  esc(d.filename) +
+                  "</a> · " +
+                  esc(
+                    [
+                      d.state,
+                      d.issuer,
+                      d.reference,
+                      d.start,
+                      d.expiry || "No expiry",
+                      d.feedback,
+                    ]
+                      .filter(Boolean)
+                      .join(" · "),
+                  ) +
+                  (d.limit ? " · " + valueAmount(d.limit) : "") +
+                  "</p>" +
+                  (d.history || [])
+                    .map(
+                      (h) =>
+                        "<p>" +
+                        esc(
+                          [
+                            h.state,
+                            h.by,
+                            h.time.slice(0, 10),
+                            h.checked,
+                            h.confirmation,
+                            h.feedback,
+                          ]
+                            .filter(Boolean)
+                            .join(" · "),
+                        ) +
+                        "</p>",
+                    )
+                    .join("") +
+                  (can("Quality") && user.id !== d.uid
+                    ? d.state === "Submitted"
+                      ? btn("Verify", () => review(d, req, "Verified")) +
+                        btn("Return", () => review(d, req, "Returned"))
+                      : d.state === "Verified"
+                        ? btn("Revoke", () => review(d, req, "Revoked"))
+                        : ""
+                    : "") +
+                  "</div>",
+              )
+              .join(""),
+        )
+        .join("") +
+      (external
+        ? "<h3>Updates</h3>" +
+          file.notices
+            .map(
+              (n) => "<p>" + esc(n.time.slice(0, 10) + " · " + n.body) + "</p>",
+            )
+            .join("")
+        : "<h3>Risk history</h3>" +
+          table([
+            ["Date", "Risk", "Qualification", "Signals"],
+            (file.riskLog || []).map((h) =>
+              row(
+                [
+                  h.date,
+                  h.item.risk,
+                  h.item.status,
+                  h.item.signals.join(" · ") || "Clear",
+                ].map(esc),
+              ),
+            ),
+          ]) +
+          "<h3>Qualification history</h3>" +
+          table([
+            ["Decision", "By", "Date", "Through", "Reason", "Evidence"],
+            file.decisions.map((d) =>
+              row(
+                [
+                  d.status,
+                  d.by,
+                  d.time.slice(0, 10),
+                  d.until || "—",
+                  d.reason,
+                  d.evidence?.join(", ") || "—",
+                ].map(esc),
+              ),
+            ),
+          ])),
+  );
+}
+function renderSupplier() {
+  document.title = "Supplier portal · " + db.company;
+  document.body.classList.add("supplierPortal");
+  $("aside").innerHTML = "";
+  $("header").innerHTML =
+    icon("layers") +
+    " Supplier portal · " +
+    esc(db.company) +
+    '<span id="network">Live</span>' +
+    btn("Sign out", logout, "log-out");
+  const views = {
+    "All orders": () => true,
+    "Awaiting response": (o) => open(o) && !o.portal?.ack,
+    "In transit": (o) => transit(o).length,
+    Invoices: (o) => o.invoice || portalBill(o),
+  };
+  const orders = db.orders.filter(views[supplierFilter]);
+  const messages = db.orders
+    .flatMap((o) => (o.portal?.messages || []).map((m) => ({ o, m })))
+    .sort((a, b) => b.m.time.localeCompare(a.m.time))
+    .slice(0, 12);
+  $("main").innerHTML =
+    '<div class="heading"><div><h1>' +
+    esc(db.supplier) +
+    "</h1><p>" +
+    esc(user.name) +
+    " · " +
+    esc(user.login) +
+    "</p></div>" +
+    btn("Change password", password, "key-round") +
+    (db.development?.length
+      ? btn(
+          "Improvement actions",
+          () => developmentFile(db.supplier),
+          "trending-up",
+        )
+      : "") +
+    (db.compliance
+      ? '</div><section class="card settings"><div class="split"><h2>Onboarding · ' +
+        esc(db.compliance.summary.status) +
+        "</h2>" +
+        btn(
+          "Compliance documents",
+          () => qualificationFile(db.supplier),
+          "shield-check",
+          "primary",
+        ) +
+        "</div><p>" +
+        esc(db.compliance.notices[0]?.body) +
+        "</p></section><div>"
+      : "") +
+    '</div><div class="tools">' +
+    Object.entries(views)
+      .map(([label, select]) =>
+        btn(
+          label + " · " + db.orders.filter(select).length,
+          () => {
+            supplierFilter = label;
+            render();
+          },
+          "",
+          supplierFilter === label ? "primary" : "",
+        ),
+      )
+      .join("") +
+    '</div><section class="card table"><div class="split"><h2>Purchase orders</h2></div>' +
+    table([
+      [
+        "Order",
+        "Due",
+        "Value",
+        "Status",
+        "Response",
+        "Open shipments",
+        "Invoice",
+      ],
+      orders.map((o) =>
+        row(
+          [
+            esc(o.id),
+            date(o.due),
+            money(total(o), 2, o.currency),
+            badge(o.status),
+            esc(o.portal?.ack?.status || (open(o) ? "Awaiting response" : "—")),
+            transit(o).length,
+            esc(o.invoice?.status || portalBill(o)?.status || "—"),
+          ],
+          () => exchange(o),
+        ),
+      ),
+    ]) +
+    '</section><section class="card table"><div class="split"><h2>Latest messages</h2></div>' +
+    table([
+      ["Order", "Date", "From", "Message"],
+      messages.map(({ o, m }) =>
+        row(
+          [esc(o.id), date(m.time.slice(0, 10)), esc(m.from), esc(m.body)],
+          () => exchange(o),
+        ),
+      ),
+    ]) +
+    "</section>";
+  icons();
+}
+function supplierInbox() {
+  const orders = db.orders
+    .filter((o) => committed(o) || o.portal?.released)
+    .sort((a, b) =>
+      (b.portal?.messages[0]?.time || "").localeCompare(
+        a.portal?.messages[0]?.time || "",
+      ),
+    );
+  show(
+    "Supplier activity",
+    "<p>Review delivery changes, shipment notices and invoice submissions. Open an order to respond.</p>" +
+      (db.notifications
+        ? "<p>" +
+          (db.notifications.enabled
+            ? "Supplier webhook · " + db.notifications.pending + " pending"
+            : "Portal messages only · external notifications off") +
+          "</p>"
+        : "") +
+      table([
+        ["Order", "Supplier", "Response", "Shipments", "Invoice", "Latest"],
+        orders.map((o) =>
+          row(
+            [
+              esc(o.id),
+              esc(o.supplier),
+              esc(o.portal?.ack?.status || o.status),
+              transit(o).length,
+              esc(portalBill(o)?.status || "—"),
+              esc(o.portal?.messages[0]?.body || "—"),
+            ],
+            () => exchange(o),
+          ),
+        ),
+      ]),
+  );
+}
+function exchange(o) {
+  const external = user.role === "Supplier",
+    p = o.portal,
+    ack = p?.ack,
+    bill = portalBill(o),
+    currency = external ? o.currency : o.fx?.currency || db.currency;
+  const send = (type) => (data) => change({ type, id: o.id, data });
+  const reason = (label, type, data = {}) =>
+    btn(label, () =>
+      form(label, field("Reason", "reason"), "Send response", (v) =>
+        send(type)({ ...v, ...data }),
+      ),
+    );
+  const amounts = o.lines.map(
+    (l, n) =>
+      +(
+        l.qty -
+        l.received -
+        transit(o).reduce((a, s) => a + s.remaining[n], 0)
+      ).toFixed(3),
+  );
+  const invoice = () =>
+    form(
+      "Submit invoice · " + currency,
+      field("Invoice number", "id") +
+        field("Invoice date", "invoiceDate", day(), "date") +
+        field("Due date", "due", day(30), "date") +
+        amount("Tax included", "tax", 0) +
+        amount("Total after credits including tax", "amount", o.base / 100) +
+        '<p class="wide">Check every line before credits. One invoice covers the full order.</p>' +
+        o.lines
+          .map(
+            (l, n) =>
+              field(
+                esc(l.item) + " · quantity",
+                "qty" + n,
+                l.qty,
+                "number",
+                'required min="0.001" step="0.001"',
+              ) + amount("Unit price", "price" + n, l.price),
+          )
+          .join(""),
+      "Send invoice",
+      send("submitBill"),
+    );
+  const dispatch = () =>
+    form(
+      "Advance shipping notice",
+      field("Carrier", "carrier") +
+        field("Tracking number", "tracking") +
+        field(
+          "Expected arrival",
+          "eta",
+          ack.date < day() ? day() : ack.date,
+          "date",
+        ) +
+        o.lines
+          .map((l, n) =>
+            field(
+              esc(l.item + " · " + l.unit),
+              "q" + n,
+              amounts[n],
+              "number",
+              'required min="0" max="' +
+                amounts[n] +
+                '" step="' +
+                (l.sku ? "1" : "0.001") +
+                '"',
+            ),
+          )
+          .join(""),
+      "Send shipment notice",
+      send("dispatch"),
+    );
+  const review = () =>
+    form(
+      "Review invoice · " + bill.id,
+      field("Posting date", "postingDate", day(), "date") +
+        field("Tax code", "taxCode", "None", [
+          "None",
+          ...(db.taxCodes || []).map((t) => t.code),
+        ]) +
+        '<p class="wide">Accept into accounts payable for three-way matching. Discrepancies will hold payment.</p>',
+      "Accept for matching",
+      (v) => send("reviewBill")({ ...v, accept: true }),
+    );
+  let tools = "";
+  if (external && open(o) && !ack)
+    tools +=
+      btn(
+        "Confirm order",
+        () =>
+          form(
+            "Confirm " + o.id,
+            "<p>Confirm all quantities and delivery by " + esc(o.due) + ".</p>",
+            "Confirm delivery",
+            () => send("acknowledge")({ status: "Confirmed" }),
+          ),
+        "check",
+        "primary",
+      ) +
+      btn("Request date change", () =>
+        form(
+          "Request delivery change",
+          field("Proposed delivery", "date", day(7), "date") +
+            field("Reason", "reason"),
+          "Send proposal",
+          (v) => send("acknowledge")({ ...v, status: "Change requested" }),
+        ),
+      ) +
+      reason("Decline order", "acknowledge", { status: "Declined" });
+  if (
+    can("Buyer") &&
+    open(o) &&
+    ["Declined", "Change requested"].includes(ack?.status)
+  )
+    tools +=
+      (ack.status === "Change requested"
+        ? btn("Accept delivery date", () => send("reviewAck")({ accept: true }))
+        : "") + reason("Request new response", "reviewAck");
+  if (
+    external &&
+    open(o) &&
+    ack?.status === "Confirmed" &&
+    amounts.some((q) => q > 0)
+  )
+    tools += btn("Announce shipment", dispatch, "truck");
+  if (external && db.demo && committed(o) && !o.invoice && bill?.status !== "Submitted")
+    tools += btn("Submit invoice", invoice, "receipt-text");
+  if (external || can("Buyer"))
+    tools += btn(
+      "Send message",
+      () =>
+        form(
+          "Message · " + o.id,
+          field("Message", "body"),
+          "Post message",
+          send("portalMessage"),
+        ),
+      "message-square",
+    );
+  if (!external) tools += btn("View order", () => detail(o));
+  show(
+    o.id + " · " + (external ? db.company : o.supplier),
+    badge(o.status) +
+      " · Due " +
+      esc(o.due) +
+      " · " +
+      esc(currency) +
+      "<p>" +
+      esc(
+        ack
+          ? [ack.status, ack.date, ack.reason].filter(Boolean).join(" · ")
+          : "",
+      ) +
+      '</p><div class="tools">' +
+      tools +
+      "</div>" +
+      table([
+        ["Item", "Ordered", "Unit price", "Received", "Unshipped"],
+        o.lines.map((l, n) =>
+          row([
+            esc(l.item),
+            esc(l.qty + " " + l.unit),
+            money(
+              external || !o.fx ? l.price : l.vendorCents / 100,
+              2,
+              currency,
+            ),
+            l.received,
+            amounts[n],
+          ]),
+        ),
+      ]) +
+      (p?.shipments || [])
+        .map(
+          (s) =>
+            "<h3>" +
+            esc(s.id + " · " + s.status) +
+            "</h3><p>" +
+            esc(s.carrier + " · " + s.tracking + " · ETA " + s.eta) +
+            "</p>" +
+            table([
+              ["Item", "Shipped", "Outstanding"],
+              s.qty.flatMap((q, n) =>
+                q ? [row([esc(o.lines[n].item), q, s.remaining[n]])] : [],
+              ),
+            ]) +
+            (external && s.status === "In transit" && !s.receipts
+              ? reason("Withdraw " + s.id, "withdrawASN", { asn: s.id })
+              : ""),
+        )
+        .join("") +
+      (o.invoice
+        ? "<h3>" +
+          esc(
+            o.invoice.id +
+              " · " +
+              o.invoice.status +
+              (o.invoice.scheduled
+                ? " · Scheduled " + o.invoice.scheduled
+                : ""),
+          ) +
+          "</h3>"
+        : "") +
+      (p?.bills || [])
+        .map(
+          (b) =>
+            "<h3>" +
+            esc(b.id + " · " + b.status) +
+            "</h3><p>" +
+            esc(b.invoiceDate + " · Due " + b.due) +
+            " · " +
+            money(b.amount, 2, currency) +
+            " · Tax " +
+            money(b.tax / 100, 2, currency) +
+            "</p>" +
+            table([
+              ["Item", "Billed", "Unit price"],
+              b.lines.map((l, n) =>
+                row([esc(o.lines[n].item), l.qty, money(l.price, 2, currency)]),
+              ),
+            ]) +
+            (can("Finance") && b.status === "Submitted"
+              ? '<div class="tools">' +
+                (db.demo ? btn("Review invoice", review) : "") +
+                reason("Return invoice", "reviewBill") +
+                "</div>"
+              : ""),
+        )
+        .join("") +
+      "<h3>Order messages</h3>" +
+      (p?.messages || [])
+        .map(
+          (m) =>
+            '<p class="orderNote"><strong>' +
+            esc(m.from + " · " + m.by) +
+            "</strong> · " +
+            esc(new Date(m.time).toLocaleString()) +
+            "<br>" +
+            esc(m.body) +
+            "</p>",
+        )
+        .join(""),
+  );
+}
 // With an arrival from the dock, the form starts with what was recorded there.
 function receive(o, a = null) {
+  const active = (o.portal?.shipments || []).filter(
+    (s) => s.status === "In transit",
+  );
   const others = a ? [] : (arrivals?.rows ?? []).filter((r) => r.po === o.id);
   const note = a
     ? [
@@ -3823,6 +9299,15 @@ function receive(o, a = null) {
           esc(a.matches.join(", ")) +
           ". Add these units to stock.</label>"
         : "") +
+    (active.length
+      ? field(
+          "Shipment · blank allocates earliest ETA first",
+          "asn",
+          "",
+          ["", ...active.map((s) => s.id)],
+          "",
+        )
+      : "") +
       o.lines
         .map((l, i) => {
           const remain = +(l.qty - l.received).toFixed(3);
@@ -3841,7 +9326,24 @@ function receive(o, a = null) {
                 remain +
                 '"',
             ) +
+            (l.sku && remain
+              ? field(
+                  esc(l.sku) + " · Quality",
+                  "inspect" + i,
+                  x.inspection ? "Inspect" : "Direct",
+                  x.inspection ? ["Inspect"] : ["Direct", "Inspect"],
+                )
+              : "") +
             (l.sku ? chooseBin("Receive into", "bin" + i, l.bin) : "") +
+            (l.sku && remain
+              ? amount(
+                  esc(l.sku) + " · Freight (" + esc(db.currency) + ")",
+                  "landed" + i,
+                  0,
+                ) +
+                amount(esc(l.sku) + " · Duty", "duty" + i, 0) +
+                amount(esc(l.sku) + " · Other landed costs", "other" + i, 0)
+              : "") +
             (tracked(x) && remain
               ? '<div class="wide fields"><strong class="wide">' +
                 esc(x.id + " · " + x.tracking) +
@@ -3867,6 +9369,15 @@ function receive(o, a = null) {
       );
     },
   );
+  if (active.length)
+    $("dialog [name=asn]").onchange = (e) => {
+      const s = active.find((a) => a.id === e.target.value);
+      o.lines.forEach((l, n) => {
+        $("dialog [name=q" + n + "]").value = s
+          ? s.remaining[n]
+          : +(l.qty - l.received).toFixed(3);
+      });
+    };
   for (const l of a?.lines ?? []) {
     const fill = (name, value) => {
       const input = modal.querySelector('[name="' + name + l.index + '"]');
@@ -3901,30 +9412,1961 @@ function vendorForm(s) {
   );
   draftEditor = { kind: "supplier", id: s?.name };
 }
-function contractForm(c) {
-  if (!can("Buyer"))
-    return show(
-      c.name,
-      "<p>" +
-        [c.supplier, c.due, money(c.value), c.notes].map(esc).join("<br>") +
-        "</p>",
+const pendingContracts = () =>
+  db.contracts.filter((c) => c.status === "Pending approval");
+const contractChoices = (name, chosen = "") =>
+  '<label>Contract<select name="contract"><option value="">No agreement</option>' +
+  db.contracts
+    .filter(
+      (c) =>
+        (!name || c.supplier === name) &&
+        (["Active", "Expiring"].includes(c.summary.status) || chosen === c.id),
+    )
+    .map(
+      (c) =>
+        '<option value="' +
+        esc(c.id) +
+        '" ' +
+        (chosen === c.id ? "selected" : "") +
+        ">" +
+        esc(
+          c.id +
+            " · " +
+            c.supplier +
+            " · " +
+            c.name +
+            " · " +
+            valueAmount(c.summary.remaining) +
+            " left",
+        ) +
+        "</option>",
+    )
+    .join("") +
+  "</select></label>";
+function contractDetail(c) {
+  const buyer = can("Buyer"),
+    id = c.id,
+    summary = c.summary;
+  const command = (type, data = {}) => change({ type, id, data });
+  const reason = (type, label, prompt) =>
+    form(label + " · " + id, field(prompt, "reason"), label, (v) =>
+      command(type, v),
     );
+  const review =
+    can("Approver") &&
+    c.status === "Pending approval" &&
+    c.submittedBy !== user.id &&
+    !c.authors.includes(user.id);
+  const signed = !c.status || c.status === "Signed";
+  const linked = db.orders.filter((o) => o.contract === id);
+  show(
+    id + " · " + c.name,
+    '<div class="count-summary">' +
+      badge(summary.status) +
+      "<strong>" +
+      esc(c.supplier) +
+      "</strong>" +
+      esc((c.start || "Existing term") + " → " + c.due) +
+      "</div>" +
+      "<p>" +
+      esc(c.notes || "No terms recorded") +
+      "</p><p>Ceiling " +
+      money(c.value) +
+      " · Reserved " +
+      valueAmount(summary.reserved) +
+      " · Committed " +
+      valueAmount(summary.used) +
+      " · Remaining " +
+      valueAmount(summary.remaining) +
+      "</p>" +
+      '<div class="tools">' +
+      (buyer && c.status === "Draft"
+        ? btn("Edit agreement", () => contractForm(c), "pencil") +
+          btn(
+            "Submit contract",
+            () => command("submitContract"),
+            "send",
+            "primary",
+          )
+        : "") +
+      (review
+        ? btn("Return for revision", () =>
+            reason("rejectContract", "Return to draft", "Reason"),
+          ) +
+          btn(
+            "Approve contract",
+            () => command("approveContract"),
+            "check",
+            "primary",
+          )
+        : "") +
+      (buyer && c.status === "Approved"
+        ? btn(
+            "Record signature",
+            () =>
+              reason(
+                "signContract",
+                "Activate agreement",
+                "Signed document reference",
+              ),
+            "file-signature",
+            "primary",
+          )
+        : "") +
+      (buyer && signed && !c.successor
+        ? btn("Renew", () => contractForm(c, true), "refresh-cw")
+        : "") +
+      (buyer && signed && summary.status !== "Expired"
+        ? btn("Terminate", () =>
+            reason(
+              "terminateContract",
+              "Confirm termination",
+              "Reason and authorization",
+            ),
+          )
+        : "") +
+      [c.renew, c.successor]
+        .filter(Boolean)
+        .map((key) =>
+          btn(key, () =>
+            contractDetail(db.contracts.find((a) => a.id === key)),
+          ),
+        )
+        .join("") +
+      "</div>" +
+      "<h3>Linked orders</h3>" +
+      table(orderRows(linked)) +
+      "<h3>Contract history</h3>" +
+      table([
+        ["Date", "By", "Stage", "Reference / terms"],
+        (c.history || []).map((h) =>
+          row([
+            esc(h.time.slice(0, 10)),
+            esc(h.by),
+            esc(h.status),
+            esc(
+              h.terms
+                ? [
+                    h.terms.name,
+                    h.terms.supplier,
+                    h.terms.start,
+                    h.terms.due,
+                    money(h.terms.value),
+                    h.terms.notes,
+                  ].join(" · ")
+                : h.note,
+            ),
+          ]),
+        ),
+      ]),
+  );
+}
+function contractForm(c, renew = false) {
+  const start = renew
+    ? c.due < day()
+      ? day()
+      : shift(c.due, 1)
+    : c?.start || day();
   form(
-    c ? c.id : "New contract",
+    renew ? "Renew " + c.id : c ? c.id : "New contract",
     supplierInput(c?.supplier) +
       field("Agreement", "name", c?.name) +
-      amount("Contract value", "value", c?.value) +
-      field("Expiry", "due", c?.due, "date") +
-      field("Terms / reference", "notes", c?.notes, "text", ""),
+      amount("Spending ceiling", "value", c?.value, 0.01) +
+      field("Term begins", "start", start, "date") +
+      field(
+        "Expiry",
+        "due",
+        renew ? shift(start, 364) : c?.due || day(365),
+        "date",
+      ) +
+      field("Terms / document reference", "notes", c?.notes, "text", ""),
     "Save contract",
-    (v) => {
-      change({ type: "contract", id: c?.id, data: v });
-    },
+    (v) =>
+      change({
+        type: "contract",
+        id: renew ? undefined : c?.id,
+        data: { ...v, renew: renew ? c.id : undefined },
+      }),
   );
   draftEditor = { kind: "contract", id: c?.id };
 }
+function readyToClose(o) {
+  const f = o.rfq;
+  return (
+    f?.status === "Open" &&
+    (f.deadline <= day() ||
+      f.suppliers.every((s) => f.bids.some((b) => b.supplier === s)))
+  );
+}
+function sourcingOverview() {
+  const events = db.requests.filter((o) => o.rfq);
+  const awarded = events.filter((o) => o.rfq.status === "Awarded");
+  const orders = db.orders.filter((o) => o.award && o.status !== "Cancelled");
+  const estimate = sum(awarded);
+  return (
+    '<div class="count-summary"><strong>Open RFQs ' +
+    events.filter((o) => o.rfq.status === "Open").length +
+    "</strong><strong>Awaiting award " +
+    events.filter((o) => o.rfq.status === "Closed").length +
+    "</strong><strong>Awarded " +
+    money(sum(orders)) +
+    "</strong><strong>Estimate less awards " +
+    money(estimate - sum(orders)) +
+    '</strong></div><p>Award totals include draft orders and quoted freight. Choose an approved request to invite suppliers or compare offers.</p><div class="tools">' +
+    btn(
+      "Ready to close · " + events.filter(readyToClose).length,
+      () => go("Sourcing", "Ready to close"),
+      "calendar-clock",
+    ) +
+    btn("Awaiting award", () => go("Sourcing", "Closed"), "clipboard-check") +
+    "</div>"
+  );
+}
+function sourcingRows() {
+  const list = db.requests.filter(
+    (o) => o.rfq || ["Approved", "Sourcing"].includes(o.status),
+  );
+  return [
+    [
+      "Request",
+      "Event",
+      "Requirement",
+      "Category",
+      "Estimate",
+      "Needed",
+      "Closes",
+      "Bids / invited",
+      "Award",
+      "Stage",
+    ],
+    list.map((o) => {
+      const f = o.rfq,
+        stage = f?.status || "Ready";
+      return row(
+        [
+          esc(o.id),
+          esc(f?.id || "—"),
+          esc(o.lines[0].item),
+          esc(o.category),
+          money(total(o)),
+          date(o.due),
+          f ? date(f.deadline) : "—",
+          f
+            ? f.bids.filter((b) => !b.replaced).length +
+              " / " +
+              f.suppliers.length
+            : "—",
+          esc(o.link || "—"),
+          badge(stage),
+        ],
+        () => detail(o),
+        stage,
+        [
+          ...o.lines.map((l) => l.sku),
+          ...(f?.suppliers || []),
+          readyToClose(o) ? "Ready to close" : "",
+        ].join(" "),
+      );
+    }),
+  ];
+}
+function startRFQ(o) {
+  const qtyBySku = new Map();
+  for (const line of o.lines)
+    qtyBySku.set(line.sku, (qtyBySku.get(line.sku) || 0) + line.qty);
+  const options = db.suppliers
+    .filter((s) =>
+      [...qtyBySku].every(
+        ([sku, qty]) =>
+          sku &&
+          db.exposure
+            .find((r) => r.id === sku)
+            ?.routes.some(
+              (a) => a.supplier === s.name && !a.reason && a.capacity >= qty,
+            ),
+      ),
+    )
+    .map((s) => s.name);
+  form(
+    "Competitive RFQ · " + o.id,
+    field("Bids due", "deadline", day(7), "date") +
+      field("Scope and decision criteria", "scope", o.lines[0].item) +
+      (options.length
+        ? '<p class="wide">Ready alternates with capacity for every line · ' +
+          esc(options.join(", ")) +
+          ". Confirm lead times against the requested delivery date.</p>"
+        : "") +
+      '<label class="wide">Invited suppliers · one per line<textarea required name="suppliers" rows="5">' +
+      esc(o.supplier || "") +
+      '</textarea></label><div class="wide tools">' +
+      db.suppliers
+        .map((s) =>
+          btn(s.name, () => {
+            const input = $("dialog textarea");
+            input.value = [
+              ...new Set([...input.value.split("\n").filter(Boolean), s.name]),
+            ].join("\n");
+          }),
+        )
+        .join("") +
+      '</div><p class="wide">Invite at least two suppliers. Download the RFQ for distribution after opening.</p>',
+    "Open bidding",
+    (data) => change({ type: "openRFQ", id: o.id, data }, true),
+  );
+}
+function bidForm(o) {
+  const f = o.rfq;
+  form(
+    "Record bid · " + f.id,
+    field(
+      "Supplier",
+      "supplier",
+      f.suppliers.find((name) => !f.bids.some((b) => b.supplier === name)),
+      f.suppliers,
+    ) +
+      field("Quote reference", "reference") +
+      whole("Lead days", "lead", 7, 0, 3650) +
+      field("Valid through", "valid", shift(f.deadline, 30), "date") +
+      field("Payment and delivery terms", "terms") +
+      amount("Freight for the order", "freight", 0) +
+      o.lines
+        .map((l, i) =>
+          amount(
+            esc(l.item + " · " + l.qty + " " + l.unit + " · unit price"),
+            "p" + i,
+            "",
+          ),
+        )
+        .join("") +
+      '<p class="wide">A revised offer replaces the current bid from the same supplier. Earlier versions stay in the history.</p>',
+    "Save bid",
+    (data) => change({ type: "bid", id: o.id, data }, true),
+  );
+}
+const bidTotal = (b) =>
+  Math.round(total(b) * 100) + Math.round(b.freight * 100);
+function awardForm(o, b) {
+  const earliest = day(b.lead);
+  form(
+    "Award · " + b.supplier,
+    '<p class="wide">' +
+      esc(b.reference) +
+      " · " +
+      valueAmount(bidTotal(b)) +
+      " including freight · " +
+      esc(b.terms) +
+      "</p>" +
+      field(
+        "Expected delivery",
+        "due",
+        earliest > o.due ? earliest : o.due,
+        "date",
+      ) +
+      contractChoices(b.supplier) +
+      field("Selection rationale", "reason") +
+      '<p class="wide">Award creates a draft PO for the full bid. Freight becomes a separate service line. The PO still requires approval.</p>',
+    "Create awarded draft",
+    (v) =>
+      change({ type: "awardRFQ", id: o.id, data: { ...v, bid: b.id } }, true),
+  );
+}
+function bidPanel(o) {
+  const f = o.rfq;
+  if (!f) return "";
+  const action = (type, data = {}) => change({ type, id: o.id, data }, true);
+  const offers = f.bids
+    .filter((b) => !b.replaced)
+    .sort((a, b) => bidTotal(a) - bidTotal(b));
+  const comparison = [
+    [
+      "Supplier",
+      "Quote",
+      "Goods",
+      "Freight",
+      "Total",
+      "vs estimate",
+      "Lead days",
+      "Earliest",
+      "Valid to",
+      "On time",
+      "Risk",
+      "Terms",
+      "Decision",
+    ],
+    offers.map((b) => {
+      const card = cardFor(b.supplier),
+        eligible = f.status === "Closed" && b.valid >= day() && can("Buyer");
+      return row(
+        [
+          esc(b.supplier),
+          esc(b.reference),
+          money(total(b)),
+          money(b.freight),
+          valueAmount(bidTotal(b)),
+          valueAmount(bidTotal(b) - Math.round(total(o) * 100)),
+          b.lead,
+          esc(day(b.lead)) + (day(b.lead) > o.due ? " · Late" : ""),
+          esc(b.valid),
+          card ? onTime(card) : "—",
+          riskBadge(b.supplier),
+          esc(b.terms),
+          f.award?.bid === b.id
+            ? "Awarded"
+            : b.valid < day()
+              ? "Expired"
+              : eligible
+                ? "Select"
+                : "—",
+        ],
+        eligible ? () => awardForm(o, b) : null,
+      );
+    }),
+  ];
+  const lines = [
+    ["Requirement", "Quantity", ...offers.map((b) => b.supplier)],
+    o.lines.map((l, i) =>
+      row([
+        esc(l.item),
+        esc(l.qty + " " + l.unit),
+        ...offers.map((b) => money(b.lines[i].price)),
+      ]),
+    ),
+  ];
+  const canClose = f.deadline <= day() || offers.length === f.suppliers.length;
+  return (
+    '<section class="rfq"><h3>' +
+    esc(f.id) +
+    " · " +
+    badge(f.status) +
+    "</h3><p>" +
+    esc(f.scope) +
+    " · Bids due " +
+    date(f.deadline) +
+    "</p><p>Invited · " +
+    f.suppliers.map(esc).join(", ") +
+    '</p><div class="tools">' +
+    btn("Download RFQ", () => exportRFQ(o), "download") +
+    (can("Buyer") && f.status === "Open"
+      ? (day() <= f.deadline
+          ? btn("Record bid", () => bidForm(o), "plus", "primary")
+          : "") +
+        (canClose ? btn("Close bidding", () => action("closeRFQ"), "lock") : "")
+      : "") +
+    (can("Buyer") && ["Open", "Closed"].includes(f.status)
+      ? btn("Cancel RFQ", () =>
+          form(
+            "Cancel RFQ",
+            field("Reason", "reason"),
+            "Confirm cancellation",
+            (v) => action("cancelRFQ", v),
+          ),
+        )
+      : "") +
+    (offers.length
+      ? btn(
+          "Export comparison",
+          () => csv(...comparison, f.id + "-comparison"),
+          "download",
+        )
+      : "") +
+    "</div>" +
+    (f.status === "Open" && !canClose
+      ? "<p>Bidding can close after every supplier responds or on the deadline.</p>"
+      : "") +
+    (offers.length
+      ? "<h3>Current offers · lowest total first</h3>" +
+        table(comparison) +
+        "<h3>Unit prices</h3>" +
+        table(lines)
+      : "") +
+    (f.award
+      ? "<p>Award · " +
+        esc(f.award.bid + " · " + f.award.by + " · " + f.award.reason) +
+        "</p>"
+      : "") +
+    (f.cancelled ? "<p>Cancelled · " + esc(f.cancelled.reason) + "</p>" : "") +
+    (f.bids.length
+      ? "<details><summary>Bid history</summary>" +
+        table([
+          ["Bid", "Supplier", "Reference", "Received", "Total", "Replaced by"],
+          f.bids.map((b) =>
+            row([
+              esc(b.id),
+              esc(b.supplier),
+              esc(b.reference),
+              esc(b.time.slice(0, 10)),
+              valueAmount(bidTotal(b)),
+              esc(b.replaced || "—"),
+            ]),
+          ),
+        ]) +
+        "</details>"
+      : "") +
+    "</section>"
+  );
+}
+function invoiceRows() {
+  return [
+    [
+      "Invoice",
+      "Supplier",
+      "Order",
+      "Amount",
+      "Due",
+      "Scheduled",
+      "Discount by",
+      "Status",
+    ],
+    db.invoices.map((i) => {
+      const s = !i.lines ? invoiceStatus(db, i) :
+        i.status === "Paid"
+          ? "Paid"
+          : held(i)
+            ? "On hold"
+            : i.scheduled
+              ? "Scheduled"
+              : "Matched";
+      return row(
+        [
+          esc(i.id),
+          supplier(i.supplier),
+          esc(i.po),
+          money(payable(i)) +
+            (i.fx
+              ? "<br>" + money(i.vendorAmount / 100, 2, i.fx.currency)
+              : ""),
+          date(i.due),
+          i.scheduled && s !== "Paid" ? date(i.scheduled) : "—",
+          i.discountBy ? date(i.discountBy) : "—",
+          badge(s),
+        ],
+        () => invoiceForm(i),
+        s,
+        [
+          i.status !== "Paid" && i.due < day() ? "Overdue" : "",
+          i.status !== "Paid" && i.scheduled && i.scheduled <= day()
+            ? "Payment due"
+            : "",
+          i.status !== "Paid" && discountCents(i, day())
+            ? "Discount available"
+            : "",
+        ].join(" "),
+      );
+    }),
+  ];
+}
+function forecastRows() {
+  return [
+    [
+      "Month",
+      "Scheduled",
+      "Matched",
+      "Estimated",
+      "Reserved",
+      "On hold",
+      "Paid",
+      "Base needs",
+      "Scenario needs",
+      "Base outflow",
+      "Scenario outflow",
+    ],
+    db.cash.months.map((m) => {
+      const open = m.scheduled + m.ready + m.estimated + m.reserved;
+      return row([
+        m.month,
+        ...[
+          m.scheduled,
+          m.ready,
+          m.estimated,
+          m.reserved,
+          m.held,
+          m.paid,
+          m.base,
+          m.scenario,
+          open + m.base,
+          open + m.scenario,
+        ].map(valueAmount),
+      ]);
+    }),
+  ];
+}
+function cashFlow() {
+  const monthly = forecastRows();
+  const items = [
+    [
+      "PO",
+      "Invoice",
+      "Supplier",
+      "Center",
+      "Cash date",
+      "Stage",
+      "Outflow",
+      "Discount",
+    ],
+    db.cash.rows.map((e) =>
+      row(
+        [
+          esc(e.po),
+          esc(e.id || "—"),
+          esc(e.supplier),
+          esc(e.center || "—"),
+          esc(e.date || "Unknown"),
+          esc(e.stage),
+          valueAmount(e.amount),
+          valueAmount(e.discount),
+        ],
+        () => detail(db.orders.find((o) => o.id === e.po)),
+      ),
+    ),
+  ];
+  show(
+    "Purchasing cash forecast",
+    '<div class="count-summary">Projected outflows · ' +
+      esc(db.currency) +
+      "</div><p>Scheduled and matched invoices, uninvoiced POs, reservations and remaining production needs. Paid and held amounts are shown separately. Past-due unpaid amounts roll into the current month.</p>" +
+      table(monthly) +
+      '<div class="tools">' +
+      btn("Export months", () => csv(...monthly, "Cash-forecast"), "download") +
+      btn(
+        "Export payments",
+        () => csv(...items, "Payment-details"),
+        "download",
+      ) +
+      btn("Forecast assumptions", budgetForecast, "chart-column") +
+      "</div>" +
+      "<p>Uninvoiced POs use delivery plus supplier Net days, defaulting to 30. Reservations and production needs use 30 days after delivery. Only scheduled payments assume eligible discounts.</p><h3>Orders and invoices</h3>" +
+      table(items),
+  );
+}
+function paymentEstimate(i, date) {
+  const full = i.vendorAmount ?? Math.round(i.amount * 100);
+  const saved = discountCents(i, date, full);
+  const rate = i.fx ? rateAt(db, i.fx.currency, day()).rate : 1000000;
+  const amount = convertCents(full, rate);
+  return { amount, discount: amount - convertCents(full - saved, rate) };
+}
+function schedulePreview() {
+  const rows = db.cash.rows.filter((e) => e.stage === "ready");
+  if (!rows.length) return toast("No unscheduled matched invoices.");
+  const list = rows.map((e) => {
+    const i = db.invoices.find((i) => i.id === e.id);
+    return { ...e, ...paymentEstimate(i, e.suggested) };
+  });
+  show(
+    "Review payment schedule",
+    "<p>Schedule every matched, unscheduled invoice at its discount deadline or due date. Overdue invoices use today. No funds move.</p>" +
+      table([
+        ["Invoice", "Supplier", "Proposed", "Savings", "Planned payment"],
+        list.map((e) =>
+          row([
+            esc(e.id),
+            esc(e.supplier),
+            date(e.suggested),
+            valueAmount(e.discount),
+            valueAmount(e.amount - e.discount),
+          ]),
+        ),
+      ]) +
+      '<div class="controls">' +
+      valueAmount(list.reduce((s, e) => s + e.amount - e.discount, 0)) +
+      btn(
+        "Save schedule",
+        () => change({ type: "scheduleBatch" }),
+        "calendar-check",
+        "primary",
+      ) +
+      "</div>",
+  );
+}
+const currencies = () => [
+  db.currency,
+  ...db.ledger.rates.map((r) => r.currency),
+];
+function ratesScreen() {
+  form(
+    "Exchange rates",
+    field(
+      "Currency code",
+      "currency",
+      "",
+      "text",
+      'required pattern="[A-Z]{3}" placeholder="EUR"',
+    ) +
+      field("Effective date", "date", day(), "date") +
+      field(
+        esc(db.currency) + " per supplier unit",
+        "rate",
+        "",
+        "number",
+        'required step="0.000001" min="0.000001"',
+      ) +
+      field("Rate source", "source") +
+      '<p class="wide">One rate per currency per day. Draft saves lock the latest effective rate. Settlement uses the latest rate through the payment date.</p>',
+    "Save rate",
+    (data) => change({ type: "rate", data }),
+    table([
+      ["Currency", "Effective", "Rate", "Source", "By"],
+      (db.rates || []).map((r) =>
+        row([r.currency, r.date, r.rate / 1e6, r.source, r.by].map(esc)),
+      ),
+    ]),
+  );
+}
+function statementsScreen() {
+  const view = (s) => {
+    const value = (n) => (n == null ? "" : (n / 100).toFixed(2));
+    const report = [
+      ["Invoice", "PO", "Statement", "Books", "Difference", "Result"],
+      s.lines.map((l) =>
+        row(
+          [
+            l.id,
+            l.po,
+            value(l.statement),
+            value(l.book),
+            value(l.variance),
+            l.status,
+          ].map(esc),
+        ),
+      ),
+    ];
+    const sum = (k) => value(s.lines.reduce((a, l) => a + (l[k] || 0), 0));
+    show(
+      s.ref + " · " + s.currency,
+      "<p>" +
+        esc(s.supplier + " · " + s.time + " · " + s.by) +
+        "</p><p>Supplier " +
+        sum("statement") +
+        " · Books " +
+        sum("book") +
+        " · Difference " +
+        sum("variance") +
+        "</p>" +
+        btn(
+          "Export comparison",
+          () => csv(...report, "Supplier-comparison"),
+          "download",
+        ) +
+        table(report) +
+        btn("All statements", statementsScreen),
+    );
+  };
+  show(
+    "Supplier statements",
+    btn(
+      "New comparison",
+      () => {
+        if (!db.suppliers.length) return toast("Add a supplier first.");
+        form(
+          "Reconcile open invoices",
+          field(
+            "Supplier",
+            "supplier",
+            "",
+            db.suppliers.map((s) => s.name),
+          ) +
+            field("Currency", "currency", db.currency, currencies()) +
+            field("Statement reference", "reference") +
+            '<label class="wide">Outstanding invoices<textarea rows="7" name="rows" placeholder="INV-103,125.50"></textarea></label><p class="wide">Paste one invoice and outstanding amount per line, separated by a comma or tab. Leave empty for a zero balance. Compares against current open invoices, including holds. Saves a snapshot without changing bills.</p>',
+          "Compare balances",
+          (data) => change({ type: "statement", data }),
+        );
+      },
+      "plus",
+    ) +
+      table([
+        ["Reference", "Supplier", "Currency", "Compared", "Exceptions"],
+        (db.statements || []).map((s) =>
+          row(
+            [
+              s.ref,
+              s.supplier,
+              s.currency,
+              s.time.slice(0, 10),
+              s.exceptions,
+            ].map(esc),
+            () => view(s),
+          ),
+        ),
+      ]),
+  );
+}
+function reversalsScreen() {
+  const available = db.invoices
+    .flatMap((i) => [i.payment?.journal || i.journal])
+    .filter(Boolean);
+  const rows = (db.journals || []).filter((j) => available.includes(j.id));
+  show(
+    "Reverse a journal",
+    "<p>Reverse a recorded payment before its invoice. A reversal posts opposite entries today and reopens the bill. It does not move funds. Receipt costs remain tied to inventory.</p>" +
+      table([
+        ["Journal", "Date", "Type", "Invoice", "Supplier"],
+        rows.map((j) =>
+          row([j.id, j.date, j.kind, j.source, j.supplier].map(esc), () =>
+            form(
+              "Reverse " + j.id,
+              field("Reason", "reason") +
+                '<p class="wide">' +
+                esc(
+                  j.kind +
+                    " · " +
+                    j.source +
+                    " · " +
+                    j.supplier +
+                    " · " +
+                    day(),
+                ) +
+                "</p>",
+              "Confirm reversal",
+              (data) => change({ type: "reverse", id: j.id, data }),
+            ),
+          ),
+        ),
+      ]),
+  );
+}
+function connectorsScreen() {
+  show(
+    "Accounting connectors",
+    "<p>Send up to 50 pending journals in posting order. Each includes account lines, supplier, PO and references. Only send to your configured accounting destination.</p>" +
+      (db.connectors?.length
+        ? db.connectors
+            .map((s) => {
+              const pending = (db.journals?.length || 0) - s.sent;
+              return (
+                "<h3>" +
+                esc(
+                  s.name +
+                    " · " +
+                    s.entity +
+                    (s.native ? " · " + s.destination : ""),
+                ) +
+                "</h3><p>" +
+                s.sent +
+                " acknowledged · " +
+                pending +
+                " pending</p>" +
+                (s.native && s.sent
+                  ? btn("Delivery receipts", () =>
+                      show(
+                        "Confirmed · " + s.name,
+                        table([
+                          ["Journal", "Provider ID", "Confirmed by", "Time"],
+                          db.deliveries[s.id].map((r) =>
+                            row([r.id, r.remote, r.by, r.time].map(esc)),
+                          ),
+                        ]),
+                      ),
+                    )
+                  : "") +
+                (s.uncertain
+                  ? btn("Resolve " + s.uncertain.journal, () =>
+                      form(
+                        "Check " + s.name,
+                        '<p class="wide">Check the destination for ' +
+                          esc(s.uncertain.journal) +
+                          ". Record the remote journal ID if found. Only enter ABSENT after confirming no entry was created.</p>" +
+                          field("Provider ID or ABSENT", "remote"),
+                        "Record review",
+                        (data) =>
+                          change({ type: "resolveDelivery", id: s.id, data }),
+                      ),
+                    )
+                  : pending
+                    ? btn("Review " + s.name, () =>
+                        form(
+                          "Send to " +
+                            s.name +
+                            " · " +
+                            s.entity +
+                            (s.native ? " · " + s.destination : ""),
+                          '<div class="wide">' +
+                            (s.native
+                              ? "<p>" +
+                                (s.name === "QuickBooks"
+                                  ? "Post this journal to QuickBooks Online."
+                                  : "Create a draft manual journal in Xero.") +
+                                " Review the destination and debit total before sending.</p>"
+                              : "") +
+                            table([
+                              [
+                                "Journal",
+                                "Date",
+                                "Type",
+                                "Source",
+                                "Debit total",
+                              ],
+                              db.journals
+                                .slice(s.sent, s.sent + s.limit)
+                                .map((j) =>
+                                  row(
+                                    [
+                                      j.id,
+                                      j.date,
+                                      j.kind,
+                                      j.source,
+                                      valueAmount(
+                                        j.lines.reduce(
+                                          (sum, l) =>
+                                            sum + Math.max(0, l.value),
+                                          0,
+                                        ),
+                                      ),
+                                    ].map(esc),
+                                  ),
+                                ),
+                            ]) +
+                            "</div>",
+                          s.name === "Xero"
+                            ? "Create draft"
+                            : s.name === "QuickBooks"
+                              ? "Post journal"
+                              : "Send journals",
+                          () => change({ type: "deliver", id: s.id }),
+                        ),
+                      )
+                    : "")
+              );
+            })
+            .join("")
+        : "<p>No destination configured. See README for QuickBooks Online, Xero, SQLite and HTTPS server configuration. Journal CSV is available in General ledger.</p>"),
+  );
+}
+function ledgerScreen(period = "All months") {
+  const { through, months, accounts } = db.ledger;
+  const journals = (db.journals || [])
+    .filter((j) => period === "All months" || j.date.startsWith(period))
+    .reverse();
+  const pending = db.invoices.filter(
+    (i) => !i.journal && i.status === "Unpaid",
+  );
+  const decimal = (n) => (n / 100).toFixed(2);
+  const balances = new Map();
+  const gl = [
+    [
+      "Journal",
+      "Posting date",
+      "Invoice date",
+      "Type",
+      "Source",
+      "PO",
+      "Supplier",
+      "Center",
+      "Account",
+      "Purpose",
+      "Debit",
+      "Credit",
+      "Currency",
+      "Reference",
+      "Posted by",
+      "Posted at",
+      "Supplier currency",
+      "Supplier amount",
+      "Rate",
+      "Rate date",
+      "Reverses",
+    ],
+    journals.flatMap((j) =>
+      j.lines.map((l) => {
+        const b = balances.get(l.account) || {
+          debit: 0,
+          credit: 0,
+          name: l.name,
+        };
+        b.debit += Math.max(l.value, 0);
+        b.credit += Math.max(-l.value, 0);
+        balances.set(l.account, b);
+        return row(
+          [
+            j.id,
+            j.date,
+            j.invoiceDate || "",
+            j.kind,
+            j.source,
+            j.po,
+            j.supplier,
+            j.center,
+            l.account,
+            l.name,
+            decimal(Math.max(l.value, 0)),
+            decimal(Math.max(-l.value, 0)),
+            db.currency,
+            j.reference || "",
+            j.by,
+            j.time,
+            j.fx?.currency || "",
+            j.fx ? decimal(j.vendorAmount) : "",
+            j.fx ? j.fx.rate / 1e6 : "",
+            j.fx?.date || "",
+            j.reverses || "",
+          ].map(esc),
+        );
+      }),
+    ),
+  ];
+  const trial = [
+    ["Account", "Purpose", "Debits", "Credits", "Net debit"],
+    [...balances]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, b]) =>
+        row([
+          esc(k),
+          esc(b.name),
+          decimal(b.debit),
+          decimal(b.credit),
+          decimal(b.debit - b.credit),
+        ]),
+      ),
+  ];
+  const taxes = [
+    [
+      "Journal",
+      "Invoice",
+      "Date",
+      "Supplier",
+      "Code",
+      "Rate %",
+      "Treatment",
+      "Base",
+      "Tax",
+      "Currency",
+    ],
+    journals
+      .filter((j) => j.tax)
+      .map((j) =>
+        row(
+          [
+            j.id,
+            j.source,
+            j.date,
+            j.supplier,
+            j.tax.code,
+            decimal(j.tax.rate),
+            j.tax.recoverable ? "Recoverable" : "Expense",
+            decimal(j.tax.base),
+            decimal(j.tax.amount),
+            db.currency,
+          ].map(esc),
+        ),
+      ),
+  ];
+  const landed = [
+    [
+      "Journal",
+      "Receipt",
+      "Date",
+      "PO",
+      "Line",
+      "SKU",
+      "Units",
+      "Freight",
+      "Duty",
+      "Other",
+      "Total",
+      "Currency",
+    ],
+    journals.flatMap((j) =>
+      (j.charges || []).map((c) =>
+        row(
+          [
+            j.id,
+            j.source,
+            j.date,
+            j.po,
+            c.line,
+            c.sku,
+            c.qty,
+            ...[c.freight, c.duty, c.other, c.freight + c.duty + c.other].map(
+              decimal,
+            ),
+            db.currency,
+          ].map(esc),
+        ),
+      ),
+    ),
+  ];
+  const report = (label, data) =>
+    "<h3>" +
+    label +
+    "</h3>" +
+    btn(
+      "Export " + label,
+      () => csv(...data, label + "-" + period),
+      "download",
+    ) +
+    table(data);
+  const accountFields = Object.entries(accounts)
+    .map(([name, value]) => field(name, name, value))
+    .join("");
+  const save = (type) => (data) => change({ type, data });
+  show(
+    "General ledger · " + db.currency,
+    "<p>" +
+      (through ? "Closed through " + esc(through) : "All periods open") +
+      ' · Posted purchasing activity only. Payments automatically post matched invoices.</p><div class="tools">' +
+      btn("Exchange rates", ratesScreen) +
+      btn("Automatic rates", feedScreen) +
+      btn("Statements", statementsScreen) +
+      btn("Reversals", reversalsScreen) +
+      btn("Connectors", connectorsScreen) +
+      btn("Accounts", () =>
+        db.journals?.length
+          ? show(
+              "Account mapping",
+              "<p>Locked after first posting</p>" +
+                table([
+                  ["Purpose", "Code"],
+                  Object.entries(accounts).map((pair) => row(pair.map(esc))),
+                ]),
+            )
+          : form(
+              "Account mapping",
+              accountFields,
+              "Save accounts",
+              save("accounts"),
+            ),
+      ) +
+      btn("Tax codes", () =>
+        form(
+          "Purchase tax codes",
+          field("New code", "code") +
+            amount("Rate (%)", "rate", 0) +
+            field("Treatment", "treatment", "Recoverable", [
+              "Recoverable",
+              "Expense",
+            ]) +
+            '<p class="wide">Applied to the whole order after credits. Use a new code for a new rate.</p>',
+          "Add code",
+          save("taxCode"),
+          table([
+            ["Code", "Rate", "Treatment"],
+            (db.taxCodes || []).map((t) =>
+              row([
+                esc(t.code),
+                decimal(t.rate) + "%",
+                t.recoverable ? "Recoverable" : "Expense",
+              ]),
+            ),
+          ]),
+        ),
+      ) +
+      btn("Close period", () =>
+        form(
+          "Close through month",
+          '<p class="wide">Permanently lock all purchasing journals through this month. Review clearing balances, missing bills and prior records before closing.</p>' +
+            field("Completed month", "month", "", "month") +
+            field("Reconciliation reference", "reason"),
+          "Confirm close",
+          save("closePeriod"),
+        ),
+      ) +
+      "</div><h3>Awaiting posting · " +
+      pending.length +
+      "</h3>" +
+      table([
+        ["Invoice", "Date", "Supplier", "Match"],
+        pending.map((i) =>
+          row(
+            [
+              esc(i.id),
+              esc(i.invoiceDate || "Review date"),
+              esc(i.supplier),
+              match(db, i) ? "Ready" : "On hold",
+            ],
+            () => invoiceForm(i),
+          ),
+        ),
+      ]) +
+      field("Report period", "ledgerPeriod", period, [
+        "All months",
+        ...months.map((m) => m.month),
+      ]) +
+      report("Account activity", trial) +
+      report("Journals", gl) +
+      report("Tax register", taxes) +
+      report("Landed costs", landed) +
+      "<h3>Close history · cumulative</h3>" +
+      table([
+        [
+          "Through",
+          "Journals",
+          "Debits",
+          "Credits",
+          "Reference",
+          "By",
+          "Timestamp",
+        ],
+        (db.closes || []).map((c) =>
+          row(
+            [
+              c.month,
+              c.count,
+              decimal(c.debit),
+              decimal(c.credit),
+              c.reason,
+              c.by,
+              c.time,
+            ].map(esc),
+          ),
+        ),
+      ]),
+  );
+  $("dialog [name=ledgerPeriod]").onchange = (e) =>
+    ledgerScreen(e.target.value);
+}
+function feedScreen() {
+  form(
+    "Automatic rates",
+    field(
+      "Supplier currency codes",
+      "codes",
+      (db.feed || []).join(", "),
+      "text",
+      'placeholder="EUR, CAD, GBP"',
+    ) +
+      '<p class="wide">' +
+      esc(db.feedStatus || "Disabled") +
+      ". The server checks ECB reference rates hourly and preserves existing dates. Use these rates for estimates. Verify actual bank debits at settlement. Clear codes to disable.</p>",
+    "Save feed",
+    (data) => change({ type: "feed", data }),
+  );
+}
+function runsScreen() {
+  const create = () => {
+    if (!db.banks?.length) return toast("Add an account under Treasury first.");
+    const eligible = db.invoices.filter(
+      (i) =>
+        i.status === "Unpaid" &&
+        i.journal &&
+        !i.run &&
+        i.scheduled >= day() &&
+        !invoiceIssues(db, i).length,
+    );
+    if (!eligible.length)
+      return toast("Post and schedule matched invoices first.");
+    form(
+      "Prepare payment run",
+      field(
+        "Pay from",
+        "bank",
+        "",
+        db.banks.map((b) => b.id),
+      ) +
+        field("Scheduled date", "date", eligible[0].scheduled, [
+          ...new Set(eligible.map((i) => i.scheduled)),
+        ]) +
+        '<div class="wide" id="runItems"></div>',
+      "Submit run",
+      (v, f) =>
+        change({
+          type: "createRun",
+          data: {
+            bank: v.bank,
+            date: v.date,
+            ids: [...f.querySelectorAll("input:checked")].map((e) => e.value),
+          },
+        }),
+    );
+    const input = $("dialog [name=date]");
+    input.onchange = () => {
+      $("#runItems").innerHTML = eligible
+        .filter((i) => i.scheduled === input.value)
+        .map((i) => {
+          const n = i.vendorAmount ?? Math.round(i.amount * 100);
+          return (
+            '<label><input type="checkbox" value="' +
+            esc(i.id) +
+            '"> ' +
+            esc(i.id + " · " + i.supplier) +
+            " · " +
+            money(
+              (n - discountCents(i, input.value, n)) / 100,
+              2,
+              i.fx?.currency || db.currency,
+            ) +
+            "</label>"
+          );
+        })
+        .join("");
+    };
+    input.onchange();
+  };
+  function view(r) {
+    const id = r.id,
+      approved = r.status === "Approved",
+      finance = can("Finance");
+    const report = [
+      [
+        "Run",
+        "Date",
+        "Bank",
+        "Invoice",
+        "Supplier",
+        "Currency",
+        "Amount",
+        "Estimated " + db.currency,
+      ],
+      r.items.map((i) =>
+        row(
+          [
+            id,
+            r.date,
+            r.bank,
+            i.id,
+            i.supplier,
+            i.currency,
+            (i.amount / 100).toFixed(2),
+            (i.base / 100).toFixed(2),
+          ].map(esc),
+        ),
+      ),
+    ];
+    show(
+      id + " · " + r.status,
+      "<p>" +
+        esc(
+          r.bank +
+            " · " +
+            r.date +
+            " · Prepared by " +
+            r.by +
+            (r.approval ? " · Approved by " + r.approval.by : ""),
+        ) +
+        " · " +
+        valueAmount(r.total) +
+        "</p>" +
+        table(report) +
+        (r.status === "Pending" && user.id !== r.uid
+          ? btn(
+              "Approve run",
+              () => change({ type: "approveRun", id }),
+              "check",
+            )
+          : "") +
+        (approved && finance
+          ? btn(
+              "Export payment instructions",
+              () => csv(...report, id),
+              "download",
+            )
+          : "") +
+        (approved && finance && r.date <= day()
+          ? btn("Record settlement", () =>
+              form(
+                "Confirm external settlement",
+                '<p class="wide">Confirm all payments were made on ' +
+                  esc(r.date) +
+                  " and verify individual debits in " +
+                  esc(db.currency) +
+                  ". No money is sent.</p>" +
+                  field("Bank batch reference", "reference") +
+                  r.items
+                    .map((i, n) =>
+                      amount(
+                        esc(i.id + " · " + i.supplier),
+                        "actual" + n,
+                        i.currency === db.currency ? i.amount / 100 : "",
+                        0.01,
+                      ),
+                    )
+                    .join(""),
+                "Confirm settlement",
+                (v) =>
+                  change({
+                    type: "settleRun",
+                    id,
+                    data: {
+                      reference: v.reference,
+                      actual: r.items.map((_, n) => v["actual" + n]),
+                    },
+                  }),
+              ),
+            )
+          : "") +
+        (finance && (approved || r.status === "Pending")
+          ? btn("Cancel run", () =>
+              form(
+                "Release invoices",
+                field("Reason", "reason"),
+                "Confirm cancellation",
+                (data) => change({ type: "cancelRun", id, data }),
+              ),
+            )
+          : "") +
+        (r.settlement
+          ? "<p>" +
+            esc(r.settlement.reference + " · " + r.settlement.by) +
+            " · Actual " +
+            valueAmount(r.settlement.actual.reduce((a, b) => a + b, 0)) +
+            "</p>"
+          : "") +
+        (r.reversed
+          ? "<p>Reversed journals · " + esc(r.reversed.join(", ")) + "</p>"
+          : "") +
+        (r.cancelled ? "<p>" + esc(r.cancelled.reason) + "</p>" : ""),
+    );
+  }
+  show(
+    "Supplier payment runs",
+    "<p>Group posted invoices scheduled for the same date. A second person approves before export. Payments are made externally.</p>" +
+      (can("Finance") ? btn("New run", create, "plus") : "") +
+      table([
+        ["Run", "Date", "Account", "Invoices", "Estimated", "Status"],
+        (db.runs || []).map((r) =>
+          row(
+            [
+              esc(r.id),
+              esc(r.date),
+              esc(r.bank),
+              r.items.length,
+              valueAmount(r.total),
+              esc(r.status),
+            ],
+            () => view(r),
+          ),
+        ),
+      ]),
+  );
+}
+function treasuryScreen() {
+  const t = db.treasury;
+  const create = () =>
+    form(
+      "Add treasury account",
+      field("Account label", "name") +
+        field("Opening date · end of day", "date", day(-1), "date") +
+        field(
+          "Opening balance",
+          "balance",
+          0,
+          "number",
+          'required step="0.01"',
+        ) +
+        amount("Minimum reserve", "reserve", 0),
+      "Save account",
+      (data) => change({ type: "bank", data }),
+    );
+  const used = new Set(
+    (db.banks || []).flatMap((b) =>
+      b.rows.flatMap((r) => r.group || [r.journal]),
+    ),
+  );
+  const pending = db.invoices.filter(
+    (i) => i.payment?.journal && !used.has(i.payment.journal),
+  );
+  function view(b) {
+    const save = (type) => (data) =>
+      change({ type, data: { ...data, bank: b.id } });
+    const upload = () =>
+      form(
+        "Import statement",
+        field("End date", "through", day(), "date") +
+          field(
+            "Closing balance",
+            "closing",
+            "",
+            "number",
+            'required step="0.01"',
+          ) +
+          '<label class="wide">Transactions after ' +
+          esc(b.through) +
+          ' · date, unique ID, signed amount<textarea name="rows" rows="7" placeholder="2026-01-02,TX100,-125.50"></textarea></label><p class="wide">Paste comma or tab separated rows without headers. Debits are negative. Imported balances are permanent.</p>',
+        "Import transactions",
+        save("bankImport"),
+      );
+    function matchBank(r) {
+      const submit = (type, data) => save(type)({ ...data, ref: r.ref });
+      const choices = pending.filter(
+        (i) =>
+          (!i.payment.bank || i.payment.bank === b.id) &&
+          i.payment.amount === -r.amount,
+      );
+      show(
+        r.ref + " · " + valueAmount(r.amount),
+        r.note || r.journal
+          ? "<p>" +
+              esc(r.note || r.journal) +
+              "</p>" +
+              btn("Reopen transaction", () => submit("bankUndo", {}))
+          : "<p>Select an equal payment after checking its date and reference.</p>" +
+              table([
+                ["Payment", "Invoice", "Supplier", "Date", "Reference"],
+                choices.map((i) =>
+                  row(
+                    [
+                      i.payment.journal,
+                      i.id,
+                      i.supplier,
+                      i.payment.date,
+                      i.payment.reference,
+                    ].map(esc),
+                    () =>
+                      form(
+                        "Match " + i.payment.journal,
+                        "<p>" +
+                          esc(i.id + " · " + r.ref) +
+                          " · " +
+                          valueAmount(r.amount) +
+                          "</p>",
+                        "Confirm match",
+                        () =>
+                          submit("bankMatch", { journal: i.payment.journal }),
+                      ),
+                  ),
+                ),
+              ]) +
+              (db.runs || [])
+                .filter((batch) => {
+                  const items = pending.filter(
+                    (i) => i.payment.run === batch.id,
+                  );
+                  return (
+                    batch.status === "Settled" &&
+                    batch.bank === b.id &&
+                    items.length > 1 &&
+                    items.length === batch.items.length &&
+                    items.reduce((s, i) => s + i.payment.amount, 0) ===
+                      -r.amount
+                  );
+                })
+                .map((batch) =>
+                  btn("Match " + batch.id, () =>
+                    form(
+                      "Match batch debit",
+                      "<p>" +
+                        esc(
+                          batch.id +
+                            " · " +
+                            batch.settlement.reference +
+                            " · " +
+                            r.ref,
+                        ) +
+                        " · " +
+                        valueAmount(r.amount) +
+                        "</p>",
+                      "Confirm batch match",
+                      () => submit("bankMatch", { batch: batch.id }),
+                    ),
+                  ),
+                )
+                .join("") +
+              btn("Other bank activity", () =>
+                form(
+                  "Explain transaction",
+                  field("Reconciliation note", "note"),
+                  "Save note",
+                  (data) => submit("bankMatch", data),
+                ),
+              ),
+      );
+    }
+    show(
+      b.id + " · " + valueAmount(b.balance),
+      "<p>Through " +
+        esc(b.through) +
+        " · Reserve " +
+        valueAmount(b.reserve) +
+        "</p>" +
+        btn("Import statement", upload) +
+        btn("Edit reserve", () =>
+          form(
+            "Change reserve",
+            amount("Minimum reserve", "reserve", b.reserve / 100),
+            "Save reserve",
+            save("reserve"),
+          ),
+        ) +
+        table([
+          ["Transaction", "Date", "Amount", "Matched to"],
+          b.rows.map((r) =>
+            row(
+              [
+                esc(r.ref),
+                esc(r.date),
+                valueAmount(r.amount),
+                esc(r.journal || r.note || "Open"),
+              ],
+              () => matchBank(r),
+            ),
+          ),
+        ]) +
+        table([
+          ["Through", "Opening", "Closing", "By"],
+          b.statements.map((s) =>
+            row([
+              esc(s.through),
+              valueAmount(s.opening),
+              valueAmount(s.closing),
+              esc(s.by),
+            ]),
+          ),
+        ]),
+    );
+  }
+  show(
+    "Treasury · " + db.currency,
+    "<p>Statement balances " +
+      valueAmount(t.balance) +
+      " · Reserves " +
+      valueAmount(t.reserve) +
+      " · Unmatched payments " +
+      valueAmount(t.outstanding) +
+      " · 30-day forecast " +
+      valueAmount(t.scheduled) +
+      "</p><h3>Projected headroom " +
+      valueAmount(t.headroom) +
+      "</h3><p>Subtracts reserves, unmatched payments and upcoming purchases. Reconcile posted payments already reflected in balances to avoid double counting. Excludes future deposits and held bills.</p>" +
+      btn("Add account", create, "plus") +
+      btn("Payment runs", runsScreen) +
+      table([
+        ["Account", "Through", "Balance", "Reserve", "Open transactions"],
+        (db.banks || []).map((b) =>
+          row(
+            [
+              esc(b.id),
+              esc(b.through),
+              valueAmount(b.balance),
+              valueAmount(b.reserve),
+              b.rows.filter((r) => !r.note && !r.journal).length,
+            ],
+            () => view(b),
+          ),
+        ),
+      ]) +
+      "<h3>Unmatched payments</h3>" +
+      table([
+        ["Journal", "Account", "Date", "Reference", "Amount"],
+        pending.map((i) =>
+          row([
+            esc(i.payment.journal),
+            esc(i.payment.bank || "Unassigned"),
+            esc(i.payment.date),
+            esc(i.payment.reference),
+            valueAmount(i.payment.amount),
+          ]),
+        ),
+      ]),
+  );
+}
+function apOverview() {
+  const bills = db.invoices.filter((i) => i.status !== "Paid");
+  return (
+    '<div class="tools">' +
+    btn("Cash forecast", cashFlow, "chart-column") +
+    (can("Finance", "Approver")
+      ? btn("Payment runs", runsScreen, "list-checks")
+      : "") +
+    (can("Finance") ? btn("Treasury", treasuryScreen, "landmark") : "") +
+    (can("Finance")
+      ? btn("General ledger", () => ledgerScreen(), "book-open")
+      : "") +
+    (can("Finance")
+      ? btn("Plan payments", schedulePreview, "calendar-clock")
+      : "") +
+    btn("Overdue · " + bills.filter((i) => i.due < day()).length, () =>
+      go("Invoices", "Overdue"),
+    ) +
+    btn(
+      "Payment due · " +
+        bills.filter((i) => i.scheduled && i.scheduled <= day()).length,
+      () => go("Invoices", "Payment due"),
+    ) +
+    btn(
+      "Discount available · " +
+        valueAmount(
+          bills
+            .filter((i) => !held(i))
+            .reduce((s, i) => s + paymentEstimate(i, day()).discount, 0),
+        ),
+      () => go("Invoices", "Discount available"),
+    ) +
+    "</div><p>Open an invoice to review the three-way match. Scheduling records a plan only. Confirm payments after settlement outside the app.</p>"
+  );
+}
+function scheduleOne(i) {
+  const recommended = db.cash.rows.find((e) => e.id === i.id)?.suggested;
+  form(
+    "Schedule · " + i.id,
+    field(
+      "Planned payment date",
+      "date",
+      i.scheduled || recommended || day(),
+      "date",
+      'required min="' + day() + '"',
+    ) + '<p id="planned" class="wide"></p>',
+    "Save payment date",
+    (data) => change({ type: "schedulePayment", id: i.id, data }),
+  );
+  const input = $("dialog [name=date]");
+  input.oninput = () => {
+    const estimate = paymentEstimate(i, input.value);
+    $("#planned").textContent =
+      valueAmount(estimate.amount - estimate.discount) +
+      (input.value > i.due ? " · After due date" : "");
+  };
+  input.oninput();
+}
+function settle(i) {
+  const full = i.vendorAmount ?? Math.round(i.amount * 100);
+  form(
+    "Record payment · " + i.id,
+    field(
+      "Payment date",
+      "date",
+      day(),
+      "date",
+      'required min="' +
+        (i.postingDate || i.invoiceDate) +
+        '" max="' +
+        day() +
+        '"',
+    ) +
+      amount(
+        "Amount paid · " + esc(i.fx?.currency || db.currency),
+        "amount",
+        (full - discountCents(i, day(), full)) / 100,
+      ) +
+      (i.fx
+        ? amount("Actual bank debit · " + esc(db.currency), "actual", "", 0.01)
+        : "") +
+      field("Payment reference", "reference") +
+      '<p class="wide" id="settlement"></p>' +
+      '<p class="wide">Confirm an external payment. Enter the full amount or the eligible discounted amount for the actual payment date.</p>',
+    "Confirm payment",
+    (data) => change({ type: "pay", id: i.id, data }),
+  );
+  if (i.fx) {
+    const preview = () => {
+      const r = rateAt(db, i.fx.currency, $("dialog [name=date]").value);
+      const n = Math.round(Number($("dialog [name=amount]").value) * 100);
+      $("#settlement").textContent =
+        r && Number.isSafeInteger(n)
+          ? "Payment rate " +
+            r.rate / 1e6 +
+            " from " +
+            r.date +
+            " · " +
+            valueAmount(convertCents(n, r.rate))
+          : "Check the amount and effective rate.";
+    };
+    $("dialog form").oninput = preview;
+    preview();
+  }
+}
+function invoiceForm(i, order) {
+  if (i && !i.lines) return legacyInvoice(i);
+  const eligible = db.orders.filter(
+    (o) => committed(o) && !db.invoices.some((a) => a.po === o.id && i !== a),
+  );
+  const o = order || eligible.find((o) => o.id === i?.po) || eligible[0];
+  if (!o) return toast("Issue an order without an invoice first.");
+  const paid = i?.status === "Paid";
+  const readOnly = paid || !!i?.journal || !can("Finance");
+  const info = (po) => {
+    const net = payable(db, po);
+    const unit = po.fx?.currency || db.currency;
+    const receipts = db.receipts.filter((r) => r.po === po.id).map((r) => r.id);
+    const issues = i && !paid ? invoiceIssues(db, i) : [];
+    return (
+      "<p>" +
+      esc(po.supplier + " · " + po.id) +
+      (po.fx
+        ? " · Supplier invoice in " +
+          esc(unit) +
+          " @ " +
+          po.fx.rate / 1e6 +
+          (i ? " · " + money(i.vendorAmount / 100, 2, unit) : "")
+        : "") +
+      " · " +
+      money(total(po)) +
+      " · Credits " +
+      money(net.credit) +
+      " · Net " +
+      money(net.amount) +
+      "<br>Receipts · " +
+      esc(receipts.join(", ") || "No receipt references") +
+      (i?.tax
+        ? "<br>Tax · " + esc(i.tax.code) + " · " + valueAmount(i.tax.amount)
+        : "") +
+      (i?.journal ? "<br>Posted · " + esc(i.journal) : "") +
+      "</p>" +
+      (issues.length
+        ? '<p class="danger">' + issues.map(esc).join("<br>") + "</p>"
+        : "") +
+      table([
+        [
+          "Item",
+          "Ordered",
+          "Received",
+          "PO price",
+          "Billed qty",
+          "Billed price",
+        ],
+        po.lines.map((l, n) => {
+          const billed = i?.lines?.[n];
+          return row([
+            esc(l.item),
+            l.qty,
+            l.received,
+            money(po.fx ? l.vendorCents / 100 : l.price, 2, unit),
+            readOnly
+              ? (billed?.qty ?? "—")
+              : field(
+                  "Qty " + (n + 1),
+                  "qty" + n,
+                  billed?.qty ?? l.qty,
+                  "number",
+                  'required min="0.001" step="0.001"',
+                ),
+            readOnly
+              ? billed
+                ? money(billed.price, 2, unit)
+                : "—"
+              : amount(
+                  "Price " + (n + 1),
+                  "price" + n,
+                  billed?.price ?? (po.fx ? l.vendorCents / 100 : l.price),
+                ),
+          ]);
+        }),
+      ])
+    );
+  };
+  const history = i?.history?.length
+    ? "<h3>History</h3>" +
+      table([
+        ["Date", "By", "Action", "Reference"],
+        i.history.map((h) =>
+          row([
+            esc(h.time.slice(0, 10)),
+            esc(h.by),
+            esc(h.event),
+            esc(h.reference),
+          ]),
+        ),
+      ])
+    : "";
+  const controls =
+    i && !paid && can("Finance") && match(db, i) ? paymentControls(i) : "";
+  if (readOnly)
+    return show(
+      i.id,
+      info(o) +
+        controls +
+        badge(i.status) +
+        " " +
+        money(i.amount) +
+        (i.payment
+          ? "<p>Paid " +
+            valueAmount(i.payment.amount) +
+            (i.payment.fx
+              ? " · " +
+                money(i.payment.vendorAmount / 100, 2, i.fx.currency) +
+                " @ " +
+                i.payment.fx.rate / 1e6 +
+                " · FX variance " +
+                valueAmount(i.payment.variance)
+              : "") +
+            " · Discount " +
+            valueAmount(i.payment.discount) +
+            " · " +
+            esc(
+              i.payment.date +
+                " · " +
+                i.payment.reference +
+                " · " +
+                i.payment.by,
+            ) +
+            "</p>"
+          : "") +
+        history,
+    );
+  const discount = i?.discount || 0;
+  form(
+    i ? "Invoice · " + i.id : "Record invoice",
+    field(
+      "Purchase order",
+      "po",
+      o.id,
+      i ? [o.id] : eligible.map((o) => o.id),
+    ) +
+      field("Invoice number", "id", i?.id) +
+      field("Invoice date", "invoiceDate", i?.invoiceDate || day(), "date") +
+      field(
+        "Posting date (defaults to invoice date)",
+        "postingDate",
+        i?.postingDate || "",
+        "date",
+        "",
+      ) +
+      field("Payment due", "due", i?.due || day(30), "date") +
+      amount(
+        "Invoice total including tax after credits",
+        "amount",
+        i?.vendorAmount != null
+          ? i.vendorAmount / 100
+          : (i?.amount ?? vendorBase(db, o) / 100),
+      ) +
+      field("Purchase tax", "taxCode", i?.tax?.code || "None", [
+        "None",
+        ...(db.taxCodes || []).map((t) => t.code),
+      ]) +
+      '<p class="wide" id="taxPreview"></p>' +
+      amount("Early discount (%)", "discount", discount / 100) +
+      field(
+        "Discount deadline",
+        "discountBy",
+        i?.discountBy || "",
+        "date",
+        "",
+      ) +
+      '<div class="wide" id="info">' +
+      info(o) +
+      '</div><p class="wide">Verify the quantities and prices against the supplier invoice before credits. Editing clears an existing schedule.</p>',
+    "Save invoice",
+    (v, f) => {
+      const po = db.orders.find((o) => o.id === v.po);
+      const lines = po.lines.map((l, n) => ({
+        qty: v["qty" + n],
+        price: v["price" + n],
+      }));
+      change({ type: "invoice", id: i?.id, data: { ...v, lines } });
+    },
+    controls + history,
+  );
+  const taxField = $("dialog [name=taxCode]");
+  function preview(update) {
+    const po = eligible.find((o) => o.id === $("dialog [name=po]").value);
+    const rule = db.taxCodes?.find((t) => t.code === taxField.value);
+    const base = vendorBase(db, po),
+      unit = po.fx?.currency || db.currency;
+    const tax = Number(
+      (BigInt(base) * BigInt(rule?.rate || 0) + 5000n) / 10000n,
+    );
+    $("#taxPreview").textContent =
+      (rule
+        ? rule.rate / 100 +
+          "% · " +
+          (rule.recoverable ? "Recoverable" : "Expense") +
+          " · "
+        : "") +
+      "Tax " +
+      money(tax / 100, 2, unit) +
+      " · Expected total " +
+      money((base + tax) / 100, 2, unit);
+    if (update) $("dialog [name=amount]").value = (base + tax) / 100;
+  }
+  preview(false);
+  taxField.onchange = () => preview(true);
+  $("dialog [name=po]").onchange = (e) => {
+    const next = eligible.find((o) => o.id === e.target.value);
+    $("#info").innerHTML = info(next);
+    preview(true);
+  };
+  draftEditor = { kind: "invoice", id: i?.id };
+}
 // An invoice recorded here before Ledger took over. New ones are entered there.
-function invoiceForm(i) {
+function legacyInvoice(i) {
   const o = db.orders.find((o) => o.id === i.po);
   const info =
     '<p class="wide">' +
@@ -3973,6 +11415,39 @@ function invoiceForm(i) {
       : "",
   );
   draftEditor = { kind: "invoice", id: i?.id };
+}
+function paymentControls(i) {
+  if (i.run) return "<p>Reserved by " + esc(i.run) + "</p>";
+  return (
+    '<div class="tools">' +
+    (!i.journal
+      ? btn(
+          "Post invoice",
+          () =>
+            form(
+              "Post " + i.id,
+              "<p class=wide>Lock this invoice and post " +
+                money(i.amount) +
+                " on " +
+                esc(i.postingDate || i.invoiceDate) +
+                ". This cannot be undone.</p>",
+              "Confirm posting",
+              () => change({ type: "postInvoice", id: i.id }),
+            ),
+          "book-open",
+        )
+      : "") +
+    btn(
+      i.scheduled ? "Reschedule" : "Schedule payment",
+      () => scheduleOne(i),
+      "calendar-clock",
+    ) +
+    (i.scheduled
+      ? btn("Remove schedule", () => change({ type: "unschedule", id: i.id }))
+      : "") +
+    btn("Mark paid", () => settle(i), "check") +
+    "</div>"
+  );
 }
 function demandDetail(a) {
   show(
@@ -4049,6 +11524,9 @@ function demandDetail(a) {
 function exportRFQ(o) {
   const text = [
     "REQUEST FOR QUOTATION · " + o.id,
+    ...(o.rfq && o.rfq.status !== "Cancelled"
+      ? [o.rfq.id, "Bids due " + o.rfq.deadline, o.rfq.scope]
+      : []),
     db.company,
     "Buyer: " + db.buyer,
     "Required by: " + o.due,
@@ -4058,14 +11536,28 @@ function exportRFQ(o) {
     "",
     "Please provide delivery lead time, freight, taxes, payment terms and quote validity.",
   ];
-  download("RFQ-" + o.id + ".txt", text.join("\r\n"), "text/plain");
+  download(
+    (o.rfq?.id || "RFQ-" + o.id) + ".txt",
+    text.join("\r\n"),
+    "text/plain",
+  );
 }
 function exportPlan() {
   try {
     const { plan, included, skipped } = db.sync;
+    const portable = structuredClone(plan);
+    const scheduled = portable.products.some((p) => p.scheduledBuild);
+    for (const p of portable.products)
+      if (p.scheduledBuild) {
+        p.forecast = p.scheduledBuild;
+        delete p.scheduledBuild;
+      }
     show(
       "Scheduled receipts",
-      "<p>" +
+      (scheduled
+        ? "<p>This portable file uses approved build quantities as the forecast for offline compatibility. Use the original input file to replace the shared plan.</p>"
+        : "") +
+        "<p>" +
         esc(plan.title) +
         " · Base plan, without scenario adjustments. Confirm these orders are not already in the receipt schedule. Load the downloaded JSON in Demand Desk.</p>" +
         table([
@@ -4084,7 +11576,7 @@ function exportPlan() {
           () =>
             download(
               "scheduled-plan.json",
-              JSON.stringify(plan, null, 2),
+              JSON.stringify(portable, null, 2),
               "application/json",
             ),
           "download",
@@ -4327,14 +11819,14 @@ function settingsBody() {
             [
               esc(u.name),
               esc(u.login),
-              esc(u.role),
+              esc(u.role + (u.supplier ? " · " + u.supplier : "")),
               badge(u.active ? "Active" : "Disabled"),
             ],
             u.id === user.id ? null : () => member(u),
           ),
         ),
       ]) +
-      "</section><p>All members can read purchasing records. " +
+      "</section><p>Supplier accounts see released orders for their organization. Staff can read purchasing records. " +
       (db.policy?.solo
         ? "An Admin can approve their own submissions."
         : "A separate Approver or Admin must review each submission.") +
@@ -4423,7 +11915,29 @@ function member(u) {
   form(
     u ? "Edit " + u.login : "Add member",
     (u ? "" : field("Name", "name") + field("Login", "login")) +
-      field("Role", "role", u?.role || "Viewer", roles) +
+      field(
+        "Role",
+        "role",
+        u?.role || "Viewer",
+        u
+          ? u.role === "Supplier"
+            ? ["Supplier"]
+            : roles.filter((r) => r !== "Supplier")
+          : roles,
+      ) +
+      (u?.supplier
+        ? "<p>Supplier · " + esc(u.supplier) + "</p>"
+        : !u
+          ? '<div class="wide" id="supplierBinding" hidden>' +
+            field(
+              "Supplier organization",
+              "supplier",
+              "",
+              ["", ...db.suppliers.map((s) => s.name)],
+              "",
+            ) +
+            "</div>"
+          : "") +
       (u
         ? field("Access", "active", u.active ? "Active" : "Disabled", [
             "Active",
@@ -4437,7 +11951,7 @@ function member(u) {
         "password",
         (u ? "" : "required ") + 'autocomplete="new-password" minlength="12"',
       ) +
-      '<p class="wide">Requesters submit requests. Buyers manage sourcing, suppliers and orders. Approvers review submissions. Receivers record deliveries. Finance corrects and pays invoices recorded here before Ledger. Planners update demand. Viewers have read access. Admins manage the team and all workflows.</p>',
+      '<p class="wide">Requesters submit requests. Buyers manage sourcing, suppliers and orders. Approvers review submissions. Receivers record deliveries and returns. Quality inspects stock and verifies corrective actions. Finance manages invoices. Planners update demand. Viewers have read access. Admins manage the team and all workflows.</p>',
     u ? "Save access" : "Create account",
     (v) =>
       change({
@@ -4447,6 +11961,11 @@ function member(u) {
         active: v.active === "Active",
       }),
   );
+  if (!u)
+    $("dialog [name=role]").onchange = (e) => {
+      $("#supplierBinding").hidden = e.target.value !== "Supplier";
+      $("dialog [name=supplier]").required = e.target.value === "Supplier";
+    };
 }
 function password() {
   form(

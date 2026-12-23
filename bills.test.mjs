@@ -106,6 +106,10 @@ test("undoing a delivery finds the bills already paid for it", () => {
 });
 
 test("the server shows Ledger's bills and keeps them when a file is damaged", async (t) => {
+  let server;
+  t.after(async () => {
+    if (server?.kill("SIGKILL")) await once(server, "exit");
+  });
   const root = mkdtempSync(join(tmpdir(), "pm-bills-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const dir = join(root, "outbox", "ledger");
@@ -115,7 +119,7 @@ test("the server shows Ledger's bills and keeps them when a file is damaged", as
   const { port } = probe.address();
   probe.close();
   const base = "http://127.0.0.1:" + port;
-  const server = spawn(process.execPath, ["server.mjs"], {
+  server = spawn(process.execPath, ["server.mjs"], {
     cwd: new URL(".", import.meta.url),
     env: {
       ...process.env,
@@ -124,7 +128,6 @@ test("the server shows Ledger's bills and keeps them when a file is damaged", as
     },
     stdio: "ignore",
   });
-  t.after(() => server.kill("SIGKILL"));
   let cookie, state;
   async function call(path, body, status = 200) {
     const r = await fetch(base + "/api/" + path, {

@@ -323,6 +323,10 @@ test("needs become one request for each supplier and date", () => {
 });
 
 test("the server shows new needs, requests them and shares the link", async (t) => {
+  let server;
+  t.after(async () => {
+    if (server?.kill("SIGKILL")) await once(server, "exit");
+  });
   const root = folder(t),
     dir = join(root, "outbox", "desk");
   writeFileSync(join(root, "site.json"), JSON.stringify(site));
@@ -332,7 +336,7 @@ test("the server shows new needs, requests them and shares the link", async (t) 
   const { port } = probe.address();
   probe.close();
   const base = "http://127.0.0.1:" + port;
-  const server = spawn(process.execPath, ["server.mjs"], {
+  server = spawn(process.execPath, ["server.mjs"], {
     cwd: new URL(".", import.meta.url),
     env: {
       ...process.env,
@@ -341,7 +345,6 @@ test("the server shows new needs, requests them and shares the link", async (t) 
     },
     stdio: "ignore",
   });
-  t.after(() => server.kill("SIGKILL"));
   let cookie, state;
   async function call(path, body, status = 200) {
     const r = await fetch(base + "/api/" + path, {

@@ -300,9 +300,89 @@ export function merge(db, actions) {
   }
   return count;
 }
+export function rateAt(db, currency, date) {
+  return db.rates
+    ?.filter((r) => r.currency === currency && r.date <= date)
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+}
+export const convertCents = (amount, rate) =>
+  Number((BigInt(amount) * BigInt(rate) + 500000n) / 1000000n);
+export function vendorBase(db, o) {
+  if (!o.fx) return Math.round(payable(db, o).amount * 100);
+  const gross = o.lines.reduce(
+    (s, l) => s + BigInt(l.vendorCents) * BigInt(Math.round(l.qty * 1000)),
+    0n,
+  );
+  return (
+    Number((gross + 500n) / 1000n) -
+    (db.quality || [])
+      .filter((q) => q.po === o.id && q.credit)
+      .reduce((s, q) => s + q.vendorCents * q.rejected, 0)
+  );
+}
+export function vendorTotal(db, o, taxRate = 0) {
+  const base = vendorBase(db, o);
+  return base + Number((BigInt(base) * BigInt(taxRate) + 5000n) / 10000n);
+}
+export function payable(db, o) {
+  if (!o) return (cents(db.amount) + cents(db.extras || 0)) / 100;
+  const rows = (db.quality || []).filter((q) => q.po === o.id);
+  const hold = rows.some((q) => !["Accepted", "Credited"].includes(q.status));
+  const credit = rows.reduce((s, q) => s + (q.credit?.cents || 0), 0);
+  return {
+    hold,
+    credit: credit / 100,
+    amount: (Math.round(total(o) * 100) - credit) / 100,
+  };
+}
+export function invoiceIssues(db, invoice) {
+  const o = db.orders.find((o) => o.id === invoice.po);
+  if (!o) return ["Order unavailable"];
+  const issues = [],
+    net = payable(db, o);
+  if (o.status !== "Received") issues.push("Receipt incomplete");
+  if (net.hold) issues.push("Inspection or credit pending");
+  if (invoice.supplier !== o.supplier) issues.push("Supplier differs");
+  if (!invoice.lines || invoice.lines.length !== o.lines.length)
+    issues.push("Verify invoice lines");
+  else
+    o.lines.forEach((line, index) => {
+      const billed = invoice.lines[index];
+      const label = "Line " + (index + 1) + " · ";
+      if (billed.qty !== line.qty)
+        issues.push(label + "ordered quantity differs");
+      if (billed.qty !== line.received)
+        issues.push(label + "received quantity differs");
+      if (billed.price !== (o.fx ? line.vendorCents / 100 : line.price))
+        issues.push(label + "unit price differs");
+    });
+  if (o.fx && invoice.vendorAmount !== vendorTotal(db, o, invoice.tax?.rate))
+    issues.push("Supplier currency total differs");
+  if (invoice.tax && invoice.tax.base !== Math.round(net.amount * 100))
+    issues.push("Recalculate tax after credits");
+  if (
+    Math.round(invoice.amount * 100) !==
+    Math.round(net.amount * 100) + (invoice.tax?.amount || 0)
+  )
+    issues.push("Net amount differs");
+  return issues;
+}
+export function match(db, invoice) {
+  return ["Matched", "Paid"].includes(invoiceStatus(db, invoice));
+}
+export function discountCents(i, date, base = Math.round(i.amount * 100)) {
+  if (
+    !i.discount ||
+    !i.discountBy ||
+    date > i.discountBy ||
+    date < i.invoiceDate
+  )
+    return 0;
+  return Number((BigInt(base) * BigInt(i.discount) + 5000n) / 10000n);
+}
 const cents = (n) => Math.round(n * 100);
 // What an invoice asks for: ordered items plus shipping, tax and other charges.
-export const payable = (i) => (cents(i.amount) + cents(i.extras || 0)) / 100;
+
 export const delivered = (o) =>
   total({ lines: o.lines.map((l) => ({ ...l, qty: l.received })) });
 export const billed = (db, o, except) =>
@@ -335,7 +415,8 @@ export function paidFor(order, receipt, bills) {
 export function invoiceStatus(db, invoice) {
   if (invoice.status === "Paid") return "Paid";
   const o = db.orders.find((o) => o.id === invoice.po);
-  if (!o || !committed(o)) return "On hold";
+  if (invoice.lines) return invoiceIssues(db, invoice).length ? "On hold" : "Matched";
+  if (!o || !committed(o) || payable(db, o).hold) return "On hold";
   if (!invoice.amount) return "Matched";
   const at = db.invoices.indexOf(invoice);
   const used = db.invoices.reduce(
@@ -346,10 +427,8 @@ export function invoiceStatus(db, invoice) {
     0,
   );
   const claimed = used + cents(invoice.amount);
-  if (claimed <= cents(delivered(o))) return "Matched";
+  if (claimed <= cents(delivered(o)) - cents(payable(db, o).credit)) return "Matched";
   return open(o) && claimed <= cents(total(o))
     ? "Awaiting delivery"
     : "On hold";
 }
-export const match = (db, invoice) =>
-  ["Matched", "Paid"].includes(invoiceStatus(db, invoice));

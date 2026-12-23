@@ -26,6 +26,7 @@ export function validate(plan) {
     assert(int(m.stock) && int(m.safety) && int(m.lead,52) && int(m.multiple) && m.multiple>0 && label(m.supplier) && series(m.receipt), 'Invalid material settings for '+m.id);
   }
   for(const p of plan.products) {
+    if (p.scheduledBuild !== undefined) assert(series(p.scheduledBuild) && series(p.orders) && p.scheduledBuild.every((v,i)=>v>=p.orders[i]), 'Invalid production schedule');
     assert(series(p.forecast) && series(p.orders) && p.bom && typeof p.bom==='object' && !Array.isArray(p.bom) && Object.keys(p.bom).length>0, 'Invalid forecast, orders or BOM for '+p.id);
     for(const [id,n] of Object.entries(p.bom)) assert(materials.has(id) && int(n,1000) && n>0,'Invalid BOM component on '+p.id);
   }
@@ -35,7 +36,12 @@ export function calculate(input, options={}) {
   const p=validate(input), uplift=options.uplift??0, delay=options.delay??0;
   assert(int(uplift,100) && int(delay,4),'Invalid scenario');
   const weeks=Array.from({length:p.weeks},(_,i)=>shift(p.start,i*7));
-  const products=p.products.map(product=>({...product,build:weeks.map((_,i)=>Math.max(Math.ceil(product.forecast[i]*(100+uplift)/100),product.orders[i]))}));
+  const products=p.products.map(product=>({...product,build:weeks.map((_,i)=>{
+    const demand=Math.max(product.forecast[i],product.orders[i]);
+    const scenario=Math.max(Math.ceil(product.forecast[i]*(100+uplift)/100),product.orders[i]);
+    // Keep approved timing fixed. Only incremental scenario demand is added.
+    return (product.scheduledBuild?.[i]??demand)+(scenario-demand);
+  })}));
   const materials=p.materials.map(m=>{
     let baseline=m.stock, scenario=m.stock;
     // Opening stock is already sorted by rotation. Consume it before new supply.

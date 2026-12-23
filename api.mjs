@@ -1,4 +1,21 @@
+import {
+  supplierView,
+  supplierSummary,
+  externalActions,
+  reminders,
+} from "./portal.mjs";
+import { deliver, queue } from "./connectors.mjs";
+import { fetchRates, applyRates } from "./providers.mjs";
+import { treasuryReport } from "./treasury.mjs";
+import {
+  submissions,
+  reviewers,
+  supplierCompliance,
+  monitorCompliance,
+} from "./compliance.mjs";
 import { DatabaseSync } from "node:sqlite";
+import { supplierNotifications } from "./notifications.mjs";
+import { monitorRisk } from "./performance.mjs";
 import { day } from "./model.mjs";
 import { calculate } from "./desk/planning.mjs";
 import {
@@ -28,6 +45,8 @@ sql.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT NOT NULL,login TEXT UNIQUE NOT NULL,role TEXT NOT NULL,hash TEXT NOT NULL,active INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER,expires INTEGER);
 CREATE TABLE IF NOT EXISTS workspace(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL,data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS evidence(id TEXT PRIMARY KEY,supplier TEXT NOT NULL,filename TEXT NOT NULL,bytes BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS outbound(site TEXT PRIMARY KEY,journal TEXT,stamp TEXT);
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,uid INTEGER,actor TEXT,event TEXT,stamp TEXT);`);
 const get = (s, ...p) => sql.prepare(s).get(...p),
   run = (s, ...p) => sql.prepare(s).run(...p);
@@ -50,7 +69,21 @@ function verify(pw, stored) {
     timingSafeEqual(derive(pw, salt), Buffer.from(key, "hex"))
   );
 }
-const fields = "id,name,login,role,active";
+if (
+  !sql
+    .prepare("PRAGMA table_info(users)")
+    .all()
+    .some((c) => c.name === "supplier")
+)
+  sql.exec("ALTER TABLE users ADD COLUMN supplier TEXT");
+const fields = "id,name,login,role,active,supplier";
+const alerts = supplierNotifications(
+  sql,
+  process.env.PURCHASING_DB === ":memory:" ? {} : process.env,
+);
+const sendAlerts = () =>
+  alerts.flush().catch(() => console.error("Check supplier webhook settings"));
+if (alerts.status().enabled) setInterval(sendAlerts, 30000).unref();
 const byId = (id) => get("SELECT " + fields + " FROM users WHERE id=?", id);
 function addUser(v, role) {
   const login = String(v.login || "")
@@ -70,11 +103,12 @@ function addUser(v, role) {
   );
   return byId(
     run(
-      "INSERT INTO users(name,login,role,hash) VALUES(?,?,?,?)",
+      "INSERT INTO users(name,login,role,hash,supplier) VALUES(?,?,?,?,?)",
       name,
       login,
       role,
       hash(v.password),
+      role === "Supplier" ? v.supplier : null,
     ).lastInsertRowid,
   );
 }
@@ -194,7 +228,7 @@ function save(db, user) {
   numberSuppliers(db);
   run(
     "UPDATE workspace SET revision=revision+1,data=? WHERE id=1",
-    JSON.stringify(db),
+    serializeWorkspace(db),
   );
   stage(db, user);
 }
@@ -215,6 +249,12 @@ function catchUp() {
   share(true);
 }
 const attempts = new Map();
+import { accuracy, outlook as forecastOutlook } from "./forecast.mjs";
+import { monitorTower } from "./tower.mjs";
+function serializeWorkspace(db) {
+  monitorTower(db);
+  return JSON.stringify(db);
+}
 let lastCheck;
 function refreshExpiry() {
   const today = day();
@@ -223,9 +263,14 @@ function refreshExpiry() {
     const row = get("SELECT data FROM workspace");
     if (!row) return;
     const db = JSON.parse(row.data);
-    if (db.asOf === today) return;
-    reconcile(db);
-    const generated = replenish(db);
+    const recordAlerts = alerts.watch(db);
+    const notices = reminders(db) + monitorCompliance(db) + monitorRisk(db);
+    recordAlerts();
+    const refreshStock =
+      notices || db.asOf !== today || !db.inventory?.every((x) => x.cost);
+    if (!refreshStock && db.tower?.daily.at(-1)?.date === today) return;
+    if (refreshStock) reconcile(db);
+    const generated = refreshStock ? replenish(db) : [];
     if (generated.length)
       audit(
         { id: 0, name: "Replenishment", login: "system" },
@@ -269,14 +314,302 @@ setInterval(() => {
     shareFailed(err);
   }
 }, 60000).unref();
+import { ledgerReport, ledgerView } from "./ledger.mjs";
+import { cashReport } from "./payables.mjs";
+import { budgetReport } from "./budgets.mjs";
+import { agreement } from "./sourcing.mjs";
+import { liveTwin } from "./twin-plans.mjs";
+import { networkSummary } from "./network.mjs";
+import { exposure, continuityRoles } from "./continuity.mjs";
+import { portalDevelopment, replies } from "./development.mjs";
+import { scorecards } from "./performance.mjs";
+let refreshing = false;
+async function refreshFeed() {
+  if (refreshing) return;
+  const row = get("SELECT data FROM workspace");
+  if (!row || !JSON.parse(row.data).feed?.length) return;
+  refreshing = true;
+  try {
+    const rates = await fetchRates().catch(() => null);
+    transact(() => {
+      const db = JSON.parse(get("SELECT data FROM workspace").data);
+      if (!db.feed?.length) return;
+      const old = db.feedStatus;
+      let count = 0;
+      try {
+        if (!rates) throw Error();
+        count = applyRates(db, rates);
+      } catch {
+        db.feedStatus =
+          "ECB refresh failed. Check codes, network and last rate dates.";
+      }
+      if (!count && old === db.feedStatus) return;
+      audit(
+        { name: "Rate feed", login: "system", id: 0 },
+        db.feedStatus + " · " + count + " new rates",
+      );
+      run(
+        "UPDATE workspace SET revision=revision+1,data=? WHERE id=1",
+        serializeWorkspace(db),
+      );
+    });
+  } finally {
+    refreshing = false;
+  }
+}
+const pollFeed = () =>
+  refreshFeed().catch(() => console.error("Exchange rate refresh failed"));
+if (process.env.PURCHASING_DB !== ":memory:") {
+  pollFeed();
+  setInterval(pollFeed, 3600000).unref();
+}
+import {
+  fetchSignals,
+  mergeSignals,
+  forecasts,
+  feedState,
+  activeSignals,
+} from "./intelligence.mjs";
+let pollingRisk = false;
+export async function pollRisk(
+  now = Date.now(),
+  env = process.env,
+  send = fetch,
+) {
+  if (pollingRisk) return;
+  const row = get("SELECT data FROM workspace");
+  if (!row) return;
+  const site = JSON.parse(row.data)
+    .watches?.filter(
+      (s) => !s.stopped && (!s.checked || now - s.checked >= 900000),
+    )
+    .sort((a, b) => (a.checked || 0) - (b.checked || 0))[0];
+  if (!site) return;
+  pollingRisk = true;
+  try {
+    const updates = await fetchSignals(site, now, env, send);
+    transact(() => {
+      const db = JSON.parse(get("SELECT data FROM workspace").data);
+      const current = db.watches?.find((s) => s.id === site.id && !s.stopped);
+      if (!current || current.checked !== site.checked) return;
+      const count = mergeSignals(current, updates, now);
+      if (count)
+        audit(
+          { name: "Risk monitor", login: "system", id: 0 },
+          current.place + " · " + count + " new risk signals",
+        );
+      run(
+        "UPDATE workspace SET revision=revision+1,data=? WHERE id=1",
+        serializeWorkspace(db),
+      );
+    });
+  } finally {
+    pollingRisk = false;
+  }
+}
+if (process.env.PURCHASING_DB !== ":memory:") {
+  const tick = () =>
+    pollRisk().catch(() => console.error("Risk refresh failed"));
+  tick();
+  setInterval(tick, 15000).unref();
+}
+const sending = new Set();
 function snapshot(user, desk = false) {
   const { revision, data } = get("SELECT * FROM workspace");
   const db = JSON.parse(data);
-  if (!db.warehouses) reconcile(db);
-  if (desk)
+  if (user.role === "Supplier") {
+    check(!desk && user.supplier, "Supplier portal access only.", 403);
     return {
       revision,
       user,
+      db: {
+        ...supplierView(db, user.supplier),
+        demo: db.demo,
+        development: portalDevelopment(db, user.supplier),
+        compliance: supplierCompliance(db, user.supplier),
+      },
+    };
+  }
+  if (!db.warehouses) reconcile(db);
+  const cards = scorecards(db);
+  const risks = exposure(db, cards);
+  const estimates = forecasts(db);
+  for (const r of risks) {
+    const outlook = (r.outlook = estimates.get(r.id));
+    if (outlook.kinds.length)
+      r.signals.push(...outlook.kinds.map((k) => k + " signal"));
+    if (outlook.predictive) r.signals.push("Delay exposure");
+    if (outlook.elevated && r.risk === "Low") r.risk = "Watch";
+  }
+  const networkSites = networkSummary(db, risks);
+  const forecastAccess = ["Admin", "Planner", "Buyer", "Approver"].includes(
+    user.role,
+  );
+  const projection = forecastAccess ? forecastOutlook(db) : null;
+  if (!forecastAccess) delete db.prediction;
+  const budget = budgetReport(db);
+  const cash = cashReport(db, budget);
+  const treasury = treasuryReport(db, cash);
+  for (const contract of db.contracts)
+    contract.summary = agreement(db, contract);
+  if (desk)
+    return {
+      projection: projection
+        ? {
+            live: db.prediction?.live?.id,
+            pending: db.prediction?.runs.find((r) => r.status === "Pending")
+              ?.id,
+            dates: projection.dates,
+            capacity: projection.capacity,
+            publishedCapacity: db.prediction?.live?.capacity,
+            products: projection.products.map(
+              ({ id, count, model, signal, reason, forecast, signals }) => ({
+                id,
+                count,
+                model: model + (signals.length ? " + adjustment" : ""),
+                signal,
+                reason: signals.length ? "" : reason,
+                forecast,
+              }),
+            ),
+            materials: projection.materials.map(
+              ({ id, safety, qty, due, release, advice }) => ({
+                id,
+                safety,
+                qty,
+                due,
+                release,
+                advice,
+              }),
+            ),
+          }
+        : null,
+      tower:
+        continuityRoles.includes(user.role) && db.tower
+          ? {
+              stats: db.tower.daily.at(-1),
+              cases: db.tower.cases
+                .filter((c) => !c.closed)
+                .map(
+                  ({
+                    id,
+                    kind,
+                    ref,
+                    detail,
+                    next,
+                    status,
+                    owner,
+                    team,
+                    severity,
+                    due,
+                  }) => ({
+                    id,
+                    kind,
+                    ref,
+                    detail,
+                    next,
+                    status,
+                    owner,
+                    team,
+                    severity,
+                    due,
+                  }),
+                ),
+            }
+          : null,
+      twin: continuityRoles.includes(user.role) ? liveTwin(db, risks) : null,
+      networkSites: continuityRoles.includes(user.role) ? networkSites : [],
+      exposure: risks,
+      ledger: {
+        treasury,
+        feedStatus: db.feedStatus,
+        ...ledgerReport(db),
+        pending: queue(db).map((s) => ({
+          name: s.name,
+          count: (db.journals?.length || 0) - s.sent,
+        })),
+      },
+      supplierOrders: supplierSummary(db),
+      cash: cash.months,
+      budget: {
+        balances: budget.balances,
+        forecast: budget.forecast,
+        enforced: !!db.enforceBudgets,
+      },
+      sourcing: db.requests
+        .filter((r) => r.rfq && r.lines.some((l) => l.sku))
+        .map((r) => ({
+          id: r.rfq.id,
+          request: r.id,
+          materials: r.lines.map((l) => l.sku).filter(Boolean),
+          status: r.rfq.status,
+          deadline: r.rfq.deadline,
+          bids: r.rfq.bids.filter((b) => !b.replaced).length,
+          po: r.link,
+          supplier: r.rfq.award
+            ? db.orders.find((o) => o.id === r.link)?.supplier
+            : undefined,
+        })),
+      contracts: db.contracts
+        .filter((c) =>
+          ["Active", "Scheduled", "Expiring", "Expired", "Terminated"].includes(
+            c.summary.status,
+          ),
+        )
+        .map((c) => ({
+          id: c.id,
+          supplier: c.supplier,
+          status: c.summary.status,
+          due: c.due,
+          remaining: c.summary.remaining,
+        })),
+      quality: (db.quality || [])
+        .filter(
+          (q) =>
+            q.status === "Pending inspection" ||
+            q.status === "Rejected" ||
+            q.status === "Return authorized" ||
+            (q.scar && q.scar.status !== "Closed"),
+        )
+        .map((q) => ({
+          id: q.id,
+          po: q.po,
+          sku: q.sku,
+          supplier: q.supplier,
+          status: q.status,
+          held: q.shipment ? 0 : (q.rejected ?? q.qty),
+          scar: q.scar?.status,
+        })),
+      suppliers: cards.map(
+        ({
+          name,
+          materials,
+          rate,
+          risk,
+          overdue,
+          reviewDue,
+          orders,
+          development,
+          qualification: q,
+        }) => ({
+          development,
+          qualification: q.status,
+          blocked: q.blocked,
+          renewal: q.next,
+          name,
+          materials,
+          rate,
+          risk,
+          overdue,
+          reviewDue,
+          open: orders
+            .filter((o) => ["Open", "Overdue"].includes(o.outcome))
+            .map((o) => o.id),
+        }),
+      ),
+      revision,
+      user,
+      currency: db.currency,
       scenario: db.scenario,
       plan: db.sync?.plan,
       outlook: db.sync ? calculate(db.sync.plan, db.scenario) : undefined,
@@ -314,7 +647,15 @@ function snapshot(user, desk = false) {
             rotation,
             tracking,
             lots,
+            cost,
           }) => ({
+            costReview: cost.zero
+              ? "Zero cost"
+              : cost.estimated
+                ? "Includes estimates"
+                : "Recorded",
+            averageValue: cost.average,
+            fifoValue: cost.fifo,
             expired,
             expiring,
             blocked,
@@ -345,6 +686,47 @@ function snapshot(user, desk = false) {
           }),
         ),
     };
+  if (!reviewers.includes(user.role))
+    for (const s of db.suppliers) {
+      delete s.compliance;
+      delete s.development;
+    }
+  db.ledger = ledgerView(db);
+  db.treasury = treasury;
+  if (["Admin", "Finance"].includes(user.role))
+    db.connectors = queue(db).map((s) => ({
+      ...s,
+      uncertain: get("SELECT journal,stamp FROM outbound WHERE site=?", s.id),
+    }));
+  else {
+    delete db.banks;
+    if (user.role !== "Approver") delete db.runs;
+    delete db.statements;
+    delete db.deliveries;
+  }
+  db.cash = cash;
+  if (user.role === "Admin") db.notifications = alerts.status();
+  db.budgetReport = budget;
+  db.scorecards = cards;
+  db.exposure = risks;
+  db.projection = projection;
+  if (db.prediction)
+    for (const run of db.prediction.runs)
+      run.accuracy = accuracy(db.prediction, run);
+  if (!continuityRoles.includes(user.role)) {
+    delete db.tower;
+    delete db.twinPlans;
+    delete db.network;
+    delete db.continuity;
+    delete db.watches;
+  } else
+    for (const site of db.watches || []) {
+      site.health = ["news", "weather", "government"].map((k) =>
+        feedState(site, k),
+      );
+      const active = new Set(activeSignals(site).map((e) => e.id));
+      for (const e of site.signals) e.current = active.has(e.id);
+    }
   db.buyer = user.name;
   db.history = sql
     .prepare(
@@ -459,7 +841,7 @@ export async function api(req, res, path) {
           db.policy = { second: null, maximum: null, solo: true };
         if (v.company?.trim()) db.company = v.company.trim();
         numberSuppliers(db);
-        run("INSERT INTO workspace VALUES(1,1,?)", JSON.stringify(db));
+        run("INSERT INTO workspace VALUES(1,1,?)", serializeWorkspace(db));
         stage(db, u);
         audit(u, "Workspace initialized · " + v.mode);
         return u;
@@ -488,6 +870,35 @@ export async function api(req, res, path) {
       return send(200, snapshot(byId(account.id)));
     }
     check(user, "Please sign in.", 401);
+    if (user.role === "Supplier") {
+      check(!desk, "Supplier portal access only.", 403);
+      if (post && path === "/api/change")
+        check(
+          [...externalActions, ...submissions, ...replies, "password"].includes(
+            v.type,
+          ),
+          "Supplier portal access only.",
+          403,
+        );
+    }
+    if (!post && path.startsWith("/api/evidence/")) {
+      const row = get("SELECT * FROM evidence WHERE id=?", path.slice(14));
+      check(
+        row &&
+          (reviewers.includes(user.role) ||
+            (user.role === "Supplier" && user.supplier === row.supplier)),
+        "Document unavailable.",
+        404,
+      );
+      res.writeHead(200, {
+        "Content-Type": "application/octet-stream",
+        "Content-Disposition": 'attachment; filename="' + row.filename + '"',
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      });
+      res.end(row.bytes);
+      return;
+    }
     if (!post && ["/api/revision", "/api/desk/revision"].includes(path))
       return send(200, {
         revision: exists.revision,
@@ -511,11 +922,64 @@ export async function api(req, res, path) {
       404,
     );
     check(
-      !desk || ["plan", "scenario", "decision"].includes(v.type),
+      !desk ||
+        [
+          "plan",
+          "scenario",
+          "decision",
+          "reportDisruption",
+          "plantLoss",
+          "captureTwin",
+          "actualDemand",
+          "submitForecast",
+          "claimException",
+        ].includes(v.type),
       "Desk action required",
       403,
     );
     delete v.result;
+    let delivered, native;
+    if (v.type === "deliver") {
+      requireRole(user, "Finance");
+      const record = get("SELECT * FROM workspace");
+      check(
+        record.revision === v.revision && user.id === v.uid,
+        "Refresh before sending.",
+        409,
+      );
+      const data = JSON.parse(record.data);
+      const site = queue(data).find((s) => s.id === v.id);
+      check(site, "Unknown destination");
+      if (site.native) {
+        const journal = data.journals?.[site.sent];
+        check(journal, "No pending journal");
+        check(
+          !get("SELECT site FROM outbound WHERE site=?", site.id),
+          "Review previous delivery before retrying.",
+        );
+        run(
+          "INSERT INTO outbound VALUES(?,?,?)",
+          site.id,
+          journal.id,
+          new Date().toISOString(),
+        );
+        sending.add(site.id);
+        native = true;
+      }
+      try {
+        delivered = await deliver(data, v.id);
+      } catch {
+        check(
+          false,
+          native
+            ? "Unconfirmed. Reopen Connectors and check the provider before retrying."
+            : "Delivery unconfirmed. Check destination and retry with the same journal keys.",
+          502,
+        );
+      } finally {
+        sending.delete(site.id);
+      }
+    }
     delete v.steps;
     const message = transact(() => {
       const row = get("SELECT * FROM workspace");
@@ -527,8 +991,50 @@ export async function api(req, res, path) {
       const db = JSON.parse(row.data);
       if (!db.warehouses) reconcile(db);
       let msg;
-      if (v.type === "invite") {
+      if (v.type === "resolveDelivery") {
+        requireRole(user, "Finance");
+        const site = queue(db).find((s) => s.native && s.id === v.id);
+        const pending =
+          site && get("SELECT * FROM outbound WHERE site=?", site.id);
+        check(
+          pending &&
+            !sending.has(v.id) &&
+            pending.journal === db.journals?.[site.sent]?.id,
+          "No unresolved delivery available.",
+        );
+        const remote = v.data?.remote;
+        check(
+          typeof remote === "string" && remote.trim() && remote.length <= 120,
+          "Record provider ID or ABSENT after checking.",
+        );
+        if (remote.trim() !== "ABSENT")
+          delivered = [{ id: pending.journal, remote: remote.trim() }];
+        run("DELETE FROM outbound WHERE site=?", v.id);
+        msg =
+          site.name + " " + pending.journal + " reviewed · " + remote.trim();
+      }
+      if (delivered) {
+        const deliveries = (db.deliveries ??= {});
+        const log = (deliveries[v.id] ??= []);
+        for (const entry of delivered)
+          log.push({
+            ...(typeof entry === "string" ? { id: entry } : entry),
+            by: user.name,
+            time: new Date().toISOString(),
+          });
+        if (native) run("DELETE FROM outbound WHERE site=?", v.id);
+        msg ??= native
+          ? "Confirmed " + delivered[0].id + " · " + delivered[0].remote
+          : "Delivered " + delivered.length + " journals";
+      } else if (v.type === "resolveDelivery") {
+        // Absence confirmed by Finance, so the next send may retry this journal.
+      } else if (v.type === "invite") {
         requireRole(user);
+        if (v.role === "Supplier")
+          check(
+            db.suppliers.some((s) => s.name === v.supplier),
+            "Choose an existing supplier.",
+          );
         const u = addUser(v, v.role);
         msg = "Added " + u.login + " · " + u.role;
       } else if (v.type === "account") {
@@ -537,6 +1043,7 @@ export async function api(req, res, path) {
         check(
           other &&
             other.id !== user.id &&
+            (other.role === "Supplier") === (v.role === "Supplier") &&
             roles.includes(v.role) &&
             typeof v.active === "boolean",
           "Select a different team member.",
@@ -568,6 +1075,9 @@ export async function api(req, res, path) {
         run("DELETE FROM sessions WHERE uid=? AND token<>?", user.id, token);
         msg = "Password changed";
       } else {
+        if (!db.demo && (v.type === "submitBill" || (v.type === "reviewBill" && v.data?.accept)))
+          check(false, "Vendor bills are recorded in Ledger now.");
+        const recordAlerts = alerts.watch(db);
         const link = ["linkArrival", "unlinkArrival"].includes(v.type);
         const postArrival = v.type === "receive" && v.arrival !== undefined;
         if (postArrival || link) {
@@ -609,16 +1119,49 @@ export async function api(req, res, path) {
             ["transition", "undoReceipt"].includes(v.type)
           )
             bills.refresh();
-          checkBills(db, v, bills && !db.demo ? bills.records() : []);
+          if (!db.demo || v.type !== "invoice") checkBills(db, v, bills && !db.demo ? bills.records() : []);
           msg = apply(db, user, v);
         }
+        if (v.type === "supplierEvidence") {
+          const doc = db.suppliers.find((s) => s.name === v.id).compliance
+            .documents[0];
+          run(
+            "INSERT INTO evidence VALUES(?,?,?,?)",
+            doc.id,
+            v.id,
+            doc.filename,
+            Buffer.from(v.data.file, "base64"),
+          );
+        }
+        monitorCompliance(db);
+        monitorRisk(db);
+        recordAlerts();
         if (
           [
             "plan",
             "scenario",
             "decision",
+            "reportDisruption",
+            "updateDisruption",
+            "activatePlan",
+            "recoverPlan",
             "transition",
+            "reviewAck",
+            "dispatch",
+            "withdrawASN",
+            "acknowledge",
+            "awardRFQ",
+            "assignCenter",
+            "fundDocument",
+            "approveBudget",
+            "budgetControl",
+            "vendorCredit",
+            "reverse",
+            "settleRun",
+            "pay",
             "receive",
+            "inspect",
+            "shipReturn",
             "closeShort",
             "reopen",
             "withdraw",
@@ -639,11 +1182,13 @@ export async function api(req, res, path) {
             "warehouse",
             "bin",
             "policy",
-          ].includes(v.type)
+          ].includes(v.type) ||
+          v.type === "restoreForecast" ||
+          (v.type === "reviewForecast" && v.data?.decision === "Publish")
         ) {
           reconcile(db);
           const generated = replenish(db);
-          if (generated.length)
+          if (generated.length && user.role !== "Supplier")
             msg += " · Automatic requests " + generated.join(", ");
         }
       }
@@ -653,6 +1198,8 @@ export async function api(req, res, path) {
       return msg;
     });
     share();
+    if (v.type === "feed") setImmediate(pollFeed);
+    setImmediate(sendAlerts);
     return send(200, { ...snapshot(user, desk), message, result: v.result });
   } catch (e) {
     send(e.status || 400, {

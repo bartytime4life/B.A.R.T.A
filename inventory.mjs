@@ -11,6 +11,7 @@ import {
   ordered,
 } from "./trace.mjs";
 
+import { initializeCost, valueMovement, share } from "./costing.mjs";
 function valid(ok, message) {
   if (!ok) throw Object.assign(Error(message), { status: 400 });
 }
@@ -85,24 +86,29 @@ export function move(
   details = {},
 ) {
   locate(item);
-  bin(db, path);
+  valid(
+    !bin(db, path).quality || details.quality,
+    "Only Quality and vendor return workflows can move quarantined stock.",
+  );
   const next = (item.balances[path] || 0) + delta;
   valid(next >= 0, "Insufficient stock in " + path + ".");
   count(item.onHand + delta);
   item.balances[path] = count(next);
-  item.onHand += delta;
-  db.movements.unshift({
+  const entry = {
     sku: item.id,
     bin: path,
     binBalance: next,
     delta,
-    balance: item.onHand,
+    balance: item.onHand + delta,
     reason,
     by,
     reference,
     time: new Date().toISOString(),
     ...details,
-  });
+  };
+  valueMovement(item, entry);
+  item.onHand += delta;
+  db.movements.unshift(entry);
 }
 export function prepare(db) {
   db.inventory ??= [];
@@ -114,7 +120,10 @@ export function prepare(db) {
       bins: [{ code: "GENERAL", available: true }],
     },
   ];
-  for (const x of db.inventory) locate(x);
+  for (const x of db.inventory) {
+    locate(x);
+    initializeCost(x);
+  }
   for (const m of db.movements) {
     if (!m.bin) {
       m.bin = home;
@@ -192,6 +201,7 @@ export function configure(db, c, user) {
   };
   const values = {
     ...configureTrace(current, v),
+    inspection: v.inspection ?? current?.inspection ?? false,
     site: v.site ?? current?.site ?? "",
     defaultBin: v.defaultBin ?? current?.defaultBin ?? home,
     name: label(v.name),
@@ -228,6 +238,18 @@ export function configure(db, c, user) {
       (!v.auto || v.price > 0),
     "Enter a positive unit cost for automatic requests.",
   );
+  valid(typeof values.inspection === "boolean", "Check the inspection rule.");
+  if (current && current.tracking !== values.tracking)
+    valid(
+      !db.quality?.some(
+        (q) =>
+          q.sku === id &&
+          ["Pending inspection", "Rejected", "Return authorized"].includes(
+            q.status,
+          ),
+      ),
+      "Resolve quarantined units before changing tracking.",
+    );
   if (current) Object.assign(current, values);
   else {
     const x = { ...values, id, onHand: 0 };
@@ -252,8 +274,22 @@ export function receiveUnits(
   identify = false,
 ) {
   bin(db, path);
+  let remaining = qty,
+    charges = source.landed || 0;
+  const pricing = (n) => {
+    if (!source.receipt) return {};
+    const landed = share(charges, n, remaining);
+    remaining -= n;
+    charges -= landed;
+    return {
+      landed,
+      unitCents: source.unitCents,
+      receipt: source.receipt,
+      quality: !!source.quality,
+    };
+  };
   if (!tracked(x)) {
-    move(db, x, qty, reason, user.name, source.po || "", path);
+    move(db, x, qty, reason, user.name, source.po || "", path, pricing(qty));
     return;
   }
   if (identify)
@@ -271,7 +307,11 @@ export function receiveUnits(
       user.name,
       source.po || "",
       path,
-      { ...traceRef(l, l.job), assigned: identify ? l.bins[path] : 0 },
+      {
+        ...pricing(l.bins[path]),
+        ...traceRef(l, l.job),
+        assigned: identify ? l.bins[path] : 0,
+      },
     );
 }
 // Take a mistaken purchase receipt back out of stock.
@@ -424,7 +464,7 @@ export function transfer(db, c, user) {
       l.bins[from] -= n;
       l.bins[to] = (l.bins[to] || 0) + n;
     }
-    const trace = l ? traceRef(l) : {};
+    const trace = { transfer: true, ...(l ? traceRef(l) : {}) };
     move(
       db,
       x,
@@ -458,7 +498,10 @@ export function stockLine(db, line, sku, path) {
   count(line.qty, 1);
   line.sku = sku;
   line.bin = path ?? x.defaultBin;
-  bin(db, line.bin);
+  valid(
+    !bin(db, line.bin).quality,
+    "Select a receiving bin outside quarantine.",
+  );
 }
 export function supply(db) {
   const plan = structuredClone(db.plan),
@@ -488,10 +531,11 @@ export function supply(db) {
   }
   for (const o of db.orders.filter(committed)) {
     if (plan.purchasingOrders?.includes(o.id)) continue;
-    const index = Math.floor(
-      (Date.parse(o.due) - Date.parse(plan.start)) / 604800000,
-    );
-    for (const l of o.lines) {
+    if (o.portal?.ack?.status === "Declined") {
+      skipped.push(o.id);
+      continue;
+    }
+    for (const [n, l] of o.lines.entries()) {
       const m = plan.materials.find((m) => m.id === l.sku);
       if (!m) continue;
       const qty = l.qty - l.received;
@@ -499,22 +543,41 @@ export function supply(db) {
         if (qty) skipped.push(o.id);
         continue;
       }
-      if (
-        qty &&
-        (index < 0 || index >= plan.weeks || m.receipt[index] + qty > 1000000)
-      ) {
-        skipped.push(o.id);
-        continue;
+      const parts = (o.portal?.shipments || [])
+        .filter((s) => s.status === "In transit" && s.remaining[n] > 0)
+        .map((s) => ({ date: s.eta, qty: s.remaining[n], asn: s.id }));
+      const rest = qty - parts.reduce((s, x) => s + x.qty, 0);
+      valid(rest >= 0, "Shipment quantity exceeds open supply.");
+      if (rest || !parts.length)
+        parts.push({
+          date:
+            o.portal?.ack?.status === "Confirmed" ? o.portal.ack.date : o.due,
+          qty: rest,
+        });
+      let received = l.received;
+      for (const part of parts) {
+        const index = Math.floor(
+          (Date.parse(part.date) - Date.parse(plan.start)) / 604800000,
+        );
+        if (
+          part.qty &&
+          (index < 0 ||
+            index >= plan.weeks ||
+            m.receipt[index] + part.qty > 1000000)
+        ) {
+          skipped.push(o.id);
+          continue;
+        }
+        if (part.qty) m.receipt[index] += part.qty;
+        included.push({
+          id: o.id,
+          material: m.id,
+          ...part,
+          received,
+          bin: l.bin,
+        });
+        received = 0;
       }
-      if (qty) m.receipt[index] += qty;
-      included.push({
-        id: o.id,
-        material: m.id,
-        qty,
-        date: o.due,
-        received: l.received,
-        bin: l.bin,
-      });
     }
   }
   plan.purchasingOrders = [
@@ -558,7 +621,7 @@ export function recommendations(db) {
         o.lines.some((l) => l.sku === x.id),
     );
     const outstanding = orders
-      .filter(open)
+      .filter((o) => open(o) && o.portal?.ack?.status !== "Declined")
       .flatMap((o) => o.lines)
       .filter((l) => l.sku === x.id);
     const incoming = outstanding
@@ -583,17 +646,23 @@ export function recommendations(db) {
       : low
         ? "Reorder point"
         : "Stock covered";
-    const hold = x.pending
-      ? "Identify stock"
-      : qty && x.elsewhere >= qty
-        ? "Transfer available"
-        : qty && (qty > 1000000 || x.onHand + qty > 1000000)
-          ? "Review quantity"
-          : qty &&
-              db.policy?.maximum != null &&
-              Math.round(x.price * qty * 100) / 100 > db.policy.maximum
-            ? "Over order limit"
-            : "";
+    const hold =
+      qty &&
+      db.quality?.some(
+        (q) => q.sku === x.id && q.status === "Pending inspection",
+      )
+        ? "Inspection pending"
+        : x.pending
+          ? "Identify stock"
+          : qty && x.elsewhere >= qty
+            ? "Transfer available"
+            : qty && (qty > 1000000 || x.onHand + qty > 1000000)
+              ? "Review quantity"
+              : qty &&
+                  db.policy?.maximum != null &&
+                  Math.round(x.price * qty * 100) / 100 > db.policy.maximum
+                ? "Over order limit"
+                : "";
     x.summary = {
       position,
       external,

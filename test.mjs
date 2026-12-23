@@ -6,7 +6,7 @@ import { setup as arrivalWorkspace } from "./arrival-test-server.mjs";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { calculate, exportActions } from "./desk/planning.mjs";
-import { parseCSV, blank, merge, invoiceStatus } from "./model.mjs";
+import { parseCSV, blank, merge, day, invoiceStatus } from "./model.mjs";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 const list = calculate(JSON.parse(readFileSync("desk/demo.json"))).actions;
 const db = blank();
@@ -15,6 +15,11 @@ assert.equal(merge(db, list), 0);
 const checkout = process.env.TEST_DESK;
 process.env.PORT = checkout ? "4320" : "4397";
 process.env.PURCHASING_DB = ":memory:";
+process.env.ACCOUNTING_SQLITE = ":memory:";
+process.env.ACCOUNTING_ENTITY = "TEST";
+delete process.env.ACCOUNTING_URL;
+delete process.env.QBO_REALM;
+delete process.env.XERO_TENANT;
 delete process.env.PUBLIC_ORIGIN;
 delete process.env.TLS_CERT;
 delete process.env.TLS_KEY;
@@ -121,6 +126,15 @@ try {
     await fill(p, "password", password);
     await click(p, "Sign in");
     await click(p, po);
+    const current = await state(p);
+    const refused = await post(p, {
+      type: "invoice",
+      data: { id: "TEST-01", po, amount: 1, due: "2099-01-01" },
+      revision: current.revision,
+      uid: current.user.id,
+    });
+    assert.equal(refused.status(), 400);
+    assert.equal(await p.getByRole("button", { name: "Invoice", exact: true }).count(), 0);
     await click(p, "Production use");
     await p.getByRole("checkbox", { name: "26 inch wheel" }).check();
     await click(p, "Save");
@@ -205,6 +219,500 @@ try {
   const desk = watch(await p.context().newPage());
   await desk.goto(checkout ? "http://127.0.0.1:3000/" : base + "/desk/");
   await desk.waitForSelector("#actions select");
+  {
+    const demoPlan = (await state(p)).db.plan;
+    const replacePlan = async (plan) => {
+      const snapshot = await state(p);
+      assert.equal(
+        (
+          await post(p, {
+            type: "plan",
+            plan,
+            uid: snapshot.user.id,
+            revision: snapshot.revision,
+          })
+        ).status(),
+        200,
+      );
+      await p.reload();
+    };
+    // Keep this exercise in the forecast horizon even as the fixed demo ages.
+    const original = {
+      ...demoPlan,
+      start: day(7 - ((new Date(day() + "T00:00:00Z").getUTCDay() + 6) % 7)),
+    };
+    await replacePlan(original);
+    const anchor = Math.min(Date.parse(original.start), Date.parse(day()));
+    const monday = anchor - ((new Date(anchor).getUTCDay() + 6) % 7) * 86400000;
+    const actuals = [
+      "Product,Week,Actual",
+      ...["FRAME", "DECK"].flatMap((id, k) =>
+        Array.from({ length: 32 }, (_, i) =>
+          [
+            id,
+            new Date(monday - (32 - i) * 604800000).toISOString().slice(0, 10),
+            k
+              ? 12 + Math.floor(i * 0.7) + [2, 8, 6, 3, 1][i % 5]
+              : 30 + i + [0, 7, 11, 4][i % 4],
+          ].join(","),
+        ),
+      ),
+    ].join("\n");
+    await click(p, "Demand intelligence");
+    await click(p, "Import weekly actuals");
+    await fill(p, "csv", actuals);
+    await click(p, "Import actuals");
+    await wait(p, "64 actuals imported");
+    await click(p, "Demand signal");
+    await fill(p, "delta", "20");
+    await fill(p, "notes", "Extra production run");
+    await click(p, "Update signal");
+    await wait(p, "Demand signals");
+    const projected = (await state(p)).db.projection;
+    const last = projected.products[0].forecast[3];
+    assert.ok(last > projected.products[0].orders[3] + 2);
+    await click(p, "Add work center");
+    await fill(p, "name", "Final assembly");
+    await fill(p, "rate0", "10");
+    await fill(p, "regular0", "1200");
+    await click(p, "Copy first week to all");
+    await fill(p, "regular3", String((last - 2) * 10));
+    await click(p, "Save capacity");
+    await wait(p, "Final assembly · Capacity saved");
+    await desk.locator("#buildsProposed").waitFor({ state: "attached" });
+    assert.equal((await state(p)).db.projection.capacity.moves[0].qty, 2);
+
+    await desk.locator("#forecastPanel summary").click();
+    await desk
+      .locator("#sensedProducts")
+      .getByText(/adjustment/)
+      .first()
+      .waitFor();
+    await desk
+      .getByRole("button", { name: "Submit supply plan", exact: true })
+      .waitFor();
+    desk.once("dialog", (d) => d.accept());
+    await click(desk, "Submit supply plan");
+    await desk
+      .locator("#forecastPanel summary")
+      .filter({ hasText: "FC-1 pending" })
+      .waitFor();
+    await r.reload();
+    await click(r, "Demand intelligence");
+    await click(r, "FC-1");
+    await click(r, "Review supply plan");
+    await fill(r, "notes", "Weekly requirements checked");
+    await click(r, "Record forecast review");
+    await wait(r, "FC-1 · Published");
+    await desk
+      .locator("#forecastPanel summary")
+      .filter({ hasText: "FC-1 live" })
+      .waitFor();
+    await desk.locator("#buildsPublished").waitFor({ state: "attached" });
+    const live = (await state(p)).db;
+    assert.equal(live.sync.plan.products[0].scheduledBuild[3], last - 2);
+    assert.equal(live.sync.plan.products[0].forecast[3], last);
+    assert.equal(live.prediction.live.capacity.moves.length, 1);
+    const driver = await desk
+      .locator("#drivers tbody tr")
+      .first()
+      .locator("td")
+      .last()
+      .textContent();
+    assert.ok(
+      driver.startsWith(String(last - 2)) &&
+        driver.includes("Forecast " + last),
+    );
+    await p.reload();
+    await click(p, "Demand Desk");
+    await click(p, "Export plan");
+    const pendingDownload = p.waitForEvent("download");
+    await click(p, "Download plan");
+    const portable = JSON.parse(
+      readFileSync(await (await pendingDownload).path(), "utf8"),
+    );
+    assert.equal(portable.products[0].scheduledBuild, undefined);
+    assert.deepEqual(
+      calculate(portable).products[0].build,
+      live.sync.plan.products[0].scheduledBuild,
+    );
+    assert.deepEqual(live.plan, original);
+    assert.notDeepEqual(
+      live.sync.plan.products[0].forecast,
+      original.products[0].forecast,
+    );
+    await p.reload();
+    await click(p, "Demand intelligence");
+    p.once("dialog", (d) => d.accept());
+    await click(p, "Restore original");
+    await wait(p, "Original forecast restored");
+    assert.deepEqual((await state(p)).db.sync.plan.products, original.products);
+    await desk
+      .locator("#forecastPanel summary")
+      .filter({ hasText: "Original plan" })
+      .waitFor();
+    await desk.locator("#forecastPanel summary").click();
+    await replacePlan(demoPlan);
+    await r.locator("aside [title=Approvals]").click();
+    await p.reload();
+  }
+  const firstCase = (await state(p)).db.tower.cases.find((c) => !c.closed);
+  assert.ok(firstCase);
+  await click(p, "Control tower");
+  await desk.locator("#towerPanel summary").click();
+  await click(desk, "Claim " + firstCase.id);
+  await p
+    .locator(".towerList tr")
+    .filter({ hasText: firstCase.id })
+    .filter({ hasText: "Working" })
+    .first()
+    .waitFor();
+  await click(p, firstCase.id);
+  await click(p, "Submit response");
+  await fill(p, "notes", "Confirmed arrival and revised sequencing");
+  await click(p, "Record decision");
+  await wait(p, firstCase.id + " · Review");
+  await r.reload();
+  await click(r, "Control tower");
+  await click(r, firstCase.id);
+  await click(r, "Review response");
+  await fill(r, "notes", "Confirmed with planning");
+  await click(r, "Record decision");
+  await wait(r, firstCase.id + " · Monitoring");
+  await desk
+    .locator("#towerQueue tr")
+    .filter({ hasText: firstCase.id })
+    .filter({ hasText: "Monitoring" })
+    .first()
+    .waitFor();
+  const sharedTower = await p.evaluate(
+    async () => (await (await fetch("/api/desk/state")).json()).tower,
+  );
+  assert.equal(
+    sharedTower.cases.find((c) => c.id === firstCase.id).status,
+    "Monitoring",
+  );
+  assert.ok(sharedTower.cases.every((c) => !c.log));
+  assert.equal(sharedTower.rules, undefined);
+  await click(p, "Executive dashboard");
+  await wait(p, "Supplier exposure");
+  await click(p, "30 days");
+  await wait(p, "Daily operations");
+  await click(p, "Operations");
+  await wait(p, "Exception queue");
+  await click(p, "Response rules");
+  await p
+    .locator("dialog")
+    .getByRole("button", { name: "Inbound", exact: true })
+    .click();
+  await fill(p, "critical", "0");
+  await click(p, "Save rule");
+  await wait(p, "Inbound routed to Buyer · Critical 0d · High 3d");
+  assert.equal(
+    (await state(p)).db.tower.rules.find((rule) => rule.kind === "Inbound")
+      .critical,
+    0,
+  );
+  await desk.locator("#towerPanel summary").click();
+  await r.locator("aside [title=Approvals]").click();
+  await p.reload();
+  const openContinuity = async (page) => {
+    await page.reload();
+    await click(page, "Scorecards");
+    await click(page, "Continuity");
+    await page
+      .locator("dialog")
+      .getByRole("button", { name: "STEEL", exact: true })
+      .click();
+  };
+  const openIntelligence = async () => {
+    await p.reload();
+    await click(p, "Scorecards");
+    await click(p, "Continuity");
+    await click(p, "Risk intelligence");
+  };
+  await openIntelligence();
+  await click(p, "Monitor location");
+  await fill(p, "place", "Panama");
+  await fill(p, "lat", "9");
+  await fill(p, "lon", "-79");
+  await fill(p, "skus", "STEEL");
+  await click(p, "Start monitoring");
+  await wait(p, "Monitoring Panama");
+  const { pollRisk } = await import("./api.mjs");
+  const timestamp = Date.now();
+  const sendRisk = async (url) =>
+    Response.json(
+      url.hostname === "www.gov.uk"
+        ? { results: [] }
+        : url.hostname.includes("meteo")
+          ? {
+              daily: {
+                time: Array.from({ length: 7 }, (_, i) =>
+                  new Date(timestamp + i * 86400000).toISOString().slice(0, 10),
+                ),
+                precipitation_sum: [55, 0, 0, 0, 0, 0, 0],
+                wind_gusts_10m_max: Array(7).fill(20),
+              },
+            }
+          : {
+              articles: [
+                {
+                  title: "Panama port strike",
+                  seendate: new Date(timestamp).toISOString(),
+                  url: "https://example.org/article",
+                },
+              ],
+            },
+    );
+  await pollRisk(timestamp, { RISK_WEATHER_MODE: "noncommercial" }, sendRisk);
+  await desk.waitForFunction(() =>
+    [...document.querySelectorAll("#continuityRows tbody tr")].some(
+      (tr) =>
+        tr.cells[0].textContent === "STEEL" && tr.cells[12].textContent === "2",
+    ),
+  );
+  await openIntelligence();
+  await p
+    .locator("dialog tr")
+    .filter({ hasText: "Panama port strike" })
+    .click();
+  await click(p, "Review signal");
+  await p.selectOption("dialog [name=status]", "Dismissed");
+  await fill(p, "notes", "Not our route");
+  await click(p, "Save review");
+  await wait(p, "Panama · News Dismissed");
+  await desk.waitForFunction(() =>
+    [...document.querySelectorAll("#continuityRows tbody tr")].some(
+      (tr) =>
+        tr.cells[0].textContent === "STEEL" && tr.cells[12].textContent === "1",
+    ),
+  );
+  await openIntelligence();
+  await p.locator("dialog table").first().getByText("Panama").click();
+  await click(p, "Stop monitoring");
+  await click(p, "Stop watch");
+  await wait(p, "Stopped monitoring Panama");
+  await desk.waitForFunction(() =>
+    [...document.querySelectorAll("#continuityRows tbody tr")].some(
+      (tr) =>
+        tr.cells[0].textContent === "STEEL" &&
+        tr.cells[11].textContent === "Off",
+    ),
+  );
+  const network = async () => {
+    await p.reload();
+    await click(p, "Scorecards");
+    await click(p, "Continuity");
+    await click(p, "Supplier network");
+  };
+  const addFacility = async (name, supplier, lon) => {
+    await network();
+    await click(p, "Add facility");
+    for (const [k, v] of Object.entries({
+      name,
+      supplier,
+      lon,
+      lat: "39",
+      region: "Central",
+    }))
+      await fill(p, k, v);
+    await click(p, "Save facility");
+    await wait(p, name + " · Facility saved");
+  };
+  await addFacility("Rolling mill", "Prairie Metals", "-96");
+  await addFacility("Ore depot", "Ore supply", "-112");
+  await network();
+  await click(p, "Locate Rolling mill");
+  await click(p, "Map material");
+  await click(p, "Save mapping");
+  await wait(p, "STEEL · Mapped to Rolling mill");
+  await network();
+  await click(p, "Locate Rolling mill");
+  await click(p, "Add upstream");
+  await click(p, "Link facility");
+  await wait(p, "Ore depot → Rolling mill linked");
+  const openTwin = async (page) => {
+    await page.reload();
+    await click(page, "Scorecards");
+    await click(page, "Digital twin");
+  };
+  await openTwin(p);
+  await click(p, "Sensitivity grid");
+  assert.equal(await p.locator("dialog .twinCase").count(), 20);
+  await p.locator(".twinCase button").last().click();
+  await wait(p, "Supply chain digital twin");
+  await click(p, "What-if scenario");
+  await fill(p, "uplift", "30");
+  await fill(p, "delay", "2");
+  await p.selectOption("dialog [name=site]", "Ore depot");
+  await click(p, "Run what-if");
+  await click(p, "Save scenario");
+  await fill(p, "name", "Mill delay");
+  await click(p, "Submit scenario");
+  await wait(p, "TWIN-1 · Scenario saved");
+  assert.equal((await state(p)).db.scenario.uplift, 0);
+  await openTwin(r);
+  await click(r, "TWIN-1");
+  await click(r, "Review contingency");
+  await fill(r, "notes", "Recovery reviewed");
+  await click(r, "Record review");
+  await wait(r, "TWIN-1 · Approved");
+  await desk.waitForFunction(() =>
+    document.querySelector("#twinSaved")?.textContent.includes("Approved"),
+  );
+  await desk.locator("#twinPanel summary").click();
+  await click(desk, "Save contingency scenario");
+  await desk.waitForFunction(() =>
+    document.querySelector("#twinSaved")?.textContent.includes("TWIN-2"),
+  );
+  await openTwin(p);
+  await click(p, "TWIN-1");
+  await click(p, "Complete");
+  await fill(p, "notes", "Responses checked");
+  await click(p, "Record completion");
+  await wait(p, "TWIN-1 · Approved");
+  assert.equal(
+    (await state(p)).db.twinPlans.find((x) => x.id === "TWIN-1").done.length,
+    1,
+  );
+  await network();
+  await click(p, "Locate Ore depot");
+  await click(p, "Simulate outage");
+  await fill(p, "days", "56");
+  await click(p, "Run simulation");
+  await wait(p, "Outage simulation");
+  await wait(p, "2 linked products");
+  assert.equal((await state(p)).db.network.events.length, 0);
+  await p.keyboard.press("Escape");
+  await desk.waitForFunction(() =>
+    document.querySelector("#networkRows")?.textContent.includes("STEEL"),
+  );
+  await desk.locator("#continuityPanel summary").click();
+  await click(desk, "Outage · Ore depot");
+  await desk.fill("dialog [name=title]", "Upstream flood");
+  await desk.fill("dialog [name=due]", day(60));
+  await click(desk, "Report disruption");
+  await desk.waitForSelector("dialog", { state: "hidden" });
+  await desk.waitForFunction(() =>
+    document
+      .querySelector("#continuityRows")
+      ?.textContent.includes("Ore depot"),
+  );
+  await network();
+  await click(p, "Locate Ore depot");
+  await click(p, "Restore facility");
+  await fill(p, "notes", "Resumed");
+  await click(p, "Confirm restoration");
+  await wait(p, "Ore depot · Restored");
+  await desk.waitForFunction(
+    () =>
+      !document
+        .querySelector("#continuityRows")
+        ?.textContent.includes("Ore depot"),
+  );
+
+  await click(desk, "Report · STEEL");
+  await desk.fill("dialog [name=title]", "Mill outage");
+  await desk.fill("dialog [name=due]", day(5));
+  await click(desk, "Report disruption");
+  await desk.waitForSelector("dialog", { state: "hidden" });
+  await openContinuity(p);
+  await wait(p, "Mill outage");
+  await click(p, "Add alternate");
+  await p.selectOption("dialog [name=supplier]", "Apex Industrial");
+  await fill(p, "region", "South");
+  await click(p, "Submit alternate");
+  await wait(p, "STEEL · Alternate submitted");
+  await openContinuity(p);
+  await click(p, "Create plan");
+  await fill(p, "owner", "Buyer");
+  await fill(p, "trigger", "Supplier outage");
+  await fill(p, "steps", "Verify stock");
+  await click(p, "Submit plan");
+  await wait(p, "STEEL · Plan submitted");
+  await openContinuity(r);
+  await click(r, "ALT-1");
+  await click(r, "Review alternate");
+  await fill(r, "notes", "Capacity checked");
+  await click(r, "Save decision");
+  await wait(r, "STEEL · ALT-1 Approved");
+  await openContinuity(r);
+  await click(r, "Review plan");
+  await fill(r, "notes", "Plan checked");
+  await click(r, "Save decision");
+  await wait(r, "STEEL · BCP-1 Approved");
+  await openContinuity(p);
+  await click(p, "ALT-1");
+  await click(p, "Activate recovery");
+  await fill(p, "notes", "Bridge supply");
+  await click(p, "Activate response");
+  await wait(p, "STEEL · Recovery activated");
+  await desk.waitForFunction(() =>
+    [...document.querySelectorAll("#continuityRows tbody tr")].some(
+      (tr) =>
+        tr.cells[0].textContent === "STEEL" &&
+        tr.cells[8].textContent === "Apex Industrial",
+    ),
+  );
+  await openContinuity(p);
+  await click(p, "Simulate delay");
+  await p.selectOption("dialog [name=backup]", { index: 1 });
+  await click(p, "Compare balances");
+  await wait(p, "Delay impact · STEEL");
+  const balances = await p
+    .locator("dialog tbody tr")
+    .nth(1)
+    .locator("td")
+    .allTextContents();
+  assert.equal(Number(balances[4]) - Number(balances[3]), 25);
+  await click(p, "Back to material");
+  await click(p, "Recovery requisition");
+  assert.equal(await p.inputValue("dialog [name=supplier]"), "Apex Industrial");
+  await p.keyboard.press("Escape");
+  await openContinuity(p);
+  await click(p, "INC-1");
+  await click(p, "Update incident");
+  await p.selectOption("dialog [name=status]", "Resolved");
+  await fill(p, "notes", "Mill reopened");
+  await click(p, "Save update");
+  await wait(p, "STEEL · INC-1 Resolved");
+  await openContinuity(p);
+  await click(p, "End recovery");
+  await fill(p, "notes", "Returned to normal");
+  await click(p, "Close response");
+  await wait(p, "STEEL · Recovery closed");
+  await r.locator("aside [title=Approvals]").click();
+  await click(p, "Budgets");
+  await click(p, "New cost center");
+  await fill(p, "code", "FAB");
+  await fill(p, "department", "Operations");
+  await fill(p, "name", "Fabrication");
+  await click(p, "Save center");
+  await click(p, "New budget");
+  await fill(p, "start", "2025-01-01");
+  await fill(p, "end", "2032-12-31");
+  await fill(p, "limit", "1000000");
+  await fill(p, "limit_FAB", "950000");
+  await fill(p, "reason", "Annual purchases");
+  await click(p, "Submit budget");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  const budget = (await state(p)).db.budgets[0];
+  await click(r, budget.id);
+  await click(r, "Approve budget");
+  await fill(r, "reason", "Reviewed limits");
+  await click(r, "Confirm approval");
+  await desk.waitForFunction(() =>
+    document.querySelector("#budgetTotals")?.textContent.includes("FAB"),
+  );
+  await p.reload();
+  await click(p, budget.id);
+  await wait(p, "Funding ledger");
+  await p.keyboard.press("Escape");
+  await click(p, "Financial forecast");
+  await wait(p, "Additional production needs");
+  await p.keyboard.press("Escape");
+  await click(p, "Demand Desk");
   await desk.selectOption("#uplift", "10");
   await desk.waitForFunction(
     () => document.querySelector("#uplift").value === "10",
@@ -223,6 +731,7 @@ try {
   await p.locator("tbody tr").first().click();
   await click(p, "Create requisition");
   await fill(p, "price", "12");
+  await p.selectOption("dialog [name=center]", "FAB");
   await click(p, "Submit request");
   await wait(p, "Requires an independent approver.");
   assert.equal(
@@ -257,6 +766,28 @@ try {
   await r.keyboard.press("Escape");
   assert.equal((await post(p, self)).status(), 409);
   await p.keyboard.press("Escape");
+  await click(p, "Contracts");
+  await click(p, "New contract");
+  await fill(p, "supplier", "Vendor Test");
+  await fill(p, "name", "Supply terms");
+  await fill(p, "value", "1000000");
+  await click(p, "Save contract");
+  await wait(p, "Supply terms");
+  const ct = (await state(p)).db.contracts[0].id;
+  await click(p, ct);
+  await click(p, "Submit contract");
+  await click(r, ct);
+  await click(r, "Approve contract");
+  await r.waitForSelector("dialog", { state: "hidden" });
+  await p.reload();
+  await click(p, ct);
+  await click(p, "Record signature");
+  await fill(p, "reason", "Signed A");
+  await click(p, "Activate agreement");
+  await desk.waitForFunction(
+    (id) => document.querySelector("#agreementRows")?.textContent.includes(id),
+    ct,
+  );
   await click(p, "Requisitions");
   await p.waitForFunction(() =>
     document.querySelector("tbody tr").innerText.includes("Approved"),
@@ -265,12 +796,41 @@ try {
   await click(p, "Record quote");
   await fill(p, "supplier", "Vendor Test");
   await click(p, "Add quote");
-  await p.getByText("Select", { exact: true }).click();
-  await click(p, "Save draft");
+  await click(p, "Start RFQ");
+  await fill(p, "suppliers", "Vendor Test\nOther supplier");
+  await click(p, "Open bidding");
+  for (const [vendor, price] of [
+    ["Vendor Test", "12"],
+    ["Other supplier", "13"],
+  ]) {
+    await click(p, "Record bid");
+    await p.selectOption("dialog [name=supplier]", vendor);
+    await fill(p, "reference", vendor + " quote");
+    await fill(p, "terms", "Net 30");
+    await fill(p, "p0", price);
+    await click(p, "Save bid");
+  }
+  await click(p, "Close bidding");
+  await p
+    .locator("dialog .rfq tr")
+    .filter({ hasText: "Vendor Test quote" })
+    .getByText("Select", { exact: true })
+    .click();
+  await p.selectOption("dialog [name=contract]", ct);
+  await fill(p, "reason", "Lowest delivered price");
+  await click(p, "Create awarded draft");
+  await desk.waitForFunction(() =>
+    document.querySelector("#rfqRows")?.textContent.includes("Awarded"),
+  );
   await click(p, "Submit for approval");
   await wait(p, "Requires an independent approver.");
   s = await state(p);
   const id = s.db.orders[0].id;
+  assert.equal(s.db.orders[0].center, "FAB");
+  assert.equal(
+    s.db.budgetReport.balances[0].reserved,
+    s.db.orders[0].lines[0].qty * 1200,
+  );
   await click(r, id);
   await click(r, "Approve");
   await wait(r, "Approved");
@@ -284,10 +844,71 @@ try {
   await click(p, "Mark issued");
   await wait(desk, id);
   const n = (await state(p)).db.sync.included[0].qty;
+  const issued = await state(p);
+  assert.equal(
+    (
+      await post(p, {
+        revision: issued.revision,
+        uid: issued.user.id,
+        type: "invite",
+        role: "Supplier",
+        supplier: "Vendor Test",
+        name: "Vendor Shipping",
+        login: "shipping",
+        password: pass,
+      })
+    ).status(),
+    200,
+  );
+  const vendor = watch(await browser.newPage());
+  await vendor.goto(base);
+  await fill(vendor, "login", "shipping");
+  await fill(vendor, "password", pass);
+  await click(vendor, "Sign in");
+  await wait(vendor, "Latest messages");
+  const scoped = await state(vendor);
+  assert.equal(scoped.db.tower, undefined);
+  assert.deepEqual(
+    scoped.db.orders.map((o) => o.id),
+    [id],
+  );
+  assert.ok(
+    !scoped.db.inventory && !scoped.db.budgets && !scoped.db.orders[0].center,
+  );
+  assert.equal(
+    await vendor.evaluate(async () => (await fetch("/api/desk/state")).status),
+    403,
+  );
+  await click(vendor, id);
+  await click(vendor, "Confirm order");
+  await click(vendor, "Confirm delivery");
+  await wait(vendor, id + " · Confirmed");
+  await desk.waitForFunction(() =>
+    document
+      .querySelector("#supplierOrders")
+      ?.textContent.includes("Confirmed"),
+  );
+  await p.reload();
+  await click(p, id);
   await click(p, "Receive items");
   await fill(p, "q0", "1");
+  await fill(p, "landed0", "3.25");
+  await p.selectOption("dialog [name=inspect0]", "Inspect");
   await click(p, "Record receipt");
   await wait(p, "Partial");
+  const receiptEvent = (await state(p)).db.movements[0];
+  assert.equal(receiptEvent.cost.fifo, 1525);
+  assert.equal(receiptEvent.landed, 325);
+  await desk.waitForFunction(
+    (sku) =>
+      [...document.querySelectorAll("#valueRows tbody tr")].some(
+        (tr) =>
+          tr.cells[0].textContent === sku &&
+          tr.cells[2].textContent.includes("15.25") &&
+          tr.cells[3].textContent.includes("15.25"),
+      ),
+    receiptEvent.sku,
+  );
   await desk.waitForFunction(
     (n) =>
       document.querySelector("#schedule tbody td:nth-child(4)")?.textContent ===
@@ -301,47 +922,311 @@ try {
       document.querySelector("#schedule tbody td:nth-child(4)")?.textContent ===
       "0",
   );
-  // New bills go to Ledger. The sample invoices can still be corrected and paid.
-  s = await state(p);
-  const refused = await post(p, {
-    type: "invoice",
-    data: { id: "TEST-01", po: id, amount: 1, due: "2099-01-01" },
-    revision: s.revision,
-    uid: s.user.id,
-  });
-  assert.equal(refused.status(), 400);
-  assert.equal(
-    await p.getByRole("button", { name: "Invoice", exact: true }).count(),
-    0,
-  );
+  await desk.waitForSelector("#qualityRows", { state: "attached" });
+  const qc = (await state(p)).db.quality[0];
+  assert.equal(qc.status, "Pending inspection");
   await p.keyboard.press("Escape");
-  await click(p, "Invoices");
-  await p.getByRole("heading", { name: "Bills in Ledger" }).waitFor();
-  assert.equal(
-    await p.getByRole("button", { name: "Record invoice" }).count(),
-    0,
+  await click(p, "Quality");
+  await click(p, qc.id);
+  await click(p, "Record inspection");
+  await fill(p, "accepted", "1");
+  await fill(p, "findings", "Checked dimensions");
+  await click(p, "Record inspection");
+  await wait(p, "Accepted");
+  await desk.waitForSelector("#qualityRows", { state: "detached" });
+  await vendor.reload();
+  await wait(vendor, "Latest messages");
+  await click(vendor, id);
+  await click(vendor, "Submit invoice");
+  await fill(vendor, "id", "TEST-01");
+  await click(vendor, "Send invoice");
+  await wait(vendor, "TEST-01 submitted");
+  await desk.waitForFunction(() =>
+    document
+      .querySelector("#supplierOrders")
+      ?.textContent.includes("Submitted"),
   );
-  const old = s.db.invoices.find((i) => invoiceStatus(s.db, i) === "Matched");
-  await click(p, old.id);
+  await p.reload();
+  await click(p, qc.id);
+  await click(p, "View order");
+  await p
+    .locator("dialog")
+    .getByRole("button", { name: "Supplier activity", exact: true })
+    .click();
+  await click(p, "Review invoice");
+  await click(p, "Accept for matching");
+  await wait(p, "TEST-01 · Accepted");
+  await click(p, qc.id);
+  await click(p, "View order");
+  await click(p, "Invoice");
   await fill(p, "id", "TEST-01");
-  await fill(p, "extras", "8.50");
+  await fill(p, "discount", "2");
+  await fill(p, "discountBy", await p.inputValue("dialog [name=invoiceDate]"));
   await click(p, "Save invoice");
   await wait(p, "TEST-01 matched");
+  await click(p, "Invoices");
+  await click(p, "TEST-01");
+  await click(p, "Post invoice");
+  await click(p, "Confirm posting");
+  await wait(p, "TEST-01 posted · GL-2");
+  await click(p, "TEST-01");
+  await click(p, "Schedule payment");
+  await click(p, "Save payment date");
+  await wait(p, "Scheduled");
+  await desk.waitForFunction(() =>
+    [...document.querySelectorAll("#cashMonths tbody tr")].some(
+      (tr) => Number(tr.cells[1].textContent) > 0,
+    ),
+  );
+  await click(p, "Cash forecast");
+  await wait(p, "Orders and invoices");
+  await p.keyboard.press("Escape");
   await click(p, "TEST-01");
   await click(p, "Mark paid");
+  await fill(p, "reference", "Settlement-01");
+  await click(p, "Confirm payment");
   await wait(p, "TEST-01 marked paid");
   await p.reload();
   await wait(p, "TEST-01");
   s = await state(p);
-  const settled = s.db.invoices.find((i) => i.id === "TEST-01");
-  assert.equal(settled.status, "Paid");
-  assert.equal(settled.extras, 8.5);
-  await click(p, "TEST-01");
-  await p.getByText(/other charges \$8\.50/).waitFor();
-  await p.keyboard.press("Escape");
-  await click(p, "Invoices");
+  assert.equal(s.db.invoices[0].status, "Paid");
+  assert.equal(s.db.journals.length, 3);
+  await desk.waitForFunction(() =>
+    [...document.querySelectorAll("#ledgerMonths tbody tr")].some(
+      (tr) =>
+        Number(tr.cells[4].textContent) === 3.25 &&
+        Number(tr.cells[5].textContent) > 0,
+    ),
+  );
+  await click(p, "Treasury");
+  await click(p, "Add account");
+  await fill(p, "name", "Operating");
+  await fill(p, "balance", "250000");
+  await click(p, "Save account");
+  await wait(p, "Added account Operating");
+  await desk.waitForFunction(() =>
+    document
+      .querySelector("#treasurySummary")
+      ?.textContent.includes("1 accounts"),
+  );
+  await click(p, "General ledger");
+  const journalDownload = p.waitForEvent("download");
+  await click(p, "Export Journals");
+  assert.equal(
+    (await journalDownload).suggestedFilename(),
+    "Journals-All months.csv",
+  );
+  await click(p, "Connectors");
+  await click(p, "Review SQLite");
+  await click(p, "Send journals");
+  await wait(p, "Delivered 3 journals");
+  await click(p, "General ledger");
+  await click(p, "Exchange rates");
+  await fill(p, "currency", "EUR");
+  await fill(p, "rate", "1.2");
+  await fill(p, "source", "Test");
+  await click(p, "Save rate");
+  await wait(p, "EUR exchange rate saved");
+  await click(p, "General ledger");
+  await click(p, "Statements");
+  await click(p, "New comparison");
+  await p.selectOption("dialog [name=supplier]", "Vendor Test");
+  await fill(p, "reference", "Stmt-1");
+  await fill(p, "rows", "TEST-01,1.00");
+  await click(p, "Compare balances");
+  await wait(p, "Stmt-1 reconciled · 1 exceptions");
+  await desk.waitForFunction(() =>
+    ["EUR = 1.2", "exceptions: 1", "SQLite pending 0"].every((t) =>
+      document.querySelector("#ledgerPanel").textContent.includes(t),
+    ),
+  );
+  assert.equal(
+    s.db.budgetReport.balances[0].paid,
+    s.db.invoices[0].payment.amount,
+  );
+  assert.equal(s.db.budgetReport.balances[0].committed, 0);
   assert.equal(s.db.orders[0].reviewedBy, reviewer.user.id);
   assert.ok(s.db.history.some((e) => e.by.includes("reviewer")));
+  await click(p, "Scorecards");
+  await click(p, "Vendor Test");
+  await wait(p, "Delivery history");
+  const report = p.waitForEvent("download");
+  await click(p, "Export PPV");
+  assert.equal((await report).suggestedFilename(), "PPV-Vendor Test.csv");
+  await click(p, "Review risk");
+  await p.selectOption("dialog [name=level]", "High");
+  await fill(p, "reason", "Check capacity");
+  await click(p, "Save review");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  await desk.waitForFunction(() =>
+    [...document.querySelectorAll("#supplierRows tbody tr")].some(
+      (tr) =>
+        tr.cells[0].textContent === "Vendor Test" &&
+        tr.cells[5].textContent === "High",
+    ),
+  );
+  const openQualification = async () => {
+    await click(p, "Qualification");
+    await p
+      .locator("dialog")
+      .getByRole("button", { name: "Vendor Test", exact: true })
+      .click();
+  };
+  await openQualification();
+  await click(p, "Start onboarding");
+  await fill(p, "insurance", "Liability");
+  await fill(p, "minimum", "1000");
+  await click(p, "Start onboarding");
+  await wait(p, "Vendor Test · Onboarding started");
+  await desk.waitForFunction(() =>
+    document.querySelector("#supplierRows").textContent.includes("On hold"),
+  );
+  await vendor.reload();
+  await click(vendor, "Compliance documents");
+  await click(vendor, "Complete profile");
+  await fill(vendor, "contact", "Shipping");
+  await fill(vendor, "registration", "REG-001");
+  await fill(vendor, "address", "Test address");
+  await fill(vendor, "email", "test@example.invalid");
+  await click(vendor, "Submit profile");
+  await wait(vendor, "Vendor Test · Profile submitted");
+  await click(vendor, "Compliance documents");
+  await click(vendor, "Upload Liability");
+  await fill(vendor, "issuer", "Example Insurance");
+  await fill(vendor, "reference", "POL-1");
+  await fill(vendor, "expiry", day(25));
+  await fill(vendor, "limit", "2000");
+  const bytes = readFileSync("desktop.png");
+  await vendor.setInputFiles("#evidenceFile", {
+    name: "test.png",
+    mimeType: "image/png",
+    buffer: bytes,
+  });
+  await click(vendor, "Submit evidence");
+  await vendor.waitForSelector("dialog", { state: "hidden" });
+  const doc = (await state(vendor)).db.compliance.documents[0];
+  await p.reload();
+  await openQualification();
+  const dl = p.waitForEvent("download");
+  await p.locator("dialog a[download]").first().click();
+  assert.deepEqual(readFileSync(await (await dl).path()), bytes);
+  await click(p, "Verify");
+  await fill(p, "confirmation", "Private verification reference");
+  await fill(p, "feedback", "Confirmed");
+  await click(p, "Confirm verification");
+  await wait(p, "Vendor Test · " + doc.id + " Verified");
+  assert.ok(
+    !JSON.stringify(await state(vendor)).includes(
+      "Private verification reference",
+    ),
+  );
+  await openQualification();
+  await click(p, "Qualify supplier");
+  await fill(p, "reason", "Approved scope");
+  await click(p, "Record decision");
+  await wait(p, "Vendor Test · Qualified");
+  await desk.waitForFunction(() =>
+    [...document.querySelectorAll("#supplierRows tbody tr")].some(
+      (tr) =>
+        tr.cells[0].textContent === "Vendor Test" &&
+        tr.cells[7].textContent === "Qualified" &&
+        tr.cells[9].textContent === "Allowed",
+    ),
+  );
+  const openDevelopment = async () => {
+    await click(p, "Development");
+    await p
+      .locator("dialog")
+      .getByRole("button", { name: "Vendor Test", exact: true })
+      .click();
+  };
+  await openDevelopment();
+  await click(p, "Schedule audit");
+  await fill(p, "title", "Shipping process");
+  await fill(p, "owner", "Quality lead");
+  await click(p, "Save audit");
+  await wait(p, "Vendor Test · AUD-1 Scheduled");
+  await openDevelopment();
+  await click(p, "AUD-1");
+  await click(p, "Record audit");
+  await p.selectOption("dialog [name=outcome]", "Finding");
+  await fill(p, "notes", "Internal audit test");
+  await fill(p, "title", "Improve labeling");
+  await fill(p, "owner", "Shipping");
+  await click(p, "Save result");
+  await wait(p, "Vendor Test · AUD-1 Follow-up");
+  await vendor.reload();
+  assert.ok(
+    !JSON.stringify(await state(vendor)).includes("Internal audit test"),
+  );
+  await click(vendor, "Improvement actions");
+  await click(vendor, "PLA-2");
+  await click(vendor, "Respond to plan");
+  for (const n of ["cause", "action", "prevention", "notes"])
+    await fill(vendor, n, "Test " + n);
+  await click(vendor, "Submit response");
+  await wait(vendor, "Vendor Test · PLA-2 Verify");
+  await p.reload();
+  await openDevelopment();
+  await click(p, "PLA-2");
+  await click(p, "Verify effectiveness");
+  await fill(p, "notes", "Validated");
+  await click(p, "Save verification");
+  await wait(p, "Vendor Test · PLA-2 Closed");
+  await openDevelopment();
+  await click(p, "Evaluate supplier");
+  await fill(p, "title", "Q4");
+  for (const n of ["quality", "delivery", "service", "value"])
+    await fill(p, n, "4");
+  await fill(p, "notes", "Internal report");
+  await click(p, "Save evaluation");
+  await wait(p, "Vendor Test · EVA-3 Recorded");
+  await openDevelopment();
+  await click(p, "EVA-3");
+  await click(p, "New goal");
+  await fill(p, "title", "Delivery coaching");
+  await fill(p, "owner", "Dispatch");
+  await fill(p, "metric", "On time %");
+  await fill(p, "baseline", "80");
+  await fill(p, "target", "95");
+  await click(p, "Set goal");
+  await wait(p, "Vendor Test · GOA-4 Active");
+  await vendor.reload();
+  assert.ok(!JSON.stringify(await state(vendor)).includes("Internal report"));
+  await click(vendor, "Improvement actions");
+  await click(vendor, "GOA-4");
+  await click(vendor, "Record progress");
+  await fill(vendor, "value", "97.5");
+  await fill(vendor, "notes", "Weekly score");
+  await click(vendor, "Save progress");
+  await wait(vendor, "Vendor Test · GOA-4 Verify");
+  await p.reload();
+  await openDevelopment();
+  await click(p, "GOA-4");
+  await click(p, "Verify effectiveness");
+  await fill(p, "notes", "Reviewed delivery log");
+  await click(p, "Save verification");
+  await wait(p, "Vendor Test · GOA-4 Closed");
+  assert.equal(
+    (await state(p)).db.scorecards.find((x) => x.name === "Vendor Test")
+      .development.achieved,
+    1,
+  );
+
+  await desk.waitForFunction(() =>
+    [...document.querySelectorAll("#supplierRows tbody tr")].some(
+      (tr) =>
+        tr.cells[0].textContent === "Vendor Test" &&
+        tr.cells[10].textContent === "80" &&
+        tr.cells[11].textContent === "0" &&
+        tr.cells[12].textContent === "0" &&
+        tr.cells[13].textContent === "1/1",
+    ),
+  );
+  await click(p, "Valuation");
+  await click(p, "STEEL");
+  await wait(p, "Remaining FIFO layers");
+  await p.keyboard.press("Escape");
   await click(p, "Counts");
   await click(p, "New count");
   await p.selectOption("dialog [name=kind]", "Physical audit");
@@ -514,6 +1399,24 @@ try {
       document.querySelector("#balances tbody td:nth-child(4)")?.textContent ===
       "2",
   );
+  await click(p, "Invoices");
+  await p.getByRole("heading", { name: "Bills in Ledger" }).waitFor();
+  const sample = (await state(p)).db;
+  const old = sample.invoices.find((i) => !i.lines && invoiceStatus(sample, i) === "Matched");
+  assert.ok(old);
+  await click(p, old.id);
+  await fill(p, "extras", "8.50");
+  await click(p, "Save invoice");
+  await wait(p, old.id + " matched");
+  await click(p, old.id);
+  await click(p, "Mark paid");
+  await wait(p, old.id + " marked paid");
+  const settled = (await state(p)).db.invoices.find(i => i.id === old.id);
+  assert.equal(settled.status, "Paid");
+  assert.equal(settled.extras, 8.5);
+  await click(p, old.id);
+  await p.getByText(/other charges \$8\.50/).waitFor();
+  await p.keyboard.press("Escape");
   const command = async (page, x) => {
     const now = await state(page);
     const body = { ...x, revision: now.revision, uid: now.user.id };
@@ -639,12 +1542,12 @@ try {
     const body = { ...x, revision: now.revision, uid: now.user.id };
     assert.equal((await post(p, body)).status(), 200);
   };
-  const vendor = (name, terms, id) => ({
+  const vendorEdit = (name, terms, id) => ({
     type: "vendor",
     id,
     data: { name, category: "Parts", terms, email: "", contact: "", notes: "" },
   });
-  await elsewhere(vendor("Shared Vendor", "Net 30"));
+  await elsewhere(vendorEdit("Shared Vendor", "Net 30"));
   await p.reload();
   await click(p, "Suppliers");
   await click(p, "Import list");
@@ -664,7 +1567,7 @@ try {
     p.locator("tbody tr").filter({ hasText: "Shared Vendor" }).click();
   await openVendor();
   await fill(p, "notes", "Typed notes");
-  await elsewhere(vendor("Unrelated Vendor", "Net 30"));
+  await elsewhere(vendorEdit("Unrelated Vendor", "Net 30"));
   await click(p, "Save supplier");
   await wait(p, "Shared Vendor saved");
   const shared = async () =>
@@ -672,7 +1575,7 @@ try {
   assert.equal((await shared()).notes, "Typed notes");
   await openVendor();
   await fill(p, "notes", "Second edit");
-  await elsewhere(vendor("Shared Vendor", "Net 60", "Shared Vendor"));
+  await elsewhere(vendorEdit("Shared Vendor", "Net 60", "Shared Vendor"));
   for (let i = 0; i < 2; i++) {
     await click(p, "Save supplier");
     await p.getByText(/Someone else changed this record/).waitFor();
@@ -801,7 +1704,7 @@ try {
   await p.screenshot({ path: "mobile.png", fullPage: true });
   assert.deepEqual(errors, []);
   console.log(
-    "Passed across two signed-in sessions and " +
+    "Passed across admin, approver and supplier sessions and " +
       (checkout ? "separate" : "bundled") +
       " Demand Desk",
   );

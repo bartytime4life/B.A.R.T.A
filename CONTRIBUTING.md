@@ -9,8 +9,33 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 | server.mjs | Local HTTP and optional team HTTPS listeners |
 | api.mjs | Accounts, sessions, SQLite transactions, revisions and audit events |
 | workflow.mjs | Permissions, order state changes and demand reconciliation |
+| compliance.mjs | Supplier enrollment, document review, qualification gates and renewal reminders |
+| development.mjs | Supplier audits, action plans, evaluations, goal measurements and supplier-visible progress |
+| continuity.mjs | Material exposure, order concentration, alternate sources, disruption reports, continuity plans and recovery requests |
+| network.mjs | Facility permissions, dependency validation, outage lifecycle and live network summary |
+| assets/cascade.mjs | Shared tier traversal, loss propagation, supplier-specific receipt modeling and mitigation advice |
+| assets/twin.mjs | Weekly simulation, constrained alternate allocation, scores and contingency tasks |
+| twin-plans.mjs | Scenario validation, snapshot review, task evidence and Demand Desk summaries |
+| tower.mjs | Live exception detection, routing rules, escalation, owner responses, independent review and daily metrics |
+| forecast.mjs | Actuals, model fitting, rolling evaluation, planner signals, buffer sizing, net requirements, publication and forecast accuracy |
+| capacity.mjs | Work-center calendars, product routings, weekly load balancing, frozen advances and scheduling comparisons |
+| assets/land.svg | Offline map derived from Natural Earth 1:110m land polygons |
+| intelligence.mjs | External feeds, alert history, review permissions, freshness checks and material delay forecasts |
 | inventory.mjs | SKU and bin balances, transfers, warehouse eligibility, incoming supply and replenishment calculations |
 | counts.mjs | Count snapshots, saved sheets, stale checks, variance valuation and independent posting |
+| costing.mjs | Perpetual weighted-average and FIFO inventory values, receipt cost allocation and opening estimates |
+| performance.mjs | Price benchmarks at issue, receipt-based price variance, delivery outcomes and supplier risk |
+| quality.mjs | Protected inbound quarantine, inspection decisions, returns, vendor credits and corrective action verification |
+| sourcing.mjs | RFQ deadlines, offer revisions, full-order awards, agreement lifecycle and contract capacity checks |
+| budgets.mjs | Cost centers, departmental limits, independent budget reviews, document commitments and production forecasts |
+| payables.mjs | Invoice recording, schedule proposals, payment records, early discounts and monthly cash projections |
+| ledger.mjs | Purchase tax, account mappings, balanced invoice, payment and receipt journals, monthly summaries and cumulative closes |
+| finance.mjs | Order currency snapshots, rate validation and supplier statement comparisons |
+| connectors.mjs | Configured HTTPS and SQLite delivery, batch acknowledgments and replay protection |
+| providers.mjs | QuickBooks Online and Xero posting, OAuth refresh and ECB reference rates |
+| treasury.mjs | Bank statements, payment runs, matching and liquidity estimates |
+| portal.mjs | Supplier-only order views, confirmations, shipment balances, invoice staging and order messages |
+| notifications.mjs | Optional transactional supplier notification queue and HTTPS delivery |
 | trace.mjs | Lot and serial identities, receipt metadata, holds and rotation |
 | model.mjs | Shared calculations, CSV handling and synthetic data |
 | index.html, app.mjs, style.css | Purchasing interface |
