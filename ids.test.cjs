@@ -68,6 +68,32 @@ test("an unmet requirement stays open while a tracked shipment blocks new propos
   assert.equal(x.result.rows.filter(r=>r.name==="Hex bolt"&&r.net).length,0);
   assert.equal(po.requirements.filter(m=>m.status==="open"&&x.result.rows.some(r=>r.name===m.item&&r.week===m.week&&r.end>=0)).length,0);
 });
+test("a tracked order cannot freeze inflated ATO requirements or repeat an earlier deficit",()=>{
+  let d=Ops.create({...config,strategy:"ATO",forecast:[0,0,3,5]});
+  for(const action of [
+    {type:"lock",item:"Kit",id:"First",start:3,qty:3,shift:"Standard"},
+    {type:"lock",item:"Kit",id:"Second",start:4,qty:5,shift:"Standard"},
+    {type:"supplier",name:"West"},
+    {type:"purchase",supplier:"West",item:"Hex bolt",qty:4,placed:1,due:4,price:1},
+    {type:"tracking",id:1,source:"supplier",reference:"S1"}
+  ])d=Ops.change(d,action);
+  const old=structuredClone(d);
+  old.requirements[0].qty=12;
+  old.requirements[1].qty=16;
+  const refreshed=Ops.openDesk(old);
+  assert.deepEqual(needs(refreshed),[["MR-0001",3,6,"open"],["MR-0002",4,6,"open"]]);
+  assert.deepEqual(refreshed,d);
+  assert.equal(Ops.openDesk(refreshed),refreshed);
+  assert.equal(Ops.analyze(refreshed).proposals,0);
+  old.requirements.reverse();
+  assert.deepEqual(needs(Ops.openDesk(old)),needs(refreshed).reverse());
+  // An inbound quantity for the later week may cover its whole share.
+  // The earlier shortage still appears in its closing balance.
+  old.purchases[0].qty=10;
+  assert.deepEqual(needs(Ops.openDesk(old)).map(m=>[m[1],m[3]]),[[4,"covered"],[3,"open"]]);
+  assert.deepEqual(needs(Ops.change(refreshed,{type:"adjust",item:"Hex bolt",qty:4,location:"Main",direction:"in",reason:"Count"})),
+    [["MR-0001",3,2,"open"],["MR-0002",4,6,"open"]]);
+});
 test("duplicates change nothing and leave no gaps in the numbers",()=>{
   const d=make(sale("a"));
   assert.equal(Ops.change(d,sale("a")),d);

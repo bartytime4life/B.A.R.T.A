@@ -143,18 +143,33 @@ const Ops = (() => {
     // on every change, so a need that returns to the same week keeps its number.
     d.requirements??=[];
     const rows=new Map(x.result.rows.filter(r=>!r.make).map(r=>[key(r.name,r.week),r]));
+    const blocked=new Map(),carried=new Map();
     for(const m of d.requirements){
-      const r=rows.get(key(m.item,m.week));
+      const k=key(m.item,m.week),r=rows.get(k);
       if(r?.net){
         Object.assign(m,{qty:r.net,release:r.release,status:"open"});
-        rows.delete(key(m.item,m.week));
-      }else if(m.status==="open"&&!(r?.end<0)){
+        rows.delete(k);
+      }else if(m.status==="open"&&r?.end<0){
+        blocked.set(k,m);
+      }else if(m.status==="open"){
         // Stock and open purchase orders now meet the need, or the need itself is gone.
         m.status=r?.qty||items.find(i=>i.name===m.item)?.safety?"covered":"cancelled";
       }
     }
-    for(const r of rows.values())if(r.net)
-      d.requirements.push({id:issue("MR"),item:r.name,week:r.week,release:r.release,qty:r.net,status:"open"});
+    for(const [k,r] of rows){
+      if(r.net)d.requirements.push({id:issue("MR"),item:r.name,week:r.week,release:r.release,qty:r.net,status:"open"});
+      // Tracking or firm supply can leave a deficit without a proposal.
+      // Cap existing requests in week order. The closing balance includes
+      // earlier deficits, so subtract units already requested for them.
+      const m=blocked.get(k);
+      if(!m)continue;
+      const prior=carried.get(r.name)??0,safety=items.find(i=>i.name===r.name).safety??0;
+      const qty=Math.min(m.qty,safety-r.end-prior);
+      if(qty>0){
+        m.qty=qty;
+        carried.set(r.name,prior+qty);
+      }else m.status=r.qty||safety?"covered":"cancelled";
+    }
     return d;
   }
   // Give a desk saved before IDs existed its numbers. Returns the same object when
