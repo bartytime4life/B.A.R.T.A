@@ -226,6 +226,8 @@ const path=require("node:path");
     await booking.getByLabel(/^Unit price/).fill("100");
     await page.waitForFunction(()=>shipping.desk===active,null,{timeout:20000});
     await booking.getByRole("button",{name:"Book sale"}).click();
+    // Saving also makes the server read Ledger's customers. Reloading sooner can cancel the save.
+    await page.getByRole("cell",{name:"ship-1",exact:true}).waitFor();
     await page.reload();
     await click("Sales & POS");
     const buyer=page.locator("form").filter({has:page.getByRole("button",{name:"Save details"})});
