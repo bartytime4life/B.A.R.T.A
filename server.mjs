@@ -1,8 +1,9 @@
 import { createServer } from 'node:http';
 import { createServer as createTLS } from 'node:https';
-import { readFileSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
+import { openBoard } from './lib/storage.mjs';
+import { integrate } from './lib/integration.mjs';
+import { buildReport } from './src/report.mjs';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -13,7 +14,7 @@ import { demoSnapshot } from './lib/demo.mjs';
 import { Problem, requireThat } from './lib/problem.mjs';
 import { readSite, readSnapshot } from './lib/reader.mjs';
 import { digestOf, readReport, siteDate } from './lib/report.mjs';
-import { duties, kinds, readWork } from './lib/steps.mjs';
+import { duties, kinds } from './lib/steps.mjs';
 
 const files = new Map([['/', ['index.html','text/html']], ['/style.css',['style.css','text/css']],
   ['/app.js',['app.js','text/javascript']], ['/mark.svg',['mark.svg','image/svg+xml']]]);
@@ -47,14 +48,9 @@ const demoTeam = [['alex','manager',['buyer','receiver']], ['jordan','member',['
 export function buildServer(config) {
   const { demo, origin, home, root } = config;
   const site = demo ? demoSnapshot().site : root ? readSite(root) : null;
-  if (home) mkdirSync(home, { recursive:true, mode:0o700 });
-  const db = new DatabaseSync(home ? join(home, 'workflow.sqlite') : ':memory:');
+  const db = openBoard(home, root);
   let board, accounts, since;
   try {
-    // One Workflow process owns this file, so two copies cannot both follow
-    // the records or keep a disabled account signed in.
-    db.exec(`PRAGMA locking_mode=EXCLUSIVE; BEGIN EXCLUSIVE;
-      CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY,value TEXT NOT NULL); COMMIT;`);
     accounts = new Accounts(db);
     if (origin && accounts.empty()) throw Error('Start locally without WORKFLOW_ORIGIN and create the first manager first.');
     const setting = key => db.prepare('SELECT value FROM settings WHERE key=?').get(key)?.value;
@@ -92,14 +88,24 @@ export function buildServer(config) {
     requireThat(snapshot.site.site === site.site, 'The shared site changed. Restore the original site.', 503);
     const today = demo ? '2026-12-22' : siteDate(snapshot.site.time_zone);
     const { report } = found;
-    const work = readWork(snapshot, report, { today, since });
+    const current = buildReport(snapshot,{demo});
+    const stale = !!report && !demo && report.digest !== digestOf(site.site,report.today,snapshot);
+    // Use saved Operations findings only for matching inputs. A missing or
+    // outdated summary can be recomputed locally without writing to the site.
+    const checkedReport = found.state === 'invalid' ? null : stale || !report ? current : report;
+    const work = integrate(snapshot,current,{today,since,checkedReport,salesFile:config.salesFile});
     board.sync(work);
     const { name, time_zone } = snapshot.site;
     const feeds = Object.fromEntries(Object.entries(snapshot.feeds).map(([m, f]) =>
       [m, { state:demo ? 'sample' : f.state, records:f.records, latestAt:f.latestAt, issue:f.issues[0] ?? null, types:f.types }]));
     feeds.operations = { state:found.state, records:report?.findings.length ?? 0, latestAt:report?.today ?? null, issue:found.issue, types:[],
       // Say so when the other apps have published since Operations last looked.
-      stale:!!report && !demo && report.digest !== digestOf(site.site, report.today, snapshot) };
+      stale, computed:checkedReport === current };
+    const csv = work.salesExport;
+    feeds.sales = {state:demo ? 'sample' : csv?.state === 'invalid' ? 'invalid' :
+        csv ? 'exported' : work.salesCount ? 'linked' : 'missing',
+      references:work.salesCount, records:csv?.count ?? null, types:[],
+      issue:csv?.state === 'invalid' ? 'Replace the Sales CSV with an original export for this site.' : null};
     cache = { site:{ site:site.site, name, time_zone }, today, feeds, sales:work.sales };
     cachedAt = Date.now();
     return cache;
@@ -168,6 +174,7 @@ export function buildServer(config) {
       }
       if (post && route === '/api/tasks') {
         requireThat(user.role !== 'viewer', 'Read-only access.', 403);
+        if (input.action !== 'create' && board.get(input.id).source !== 'manual') records(true);
         const task = input.action === 'create' ? board.create(input, user) : board.change(input, user, accounts);
         return send({ id:task.id, version:task.version, state:task.state });
       }

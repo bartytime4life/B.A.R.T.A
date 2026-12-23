@@ -7,6 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { configuration } from '../lib/config.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { readSnapshot } from '../lib/reader.mjs';
+import { digestOf } from '../lib/report.mjs';
 import { writeDemo } from '../lib/demo.mjs';
 import { buildServer } from '../server.mjs';
 
@@ -45,6 +48,7 @@ function workspace(t) {
 // Save a summary the way Operations --watch does, with or without its findings.
 function saveReport(root, change = r => r) {
   const report = change({ ...JSON.parse(readFileSync(new URL('../lib/demo-report.json', import.meta.url))), demo:false });
+  report.digest = digestOf(report.site.site, report.today, readSnapshot(root));
   mkdirSync(join(root, 'reconcile'), { recursive:true });
   writeFileSync(join(root, 'reconcile', `operations-${report.today}-${report.digest}.json`), JSON.stringify(report));
 }
@@ -151,7 +155,10 @@ test('people and their work survive a restart, and the other apps\' files are ne
   assert.deepEqual(fingerprint(), files);
   const again = (await start())();
   await again('/api/login', manager);
-  assert.equal((await again('/api/state')).body.tasks.length, first.tasks.length);
+  const restored=(await again('/api/state')).body.tasks;
+  assert.deepEqual(restored.map(t=>t.id).sort(), [...first.tasks.map(t=>t.id), ...damaged.tasks.filter(t=>t.kind==='R11').map(t=>t.id)].sort());
+  assert.ok(restored.some(t=>t.kind==='R11' && t.state==='done'));
+  assert.equal(restored.find(t=>t.id===finding.id).assignee,'manager');
   await close();
   const other = JSON.parse(readFileSync(join(root, 'site.json')));
   writeFileSync(join(root, 'site.json'), JSON.stringify({ ...other, site:'another-site' }));
@@ -192,4 +199,72 @@ test('settings refuse unsafe addresses', () => {
     { WORKFLOW_ORIGIN:'http://work.example.test' }, { WORKFLOW_ORIGIN:'https://work.example.test/' }, { WORKFLOW_SALES_URL:'javascript:alert(1)' }]) {
     assert.throws(() => configuration({ ...home, ...bad }), JSON.stringify(bad));
   }
+});
+
+test('all six connections work without a saved summary and a filtered Sales export cannot close a booking', async t => {
+  const {start, root, env} = workspace(t);
+  const csv = join(root,'..','orders.csv');
+  const header = '"Order","Customer","Ledger ID","Customer PO","Due","Stage","USD before tax and freight","Desk reference","Demand signals","Dispatches","Material needs","Purchasing records","Review"\n';
+  function publish(stage) {
+    writeFileSync(csv, header + (stage ?
+      '"SO-5001","Private CSV company","CUS-9001","Private CSV ref","2027-01-02","' + stage +
+      '","97.62","SO-5001-abcd1234","","","","","No"\n' : ''));
+  }
+  assert.throws(()=>configuration({...env,WORKFLOW_SALES_CSV:'orders.csv'}), /absolute/);
+  publish('confirmed');
+  const page=(await start({WORKFLOW_SALES_CSV:csv}))();
+  await page('/api/setup',manager);
+  const initial=(await page('/api/state')).body;
+  assert.equal(Object.keys(initial.feeds).length,6);
+  assert.equal(initial.feeds.operations.computed,true);
+  assert.equal(initial.feeds.sales.state,'exported');
+  assert.ok(initial.tasks.some(t=>t.kind==='R07'));
+  assert.doesNotMatch(JSON.stringify(initial), /Private CSV|97\.62|CUS-9001|abcd1234.*final/);
+  const booking=initial.tasks.find(t=>t.kind==='booking');
+  assert.equal(booking.duty,'requester');
+  assert.deepEqual(booking.refs,['SO-5001-abcd1234']);
+  assert.ok(initial.sales.some(s=>s.dispatch && Number.isSafeInteger(s.dispatch.packed)));
+  publish(null);
+  await page('/api/tasks',{action:'take',id:booking.id,version:booking.version},409);
+  const current=async ()=>(await page('/api/refresh')).body;
+  const task=async ()=>(await current()).tasks.find(x=>x.id===booking.id);
+  assert.equal((await task()).listed,false);
+  writeFileSync(csv,'incomplete');
+  assert.equal((await current()).feeds.sales.state,'invalid');
+  assert.equal((await task()).state,'open');
+  publish('sent');
+  assert.equal((await task()).state,'open','sent without a matching Desk reference');
+  publish('cancelled');
+  assert.equal((await task()).state,'done');
+});
+
+test('refuse an older database unchanged and keep Workspace storage out of site folders', t => {
+  const {env,root}=workspace(t);
+  const home=env.WORKFLOW_HOME;
+  assert.throws(()=>buildServer(configuration({...env,WORKFLOW_HOME:join(root,'db')})),/WORKFLOW_HOME/);
+  mkdirSync(home);
+  const path=join(home,'workflow.sqlite');
+  const db=new DatabaseSync(path);
+  db.exec('CREATE TABLE workflow_site (singleton INTEGER PRIMARY KEY,site TEXT NOT NULL)');
+  db.close();
+  const before=readFileSync(path);
+  assert.throws(()=>buildServer(configuration(env)),/Incompatible database/);
+  assert.deepEqual(readFileSync(path),before);
+});
+
+test('an Operations summary from older inputs cannot erase a current exception', async t => {
+  const {root,start}=workspace(t);
+  saveReport(root);
+  const dir=join(root,'reconcile'), source=join(dir,readdirSync(dir)[0]);
+  const saved=JSON.parse(readFileSync(source));
+  rmSync(source);
+  saved.digest='1'.repeat(64);
+  saved.findings=[];
+  writeFileSync(join(dir,'operations-'+saved.today+'-'+saved.digest+'.json'),JSON.stringify(saved));
+  const api=(await start())();
+  await api('/api/setup',manager);
+  const {body}=await api('/api/state');
+  assert.equal(body.feeds.operations.stale,true);
+  assert.equal(body.feeds.operations.computed,true);
+  assert.ok(body.tasks.some(row=>row.kind==='R07'));
 });

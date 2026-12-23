@@ -1,5 +1,8 @@
 name: Workflow checks
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 jobs:
@@ -28,8 +31,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm install --no-save --ignore-scripts playwright@1.66.1
-      - run: node scripts/layouts.mjs
+      - run: npm install --no-save --ignore-scripts playwright@1.56.0
+      - run: npm run test:layouts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -37,3 +40,58 @@ jobs:
           path: dist/layouts/
           if-no-files-found: warn
           retention-days: 7
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: bartytime4life/Operations
+          ref: 753570923d80359bd1b90be8400cf7154f9440e7
+          path: companions/Operations
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: bartytime4life/production-demand-desk
+          ref: bc5110dcd5cd61036d3421557c7553457648af80
+          path: companions/production-demand-desk
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: bartytime4life/Sales
+          ref: 94dbd282d66a5d833eed9be41479d204431f003e
+          path: companions/Sales
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: bartytime4life/purchasing-manager
+          ref: 0dacdee3c2406d53f18a13c8cb894c4d02eda4c7
+          path: companions/purchasing-manager
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: bartytime4life/Accounting
+          ref: 15122398c001f28ae0b5a2af0d6c1a5b98e6a999
+          path: companions/Accounting
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: bartytime4life/bartytime4life-Shipping---Receiving
+          ref: 5d5ccc94e19ff8e72b198a0b8b9888e1b875ff8c
+          path: companions/bartytime4life-Shipping---Receiving
+          persist-credentials: false
+      - run: python -m pip install -r companions/Accounting/requirements.txt
+      - run: npm run test:operations -- companions/Operations
+      - run: npm run test:dock -- companions
+      - run: npm run test:purchasing -- companions
+      - run: npm run test:purchase-cycle -- companions
+      - run: npm run test:suite -- companions

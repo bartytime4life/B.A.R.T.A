@@ -7,8 +7,24 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { sourceFor } from '../lib/source.mjs';
 
-const operations = resolve(process.argv[2] ?? join(import.meta.dirname,'../../Operations'));
-const { writeDemo } = await import(pathToFileURL(join(operations,'src/demo.mjs')));
+const upstream = resolve(process.argv[2] ?? join(import.meta.dirname, '../../Operations'));
+const operations = join(import.meta.dirname, '..');
+// Compare against the independent Operations checkout pinned by CI. Its demo
+// writes the data, but the same bundled engine used by Workflow must read it.
+const modules = ['dispatch.mjs', 'reader.mjs', 'reconcile.mjs', 'report.mjs', 'returns.mjs', 'sales.mjs'];
+function verify(folder, names) {
+  assert.deepEqual(readdirSync(join(operations, folder)).sort(), names, folder);
+  for (const name of names) {
+    const path = join(folder, name);
+    const digest = dir => hash('sha256', readFileSync(join(dir, path), 'utf8').replaceAll('\r\n', '\n'));
+    assert.equal(digest(operations), digest(upstream), 'Operations differs at ' + path);
+  }
+}
+verify('src', modules);
+verify('docs/alignment', readdirSync(join(upstream, 'docs/alignment')).sort());
+console.log('PASS • Bundled Operations modules and alignment match the supplied checkout.');
+
+const { writeDemo } = await import(pathToFileURL(join(upstream, 'src/demo.mjs')));
 const root = mkdtempSync(join(tmpdir(),'workflow-operations-'));
 function files() {
   return readdirSync(root,{recursive:true,withFileTypes:true}).filter(e=>e.isFile())
