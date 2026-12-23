@@ -4239,7 +4239,7 @@ function policyForm() {
       }),
   );
 }
-// The other apps of this site. Sales and Operations only read this app's files.
+// The other apps of this site. Some only read this app's files.
 function otherApps() {
   if (!apps) return "";
   const state = (a) =>

@@ -10,6 +10,7 @@ test("apps open at their usual ports unless an address is set", () => {
     shipping: "http://127.0.0.1:4340",
     ledger: "http://127.0.0.1:8766",
     operations: "http://127.0.0.1:4350",
+    workflow: "http://127.0.0.1:4370",
   });
   // Another device can't use an address on this computer.
   const PUBLIC_ORIGIN = "https://buy.example.internal";
@@ -53,6 +54,7 @@ test("each app shows whether its files could be read", () => {
       ["shipping", true, true, null],
       ["ledger", true, false, null],
       ["operations", false, false, null],
+      ["workflow", false, false, null],
     ],
   );
 });

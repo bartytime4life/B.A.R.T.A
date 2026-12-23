@@ -31,8 +31,9 @@ Purchasing Manager works on its own. With one shared data folder it also works w
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | The dock sees orders to expect, and shares arrivals and goods sent back to vendors. | http://127.0.0.1:4340 |
 | [Ledger](https://github.com/bartytime4life/Accounting) | Ledger enters bills from orders and receipts, and shares what is due and paid. | http://127.0.0.1:8766 |
 | [Operations](https://github.com/bartytime4life/Operations) | Compares all the shared files and lists what disagrees. It changes nothing. | http://127.0.0.1:4350 |
+| [Workflow](https://github.com/bartytime4life/Workflow) | Turns open requests, late orders and arrivals to post into tasks. The work itself is still done here. | http://127.0.0.1:4370 |
 
-To connect them, follow [Shared data folder](#shared-data-folder). Then **Settings → Other apps** links to each one and says whether its files could be read. A link works only while that app is running. To use another address, set `PURCHASING_SALES_URL`, `PURCHASING_DESK_URL`, `PURCHASING_SHIPPING_URL`, `PURCHASING_LEDGER_URL` or `PURCHASING_OPERATIONS_URL` to it, without a trailing slash. With `PUBLIC_ORIGIN` set, only those addresses are linked, because other devices cannot open the usual ones.
+To connect them, follow [Shared data folder](#shared-data-folder). Then **Settings → Other apps** links to each one and says whether its files could be read. A link works only while that app is running. To use another address, set `PURCHASING_SALES_URL`, `PURCHASING_DESK_URL`, `PURCHASING_SHIPPING_URL`, `PURCHASING_LEDGER_URL`, `PURCHASING_OPERATIONS_URL` or `PURCHASING_WORKFLOW_URL` to it, without a trailing slash. With `PUBLIC_ORIGIN` set, only those addresses are linked, because other devices cannot open the usual ones.
 
 ### Orders that are not for production
 

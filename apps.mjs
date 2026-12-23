@@ -6,6 +6,7 @@ const known = [
   ["shipping", "Shipping & Receiving", 4340],
   ["ledger", "Ledger", 8766],
   ["operations", "Operations", 4350],
+  ["workflow", "Workflow", 4370],
 ];
 const local = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
 
