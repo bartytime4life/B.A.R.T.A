@@ -102,7 +102,7 @@ async function exercise(width, height) {
     assert.equal(await page.locator('.orderRow').count(),1);
     await go('Outbound','Outbound sales');
     await click(button(/DS-2002/));
-    assert.match(await drawer.locator('.numbers').innerText(),/18/);
+    assert.match(await drawer.locator('.numbers').filter({hasText:'Remaining'}).innerText(),/18/);
     await fit('outbound-detail');
     await close();
     await go('Records','Records');
