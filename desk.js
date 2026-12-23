@@ -180,8 +180,11 @@ function scheduleReview(){
   button(a,"Review shift loads",()=>go(pages.indexOf("Shift calendar")));
   button(a,"Scheduling settings",()=>go(pages.indexOf("Settings")));
 }
+// An item Purchasing Manager keeps for this desk, or null.
+const shared=name=>Ops.linked(d,c.items.find(i=>i.name===name));
+const ownOrders=()=>d.purchases.filter(p=>!shared(p.item));
 function deliverySummary(){
-  const tracked=d.purchases.filter(p=>!p.cancelled&&p.received<p.qty&&(p.updates?.length||p.tracking));
+  const tracked=ownOrders().filter(p=>!p.cancelled&&p.received<p.qty&&(p.updates?.length||p.tracking));
   if(!tracked.length)return;
   const clock=deskClock(c);
   const a=card("Inbound shipments",c.policy?.rule==="review"?"Review only is active. Select automatic scheduling to enforce material timing.":"The plan updates when shipment times change. Confirm physical receipts in Purchasing.");
@@ -201,9 +204,11 @@ function calendarNeeded(){
   button(a,"Set Week 1 Monday",()=>go(pages.indexOf("Settings")));
 }
 function currentWeek(){
-  const late=d.purchases.filter(p=>!p.cancelled&&p.received<p.qty&&!p.pendingETA&&p.due<now);
+  const late=ownOrders().filter(p=>!p.cancelled&&p.received<p.qty&&!p.pendingETA&&p.due<now);
+  const overdue=[...new Set(c.items.flatMap(i=>shared(i.name)?.orders??[]).filter(o=>Ops.inbound.includes(o.status)&&
+    o.received<o.qty&&deskClock(c).weekOf(o.due)<now).map(o=>o.id+" ("+o.due+")"))];
   const today=c.weekStart?deskClock(c).locate(Math.floor(Date.now()/60000)).week:now;
-  if(today<=now&&!late.length)return;
+  if(today<=now&&!late.length&&!overdue.length)return;
   const a=card("Current week","The plan starts in Week "+now+".");
   if(today>now){
     node(a,"p","Your planning calendar is in Week "+today+". Until you move the plan, it can schedule work and purchases in weeks that have passed.","warn");
@@ -217,6 +222,57 @@ function currentWeek(){
   }
   if(late.length)node(a,"p","Overdue purchase orders · "+late.map(p=>"PO "+p.id+" (W"+p.due+")").join(", ")+
     ". The plan expects them in Week "+now+". Receive them, update their arrival or cancel the remainder in Purchasing.","warn");
+  if(overdue.length)node(a,"p","Overdue in Purchasing Manager · "+overdue.join(", ")+
+    ". The plan expects them in Week "+now+". Receive them, change their due date or close them there.","warn");
+}
+const waiting=o=>["draft","pending_approval"].includes(o.status);
+const left=(orders,match)=>sum(orders.filter(match).map(o=>o.qty-o.received));
+function sharedWarning(){
+  if(!online||!d.shared)return;
+  const host=node($("content"),"div");
+  api("/api/purchasing").then(r=>r.json()).then(({connected,error})=>{
+    if(connected===active&&error&&host.isConnected)
+      node(host,"p","Purchasing Manager's files could not be used · "+error+" The plan keeps the last figures it read.","warn");
+  }).catch(()=>{});
+}
+function purchasingManager(){
+  if(!online)return;
+  const a=card("Purchasing Manager",d.shared?"Stock and orders for the items below come from Purchasing Manager and update within 15 seconds. Order, receive and count them there.":
+    "This desk can plan with the stock and purchase orders kept in Purchasing Manager, so they are entered once.");
+  const bought=c.items.filter(i=>!i.center);
+  if(!d.shared){
+    const host=node(a,"p","Checking for shared files…");
+    api("/api/purchasing").then(r=>r.json()).then(({connected,ready,error})=>{
+      if(!host.isConnected)return;
+      host.textContent=connected?"Desk "+connected+" already uses Purchasing Manager. Only one desk can.":ready?
+        "Items are matched by item ID, such as "+(bought[0]?.id??"WHEEL-26")+". Check the IDs under Settings → Item policies first.":"Not available yet · "+error;
+      if(ready&&!viewOnly())button(a,"Use Purchasing Manager",()=>{
+        if(confirm("Use Purchasing Manager's stock and orders for every purchased item whose ID matches? The desk's own stock and orders for those items are kept but no longer counted. You can stop at any time."))
+          save({type:"purchasing",connect:true});
+      });
+    }).catch(()=>{if(host.isConnected)host.textContent="Could not check for shared files."});
+    return;
+  }
+  const found=bought.filter(i=>shared(i.name)),missing=bought.filter(i=>!shared(i.name));
+  table(a,["Item","Item ID","Name there","Unit","Free stock","On hold","On order","Awaiting approval"],found.map(i=>{
+    const s=shared(i.name);
+    return [i.name,i.id,s.name,s.unit,s.stock,s.held,left(s.orders,o=>Ops.inbound.includes(o.status)),left(s.orders,waiting)];
+  }));
+  if(missing.length)node(a,"p","Not in Purchasing Manager · "+missing.map(i=>i.name+" ("+i.id+")").join(", ")+
+    ". These still use the desk's own stock and orders. To match one, give it the same item ID under Settings → Item policies.");
+  const orders=found.flatMap(i=>shared(i.name).orders.map(o=>({...o,item:i.name}))).filter(o=>o.received<o.qty&&(waiting(o)||Ops.inbound.includes(o.status)));
+  if(orders.length){
+    node(a,"strong","Open orders");
+    table(a,["Order","Vendor","Item","Due","Received / ordered","Unit cost","Status"],orders.map(o=>[
+      o.id,o.vendor,o.item,o.due,o.received+" / "+o.qty,cash(o.price),
+      ({draft:"Draft · not counted",pending_approval:"Awaiting approval or issue · not counted",issued:"Issued",in_transit:"In transit",partially_received:"Partly received"})[o.status]]));
+  }
+  const ignored=d.purchases.filter(p=>shared(p.item)&&!p.cancelled&&p.received<p.qty);
+  if(ignored.length)node(a,"p","No longer counted · desk orders "+ignored.map(p=>"PO "+p.id).join(", ")+
+    ". If they are still expected, enter them in Purchasing Manager.","warn");
+  if(!viewOnly())button(a,"Stop using Purchasing Manager",()=>{
+    if(confirm("Go back to the stock and orders recorded in this desk? Purchasing Manager is not changed."))save({type:"purchasing",connect:false});
+  });
 }
 const size=bytes=>bytes<1048576?Math.max(1,Math.round(bytes/1024))+" KB":(bytes/1048576).toFixed(1)+" MB";
 async function backupCommand(body){
@@ -306,6 +362,7 @@ function backups(){
 }
 function overview(){
   backupWarning();
+  sharedWarning();
   outboxWarning();
   calendarNeeded();
   currentWeek();
@@ -331,9 +388,10 @@ function overview(){
 }
 function inventory(){
   const a=card("Stock by location","All locations contribute to planning. Record production completions and material issues as separate movements.");
-  table(a,["Item","Item ID",...d.locations,"Total","Safety"],x.input.items.map(i=>[i.name,i.id,...d.locations.map(l=>Ops.balance(d,i.name,l)),i.stock,i.safety??0]));
+  table(a,["Item","Item ID",...d.locations,"Total","Safety"],x.input.items.map(i=>[i.name,i.id,...d.locations.map(l=>shared(i.name)?"—":Ops.balance(d,i.name,l)),i.stock,i.safety??0]));
+  if(c.items.some(i=>shared(i.name)))node(a,"p","A dash means the stock is kept in Purchasing Manager. Its total is what is free to use there.");
   form(a,{name:["Warehouse or location"]},"Add location",v=>save({...v,type:"location"}));
-  const fields={item:["Item",c.items.map(i=>i.name)],location:["Location",d.locations],qty:["Units","number",1]};
+  const fields={item:["Item",c.items.filter(i=>!shared(i.name)).map(i=>i.name)],location:["Location",d.locations],qty:["Units","number",1]};
   form(card("Stock movement"),{...fields,direction:["Direction",["in","out"]],reason:["Reason"]},"Post movement",v=>save({...v,type:"adjust"}));
   if(d.locations.length>1)form(card("Transfer stock"),{...fields,to:["Destination",d.locations,d.locations[1]]},"Transfer",v=>save({...v,type:"transfer"}));
   table(card("Movement history"),["Time","Item","Location","Change","Reason"],d.moves.slice().reverse().map(m=>[new Date(m.time).toLocaleString(),m.item,m.location,m.qty,m.reason]));
@@ -554,14 +612,17 @@ function purchasing(){
   const clock=deskClock(c);
   const timing=c.weekStart?{arrival:["Arrival","datetime-local"],arrivalZone:["Arrival zone",null,c.timeZone??"UTC"],
     fold:["Repeated hour",["first","second"]]}:{};
-  const items=c.items.filter(i=>!i.center);
+  const items=c.items.filter(i=>!i.center&&!shared(i.name));
+  sharedWarning();
+  purchasingManager();
   suppliers();
   const b=card("Purchase proposals","Add a supplier and purchased inputs to prepare orders. Early requirements may need expedited delivery.");
   let f;
   const requirement=r=>d.requirements.find(m=>m.item===r.name&&m.week===r.week)?.id??"—";
   table(b,["Requirement","Item ID","Component","Release week","Need week","Units",""],x.result.rows.filter(r=>r.net&&!r.make).map(r=>[
     requirement(r),itemId(r.name),r.name,r.release<now?"Overdue":dated(r.release),r.week<now?"Overdue":dated(r.week),r.net,td=>{
-      if(d.suppliers.length)button(td,"Prepare",()=>{
+      if(shared(r.name))td.textContent="Order in Purchasing Manager";
+      else if(d.suppliers.length)button(td,"Prepare",()=>{
         f.item.value=r.name;f.item.onchange();f.qty.value=r.net;f.due.value=Math.max(now,r.week);f.placed.value=Math.max(now,r.release);
         dirty=true;f.supplier.focus();
       })
@@ -578,11 +639,12 @@ function purchasing(){
   const log=card("Purchase register","Receiving posts to current stock immediately. Cancelling closes only the unreceived balance.");
   table(log,["PO","Supplier","Item","Due","Desk arrival","Received / ordered","Unit cost","Status"],d.purchases.map(p=>[
     p.id,p.supplier,p.item,p.pendingETA?"Pending":"W"+p.due+(!p.cancelled&&p.received<p.qty&&p.due<now?" · Overdue":""),p.pendingETA?"Unknown":p.arrivalMinute==null?"Week start":clock.local(p.arrivalMinute),p.received+" / "+p.qty,cash(p.price),td=>{
+      if(shared(p.item)&&!p.cancelled&&p.received<p.qty)node(td,"span","Not counted ");
       if(p.cancelled)td.textContent="Closed";
       else if(p.received===p.qty)td.textContent="Received";
       else button(td,"Cancel remainder",()=>{if(confirm("Close remaining quantity on PO "+p.id+"?"))save({type:"cancel",id:p.id})});
     }]));
-  const open=d.purchases.filter(p=>!p.cancelled&&p.received<p.qty);
+  const open=ownOrders().filter(p=>!p.cancelled&&p.received<p.qty);
   tracking(open,clock);
   if(open.length&&c.weekStart){
     const edit=form(card("Update delivery","Apply a new arrival time to the remaining units."),
@@ -656,6 +718,7 @@ function signals(){
   form(a,{observed:["Observed through",weeks,c.observed],threshold:["Alert ratio","number",c.threshold]},"Update",v=>save({type:"config",config:{...c,observed:+v.observed,threshold:v.threshold}})).threshold.step="any";
   if(!x.signals.length)node(a,"p","Add purchased components in Settings to monitor upstream demand.");
   for(const s of x.signals){
+    if(s.linked){card(s.name+" · Not measured","Purchasing Manager's shared files do not say when an order was placed, so this comparison is not available.");continue}
     const b=card(s.name+" · "+(s.ratio===null?"No sales variance":s.ratio.toFixed(2)+"×"),"Green shows component demand from all sales. Gold shows net supplier orders placed.");
     if(s.alert)node(b,"p","Review order timing, safety stock and batch sizes against actual sales.","warn");
     chart(b,s.downstream,s.upstream);

@@ -159,13 +159,13 @@ Add people under **People & changes**. Accounts are closed, not deleted, so the 
 
 **If a site admin forgets the password,** another site admin can reset it. Otherwise, run `node accounts.cjs reset "Name"` in this folder on the desk's computer. It prints a new password. Anyone who can use that Windows account can do this, so protect the Windows account too.
 
-**People & changes** also lists every saved change to the desk with the time, the person, and the values before and after. This works with sign-in off too, but without names. Registers, delivery feeds and the Windows tray are listed under their own names. The desk cannot edit or delete an entry, and restoring a desk from a backup does not remove any. Material requirements and ID numbers follow from other changes, so they are not listed separately.
+**People & changes** also lists every saved change to the desk with the time, the person, and the values before and after. This works with sign-in off too, but without names. Registers, delivery feeds, updates from Purchasing Manager and the Windows tray are listed under their own names. The desk cannot edit or delete an entry, and restoring a desk from a backup does not remove any. Material requirements and ID numbers follow from other changes, so they are not listed separately.
 
 The Windows tray and monitor keep working without a password. They use a key that the server writes to `%LOCALAPPDATA%\ProductionDemandDesk\desk.key` at each start. It only reaches drive alerts and backups. The desk database and its backups contain scrambled (hashed) passwords, so keep them private.
 
 ### Shared IDs and dates
 
-The desk gives its records permanent IDs so Purchasing Manager and Ledger can refer to them. The formats come from the [alignment spec](docs/alignment/README.md). [Export files](#export-files-for-purchasing-manager-and-ledger) share the records with them.
+The desk gives its records permanent IDs so Purchasing Manager and Ledger can refer to them. The formats come from the [alignment spec](docs/alignment/README.md). [Export files](#export-files-for-purchasing-manager-and-ledger) share the records with them, and the desk can [read stock and orders from Purchasing Manager](#stock-and-orders-from-purchasing-manager).
 
 | ID | Given to | Where you see it |
 | --- | --- | --- |
@@ -177,9 +177,26 @@ A number is never given to a different record, even after a cancellation or a re
 
 Weeks appear with the date of their Monday, which is how they will be shared. A desk without a Week 1 Monday keeps working and asks for one in Overview. Once set, the Monday can be changed but not removed. Existing desks get their IDs when the updated server first starts, after the usual startup backup.
 
+### Stock and orders from Purchasing Manager
+
+If Purchasing Manager runs on the same computer, the desk can plan with the stock and purchase orders kept there. Both apps need the same [shared data folder](#shared-data-folder) with a `site.json`. The desk only reads Purchasing Manager's files.
+
+1. Under **Settings → Item policies**, give each purchased item the same item ID as in Purchasing Manager. Items are matched by ID, never by name.
+2. Open **Purchasing** and choose **Use Purchasing Manager**. One desk can do this at a time.
+
+For every purchased item that matches, its free stock and its open orders then replace the desk's own. New files are picked up within 15 seconds.
+
+- Free stock leaves out hold bins and lots that are held or expired. Issued, in transit and partly received orders count as incoming from their due date. Drafts and orders awaiting approval or issue are listed but not counted.
+- Stock movements, orders and receipts for these items are refused in the desk. Record them in Purchasing Manager, including parts used in production.
+- What the desk recorded for them earlier is kept but not counted, so enter any order you still expect in Purchasing Manager. Purchases received there count toward the desk's budget if they were due in Week 1 or later.
+- Finished products, subassemblies and items without a match keep using the desk's own records.
+- Bullwhip is not measured for these items, because the shared files do not say when an order was placed.
+
+If a file is missing or was altered, the desk keeps the last figures it could trust and says so in Overview and Purchasing. **Stop using Purchasing Manager** returns to the desk's own records.
+
 ### Export files for Purchasing Manager and Ledger
 
-The desk can publish its demand and material requirements as files that Purchasing Manager and Ledger read. It is off until you turn it on. Neither program imports the files yet, and the desk does not read theirs yet.
+The desk can publish its demand and material requirements as files that Purchasing Manager and Ledger read. It is off until you turn it on. Neither program imports the files yet.
 
 1. Set up the [shared data folder](#shared-data-folder) and put a `site.json` in it. Copy [the example](docs/alignment/site.example.json) and change the site, name, currency and time zone. The desk's currency and time zone must match.
 2. In **Settings → Export files**, a site admin selects **Turn on**. One desk can publish for a site, and it cannot be switched later, because two desks would use the same `DS-` and `MR-` numbers.

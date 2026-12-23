@@ -62,6 +62,14 @@ function start(file,port,token,options={}){
   const state=()=>db.prepare("SELECT * FROM desk ORDER BY rowid").all().map(r=>({...r,data:JSON.parse(r.data)}));
   const connectors=require("./connectors.cjs").startConnectors({...options,state,db,notify,apply:applyDelivery});
   connectors.wake();
+  const purchasing=require("./purchasing.cjs").startPurchasing({root:options.dataRoot,desks:state,write(row,data){
+    accounts.transaction(()=>{
+      if(!db.prepare("UPDATE desk SET data=?,version=version+1 WHERE id=? AND version=?")
+        .run(JSON.stringify(data),row.id,row.version).changes)throw Error("The desk changed. Trying again shortly.");
+      recordDesk({id:null,name:"Purchasing Manager"},row.id,{type:"purchasing"},row.data,data,{source:{kind:"import_file",name:"purchasing"}});
+    });
+    notify();
+  }});
   const sharing=require("./sharing.cjs").startSharing({...options,db,state,connectors,notify});
   // The Windows tray and monitor run without a person, so they use a key only this Windows account can read.
   const trayPaths=["/api/sharing","/api/permissions","/api/permissions/ack","/api/backups"];
@@ -92,6 +100,7 @@ function start(file,port,token,options={}){
         if(req.url==="/api/desks") return reply(200,state());
         if(req.url==="/api/sharing")return reply(200,sharing.status());
         if(req.url==="/api/backups")return reply(200,backups.status());
+        if(req.url==="/api/purchasing")return reply(200,purchasing.status());
         if(route==="/api/outbox")return reply(200,outbox.status(new URL(req.url,"http://"+host).searchParams.get("desk")??""));
         if(req.url.split("?")[0]==="/api/permissions"){
           const q=new URL(req.url,"http://"+host).searchParams;
@@ -154,7 +163,7 @@ function start(file,port,token,options={}){
         if(!can("site_admin"))return reply(403,"Only a site admin can restore a backup.");
         const version=backups.restore(payload.name,payload.id,payload.version,(before,after)=>
           recordDesk(actor,payload.id,{type:"restore"},before,after,{source:{kind:"import_file",name:payload.name}}));
-        notify();connectors.wake();sharing.refresh(payload.id);
+        notify();connectors.wake();sharing.refresh(payload.id);purchasing.refresh();
         return reply(200,{version});
       }
       if(req.url==="/api/outbox"){
@@ -166,13 +175,15 @@ function start(file,port,token,options={}){
         return reply(200,outbox.status(""));
       }
       if(delivery)return reply(200,external(payload));
-      const {id,version,action}=payload;
+      const {id,version}=payload;
+      let {action}=payload;
       if(action.type==="delivery")return reply(403,"Use authenticated delivery endpoint");
       if(typeof id!=="string"||!/^[-a-z0-9_]{1,60}$/.test(id))return reply(400,"Use a lowercase desk ID");
       const row=db.prepare("SELECT * FROM desk WHERE id=?").get(id);
       if(!pos && version!==(row?.version??0)) return reply(409,"Desk changed. Refresh and retry.");
       if(!row&&(pos||action.type!=="create"))return reply(404,"Desk missing");
       const old=row&&JSON.parse(row.data);
+      if(!pos&&action.type==="purchasing")action=purchasing.action(id,old,action.connect===true);
       const data=row?Ops.change(old,pos?{...action,type:"sale"}:action):Ops.create(action.config);
       if(data===old)return reply(200,{duplicate:true});
       db.exec("BEGIN IMMEDIATE");
@@ -190,12 +201,14 @@ function start(file,port,token,options={}){
         db.exec("COMMIT");
       }catch(e){db.exec("ROLLBACK");throw e}
       notify();
+      // Item IDs and the calendar decide which shared records this desk uses.
+      if(action.type==="config"||action.type==="purchasing")purchasing.refresh();
       if(["create","tracking","purchase","supplier","supplierAccess"].includes(action.type))connectors.wake();
       if(action.type==="supplierAccess"||action.type==="supplier")sharing.enqueue(id,action.name);
       reply(200,{version:(row?.version??0)+1});
     }catch(e){reply(e.status??400,e.message)}
   });
-  server.on("close",()=>{backups.close();outbox.close();sharing.close();connectors.close();feeds.close();db.close()});
+  server.on("close",()=>{backups.close();purchasing.close();outbox.close();sharing.close();connectors.close();feeds.close();db.close()});
   server.listen(port,"127.0.0.1",()=>{
     console.log("Production Demand Desk http://127.0.0.1:"+server.address().port);
     // Only after the port is ours, so a second copy cannot replace the running server's key.
@@ -220,7 +233,7 @@ start.keyFile=env=>{
 const placed=require.main===module&&start.paths(process.env);
 if(require.main===module) start(placed.db,Number(process.env.PORT||4387),process.env.DESK_POS_TOKEN,
   {directory:process.env.DESK_FEED_DIR||path.join(__dirname,"feeds"),provision:true,
-    backups:placed.backups,dataRoot:process.env.DESK_DATA_ROOT,keyFile:start.keyFile(process.env),
+    backups:placed.backups,root:process.env.DESK_DATA_ROOT,dataRoot:process.env.DESK_DATA_ROOT,keyFile:start.keyFile(process.env),
     env:{...process.env,DESK_GOOGLE_DRIVE_DIR:process.env.DESK_GOOGLE_DRIVE_DIR||
       (process.platform==="win32"?"G:/My Drive/Production Demand Desk":undefined)}});
 module.exports=start;
