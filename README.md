@@ -89,3 +89,9 @@ flowchart TD
 The default server is loopback-only. It has no sign-in, so use it on a trusted workstation. Anyone with local access may be able to read the review. The server never edits stock, orders, shipments, approvals or books. Only `--watch` writes summaries to the site's `reconcile` folder.
 
 [Four-app verification](docs/verification.md) · [Operating guide and rule coverage](docs/operating-guide.md) · [Shared file contract](docs/alignment/README.md) · [Reconciliation definitions](docs/alignment/reconciliation.json)
+
+## Central Storage Backup on Windows
+
+After the server starts listening, it asks Windows Task Scheduler to run the **Central Storage Backup** task. Normal server startup requests a backup, including the sample fallback. Explicit --demo and report-only runs skip this step.
+
+Updates and fresh checkouts include this integration. Keep the separate Central Storage Backup app installed and the task registered under the server account. On a new PC, run `./Schedule.ps1` in the backup app folder, then confirm the new archive in its control panel. Keep the expected project folder names and data paths. If the task is unavailable, the app continues running. Set `CENTRAL_BACKUP_ON_START=0` to skip the startup request during testing.

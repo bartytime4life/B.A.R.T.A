@@ -47,6 +47,8 @@ export function selectRoot(values, env) {
   return root ?? null;
 }
 
+import requestStartupBackup from "./central-backup.cjs";
+
 async function main() {
   const { values } = parseArgs({ options: {
     demo: { type: 'boolean' }, open: { type: 'boolean' }, report: { type: 'boolean' },
@@ -75,6 +77,7 @@ async function main() {
   const server = serverFor(report);
   server.on('error', error => { console.error(error.message); process.exitCode = 1; });
   server.listen(port, '127.0.0.1', () => {
+    if (!values.demo) requestStartupBackup();
     const url = 'http://127.0.0.1:' + port + '/';
     console.log('Operations • ' + (root ? 'local outboxes' : 'SAMPLE DATA') + ' • ' + url);
     if (watcher) watcher.schedule(root, first, report);
