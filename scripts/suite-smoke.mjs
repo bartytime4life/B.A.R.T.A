@@ -118,7 +118,13 @@ try {
   assert.ok(saveReport(root, report));
   const { feeds, tasks } = await api('refresh');
   assert.deepEqual([feeds.operations.state, feeds.operations.stale, feeds.operations.records], ['verified', false, report.findings.length]);
-  assert.ok(tasks.filter(t => t.source === 'finding').length <= report.findings.length);
+  // Operations checks existing manifests. Workflow also tracks the two
+  // publishers deliberately absent in this Purchasing-only scenario.
+  const findings = tasks.filter(t => t.source === 'finding' && t.state === 'open');
+  assert.deepEqual(findings.filter(t => t.kind === 'R11').map(t => t.title).sort(),
+    ['Ledger feed unavailable', 'Shipping feed unavailable']);
+  assert.deepEqual([...new Set(findings.filter(t => t.kind !== 'R11').map(t => t.kind))].sort(),
+    [...new Set(report.findings.map(f => f.code).filter(code => !['R02','R05','R15'].includes(code)))].sort());
   console.log('PASS • ' + trail.join(' → '));
 } finally {
   if (server) await new Promise(done => server.close(done));

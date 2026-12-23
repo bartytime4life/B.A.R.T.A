@@ -80,13 +80,13 @@ test('linked bills, arrivals and receipts follow only the correct PO line', () =
   sale();
   need();
   report.orders.push({ po: 'PO-4001', line: 1, mr: 'MR-1001', item: 'TUBE', qty: 5, billed: 5, dock: 4,
-    received: 4, refs: ['PO-4001', 'MR-1001', 'AV-5001', 'GR-6001', 'VI-7001', 'TUBE'] });
+    received: 4, refs: ['PO-4001', 'MR-1001', 'AV-5001', 'GR-6001', 'VI-7001', 'PAY-0001', 'TUBE'] });
   flag('R07', ['PO-4001', 'VI-7001'], 'payables_clerk');
   const bill = result().tasks.find(t => t.app === 'ledger');
   assert.ok(bill.refs.includes('GR-6001') && bill.refs.includes(so));
   assert.deepEqual(bill.evidence.at(-1), { label: 'Billed', value: '5' });
   report.orders.push({ po: 'PO-4001', line: 2, mr: 'MR-1002', item: 'RACK', refs: ['PO-4001', 'AV-5002', 'VI-7002'] });
-  assert.deepEqual(result().orders[0].refs, ['DS-1001', so, 'SH-3001', 'MR-1001', 'PO-4001', 'AV-5001', 'GR-6001', 'VI-7001']);
+  assert.deepEqual(result().orders[0].refs, ['DS-1001', so, 'SH-3001', 'MR-1001', 'PO-4001', 'AV-5001', 'GR-6001', 'VI-7001', 'PAY-0001']);
   assert.deepEqual(result().tasks.find(t => t.app === 'ledger').refs, ['PO-4001', 'VI-7001']);
 });
 
