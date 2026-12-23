@@ -1,6 +1,6 @@
 # Purchasing Manager for teams
 
-Manage requisitions, quotes, approvals, purchase orders, deliveries and invoices in one shared workspace. The included Production Demand Desk keeps material demand and scheduled receipts in sync.
+Manage requisitions, quotes, approvals, purchase orders and deliveries in one shared workspace, and see the vendor bills Ledger keeps for each order. The included Production Demand Desk keeps material demand and scheduled receipts in sync.
 
 ## Run from GitHub
 
@@ -31,11 +31,11 @@ Every active member can view purchasing records and export reports. Roles contro
 | Buyer | Requests, sourcing, quotes, suppliers, contracts, order drafting and issue, demand decisions and CSV import |
 | Approver | Approve or reject requisitions, purchase orders and count adjustments |
 | Receiver | Record receipts, movements, transfers, cycle counts and physical audits |
-| Finance | Record or correct unpaid invoices and mark matched invoices paid |
+| Finance | Correct unpaid invoices recorded here before Ledger, and mark matched ones paid |
 | Planner | Manage base plans, forecast scenarios, demand decisions and CSV import |
 | Viewer | Read only |
 
-Requisitions start in the approval queue. A buyer can download an RFQ from an approved request, compare quotes and create a PO. A PO draft requires submission and independent review before issue. The author, most recent editor and submitter cannot review their own document, including Admins. Rejected documents can be revised. Review actions appear in Activity. An order can have several invoices. Each one records the items amount separately from shipping, tax and other charges. An invoice can be paid once the value of the items received covers it, after paid and earlier invoices on the same order. Shipping, tax and other charges are recorded but are not checked against the approved order, and spend reports leave them out. Sending orders to vendors and actual funds transfers remain external.
+Requisitions start in the approval queue. A buyer can download an RFQ from an approved request, compare quotes and create a PO. A PO draft requires submission and independent review before issue. The author, most recent editor and submitter cannot review their own document, including Admins. Rejected documents can be revised. Review actions appear in Activity. Vendor bills and payments are recorded in Ledger, and **Invoices** shows them. New invoices are not accepted here. Unpaid ones recorded here earlier can still be corrected and marked paid. Each one records the items amount separately from shipping, tax and other charges. An invoice can be paid once the value of the items received covers it, after paid and earlier invoices on the same order. Shipping, tax and other charges are recorded but are not checked against the approved order, and spend reports leave them out. Sending orders to vendors and actual funds transfers remain external.
 
 The server validates writes against the current workspace revision. A form saves normally when others have changed unrelated records. If someone changed the same record, the save is refused and the form stays open with your entries so you can copy them before reopening it. While a form is open, the app defers automatic refresh, and closing it with unsaved entries asks for confirmation. The shared database is designed for one small team on one server.
 
@@ -173,6 +173,20 @@ When the Production Demand Desk publishes to the same shared data folder, **Requ
 The same need is not requested twice. Requests and orders awaiting approval or issue are subtracted from what is still to request, including automatic replenishment for the same item. An issued order counts here until the desk has planned with it. Rejecting or withdrawing a request puts the need back on the list.
 
 If a file is missing or was altered, the list keeps the last figures it could trust and says why. Demo workspaces do not show it.
+
+### Bills from Ledger
+
+Vendor bills and payments are recorded only in Ledger, so nothing is entered twice. **Invoices** lists the bills Ledger has for this app's orders with the amount, due date and status, and each order shows its own bills. The app reads `outbox/ledger` every 15 seconds and never writes to it.
+
+1. Give both apps the same PURCHASING_DATA_ROOT folder with a `site.json` in it.
+2. In Ledger, choose **Settings → Purchasing Manager → Read orders**.
+3. In Ledger, enter each bill from its order under **Bills → Orders**. Correct, pay or void it there too.
+
+**Awaiting delivery** means Ledger is holding payment until the goods are received here. **On hold** means Ledger could not check the order. An order with a bill in Ledger can't be cancelled until the bill is voided there. Undoing a receipt does not check whether Ledger has already paid for it.
+
+Invoices recorded here earlier stay below that list. Finish those here and don't enter them in Ledger as well. Orders without a bill in Ledger work as before.
+
+If a file is missing or was altered, the list keeps the last bills it could trust and says why. Demo workspaces do not show bills from Ledger.
 
 ### Arrivals from Shipping & Receiving
 

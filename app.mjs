@@ -23,6 +23,7 @@ let backup = null,
   db = null,
   needs = null,
   arrivals = null,
+  bills = null,
   feedVersion,
   period = 30,
   filter = "",
@@ -63,7 +64,6 @@ function btn(label, fn, ic = "", cls = "") {
       !can("Buyer")) ||
     (["New requisition", "Create requisition"].includes(label) &&
       !can("Buyer", "Requester")) ||
-    (label === "Record invoice" && !can("Finance")) ||
     (label === "Import CSV" && !can("Planner", "Buyer"))
   )
     return "";
@@ -144,7 +144,7 @@ async function api(path, body) {
 function accept(state) {
   if (revision > state.revision) return;
   ({ user, revision, users, roles, db, backup, shared } = state);
-  ({ needs, arrivals, feedVersion } = state);
+  ({ needs, arrivals, bills, feedVersion } = state);
   stale = false;
   document.body.classList.remove("locked");
   render();
@@ -212,7 +212,7 @@ async function save(command) {
           ),
         );
       ({ user, revision, users, roles, db, backup, shared } = latest);
-      ({ needs, arrivals, feedVersion } = latest);
+      ({ needs, arrivals, bills, feedVersion } = latest);
       behind = true;
     }
   }
@@ -477,14 +477,18 @@ function alerts() {
       "Overdue",
       "red",
     ],
-    [
-      "file-warning",
-      "Invoice discrepancies",
-      db.invoices.filter(held).length,
-      "Invoices",
-      "On hold",
-      "purple",
-    ],
+    ...(db.invoices.length
+      ? [
+          [
+            "file-warning",
+            "Invoice discrepancies",
+            db.invoices.filter(held).length,
+            "Invoices",
+            "On hold",
+            "purple",
+          ],
+        ]
+      : []),
     [
       "calendar-clock",
       "Contracts expiring",
@@ -518,6 +522,80 @@ function alerts() {
         ]
       : []),
   ];
+}
+// Vendor bills and payments are recorded in Ledger, and shown here.
+function ledgerBills() {
+  const rows = bills?.rows ?? [];
+  return (
+    '<section class="card table needs"><div class="toolbar"><h2>Bills in Ledger</h2></div>' +
+    (bills?.error
+      ? '<p class="danger">The files from Ledger could not be used: ' +
+        esc(bills.error) +
+        " The list below may be out of date.</p>"
+      : "") +
+    (!bills
+      ? "<p>Vendor bills and payments are recorded in Ledger, so nothing is entered twice. To see them here, give both apps the same shared data folder. Then in Ledger choose <b>Settings → Purchasing Manager → Read orders</b>.</p>"
+      : rows.length
+        ? table([
+            ["Bill", "Supplier", "Order", "Amount", "Due", "Status"],
+            rows.map((b) =>
+              row(
+                [
+                  esc(b.number),
+                  esc(b.supplier),
+                  esc(b.orders.join(", ")),
+                  money(b.total),
+                  date(b.due),
+                  badge(b.status),
+                ],
+                () => billDetail(b),
+              ),
+            ),
+          ])
+        : '<p class="empty">Ledger has no bills for these orders yet. Enter one there under Bills → Orders.</p>') +
+    "</section>"
+  );
+}
+function billDetail(b) {
+  const left = Math.max(0, b.total - b.paid - b.credited);
+  show(
+    "Bill " + b.number,
+    '<div class="split"><h3>' +
+      esc(b.supplier) +
+      "</h3>" +
+      badge(b.status) +
+      "</div><p>Issued " +
+      date(b.date) +
+      " · Due " +
+      date(b.due) +
+      " · " +
+      esc(b.id) +
+      " in Ledger</p>" +
+      table([
+        ["Item", "Order", "Qty", "Cost", "Total"],
+        b.lines.map((l) =>
+          row([
+            esc(l.item),
+            esc(l.order || "Extra charge"),
+            esc(l.qty),
+            money(l.price),
+            money(l.qty * l.price),
+          ]),
+        ),
+      ]) +
+      "<h2>Total " +
+      money(b.total) +
+      "</h2><p>Paid " +
+      money(b.paid) +
+      (b.credited ? " · Credited " + money(b.credited) : "") +
+      (b.status === "Void" ? "" : " · Unpaid " + money(left)) +
+      "<br>Correct or pay this bill in Ledger.</p>" +
+      b.orders
+        .map((id) =>
+          btn("View " + id, () => detail(db.orders.find((o) => o.id === id))),
+        )
+        .join(""),
+  );
 }
 // Goods that Shipping & Receiving recorded at the dock.
 function atDock() {
@@ -2558,7 +2636,6 @@ function listing() {
     "Purchase orders": ["New purchase order", () => editor("PO")],
     Suppliers: ["Add supplier", () => vendorForm()],
     Contracts: ["New contract", () => contractForm()],
-    Invoices: ["Record invoice", () => invoiceForm()],
     Demand: ["Open Demand Desk", () => (location.href = "/desk/")],
   };
   const action = create[page],
@@ -2605,6 +2682,12 @@ function listing() {
     (page === "Inventory" ? stockOverview() : "") +
     (page === "Requisitions" ? production() : "") +
     (page === "Receiving" ? atDock() : "") +
+    (page === "Invoices"
+      ? ledgerBills() +
+        (db.invoices.length
+          ? "<h2>Recorded here before Ledger</h2><p>Unpaid ones can still be corrected and marked paid here. Don't enter them in Ledger as well.</p>"
+          : "")
+      : "") +
     (page === "Traceability"
       ? '<p>Search a lot, serial, work order, barcode or purchase order. Choose a record to trace movements and related products. Enable tracking under Inventory → Edit rules.</p><div class="tools">' +
         ["Expired", "Expiring", "On hold"]
@@ -2642,7 +2725,9 @@ function listing() {
           : "Open Demand Desk to load a shared plan.") +
         "<br>Demand updates automatically. Select a material to review it or create a requisition.</p>"
       : "") +
-    '<section class="card table"><div class="toolbar"><input id="q" placeholder="Search ' +
+    '<section class="card table"' +
+    (page === "Invoices" && !db.invoices.length ? " hidden" : "") +
+    '><div class="toolbar"><input id="q" placeholder="Search ' +
     page.toLowerCase() +
     '…" value="' +
     esc(query) +
@@ -3111,8 +3196,12 @@ function detail(o) {
   if (po && committed(o)) {
     for (const i of db.invoices.filter((i) => i.po === o.id))
       tools += btn(i.id, () => invoiceForm(i), "receipt-text");
-    if (can("Finance"))
-      tools += btn("Invoice", () => invoiceForm(null, o), "receipt-text");
+    for (const b of bills?.rows.filter((b) => b.orders.includes(o.id)) ?? [])
+      tools += btn(
+        "Bill " + b.number + " · " + b.status,
+        () => billDetail(b),
+        "receipt-text",
+      );
   }
   if (o.link)
     tools += btn(o.link, () => detail(db.orders.find((x) => x.id === o.link)));
@@ -3122,7 +3211,8 @@ function detail(o) {
     ["Draft", "Approved", "Pending approval", "Issued", "In transit"].includes(
       s,
     ) &&
-    !db.invoices.some((i) => i.po === o.id)
+    !db.invoices.some((i) => i.po === o.id) &&
+    !bills?.rows.some((b) => b.status !== "Void" && b.orders.includes(o.id))
   )
     tools += btn("Cancel order", () => {
       if (confirm("Cancel " + o.id + "?")) {
@@ -3424,15 +3514,10 @@ function contractForm(c) {
     },
   );
 }
-function invoiceForm(i, order) {
-  // Fully invoiced orders come last. They can still take extra charges.
-  const covered = (o) => billed(db, o) >= total(o);
-  const eligible = db.orders
-    .filter(committed)
-    .sort((a, b) => covered(a) - covered(b));
-  const o = i ? db.orders.find((o) => o.id === i.po) : order || eligible[0];
-  if (!o) return toast("There are no issued orders left to invoice.");
-  const info = (o) =>
+// An invoice recorded here before Ledger took over. New ones are entered there.
+function invoiceForm(i) {
+  const o = db.orders.find((o) => o.id === i.po);
+  const info =
     '<p class="wide">' +
     esc(o.supplier) +
     " · " +
@@ -3444,12 +3529,6 @@ function invoiceForm(i, order) {
     " · On other invoices " +
     money(billed(db, o, i)) +
     "<br>An invoice can be paid once the items on it have been received. Shipping, tax and other charges are recorded but not checked against the order.</p>";
-  const suggest = (o) => {
-    const rest = (n) => Math.round((n - billed(db, o)) * 100) / 100;
-    return rest(delivered(o)) > 0
-      ? rest(delivered(o))
-      : Math.max(0, rest(total(o)));
-  };
   const charges = () =>
     money(payable(i)) +
     (i.extras
@@ -3459,29 +3538,22 @@ function invoiceForm(i, order) {
         money(i.extras) +
         "</p>"
       : "");
-  if (!can("Finance")) return show(i.id, info(o) + charges());
-  if (i?.status === "Paid")
-    return show(i.id, info(o) + badge("Paid") + " " + charges());
+  if (!can("Finance")) return show(i.id, info + charges());
+  if (i.status === "Paid")
+    return show(i.id, info + badge("Paid") + " " + charges());
   form(
-    i ? "Invoice · " + i.id : "Record invoice",
-    field(
-      "Purchase order",
-      "po",
-      o.id,
-      i ? [o.id] : eligible.map((o) => o.id),
-    ) +
-      field("Invoice number", "id", i?.id) +
-      amount("Items amount", "amount", i?.amount ?? suggest(o)) +
-      amount("Shipping, tax and other charges", "extras", i?.extras ?? 0) +
-      field("Payment due", "due", i?.due || day(30), "date") +
-      '<div class="wide" id="info">' +
-      info(o) +
-      "</div>",
+    "Invoice · " + i.id,
+    field("Purchase order", "po", o.id, [o.id]) +
+      field("Invoice number", "id", i.id) +
+      amount("Items amount", "amount", i.amount) +
+      amount("Shipping, tax and other charges", "extras", i.extras ?? 0) +
+      field("Payment due", "due", i.due, "date") +
+      info,
     "Save invoice",
     (v) => {
-      change({ type: "invoice", id: i?.id, data: v });
+      change({ type: "invoice", id: i.id, data: v });
     },
-    i && match(db, i)
+    match(db, i)
       ? btn(
           "Mark paid",
           () => {
@@ -3491,11 +3563,6 @@ function invoiceForm(i, order) {
         )
       : "",
   );
-  $("dialog [name=po]").onchange = (e) => {
-    const next = eligible.find((o) => o.id === e.target.value);
-    $("#info").innerHTML = info(next);
-    $("dialog [name=amount]").value = suggest(next);
-  };
 }
 function demandDetail(a) {
   show(
@@ -3841,7 +3908,7 @@ function member(u) {
         "password",
         (u ? "" : "required ") + 'autocomplete="new-password" minlength="12"',
       ) +
-      '<p class="wide">Requesters submit requests. Buyers manage sourcing, suppliers and orders. Approvers review submissions. Receivers record deliveries. Finance manages invoices. Planners update demand. Viewers have read access. Admins manage the team and all workflows.</p>',
+      '<p class="wide">Requesters submit requests. Buyers manage sourcing, suppliers and orders. Approvers review submissions. Receivers record deliveries. Finance corrects and pays invoices recorded here before Ledger. Planners update demand. Viewers have read access. Admins manage the team and all workflows.</p>',
     u ? "Save access" : "Create account",
     (v) =>
       change({

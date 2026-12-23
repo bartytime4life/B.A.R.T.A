@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { calculate, exportActions } from "./desk/planning.mjs";
-import { parseCSV, blank, merge } from "./model.mjs";
+import { parseCSV, blank, merge, invoiceStatus } from "./model.mjs";
 import { readFileSync } from "node:fs";
 const list = calculate(JSON.parse(readFileSync("desk/demo.json"))).actions;
 const db = blank();
@@ -196,28 +196,43 @@ try {
       document.querySelector("#schedule tbody td:nth-child(4)")?.textContent ===
       "0",
   );
-  await click(p, "Invoice");
+  // New bills go to Ledger. The sample invoices can still be corrected and paid.
+  s = await state(p);
+  const refused = await post(p, {
+    type: "invoice",
+    data: { id: "TEST-01", po: id, amount: 1, due: "2099-01-01" },
+    revision: s.revision,
+    uid: s.user.id,
+  });
+  assert.equal(refused.status(), 400);
+  assert.equal(
+    await p.getByRole("button", { name: "Invoice", exact: true }).count(),
+    0,
+  );
+  await p.keyboard.press("Escape");
+  await click(p, "Invoices");
+  await p.getByRole("heading", { name: "Bills in Ledger" }).waitFor();
+  assert.equal(
+    await p.getByRole("button", { name: "Record invoice" }).count(),
+    0,
+  );
+  const old = s.db.invoices.find((i) => invoiceStatus(s.db, i) === "Matched");
+  await click(p, old.id);
   await fill(p, "id", "TEST-01");
   await fill(p, "extras", "8.50");
   await click(p, "Save invoice");
   await wait(p, "TEST-01 matched");
-  await click(p, "Invoices");
   await click(p, "TEST-01");
   await click(p, "Mark paid");
   await wait(p, "TEST-01 marked paid");
   await p.reload();
   await wait(p, "TEST-01");
   s = await state(p);
-  assert.equal(s.db.invoices[0].status, "Paid");
-  assert.equal(s.db.invoices[0].extras, 8.5);
+  const settled = s.db.invoices.find((i) => i.id === "TEST-01");
+  assert.equal(settled.status, "Paid");
+  assert.equal(settled.extras, 8.5);
   await click(p, "TEST-01");
   await p.getByText(/other charges \$8\.50/).waitFor();
-  await p.keyboard.press("Escape");
-  await click(p, "Purchase orders");
-  await click(p, id);
-  await click(p, "Invoice");
-  assert.equal(await p.inputValue("dialog [name=po]"), id);
-  assert.equal(await p.inputValue("dialog [name=amount]"), "0");
   await p.keyboard.press("Escape");
   await click(p, "Invoices");
   assert.equal(s.db.orders[0].reviewedBy, reviewer.user.id);
@@ -551,11 +566,12 @@ try {
   await p.waitForSelector("dialog", { state: "hidden" });
   // An unrelated record with the same ID as this invoice must not block it.
   const now = (await state(p)).db;
-  const target = now.orders.find((o) => o.status === "Issued" && !o.request);
+  const target = now.invoices.find((i) => i.status === "Unpaid");
   const twin = now.orders.find((o) => o.status === "Draft").id;
   await elsewhere({
     type: "invoice",
-    data: { id: twin, po: target.id, amount: 1, due: "2099-01-01" },
+    id: target.id,
+    data: { ...target, id: twin },
   });
   await p.reload();
   await click(p, "Invoices");
@@ -642,13 +658,6 @@ try {
   );
   await p.keyboard.press("Escape");
   await click(p, "Invoices");
-  await click(p, "Record invoice");
-  assert.ok(
-    await p
-      .locator("dialog [name=po] option")
-      .evaluateAll((all, id) => all.some((o) => o.value === id), id),
-  );
-  await p.keyboard.press("Escape");
   await click(p, "Demand Desk");
   await click(p, "Remove plan");
   await click(p, "Remove");
