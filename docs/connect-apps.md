@@ -38,6 +38,9 @@ The desk plans production. Each of the other apps does its own part, and they sh
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | [Shipments and returns](#shipments-from-shipping--receiving) | Sales to ship, with customer and address |
 | [Ledger](https://github.com/bartytime4life/Accounting) | The customer list and a [purchasing budget](#budget-from-ledger) | Agreed prices, for invoices |
 | [Operations](https://github.com/bartytime4life/Operations) | Nothing. It only checks the shared files | Sales and requirements to compare with the other apps |
+| [Workflow](https://github.com/bartytime4life/Workflow) | Reads the shared files without changing the plan | Shared records for team tasks |
+
+[Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) handles installation and archives separately from this order flow. Use the [handoff checklist](handoff.md#verify-a-suite-handoff) to verify each connection.
 
 To connect them, set up the desk in this order. Sales has [a guide to the other apps' settings](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md).
 

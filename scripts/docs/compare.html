@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Supply comparison · Production Demand Desk</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5ed;color:#153839;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1100px;padding:26px 5% 40px;margin:auto}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:18px;border-bottom:1px solid #bbccc1}small,footer{font-size:14px;color:#475f5c}
+h1{font:normal clamp(35px,5vw,58px)/1.04 Georgia,serif;letter-spacing:-.035em;margin:30px 0 12px}p{max-width:72ch;margin:8px 0 20px}
+button{cursor:pointer;border:1px solid #799b92;padding:11px 16px;border-radius:24px;font:600 15px system-ui;color:#153839;background:transparent}
+button[aria-pressed=true]{background:#103637;color:white}button:hover{box-shadow:0 0 0 2px #5fbf9c}button:focus-visible{outline:3px solid #b35d00;outline-offset:3px}
+section{background:white;padding:24px;border-radius:16px;margin:18px 0;border:1px solid #d7e1d6}
+#metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-bottom:18px}
+#metrics b{display:block;font-size:clamp(26px,4vw,43px);letter-spacing:-.04em;line-height:1.3}
+h2{font-size:19px;margin:0}#plot{display:grid;grid-template-columns:repeat(13,1fr);gap:1%;align-items:end;margin:20px 0 12px;
+background:repeating-linear-gradient(to top,transparent 0 49px,#e7efea 49px 50px)}
+.col{text-align:center;font-size:13px;font-variant-numeric:tabular-nums}.bar{width:75%;margin:auto;background:#128163;border-radius:3px 3px 0 0;overflow:hidden}
+.open{background:repeating-linear-gradient(135deg,#ffd486 0 5px,#ad570c 5px 7px)}.chip{display:inline-block;width:12px;height:12px;margin:0 6px 0 8px;background-color:#128163}
+aside{padding:18px 22px;background:#103637;color:white;border-radius:12px}aside strong{color:#9aebc5}summary{cursor:pointer;margin:16px 0}table{width:100%;border-collapse:collapse;text-align:right}th,td{padding:5px;border-bottom:1px solid #cee1db}footer{margin-top:24px}a{color:#095f4d}
+@media(max-width:620px){main{padding:16px}section{padding:12px}#metrics{grid-template-columns:1fr;gap:4px}#metrics div{display:flex;align-items:center;justify-content:space-between}#metrics b{font-size:23px}.col{font-size:11px}button{width:100%}table{font-size:12px}}
+@media print{body{background:white}*{print-color-adjust:exact}button[aria-pressed=false],footer a{display:none}section{break-inside:avoid}}
+</style>
+<main>
+<header><strong>Production Demand Desk</strong><small>Smoky Hill Cycles &nbsp; / &nbsp; Fictional shop · Week 4 of 16</small></header>
+<h1>Can we build all 514 bikes?</h1>
+<p>Keep orders, forecasts and shifts fixed. Change one assumption about which parts will arrive and see how many bikes the shop can schedule.</p>
+<div class="row" role="group" aria-label="Supply assumption"><button id="firm" aria-pressed="true">Stock and confirmed receipts only</button><button id="planned" aria-pressed="false">Allow proposed purchases</button></div>
+<noscript>Enable JavaScript to compare plans, or read the comparison in the pilot guide.</noscript>
+<section>
+<div id="metrics" aria-live="polite"></div>
+<div class="row"><h2>Bikes by original due week</h2><small><i class="chip"></i>Scheduled <i class="chip open"></i>Unscheduled</small></div>
+<div id="plot" aria-hidden="true"></div>
+<small>Each number is the total due. Stripes show the portion without a production slot. Early batches stay under their original due week.</small>
+<details><summary>Read weekly quantities</summary><table><thead><tr><th>Week</th><th>Due</th><th>Scheduled</th><th>Unscheduled</th></tr></thead><tbody></tbody></table></details>
+</section>
+<aside id="decision" aria-live="polite"></aside>
+<footer><span>Local demonstration · No orders are placed or saved.</span><a href="https://github.com/bartytime4life/production-demand-desk/wiki">Open the field guide ↗</a></footer>
+</main>
+<script>
+const data=/*data*/;
+const $=s=>document.querySelector(s);
+const max=Math.max(...data.firm.weeks.map(r=>r.due));
+function show(mode){
+  const p=data[mode];
+  for(const key of Object.keys(data)) $("#"+key).setAttribute("aria-pressed",String(key===mode));
+  const cost=Math.round(p.proposals/100).toLocaleString("en-US");
+  $("#metrics").innerHTML=[["Scheduled bikes",p.scheduled],["Unscheduled bikes",p.open],["Proposed spend · USD","$"+cost]].map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join("");
+  $("#plot").innerHTML=p.weeks.map(r=>`<div class="col">${r.due}<div class="bar" style="height:${r.due*160/max}px"><div class="open" style="height:${r.open*160/max}px"></div></div>W${r.week}</div>`).join("");
+  $("tbody").innerHTML=p.weeks.map(r=>`<tr><th scope="row">${r.week}</th><td>${r.due}</td><td>${r.due-r.open}</td><td>${r.open}</td></tr>`).join("");
+  $("#decision").innerHTML=p.open?`<strong>Review week ${p.weeks.find(r=>r.open).week} first.</strong> Across the plan, ${p.parts.filter(a=>a[1]).map(([n,q])=>q+" "+n+"s").join(" and ")} have no slot. Try allowing new purchases to see what a buyer could cover.`:
+    `<strong>Check the ${p.lines} proposals with a buyer.</strong> This plan assumes parts arrive on time. Confirm prices, release dates and supplier capacity before promising delivery.`;
+}
+for(const mode of Object.keys(data)) $("#"+mode).onclick=()=>show(mode);
+show("firm");
+</script></html>

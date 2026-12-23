@@ -40,10 +40,13 @@ The guides in `docs` are the only copy. The GitHub wiki is built from them.
 | Diagrams | `node scripts/docs/diagrams.cjs` |
 | Screenshots | `node scripts/docs/screens.cjs`, which needs Playwright |
 | A preview of the wiki | `node scripts/docs/wiki.cjs some-empty-folder` |
+| [Supply comparison](pilot.md) and offline HTML | `node scripts/docs/compare.cjs` |
 
 The charts and screenshots come from a sample shop in `scripts/docs/sample-desk.cjs`, planned by the desk's own code. `npm test` checks that every link, anchor and image in the guides exists, that the sample figures quoted in them are current, and that the desk's help covers every page.
 
 ### Publish the wiki
+
+The [project wiki](https://github.com/bartytime4life/production-demand-desk/wiki) is already initialized. Edit the guides in `docs` and check the [publication run](https://github.com/bartytime4life/production-demand-desk/actions/workflows/wiki.yml) after a merge. For a new repository, initialize it once using these steps.
 
 A site owner does this once:
 

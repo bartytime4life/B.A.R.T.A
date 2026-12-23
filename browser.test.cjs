@@ -523,6 +523,19 @@ const path=require("node:path");
     await click("Inventory");
     await fill("Units built","2");
     assert.equal(await recordBuild.isDisabled(),true);
+    await page.goto(origin+"/help.html#handoff");
+    await page.locator("#find").fill("quantity still owed");
+    assert.equal(await page.locator("article:visible").count(),1);
+    assert.equal(await page.locator("#handoff").isVisible(),true);
+    await page.goto(require("node:url").pathToFileURL(path.join(__dirname,"docs","compare.html")).href);
+    for(const width of [1280,360]){
+      await page.setViewportSize({width,height:800});
+      await click("Stock and confirmed receipts only");
+      assert.match(await page.locator("#decision").innerText(),/week 9/);
+      await click("Allow proposed purchases");
+      assert.match(await page.locator("#metrics").innerText(),/48,720/);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    }
     assert.deepEqual(errors,[]);
     console.log("Desktop workflow and mobile widths passed");
   }finally{

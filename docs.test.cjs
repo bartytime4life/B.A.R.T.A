@@ -50,6 +50,21 @@ test("the wiki has every guide and no relative links",t=>{
   }
 });
 
+test("the offline buyer comparison and guide use the current schedule",()=>{
+  const {files,firm,planned}=require("./scripts/docs/compare.cjs");
+  for(const [name,body] of Object.entries(files))
+    assert.equal(read("docs/"+name),body,"Regenerate with node scripts/docs/compare.cjs");
+  assert.deepEqual([firm.total,firm.scheduled,firm.open,planned.scheduled,planned.open],[514,250,264,514,0]);
+  assert.deepEqual(firm.parts.map(([,qty])=>qty),[186,0,78]);
+  assert.deepEqual(firm.weeks.find(w=>w.open),{week:9,due:34,open:34});
+  assert.deepEqual([planned.lines,planned.proposals],[43,4871960]);
+  assert.deepEqual(firm.weeks.map(w=>w.due),planned.weeks.map(w=>w.due));
+  for(const s of [firm,planned]){
+    assert.equal(s.weeks.reduce((sum,w)=>sum+w.due,0),s.total);
+    assert.equal(s.weeks.reduce((sum,w)=>sum+w.open,0),s.open);
+  }
+});
+
 test("sample figures and charts in the guides match the desk's own plan",()=>{
   const {facts,charts}=require("./scripts/docs/charts.cjs");
   const money=n=>"$"+n.toLocaleString("en-US"),tour=read("docs/tour.md");

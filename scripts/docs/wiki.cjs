@@ -2,10 +2,10 @@
 const fs=require("node:fs"),path=require("node:path");
 const root=path.resolve(__dirname,"../.."),repo="bartytime4life/production-demand-desk";
 const groups={
-  "Start":{"tour.md":"Product tour","how-it-works.md":"How it works","install.md":"Install and update"},
+  "Start":{"pilot.md":"Buyer walkthrough","tour.md":"Product tour","how-it-works.md":"How it works","install.md":"Install and update"},
   "Use":{"user-guide.md":"User guide","scheduling.md":"Scheduling","deliveries.md":"Suppliers and deliveries","connect-apps.md":"Connect your apps"},
-  "Look after":{"administration.md":"Administration","troubleshooting.md":"Troubleshooting","uninstall.md":"Uninstall"},
-  "Reference":{"glossary.md":"Glossary","development.md":"Development"}
+  "Maintain":{"handoff.md":"Operator handoff","administration.md":"Administration","troubleshooting.md":"Troubleshooting","uninstall.md":"Uninstall"},
+  "Reference":{"glossary.md":"Glossary","history.md":"Project history","development.md":"Development"}
 };
 const titles=Object.assign({"README.md":"Home"},...Object.values(groups));
 const wiki=`https://github.com/${repo}/wiki`;

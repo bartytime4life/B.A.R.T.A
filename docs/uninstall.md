@@ -1,22 +1,24 @@
 # Uninstall
 
-Uninstalling removes the program from Windows. **Your records stay until you delete them yourself.**
+The Windows uninstaller stops the desk and removes its shortcuts and monitor for the current account. **The program folder, records and backups stay on disk.** For a manual Node session, stop the server with Ctrl+C.
 
 ## Remove the desk
 
-1. Save open edits.
+1. Save open edits. Choose **Settings → Backups → Back up now** and verify the latest copy. Check the [handoff sheet](handoff.md) for custom locations.
 2. Double-click `uninstall.cmd` in the desk folder.
 3. Check the two paths it shows. They are your records and your backups.
 4. Type `y` and press Enter.
 
-It makes one last backup if the desk is running, stops the desk, and removes its shortcuts, background monitor and tray icon. To bring everything back with the same records, run [`setup.cmd`](install.md) in the same folder.
+If the desk is running, the uninstaller tries one last backup. **A failed backup produces a warning and removal continues.** Verify that the tray and shortcuts are gone and that the two paths still contain your files. To bring everything back, run [`setup.cmd`](install.md) in the same program folder and confirm a known record before entering new work.
+
+If you use custom folders inside `%LOCALAPPDATA%\ProductionDemandDesk`, use the default removal. The optional `-RemoveSettings` cleanup removes items there except `Exports` and, for linked installations, `monitor-config.json`. Move custom data to a safe location before considering that option.
 
 | | `uninstall.cmd` | `uninstall.cmd -RemoveSettings` |
 | --- | --- | --- |
 | Shortcuts, monitor and tray icon | Removed | Removed |
 | Logs, drive sign-ins and private rclone | Kept | **Deleted** |
-| Records, backups and supplier files | Kept | Kept |
-| Alert history you exported | Kept | Kept |
+| Records, backups and supplier files outside the monitor settings folder | Kept | Kept |
+| Alert history in the standard `Exports` folder | Kept | Kept |
 | Windows user variables such as `DESK_DATA_ROOT` | Kept, and listed for you | Kept, and listed for you |
 | Central Storage Backup, Node.js and Python | Kept, because other apps can use them | Kept |
 

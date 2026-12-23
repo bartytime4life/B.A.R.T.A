@@ -4,24 +4,31 @@
 
 [![Tests](https://github.com/bartytime4life/production-demand-desk/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bartytime4life/production-demand-desk/actions/workflows/ci.yml)
 
-**Know what to build, what to buy and what will be late, before it happens.** Production Demand Desk is a weekly planner for small manufacturers. Enter a sale and the whole plan moves with it: parts, orders, shifts and dates.
+**Can we promise this order with the parts and shifts we have?** Production Demand Desk gives small manufacturers a weekly build schedule, a dated buying list and a way to see which delivery promises depend on new purchases.
 
-[Take the tour](docs/tour.md) · [Install it](docs/install.md) · [Read the guides](docs/README.md) · [Connect your apps](docs/connect-apps.md) · [Get help](docs/troubleshooting.md)
+**[Open the wiki](https://github.com/bartytime4life/production-demand-desk/wiki)** · [Try the sample plan](docs/pilot.md) · [Install](docs/install.md) · [Connect the suite](docs/connect-apps.md) · [Get help](docs/troubleshooting.md) · [Uninstall](docs/uninstall.md)
+
+## The buying decision
+
+At Smoky Hill Cycles, a fictional shop, the plan calls for **514 bikes**. Stock and confirmed receipts cover 250. The first gap appears in week 9, when 34 bikes have no production slot.
+
+![250 bikes fit with confirmed supply. All 514 fit if 43 proposed purchases arrive on time.](docs/img/supply.svg)
+
+[Compare both plans](docs/pilot.md) or open `docs/compare.html` after downloading the repo. Switch supply rules, inspect each due week and print a buyer’s briefing. The comparison uses the actual scheduler with sample data. It places no orders.
 
 ## What it does for you
 
-| | |
+| Planning question | What the desk shows |
 | --- | --- |
-| **Stops overloads early** | Sees a week that is too full and moves work to one that has room. |
-| **Tells you when to order** | Gives the last week to place each order and still have the part in time. |
-| **Explains every delay** | Names the part, shift or approval that is holding a job up. |
-| **Follows your deliveries** | A late shipment changes the plan, so you find out before the line stops. |
-| **Shows what you can build now** | Checks parts at each location before you record a build. |
-| **Keeps the records with you** | Runs on your Windows PC, with one database file and hourly backups. |
+| **Will the work fit?** | Compares required minutes with each shift and moves flexible work where capacity allows. |
+| **When should we buy?** | Works back from the build week using the supplier lead time. |
+| **What changed?** | Recalculates the plan when a linked delivery moves. Check the schedule for constraints. |
+| **What can we build now?** | Checks parts at the selected location before you record a build. |
+| **Who changed the count?** | Keeps a change record, with operator names after sign-in is enabled. |
 
 ## See it work
 
-A fictional shop, Smoky Hill Cycles, builds three bikes from shared parts. It has more work than people in its busy weeks. The desk moved five batches earlier. Three overloaded weeks became none, with no late jobs.
+The same shop builds three models from shared parts. With proposed purchases allowed, the desk moves five batches earlier. Two assembly overloads and one wheel shop overload clear. All batches finish by their due week in this example.
 
 ![Assembly minutes before and after scheduling, for a sample shop](docs/img/chart-leveling.svg)
 
@@ -44,7 +51,7 @@ Forecasts and sales are broken down into parts. Stock and open orders are taken 
 
 ## Get started
 
-You need Windows. Setup finds or downloads everything else.
+For the Windows desktop installation, use a local folder and an internet connection for missing dependencies. [Already running the desk?](docs/handoff.md) Verify the active database and backup first.
 
 1. [Download the desk](https://github.com/bartytime4life/production-demand-desk/archive/refs/heads/main.zip) and extract it to a folder you will keep.
 2. Double-click `setup.cmd`.
@@ -52,7 +59,7 @@ You need Windows. Setup finds or downloads everything else.
 
 ![Install, update and uninstall](docs/img/lifecycle.svg)
 
-Run `setup.cmd` again to update. Run `uninstall.cmd` to remove it. Your records stay either way. Read [Install and update](docs/install.md) and [Uninstall](docs/uninstall.md) before you move or delete anything.
+To update a ZIP installation, copy in the new program files first. In a Git checkout on `main`, `setup.cmd` attempts a fast-forward update. Run `setup.cmd` again in the same folder. To remove Windows integration while keeping records, use `uninstall.cmd`. See [Install and update](docs/install.md) and [Uninstall](docs/uninstall.md) before moving or deleting files.
 
 On a Mac or Linux, run `node server.cjs` with Node.js 24. The installer and tray icon are for Windows.
 
@@ -76,7 +83,7 @@ The desk works alone. It also shares records with six other apps, so an order en
 | [Install and update](docs/install.md) | [Suppliers and deliveries](docs/deliveries.md) | [Uninstall](docs/uninstall.md) |
 | [Glossary](docs/glossary.md) | [Connect your apps](docs/connect-apps.md) | [Development](docs/development.md) |
 
-Inside the desk, choose **Help** on any page.
+Inside the desk, choose **Help** on any page. For a shift change or PC replacement, print the [operator handoff](docs/handoff.md). For the design history and test evidence, read [Project history](docs/history.md).
 
 ## Good to know
 

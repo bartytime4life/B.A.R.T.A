@@ -22,17 +22,29 @@ The Windows tray and monitor keep working without a password. They use a key tha
 
 ![People and changes](img/changes.png)
 
+## Recover unsaved work
+
+| What you need | Where to start |
+| --- | --- |
+| Text still being edited when a tab closed | Reopen the same desk and editor in the same browser profile. Review any restored fields before saving. |
+| A draft after a suite restart | Sign back in to the same account. Compare the draft with the current record. If the original editor or record changed, copy only the values you still need before choosing **Discard recovered draft**. |
+| A saved order from an earlier date | Check **People & changes** and the database backups below. Restoring a draft never posts a sale. |
+
+The browser keeps eligible draft fields locally. Password and file inputs are excluded. Treat the browser profile as private because ordinary notes and addresses can still appear in drafts. If you see **Draft storage unavailable or full**, keep the tab open and save the record before closing it.
+
+Central can also retain drafts under `Central Storage Backups` in the Windows user folder. When a shared draft workspace is configured, check Central’s sync status and the originating computer before relying on recovery elsewhere. A Google Drive draft copy does not replace a database backup. See [how recovery evolved](history.md).
+
 ## Backups
 
 The server saves a copy of the whole database when it starts and every hour if a desk has changed. Each copy is checked before it is kept. It retains the newest 24 copies plus the last copy from each of the 30 most recent days with a backup. If a backup fails, Overview shows a warning, the tray icon turns amber and the Windows monitor sends one desktop alert.
 
-Copies go to the `backups` folder next to the server. If the project is in OneDrive, they sync with it. To use another drive, set `DESK_BACKUP_DIR` before starting the server. Backups contain business data and are excluded from Git.
+By default copies go to `backups` beside the local desk. A shared data root or linked installation can change the location. Check [which files are active](handoff.md#find-the-right-files) before moving them. Set `DESK_BACKUP_DIR` to override the destination. Protect these copies as business records.
 
 ### Restore a desk
 
 Under **Settings → Backups**, select **Back up now** at any time. **Restore this desk** replaces only the active desk with the chosen copy, after backing up the current version. Other desks and OneDrive alert history are unchanged. Sales, receipts and other entries made after the chosen copy are removed from that desk. Files already in supplier folders are not changed.
 
-If `desk.sqlite` itself is lost or damaged, stop the monitor and server, move aside any remaining `desk.sqlite` files, copy the newest backup into the project folder as `desk.sqlite`, then start the server.
+For a lost or damaged database, stop the monitor and server first. Follow the [whole-database recovery steps](handoff.md#update-recover-or-retire). The active file can be outside the project. A publishing desk also needs the corresponding `outbox\desk` from the same point in time.
 
 **Download records** in the same place saves the active desk as a text file with one JSON record on each line. It holds everything on the desk and its change history, and no passwords, so other programs can read it. It cannot be restored from.
 

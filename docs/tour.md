@@ -8,9 +8,9 @@ Every picture here is the real app. The numbers belong to **Smoky Hill Cycles**,
 
 ![Overview with product demand and the production schedule](img/overview.png)
 
-## Overloads are moved before they hurt
+## Where the schedule finds room
 
-The sample shop has more work than people in its busy weeks. The desk moved five batches earlier. Three overloaded weeks became none, and no job is late.
+With proposed purchases allowed, the desk moves five batches earlier. This clears three overloads across two work centers, with no jobs late in the sample plan. [Compare the result using confirmed supply alone](pilot.md).
 
 ![Assembly minutes before and after scheduling](img/chart-leveling.svg)
 

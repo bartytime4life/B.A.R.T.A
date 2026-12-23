@@ -20,19 +20,31 @@ There are two ways to get the desk. Choose the first if you only want the desk, 
 2. Double-click `setup.cmd`.
 3. Operations opens in your browser. Choose **Create desk**, or **Create bicycle example** to look around.
 
-Your records are kept inside this folder, so do not delete it later. To keep them somewhere else, see [Shared data folder](administration.md#shared-data-folder).
+By default the database lives in the extracted folder. Choose a local folder outside cloud sync or configure a [shared data folder](administration.md#shared-data-folder) before entering records.
+
+### Which command should I use?
+
+| Command | Purpose |
+| --- | --- |
+| `setup.cmd` | Set up or refresh the Windows desk, monitor and backup integration |
+| `setup.cmd -NoUpdate` | Run setup with this copy of the program, skipping Git pull |
+| `Install.cmd` | Run the backup and dependency setup only. Use this to retry a backup setup warning |
+| `node server.cjs` | Run manually with Node 24 or newer until Ctrl+C. Windows can still request Central backups |
+| `uninstall.cmd` | [Remove Windows integration](uninstall.md) and keep the data |
+
+**Verify the result.** Open Operations at [127.0.0.1:4387](http://127.0.0.1:4387/operations.html), check the tray icon and confirm the expected desk. Verify the newest backup separately. If an existing desk is missing, check the [active paths](handoff.md#find-the-right-files) before creating a replacement.
 
 ### Install or update on Windows
 
 Double-click `setup.cmd` in this folder. Use it for the first install, for every update and after moving the desk. You do not need to sign out of Windows.
 
-1. If the folder is a Git checkout on `main`, setup downloads the latest version. Otherwise it installs the version already in the folder. To update a folder without Git, copy the new files over the old ones and run setup. Keep `desk.sqlite`, `backups` and `feeds`.
+1. If the folder is a Git checkout on `main`, setup attempts a fast-forward pull. If that fails, it warns you and continues with the current files. Otherwise it installs the version already in the folder. To update a folder without Git, copy the new files over the old ones and run setup. Keep `desk.sqlite`, `backups` and `feeds`.
 2. Setup finds Node.js 24 or newer or installs a private copy for the monitor. For optional Google Drive and OneDrive checks, setup reuses DESK_RCLONE or the local rclone install. If absent, it downloads and verifies rclone 1.76.1 for this Windows account. Drive sign-in stays manual. If offline, retry Install.cmd later to enable drive checks.
 3. It stops the running desk, installs the background monitor, starts the server and opens Operations. Save open edits first. On a first install, choose **Create desk** there.
 
 If your working desk still runs from a separate development checkout, back it up first. From a clean, auto-updated copy with no local desk.sqlite, run **powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install-monitor.ps1 -LinkExisting**. The next Windows sign-in starts the monitor and server from the updated copy. The original database, feeds, backups, and development checkout stay in place. Explicit Windows path settings take precedence. Keep both folders available. The monitor refuses to start a new empty database when the linked file is unavailable.
 
-The first start creates `desk.sqlite` and later starts back it up. If your desk data is in the previously installed folder and the new folder has none, setup stops without changing anything. To skip the Git update, run `setup.cmd -NoUpdate`.
+The first start creates `desk.sqlite` and later starts back it up. If your desk data is in the previously installed folder and the new folder has none, monitor setup refuses to start a blank desk. Dependencies may already have been updated. To skip the Git update, run `setup.cmd -NoUpdate`.
 
 Setup and **Restart desk** start the server again without anything you set only in a terminal. Save settings such as `DESK_POS_TOKEN` and `DESK_BACKUP_DIR` as Windows user variables instead: search Start for **Edit environment variables for your account**, add them under **User variables**, then choose **Restart desk**.
 
@@ -80,7 +92,7 @@ Setup adds **Production Demand Desk** to the Start menu. It also installs a shor
 
 Windows desktop alerts use **Production Demand Desk** in Settings > System > Notifications. Banners depend on your notification and Do Not Disturb settings. The alerts omit supplier names. Check Operations for details. The monitor retries failed notification submissions and warns when the desk is unavailable for about a minute or a connected cloud probe is more than three check intervals old. No invitations are sent.
 
-Keep the project available locally in OneDrive. The monitor runs in your signed-in session, including when locked. It pauses during sleep and stops at sign-out. To disable future launches, open **Win+R**, enter `shell:startup`, and remove **Production Demand Desk Monitor**. Choose **Quit** in the tray menu to end the running monitor and server. For troubleshooting, choose **Open server log** in the tray menu. It is `%LOCALAPPDATA%\ProductionDemandDesk\server.log` and records server starts, failed backups and the reason for a crash. The previous log is kept as `server.log.old`. Also see `%LOCALAPPDATA%\ProductionDemandDesk\monitor-status.json` for the latest heartbeat. After updating or moving the desk, run `setup.cmd` again.
+Keep the program files available locally. If you sync the program folder, store the live database outside it. The monitor runs in your signed-in session, including when locked. It pauses during sleep and stops at sign-out. To disable future launches, open **Win+R**, enter `shell:startup`, and remove **Production Demand Desk Monitor**. Choose **Quit** in the tray menu to end the running monitor and server. For troubleshooting, choose **Open server log** in the tray menu. It is `%LOCALAPPDATA%\ProductionDemandDesk\server.log` and records server starts, failed backups and the reason for a crash. The previous log is kept as `server.log.old`. Also see `%LOCALAPPDATA%\ProductionDemandDesk\monitor-status.json` for the latest heartbeat. After updating or moving the desk, run `setup.cmd` again.
 
 ## Start it by hand
 
