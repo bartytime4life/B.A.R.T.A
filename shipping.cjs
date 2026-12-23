@@ -1,0 +1,62 @@
+// Counts what Shipping & Receiving sends as fulfilled, and lists Ledger's customers for new sales.
+// Only the desk that shares its sales takes part, because shipments name its DS- numbers.
+// Nothing here writes to the other apps' folders.
+const path=require("node:path");
+const {readSite}=require("./dataroot.cjs");
+const {reader}=require("./purchasing.cjs");
+const Ops=require("./core/operations.js");
+const left=v=>["shipped","delivered"].includes(v.status);
+
+function startShipping({root,desk,write,every=15000,paused=()=>false}){
+  let site=null,readers={},shipments=[],customers=[],problems=[],waiting=[];
+  // Keeps the last good records of an app whose files are refused. An app that is not used is no problem.
+  function read(name,last,pick){
+    try{return pick(readers[name]())}
+    catch(e){
+      if(!e.absent)problems.push((name==="ledger"?"Ledger":"Shipping & Receiving")+" · "+e.message);
+      return last;
+    }
+  }
+  function refresh(){
+    if(paused())return;
+    const before=problems.join();
+    problems=[];waiting=[];
+    try{
+      const row=root&&desk(),now=row&&readSite(root);
+      if(!now)return;
+      if(now.site!==site?.site)readers=Object.fromEntries(["shipping","ledger"].map(n=>[n,reader(path.join(root,"outbox",n),now,n)]));
+      site=now;
+      customers=read("ledger",customers,r=>r.customer);
+      shipments=read("shipping",shipments,r=>r.shipment);
+      // Cancelled ones first, so their units are free again.
+      for(const shipment of shipments.filter(v=>v.kind==="sale").sort((a,b)=>left(a)-left(b)||a.id.localeCompare(b.id))){
+        if(!left(shipment)&&shipment.status!=="cancelled")continue;
+        const current=desk();
+        if(left(shipment)===!!current.data.shipments?.some(s=>s.id===shipment.id))continue;
+        const action={type:"shipment",shipment:{id:shipment.id,status:shipment.status,lines:shipment.lines}};
+        let next;
+        try{next=Ops.change(current.data,action)}
+        catch(e){
+          waiting.push({id:shipment.id,date:shipment.shipped_date,reason:e.message,
+            lines:shipment.lines.map(l=>({signal:l.demand_signal,item:l.item,qty:l.qty}))});
+          continue;
+        }
+        if(next!==current.data)write(current,action,next);
+      }
+    }catch(e){problems.push(e.message)}
+    finally{if(problems.length&&problems.join()!==before)console.error("Shipping: "+problems.join(" "))}
+  }
+  // The shipment a person settles by hand. Its contents come from the files, never from the page.
+  function action(id,{shipment,location,recorded}){
+    const found=shipments.find(v=>v.id===shipment&&left(v));
+    if(!found||desk()?.id!==id)throw Error("That shipment is no longer waiting. Refresh and retry.");
+    return {type:"shipment",shipment:{id:found.id,status:found.status,lines:found.lines},location,recorded:recorded===true};
+  }
+  const status=()=>({desk:desk()?.id??null,problems,waiting,
+    customers:customers.filter(c=>c.status==="active").map(({id,name,address})=>({id,name,address})).sort((a,b)=>a.name.localeCompare(b.name))});
+  refresh();
+  const timer=root&&setInterval(refresh,every);
+  if(timer)timer.unref();
+  return {refresh,action,status,close:()=>{if(timer)clearInterval(timer)}};
+}
+module.exports={startShipping};

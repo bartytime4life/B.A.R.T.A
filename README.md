@@ -196,7 +196,7 @@ If a file is missing or was altered, the desk keeps the last figures it could tr
 
 ### Export files for Purchasing Manager and Ledger
 
-The desk can publish its demand and material requirements as files that Purchasing Manager and Ledger read. It is off until you turn it on. Purchasing Manager lists the open material requirements under **Requisitions**, where they become purchase requests. Ledger does not import the files yet.
+The desk can publish its demand and material requirements as files that Purchasing Manager, Shipping & Receiving and Ledger read. It is off until you turn it on. Purchasing Manager lists the open material requirements under **Requisitions**, where they become purchase requests. Shipping & Receiving [ships the sales](#shipments-from-shipping--receiving), and Ledger uses their prices for invoices.
 
 1. Set up the [shared data folder](#shared-data-folder) and put a `site.json` in it. Copy [the example](docs/alignment/site.example.json) and change the site, name, currency and time zone. The desk's currency and time zone must match.
 2. In **Settings → Export files**, a site admin selects **Turn on**. One desk can publish for a site, and it cannot be switched later, because two desks would use the same `DS-` and `MR-` numbers.
@@ -212,6 +212,18 @@ After that, saved changes are published within a minute, or right away with **Pu
 Each requirement says in `stock_from` whose stock and orders were already subtracted: `purchasing` when the desk [uses Purchasing Manager's](#stock-and-orders-from-purchasing-manager), otherwise `desk`. It lists the `DS-` numbers it is for. The list is empty when only safety stock or a locked production order needs the item. Every version names the account that made the change. It says `desk` for changes made without a signed-in person, such as register sales.
 
 Published files are never edited. A correction is a new version of the record in a later file. If a file is deleted, the desk writes it again. If one was changed, or the folder has files this database does not know, the desk stops publishing and says why in **Overview** and **Settings**. Saving in the desk always keeps working. When you copy an older `desk.sqlite` back by hand, also put back the `outbox\desk` folder from the same time.
+
+### Shipments from Shipping & Receiving
+
+[Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) can ship the sales of the desk that has [export files](#export-files-for-purchasing-manager-and-ledger) turned on. Both apps need the same [shared data folder](#shared-data-folder). The desk only reads the other app's files.
+
+1. In **Sales & POS**, give a sale its customer, address and customer order when you record it, or later under **Customer and delivery**. All are optional. Sales with the same customer and customer order are packed together. The list of customers comes from Ledger when an owner shares it there.
+2. The sale shows in Shipping & Receiving within a minute. A sale can leave in several shipments.
+3. When a shipment leaves, the desk counts its units as fulfilled and takes them out of stock, once. **People & changes** lists this under Shipping & Receiving.
+
+If more than one location holds enough, or none does, the desk counts nothing and asks in **Sales & POS** where the goods were taken from. Choose **Already recorded here** if someone used **Fulfill** for the same units. For sales that ship this way, leave **Fulfill** alone.
+
+Cancelling a shipment there puts its units back where they came from.
 
 ### POS connector
 

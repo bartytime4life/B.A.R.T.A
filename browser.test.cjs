@@ -208,6 +208,46 @@ const path=require("node:path");
     assert.match(records.suggestedFilename(),/-records\.jsonl$/);
     assert.match(require("node:fs").readFileSync(await records.path(),"utf8"),/"type":"desk_config"/);
     assert.ok((await fs.readdir(path.join(dataRoot,"outbox","desk"))).includes("manifest.json"));
+    // A sale for one of Ledger's customers, and a shipment the desk can't count by itself.
+    const share=async(module,type,record)=>{
+      const folder=path.join(dataRoot,"outbox",module),name=`${module}.${type}.000001.jsonl`,at="2026-03-02T12:00:00Z";
+      const body=JSON.stringify({spec:"0.2.2",site:"prairie-test",module,type,id:record.id,rev:1,at,by:"u-1",record:{...record,updated_at:at,updated_by:"u-1"}})+"\n";
+      await fs.mkdir(folder,{recursive:true});
+      await fs.writeFile(path.join(folder,name),body);
+      await fs.writeFile(path.join(folder,"manifest.json"),JSON.stringify({spec:"0.2.2",site:"prairie-test",module,
+        files:[{name,bytes:Buffer.byteLength(body),sha256:require("node:crypto").createHash("sha256").update(body).digest("hex"),records:1}]}));
+    };
+    await share("ledger","customer",{id:"CUS-0001",status:"active",name:"Corner Shop",address:"12 Main St\nTopeka",terms_days:30});
+    await click("Publish now");
+    await click("Sales & POS");
+    const booking=page.locator("form").filter({has:page.getByRole("button",{name:"Book sale"})});
+    await booking.getByLabel("Receipt ID").fill("ship-1");
+    await booking.getByLabel("Units",{exact:true}).fill("90000");
+    await booking.getByLabel(/^Unit price/).fill("100");
+    await page.waitForFunction(()=>shipping.desk===active,null,{timeout:20000});
+    await booking.getByRole("button",{name:"Book sale"}).click();
+    await page.reload();
+    await click("Sales & POS");
+    const buyer=page.locator("form").filter({has:page.getByRole("button",{name:"Save details"})});
+    await buyer.getByLabel("Customer (optional)").waitFor({timeout:20000});
+    await buyer.getByLabel("Sale to send").selectOption({label:await buyer.getByLabel("Sale to send").locator("option").filter({hasText:"ship-1"}).textContent()});
+    await buyer.getByLabel("Customer (optional)").selectOption("CUS-0001 · Corner Shop");
+    assert.equal(await buyer.getByLabel("Ship to (optional)").inputValue(),"12 Main St, Topeka");
+    await buyer.getByLabel("Customer order (optional)").fill("PO 7");
+    await click("Save details");
+    await page.waitForFunction(()=>d.sales.at(-1).customer==="CUS-0001"&&d.sales.at(-1).orderReference==="PO 7");
+    const {signal,item}=await page.evaluate(()=>({signal:d.sales.at(-1).signal,item:c.items.find(i=>i.name===d.sales.at(-1).item).id}));
+    await share("shipping","shipment",{id:"SH-0001",status:"shipped",kind:"sale",customer:"CUS-0001",vendor:null,ship_to:"12 Main St",
+      shipped_date:"2026-03-03",carrier:null,tracking:null,lines:[{line:1,demand_signal:signal,item,qty:90000,stock_module:"desk"}]});
+    await click("Save details");
+    await page.getByRole("heading",{name:"Shipment SH-0001 is not counted yet"}).waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+    await click("Overview");
+    await page.getByText(/^Shipped but not counted as fulfilled · SH-0001/).waitFor();
+    await click("Sales & POS");
+    page.once("dialog",d=>d.accept());
+    await click("Already recorded here");
+    await page.getByRole("heading",{name:/^Shipment SH-0001/}).waitFor({state:"detached"});
     for(let i=0;i<10;i++){
       await click("＋ New business");
       await fill("Business name","Profile "+i);
