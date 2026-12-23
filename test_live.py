@@ -1,0 +1,103 @@
+import sqlite3
+import tempfile
+import unittest
+import threading
+from pathlib import Path
+from contextlib import closing
+from unittest.mock import patch
+from contextlib import nullcontext
+import live
+import test_backup
+
+
+class Online(unittest.TestCase):
+    def setUp(self):
+        t = tempfile.TemporaryDirectory(dir=Path.cwd())
+        self.addCleanup(t.cleanup)
+        self.base = Path(t.name)
+        self.store = self.base / "private"
+        self.store.mkdir()
+        for name in live.PROJECTS:
+            (self.base / name).mkdir()
+        self.paths = live.discover(self.base, self.base, {})
+        self.db = self.base / "Purchasing Manager/purchasing.sqlite"
+        with closing(sqlite3.connect(self.db)) as db:
+            db.executescript("PRAGMA journal_mode=WAL; CREATE TABLE counts(n); INSERT INTO counts VALUES(0); "
+                             "CREATE TABLE sessions(id); INSERT INTO sessions VALUES(1);")
+
+    def test_reinstall_folder_names(self):
+        (self.base / "Purchasing Manager").rename(self.base / "purchasing-manager")
+        (self.base / "Shipping & Receiving").rename(self.base / "bartytime4life-Shipping---Receiving-main")
+        paths = live.discover(self.base, self.base, {})
+        self.assertEqual(paths["projects/Purchasing Manager"].name, "purchasing-manager")
+        self.assertTrue(paths["projects/Shipping & Receiving"].name.endswith("-main"))
+        (self.base / "Purchasing Manager").mkdir()
+        with self.assertRaisesRegex(ValueError, "Multiple folders"):
+            live.discover(self.base, self.base, {})
+
+    def test_open_writer(self):
+        stop, ready = threading.Event(), threading.Event()
+        def write():
+            with closing(sqlite3.connect(self.db)) as db:
+                while not stop.is_set():
+                    db.execute("UPDATE counts SET n=n+1")
+                    db.commit()
+                    ready.set()
+                    stop.wait(.005)
+        thread = threading.Thread(target=write)
+        thread.start()
+        try:
+            self.assertTrue(ready.wait(3))
+            package, _ = live.archive(self.paths, self.store, False)
+            live.unpack(package, self.base / "restore")
+            with closing(sqlite3.connect(self.base / "restore/data/projects/Purchasing Manager/purchasing.sqlite")) as db:
+                self.assertGreater(db.execute("SELECT n FROM counts").fetchone()[0], 0)
+                self.assertFalse(db.execute("SELECT * FROM sessions").fetchall())
+            with closing(sqlite3.connect(self.db)) as db:
+                self.assertEqual(db.execute("SELECT id FROM sessions").fetchone()[0], 1)
+        finally:
+            stop.set()
+            thread.join()
+
+    def test_frozen_wal(self):
+        with closing(sqlite3.connect(self.db)) as db:
+            db.executescript("PRAGMA locking_mode=EXCLUSIVE; UPDATE counts SET n=17; BEGIN; UPDATE counts SET n=100;")
+            with patch.object(live, "shadow", return_value=nullcontext(self.paths)):
+                package, _ = live.archive(self.paths, self.store, True)
+            live.unpack(package, self.base / "restore")
+            with closing(sqlite3.connect(self.base / "restore/data/projects/Purchasing Manager/purchasing.sqlite")) as out:
+                self.assertEqual(out.execute("SELECT n FROM counts").fetchone()[0], 17)
+
+    def test_destinations(self):
+        package, _ = live.archive(self.paths, self.store, False)
+        options = {name: self.base / name for name in live.PROVIDERS}
+        for directory in options.values():
+            directory.mkdir()
+        self.assertEqual(live.secondary(package, {}, self.paths), {})
+        for result in live.secondary(package, options, self.paths).values():
+            self.assertIn("Verified", result)
+        for folder in options.values():
+            self.assertEqual((folder / "Central Storage Backups" / package.name).read_bytes(), package.read_bytes())
+        options["Dropbox"] = self.base / "missing"
+        options["OneDrive"] = self.base / "Sales"
+        result = live.secondary(package, options, self.paths)
+        self.assertIn("Failed", result["Dropbox"])
+        self.assertIn("Failed", result["OneDrive"])
+        self.assertTrue(package.is_file())
+
+    def test_all_apps(self):
+        fixture = test_backup.Recovery()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        paths = live.discover(self.base, self.base, fixture.env)
+        package, info = live.archive(paths, self.store, False)
+        self.assertIn("workflow/workflow.sqlite", info["databases"])
+        self.assertIn("site/ledger/books/a.sqlite3", info["databases"])
+        live.unpack(package, self.base / "recovery")
+        with self.assertRaises(ValueError):
+            live.unpack(package, self.base / "recovery")
+
+    def test_disappearance(self):
+        with self.assertRaisesRegex(ValueError, "missing"):
+            live.archive(self.paths, self.store, False, ["sales/sales.sqlite"])
+        self.assertFalse(list(self.store.iterdir()))

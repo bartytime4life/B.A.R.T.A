@@ -1,0 +1,133 @@
+# Business Central Storage Backup
+
+Back up all seven business apps on one Windows PC while they are running. The control panel shows the last verified local archive and optional Dropbox, Google Drive and OneDrive copies.
+
+## Install on Windows
+
+1. Sign in as the Windows user who runs the apps. Install Python 3.13 or later with Tk, SQLite and the Python executables on PATH. The companion Node apps use Node 24.
+2. [Download the ZIP](https://github.com/bartytime4life/Business-Central-storage-Backup/archive/refs/heads/main.zip) and extract it into a permanent folder **beside the seven apps**. Alternatively, open PowerShell in their parent folder and run `git clone https://github.com/bartytime4life/Business-Central-storage-Backup.git`.
+3. Double-click **Install.cmd**. It checks Python and the source folders, registers the Windows task, verifies the task and opens the control panel. Standard installation uses your signed-in account and needs no administrator password. If Windows blocks a downloaded script, use the Git checkout above.
+4. Select **Back up now** to check the first archive. Later, open **Launch.cmd** to view status or change secondary destinations. The control panel can stay closed between runs.
+
+Keep the installation in place. Run **Install.cmd** again after moving it or changing Python. Repeat installs reuse the task and keep a customized schedule. If an existing task is disabled, enable it in Task Scheduler. The installer refuses to take over an unrelated task. Use `Install.cmd /quiet` for setup without opening the panel. Exit code 2 means the task exists but some backup sources need attention. Run `python live.py check` to review the paths.
+
+## Daily live backups on Windows
+
+The **Central Storage Backup** task runs daily at 9 AM local time while signed in. Windows queues overlapping requests, catches up after missed runs when available and retries failures twice at 15-minute intervals. Use Task Scheduler to change the time or disable the task.
+
+Each verified ZIP goes into **Central Storage Backups** under the Windows user profile. Keep space for the original, a working copy and a recovery check. Sets are never pruned automatically. The panel shows the latest attempt, the last verified ZIP, captured database names, empty project folders and any destination failures. See status.json in the backup folder for details. A failed run leaves previous archives intact.
+
+### App setup
+
+Keep one copy of each app beside the backup app. Supported folder names include the names below, each repository's GitHub clone name and its extracted ZIP name ending in `-main`. Remove duplicate copies from the parent folder to avoid backing up the wrong project.
+
+The backup scans all seven folders every run, including standalone Accounting data and Purchasing beside its server. It skips Git metadata, Python virtual environments, caches, node_modules and shared snapshot history. It also checks the default Sales and Workflow homes and reads the server account's configured app paths. Empty projects have no records to recover.
+
+**Open any of the seven apps normally.** Once its server starts listening, the app asks Windows to run the Central Storage Backup task. Each request backs up the full set. Overlapping starts queue in order. The 9 AM schedule and manual runs remain available. Opening another browser tab in an already running app does not start a new backup.
+
+| App | Startup that requests a backup |
+| --- | --- |
+| Operations | Launch.cmd, npm start or node server.mjs, including normal startup without a configured site. Explicit --demo and report-only commands skip the backup. |
+| Sales and Workflow | Each app's own Launch.cmd, npm start or node server.mjs. Demos skip the backup. |
+| Purchasing Manager | Launch.cmd, npm start or node server.mjs. The optional second HTTPS listener does not send a second request. |
+| Shipping & Receiving | npm start or node server.mjs |
+| Production Demand Desk | The monitor starting or restarting server.cjs, npm start or node server.cjs |
+| Accounting | python src/app.py or python src/online.py in Ledger's virtual environment. Maintenance commands skip the backup. |
+
+Sales and Workflow keep an exclusive SQLite lock. Their local `lib/central-backup.mjs` handles requests through the app's open connection using a temporary directory in the private app home. No HTTP endpoint is added.
+
+All seven GitHub main branches include the startup integration. After reinstalling an app, keep its expected sibling folder name and data locations. Keep Central Storage Backup installed and its Windows task registered under the server account. Confirm a verified ZIP after the first launch. Only older checkouts without the integration need `python integrate.py`. The installer checks the server structure and refuses to overwrite a different helper. Run `python -m unittest -v` to test startup using temporary data. The tests disable production task dispatch by default. Use `CENTRAL_BACKUP_ON_START=0` for other test servers to avoid requesting production backups.
+
+Use permanent Windows user variables for nondefault paths. Settings made only in a terminal are invisible to the scheduled task. If any DATA_ROOT is set, the tool expects the full initialized shared site described below and checks its databases, books and site bindings. Missing previously protected databases stop publication. After a deliberate migration, review the paths and move status.json aside before starting a new baseline. External credentials, remote supplier data and services require their own recovery plan.
+
+The normal task copies each database using SQLite's online backup API, including committed WAL data. It checks ordinary files for changes during capture. Each database has its own capture instant. Cross-app activity can straddle these instants. Check pending sales, shipments and outbox status after recovery. For a single-volume crash-consistent snapshot, an administrator on a supported host can run `./Schedule.ps1 -Snapshots` under the server account. That optional mode requires all inputs on one local volume and trusted, administrator-controlled program files. Live VSS creation requires a separate host test. The standard schedule needs no administrator rights.
+
+### Optional cloud copies
+
+1. Set up the Dropbox, Google Drive for desktop or OneDrive client on the host. Pick a private synced folder outside the source and local backup trees.
+2. In **Launch.cmd**, select one or more services, browse to each sync folder and choose **Save destinations**. All three start disabled. The app stores only folder choices in cloud.json. It never asks for cloud passwords.
+3. Run **Back up now**. After local verification, each provider gets a ZIP in a Central Storage Backups subfolder. The panel reports verification of local sync-folder copies. Check each provider for completed uploads. An unavailable folder leaves the local set intact. Turning a provider off stops future copies and leaves existing ones in place.
+
+**Archives are unencrypted.** They may contain financial records, account data, attachments and private files from the selected projects. Use protected storage and restrict sharing. A local archive on the same disk cannot protect against disk loss.
+
+### Verify and recover a live ZIP
+
+Use a trusted archive. Download a cloud copy fully before recovery. In PowerShell from this project folder, run the following commands to test the newest local set.
+
+```powershell
+$set = Get-ChildItem "$HOME\Central Storage Backups" -Filter 'Central-*.zip' |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+python live.py verify $set.FullName
+python live.py restore $set.FullName "$HOME\Central Recovery Trial"
+```
+
+Recovery requires a new directory. Check manifest.json and data/projects, plus data/site, data/sales, data/workflow, data/overrides and data/inputs when present. Reinstall dependencies. Reconnect any explicitly overridden paths to the corresponding recovered files. Test in isolation. Stop writers only for an actual switch to replacement data. Never overwrite an open live database. Preserve the old installation until the checks below pass.
+
+## Legacy offline recovery sets
+
+The following commands apply only to the original backup.py directory format. They are independent of the daily ZIP schedule.
+
+Use Python 3.12 or newer on the host running the seven apps. No packages are needed. This utility creates a full offline recovery set for one initialized, integrated USD site using the [shared data layout](https://github.com/bartytime4life/Operations/blob/main/docs/alignment/data-root.md). Each app continues to own its records.
+
+## What goes into each set
+
+| App | Source | Recovery location |
+| --- | --- | --- |
+| [Operations](https://github.com/bartytime4life/Operations) | Shared site configuration, outbox and existing reconcile, model, exports and intake folders | `site/` |
+| [Sales](https://github.com/bartytime4life/Sales) | Full SALES_HOME, defaulting to ~/.barta-sales | `sales/` |
+| [Workflow](https://github.com/bartytime4life/Workflow) | Full WORKFLOW_HOME, defaulting to ~/.workflow, plus WORKFLOW_SALES_CSV if set | `workflow/` and optional `inputs/sales.csv` |
+| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | purchasing folder or PURCHASING_DB file | `site/purchasing/purchasing.sqlite` |
+| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | shipping folder or SHIPPING_DB file, paired with the outbox | `site/shipping/shipping.sqlite` |
+| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | desk folder or DESK_DB file | `site/desk/desk.sqlite` |
+| [Accounting](https://github.com/bartytime4life/Accounting) | Online Ledger folder or LEDGER_DATA, including directory, books and receipt files | `site/ledger/` |
+
+## Make a backup
+
+1. Save edits, stop all seven services and any publishers, scheduled jobs and monitors. Quit Desk from the tray. Keep everything stopped until the backup finishes. The tool checks for active journals and changed files but cannot detect every running writer. Never manually discard SQLite journals.
+2. Run under the server account. Use the same absolute paths and overrides as the services. The utility reads the current shell environment only. Any configured app DATA_ROOT settings must agree. Replace the example paths with the existing site and a private backup location on another disk.
+
+```powershell
+$env:OPERATIONS_DATA_ROOT = 'C:\SiteData'
+python backup.py check
+```
+
+3. Confirm the paths printed by the check. Check the correct site ID, connected Sales and Workflow homes and current publications. If a database is missing, locate the original before continuing. Then run the following command.
+
+```powershell
+python backup.py backup 'E:\ProtectedBackups' --stopped
+```
+
+The command prints a new verified folder. Each set contains data and a SHA-256 inventory. Session rows are removed from the copied Purchasing, Shipping and Ledger directory databases. The utility checks SQLite integrity, required tables, Ledger company file presence and the Sales and Workflow site IDs. It does not validate every attachment reference or publication, or reconcile business records. Keep earlier sets until you have tested recovery. No automatic pruning or scheduling is enabled.
+
+**Protect the destination.** Sets contain confidential records and account data in plain files. Use restricted, encrypted storage outside source control. Checksums detect accidental changes. Only restore trusted sets. Retain the matching app versions, service configuration, credentials, certificates, external supplier folders and Desk feeds separately. Shared snapshots, Ledger's backups subfolder, single-user Ledger and browser-only data are outside this recovery set.
+
+## Test a restore
+
+Use the full folder printed by backup. Pick a new private local directory outside all live data, repositories and sync folders. Its parent must exist.
+
+```powershell
+$set = 'E:\ProtectedBackups\REPLACE-WITH-SET-NAME'
+python backup.py verify $set
+python backup.py restore $set 'C:\RecoveryTrial'
+```
+
+Restore checks the set before copying and checks the recovered files again. It refuses an existing target. Disregard any partial directory after an error and retry with a fresh path. No app is restarted or redirected automatically.
+
+For an isolated drill use a separate host with outbound integrations disabled. In the shell that launches the test services, point all seven apps to the recovered paths. Clear old database overrides so services cannot select the original files. Review backup destinations and service-specific settings separately.
+
+```powershell
+$trial = 'C:\RecoveryTrial'
+foreach ($app in 'OPERATIONS','SALES','WORKFLOW','LEDGER','PURCHASING','SHIPPING','DESK') {
+    [Environment]::SetEnvironmentVariable($app + '_DATA_ROOT', "$trial\site", 'Process')
+}
+$env:SALES_HOME = "$trial\sales"
+$env:WORKFLOW_HOME = "$trial\workflow"
+$env:PURCHASING_DB = $env:SHIPPING_DB = $env:DESK_DB = $env:LEDGER_DATA = $null
+$env:WORKFLOW_SALES_CSV = $null
+if (Test-Path "$trial\inputs\sales.csv") { $env:WORKFLOW_SALES_CSV = "$trial\inputs\sales.csv" }
+python backup.py check
+```
+
+Start each app locally from that shell. Trace a known Sales order through Desk, Purchasing and Shipping. Check a Ledger bill and receipt, Operations findings and Workflow history. Keep Shipping and its original outbox together. Before a real cutover, preserve the current installation, stop all writers, update each service's persistent configuration together and confirm the same checks before enabling outbound integrations.
+
+Run `python -m unittest -v` for synthetic recovery tests. They use temporary databases and do not launch the applications.

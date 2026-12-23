@@ -1,0 +1,241 @@
+"""Offline backup and staged recovery for one integrated site. Python 3.12+."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import sqlite3
+import sys
+import tempfile
+from contextlib import closing
+from datetime import datetime, timezone
+from uuid import uuid4
+
+ROOTS = ("OPERATIONS", "SALES", "WORKFLOW", "LEDGER", "PURCHASING", "SHIPPING", "DESK")
+SHARED = ("site.json", "outbox", "reconcile", "intake", "exports", "model")
+DATABASES = {
+    "sales/sales.sqlite": {"settings", "orders"},
+    "workflow/workflow.sqlite": {"settings", "tasks", "events"},
+    "site/purchasing/purchasing.sqlite": {"workspace", "sessions"},
+    "site/shipping/shipping.sqlite": {"arrival", "shipment", "sessions"},
+    "site/desk/desk.sqlite": {"desk", "business"},
+    "site/ledger/directory.sqlite3": {"companies", "sessions"},
+}
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def absolute(value):
+    path = Path(value)
+    require(path.is_absolute(), f"Use an absolute path for {path}")
+    return path.resolve()
+
+
+def sources(env):
+    roots = {absolute(env[key + "_DATA_ROOT"]) for key in ROOTS if env.get(key + "_DATA_ROOT")}
+    require(len(roots) == 1, "Set OPERATIONS_DATA_ROOT. All configured site roots must agree.")
+    root = roots.pop()
+    result = {"site/" + name: root / name for name in SHARED
+              if name in ("site.json", "outbox") or os.path.lexists(root / name)}
+    for key, default in (("sales", ".barta-sales"), ("workflow", ".workflow")):
+        result[key] = absolute(env.get(key.upper() + "_HOME") or Path.home() / default)
+    result["site/ledger"] = absolute(env["LEDGER_DATA"]) if env.get("LEDGER_DATA") else root / "ledger"
+    for app in ("purchasing", "shipping", "desk"):
+        key = app.upper() + "_DB"
+        if env.get(key):
+            result[f"site/{app}/{app}.sqlite"] = absolute(env[key])
+        else:
+            result["site/" + app] = root / app
+    if env.get("WORKFLOW_SALES_CSV"):
+        result["inputs/sales.csv"] = absolute(env["WORKFLOW_SALES_CSV"])
+    for name, path in result.items():
+        file = name.endswith((".sqlite", ".csv", ".json"))
+        require(path.is_file() if file else path.is_dir(), f"Missing {name} at {path}")
+    for name in ("sales", "workflow"):
+        require(not result[name].is_relative_to(root), f"Keep {name} outside the shared site")
+    separate([path for key, path in result.items() if key != "inputs/sales.csv"])
+    return root, result
+
+
+def separate(paths):
+    for i, a in enumerate(paths):
+        for b in paths[:i]:
+            require(not (a.is_relative_to(b) or b.is_relative_to(a)), f"Overlapping paths: {a} and {b}")
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def inventory(mapping, live=False):
+    entries = {}
+
+    def visit(name, path):
+        require(not path.is_symlink() and not path.is_junction(), f"Linked path: {path}")
+        if path.is_dir():
+            entries[name] = None
+            for item in sorted(path.iterdir()):
+                if live and name == "site/ledger" and item.name == "backups":
+                    continue
+                visit(name + "/" + item.name, item)
+        else:
+            require(path.is_file(), f"Unsupported file: {path}")
+            if live and re.search(r"\.sqlite3?-(wal|shm|journal)$", name):
+                require(name.endswith("-shm") or not path.stat().st_size,
+                        f"Active journal at {path}. Stop and cleanly close the app.")
+                return
+            entries[name] = digest(path)
+
+    for name, path in mapping.items():
+        if live and name.endswith(".sqlite"):
+            for suffix in ("-wal", "-journal"):
+                sidecar = Path(str(path) + suffix)
+                require(not sidecar.exists() or not sidecar.stat().st_size, f"Active journal: {sidecar}")
+        visit(name, path)
+    return entries
+
+
+def inspect_db(path, tables, site, mode):
+    require(path.is_file() and path.stat().st_size > 0, f"Missing or empty database: {path}")
+    flags = "?mode=rw" if mode == "clean" and "sessions" in tables else "?mode=ro&immutable=1"
+    with closing(sqlite3.connect(path.as_uri() + flags, uri=True)) as db:
+        db.execute("PRAGMA trusted_schema=OFF")
+        names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        require(tables <= names, f"Wrong schema at {path}, missing {tables - names}")
+        if "settings" in tables:
+            pinned = db.execute("SELECT value FROM settings WHERE key='site'").fetchone()
+            require(pinned == (site,), f"Wrong or unbound site at {path}")
+        if "sessions" in tables and mode != "source":
+            if mode == "clean":
+                db.execute("DELETE FROM sessions")
+                db.commit()
+                db.execute("VACUUM")
+            require(not db.execute("SELECT 1 FROM sessions LIMIT 1").fetchone(), f"Sessions in {path}")
+        require(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], f"Damaged database: {path}")
+        if "companies" in tables:
+            return [row[0] for row in db.execute("SELECT id FROM companies")]
+
+
+def check(mapping, entries, mode):
+    def locate(name):
+        for prefix, path in mapping.items():
+            if name == prefix or name.startswith(prefix + "/"):
+                return path / Path(name).relative_to(prefix)
+        raise ValueError(f"Missing {name}")
+
+    meta = json.loads(locate("site/site.json").read_bytes())
+    site = meta.get("site", "")
+    require(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", site) and len(site) <= 40
+            and meta.get("currency") == "USD" and re.fullmatch(r"0\.2\.\d+", meta.get("spec", "")),
+            "Expected a USD 0.2.x site.json with a valid site ID")
+    require(locate("site/outbox").is_dir(), "Missing outbox")
+    for name, tables in DATABASES.items():
+        require(name in entries, f"Missing {name}")
+        companies = inspect_db(locate(name), tables, site, mode)
+        for key in companies or []:
+            book = f"site/ledger/books/{key}.sqlite3"
+            require(book in entries, f"Missing Ledger books for {key}")
+            inspect_db(locate(book), set(), site, mode)
+    return site
+
+
+def tree(folder):
+    return {p.name: p for p in sorted(folder.iterdir())}
+
+
+def verify(folder):
+    manifest = folder / "manifest.json"
+    data = folder / "data"
+    require(not manifest.is_symlink() and not data.is_symlink() and not data.is_junction(), "Linked backup")
+    expected = json.loads(manifest.read_bytes())
+    mapping = tree(data)
+    actual = inventory(mapping)
+    require(expected["version"] == 1 and actual == expected["entries"], "Backup inventory or checksum mismatch")
+    require(check(mapping, actual, "verify") == expected["site"], "Backup site mismatch")
+    return expected
+
+
+def backup(destination, env):
+    root, mapping = sources(env)
+    for source in [root, *mapping.values()]:
+        separate([source, destination])
+    before = inventory(mapping, live=True)
+    site = check(mapping, before, "source")
+    destination.mkdir(parents=True, exist_ok=True, mode=0o700)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    final = destination / f"{site}-{stamp}-{uuid4().hex[:8]}"
+    with tempfile.TemporaryDirectory(dir=destination, prefix=".partial-") as tmp:
+        stage = Path(tmp) / "set"
+        stage.mkdir(mode=0o700)
+        data = stage / "data"
+        for name, checksum in before.items():
+            target = data / name
+            if checksum is None:
+                target.mkdir(parents=True, exist_ok=True)
+            else:
+                prefix = next(k for k in mapping if name == k or name.startswith(k + "/"))
+                source = mapping[prefix] / Path(name).relative_to(prefix)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source, target)
+        copied = inventory(tree(data))
+        require(all(copied.get(k, False) == v for k, v in before.items()), "Copy mismatch")
+        require(sources(env)[1] == mapping and inventory(mapping, live=True) == before,
+                "Source changed during backup")
+        check(tree(data), copied, "clean")
+        info = dict(version=1, site=site, utc=stamp, entries=inventory(tree(data)))
+        (stage / "manifest.json").write_text(json.dumps(info, indent=2), encoding="utf8")
+        verify(stage)
+        stage.rename(final)
+    return final
+
+
+def restore(folder, target):
+    separate([folder, target])
+    require(not os.path.lexists(target), "Restore requires a new directory")
+    expected = verify(folder)
+    target.mkdir(mode=0o700)
+    shutil.copytree(folder / "data", target, dirs_exist_ok=True, copy_function=shutil.copyfile)
+    mapping = tree(target)
+    entries = inventory(mapping)
+    require(entries == expected["entries"], "Restored files differ from backup")
+    return check(mapping, entries, "verify")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("check")
+    create = commands.add_parser("backup")
+    create.add_argument("destination", type=absolute)
+    create.add_argument("--stopped", action="store_true", required=True, help="All writers are stopped")
+    for command in ("verify", "restore"):
+        sub = commands.add_parser(command)
+        sub.add_argument("folder", type=absolute)
+        if command == "restore":
+            sub.add_argument("target", type=absolute)
+    args = parser.parse_args()
+    if args.command == "check":
+        _, mapping = sources(os.environ)
+        for name, path in mapping.items():
+            print(name, "=", path)
+        print("Checked", check(mapping, inventory(mapping, live=True), "source"))
+    elif args.command == "backup":
+        print("Verified backup:", backup(args.destination, os.environ))
+    elif args.command == "verify":
+        info = verify(args.folder)
+        print("Verified", info["site"], info["utc"])
+    else:
+        print("Recovered", restore(args.folder, args.target), "to", args.target)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, TypeError, KeyError, sqlite3.Error) as error:
+        sys.exit(f"Failed: {error}")

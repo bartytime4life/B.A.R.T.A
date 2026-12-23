@@ -1,0 +1,123 @@
+"""Windows control panel for Central Storage Backup."""
+import os
+import subprocess
+import sys
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox
+from pathlib import Path
+from live import HOME, BASE, PROVIDERS, discover, load, save, separate
+
+HOME.mkdir(mode=0o700, exist_ok=True)
+root = tk.Tk()
+root.title("Central Storage Backup")
+root.geometry("840x660")
+root.minsize(760, 630)
+root.configure(bg="#f4f6f8")
+root.columnconfigure(0, weight=1)
+style = ttk.Style()
+style.theme_use("clam")
+style.configure(".", font=("Segoe UI", 10), background="#f4f6f8", foreground="#192d3b")
+style.configure("TButton", padding=(12, 6), background="#e5ebee", borderwidth=0)
+style.configure("Primary.TButton", background="#00685e", foreground="white")
+style.map("Primary.TButton", background=[("active", "#005146")])
+style.configure("Title.TLabel", font=("Segoe UI Semibold", 20))
+style.configure("Head.TLabel", font=("Segoe UI Semibold", 12))
+style.configure("Small.TLabel", font=("Segoe UI", 9), foreground="#405968")
+frame = ttk.Frame(root, padding=(26, 18))
+frame.grid(sticky="nsew")
+frame.columnconfigure(0, weight=1)
+header = ttk.Frame(frame)
+header.grid(row=0, column=0, sticky="ew")
+ttk.Label(header, text="Central Storage Backup", style="Title.TLabel").pack(side="left")
+status = tk.StringVar()
+details = tk.StringVar()
+copies = tk.StringVar()
+settings = load(HOME / "cloud.json")
+rows = {}
+proc = None
+
+
+def refresh():
+    global proc
+    if proc and proc.poll() is not None:
+        proc = None
+        run_button.configure(state="normal")
+    state = load(HOME / "status.json")
+    status.set(state.get("result", "Ready for first backup") + "   " + state.get("attempt", ""))
+    lines = [state.get("mode", "Local") + "   |   " + Path(state.get("last", "")).name,
+             "Databases in last verified set: " + (", ".join(Path(p).name for p in state.get("databases", [])) or "None")]
+    if state.get("empty"):
+        lines.append("Empty project folders: " + ", ".join(state["empty"]))
+    details.set("\n".join(lines))
+    copies.set("\n".join(f"{p}   {v}" for p, v in state.get("copies", {}).items()) or "No secondary copies in the last verified run.")
+    root.after(2500, refresh)
+
+
+def run():
+    global proc
+    proc = subprocess.Popen([sys.executable, str(Path(__file__).with_name("live.py")), "run"],
+                            creationflags=subprocess.CREATE_NO_WINDOW)
+    run_button.configure(state="disabled")
+    status.set("Starting backup...")
+
+
+def browse(flag, path):
+    chosen = filedialog.askdirectory(title="Choose the local sync folder", mustexist=True)
+    if chosen:
+        path.set(chosen)
+        flag.set(True)
+
+
+def apply():
+    try:
+        selected = {}
+        paths = discover(BASE, Path.home(), os.environ)
+        for provider, (flag, path) in rows.items():
+            if flag.get():
+                folder = Path(path.get())
+                if not folder.is_absolute() or not folder.is_dir():
+                    raise ValueError("Choose an existing sync folder for " + provider)
+                folder = folder.resolve()
+                for src in [HOME, *paths.values()]:
+                    separate([src, folder / "Central Storage Backups"])
+                selected[provider] = str(folder)
+        if len(set(selected.values())) != len(selected):
+            raise ValueError("Choose a different folder for each provider.")
+        if selected and selected != settings and not messagebox.askokcancel(
+                "Enable secondary copies", "These ZIPs include private business data and are not encrypted by this app. "
+                "Your sync clients may upload them. Enable copies for " + ", ".join(selected) + "?"):
+            return
+        save(HOME / "cloud.json", selected)
+        settings.clear()
+        settings.update(selected)
+        messagebox.showinfo("Saved", "Your choices apply to the next backup.")
+    except (ValueError, OSError) as error:
+        messagebox.showerror("Check folder", str(error))
+
+
+run_button = ttk.Button(header, text="Back up now", style="Primary.TButton", command=run)
+run_button.pack(side="right")
+ttk.Label(frame, textvariable=status, wraplength=710, style="Head.TLabel").grid(row=1, sticky="w", pady=(14, 4))
+ttk.Label(frame, textvariable=details, wraplength=710).grid(row=2, sticky="w")
+local = ttk.Frame(frame)
+local.grid(row=3, sticky="ew", pady=12)
+ttk.Label(local, text=str(HOME), style="Small.TLabel").pack(side="left")
+ttk.Button(local, text="Open local backups", command=lambda: os.startfile(HOME)).pack(side="right")
+ttk.Separator(frame).grid(row=4, sticky="ew")
+ttk.Label(frame, text="Secondary copies", style="Head.TLabel").grid(row=5, sticky="w", pady=(14, 3))
+ttk.Label(frame, text="Choose a sync folder for each service you want to use. Local backups always run first.").grid(row=6, sticky="w")
+for i, provider in enumerate(PROVIDERS):
+    line = ttk.Frame(frame)
+    line.grid(row=7 + i, sticky="ew", pady=(10, 0))
+    line.columnconfigure(1, weight=1)
+    flag = tk.BooleanVar(value=bool(settings.get(provider)))
+    path = tk.StringVar(value=settings.get(provider, ""))
+    rows[provider] = flag, path
+    ttk.Checkbutton(line, text=provider, width=16, variable=flag).grid(row=0, column=0)
+    ttk.Entry(line, textvariable=path).grid(row=0, column=1, sticky="ew", padx=8, ipady=4)
+    ttk.Button(line, text="Browse...", command=lambda f=flag, p=path: browse(f, p)).grid(row=0, column=2)
+ttk.Button(frame, text="Save destinations", style="Primary.TButton", command=apply).grid(row=10, sticky="e", pady=12)
+ttk.Label(frame, textvariable=copies, wraplength=710, style="Small.TLabel").grid(row=11, sticky="w")
+ttk.Label(frame, text="Check each provider's sync status for upload confirmation.", style="Small.TLabel").grid(row=12, sticky="w", pady=6)
+refresh()
+root.mainloop()

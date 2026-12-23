@@ -1,0 +1,359 @@
+"""Central Storage live archives. Python 3.13+ on Windows."""
+import argparse
+import ctypes
+import json
+import os
+import re
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from contextlib import closing, contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import uuid4
+
+from backup import ROOTS, absolute, digest, require, separate, inventory, check, tree
+
+PROJECTS = ("Operations", "Sales", "Purchasing Manager", "Accounting",
+            "Shipping & Receiving", "Workflow", "Production-demand-desk")
+REPO_NAMES = {"Purchasing Manager": "purchasing-manager",
+              "Shipping & Receiving": "bartytime4life-Shipping---Receiving",
+              "Production-demand-desk": "production-demand-desk"}
+PROVIDERS = ("Dropbox", "Google Drive", "OneDrive")
+BASE = Path(__file__).resolve().parent.parent
+HOME = Path.home() / "Central Storage Backups"
+IGNORE = {".git", ".venv", "__pycache__", "node_modules", ".pytest_cache"}
+DB = re.compile(r"\.(sqlite3?|db)$", re.I)
+SIDE = re.compile(r"\.(sqlite3?|db)-(shm|journal|wal)$", re.I)
+
+
+def load(path):
+    return json.loads(path.read_bytes()) if path.exists() else {}
+
+
+def save(path, obj):
+    tmp = path.with_name(uuid4().hex + ".tmp")
+    tmp.write_text(json.dumps(obj, indent=2), encoding="utf8")
+    tmp.replace(path)
+
+
+def project_folder(base, name):
+    # Keep archive paths stable across a reinstall from GitHub or its source ZIP.
+    repo = REPO_NAMES.get(name, name)
+    choices = dict.fromkeys(base / part for part in (name, repo, repo + "-main"))
+    found = [path for path in choices if path.is_dir()]
+    require(len(found) <= 1, f"Multiple folders for {name}. Keep one active installation in {base}.")
+    return found[0] if found else base / name
+
+
+def discover(base, home, env):
+    paths = {"projects/" + name: project_folder(base, name) for name in PROJECTS}
+    for key, default in (("SALES_HOME", ".barta-sales"), ("WORKFLOW_HOME", ".workflow")):
+        folder = absolute(env.get(key) or home / default)
+        if folder.exists() or env.get(key):
+            paths[key.split("_")[0].lower()] = folder
+    roots = {absolute(env[k + "_DATA_ROOT"]) for k in ROOTS if env.get(k + "_DATA_ROOT")}
+    require(len(roots) <= 1, "Configured site roots disagree")
+    if roots:
+        root = roots.pop()
+        require((root / "site.json").is_file(), "Configured site.json is missing")
+        paths["site"] = root
+    for key, dest in (("LEDGER_DATA", "overrides/ledger"), ("WORKFLOW_SALES_CSV", "inputs/sales.csv"),
+                      ("DESK_DB", "overrides/desk.sqlite"), ("PURCHASING_DB", "overrides/purchasing.sqlite"),
+                      ("SHIPPING_DB", "overrides/shipping.sqlite")):
+        if env.get(key):
+            paths[dest] = absolute(env[key])
+    for name, path in paths.items():
+        require(path.is_file() if name.endswith((".csv", ".sqlite")) else path.is_dir(),
+                f"Missing {name} at {path}")
+    return paths
+
+
+def safe(path):
+    require(not path.is_symlink() and not path.is_junction(), f"Linked path: {path}")
+
+
+def files(paths):
+    def walk(name, path):
+        safe(path)
+        if path.is_dir():
+            yield name, path, True
+            for child in sorted(path.iterdir()):
+                if name in {"sales", "workflow"} and re.fullmatch(r"\.central-request-[a-f0-9]{32}", child.name):
+                    continue
+                if child.name in IGNORE or (name, child.name) in {
+                        ("site", "snapshots"), ("site/ledger", "backups"), ("overrides/ledger", "backups")}:
+                    continue
+                yield from walk(name + "/" + child.name, child)
+        elif not SIDE.search(name):
+            require(path.is_file(), f"Unsupported file {path}")
+            yield name, path, False
+    for name, path in paths.items():
+        yield from walk(name, path)
+
+
+def ps(script):
+    return subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                           "$ErrorActionPreference='Stop'; " + script], check=True,
+                          stdout=subprocess.PIPE, text=True, timeout=180).stdout.strip()
+
+
+@contextmanager
+def shadow(paths):
+    drives = {p.anchor for p in paths.values()}
+    require(len(drives) == 1, "Snapshot mode needs one local source volume")
+    drive = drives.pop()
+    require(re.fullmatch(r"[A-Za-z]:\\", drive), "Expected a drive letter")
+    for path in paths.values():
+        for parent in path.parents:
+            safe(parent)
+            require(parent == Path(drive) or not parent.is_mount(), f"Mounted volume: {parent}")
+    ident = ps("$s=Invoke-CimMethod -ClassName Win32_ShadowCopy -MethodName Create "
+               "-Arguments @{Volume='" + drive + "';Context='ClientAccessible'}; "
+               "if($s.ReturnValue -ne 0){throw $s.ReturnValue}; $s.ShadowID")
+    require(re.fullmatch(r"\{[a-fA-F0-9-]{36}\}", ident), "No shadow ID")
+    query = "Get-CimInstance Win32_ShadowCopy | Where-Object { $_.ID -eq '" + ident + "' }"
+    try:
+        device = ps(query + " | Select-Object -ExpandProperty DeviceObject")
+        require(re.fullmatch(r"\\\\\?\\GLOBALROOT\\Device\\HarddiskVolumeShadowCopy\d+", device), "No shadow device")
+        yield {name: Path(device) / path.relative_to(drive) for name, path in paths.items()}
+    finally:
+        ps(query + " | Remove-CimInstance")
+
+
+def copy_db(src, dst, frozen):
+    try:
+        return sqlite_copy(src, dst, frozen)
+    except sqlite3.OperationalError as exc:
+        if frozen or src.name not in ("workflow.sqlite", "sales.sqlite") or getattr(exc, "sqlite_errorcode", 0) not in (5, 6):
+            raise
+    # Only the app's own connection can read its exclusively locked database.
+    request = src.parent / (".central-request-" + uuid4().hex)
+    request.mkdir(mode=0o700)
+    try:
+        ready = request / "ready.sqlite"
+        deadline = time.monotonic() + 90
+        while not ready.exists():
+            if time.monotonic() > deadline:
+                raise TimeoutError(f"{src.stem.title()} did not answer. Check its backup integration and restart the app normally.")
+            time.sleep(.25)
+        safe(request)
+        safe(ready)
+        sqlite_copy(ready, dst, False)
+    finally:
+        if not (request / "pending.sqlite").exists():
+            shutil.rmtree(request)
+
+
+def sqlite_copy(src, dst, frozen):
+    # Recover rollback journals and committed WAL frames only on disposable copies.
+    with tempfile.TemporaryDirectory(dir=dst.parent) as temp:
+        if frozen:
+            work = Path(temp) / "source.sqlite"
+            shutil.copyfile(src, work)
+            for suffix in ("-wal", "-journal"):
+                side = Path(str(src) + suffix)
+                if side.exists():
+                    safe(side)
+                    shutil.copyfile(side, Path(str(work) + suffix))
+            uri = work.as_uri() + "?mode=rw"
+        else:
+            uri = src.as_uri() + "?mode=ro"
+        deadline = time.monotonic() + 45
+
+        def progress(status, remaining, total):
+            if remaining and time.monotonic() > deadline:
+                raise TimeoutError(f"Busy database {src}. Enable Windows snapshots.")
+
+        with closing(sqlite3.connect(uri, uri=True, timeout=3)) as source, closing(sqlite3.connect(dst)) as db:
+            source.execute("PRAGMA trusted_schema=OFF")
+            require(source.execute("PRAGMA page_count").fetchone()[0], f"Empty database {src}")
+            source.backup(db, pages=256, progress=progress, sleep=0.1)
+            db.execute("PRAGMA trusted_schema=OFF")
+            db.execute("PRAGMA journal_mode=DELETE")
+            if db.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='sessions'").fetchone():
+                db.execute("DELETE FROM sessions")
+                db.commit()
+                db.execute("VACUUM")
+            require(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], f"Invalid SQLite: {src}")
+
+
+def capture(paths, target, frozen):
+    databases = []
+    regular = {}
+    for name, src, directory in files(paths):
+        dst = target / name
+        if directory:
+            dst.mkdir(parents=True, exist_ok=True)
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if DB.search(name):
+            copy_db(src, dst, frozen)
+            databases.append(name)
+        else:
+            shutil.copyfile(src, dst)
+            if not frozen:
+                regular[name] = digest(dst)
+    if not frozen:
+        after = {name: digest(src) for name, src, directory in files(paths)
+                 if not directory and not DB.search(name)}
+        require(regular == after, "Files changed during capture, retrying is required")
+        require(set(databases) == {name for name, _, directory in files(paths)
+                                   if not directory and DB.search(name)}, "Database list changed")
+    return databases
+
+
+def validate(data, info):
+    actual = inventory(tree(data))
+    require(info["format"] == "central-live-1" and actual == info["entries"], "Archive checksum mismatch")
+    for name in PROJECTS:
+        require((data / "projects" / name).is_dir(), f"Missing project: {name}")
+    for name in info["databases"]:
+        require(name in actual and DB.search(name), "Invalid database entry")
+        with closing(sqlite3.connect((data / name).as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+            db.execute("PRAGMA trusted_schema=OFF")
+            require(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], f"Damaged: {name}")
+    if "site" in actual:
+        mapping = tree(data)
+        for app in ("shipping", "desk", "purchasing"):
+            override = data / "overrides" / (app + ".sqlite")
+            if override.exists():
+                mapping = {f"site/{app}/{app}.sqlite": override, **mapping}
+                actual[f"site/{app}/{app}.sqlite"] = digest(override)
+        ledger = data / "overrides/ledger"
+        if ledger.exists():
+            mapping = {"site/ledger": ledger, **mapping}
+            actual.update(inventory({"site/ledger": ledger}))
+        check(mapping, actual, "verify")
+
+
+def unpack(archive, target):
+    require(not os.path.lexists(target), "Choose a new recovery folder")
+    target.mkdir(mode=0o700)
+    with zipfile.ZipFile(archive) as z:
+        for member in z.infolist():
+            parts = member.filename.rstrip("/").split("/")
+            require(parts[0] == "data" or parts == ["manifest.json"], "Unexpected archive entry")
+            require(all(p not in ("", ".", "..") and not re.search(r"[:\\]", p) for p in parts), "Unsafe entry")
+            dest = target.joinpath(*parts)
+            if member.is_dir():
+                dest.mkdir(parents=True, exist_ok=True)
+            else:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                with z.open(member) as src, dest.open("xb") as dst:
+                    shutil.copyfileobj(src, dst)
+    info = load(target / "manifest.json")
+    validate(target / "data", info)
+    return info
+
+
+def archive(paths, store, frozen, previous=()):
+    for path in paths.values():
+        separate([store, path])
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    output = store / f"Central-{stamp}-{uuid4().hex[:8]}.zip"
+    with tempfile.TemporaryDirectory(dir=store, prefix=".partial-") as temp:
+        stage = Path(temp)
+        data = stage / "data"
+        if frozen:
+            with shadow(paths) as snapshot:
+                databases = capture(snapshot, data, True)
+        else:
+            databases = capture(paths, data, False)
+        missing = set(previous) - set(databases)
+        require(not missing, f"Previously protected databases missing: {sorted(missing)}")
+        entries = inventory(tree(data))
+        empty = [app for app in PROJECTS if not any(k.startswith("projects/" + app + "/") for k in entries)]
+        info = dict(format="central-live-1", utc=stamp, mode="VSS" if frozen else "SQLite online",
+                    entries=entries, databases=databases, empty=empty)
+        package = stage / "archive.zip"
+        with zipfile.ZipFile(package, "x", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("manifest.json", json.dumps(info, indent=2))
+            for name in entries:
+                z.write(data / name, "data/" + name)
+        unpack(package, stage / "verify")
+        package.rename(output)
+    return output, info
+
+
+def secondary(archive_path, options, paths):
+    results = {}
+    for provider in PROVIDERS:
+        if not options.get(provider):
+            continue
+        try:
+            folder = absolute(options[provider])
+            require(folder.is_dir(), "Sync folder unavailable")
+            dest = folder / "Central Storage Backups"
+            for src in [archive_path.parent, *paths.values()]:
+                separate([dest, src])
+            dest.mkdir(exist_ok=True)
+            target = dest / archive_path.name
+            with tempfile.TemporaryDirectory(dir=dest, prefix=".copy-") as tmp:
+                part = Path(tmp) / "copy.part"
+                shutil.copyfile(archive_path, part)
+                require(digest(part) == digest(archive_path), "Copy checksum mismatch")
+                require(not target.exists(), "Copy already exists")
+                part.rename(target)
+            results[provider] = "Verified in sync folder"
+        except (OSError, ValueError) as exc:
+            results[provider] = "Failed: " + str(exc)
+    return results
+
+
+def run():
+    import msvcrt
+    HOME.mkdir(mode=0o700, exist_ok=True)
+    with (HOME / "running.lock").open("a+b") as lock:
+        msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        status = HOME / "status.json"
+        state = load(status)
+        state.update(attempt=datetime.now().astimezone().isoformat(timespec="seconds"), result="Running")
+        save(status, state)
+        try:
+            paths = discover(BASE, Path.home(), os.environ)
+            elevated = bool(ctypes.windll.shell32.IsUserAnAdmin())
+            output, info = archive(paths, HOME, elevated, state.get("databases", []))
+            state.update(last=str(output), databases=info["databases"], empty=info["empty"],
+                         mode=info["mode"], result="Local backup verified", copies={})
+            save(status, state)
+            state["copies"] = secondary(output, load(HOME / "cloud.json"), paths)
+            save(status, state)
+            print(output)
+            return int(any(v.startswith("Failed") for v in state["copies"].values()))
+        except Exception as exc:
+            state.update(result="Failed: " + str(exc))
+            save(status, state)
+            raise
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["check", "run", "restore", "verify"])
+    parser.add_argument("archive", nargs="?", type=absolute)
+    parser.add_argument("target", nargs="?", type=absolute)
+    args = parser.parse_args()
+    if args.action == "check":
+        try:
+            paths = discover(BASE, Path.home(), os.environ)
+            for label, folder in paths.items():
+                separate([HOME, folder])
+                print(label, "=", folder)
+        except (OSError, ValueError) as exc:
+            print("Check backup sources:", exc, file=sys.stderr)
+            sys.exit(2)
+        sys.exit(0)
+    if args.action == "run":
+        sys.exit(run())
+    require(args.archive, "Specify the archive")
+    if args.action == "restore":
+        require(args.target, "Specify the recovery folder")
+        unpack(args.archive, args.target)
+        print("Recovered to", args.target)
+    else:
+        with tempfile.TemporaryDirectory(dir=args.archive.parent) as temp:
+            print("Verified", unpack(args.archive, Path(temp) / "check")["utc"])
