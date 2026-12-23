@@ -119,11 +119,26 @@ Good to know before you [install](install.md) or [uninstall](uninstall.md) it.
 
 ## The app itself
 
-| | |
-| --- | --- |
-| ![My work, with Sam’s tasks and what he can take next.](screens/my-work.webp) **My work.** What is yours, and what is waiting for someone like you | ![All work, with 21 tasks and filters.](screens/all-work.webp) **All work.** Everything, with filters and export |
-| ![An open task with its records and history.](screens/task.webp) **One task.** What is wrong, what to do and who did what | ![Order progress with four sales.](screens/orders.webp) **Order progress.** Every sale from parts to shipment |
-| ![Connections with a card for each app.](screens/connections.webp) **Connections.** Is every app still sharing? | ![Team with people, access and duties.](screens/team.webp) **Team.** Who looks after what |
+<table>
+<tr>
+<td width="50%" valign="top"><a href="tour.md#my-work"><img src="screens/my-work.webp" alt="My work, with Sam’s tasks and what he can take next."></a><br>
+<b>My work.</b> What is yours, and what is waiting for someone like you</td>
+<td width="50%" valign="top"><a href="tour.md#all-work"><img src="screens/all-work.webp" alt="All work, with 21 tasks and filters."></a><br>
+<b>All work.</b> Everything, with filters and export</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="tour.md#one-task"><img src="screens/task.webp" alt="An open task with its records and history."></a><br>
+<b>One task.</b> What is wrong, what to do and who did what</td>
+<td width="50%" valign="top"><a href="tour.md#order-progress"><img src="screens/orders.webp" alt="Order progress with four sales."></a><br>
+<b>Order progress.</b> Every sale from parts to shipment</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="tour.md#connections"><img src="screens/connections.webp" alt="Connections with a card for each app."></a><br>
+<b>Connections.</b> Is every app still sharing?</td>
+<td width="50%" valign="top"><a href="tour.md#team"><img src="screens/team.webp" alt="Team with people, access and duties."></a><br>
+<b>Team.</b> Who looks after what</td>
+</tr>
+</table>
 
 <p align="center"><img src="screens/phones.webp" width="100%" alt="Three phones showing My work, an open task and Order progress."></p>
 

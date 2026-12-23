@@ -8,12 +8,10 @@ On Windows both happen by themselves. This page tells you how to check them, how
 
 The first start of Workflow on Windows sets up **Central Storage Backup**, a small app that copies every app in the Business Suite. You do not have to close anything while it works.
 
-| | |
-| --- | --- |
-| **When** | Every day at 9:00 in the morning while you are signed in, and each time one of the apps starts |
-| **Where** | `Central Storage Backups` in your user folder. Each backup is one ZIP file with the date in its name |
-| **What** | Workflow’s accounts, tasks, notes and history, its program, the shared site folder and the records of the other apps |
-| **How it is checked** | Every backup is unpacked once and tested before it counts |
+- **When:** every day at 9:00 in the morning while you are signed in, and each time one of the apps starts.
+- **Where:** `Central Storage Backups` in your user folder. Each backup is one ZIP file with the date in its name.
+- **What:** Workflow’s accounts, tasks, notes and history, its program, the shared site folder and the records of the other apps.
+- **How it is checked:** Every backup is unpacked once and tested before it counts.
 
 ### Check your backups
 

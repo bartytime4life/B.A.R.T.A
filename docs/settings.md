@@ -106,7 +106,7 @@ Keep `WORKFLOW_HOME` on a local disk. It must be outside the program folder, the
 
 ## What cannot be changed
 
-| | |
+| What | Value |
 | --- | --- |
 | Checking the shared files | Every 5 minutes, when someone opens a page, and on **Refresh** |
 | Updating an open page | Every minute |

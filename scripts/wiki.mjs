@@ -87,7 +87,7 @@ export function build() {
   out.set('_Sidebar.md', `### [Workflow](${wiki})\n\n` + Object.entries(groups).map(([group, files]) =>
     `**${group}**\n\n` + Object.values(files).map(title => `- [${title}](${address(title)})`).join('\n')).join('\n\n') +
     `\n\n**More**\n\n- [Code and downloads](${repo})\n- [Report a problem](${repo}/issues)\n`);
-  out.set('_Footer.md', `[Workflow](${repo}) by [Barta AI Solutions](https://bartaaisolutions.com). The company and all records in the pictures are fictional. ` +
+  out.set('_Footer.md', `[Workflow](${repo}) by [Barta AI Solutions](https://bartaaisolutions.com). Smoky Hill Cycles and all records in the pictures are fictional. ` +
     `These pages are made from the [guides in the repository](${repo}/tree/main/docs), so please edit them there.\n`);
   return { pages:out, pictures:[...pictures].sort() };
 }

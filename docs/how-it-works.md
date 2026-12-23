@@ -88,7 +88,7 @@ Only one copy of Workflow can use this file at a time, so nobody works on two di
 
 ## What it is made of
 
-| | |
+| Part | What it is |
 | --- | --- |
 | Server | One Node.js program with no installed packages |
 | Page | Plain HTML, CSS and JavaScript, with no framework and nothing loaded from the internet |

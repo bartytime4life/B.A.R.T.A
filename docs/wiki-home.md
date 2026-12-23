@@ -34,7 +34,7 @@
   <img src="art/morning-light.svg" width="100%" alt="A calendar with one square for each of 21 tasks, in rows by duty. Five are late, seven are due within a week, four are due later and five have no date. The payables clerk has the most, with eight.">
 </picture>
 
-21 jobs, each with an owner, most with a date, and nobody typed them in. They come from the records of four different apps at a made-up bicycle maker. [See how to read it](gallery.md#who-has-to-do-what-and-when).
+21 jobs, each for the right person and most with a date. Nobody typed them in. They come from the records of four different apps at a made-up bicycle maker. [See how to read it](gallery.md#who-has-to-do-what-and-when).
 
 ## What each person sees
 

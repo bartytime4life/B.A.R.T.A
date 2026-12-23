@@ -27,14 +27,26 @@ Sales has promised a date. Purchasing is waiting for wheels. There is a pallet a
 
 ## What your team gets
 
-| | |
-| --- | --- |
-| **One list for everyone** | People see the work that matches their duties. Managers see who has what, what is late and what nobody has taken. |
-| **Tasks that finish themselves** | Nobody ticks a box to say an order was placed. The order says so. |
-| **An answer to “where is my order?”** | One page follows a sale from the parts it needs to the last shipment, with every record in between. |
-| **Problems before they cost money** | A bill for goods that never arrived shows up as a task, so someone looks before anyone pays. |
-| **No false calm** | If an app’s files are missing or damaged, its tasks stay open and say so. A quiet list never means “we could not check”. |
-| **Records that stay yours** | Everything runs on your own computer. Nothing is sent to a cloud service. |
+<table>
+<tr>
+<td width="50%" valign="top"><b>One list for everyone</b><br>
+People see the work that matches their duties. Managers see who has what, what is late and what nobody has taken.</td>
+<td width="50%" valign="top"><b>Tasks that finish themselves</b><br>
+Nobody ticks a box to say an order was placed. The order says so.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>An answer to “where is my order?”</b><br>
+One page follows a sale from the parts it needs to the last shipment, with every record in between.</td>
+<td width="50%" valign="top"><b>Problems before they cost money</b><br>
+A bill for goods that never arrived shows up as a task, so someone looks before anyone pays.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>No false calm</b><br>
+If an app’s files are missing or damaged, its tasks stay open and say so. A quiet list never means “we could not check”.</td>
+<td width="50%" valign="top"><b>Records that stay yours</b><br>
+Everything runs on your own computer. Nothing is sent to a cloud service.</td>
+</tr>
+</table>
 
 ## A busy morning, made clear
 
@@ -200,4 +212,6 @@ Node.js 24, no packages to install, one SQLite database. Run `npm run check` for
 
 ---
 
-Built by [Barta AI Solutions](https://bartaaisolutions.com). Get in touch there about setup or a version for your business. The company, people and records in every picture are made up.
+Built by [Barta AI Solutions](https://bartaaisolutions.com). Get in touch there about setup or a version for your business.
+
+Smoky Hill Cycles is a made-up company. So are the people and the records in every picture.

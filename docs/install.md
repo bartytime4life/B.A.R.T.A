@@ -11,7 +11,7 @@ Workflow runs on one computer, and everybody else opens it in a browser. Pick th
 
 ## Before you start
 
-| | |
+| You need | Details |
 | --- | --- |
 | **Computer** | Windows on x64 or ARM64, or Linux. It has to be on while people work |
 | **Node.js** | Version 24 or newer. Windows setup downloads a private copy if the computer has none |
