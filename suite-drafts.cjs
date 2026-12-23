@@ -33,6 +33,9 @@ function storage() {
 }
 
 function exchange(identity, data) {
+  const app = ({Desk:'Production Demand Desk', 'Demand Desk':'Production Demand Desk',
+    Planner:'Production Demand Desk', Shipping:'Shipping & Receiving',
+    Purchasing:'Purchasing Manager'})[identity[0]] || identity[0];
   const prefix = createHash('sha256').update(JSON.stringify(identity)).digest('hex')+'_';
   const local = path.join(home,'Drafts');
   const entries = Object.create(null), mirrored = new Map();
@@ -57,6 +60,13 @@ function exchange(identity, data) {
   }
   if ('slot' in data && (typeof data.slot!=='string' || !valid.test(data.slot))) throw Error();
   merge(local);
+  // Older profiles did not label files. Attribute only the authenticated scope.
+  for (const [id,entry] of Object.entries(entries)) {
+    if (!entry.app) {
+      entry.app = app;
+      put(local,name(id),entry);
+    }
+  }
   try {
     remote = storage();
     merge(remote);
@@ -71,6 +81,7 @@ function exchange(identity, data) {
   if (!Number.isSafeInteger(entry?.time) || entry.time<=0 || entry.time>Date.now()+86400000 ||
       (!entry.deleted && !Array.isArray(entry.items))) throw Error();
   if (entry.time > (entries[slot]?.time || 0)) {
+    entry.app = app;
     put(local,name(slot),entry);
     if (remote) {
       try { put(remote,name(slot),entry); }
