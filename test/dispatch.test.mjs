@@ -9,7 +9,7 @@ const sale = {
   order_reference: 'private-ref', ship_to: 'private-address', customer: 'CUS-1234',
 };
 function shipment(id, status, qty) {
-  return { id, status, kind: 'sale', tracking: 'private-tracking', ship_to: 'private-address',
+  return { id, status, kind: 'sale', customer: sale.customer, tracking: 'private-tracking', ship_to: 'private-address',
     lines: [{ demand_signal: sale.id, item: sale.item, stock_module: 'desk', qty }] };
 }
 function data() {

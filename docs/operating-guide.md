@@ -20,7 +20,7 @@ Without changing any producer, you can test with a separate read-only copy of `s
 - A review is a snapshot. Refresh after correcting a source record. Operations has no dismiss or approval action. An item disappearing during a feed outage does not establish resolution. Retain prior reports and verify the corrective record in the owning app.
 - Open needs use the planner's current, already-netted requirement. Forecasts and sales never get added together. Inbound progress uses purchase order cumulative receipts. **Posted** in an order detail is a separate total of linked receipt lines. A difference can reflect older unpublished receipts.
 - Vendor balances use integer cents and subtract paid and credited amounts once per current bill. Draft and void bills are excluded. Unknown or inconsistent payment evidence suppresses the aggregate. Disputed balances are included. This figure is only for published bills.
-- Outbound **Remaining** is the sale quantity less Desk fulfillment, departures still awaiting Desk confirmation, and packed units. The projection is withheld if counted shipment IDs and current shipment status disagree, or if fulfillment fields are missing. Verify before acting in Shipping.
+- Outbound **Remaining** is a planning estimate. Subtract Desk fulfillment, departures still awaiting Desk confirmation and packed units from the sale quantity. A dash means evidence is incomplete or conflicting, including a mismatch between a pack and its sale. Confirm the destination and replacement decision before acting in Shipping.
 
 ## Follow a Sales order
 
@@ -37,7 +37,7 @@ Search for the order number, such as `SO-1001`, in the queue, **Outbound**, **Or
 Open **Returns** and search for a shipment, arrival, order, sale or item. Each row is a single active line. Open it for the original movement and the corresponding sale or order. Cancelled movements stay in **Records**. Older installations may publish no returns at all.
 
 - **Awaiting Desk** means Shipping recorded a return and Operations has no matching acknowledgment. Keep the original departure counted.
-- **Counted by Desk** means Desk already removed the returned units from fulfillment. For a replacement the original quantity stays on order. For a refund it may decrease. Confirm the decision in Desk and check invoices and credits in Ledger before acting. Undamaged quantity alone does not establish available stock.
+- **Acknowledged** means Desk lists the return ID. Desk can also record a manual decision without moving stock. Compare fulfillment with the sale quantity, confirm whether the customer wants a replacement and check invoices and credits in Ledger before acting.
 - **Sent to vendor** links a departure to its original arrival. Check the inventory adjustment in Purchasing and the credit in Ledger. The original receipt and bill remain visible at their published quantities.
 - **Check links** signals inconsistent evidence. **Limited evidence** means a comparison needs another feed. Review the source records and refresh after publication.
 
@@ -55,8 +55,10 @@ Open **Returns** and search for a shipment, arrival, order, sale or item. Each r
 | R15–R16 | Purchase arrival over two days old without a shared posted receipt link, or posted quantity outside the range from undamaged units to all units received. Compares each order, line and item separately. |
 | R18 | Compares matching departures less returns acknowledged by Desk with current demand. Packed and cancelled shipments are excluded. A cancelled sale has zero demand. |
 | OPS01 | Operations also flags a currently cancelled sale shipment with an earlier shipped or delivered revision. Open the shipment, review the prior quantities and look up any invoice, credit or reversal in Ledger. Packed-only cancellations are excluded. |
-| OPS02 | A return has conflicting links, exceeds the original line across multiple documents, or is still counted after cancellation. Remaining is withheld for affected sales until the evidence agrees. |
+| OPS02 | Review conflicting links, excessive quantities, a return that predates its arrival, an unexpected stock owner or a cancelled return still counted by Desk. A shipment can identify the original sale for review, but an acknowledged return needs an explicit sale ID on its line before Operations estimates remaining demand. |
 | OPS03 | A recorded customer return was cancelled. Check Ledger for any existing credit and confirm the customer balance before further billing. Operations cannot verify a credit or its reversal. |
+| OPS04 | A dispatched vendor return was cancelled. Search the shipment ID under **Orders** to trace the affected lines. Check the return history in Purchasing and any vendor credit in Ledger. The reminder stays visible because a change in total stock cannot prove that a particular return was reversed. |
+| OPS05 | A pack no longer matches a confirmed sale, its item, stock source or published customer ID, or the packed and fulfilled quantities exceed demand. Review the linked shipment in Shipping, even if the cancelled sale no longer appears under **Outbound**. Address checks happen in Shipping. |
 
 OPS01 is a local reminder. It cannot tell whether a customer was billed or credited. It stays visible while the published history shows a cancelled departure, even after the billing review. Keep the outcome in Ledger. R17 remains unavailable. See the [tested example](verification.md).
 

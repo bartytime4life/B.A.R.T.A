@@ -142,3 +142,104 @@ test('a cancelled return still needs a credit review after Desk restores fulfill
   assert.match(synced.findings[0].detail,/credit status is unknown/);
   assert.equal(synced.returns.some(r=>r.id==='AV-0002'),false);
 });
+
+test('Desk acknowledgment alone cannot replace a missing return line sale ID', t=>{
+  const s=sample(t);
+  Object.assign(current(s,'DS-0001'),{qty:10,status:'confirmed'});
+  delete current(s,'AV-0002').lines[0].demand_signal;
+  const r=report(s);
+  assert.deepEqual(r.findings.map(f=>f.code),['OPS02']);
+  assert.equal(dispatch(r).remaining,null);
+  assert.equal(dispatch(r).returned,null);
+  assert.ok(dispatch(r).refs.includes('AV-0002'));
+  assert.equal(r.returns[0].state,'review');
+  assert.equal(r.returns[0].signal,'DS-0001');
+});
+
+test('acknowledgment is separate from stock, credit and replacement decisions', t=>{
+  const s=sample(t), sale=current(s,'DS-0001');
+  Object.assign(sale,{qty:10,fulfilled_qty:10});
+  const acknowledged=report(s);
+  assert.equal(dispatch(acknowledged).remaining,0);
+  assert.match(acknowledged.returns[0].note,/acknowledges/);
+  Object.assign(sale,{status:'confirmed',fulfilled_qty:8});
+  const replace=dispatch(report(s));
+  assert.equal(replace.remaining,2);
+  assert.match(replace.note,/Confirm the replacement.*Ledger/);
+});
+
+test('vendor cancellation retains the departed lines without changing receipts or inferring a reversal', t=>{
+  const s=sample(t), order=current(s,'PO-1002');
+  order.lines.push({...order.lines[0],line:2,received_qty:0});
+  const sent=s.events.find(e=>e.id==='SH-0003');
+  const cancel=structuredClone(sent);
+  cancel.rev=2;
+  cancel.record.status='cancelled';
+  cancel.record.lines[0].po_line=2; // use the last departure, even with a later edit
+  s.events.unshift(cancel);
+  for(const stock of [38,40]) {
+    current(s,'WHEEL-29@MAIN/GENERAL').available=stock;
+    const r=report(s);
+    const found=r.findings.filter(f=>f.code==='OPS04');
+    assert.equal(found.length,1);
+    assert.deepEqual(found[0].refs,['SH-0003','AV-0001','PO-1002']);
+    assert.match(found[0].detail,/2 × WHEEL-29.*unconfirmed/);
+    assert.equal(r.orders.find(l=>l.line===1).receipts,40);
+    assert.deepEqual(r.orders.filter(l=>l.refs.includes('SH-0003')).map(l=>l.line),[1]);
+    assert.ok(!r.returns.some(r=>r.id==='SH-0003'));
+  }
+  sent.record.status='packed';
+  assert.ok(!has(report(s),'OPS04'));
+  sent.record.status='delivered';
+  assert.ok(has(report(s),'OPS04'));
+  cancel.record.status='shipped';
+  assert.ok(!has(report(s),'OPS04'));
+});
+
+test('vendor returns with incompatible stock ownership or dates need review', t=>{
+  const s=sample(t), v=current(s,'SH-0003');
+  v.lines[0].stock_module='desk';
+  assert.ok(has(report(s),'OPS02'));
+  v.lines[0].stock_module='purchasing';
+  v.shipped_date='2025-01-01';
+  const r=report(s);
+  assert.match(r.returns.find(x=>x.id===v.id).note,/predates/);
+  assert.ok(has(r,'OPS02'));
+});
+
+test('a pack must still match the confirmed sale and published customer ID at pickup',()=>{
+  for(const changes of [{status:'cancelled'},{status:'fulfilled'},{kind:'forecast'},{item:'OTHER'},{customer:'CUS-9999'}]) {
+    const s=demoSnapshot();
+    const pack=current(s,'SH-8003');
+    pack.customer='CUS-0001';
+    Object.assign(current(s,'DS-2002'),changes);
+    const r=report(s);
+    const findings=r.findings.filter(f=>f.code==='OPS05');
+    assert.deepEqual(findings.map(f=>f.refs),[['SH-8003','DS-2002']]);
+    assert.equal(r.dispatch.find(x=>x.id==='DS-2002')?.remaining ?? null,null);
+    assert.doesNotMatch(JSON.stringify(r),/CUS-9999|CUS-0001/);
+    pack.status='cancelled';
+    assert.ok(!has(report(s),'OPS05'));
+  }
+  const s=demoSnapshot();
+  current(s,'SH-8003').customer='CUS-0001'; // manually chosen on a sale with no Desk customer
+  assert.ok(!has(report(s),'OPS05'));
+  s.events=s.events.filter(e=>e.id!=='DS-2002');
+  assert.ok(has(report(s),'OPS05'));
+  s.feeds.desk.state='missing';
+  assert.ok(!has(report(s),'OPS05'));
+});
+
+test('count all current packs but never count a synced departure twice',()=>{
+  const s=demoSnapshot();
+  const copy=structuredClone(s.events.find(e=>e.id==='SH-8003'));
+  copy.id=copy.record.id='SH-8999';
+  copy.record.lines[0].qty=18;
+  s.events.push(copy);
+  assert.ok(!has(report(s),'OPS05'));
+  copy.record.lines[0].qty=19;
+  const r=report(s);
+  assert.equal(r.dispatch.find(d=>d.id==='DS-2002').remaining,null);
+  assert.deepEqual(r.findings.find(f=>f.code==='OPS05').refs,['DS-2002','SH-8003','SH-8999']);
+  assert.ok(!has(r,'R18'));
+});

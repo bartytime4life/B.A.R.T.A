@@ -1,13 +1,16 @@
 import rules from '../docs/alignment/reconciliation.json' with { type: 'json' };
 import ownership from '../docs/alignment/ownership.json' with { type: 'json' };
 import { reviewReturns } from './returns.mjs';
+import { planDispatch } from './dispatch.mjs';
 
 const limits = rules.defaults;
 // Local advisories leave the shared contract and its R17 evidence rules intact.
 const localChecks = {
   OPS01: { finds: 'Sale shipment cancelled after dispatch', resolver: rules.checks.R17.resolver },
   OPS02: { finds: 'Return conflicts with the original movement or sale', resolver: 'receiver' },
-  OPS03: { finds: 'Customer return cancelled after it was recorded', resolver: rules.checks.R17.resolver }
+  OPS03: { finds: 'Customer return cancelled after it was recorded', resolver: rules.checks.R17.resolver },
+  OPS04: { finds: 'Vendor return cancelled after dispatch', resolver: 'buyer' },
+  OPS05: { finds: 'Packed shipment conflicts with current demand', resolver: 'shipper' }
 };
 const ordered = new Set(['issued', 'in_transit', 'partially_received', 'received', 'closed_short']);
 const key = (order, line) => JSON.stringify([order, line]);
@@ -312,17 +315,15 @@ export function reconcile({ feeds, events, site }, today) {
         'Review remaining demand before dispatching any more.', id, ...group.map(s => s.id), ...(offset?.ids ?? []));
     }
   }, 'Subtracts only matched returns counted by Desk. Sales with conflicting return links are withheld.');
+  const departures = new Map();
+  for (const event of valid) {
+    if (event.type !== 'shipment' || !['shipped', 'delivered'].includes(event.record.status)) continue;
+    if ((departures.get(event.id)?.rev ?? 0) < event.rev) departures.set(event.id, event);
+  }
   check('OPS01', ['shipment'], flag => {
-    const departures = new Map();
-    for (const event of valid) {
-      if (event.type !== 'shipment' || event.record.kind !== 'sale' ||
-          !['shipped', 'delivered'].includes(event.record.status)) continue;
-      const previous = departures.get(event.id);
-      if (!previous || previous.rev < event.rev) departures.set(event.id, event);
-    }
     for (const shipment of shipments) {
       const sent = departures.get(shipment.id);
-      if (shipment.kind !== 'sale' || shipment.status !== 'cancelled' || !sent) continue;
+      if (shipment.kind !== 'sale' || shipment.status !== 'cancelled' || sent?.record.kind !== 'sale') continue;
       const lines = sent.record.lines;
       const detail = lines.map(l => l.qty + ' × ' + l.item).join(', ');
       flag('high', 'Check billing for a cancelled shipment',
@@ -353,5 +354,27 @@ export function reconcile({ feeds, events, site }, today) {
         a.id, original.shipment, ...signals);
     }
   }, 'A cancellation in Shipping does not establish whether a customer credit was issued or reversed in Ledger.');
-  return { checks, findings, returns };
+  const cancelledVendorLines = [];
+  check('OPS04', ['shipment'], flag => {
+    for (const s of shipments) {
+      const original = departures.get(s.id)?.record;
+      if (s.kind !== 'vendor_return' || s.status !== 'cancelled' || original?.kind !== 'vendor_return') continue;
+      const orders = new Set();
+      for (const l of original.lines) {
+        orders.add(l.purchase_order);
+        cancelledVendorLines.push({ id: s.id, po: l.purchase_order, poLine: l.po_line });
+      }
+      const detail = original.lines.map(l => l.qty + ' × ' + l.item).join(', ');
+      flag('medium', 'Check stock for a cancelled vendor return',
+        `${s.id} was marked ${original.status} for ${detail}, then cancelled. Stock and credit reversals are unconfirmed.`,
+        'Check the return history in Purchasing before adjusting stock. Review any vendor credit in Ledger.',
+        s.id, original.arrival, ...orders);
+    }
+  }, 'The reminder stays visible after a correction. Stock balances alone cannot confirm a reversal for a specific shipment.');
+  const { rows: dispatch, issues } = planDispatch(records, (_, type) => available(type), findings, returns);
+  check('OPS05', ['shipment', 'demand_signal'], flag => {
+    for (const issue of issues) flag('high', 'Review packed goods before pickup', issue.detail,
+      'Check the sale in Demand Desk and the pack in Shipping. Verify the destination and quantity before pickup.', ...issue.refs);
+  }, 'Checks published sale status, item, stock source, customer ID and comparable quantities. Verify addresses and references in Shipping.');
+  return { checks, findings, returns, cancelledVendorLines, dispatch };
 }
