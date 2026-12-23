@@ -8,6 +8,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "postinstall": "node install-backup.cjs",
     "start": "node server.mjs",
     "backup": "node backup.mjs",
     "test": "node --test test/*.test.mjs",
