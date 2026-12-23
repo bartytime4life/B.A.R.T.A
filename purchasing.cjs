@@ -12,7 +12,7 @@ const shapes=spec("records"),statuses=spec("statuses").records,ids=spec("ids");
 const number=new RegExp(ids.pattern),sku=new RegExp(ids.other_formats.item.pattern);
 const sources={
   purchasing:{name:"Purchasing Manager",kinds:["vendor","item","stock_balance","purchase_order"]},
-  shipping:{name:"Shipping & Receiving",kinds:["shipment"]},
+  shipping:{name:"Shipping & Receiving",kinds:["shipment","arrival"]},
   ledger:{name:"Ledger",kinds:["customer"]}
 };
 const whole=n=>Number.isSafeInteger(n)&&n>=0;
@@ -36,6 +36,15 @@ function check(kind,r){
       need(sku.test(l.item)&&(l.demand_signal===null||number.test(l.demand_signal)),"a line has no valid number");
     }
     need(new Set(r.lines.map(l=>l.line)).size===r.lines.length,"two lines have the same number");
+  }
+  if(kind==="arrival"){
+    need(typeof r.arrived_date==="string"&&/^\d{4}-\d\d-\d\d$/.test(r.arrived_date),"the arrival date is not valid");
+    need(Array.isArray(r.lines)&&r.lines.length,"it has no lines");
+    for(const l of r.lines){
+      need(object(l)&&shapes.records.arrival_line.every(f=>Object.hasOwn(l,f)),"a line is missing a field");
+      need(whole(l.qty)&&l.qty&&whole(l.damaged_qty)&&l.damaged_qty<=l.qty,"a quantity is not a whole number");
+      need(r.kind!=="customer_return"||(sku.test(l.item)&&number.test(l.demand_signal)),"a line has no valid number");
+    }
   }
   if(kind==="vendor")need(text(r.name),"the vendor has no name");
   if(kind==="item")need(text(r.name)&&text(r.base_unit),"the item has no name or unit");

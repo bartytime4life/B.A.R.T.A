@@ -211,10 +211,10 @@ const path=require("node:path");
     // A sale for one of Ledger's customers, and a shipment the desk can't count by itself.
     const share=async(module,type,record)=>{
       const folder=path.join(dataRoot,"outbox",module),name=`${module}.${type}.000001.jsonl`,at="2026-03-02T12:00:00Z";
-      const body=JSON.stringify({spec:"0.2.2",site:"prairie-test",module,type,id:record.id,rev:1,at,by:"u-1",record:{...record,updated_at:at,updated_by:"u-1"}})+"\n";
+      const body=JSON.stringify({spec:"0.2.3",site:"prairie-test",module,type,id:record.id,rev:1,at,by:"u-1",record:{...record,updated_at:at,updated_by:"u-1"}})+"\n";
       await fs.mkdir(folder,{recursive:true});
       await fs.writeFile(path.join(folder,name),body);
-      await fs.writeFile(path.join(folder,"manifest.json"),JSON.stringify({spec:"0.2.2",site:"prairie-test",module,
+      await fs.writeFile(path.join(folder,"manifest.json"),JSON.stringify({spec:"0.2.3",site:"prairie-test",module,
         files:[{name,bytes:Buffer.byteLength(body),sha256:require("node:crypto").createHash("sha256").update(body).digest("hex"),records:1}]}));
     };
     await share("ledger","customer",{id:"CUS-0001",status:"active",name:"Corner Shop",address:"12 Main St\nTopeka",terms_days:30});
@@ -243,11 +243,21 @@ const path=require("node:path");
     await page.getByRole("heading",{name:"Shipment SH-0001 is not counted yet"}).waitFor();
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
     await click("Overview");
-    await page.getByText(/^Shipped but not counted as fulfilled · SH-0001/).waitFor();
+    await page.getByText(/^Waiting for Shipping & Receiving records to be settled · SH-0001/).waitFor();
     await click("Sales & POS");
     page.once("dialog",d=>d.accept());
     await click("Already recorded here");
     await page.getByRole("heading",{name:/^Shipment SH-0001/}).waitFor({state:"detached"});
+    // Goods the customer sent back.
+    await share("shipping","arrival",{id:"AV-0001",status:"recorded",kind:"customer_return",purchase_order:null,shipment:"SH-0001",arrived_date:"2026-03-04",
+      carrier:null,tracking:null,lines:[{line:1,po_line:1,demand_signal:signal,item,qty:3,damaged_qty:1,lot:null,serials:[]}]});
+    await click("Save details");
+    await page.getByRole("heading",{name:"Customer return AV-0001"}).waitFor();
+    await page.getByText("1 damaged").waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+    page.once("dialog",d=>d.accept());
+    await click("Already recorded here");
+    await page.getByRole("heading",{name:/^Customer return/}).waitFor({state:"detached"});
     for(let i=0;i<10;i++){
       await click("＋ New business");
       await fill("Business name","Profile "+i);

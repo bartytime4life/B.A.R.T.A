@@ -29,12 +29,12 @@ function publisher(root,module){
     const seq=counts[type]=(counts[type]??0)+1,at="2027-01-05T12:00:00Z";
     const body=list.map(r=>{
       const rev=(revs.get(r.id)??0)+1;revs.set(r.id,rev);
-      return JSON.stringify({spec:"0.2.2",site:site.site,module,type,id:r.id,rev,at,by:"u-1",record:{...r,updated_at:at,updated_by:"u-1"}})+"\n";
+      return JSON.stringify({spec:"0.2.3",site:site.site,module,type,id:r.id,rev,at,by:"u-1",record:{...r,updated_at:at,updated_by:"u-1"}})+"\n";
     }).join("");
     const name=`${module}.${type}.${String(seq).padStart(6,"0")}.jsonl`;
     fs.writeFileSync(path.join(dir,name),body);
     files.push({name,bytes:Buffer.byteLength(body),sha256:createHash("sha256").update(body).digest("hex"),records:list.length});
-    fs.writeFileSync(path.join(dir,"manifest.json"),JSON.stringify({spec:"0.2.2",site:site.site,module,files}));
+    fs.writeFileSync(path.join(dir,"manifest.json"),JSON.stringify({spec:"0.2.3",site:site.site,module,files}));
     return path.join(dir,name);
   };
 }
@@ -68,6 +68,29 @@ test("a person decides when the desk can't",()=>{
   assert.deepEqual([Ops.balance(known,"Bike"),known.sales[0].filled,signal(known).shipments],[10,10,["SH-0001"]]);
   known=ship(known,sent("SH-0001",10,{status:"cancelled"}));
   assert.deepEqual([Ops.balance(known,"Bike"),known.sales[0].filled],[10,10]);
+});
+const back=(id,qty,damaged=0,more={})=>({id,status:"recorded",kind:"customer_return",purchase_order:null,shipment:"SH-0001",arrived_date:"2027-01-06",
+  carrier:null,tracking:null,lines:[{line:1,po_line:1,demand_signal:"DS-0001",item:"BIKE",qty,damaged_qty:damaged,lot:null,serials:[]}],...more});
+const giveBack=(d,arrival,more)=>Ops.change(d,{type:"return",arrival,...more});
+test("a customer return is refunded or still owed, and only good units go back into stock",()=>{
+  const out=ship(sold(),sent("SH-0001",10));
+  assert.throws(()=>giveBack(out,back("AV-0001",3)),/refunded or still owed/);
+  assert.throws(()=>giveBack(out,back("AV-0001",3),{refund:true}),/Unknown location/);
+  assert.throws(()=>giveBack(out,back("AV-0001",11),{refund:true,location:"Main"}),/Only 10 of 11/);
+  const state=d=>[Ops.balance(d,"Bike"),d.sales[0].filled,Ops.saleUnits(d.sales[0]),signal(d).status,signal(d).returns];
+  const refunded=giveBack(out,back("AV-0001",3,1),{refund:true,location:"Main"});
+  assert.deepEqual(state(refunded),[12,7,7,"fulfilled",["AV-0001"]]);
+  assert.equal(giveBack(refunded,back("AV-0001",3,1),{refund:true,location:"Main"}),refunded);
+  const owed=giveBack(out,back("AV-0001",3,3),{refund:false});
+  assert.deepEqual(state(owed),[10,7,10,"confirmed",["AV-0001"]]);
+  const undone=back("AV-0001",3,1,{status:"cancelled"});
+  for(const d of [refunded,owed])assert.deepEqual(state(giveBack(d,undone)),[10,10,10,"fulfilled",[]]);
+  assert.equal(giveBack(out,undone),out);
+  // Replacements already left, so a person corrects the sale and only then closes it.
+  const replaced=ship(owed,sent("SH-0002",3));
+  assert.throws(()=>giveBack(replaced,undone),/shipped again/);
+  assert.deepEqual(state(giveBack(replaced,undone,{recorded:true})),[7,10,10,"fulfilled",[]]);
+  assert.deepEqual(state(giveBack(out,back("AV-0001",3),{recorded:true})),[10,10,10,"fulfilled",["AV-0001"]]);
 });
 test("a sale can carry its customer, address and order",()=>{
   let d=Ops.change(sold(),{...sale,id:"r2",customer:"CUS-0001",shipTo:" 1 Main St ",orderReference:"WEB-7"});
@@ -111,10 +134,20 @@ test("the server counts shipments from the files and never from the page",async 
   assert.deepEqual((await get("/api/shipping")).waiting,[]);
   const file=shipping("shipment",sent("SH-0001",4,{status:"cancelled"}));
   await until(v=>v.data.sales[0].filled===0,desk);
+  shipping("shipment",sent("SH-0004",5));
+  await until(v=>v.data.sales[0].filled===5,desk);
+  shipping("arrival",back("AV-0001",2),back("AV-0002",2,0,{kind:"purchase",purchase_order:"PO-1001"}));
+  const list=(await until(v=>v.waiting.length,()=>get("/api/shipping"))).waiting;
+  assert.deepEqual(list.map(v=>[v.id,v.kind,v.cancelled]),[["AV-0001","return",false]]);
+  assert.equal((await act({type:"return",arrival:"AV-0002",refund:true,location:"Main"})).status,400);
+  assert.equal((await act({type:"return",arrival:"AV-0001",refund:false,location:"Annex"})).status,200);
+  assert.deepEqual([(await desk()).data.sales[0].filled,(await get("/api/shipping")).waiting],[3,[]]);
+  shipping("arrival",back("AV-0001",2,0,{status:"cancelled"}));
+  await until(v=>v.data.sales[0].filled===5,desk);
   const changes=(await get("/api/changes?desk=bikes")).changes.filter(c=>c.record_type==="shipment");
-  assert.deepEqual(changes.map(c=>[c.record_id,c.user_name]),[["SH-0001","Shipping & Receiving"],["SH-0003","Not signed in"],["SH-0001","Shipping & Receiving"]]);
+  assert.deepEqual(changes.map(c=>[c.record_id,c.user_name]),[["SH-0004","Shipping & Receiving"],["SH-0001","Shipping & Receiving"],["SH-0003","Not signed in"],["SH-0001","Shipping & Receiving"]]);
   fs.appendFileSync(file," ");
   const {problems}=await until(v=>v.problems.length,()=>get("/api/shipping"));
   assert.match(problems[0],/contents changed/);
-  assert.equal((await desk()).data.sales[0].filled,0);
+  assert.equal((await desk()).data.sales[0].filled,5);
 });

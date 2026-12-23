@@ -225,6 +225,8 @@ If more than one location holds enough, or none does, the desk counts nothing an
 
 Cancelling a shipment there puts its units back where they came from.
 
+When a customer sends goods back, Shipping & Receiving records them and **Sales & POS** here shows a **Customer return** card. Choose whether the units are refunded or still owed, and where the good ones go. Units still owed are open on the sale again, so they can be shipped again. Damaged units stay out of stock. Choose **Already recorded here** if someone used **Return fulfilled units** for the same goods. If the return is cancelled there, the desk undoes it, unless replacements already left.
+
 ### POS connector
 
 Set DESK_POS_TOKEN to a private random value in the server process environment before launch to enable ingestion. Leave it unset to disable the endpoint. A trusted local adapter can POST JSON to `http://127.0.0.1:4387/api/pos` with `Authorization: Bearer <token>` and `Content-Type: application/json`. Map one sale line per request. For example, for the bicycle desk use

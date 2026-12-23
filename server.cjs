@@ -214,6 +214,7 @@ function start(file,port,token,options={}){
       const old=row&&JSON.parse(row.data);
       if(!pos&&action.type==="purchasing")action=purchasing.action(id,old,action.connect===true);
       if(!pos&&action.type==="shipment")action=shipping.action(id,action);
+      if(!pos&&action.type==="return")action=shipping.returned(id,action);
       const data=row?Ops.change(old,pos?{...action,type:"sale"}:action):Ops.create(action.config);
       if(data===old)return reply(200,{duplicate:true});
       db.exec("BEGIN IMMEDIATE");
