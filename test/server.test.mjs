@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { buildServer } from '../server.mjs';
 import { configuration } from '../lib/config.mjs';
 import { ordersCsv } from '../public/orders-csv.js';
+import illustratedOrders from '../.github/art/demo-data.json' with { type: 'json' };
 
 const manager = { login: 'Manager', password: 'synthetic manager password' };
 const quote = { action: 'create', request: 'test-01', customer: 'Fixture buyer', dueDate: '2027-01-20',
@@ -210,6 +211,10 @@ test('demo provides the documented partial dispatch, matching materials and isol
   const { body: data } = await sample('/api/state');
   assert.equal(data.demo, true);
   assert.equal(data.orders.length, 8);
+  assert.deepEqual(data.orders.map(({id, customer, stage, total, lines, signals}) => ({
+    id, customer, stage, total, units: lines.reduce((sum, line) => sum + line.qty, 0),
+    item: lines[0].item, balance: signals[0]?.balance ?? null
+  })), illustratedOrders, 'Refresh the illustrated demo records with .github/art/capture.py');
   assert.ok(!data.orders.some(o => o.review));
   const [partial] = data.orders;
   assert.equal(partial.id, 'SO-1008');

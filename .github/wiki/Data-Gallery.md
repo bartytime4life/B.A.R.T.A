@@ -4,6 +4,10 @@ What the records in Sales can tell you, drawn out. Every figure on this page com
 
 ## The order book
 
+[Explore the fictional orders](../../docs/order-review.md) · [Print the one-page brief](../../docs/sales-brief.pdf)
+
+The final column combines quotes and bookings for comparison. Only the first two dollar columns count toward the $33,600 booked.
+
 <img src="../../docs/images/order-book.png" alt="Order book by status and by customer" width="860">
 
 | Customer | Sent to Desk | Confirmed | Open quotes | Total |

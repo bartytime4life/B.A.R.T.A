@@ -46,17 +46,28 @@ A backup you have never opened is a guess. Try this every few months.
 **Then open the copy.** Stop the live Sales first, and use a separate PowerShell window so these settings disappear when you close it.
 
 ```powershell
-$env:SALES_HOME = "$HOME\Central Recovery Trial\data\sales"
+$trial = "$HOME\Central Recovery Trial\data\sales"
+if (!(Test-Path -LiteralPath "$trial\sales.sqlite" -PathType Leaf)) {
+    throw 'Find the restored sales.sqlite before launching Sales.'
+}
+$env:SALES_HOME = $trial
 $env:SALES_DESK_ID = $null
+$env:SALES_BIND = '127.0.0.1'
+$env:SALES_ORIGIN = $null
+$env:SALES_CERT = $null
+$env:SALES_KEY = $null
+$env:SALES_PORT = '4362'
 $env:CENTRAL_BACKUP_ON_START = '0'
 .\Launch.cmd
 ```
 
-Sign in and check a few recent orders. If your Sales is connected to a site, keep `SALES_DATA_ROOT` set to that same site or it will not open. Close the window when you are done and start the live Sales as usual.
+Use an unused local port outside any proxy configuration. This example opens [the trial on port 4362](http://127.0.0.1:4362/). If the database is bound to a site, point `SALES_DATA_ROOT` at a matching copy of that site before launching. For a standalone database leave that variable unset. Sign in, compare recent order numbers and history, and avoid editing drafts. If you see account creation, stop and check the recovered path. Stop the trial with Ctrl+C, close its PowerShell window and start the live instance in its original environment.
 
 Clearing `SALES_DESK_ID` keeps the copy from sending orders.
 
 ## Restore for real
+
+For a custom `SALES_HOME`, substitute that directory throughout. Keep the service account and its access to the folder unchanged.
 
 1. Stop Sales.
 2. Rename the current `.barta-sales` folder. Do not delete it yet.

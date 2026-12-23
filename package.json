@@ -9,7 +9,7 @@
     "start": "node server.mjs",
     "demo": "node server.mjs --demo",
     "check:site": "node scripts/check-site.mjs",
-    "test": "node --test",
-    "check": "node --check server.mjs && node --check public/app.js && node --test"
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "check": "node --check server.mjs && node --check public/app.js && npm test && node .github/wiki/build.mjs"
   }
 }

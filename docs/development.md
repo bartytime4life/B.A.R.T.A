@@ -29,7 +29,7 @@ Sales uses Node.js 24, SQLite and plain browser JavaScript. There are no runtime
 CENTRAL_BACKUP_ON_START=0 npm run check
 ```
 
-This runs the unit, server and HTTPS tests. The HTTPS test uses the OpenSSL command. Set `SALES_TEST_DESK` and `SALES_TEST_PURCHASING` to trusted checkouts to add a test against those apps.
+This runs the unit, server and HTTPS tests under `test/`, compares the illustrated orders with a fresh demo, then builds the wiki in `dist/wiki` and checks internal links. Put new tests in `test/` with a `.test.mjs` suffix. The HTTPS test uses the OpenSSL command. Set `SALES_TEST_DESK` and `SALES_TEST_PURCHASING` to trusted checkouts to add a test against those apps.
 
 **Browser test.** Needs Google Chrome and `python -m pip install playwright==1.56.0`. It checks six screen sizes.
 
@@ -57,9 +57,10 @@ The screenshots, charts and diagrams are generated, so they can follow the app.
 python -m pip install playwright pillow
 python .github/art/capture.py     # screenshots and walkthrough from the demo
 python .github/art/graphics.py    # charts and diagrams
+python .github/art/brief.py       # offline review, one-page PDF and preview
 ```
 
-Both need Google Chrome and the Inter font. Every record in them is fictional. Charts read `.github/art/demo-data.json`, which the first script writes.
+Use Google Chrome and install Inter for the gallery. Every record is fictional. Charts read `.github/art/demo-data.json`, which the first script writes. Edit `.github/art/brief.html` for the review. The brief generator checks the sample totals and order filters at three widths. Inspect the PDF for a single page and compare the commentary with the sample after any data change.
 
 ## Update the wiki
 

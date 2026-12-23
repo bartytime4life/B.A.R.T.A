@@ -2,6 +2,12 @@
 
 **Sales** is order management for a small manufacturer or workshop. Write a quote, confirm it, then follow the order through production, purchasing and shipping. It runs on one Windows or Linux computer that you control, and your team uses it from a browser.
 
+## A customer asks about ten bikes
+
+Four have left the dock. Production has counted those same four. **Six are still due.** Follow the records behind that answer, then see how a damaged return changes a second order.
+
+[Walk through the orders](../../docs/order-review.md) · [One-page PDF](../../docs/sales-brief.pdf) · [Pilot checklist](../../docs/pilot.md)
+
 <table>
 <tr>
 <td width="33%" valign="top"><h3>Deciding</h3>
@@ -11,6 +17,7 @@
 <a href="../../docs/security.md">Security and privacy</a><br>
 <a href="FAQ.md">Questions and answers</a></td>
 <td width="33%" valign="top"><h3>Using it</h3>
+<a href="../../docs/quick-help.md">Desk quick reference</a><br>
 <a href="../../docs/user-guide.md">User guide</a><br>
 <a href="../../docs/user-guide.md#what-each-status-means">What each status means</a><br>
 <a href="../../docs/user-guide.md#follow-an-order">Follow an order</a><br>
@@ -45,4 +52,4 @@ The demo uses fictional records, saves nothing and cannot send orders. When you 
 
 <img src="../../docs/images/suite-map.png" alt="How the eight apps of the Business Suite connect" width="860">
 
-Sales works by itself. [See what each app adds](../../docs/suite.md).
+Sales works by itself. [See what each app adds](../../docs/suite.md) or [explore the project history](../../docs/history.md).
