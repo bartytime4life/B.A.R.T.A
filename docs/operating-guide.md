@@ -35,6 +35,9 @@ Without changing any producer, you can test with a separate read-only copy of `s
 | R12, R13, R17 | Unavailable until payables control totals, inventory valuation and customer invoices are published with comparable dates and references. |
 | R15–R16 | Purchase arrival over two days old without a shared posted receipt link, or different gross quantities grouped by order, line and item. Check recorded damage before reposting. |
 | R18 | Shipped and delivered units above demand for the matching item. Packed and cancelled shipments do not count as dispatched. |
+| OPS01 | Operations also flags a currently cancelled sale shipment with an earlier shipped or delivered revision. Open the shipment, review the prior quantities and look up any invoice, credit or reversal in Ledger. Packed-only cancellations are excluded. |
+
+OPS01 is a local reminder. It cannot tell whether a customer was billed or credited. It stays visible while the published history shows a cancelled departure, even after the billing review. Keep the outcome in Ledger. R17 remains unavailable. See the [tested example](verification.md).
 
 ## Integrity and recovery
 

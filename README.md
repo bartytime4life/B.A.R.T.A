@@ -20,7 +20,8 @@ Open [Operations on this computer](http://127.0.0.1:4350/). Stop it with Ctrl+C.
 2. Open the order line, then **MR-1002**. Its history shows that the planner revised the need from 48 to 60 after ordering. The extra need and the bill discrepancy are separate questions.
 3. Open **Dock arrivals**. AV-5003 has no published receipt link. Check for an existing receipt in Shipping and Purchasing before recording another.
 4. In **Outbound**, open **DS-2002**. Of 30 units sold, 10 have shipped and 2 are packed. Demand Desk already counts 6 of those 10. That leaves 18 to pack.
-5. Open **Checks & feeds** for the inputs and limits behind each check. Export the filtered queue as CSV or all current findings and coverage as JSON. Keep exports private.
+5. Search for **SH-8004** in **Outbound**. Open the sale, then the billing reminder. Shipping cancelled a departure. Check the original shipment and any credits in Ledger before shipping or billing again.
+6. Open **Checks & feeds** for the inputs and limits behind each check. Export the filtered queue as CSV or all current findings and coverage as JSON. Keep exports private.
 
 ## Connect an existing site
 
@@ -62,7 +63,8 @@ flowchart TD
 
 | Command | Result |
 | --- | --- |
-| `npm test` | Built-in Node tests, no network or live site required |
+| `npm test` | Node tests including a replay of the four apps’ synthetic outboxes, no network or live site required |
+| `npm run test:browser` | Chrome checks at five screen sizes after `npm ci --ignore-scripts` and `npm run preview`. Requires local Google Chrome. |
 | `node server.mjs --demo --report` | Print the sample report as JSON |
 | `node server.mjs --report --root /srv/site-data` | Print a detailed local snapshot including operational record history |
 | `node server.mjs --watch --root /srv/site-data` | Serve the dashboard and save a summary after 02:00 site time while running |
@@ -70,4 +72,4 @@ flowchart TD
 
 The default server is loopback-only. It has no sign-in, so use it on a trusted workstation. Anyone with local access may be able to read the review. The server never edits stock, orders, shipments, approvals or books. Only `--watch` writes summaries to the site's `reconcile` folder.
 
-[Operating guide and rule coverage](docs/operating-guide.md) · [Shared file contract](docs/alignment/README.md) · [Reconciliation definitions](docs/alignment/reconciliation.json)
+[Four-app verification](docs/verification.md) · [Operating guide and rule coverage](docs/operating-guide.md) · [Shared file contract](docs/alignment/README.md) · [Reconciliation definitions](docs/alignment/reconciliation.json)
