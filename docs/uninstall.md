@@ -1,0 +1,69 @@
+# Uninstall
+
+Uninstalling removes the program from Windows. **Your records stay until you delete them yourself.**
+
+## Remove the desk
+
+1. Save open edits.
+2. Double-click `uninstall.cmd` in the desk folder.
+3. Check the two paths it shows. They are your records and your backups.
+4. Type `y` and press Enter.
+
+It makes one last backup if the desk is running, stops the desk, and removes its shortcuts, background monitor and tray icon. To bring everything back with the same records, run [`setup.cmd`](install.md) in the same folder.
+
+| | `uninstall.cmd` | `uninstall.cmd -RemoveSettings` |
+| --- | --- | --- |
+| Shortcuts, monitor and tray icon | Removed | Removed |
+| Logs, drive sign-ins and private rclone | Kept | **Deleted** |
+| Records, backups and supplier files | Kept | Kept |
+| Alert history you exported | Kept | Kept |
+| Windows user variables such as `DESK_DATA_ROOT` | Kept, and listed for you | Kept, and listed for you |
+| Central Storage Backup, Node.js and Python | Kept, because other apps can use them | Kept |
+
+Add `-Yes` to skip the question. Use `-RemoveSettings` with care if you keep other apps. Central Storage Backup uses the desk's Google Drive sign-in for its cloud copies of drafts.
+
+## Can I delete the folder?
+
+```mermaid
+flowchart TD
+    A{"Do other apps still use<br>Central Storage Backup?"} -- Yes --> K["Keep the folder"]
+    A -- No --> B{"Do you still need<br>the records?"}
+    B -- Yes --> C["Copy desk.sqlite, backups<br>and feeds to a safe place"]
+    B -- No --> D["Delete the folder"]
+    C --> D
+```
+
+> [!WARNING]
+> Central Storage Backup expects every app it has ever protected. If the desk folder disappears, it stops backing up **all** your apps, and their updates stop too. Keep the folder and nothing else changes.
+
+If you must delete it while other apps stay:
+
+1. Copy `desk.sqlite`, `backups` and `feeds` to a safe place.
+2. Close Central Storage Backup. In `Central Storage Backups` in your user folder, make a copy of `apps.json`.
+3. In `apps.json`, remove the entry for the desk folder.
+4. Move `status.json` out of that folder. The backup app starts a new one.
+5. Delete the desk folder, then open Central Storage Backup and run a backup. Check that it finishes.
+
+## Remove the whole suite
+
+Business Suite has no single uninstaller, so this is done by hand. The order matters, because starting any app puts the daily backup task back.
+
+1. Open Central Storage Backup, run a backup and check that it finishes.
+2. Run the desk's `uninstall.cmd`, then quit every other app.
+3. In **Task Scheduler**, delete **Central Storage Backup** and the task whose name starts with **Business Suite Updates**.
+4. In the Start menu folder, delete **Business Suite**. Press **Win+R** and enter `shell:programs` to open it.
+5. **Move your data out first.** App folders inside `%LOCALAPPDATA%\Programs\Business Suite` can contain databases. Copy the whole folder somewhere safe, then delete the original.
+6. Delete `%LOCALAPPDATA%\CentralStorage` and `%LOCALAPPDATA%\Business Central Storage Backup` to remove the private copies of Node.js and Python.
+7. Search Start for **Edit environment variables for your account** and remove the ones you added, such as `DESK_DATA_ROOT`.
+
+Keep these until you are sure you will never need the records:
+
+- `Central Storage Backups` in your user folder, which holds every archive.
+- `.barta-sales` and `.workflow` in your user folder, which hold Sales and Workflow data.
+- The shared data folder, if you set one up.
+
+These suite steps come from reading the installer's code. They have not been tested from start to finish on a PC.
+
+## Without Windows
+
+Stop the server with Ctrl+C. The desk adds nothing outside its own folder unless you set a path yourself.

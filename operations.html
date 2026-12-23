@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Operations · Production Demand Desk</title>
 <link rel="stylesheet" href="desk.css">
-<header><strong>Production Demand Desk</strong><a href="index.html">Profiles</a><a href="planning.html" id="planner">Weekly planner ↗</a><button id="accessHistory" hidden>Drive alerts</button><span id="connection"></span><button id="account" hidden></button></header>
+<header><strong>Production Demand Desk</strong><a href="index.html">Profiles</a><a href="planning.html" id="planner">Weekly planner ↗</a><a href="help.html" id="help" target="_blank">Help</a><button id="accessHistory" hidden>Drive alerts</button><span id="connection"></span><button id="account" hidden></button></header>
 <div id="permissionBanner" role="alert" hidden></div>
 <dialog id="permissionDialog" aria-labelledby="permissionHeading">
   <div class="permissionTop"><h2 id="permissionHeading">Drive alerts &amp; history</h2><button id="closePermissions">Close</button></div>
@@ -15,7 +15,7 @@
   <div id="historyList"></div>
   <div id="historyPages"></div>
 </dialog>
-<dialog id="signIn" aria-labelledby="signInTitle"><h2 id="signInTitle">Sign in</h2><div id="signInForm"></div><p id="signInError" role="alert"></p><small>Forgotten passwords can be reset by a site admin, or on the desk's computer. See the README.</small></dialog>
+<dialog id="signIn" aria-labelledby="signInTitle"><h2 id="signInTitle">Sign in</h2><div id="signInForm"></div><p id="signInError" role="alert"></p><small>Forgotten passwords can be reset by a site admin, or on the desk's computer. <a style="color:#12634d" href="help.html#people" target="_blank">See how</a>.</small></dialog>
 <div class="layout">
 <aside><label>Active desk<select id="desk"></select></label><nav id="nav"></nav>
 <button id="new">＋ New business</button></aside>

@@ -1,5 +1,7 @@
 const $=id=>document.getElementById(id);
 const online=location.protocol==="http:", key="pdd.desks.v1";
+// The section of help.html for each page, in the same order.
+const helpTopics=["overview","inventory","purchasing","sales","bullwhip","financials","settings","calendar","people"];
 const pages=["Overview","Inventory","Purchasing","Sales & POS","Bullwhip","Financials","Settings","Shift calendar","People & changes"];
 let records=[],active=localStorage.getItem("deskId")||"",page=0,d,c,x,dirty=false,seq=0;
 let weeks=[],now=1,selected='';
@@ -331,7 +333,7 @@ function outbox(){
     const s=await (await api("/api/outbox?desk="+encodeURIComponent(active))).json();
     if(!host.isConnected)return;
     host.replaceChildren();
-    if(!s.available){node(host,"p","Off. To use export files, set up the shared data folder described in the README.");return}
+    if(!s.available){node(host,"p","Off. To use export files, set up the shared data folder first. Choose Help, then Connect your other apps.");return}
     if(!s.desk){
       if(s.blocked){node(host,"p",s.blocked,"warn");return}
       node(host,"p","Off. Only one desk can publish for a site, and it cannot be switched later.");
@@ -1179,6 +1181,7 @@ function render(){
   records.forEach(r=>$("desk").add(new Option(r.data.config.name+" · "+r.id,r.id,false,r.id===active)));
   if(d)pages.forEach((title,i)=>{if(online||i<8)button($("nav"),title,()=>go(i)).className=i===page?"active":""});
   $("title").textContent=pages[page]||"New business";
+  $("help").href="help.html#"+(helpTopics[page]??"start");
   $("context").textContent=page===-1?"WORKSPACE SETUP":c.name+" · "+c.profile+" · "+c.horizon+" weeks"+" · "+c.currency;
   if(page===-1)setup();else [overview,inventory,purchasing,sales,signals,finance,settings,shiftCalendar,people][page]();
   // The page behind this button needs a desk to show.
