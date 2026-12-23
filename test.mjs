@@ -154,6 +154,20 @@ try {
     await fill(p, "notes", "Extra production run");
     await click(p, "Update signal");
     await wait(p, "Demand signals");
+    const projected = (await state(p)).db.projection;
+    const last = projected.products[0].forecast[3];
+    assert.ok(last > projected.products[0].orders[3] + 2);
+    await click(p, "Add work center");
+    await fill(p, "name", "Final assembly");
+    await fill(p, "rate0", "10");
+    await fill(p, "regular0", "1200");
+    await click(p, "Copy first week to all");
+    await fill(p, "regular3", String((last - 2) * 10));
+    await click(p, "Save capacity");
+    await wait(p, "Final assembly · Capacity saved");
+    await desk.locator("#buildsProposed").waitFor({ state: "attached" });
+    assert.equal((await state(p)).db.projection.capacity.moves[0].qty, 2);
+
     await desk.locator("#forecastPanel summary").click();
     await desk
       .locator("#sensedProducts")
@@ -180,7 +194,34 @@ try {
       .locator("#forecastPanel summary")
       .filter({ hasText: "FC-1 live" })
       .waitFor();
+    await desk.locator("#buildsPublished").waitFor({ state: "attached" });
     const live = (await state(p)).db;
+    assert.equal(live.sync.plan.products[0].scheduledBuild[3], last - 2);
+    assert.equal(live.sync.plan.products[0].forecast[3], last);
+    assert.equal(live.prediction.live.capacity.moves.length, 1);
+    const driver = await desk
+      .locator("#drivers tbody tr")
+      .first()
+      .locator("td")
+      .last()
+      .textContent();
+    assert.ok(
+      driver.startsWith(String(last - 2)) &&
+        driver.includes("Forecast " + last),
+    );
+    await p.reload();
+    await click(p, "Demand Desk");
+    await click(p, "Export plan");
+    const pendingDownload = p.waitForEvent("download");
+    await click(p, "Download plan");
+    const portable = JSON.parse(
+      readFileSync(await (await pendingDownload).path(), "utf8"),
+    );
+    assert.equal(portable.products[0].scheduledBuild, undefined);
+    assert.deepEqual(
+      calculate(portable).products[0].build,
+      live.sync.plan.products[0].scheduledBuild,
+    );
     assert.deepEqual(live.plan, original);
     assert.notDeepEqual(
       live.sync.plan.products[0].forecast,

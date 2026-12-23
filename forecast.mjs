@@ -6,6 +6,7 @@ import { budgetProblem } from "./budgets.mjs";
 import { exposure } from "./continuity.mjs";
 import { activeSignals } from "./intelligence.mjs";
 import { modelNetwork } from "./assets/cascade.mjs";
+import { configureCapacity, levelCapacity } from "./capacity.mjs";
 
 // Compare frozen publications only with subsequent completed weeks.
 export function accuracy(state, run) {
@@ -47,6 +48,8 @@ export function accuracy(state, run) {
 }
 
 export const forecastActions = [
+  "saveCenterCapacity",
+  "removeCenterCapacity",
   "demandSignal",
   "actualDemand",
   "forecastPolicy",
@@ -212,6 +215,7 @@ export function outlook(db, today = day()) {
   );
   const materials = [];
   for (const [i, p] of plan.products.entries()) {
+    delete p.scheduledBuild;
     const proposal = products[i];
     proposal.signals = (db.prediction?.signals || []).filter(
       (s) => s.id === p.id && shift(s.week, 7) > today,
@@ -263,7 +267,33 @@ export function outlook(db, today = day()) {
     });
     m.safety = safety;
   }
+  const beforeLeveling =
+    db.prediction?.centers?.length || db.prediction?.live?.capacity
+      ? calculate(plan)
+      : null;
+  const capacity = levelCapacity(plan, products, db.prediction, today);
   const output = calculate(plan);
+  if (capacity) {
+    capacity.changes = output.materials.flatMap((m, i) =>
+      m.buckets.flatMap((b, j) => {
+        const prior = beforeLeveling.materials[i].buckets[j];
+        if (prior.demand === b.demand && prior.proposed === b.proposed)
+          return [];
+        return [
+          {
+            id: m.id,
+            week: b.date,
+            release: b.release,
+            original: prior.demand,
+            demand: b.demand,
+            priorLot: prior.proposed,
+            lot: b.proposed,
+            expedite: b.proposed > prior.proposed && b.release < today,
+          },
+        ];
+      }),
+    );
+  }
   const current = calculate(db.sync.plan);
   // Re-evaluate holds and reorder targets on an isolated inventory view.
   const view = {
@@ -378,6 +408,7 @@ export function outlook(db, today = day()) {
     title: plan.title,
     start: plan.start,
     epoch: db.planEpoch,
+    capacity,
     policy,
     products,
     materials,
@@ -388,8 +419,11 @@ export function outlook(db, today = day()) {
 export function publishInto(db, plan) {
   const live = db.prediction?.live;
   if (!live) return;
-  for (const p of plan.products)
+  for (const p of plan.products) {
     p.forecast = live.products.find((x) => x.id === p.id).forecast.slice();
+    const schedule = live.capacity?.schedule.find((s) => s.id === p.id);
+    if (schedule) p.scheduledBuild = schedule.build.slice();
+  }
   for (const m of plan.materials)
     m.safety = Math.max(
       m.safety,
@@ -405,6 +439,8 @@ export function forecastAction(db, user, c) {
   );
   check(db.sync?.plan, "Load a production plan first.");
   const state = (db.prediction ??= { history: {}, runs: [] });
+  if (["saveCenterCapacity", "removeCenterCapacity"].includes(c.type))
+    return configureCapacity(state, db.plan, c);
   const v = c.data || {};
   const pending = state.runs.find((r) => r.status === "Pending");
   if (c.type === "demandSignal") {
@@ -497,7 +533,17 @@ export function forecastAction(db, user, c) {
   if (c.type === "submitForecast") {
     const result = outlook(db);
     check(
-      result.products.some((p) => !p.reason || p.signals.length),
+      !result.capacity?.over,
+      "Resolve work center overloads before submission.",
+    );
+    check(
+      result.dates.some((d) => shift(d, 7) > day()),
+      "Load a current plan.",
+    );
+    check(
+      result.capacity?.resources.length ||
+        state.live?.capacity ||
+        result.products.some((p) => !p.reason || p.signals.length),
       "Import recent actuals or record a demand signal.",
     );
     check(
@@ -524,6 +570,7 @@ export function forecastAction(db, user, c) {
     );
     state.live = {
       id: pending.id,
+      capacity: pending.result.capacity,
       products: pending.result.products.map(({ id, unconstrained }) => ({
         id,
         forecast: unconstrained,

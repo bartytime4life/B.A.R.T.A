@@ -57,6 +57,20 @@ The bill of materials converts aligned product errors to material errors. Safety
 
 For an isolated demo with the January 2027 sample plan, try [synthetic weekly actuals](demo-weekly-demand.csv) and add 20 units to FRAME in the first week. [View the demo](demand-intelligence-demo.png). The example uses completed weeks through December 20, 2026. Use current dates for a new planning horizon.
 
+### Weekly production capacity
+
+Open **Demand intelligence → Production capacity** after loading a plan. A Planner or Admin can configure up to 40 work centers. Capacity is optional. Products without a routing remain unconstrained and appear in the preview when other products are routed.
+
+1. **Add work center** and give it a unique name. Enter whole minutes per unit for each product using the center. Zero skips that step. A product can require several centers in the same week.
+2. Set regular minutes, planned downtime and allowed overtime for each week. **Copy first week to all** fills a recurring calendar. Adjust individual weeks afterwards. Available minutes equal regular time less downtime plus overtime. Select a center to revise or remove it from the preview.
+3. Inspect loads and scheduled units. The scheduler preserves firm units in their due weeks. It moves flexible demand to earlier open weeks only when every required center can accept the build. It tries nearby regular slots before earlier overtime slots. For shared resources it compares up to four distinct product sequences, minimizing excess minutes, then overtime minutes, then units multiplied by weeks advanced. This heuristic can miss a feasible schedule. It assumes same-week processing, fixed per-unit times and no changeover or storage constraints.
+4. Resolve reported overloads before submitting. If firm work alone exceeds capacity, check shifts and delivery commitments. Check the material changes table for earlier purchase lots and release dates. Capacity feasibility alone does not guarantee parts will arrive on time. Use **Export capacity** and **Export changes** for CSV reports.
+5. Submit the plan for independent approval. A capacity-only proposal can use the base forecast without historical demand. Publication applies the scheduled builds to material planning and existing replenishment rules. Demand Desk shows proposed and published work-center loads and quantities separately. Revising a center leaves the approved schedule in place until publication. Reviewers must request a fresh proposal if inputs changed.
+
+The forecast remains separate from production timing. What-if increases add incremental demand in the affected week and can exceed approved capacity. Completed weeks stay fixed when replanning. Prior advances into closed weeks count as scheduled supply against remaining flexible demand. Verify actual production before relying on that assumption. **Restore original** removes the published overlay but retains draft capacity settings. Replacing the base plan clears its work centers. The portable scheduled-plan JSON uses the approved build quantities as its forecast for offline compatibility.
+
+[View the two-center example](production-capacity-demo.png)
+
 ## Supply chain risk and business continuity
 
 Open **Continuity** from Demand, Inventory, Suppliers or Scorecards. Select a material to see its primary source, forecast minimum, delayed or declined orders, disruptions and recovery options. The production plan supplies the primary name when available. Otherwise the inventory supplier is used. Export the exposure list to CSV for review.

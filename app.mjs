@@ -5563,7 +5563,272 @@ function materialForecast(m, t) {
       btn("Inventory", () => go("Inventory"), "boxes"),
   );
 }
-function forecastTables(t) {
+function capacityEditor(t, c) {
+  const number = (key, val) =>
+    '<input required type="number" min="0" step="1" max="1000000" aria-label="' +
+    key +
+    '" name="' +
+    key +
+    '" value="' +
+    val +
+    '">';
+  const weekly = t.dates.map((d, i) =>
+    row([
+      d,
+      number("regular" + i, c?.regular[i] ?? 2400),
+      number("downtime" + i, c?.downtime[i] ?? 0),
+      number("overtime" + i, c?.overtime[i] ?? 0),
+    ]),
+  );
+  form(
+    c ? "Edit work center" : "Add work center",
+    field("Work center name", "name", c?.name || "") +
+      '<p class="wide">Enter whole minutes. Zero minutes per unit skips this center. Only assign products that require this step.</p>' +
+      t.products
+        .map((p, i) =>
+          whole(
+            esc(p.id) + " · minutes per unit",
+            "rate" + i,
+            c?.rates[i] ?? 0,
+          ),
+        )
+        .join("") +
+      '<div class="wide capacityForm">' +
+      btn("Copy first week to all", () => {
+        const f = $("dialog form").elements;
+        for (const k of ["regular", "downtime", "overtime"])
+          t.dates.forEach((_, i) => (f[k + i].value = f[k + 0].value));
+      }) +
+      table([
+        ["Week", "Regular min", "Downtime min", "Overtime limit"],
+        weekly,
+      ]) +
+      "</div>",
+    "Save capacity",
+    (v) => {
+      const data = {
+        name: v.name,
+        rates: t.products.map((_, i) => +v["rate" + i]),
+      };
+      for (const k of ["regular", "downtime", "overtime"])
+        data[k] = t.dates.map((_, i) => +v[k + i]);
+      change({ type: "saveCenterCapacity", id: c?.id, data });
+    },
+    c
+      ? btn("Remove work center", () => {
+          if (
+            confirm(
+              "Remove this center from the preview? The published schedule stays in effect until replaced.",
+            )
+          )
+            change({ type: "removeCenterCapacity", id: c.id });
+        })
+      : "",
+  );
+}
+function capacitySection(t, editable = false) {
+  const cap = t.capacity;
+  if (!cap && !editable) return "";
+  const add = editable
+    ? btn("Add work center", () => capacityEditor(t), "plus")
+    : "";
+  const header =
+    '<section class="card towerList"><div class="split"><h2>Production capacity</h2><div class="tools">' +
+    add;
+  if (!cap)
+    return (
+      header +
+      "</div></div><p>Add work centers to check weekly production time before publishing. Until then the plan assumes unlimited capacity.</p></section>"
+    );
+  const issues = cap.resources.flatMap((c) =>
+    c.weeks
+      .filter((w) => !w.closed && w.over)
+      .map((w) =>
+        row([
+          esc(c.name),
+          w.date,
+          w.firm,
+          w.limit,
+          w.over,
+          w.firm > w.limit
+            ? "Firm orders alone exceed the limit. Review shifts or committed dates."
+            : "No earlier slot found. Review routing, overtime and downtime.",
+        ]),
+      ),
+  );
+  const changes = (cap.changes || []).map((x) =>
+    row([
+      esc(x.id),
+      x.week,
+      x.original + " → " + x.demand,
+      x.priorLot + " → " + x.lot,
+      x.lot ? x.release : "—",
+      x.expedite ? "Expedite or resequence" : "—",
+    ]),
+  );
+  const exportRows = cap.resources.flatMap((c) =>
+    c.weeks.map((w, i) =>
+      row([
+        esc(c.name),
+        w.date,
+        w.firm,
+        w.before,
+        w.regular,
+        c.overtime[i],
+        w.used,
+        w.extra,
+        w.over,
+      ]),
+    ),
+  );
+  const load = cap.resources.map((c) =>
+    row(
+      [
+        esc(c.name),
+        ...c.weeks.map((w) => {
+          const color = w.closed
+            ? "#788698"
+            : w.over
+              ? "#be3e29"
+              : w.extra
+                ? "#b17413"
+                : "#078575";
+          return (
+            '<div class="capacityCell" style="--load:' +
+            color +
+            '"><b>' +
+            w.used +
+            " / " +
+            w.limit +
+            '</b><span><i style="width:' +
+            Math.min(100, (100 * w.used) / (w.limit || 1)) +
+            '%"></i></span><small>' +
+            (w.closed
+              ? "Closed"
+              : w.over
+                ? w.over + " min over"
+                : w.extra
+                  ? w.extra + " min overtime"
+                  : w.regular - w.used + " min free") +
+            "</small></div>"
+          );
+        }),
+      ],
+      editable
+        ? () => capacityEditor(t, c)
+        : () =>
+            show(
+              c.name,
+              table([
+                ["Product", "Minutes per unit"],
+                t.products.map((p, i) => row([esc(p.id), c.rates[i]])),
+              ]),
+            ),
+    ),
+  );
+  return (
+    header +
+    btn(
+      "Export capacity",
+      () =>
+        csv(
+          [
+            "Center",
+            "Week",
+            "Firm load",
+            "Original load",
+            "Net regular",
+            "Overtime limit",
+            "Scheduled",
+            "Overtime used",
+            "Overload",
+          ],
+          exportRows,
+          "Work-center-load",
+        ),
+      "download",
+    ) +
+    "</div></div><p><strong>" +
+    (cap.over
+      ? cap.over + " excess minutes · resolve before submission"
+      : "Within configured limits") +
+    "</strong> · " +
+    cap.extra +
+    " overtime minutes · " +
+    cap.moves.reduce((s, m) => s + m.qty, 0) +
+    " units advanced" +
+    (cap.trials > 1
+      ? " · " + cap.trials + " scheduling sequences compared"
+      : "") +
+    "</p>" +
+    (cap.unmapped.length
+      ? "<p>Unconstrained products · " + esc(cap.unmapped.join(", ")) + "</p>"
+      : "") +
+    "<p>Minutes used / available after downtime, including allowed overtime. Select a center for its routing.</p>" +
+    table([["Work center", ...t.dates], load]) +
+    (issues.length
+      ? "<h3>Capacity exceptions</h3>" +
+        table([
+          ["Center", "Week", "Firm min", "Available", "Excess", "Next step"],
+          issues,
+        ])
+      : "") +
+    "<h3>Scheduled production · units</h3>" +
+    table([
+      ["Product", ...t.dates],
+      cap.schedule.map((s) => row([esc(s.id), ...s.build])),
+    ]) +
+    (changes.length
+      ? '<div class="split"><h3>Material changes from scheduling</h3>' +
+        btn(
+          "Export changes",
+          () =>
+            csv(
+              [
+                "Material",
+                "Week",
+                "Demand before and after",
+                "Lots before and after",
+                "Release",
+                "Action",
+              ],
+              changes,
+              "Capacity-impact",
+            ),
+          "download",
+        ) +
+        "</div>" +
+        table([
+          [
+            "Material",
+            "Week",
+            "Demand",
+            "Purchase lot",
+            "Release by",
+            "Action",
+          ],
+          changes,
+        ])
+      : "") +
+    (cap.moves.length
+      ? "<h3>Advance builds</h3>" +
+        table([
+          ["Product", "Demand week", "Build week", "Units", "Status"],
+          cap.moves.map((m) =>
+            row([
+              esc(m.id),
+              t.dates[m.from],
+              t.dates[m.to],
+              m.qty,
+              m.frozen ? "Prior schedule" : "Advanced",
+            ]),
+          ),
+        ])
+      : "") +
+    "</section>"
+  );
+}
+function forecastTables(t, editable = false) {
   const signals = t.products.flatMap((p) =>
     p.signals.map((s) =>
       row([esc(s.id), s.week, s.delta, esc(s.by), esc(s.notes)]),
@@ -5630,7 +5895,8 @@ function forecastTables(t) {
         ]) +
         "</section>"
       : "") +
-    '<section class="card towerList"><h2>Weekly production · units</h2>' +
+    capacitySection(t, editable) +
+    '<section class="card towerList"><h2>Weekly demand · units</h2>' +
     forecastChart(t) +
     '</section><section class="card towerList"><h2>Demand sensing</h2><p>Select a product for weekly quantities and model comparisons.</p>' +
     table(products) +
@@ -5827,7 +6093,8 @@ function forecastDashboard() {
         (t.dates.some((d) => shift(d, 7) > day())
           ? btn("Demand signal", () => demandSignal(t), "radio")
           : "") +
-        (trained || adjusted
+        (!t.capacity?.over &&
+        (trained || adjusted || t.capacity || state?.live?.capacity)
           ? btn("Submit supply plan", submit, "send", "primary")
           : "")
       : "") +
@@ -5859,7 +6126,7 @@ function forecastDashboard() {
       ? table([["Run", "Plan", "Submitted by", "Time", "Status"], runRows])
       : "") +
     "</section>" +
-    forecastTables(t);
+    forecastTables(t, edit);
 }
 function towerDashboard() {
   if (filter === "Executive") return towerExecutive();
@@ -10164,9 +10431,19 @@ function exportRFQ(o) {
 function exportPlan() {
   try {
     const { plan, included, skipped } = db.sync;
+    const portable = structuredClone(plan);
+    const scheduled = portable.products.some((p) => p.scheduledBuild);
+    for (const p of portable.products)
+      if (p.scheduledBuild) {
+        p.forecast = p.scheduledBuild;
+        delete p.scheduledBuild;
+      }
     show(
       "Scheduled receipts",
-      "<p>" +
+      (scheduled
+        ? "<p>This portable file uses approved build quantities as the forecast for offline compatibility. Use the original input file to replace the shared plan.</p>"
+        : "") +
+        "<p>" +
         esc(plan.title) +
         " · Base plan, without scenario adjustments. Confirm these orders are not already in the receipt schedule. Load the downloaded JSON in Demand Desk.</p>" +
         table([
@@ -10185,7 +10462,7 @@ function exportPlan() {
           () =>
             download(
               "scheduled-plan.json",
-              JSON.stringify(plan, null, 2),
+              JSON.stringify(portable, null, 2),
               "application/json",
             ),
           "download",

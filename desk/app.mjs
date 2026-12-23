@@ -502,6 +502,48 @@ function displayForecast(data, edit) {
     "Supply preview",
   );
   const open = node("button", "Open demand intelligence");
+  for (const [label, cap] of [
+    ["Proposed", t.capacity],
+    ["Published", t.publishedCapacity],
+  ]) {
+    if (!cap) continue;
+    const target = node("div");
+    target.id = "capacity" + label;
+    panel.append(
+      node("h3", label + " production capacity"),
+      node(
+        "p",
+        cap.over +
+          " min over capacity · " +
+          cap.extra +
+          " min overtime · " +
+          (cap.unmapped.length
+            ? "Unrouted: " + cap.unmapped.join(", ")
+            : "All products routed"),
+      ),
+      target,
+    );
+    table(
+      target.id,
+      ["Work center · used / available min", ...t.dates],
+      cap.resources.map((r) => [
+        r.name,
+        ...r.weeks.map(
+          (w) => w.used + " / " + w.limit + (w.over ? " · Over " + w.over : ""),
+        ),
+      ]),
+      label + " capacity",
+    );
+    const builds = node("div");
+    builds.id = "builds" + label;
+    panel.append(builds);
+    table(
+      builds.id,
+      ["Scheduled units", ...t.dates],
+      cap.schedule.map((s) => [s.id, ...s.build]),
+      label + " production",
+    );
+  }
   open.onclick = () => (location.href = base + "/#Forecast");
   panel.append(open);
   if (edit) {
@@ -529,7 +571,10 @@ function displayForecast(data, edit) {
       file,
       upload,
     );
-    if (t.products.some((p) => !p.reason)) {
+    if (
+      !t.capacity?.over &&
+      (t.capacity || t.publishedCapacity || t.products.some((p) => !p.reason))
+    ) {
       const send = node("button", "Submit supply plan");
       send.onclick = () => {
         if (

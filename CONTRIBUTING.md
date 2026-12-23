@@ -18,6 +18,7 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 | twin-plans.mjs | Scenario validation, snapshot review, task evidence and Demand Desk summaries |
 | tower.mjs | Live exception detection, routing rules, escalation, owner responses, independent review and daily metrics |
 | forecast.mjs | Actuals, model fitting, rolling evaluation, planner signals, buffer sizing, net requirements, publication and forecast accuracy |
+| capacity.mjs | Work-center calendars, product routings, weekly load balancing, frozen advances and scheduling comparisons |
 | assets/land.svg | Offline map derived from Natural Earth 1:110m land polygons |
 | intelligence.mjs | External feeds, alert history, review permissions, freshness checks and material delay forecasts |
 | inventory.mjs | SKU and bin balances, transfers, warehouse eligibility, incoming supply and replenishment calculations |

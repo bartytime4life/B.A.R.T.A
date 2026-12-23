@@ -94,6 +94,153 @@ if (!process.argv[2]) {
   const independent = initial("empty");
   {
     const db = initial("empty");
+    const monday = day(
+      7 - ((new Date(day() + "T00:00:00Z").getUTCDay() + 6) % 7),
+    );
+    db.plan = {
+      title: "Capacity trial",
+      start: monday,
+      weeks: 3,
+      products: [
+        {
+          id: "A",
+          name: "Kit",
+          bom: { X: 2 },
+          forecast: [2, 4, 12],
+          orders: [1, 2, 5],
+        },
+        {
+          id: "B",
+          name: "Part",
+          bom: { X: 1 },
+          forecast: [0, 1, 1],
+          orders: [0, 1, 1],
+        },
+      ],
+      materials: [
+        {
+          id: "X",
+          name: "Tube",
+          supplier: "Mill",
+          stock: 0,
+          safety: 0,
+          multiple: 1,
+          lead: 1,
+          receipt: [0, 0, 0],
+        },
+      ],
+    };
+    reconcile(db);
+    const original = structuredClone(db.sync.plan);
+    const act = (type, id, data, user = p) =>
+      apply(db, user, { type, id, data });
+    const make = (
+      name,
+      rates,
+      regular,
+      downtime = [0, 0, 0],
+      overtime = [0, 0, 0],
+    ) => ({ name, rates, regular, downtime, overtime });
+    const assembly = make(
+      "Assembly",
+      [10, 10],
+      [50, 90, 90],
+      [0, 0, 10],
+      [0, 0, 10],
+    );
+    const finish = make("Finish", [5, 0], [30, 25, 60]);
+    const save = (data, id, user) => act("saveCenterCapacity", id, data, user);
+    assert.equal(outlook(db).capacity, null);
+    assert.throws(() => save(assembly, undefined, a), /denied/);
+    assert.throws(() => save({ ...assembly, rates: [0, 0] }), /Assign/);
+    assert.throws(
+      () => save({ ...assembly, downtime: [51, 0, 0] }),
+      /Downtime/,
+    );
+    assert.throws(() => save({ ...assembly, overtime: [0, -1, 0] }), /minutes/);
+    save(assembly);
+    assert.throws(() => save(assembly), /unique/);
+    save(finish);
+    const snap = JSON.stringify(db);
+    const result = outlook(db),
+      cap = result.capacity;
+    assert.equal(JSON.stringify(db), snap);
+    assert.deepEqual(cap.schedule[0].build, [5, 5, 8]);
+    assert.equal(cap.extra, 10);
+    assert.equal(cap.over, 0);
+    assert.deepEqual(
+      cap.moves.map((m) => m.qty),
+      [1, 3],
+    );
+    assert.deepEqual(
+      result.materials[0].weeks.map((w) => w.demand),
+      [10, 11, 17],
+    );
+    assert.deepEqual(
+      cap.changes.map((w) => w.priorLot),
+      [4, 9, 25],
+    );
+    assert.deepEqual(db.sync.plan, original);
+    const submit = () => act("submitForecast");
+    const approve = (id) =>
+      act(
+        "reviewForecast",
+        id,
+        { decision: "Publish", notes: "Reviewed schedule" },
+        b,
+      );
+    submit();
+    save({ ...assembly, regular: [50, 90, 50] }, "WC-1");
+    assert.throws(() => approve("FC-1"), /Inputs changed/);
+    const overloaded = outlook(db).capacity;
+    assert.ok(overloaded.over > 0);
+    assert.ok(overloaded.schedule[0].build[2] >= 5);
+    assert.equal(overloaded.resources[0].weeks[2].firm, 60);
+    assert.throws(submit, /overload/);
+    save(assembly, "WC-1");
+    submit();
+    approve("FC-2");
+    reconcile(db);
+    assert.deepEqual(calculate(db.sync.plan).products[0].build, [5, 5, 8]);
+    assert.deepEqual(db.sync.plan.products[0].forecast, [2, 4, 12]);
+    assert.deepEqual(
+      calculate(db.sync.plan, { uplift: 50 }).products[0].build,
+      [6, 7, 14],
+    );
+    assert.deepEqual(db.plan.products[0].forecast, [2, 4, 12]);
+    assert.deepEqual(outlook(db).capacity.schedule[0].build, [5, 5, 8]);
+    const rolled = outlook(db, shift(monday, 7)).capacity;
+    assert.deepEqual(rolled.schedule[0].build, [5, 5, 8]);
+    assert.equal(rolled.moves.filter((m) => m.frozen).length, 1);
+    act("removeCenterCapacity", "WC-2");
+    assert.equal(db.prediction.live.capacity.resources.length, 2);
+    assert.equal(outlook(db).capacity.resources.length, 1);
+    act("restoreForecast");
+    reconcile(db);
+    assert.deepEqual(db.sync.plan, original);
+    apply(db, p, { type: "plan", plan: db.plan });
+    assert.equal(outlook(db).capacity, null);
+    // The first product could consume the only early slot, but the second
+    // also needs a specialist center that is offline in week two.
+    for (const product of db.plan.products) {
+      product.forecast = [0, 1, 0];
+      product.orders = [0, 0, 0];
+    }
+    reconcile(db);
+    save(make("Shared", [1, 1], [1, 1, 0]));
+    save(make("Specialist", [0, 1], [1, 0, 0]));
+    const best = outlook(db).capacity;
+    assert.equal(best.trials, 2);
+    assert.equal(best.over, 0);
+    assert.equal(best.moves[0].id, "B");
+    assert.deepEqual(best.schedule[0].build, [0, 1, 0]);
+    assert.deepEqual(best.schedule[1].build, [1, 0, 0]);
+    console.log(
+      "Capacity routing, weekly limits, frozen advances, material changes and approved publication passed",
+    );
+  }
+  {
+    const db = initial("empty");
     const monday = day(-((new Date(day() + "T00:00:00Z").getUTCDay() + 6) % 7));
     db.plan = {
       title: "Forecast trial",

@@ -1227,3 +1227,28 @@ dialog video {
     gap: 10px;
   }
 }
+.capacityForm {
+  min-width: 0;
+}
+.capacityForm input {
+  min-width: 95px;
+}
+.capacityCell {
+  min-width: 125px;
+  color: var(--load);
+  display: grid;
+  gap: 6px;
+}
+.capacityCell span,
+.capacityCell i {
+  display: block;
+  height: 7px;
+  background: #e8eef3;
+  border-radius: 6px;
+}
+.capacityCell i {
+  background: var(--load);
+}
+.capacityCell small {
+  color: var(--load);
+}

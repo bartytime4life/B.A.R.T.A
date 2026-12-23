@@ -911,6 +911,10 @@ function internalAction(db, user, c) {
       allow("Planner");
       const p = validate(c.plan);
       check(
+        !p.products.some((x) => x.scheduledBuild !== undefined),
+        "Load the original plan without an approved schedule.",
+      );
+      check(
         !p.purchasingOrders?.length,
         "Use the original base plan without exported purchase orders.",
       );
@@ -921,6 +925,7 @@ function internalAction(db, user, c) {
       }
       if (db.prediction) {
         delete db.prediction.live;
+        delete db.prediction.centers;
         delete db.prediction.signals;
         for (const r of db.prediction.runs)
           if (r.status === "Pending") r.status = "Superseded";

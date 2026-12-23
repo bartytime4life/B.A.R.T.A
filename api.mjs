@@ -334,6 +334,8 @@ function snapshot(user, desk = false) {
             pending: db.prediction?.runs.find((r) => r.status === "Pending")
               ?.id,
             dates: projection.dates,
+            capacity: projection.capacity,
+            publishedCapacity: db.prediction?.live?.capacity,
             products: projection.products.map(
               ({ id, count, model, signal, reason, forecast, signals }) => ({
                 id,
