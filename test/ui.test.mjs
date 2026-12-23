@@ -51,6 +51,9 @@ test('help distinguishes sample instructions from a live site with missing evide
   const sample=screen().help();
   assert.match(sample,/Try the sample order/);
   assert.match(sample,/4 of 4 feeds verified/);
+  // The offline sample is one file and has no /help address to open.
+  assert.match(sample,/href="https:\/\/github\.com\/bartytime4life\/Operations\/wiki"/);
+  assert.doesNotMatch(sample,/href="\/help"/);
   const snap=demoSnapshot();
   snap.site.name='<Example>';
   Object.assign(snap.feeds.ledger,{state:'missing',types:[],records:0});

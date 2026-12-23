@@ -1,0 +1,71 @@
+/* Help page. Shares the header, badges and number strips with the app. */
+html {scroll-behavior:smooth;scroll-padding-top:20px}
+#help {display:grid;place-items:center}
+.helpPage {display:grid;grid-template-columns:210px minmax(0,780px);gap:64px;align-items:start;padding:40px 0 30px}
+.contents {position:sticky;top:26px;display:grid;gap:0;align-self:start}
+.contents b {font-size:12px;letter-spacing:1.05px;text-transform:uppercase;color:var(--muted);padding:0 0 9px 13px}
+.contents a {display:block;min-height:0;padding:7px 13px;color:#425866;font-size:14px;border-left:2px solid var(--line)}
+.contents a:hover {color:var(--teal);border-color:var(--teal)}
+.lead {font-size:18px;line-height:1.5;color:var(--muted);margin:12px 0 0;max-width:620px}
+.topics section {padding-top:42px}
+.topics h2 {font-size:24px;letter-spacing:-.75px;margin-bottom:14px}
+.topics h3 {font-size:16px;margin:26px 0 12px}
+.topics p {line-height:1.65;margin:12px 0}
+.topics a:not(.btn) {text-decoration:underline;text-decoration-color:#9fcdc8;text-underline-offset:3px}
+.topics a:hover {text-decoration-color:currentColor}
+.topics .advice {margin:18px 0}
+.steps {list-style:none;counter-reset:step;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.steps li {counter-increment:step;background:white;border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:var(--shadow)}
+.steps li::before {content:counter(step);display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:var(--teal);color:white;font-weight:700;font-size:14px;margin-bottom:12px}
+.steps p {margin:4px 0 0;font-size:14px;line-height:1.5;color:var(--muted)}
+.scroll {overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:white;box-shadow:var(--shadow)}
+table {border-collapse:collapse;width:100%;font-size:14px;text-align:left}
+th,td {padding:12px 18px;border-top:1px solid #e7ecee;vertical-align:top;line-height:1.5}
+thead th {border:0;font-size:12px;color:var(--muted);font-weight:600}
+tbody th {white-space:nowrap;font-weight:610}
+code {font:.92em/1.5 ui-monospace,Consolas,monospace;background:#e9eff1;border-radius:5px;padding:2px 5px;overflow-wrap:anywhere}
+.example {margin:4px 0 18px}
+.example .row {background:white;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);cursor:default}
+.example .lineCard {background:white;box-shadow:var(--shadow);margin:0;max-width:560px}
+.example .lineCard>b {display:block}
+.terms {grid-template-columns:minmax(120px,190px) minmax(0,1fr);font-size:14px;margin:0 0 6px}
+.terms dt,.terms dd {padding:10px 0;line-height:1.55}
+.terms dt {color:var(--ink);font-weight:610;padding-right:16px}
+.terms dd {text-align:left;color:#425866}
+.terms+.terms {margin-top:22px}
+.plain {padding-left:22px;line-height:1.65;margin:0}
+.plain li {padding:4px 0 4px 5px}
+.topics details {background:white;margin:0 0 9px;box-shadow:var(--shadow);padding:0 18px}
+.topics summary {padding:14px 0;font-weight:610}
+.topics details p {margin:0 0 16px;color:#425866}
+.topics .notice {display:block}
+.topics .notice a {color:inherit}
+.links {list-style:none;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.topics .links a {display:block;background:white;border:1px solid var(--line);border-radius:12px;padding:15px 18px;box-shadow:var(--shadow);text-decoration:none}
+.links a:hover {border-color:#85b9b3;background:#f8fffe}
+.links span {display:block;color:var(--muted);font-size:13px;margin-top:3px}
+@media(max-width:950px) {
+ .helpPage {display:block;padding-top:24px}
+ .contents {position:static;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));background:white;border:1px solid var(--line);border-radius:14px;padding:14px 8px;margin-bottom:28px;order:0;width:auto}
+ .contents b {grid-column:1/-1}
+ .contents a {border:0;min-height:36px}
+}
+@media(max-width:610px) {
+ .steps,.links {grid-template-columns:1fr}
+ .contents {grid-template-columns:1fr 1fr;justify-content:stretch;gap:0;padding:12px 4px}
+ .contents a {font-size:13px;min-height:44px;display:flex;align-items:center;text-align:left}
+ .terms {grid-template-columns:1fr}
+ .terms dd {border:0;padding-top:0}
+ .terms dt {padding-bottom:2px}
+ th,td {padding:11px 13px}
+}
+@media(prefers-reduced-motion:reduce) { html {scroll-behavior:auto} }
+@media print {
+ header,.contents,footer {display:none}
+ :root {background:white}
+ .helpPage {display:block;width:auto;padding:0}
+ .topics section {padding-top:24px}
+ .topics h2,.topics h3 {break-after:avoid}
+ .example,.steps,.advice,.notice,details,tr,dt,dd {break-inside:avoid}
+ .topics details::details-content {content-visibility:visible;height:auto}
+}

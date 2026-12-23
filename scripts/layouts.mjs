@@ -61,7 +61,7 @@ async function exercise(width, height) {
       const problems = [];
       const shown = node => !!node.getClientRects().length;
       if (document.documentElement.scrollWidth > innerWidth+1) problems.push('page overflow');
-      for (const node of document.querySelectorAll('nav, .bar, .row, .metric, .panel, .lineCard, .numbers, dialog, .tools, footer')) {
+      for (const node of document.querySelectorAll('nav, .bar, .row, .metric, .panel, .lineCard, .numbers, dialog, .tools, .scroll, .terms, .steps, details, footer')) {
         if (!shown(node)) continue;
         if (node.scrollWidth > node.clientWidth+2) problems.push((node.className || node.tagName)+' overflow '+(node.scrollWidth-node.clientWidth));
       }
@@ -91,12 +91,19 @@ async function exercise(width, height) {
     await fit('overview');
     await click(button('How to use Operations'));
     await drawer.getByText('Using Operations').waitFor();
+    assert.equal(await drawer.getByRole('link',{name:'Open full help'}).getAttribute('href'),'/help');
     await drawer.getByText('Why is a number missing?').click();
     await drawer.getByText('A dash means', {exact:false}).waitFor();
     await drawer.getByText('Connect a local site').click();
     await drawer.getByText('operations-root.txt',{exact:true}).waitFor();
     await fit('help');
     await close();
+    await page.goto(url+'/help');
+    await page.getByRole('heading',{name:'Using Operations'}).waitFor();
+    for(const topic of await page.locator('summary').all()) await click(topic);
+    await fit('help-page');
+    await click(page.getByRole('navigation',{name:'Workspace'}).getByRole('link',{name:'Overview'}));
+    await page.getByRole('heading',{name:'Shift overview'}).waitFor();
     await page.getByLabel('All priorities').selectOption('high');
     await page.getByLabel('Search queue').fill('VI-7002');
     assert.equal(await page.locator('.finding').count(),1);

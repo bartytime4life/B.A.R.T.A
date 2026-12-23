@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help · Operations</title>
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/help.css">
+</head>
+<body>
+<header>
+  <div class="bar wrap">
+    <a class="brand" href="/"><img width="33" height="33" src="/mark.svg" alt="">Operations</a>
+    <nav aria-label="Workspace">
+      <a href="/#overview">Overview</a><a href="/#orders">Orders</a><a href="/#dispatch">Outbound</a>
+      <a href="/#returns">Returns</a><a href="/#records">Records</a><a href="/#checks">Checks &amp; feeds</a>
+    </nav>
+    <div class="context"><a id="help" href="/help" aria-current="page" aria-label="Help" title="Help">?</a></div>
+  </div>
+</header>
+<main class="wrap helpPage">
+  <nav class="contents" aria-label="On this page">
+    <b>On this page</b>
+    <a href="#start">Start here</a>
+    <a href="#screens">The six screens</a>
+    <a href="#item">Read an item</a>
+    <a href="#numbers">Read the numbers</a>
+    <a href="#labels">What the labels mean</a>
+    <a href="#follow">Follow an order</a>
+    <a href="#export">Export a review</a>
+    <a href="#connect">Connect your site</a>
+    <a href="#fix">If something looks wrong</a>
+    <a href="#care">Update, back up, remove</a>
+    <a href="#more">More help</a>
+  </nav>
+  <div class="topics">
+    <div class="eyebrow">Help</div>
+    <h1>Using Operations</h1>
+    <p class="lead">What each screen shows, how to read the numbers, and what to do when something looks off.</p>
+
+    <section id="start">
+      <h2>Start here</h2>
+      <ol class="steps">
+        <li><b>Open the queue</b><p>Overview lists what your apps disagree about, with the most urgent items first.</p></li>
+        <li><b>Follow the evidence</b><p>Open an item, then an order line or a record number, to see where each figure came from.</p></li>
+        <li><b>Fix it at the source</b><p>Correct the record in the app that owns it, then select <b>Refresh</b> here.</p></li>
+      </ol>
+      <p class="advice"><b>Nothing you do here changes a record.</b> Operations only reads the files your apps share. It has no approve, edit or dismiss button. An item leaves the queue when the records agree, or when the feed behind it goes missing, so look at <a href="/#checks">Checks &amp; feeds</a> before you treat a shorter list as good news.</p>
+    </section>
+
+    <section id="screens">
+      <h2>The six screens</h2>
+      <div class="scroll"><table>
+        <thead><tr><th scope="col">Screen</th><th scope="col">Use it to</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><a href="/#overview">Overview</a></th><td>See what needs attention, who should look, and how far inbound orders have come.</td></tr>
+          <tr><th scope="row"><a href="/#orders">Orders</a></th><td>Compare what was ordered, docked, posted and billed on every purchase order line.</td></tr>
+          <tr><th scope="row"><a href="/#dispatch">Outbound</a></th><td>See what was sold, packed and shipped, and what is left to pack.</td></tr>
+          <tr><th scope="row"><a href="/#returns">Returns</a></th><td>Follow goods coming back from customers or going back to vendors.</td></tr>
+          <tr><th scope="row"><a href="/#records">Records</a></th><td>Look up any shared document and compare its revisions.</td></tr>
+          <tr><th scope="row"><a href="/#checks">Checks &amp; feeds</a></th><td>See which files were accepted and how much each check could cover.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="item">
+      <h2>Read an item</h2>
+      <div class="example" role="img" aria-label="Sample queue item. High priority. Bill needs a three-way review. R07, PO-4002 and VI-7002. Payables clerk.">
+        <div class="finding row" aria-hidden="true"><span class="badge high">High</span><span class="rowText"><b>Bill needs a three-way review</b>
+          <small>R07 <span>·</span> PO-4002 / VI-7002</small></span><span class="owner">Payables clerk</span></div>
+      </div>
+      <dl class="terms">
+        <dt>High or Medium</dt><dd>The order to work in. High items come first.</dd>
+        <dt>R07</dt><dd>The check that raised it. Open the item to see what that check covers and where it stops.</dd>
+        <dt>PO-4002 / VI-7002</dt><dd>The records that disagree. Select one to read it.</dd>
+        <dt>Payables clerk</dt><dd>Who usually sorts it out. Filter the queue by role to see only your own.</dd>
+        <dt>Next action</dt><dd>Inside the item. The first thing to check, and in which app.</dd>
+      </dl>
+    </section>
+
+    <section id="numbers">
+      <h2>Read the numbers</h2>
+      <h3>An order line</h3>
+      <div class="example" role="img" aria-label="Sample order line. Ordered 48, docked 36, posted 36, billed 42, which is 6 more than received.">
+        <div class="lineCard" aria-hidden="true"><b>PO-4002 · L1 / Trail wheel</b><span class="numbers"><span><small>Ordered</small><b>48</b></span><span><small>Docked</small><b>36</b></span><span><small>Posted</small><b>36</b></span><span class="late"><small>Billed</small><b>42</b><small class="late">+6 vs received</small></span></span></div>
+      </div>
+      <dl class="terms">
+        <dt>Ordered</dt><dd>Units on the purchase order line, from Purchasing.</dd>
+        <dt>Docked</dt><dd>Units recorded at the dock, damaged ones included, from Shipping &amp; Receiving.</dd>
+        <dt>Posted</dt><dd>Units on linked receipts that have not been reversed, from Purchasing.</dd>
+        <dt>Billed</dt><dd>Units on active vendor bills, from Ledger. It turns orange when it is more than you received.</dd>
+      </dl>
+      <h3>A sale</h3>
+      <div class="example" role="img" aria-label="Sample sale. Sold 30, packed 2, shipped 10, remaining 18.">
+        <div class="lineCard" aria-hidden="true"><b>TRAIL-29 · DS-2002</b><span class="numbers"><span><small>Sold</small><b>30</b></span><span><small>Packed</small><b>2</b></span><span><small>Shipped</small><b>10</b></span><span><small>Remaining</small><b>18</b></span></span></div>
+      </div>
+      <dl class="terms">
+        <dt>Sold</dt><dd>Units on the confirmed sale, from Demand Desk.</dd>
+        <dt>Packed</dt><dd>Units packed and still on the dock, from Shipping &amp; Receiving.</dd>
+        <dt>Shipped</dt><dd>Every unit that has left the dock, before any returns.</dd>
+        <dt>Remaining</dt><dd>What is left to pack. Each departure comes off once, even when both apps report it. Treat it as a planning estimate and confirm in Shipping &amp; Receiving before pickup.</dd>
+      </dl>
+      <p class="advice"><b>A dash is not a zero.</b> A zero was counted. A dash means the evidence is missing, or two records conflict and the figure would mislead you.</p>
+      <h3>The four tiles on Overview</h3>
+      <dl class="terms">
+        <dt>Open requirements</dt><dd>Material needs that Demand Desk still has open, after stock and incoming orders. Do not take stock off again.</dd>
+        <dt>Active orders</dt><dd>Purchase orders that are issued, on the way or partly received.</dd>
+        <dt>Dock arrivals</dt><dd>Deliveries with no shared link to a receipt. Look for an existing receipt before you post one.</dd>
+        <dt>Open bill balance</dt><dd>Published vendor bills, less payments and credits. Disputed bills count. Drafts, voids and bills that Ledger does not share are left out.</dd>
+      </dl>
+    </section>
+
+    <section id="labels">
+      <h2>What the labels mean</h2>
+      <dl class="terms badges">
+        <dt><span class="badge verified">Verified</span></dt><dd>Every file from this app passed its checks. The files can still be out of date.</dd>
+        <dt><span class="badge missing">No feed</span></dt><dd>This app has not shared anything with this site.</dd>
+        <dt><span class="badge invalid">Rejected</span></dt><dd>A file failed its checks, so nothing from this app is used. The other apps still work.</dd>
+        <dt><span class="badge checked">Checked</span></dt><dd>The check had everything it needs.</dd>
+        <dt><span class="badge partial">Partial</span></dt><dd>The check runs, with a limit it spells out. It can still raise items.</dd>
+        <dt><span class="badge unavailable">Unavailable</span></dt><dd>A record the check needs is not shared, so it did not run.</dd>
+        <dt><span class="badge partial">Awaiting Desk</span></dt><dd>Goods are back at the dock and Demand Desk has not reviewed the return.</dd>
+        <dt><span class="badge verified">Acknowledged</span></dt><dd>Demand Desk has counted the return. Check stock there and credits in Ledger.</dd>
+        <dt><span class="badge verified">Sent to vendor</span></dt><dd>Goods went back to the vendor against the original arrival.</dd>
+        <dt><span class="badge high">Check links</span></dt><dd>The return does not match its shipment, item, sale or quantity.</dd>
+        <dt><span class="badge missing">Limited evidence</span></dt><dd>Judging this return needs a feed that is not available.</dd>
+      </dl>
+      <dl class="terms">
+        <dt>Sample data</dt><dd>You are looking at the fictional business built into Operations.</dd>
+        <dt>Local site</dt><dd>You are looking at your own shared folder.</dd>
+        <dt>Sole-operator status</dt><dd>Whether one person both requests and approves purchases. The apps do not share enough to confirm it, so it usually reads “unverified”.</dd>
+        <dt>Evidence SHA-256</dt><dd>A fingerprint of everything this review read. The same records on the same date give the same fingerprint.</dd>
+      </dl>
+    </section>
+
+    <section id="follow">
+      <h2>Follow an order</h2>
+      <p>Type any record number into the search box in <a href="/#orders">Orders</a>, <a href="/#dispatch">Outbound</a> or <a href="/#records">Records</a>. Open the row to see everything linked to it. <b>Correction history</b> keeps voided bills and payments, apart from the active totals.</p>
+      <div class="scroll"><table class="codes">
+        <thead><tr><th scope="col">Starts with</th><th scope="col">Record</th><th scope="col">Kept in</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>SO-</code></th><td>Sales order</td><td>Sales</td></tr>
+          <tr><th scope="row"><code>DS-</code></th><td>Sale or forecast</td><td>Demand Desk</td></tr>
+          <tr><th scope="row"><code>MR-</code></th><td>Material requirement</td><td>Demand Desk</td></tr>
+          <tr><th scope="row"><code>PR-</code></th><td>Purchase request</td><td>Purchasing</td></tr>
+          <tr><th scope="row"><code>PO-</code></th><td>Purchase order</td><td>Purchasing</td></tr>
+          <tr><th scope="row"><code>AV-</code></th><td>Arrival at the dock</td><td>Shipping &amp; Receiving</td></tr>
+          <tr><th scope="row"><code>GR-</code></th><td>Receipt into stock</td><td>Purchasing</td></tr>
+          <tr><th scope="row"><code>SH-</code></th><td>Shipment</td><td>Shipping &amp; Receiving</td></tr>
+          <tr><th scope="row"><code>VI-</code></th><td>Vendor bill</td><td>Ledger</td></tr>
+          <tr><th scope="row"><code>PAY-</code></th><td>Payment to a vendor</td><td>Ledger</td></tr>
+        </tbody>
+      </table></div>
+      <p>One purchase can serve several sales. The order view says when it does, so do not read the whole quantity as belonging to one customer.</p>
+    </section>
+
+    <section id="export">
+      <h2>Export a review</h2>
+      <p>Select <b>Export review</b>. <b>CSV</b> gives you one row for each item, ready for a spreadsheet. From <a href="/#overview">Overview</a> it follows your search and filters, and from any other screen it holds the whole queue. <b>JSON</b> gives you every item, check and feed status without the document histories. Both hold business information, so keep them private.</p>
+    </section>
+
+    <section id="connect">
+      <h2>Connect your site</h2>
+      <ol class="plain">
+        <li>Set Demand Desk, Purchasing, Shipping &amp; Receiving and Ledger to share one folder on this computer.</li>
+        <li>Save the full path of that folder as one line in a file named <code>operations-root.txt</code>, next to <code>server.mjs</code>.</li>
+        <li>Close the window that shows Operations’ address, then start Operations again. The label at the top changes from <b>Sample data</b> to <b>Local site</b>.</li>
+        <li>Open <a href="/#checks">Checks &amp; feeds</a> and confirm that all four apps read <b>Verified</b>.</li>
+      </ol>
+      <p>The <a href="https://github.com/bartytime4life/Operations/blob/main/docs/connect.md" target="_blank" rel="noopener">connection guide</a> covers each app’s own settings and the other ways to choose the folder.</p>
+    </section>
+
+    <section id="fix">
+      <h2>If something looks wrong</h2>
+      <details><summary>It still says Sample data</summary><p>No site folder is set. Follow <a href="#connect">Connect your site</a>, then close Operations and start it again.</p></details>
+      <details><summary>An app shows No feed</summary><p>That app has not shared anything with this folder. Open it, check that it points to the same folder, and check that sharing is on.</p></details>
+      <details><summary>An app shows Rejected</summary><p>A file failed its checks. Select the app to read why. If it was sharing at that moment, wait and select <b>Refresh</b>. If it stays rejected, restore the original file from the app or its backup. Never edit a shared file to make a check pass.</p></details>
+      <details><summary>It says Report unavailable</summary><p>Operations cannot read the site folder. Check that the folder still exists and is not inside Dropbox, OneDrive or Google Drive. The window that Operations started from shows the reason. Then select <b>Retry</b>.</p></details>
+      <details><summary>The queue is empty</summary><p>Nothing disagrees in the evidence that was available. Open <a href="/#checks">Checks &amp; feeds</a> to see how much that was.</p></details>
+      <details><summary>My correction is not showing</summary><p>Select <b>Refresh</b> after the other app has shared the change. If it still does not show, open the record here and compare its latest revision.</p></details>
+      <details><summary>A reminder will not go away</summary><p>Reminders about cancelled shipments and returns stay, because the other apps do not share proof that the invoice, credit or stock was put right. Record the outcome in Ledger or Purchasing.</p></details>
+    </section>
+
+    <section id="care">
+      <h2>Update, back up, remove</h2>
+      <p>If you used the suite installer, updates arrive on their own after a successful backup. Operations keeps no business records of its own. The records are in the other apps, so check that those are backed up. The <a href="https://github.com/bartytime4life/Operations/blob/main/docs/backups.md" target="_blank" rel="noopener">backup guide</a> shows how, and how to practise a restore.</p>
+      <p class="notice">If other suite apps are staying, do not delete the Operations folder. The backup app treats a missing folder as lost data, and stops backups and updates for every app. The <a href="https://github.com/bartytime4life/Operations/blob/main/docs/uninstall.md" target="_blank" rel="noopener">removal guide</a> has the safe steps.</p>
+    </section>
+
+    <section id="more">
+      <h2>More help</h2>
+      <ul class="links">
+        <li><a href="https://github.com/bartytime4life/Operations/blob/main/docs/README.md" target="_blank" rel="noopener"><b>All guides</b><span>Install, connect, back up, move and remove</span></a></li>
+        <li><a href="https://github.com/bartytime4life/Operations/blob/main/docs/checks.md" target="_blank" rel="noopener"><b>The 23 checks</b><span>What each one looks for and where it stops</span></a></li>
+        <li><a href="https://github.com/bartytime4life/Operations/blob/main/docs/troubleshooting.md" target="_blank" rel="noopener"><b>Troubleshooting</b><span>Every message and what to do about it</span></a></li>
+        <li><a href="https://github.com/bartytime4life/Operations/issues" target="_blank" rel="noopener"><b>Ask a question</b><span>Public, so leave out business data</span></a></li>
+      </ul>
+    </section>
+  </div>
+</main>
+<footer class="wrap"><span>Read only · Everything stays on this computer</span></footer>
+</body>
+</html>

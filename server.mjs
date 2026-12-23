@@ -10,7 +10,8 @@ import { buildReport } from './src/report.mjs';
 
 const assets = new Map([
   ['/', ['index.html', 'text/html']], ['/style.css', ['style.css', 'text/css']],
-  ['/app.js', ['app.js', 'text/javascript']], ['/mark.svg', ['mark.svg', 'image/svg+xml']]
+  ['/app.js', ['app.js', 'text/javascript']], ['/mark.svg', ['mark.svg', 'image/svg+xml']],
+  ['/help', ['help.html', 'text/html']], ['/help.css', ['help.css', 'text/css']]
 ]);
 
 export function serverFor(getReport) {
@@ -59,11 +60,31 @@ export function selectRoot(values, env, settingsFile) {
 
 import requestStartupBackup from "./central-backup.cjs";
 
+const usage = `Operations: a read-only review of what your business apps disagree about.
+
+Usage: node server.mjs [options]
+
+  --demo         Show the built-in sample data and read no site folder.
+  --root <path>  Read this site folder.
+  --port <n>     Listen on this port. The default is 4350.
+  --open         Open the page in a browser (Windows).
+  --watch        Save one summary a day to the site folder, after 2 AM site time.
+  --report       Print the report as JSON and exit. Exit code 2 means a feed was rejected.
+  --help         Show this text.
+
+Without --root, Operations reads the folder named by OPERATIONS_DATA_ROOT, then
+the one in operations-root.txt beside server.mjs. With neither, it shows the
+sample data. OPERATIONS_PORT also sets the port.
+
+Guides: https://github.com/bartytime4life/Operations/blob/main/docs/README.md`;
+
 async function main() {
   const { values } = parseArgs({ options: {
     demo: { type: 'boolean' }, open: { type: 'boolean' }, report: { type: 'boolean' },
-    root: { type: 'string' }, port: { type: 'string' }, watch: { type: 'boolean' }
+    root: { type: 'string' }, port: { type: 'string' }, watch: { type: 'boolean' },
+    help: { type: 'boolean', short: 'h' }
   }});
+  if (values.help) return console.log(usage);
   const root = selectRoot(values, process.env, new URL('./operations-root.txt', import.meta.url));
   if (!root && values.watch) throw Error('Choose a real data root before using --watch.');
   if (!root && values.report && !values.demo) throw Error('Use --demo or configure an Operations data root.');

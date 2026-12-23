@@ -128,6 +128,7 @@ dialog::backdrop {background:rgb(12 32 45 / .4)}
 .drawerHead {position:sticky;top:0;padding:14px 25px;border-bottom:1px solid var(--line);background:white;z-index:2}
 .drawerHead .btn {padding:0 10px}
 article {padding:28px 28px 64px}
+article>.btn {display:inline-flex;margin:4px 0 12px}
 article h2 {font-size:25px;margin:6px 0 17px;letter-spacing:-.75px}
 article h3 {font-size:17px;margin:25px 0 12px}
 article h4 {margin:18px 0 6px}
@@ -135,15 +136,15 @@ article p {margin:12px 0;line-height:1.65}
 .guideStatus {padding:14px 16px;background:#e6f6f2;border-left:4px solid var(--teal);border-radius:6px}
 .guide {border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .guide summary {padding:15px 0;cursor:pointer;color:var(--navy);font-weight:650}
-.guide summary::marker,.guideLink {color:var(--teal)}
+.guide summary::marker {color:var(--teal)}
 .guide p {margin:0 0 16px}
-.guideLink {font-weight:600;text-decoration:underline;text-underline-offset:3px}
 article .row,article .feedRow {padding:15px 1px;gap:10px}
 article .finding {flex-wrap:wrap}
 article .owner {display:none}
 .advice {background:#eaf7f3;color:#17574e;padding:17px;border-radius:10px;margin:17px 0}
 .advice p,.lineCard p {margin:4px 0 0}
 .chips {gap:8px;flex-wrap:wrap}
+.chips+.chips {margin-top:8px}
 .chips button {gap:6px;padding:6px 9px;border:1px solid #bcdad7;color:#006b65;border-radius:6px;font-size:13px}
 .chips button:hover {background:#def6ee}
 dt .chips button {min-width:0;overflow-wrap:anywhere;max-width:100%}
