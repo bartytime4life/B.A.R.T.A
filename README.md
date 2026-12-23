@@ -1,11 +1,19 @@
 # Business Central Storage Backup
 
-Back up all seven business apps on one Windows PC while they are running. The control panel shows the last verified local archive and optional Dropbox, Google Drive and OneDrive copies.
+Back up any of the seven business apps on one Windows PC while they are running. The control panel shows the last verified local archive and optional Dropbox, Google Drive and OneDrive copies.
+
+## Automatic setup from a business app
+
+Each companion includes an offline copy of this app. On Windows, run its **Install.cmd** or start its normal server. Direct npm installs and the Windows setup scripts for Demand Desk and Accounting also request setup. The first app checks the bundled ZIP and installs Central Storage Backup in a sibling folder named **Business-Central-storage-Backup**. Later apps reuse the scheduled task. An existing installation, disabled task or custom schedule stays in place. No cloud service is enabled during setup.
+
+Python 3.13 or newer with Tk and SQLite must be on PATH. If setup reports a missing prerequisite, install it and run the business app's **Install.cmd** again. Run **Launch.cmd** inside the backup folder to view status. The task runs when you are signed in to the same Windows account. For a dedicated Ledger service, retain its separate service backups. The central task uses only the signed-in account's data paths.
+
+The initial archive can cover just one project. Later installs add projects without invalidating older archives. Keep one active copy of each app. The installer records nonstandard project locations in `apps.json` under your private backup folder. If a protected project or database disappears, the next run reports the missing source. Keep old sets and verify any migration before updating the saved paths and baseline.
 
 ## Install on Windows
 
 1. Sign in as the Windows user who runs the apps. Install Python 3.13 or later with Tk, SQLite and the Python executables on PATH. The companion Node apps use Node 24.
-2. [Download the ZIP](https://github.com/bartytime4life/Business-Central-storage-Backup/archive/refs/heads/main.zip) and extract it into a permanent folder **beside the seven apps**. Alternatively, open PowerShell in their parent folder and run `git clone https://github.com/bartytime4life/Business-Central-storage-Backup.git`.
+2. [Download the ZIP](https://github.com/bartytime4life/Business-Central-storage-Backup/archive/refs/heads/main.zip) and extract it into a permanent folder **beside the installed apps**. Alternatively, open PowerShell in their parent folder and run `git clone https://github.com/bartytime4life/Business-Central-storage-Backup.git`.
 3. Double-click **Install.cmd**. It checks Python and the source folders, registers the Windows task, verifies the task and opens the control panel. Standard installation uses your signed-in account and needs no administrator password. If Windows blocks a downloaded script, use the Git checkout above.
 4. Select **Back up now** to check the first archive. Later, open **Launch.cmd** to view status or change secondary destinations. The control panel can stay closed between runs.
 
@@ -21,7 +29,7 @@ Each verified ZIP goes into **Central Storage Backups** under the Windows user p
 
 Keep one copy of each app beside the backup app. Supported folder names include the names below, each repository's GitHub clone name and its extracted ZIP name ending in `-main`. Remove duplicate copies from the parent folder to avoid backing up the wrong project.
 
-The backup scans all seven folders every run, including standalone Accounting data and Purchasing beside its server. It skips Git metadata, Python virtual environments, caches, node_modules and shared snapshot history. It also checks the default Sales and Workflow homes and reads the server account's configured app paths. Empty projects have no records to recover.
+The backup scans installed folders every run, including standalone Accounting data and Purchasing beside its server. It skips Git metadata, Python virtual environments, caches, node_modules and shared snapshot history. It also checks the default Sales and Workflow homes and reads the server account's configured app paths. Empty projects have no records to recover.
 
 **Open any of the seven apps normally.** Once its server starts listening, the app asks Windows to run the Central Storage Backup task. Each request backs up the full set. Overlapping starts queue in order. The 9 AM schedule and manual runs remain available. Opening another browser tab in an already running app does not start a new backup.
 

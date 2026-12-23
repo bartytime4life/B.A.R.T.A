@@ -14,6 +14,7 @@ data/
 .env*
 .venv/
 cloud.json
+apps.json
 status.json
 running.lock
 Central Storage Backups/

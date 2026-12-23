@@ -82,7 +82,7 @@ function Install-CentralStorageTask {
     $info = Get-ScheduledTaskInfo -TaskName $name -TaskPath '\'
     Write-Host "Verified $name for $($account.Name). Next scheduled run $($info.NextRunTime)."
     if (-not $ready) {
-        Write-Warning 'The task is installed. Check the seven sibling folders and data paths, then run Install.cmd again.'
+        Write-Warning 'The task is installed. Check the installed app folders and data paths, then run Install.cmd again.'
         exit 2
     }
     return $pythonw

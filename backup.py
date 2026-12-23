@@ -122,7 +122,7 @@ def inspect_db(path, tables, site, mode):
             return [row[0] for row in db.execute("SELECT id FROM companies")]
 
 
-def check(mapping, entries, mode):
+def check(mapping, entries, mode, *, partial=False):
     def locate(name):
         for prefix, path in mapping.items():
             if name == prefix or name.startswith(prefix + "/"):
@@ -134,8 +134,11 @@ def check(mapping, entries, mode):
     require(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", site) and len(site) <= 40
             and meta.get("currency") == "USD" and re.fullmatch(r"0\.2\.\d+", meta.get("spec", "")),
             "Expected a USD 0.2.x site.json with a valid site ID")
-    require(locate("site/outbox").is_dir(), "Missing outbox")
+    if not partial or "site/outbox" in entries:
+        require(locate("site/outbox").is_dir(), "Missing outbox")
     for name, tables in DATABASES.items():
+        if partial and name not in entries:
+            continue
         require(name in entries, f"Missing {name}")
         companies = inspect_db(locate(name), tables, site, mode)
         for key in companies or []:

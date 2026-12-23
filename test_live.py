@@ -59,6 +59,40 @@ class Online(unittest.TestCase):
             stop.set()
             thread.join()
 
+    def test_one_app_then_more(self):
+        root = self.base / "new-site"
+        (root / "Sales").mkdir(parents=True)
+        (root / "Sales/server.mjs").write_text("// example")
+        site = root / "shared"
+        site.mkdir()
+        (site / "site.json").write_text('{"site":"shop","spec":"0.2.3","currency":"USD"}')
+        paths = live.discover(root, root, {"SALES_DATA_ROOT": str(site)})
+        package, info = live.archive(paths, self.store, False)
+        self.assertEqual(live.unpack(package, self.base / "single")["projects"], ["Sales"])
+        (root / "Workflow").mkdir()
+        paths = live.discover(root, root, {})
+        _, info = live.archive(paths, self.store, False, previous_projects=info["projects"])
+        self.assertEqual(info["projects"], ["Sales", "Workflow"])
+        (root / "Workflow").rmdir()
+        with self.assertRaisesRegex(ValueError, "projects missing"):
+            live.archive(live.discover(root, root, {}), self.store, False, previous_projects=info["projects"])
+
+    def test_external_installation(self):
+        base = self.base / "separate"
+        base.mkdir()
+        home = base / "Central Storage Backups"
+        folder = self.base / "Sales"
+        (folder / "server.mjs").write_text("// example")
+        with patch.object(live, "BASE", base), patch.object(live, "HOME", home):
+            live.register_project("Sales", folder)
+            live.register_project("Sales", folder)
+            self.assertEqual(live.discover(base, base, {})["projects/Sales"], folder)
+            other = base / "Sales"
+            other.mkdir()
+            (other / "server.mjs").touch()
+            with self.assertRaisesRegex(ValueError, "Another copy"):
+                live.register_project("Sales", other)
+
     def test_frozen_wal(self):
         with closing(sqlite3.connect(self.db)) as db:
             db.executescript("PRAGMA locking_mode=EXCLUSIVE; UPDATE counts SET n=17; BEGIN; UPDATE counts SET n=100;")

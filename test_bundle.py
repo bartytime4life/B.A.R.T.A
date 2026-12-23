@@ -1,0 +1,85 @@
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+import uuid
+import zipfile
+from unittest.mock import patch
+
+import bundle
+import live
+
+
+class Bundle(unittest.TestCase):
+    def test_consistent_payloads(self):
+        with tempfile.TemporaryDirectory(dir=Path.cwd()) as tmp:
+            checksums = set()
+            for app in live.PROJECTS:
+                folder = Path(tmp) / app
+                checksum = bundle.build(app, folder)
+                checksums.add(checksum)
+                script = (folder / 'Install-Backup.ps1').read_text()
+                self.assertIn(checksum, script)
+                self.assertIn("$app = '" + app + "'", script)
+                with zipfile.ZipFile(folder / 'CentralStorage.zip') as z:
+                    self.assertEqual(set(z.namelist()), set(bundle.FILES))
+                    for file in bundle.FILES:
+                        self.assertEqual(z.read(file), bundle.normalized(bundle.ROOT / file))
+            self.assertEqual(len(checksums), 1)
+
+    @unittest.skipUnless(os.name == 'nt' and os.getenv('CENTRAL_TEST_INSTALL') == '1',
+                         'Windows task creation is opt-in')
+    def test_windows_install(self):
+        task = 'Central Backup Test ' + uuid.uuid4().hex
+        env = dict(os.environ, CI='false', CENTRAL_BACKUP_ON_START='1')
+        for key in list(env):
+            if key.endswith(('_HOME', '_DATA_ROOT', '_DB')) or key in ('LEDGER_DATA','WORKFLOW_SALES_CSV'):
+                env.pop(key)
+        def ps(script):
+            return subprocess.check_output(['powershell.exe', '-NoProfile', '-Command',
+                "$ErrorActionPreference='Stop'; " + script], text=True).strip()
+
+        original = bundle.normalized
+        def isolated(file):
+            data = original(file)
+            if file.name in ('Schedule.ps1', 'Install-Backup.ps1'):
+                self.assertIn(b"'Central Storage Backup'", data)
+                data = data.replace(b"'Central Storage Backup'", ("'" + task + "'").encode())
+            if file.name == 'live.py':
+                self.assertIn(b'HOME = Path.home()', data)
+                data = data.replace(b'HOME = Path.home()', b'HOME = BASE')
+            return data
+
+        with tempfile.TemporaryDirectory(dir=Path.cwd(), prefix="First install ") as tmp:
+            parent = Path(tmp)
+            target = parent / 'Business-Central-storage-Backup'
+            try:
+                for app in live.PROJECTS:
+                    folder = parent / app
+                    with patch.object(bundle, 'normalized', isolated):
+                        bundle.build(app, folder)
+                    marker = {'Accounting':'src/app.py','Production-demand-desk':'server.cjs'}.get(app,'server.mjs')
+                    (folder / marker).parent.mkdir(exist_ok=True)
+                    (folder / marker).touch()
+                    if not target.exists():
+                        package = folder / 'CentralStorage.zip'
+                        good = package.read_bytes()
+                        package.write_bytes(good + b'changed')
+                        bad = subprocess.run([str(folder / 'Install.cmd'), '/quiet'], cwd=folder,
+                                             env=env, capture_output=True, timeout=45)
+                        self.assertNotEqual(bad.returncode, 0)
+                        self.assertIn(b'checksum', bad.stderr)
+                        self.assertFalse(target.exists())
+                        package.write_bytes(good)
+                    subprocess.run([str(folder / 'Install.cmd'), '/quiet'], cwd=folder,
+                                   env=env, check=True, timeout=60)
+                    stamp = target / 'keep-me.txt'
+                    if app == live.PROJECTS[0]:
+                        stamp.write_text("original")
+                        installed = (target / 'live.py').stat().st_mtime_ns
+                    self.assertEqual(stamp.read_text(), 'original')
+                    self.assertEqual((target / 'live.py').stat().st_mtime_ns, installed)
+                self.assertEqual(ps(f"(Get-ScheduledTask -TaskName '{task}').Actions.WorkingDirectory"), str(target))
+            finally:
+                ps(f"if (Get-ScheduledTask -TaskName '{task}' -ErrorAction SilentlyContinue) {{ Unregister-ScheduledTask -TaskName '{task}' -Confirm:$false }}")

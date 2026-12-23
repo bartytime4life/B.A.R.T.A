@@ -51,7 +51,13 @@ def project_folder(base, name):
 
 
 def discover(base, home, env):
-    paths = {"projects/" + name: project_folder(base, name) for name in PROJECTS}
+    paths = {}
+    registered = load(home / "Central Storage Backups" / "apps.json")
+    for name in PROJECTS:
+        folder = absolute(registered[name]) if name in registered else project_folder(base, name)
+        if folder.is_dir() or name in registered:
+            paths["projects/" + name] = folder
+    require(paths, "No installed business apps found")
     for key, default in (("SALES_HOME", ".barta-sales"), ("WORKFLOW_HOME", ".workflow")):
         folder = absolute(env.get(key) or home / default)
         if folder.exists() or env.get(key):
@@ -71,6 +77,27 @@ def discover(base, home, env):
         require(path.is_file() if name.endswith((".csv", ".sqlite")) else path.is_dir(),
                 f"Missing {name} at {path}")
     return paths
+
+
+def register_project(name, folder):
+    require(name in PROJECTS, "Unknown project")
+    marker = {"Accounting": "src/app.py", "Production-demand-desk": "server.cjs"}.get(name, "server.mjs")
+    require((folder / marker).is_file(), f"Missing {marker} in {folder}")
+    separate([HOME, folder])
+    HOME.mkdir(mode=0o700, exist_ok=True)
+    config = HOME / "apps.json"
+    registered = load(config)
+    if name in registered:
+        old = absolute(registered[name])
+        require(old == folder or not old.is_dir(), f"Another copy of {name} is registered at {old}")
+    else:
+        old = project_folder(BASE, name)
+        require(old == folder or not old.is_dir(), f"Another copy of {name} exists at {old}")
+    if name not in registered and old == folder:
+        return  # Standard sibling, discover it automatically even after a rename.
+    if registered.get(name) != str(folder):
+        registered[name] = str(folder)
+        save(config, registered)
 
 
 def safe(path):
@@ -210,8 +237,9 @@ def capture(paths, target, frozen):
 def validate(data, info):
     actual = inventory(tree(data))
     require(info["format"] == "central-live-1" and actual == info["entries"], "Archive checksum mismatch")
-    for name in PROJECTS:
-        require((data / "projects" / name).is_dir(), f"Missing project: {name}")
+    projects = info.get("projects", list(PROJECTS))
+    require(projects and projects == [name for name in PROJECTS if (data / "projects" / name).is_dir()],
+            "Missing or unexpected project folders")
     for name in info["databases"]:
         require(name in actual and DB.search(name), "Invalid database entry")
         with closing(sqlite3.connect((data / name).as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
@@ -228,7 +256,7 @@ def validate(data, info):
         if ledger.exists():
             mapping = {"site/ledger": ledger, **mapping}
             actual.update(inventory({"site/ledger": ledger}))
-        check(mapping, actual, "verify")
+        check(mapping, actual, "verify", partial=len(projects) < len(PROJECTS))
 
 
 def unpack(archive, target):
@@ -251,7 +279,10 @@ def unpack(archive, target):
     return info
 
 
-def archive(paths, store, frozen, previous=()):
+def archive(paths, store, frozen, previous=(), previous_projects=()):
+    projects = [name for name in PROJECTS if "projects/" + name in paths]
+    lost = set(previous_projects) - set(projects)
+    require(not lost, f"Previously protected projects missing: {sorted(lost)}")
     for path in paths.values():
         separate([store, path])
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -267,9 +298,9 @@ def archive(paths, store, frozen, previous=()):
         missing = set(previous) - set(databases)
         require(not missing, f"Previously protected databases missing: {sorted(missing)}")
         entries = inventory(tree(data))
-        empty = [app for app in PROJECTS if not any(k.startswith("projects/" + app + "/") for k in entries)]
+        empty = [app for app in projects if not any(k.startswith("projects/" + app + "/") for k in entries)]
         info = dict(format="central-live-1", utc=stamp, mode="VSS" if frozen else "SQLite online",
-                    entries=entries, databases=databases, empty=empty)
+                    entries=entries, databases=databases, empty=empty, projects=projects)
         package = stage / "archive.zip"
         with zipfile.ZipFile(package, "x", zipfile.ZIP_DEFLATED) as z:
             z.writestr("manifest.json", json.dumps(info, indent=2))
@@ -317,9 +348,10 @@ def run():
         try:
             paths = discover(BASE, Path.home(), os.environ)
             elevated = bool(ctypes.windll.shell32.IsUserAnAdmin())
-            output, info = archive(paths, HOME, elevated, state.get("databases", []))
+            prior = state.get("projects", PROJECTS if state.get("last") else ())
+            output, info = archive(paths, HOME, elevated, state.get("databases", []), prior)
             state.update(last=str(output), databases=info["databases"], empty=info["empty"],
-                         mode=info["mode"], result="Local backup verified", copies={})
+                         projects=info["projects"], mode=info["mode"], result="Local backup verified", copies={})
             save(status, state)
             state["copies"] = secondary(output, load(HOME / "cloud.json"), paths)
             save(status, state)
@@ -332,6 +364,14 @@ def run():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["register"]:
+        if len(sys.argv) != 4:
+            sys.exit("Usage: live.py register APP FOLDER")
+        try:
+            register_project(sys.argv[2], absolute(sys.argv[3]))
+        except (ValueError, OSError) as exc:
+            sys.exit(str(exc))
+        sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["check", "run", "restore", "verify"])
     parser.add_argument("archive", nargs="?", type=absolute)

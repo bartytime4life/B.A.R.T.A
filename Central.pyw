@@ -48,6 +48,8 @@ def refresh():
              "Databases in last verified set: " + (", ".join(Path(p).name for p in state.get("databases", [])) or "None")]
     if state.get("empty"):
         lines.append("Empty project folders: " + ", ".join(state["empty"]))
+    if state.get("projects"):
+        lines.append("Projects: " + ", ".join(state["projects"]))
     details.set("\n".join(lines))
     copies.set("\n".join(f"{p}   {v}" for p, v in state.get("copies", {}).items()) or "No secondary copies in the last verified run.")
     root.after(2500, refresh)
