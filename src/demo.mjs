@@ -144,10 +144,10 @@ export function demoSnapshot({ followUp = false } = {}) {
         lines: [{ line: 1, description: name, qty: units, price: rate, account: '1300', purchase_order, po_line: 1, mr }],
       });
     }
-    function pay(id, day, amount) {
-      add('ledger', 'payment', id, day, 19, 'u-9', 'recorded', {
+    function pay(id, day, amount, status = 'recorded', paymentDay = day) {
+      add('ledger', 'payment', id, day, 19, 'u-9', status, {
         vendor_invoice: 'VI-700' + n, amount, currency: 'USD', account: '1000',
-        payment_date: december(day), proposed_by: null, approved_by: null,
+        payment_date: december(paymentDay), proposed_by: null, approved_by: null,
       });
     }
     return { plan, request, order, dock, receive, invoice, pay };
@@ -160,6 +160,10 @@ export function demoSnapshot({ followUp = false } = {}) {
   racks.receive(11, 11);
   racks.plan(14, 12, 'covered');
   racks.invoice(11, 11, 'approved');
+  racks.invoice(12, 11, 'paid', 67200);
+  racks.pay('PAY-9001', 12, 67200);
+  racks.invoice(13, 11, 'approved');
+  racks.pay('PAY-9001', 13, 67200, 'void', 12);
   racks.invoice(16, 11, 'paid', 67200);
   racks.pay('PAY-0001', 16, 67200);
   add('shipping', 'shipment', 'SH-8006', 21, 14, 'u-8', 'shipped', {

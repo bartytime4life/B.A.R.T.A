@@ -227,3 +227,26 @@ test('a bill opens its payment and the payment opens its bill',()=>{
   assert.match(el('drawer').innerHTML,new RegExp(`data-id="${index('VI-7001')}">VI-7001`));
   assert.match(el('drawer').innerHTML,/\$672\.00/);
 });
+
+test('find a void payment in Orders and navigate between the payment, vendor bill and its reissue',()=>{
+  const {data,el,route,input,click}=screen();
+  const drawer=el('drawer');
+  const record=id=>click('record',data.records.findIndex(r=>r.id===id));
+  route('orders');
+  input('query','PAY-9001');
+  assert.match(el('list').innerHTML,/PO-4001/);
+  assert.doesNotMatch(el('list').innerHTML,/PO-4006/);
+  click('order',data.orders.findIndex(l=>l.po==='PO-4001'));
+  assert.match(drawer.innerHTML,/PAY-9001.*?Vendor payment · \$672\.00.*?Void/s);
+  record('PAY-9001');
+  assert.match(drawer.innerHTML,/Vendor bill.*?VI-7001.*?PO-4001.*?Revision 2 · Void.*?Revision 1 · Recorded/s);
+  record('VI-7001');
+  assert.match(drawer.innerHTML,/Vendor payments/);
+  for(const id of ['PAY-9001','PAY-0001']) assert.ok(drawer.innerHTML.includes(id));
+  assert.doesNotMatch(drawer.innerHTML,/PAY-0002/);
+  record('PAY-0001');
+  click('back');
+  assert.match(drawer.innerHTML,/Vendor payments/);
+  record('VI-7002');
+  assert.match(drawer.innerHTML,/No payment records published/);
+});

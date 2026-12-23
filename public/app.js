@@ -175,8 +175,10 @@ function returnRow(r) {
 }
 function recordRow(r) {
   const v = last(r);
+  const detail = r.type==='payment' ? 'Vendor payment · '+money(v.amount)+' · '+date(v.payment_date,true) :
+    title(r.type)+' · '+labels[r.module];
   return `<button data-act="record" data-id="${report.records.indexOf(r)}" class="row recordRow">
-    <span class="rowText"><b>${e(r.id)} ${v.name?' · '+e(v.name):''}</b><small>${e(title(r.type))} · ${labels[r.module]}</small></span>
+    <span class="rowText"><b>${e(r.id)} ${v.name?' · '+e(v.name):''}</b><small>${e(detail)}</small></span>
     <span>${e(title(v.status))}</span><span class="version">Rev ${r.versions[0].rev}</span>${icon('arrow')}</button>`;
 }
 function checkRow(c) {
@@ -194,7 +196,7 @@ function list() {
   }
   if(view==='orders') {
     rows=report.orders.filter(l=>(!filter || (filter==='active'?l.active:filter==='late'?l.active&&l.due&&l.due<report.today:filter===l.status))
-      && matches(l.po,l.item,l.label,l.vendor,...l.refs,...salesNames(l.refs))); render=orderRow;
+      && matches(l.po,l.item,l.label,l.vendor,...l.refs,...l.ledgerHistory,...salesNames(l.refs))); render=orderRow;
   }
   if(view==='dispatch') {
     rows=report.dispatch.filter(l=>(!filter || filter===l.status) && matches(l.id,l.item,...l.refs,...salesNames([l.id]))); render=saleRow;
@@ -220,18 +222,32 @@ function list() {
     empty(view==='overview'?'No flags from available evidence. Review coverage in Checks & feeds.':'No published records for this view.');
 }
 
-function refs(ids) {
+function refs(ids,type) {
   return `<div class="chips">${ids.map(id=>{
-    const hits=report.records.filter(r=>r.id===id);
+    const hits=report.records.filter(r=>r.id===id && (!type || r.type===type));
     if(hits.length>1) return hits.map(recordRow).join('');
     const i=report.records.indexOf(hits[0]);
     return i===-1?`<span class="hint">${e(id)} · no record</span>`:`<button data-act="record" data-id="${i}">${e(id)} ${icon('go',13)}</button>`;
   }).join('')}</div>`;
 }
-function relatedLines(ids) {
-  const rows=report.orders.filter(l=>l.refs.some(id=>ids.includes(id)));
+function relatedLines(ids,ledgerOnly=false) {
+  const rows=report.orders.filter(l=>(ledgerOnly?[...l.ledgerRefs,...l.ledgerHistory]:l.refs).some(id=>ids.includes(id)));
   return rows.length ? '<h3>Linked order lines</h3>'+rows.map(l=>`<button class="lineCard" data-act="order" data-id="${report.orders.indexOf(l)}">
     <b>${e(l.po)} · L${l.line} / ${e(l.label)} ${icon('go',15)}</b>${numbers(l)}</button>`).join('') : '';
+}
+function ledgerLinks(r) {
+  const v=last(r);
+  if(r.type==='payment') {
+    return '<h3>Vendor bill</h3>'+refs([v.vendor_invoice],'vendor_invoice')+
+      '<p class="hint">The amount applies to the bill as a whole. A void payment no longer counts toward the balance.</p>';
+  }
+  if(r.type!=='vendor_invoice') return '';
+  const rows=report.records.filter(p=>p.type==='payment' && last(p).vendor_invoice===r.id);
+  return '<h3>Vendor payments</h3>'+(rows.length ? '<dl>'+rows.map(p=>
+    `<dt>${refs([p.id],'payment')}</dt><dd>${e(title(last(p).status))}<br>${money(last(p).amount)}</dd>`
+  ).join('')+'</dl>'+
+    '<p class="hint">Payments show gross amounts. Ledger reports the bill’s paid amount after refunds. Voids are kept for history.</p>' :
+    '<p class="hint">No payment records published for this bill. Check the bill history for paid amounts and credits.</p>');
 }
 function valuesTable(record) {
   const cells = Object.entries(record).filter(([k])=>k!=='lines').map(([k,v])=>{
@@ -248,7 +264,7 @@ function inspect(action,id,push=true) {
     heading=f.title; sub=f.code+' / '+title(f.resolver);
     html=`${badge(f.severity)}<p>${e(f.detail)}</p><div class="advice"><b>Next action</b><p>${e(f.action)}</p></div>
       ${f.refs.length?'<h3>Source records</h3>'+refs(f.refs):''}
-      ${relatedLines(f.code==='OPS04'?[f.refs[0]]:f.refs.filter(r=>!f.refs.some(n=>n.startsWith('PO-')) || r.startsWith('PO-')))}
+      ${relatedLines(f.code==='OPS04'?[f.refs[0]]:f.refs.filter(r=>!f.refs.some(n=>n.startsWith('PO-')) || r.startsWith('PO-')),f.code==='R08')}
       <h3>Check coverage</h3>${checkRow(report.checks.find(c=>c.code===f.code))}`;
   } else if(action==='returned') {
     const r=report.returns[id];
@@ -295,21 +311,25 @@ function inspect(action,id,push=true) {
     <div class="lineCard">${numbers(l)}</div>
     <p>Order price <b>${money(l.price)}</b> ${l.unit?'per '+e(l.unit):''}. Purchasing reports <b>${l.received}</b> received on this line.</p>
     ${l.mismatch?'<p class="notice">Item IDs differ. Dock and posted totals withheld.</p>':''}
-    ${report.findings.filter(f=>f.code==='OPS04' && l.refs.includes(f.refs[0])).map(findingRow).join('')}
+    ${report.findings.filter(f=>(f.code==='OPS04' && l.refs.includes(f.refs[0])) ||
+      (f.code==='R08' && [...l.ledgerRefs,...l.ledgerHistory].includes(f.refs[0]))).map(findingRow).join('')}
     <p class="hint">Docked includes damaged units. Posted uses linked, unreversed receipt lines. The purchase order’s received total may include older receipts. A dash means the evidence is unavailable.</p>
     ${salesCards(l.refs)}
     <h3>Follow the order</h3>${l.refs.map(ref=>{
-      const hits=report.records.filter(r=>r.id===ref);
-      return hits.length?hits.map(recordRow).join(''):refs([ref]);
-    }).join('')}`;
+      const hits=report.records.filter(r=>r.id===ref && (r.module!=='ledger' || l.ledgerRefs.includes(ref)));
+      return hits.length?hits.map(recordRow).join(''):refs([ref],ref===l.item?'item':undefined);
+    }).join('')}
+    ${l.ledgerHistory.length?'<h3>Correction history</h3><p class="hint">Voids and records on void bills are excluded from active totals.</p>'+
+      l.ledgerHistory.map(ref=>recordRow(report.records.find(r=>r.module==='ledger' && r.id===ref))).join(''):''}`;
   } else if(action==='record') {
     const r=report.records[id];
     heading=r.id; sub=labels[r.module]+' / '+title(r.type);
-    const v=last(r), linked= [...new Set([v.item,v.vendor,v.purchase_order,v.arrival,v.requisition,v.vendor_invoice,
-      ...report.records.filter(p=>p.type==='payment' && last(p).vendor_invoice===r.id).map(p=>p.id),...(v.sources??[]),
+    const v=last(r), linked= [...new Set([v.item,v.vendor,v.purchase_order,v.arrival,v.requisition,...(v.sources??[]),
       v.shipment,...(v.returns??[]),...(v.shipments??[]),
       ...(v.lines??[]).flatMap(l=>[l.mr,l.item,l.purchase_order,l.demand_signal])].filter(Boolean))];
-    html=salesCards([r.id,...(v.sources??[])])+refs(linked)+relatedLines([r.id])+'<h3>Revision history</h3>'+r.versions.map((v,i)=>`<details ${i===0?'open':''}>
+    const ledger=['vendor_invoice','payment'].includes(r.type);
+    const reminders=ledger?report.findings.filter(f=>f.code==='R08' && f.refs.includes(r.id)).map(findingRow).join(''):'';
+    html=salesCards([r.id,...(v.sources??[])])+refs(linked)+reminders+ledgerLinks(r)+relatedLines([r.id],ledger)+'<h3>Revision history</h3>'+r.versions.map((v,i)=>`<details ${i===0?'open':''}>
       <summary>Revision ${v.rev} · ${e(title(v.values.status))}</summary>
       <div class="fine">${e(v.at)}<br>${e(v.batch)}</div>${valuesTable(v.values)}</details>`).join('');
   } else if(action==='feed') {
