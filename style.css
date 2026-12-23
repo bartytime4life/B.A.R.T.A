@@ -995,3 +995,9 @@ dialog video {
   height: 18px;
   margin: 0;
 }
+.start {
+  margin-bottom: 20px;
+}
+.start .controls {
+  justify-content: flex-start;
+}

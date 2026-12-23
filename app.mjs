@@ -15,6 +15,7 @@ import {
   selfReview,
   exceedsLimit,
 } from "./model.mjs";
+import { lists, readList, template } from "./intake.mjs";
 import { shift } from "./desk/planning.mjs";
 const $ = (s) => document.querySelector(s),
   modal = $("dialog"),
@@ -1097,7 +1098,7 @@ function dashboard() {
     ],
   ];
   $("main").innerHTML =
-    `<div class="heading"><h1>Purchasing overview</h1><div class="tools"><label class="picker">${icon("calendar-days")}<select id="period">${[7, 30, 90, 365].map((n) => '<option value="' + n + '" ' + (period === n ? "selected" : "") + ">Last " + n + " days</option>").join("")}</select>${icon("chevron-down")}</label>${btn("New purchase order", () => editor("PO"), "plus", "primary")}</div></div>
+    `<div class="heading"><h1>Purchasing overview</h1><div class="tools"><label class="picker">${icon("calendar-days")}<select id="period">${[7, 30, 90, 365].map((n) => '<option value="' + n + '" ' + (period === n ? "selected" : "") + ">Last " + n + " days</option>").join("")}</select>${icon("chevron-down")}</label>${btn("New purchase order", () => editor("PO"), "plus", "primary")}</div></div>${firstSteps()}
  <div class="metrics">${metrics.map(([ic, label, n, c, note, p, f]) => `<button class="card metric" ${act(() => go(p, f))}><div><span class="tile ${c}">${icon(ic)}</span>${label}</div><strong>${n}</strong><small>${esc(note)}</small></button>`).join("")}</div>
  <div class="charts"><section class="card"><div class="split"><h2>Spend trend</h2>${btn("View report", () => go("Reports"), "arrow-up-right", "link")}</div><div class="legend"><span>Current period</span><span>Previous period</span></div>
  <div class="plot">${Array.from({ length: 5 }, (_, i) => '<div class="gridline" style="top:' + 25 * i + '%"><small>' + new Intl.NumberFormat("en-US", { notation: "compact", currency: db.currency, style: "currency", maximumFractionDigits: 2 }).format((max * (4 - i)) / 4) + "</small></div>").join("")}
@@ -2786,6 +2787,11 @@ function listing() {
         btn("Import CSV", () => $("#file").click(), "upload") +
         '<input hidden id="file" type="file" accept=".csv">'
       : "") +
+    (page === "Suppliers" && can("Buyer")
+      ? btn("Import list", () => importList("suppliers"), "upload")
+      : page === "Inventory" && can("Buyer", "Planner")
+        ? btn("Import list", () => importList("items"), "upload")
+        : "") +
     (action
       ? btn(...action, page === "Demand" ? "arrow-up-right" : "plus", "primary")
       : "") +
@@ -3833,6 +3839,93 @@ function exportPlan() {
   } catch (e) {
     show("Plan unavailable", "<p>" + esc(e.message) + "</p>");
   }
+}
+// Suppliers or items from a spreadsheet. Nothing is saved until Import is pressed.
+function importList(kind) {
+  const { title, page, columns } = lists[kind];
+  show(
+    "Import " + title,
+    "<p>1. Download the template and open it in Excel, Google Sheets or similar.<br>2. Replace the example row with your own. Required: " +
+      columns
+        .filter((c) => c[2] === undefined)
+        .map((c) => esc(c[0]))
+        .join(", ") +
+      ". Leave other columns blank or remove them.<br>3. Save it as CSV UTF-8 and choose it here.</p><p>Records already here are left unchanged" +
+      (kind === "items" ? ". Items start with automatic requests off" : "") +
+      ".</p>" +
+      '<div class="controls">' +
+      btn(
+        "Download template",
+        () => download(title.replace(" ", "-") + ".csv", template(kind)),
+        "download",
+      ) +
+      btn("Choose file", () => $("#list").click(), "upload", "primary") +
+      '</div><input hidden id="list" type="file" accept=".csv"><div id="found"></div>',
+  );
+  $("#list").onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const box = $("#found");
+    try {
+      const csv = await file.text();
+      const { add, known, problems, ignored } = readList(kind, csv, db);
+      box.innerHTML =
+        "<h3>" +
+        esc(file.name) +
+        "</h3><p>" +
+        add.length +
+        " to add" +
+        (known ? " · " + known + " already here" : "") +
+        (ignored.length
+          ? "<br>Columns not used: " + esc(ignored.join(", "))
+          : "") +
+        "</p>" +
+        (problems.length
+          ? '<p class="danger">Fix ' +
+            (problems.length === 1 ? "this row" : "these rows") +
+            " in the file, then choose it again. Nothing has been saved.<br>" +
+            problems.slice(0, 10).map(esc).join("<br>") +
+            (problems.length > 10
+              ? "<br>and " + (problems.length - 10) + " more"
+              : "") +
+            "</p>"
+          : add.length
+            ? '<div class="controls">' +
+              btn(
+                "Import " + title,
+                async () => {
+                  await change({ type: "importList", kind, csv });
+                  if (!modal.open) go(page);
+                },
+                "check",
+                "primary",
+              ) +
+              "</div>"
+            : "");
+      icons();
+    } catch (err) {
+      box.innerHTML = '<p class="danger">' + esc(err.message) + "</p>";
+    }
+    e.target.value = "";
+  };
+}
+// The first steps in a workspace that holds nothing yet.
+function firstSteps() {
+  if (
+    !can("Buyer") ||
+    db.suppliers.length ||
+    db.inventory.length ||
+    db.orders.length ||
+    db.requests.length
+  )
+    return "";
+  return (
+    '<section class="card start"><h2>Get started</h2><p>This workspace is empty. Set it up in this order, or start with an order right away.</p><div class="controls">' +
+    (can() ? btn("Set company and currency", () => go("Settings")) : "") +
+    btn("Import suppliers", () => importList("suppliers"), "upload") +
+    btn("Import inventory", () => importList("items"), "upload") +
+    "</div></section>"
+  );
 }
 function review(list, demo, csv) {
   show(

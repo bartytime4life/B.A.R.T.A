@@ -20,6 +20,16 @@ Use Node.js 24. On Windows run Launch.cmd or run `node server.mjs` in this folde
 2. If you work alone, skip this and see [Working alone](#working-alone). Otherwise, open **Settings → Add member**. Create at least one other Approver or Admin. Choose a unique login and an initial password of at least 12 characters. Share it privately. Each user can set a new password from Settings.
 3. Open a separate browser profile for each simultaneous account on the same PC. Tabs in one profile share the session. Select the avatar to sign out. Sessions expire after eight hours. Administrators can change another member’s role, disable access or reset a password in Settings. These changes revoke that member’s sessions.
 
+## Load your own data
+
+A new workspace is empty, and **Overview** shows the first steps. The repository contains only invented sample data. What you enter is saved in `purchasing.sqlite` on your computer, and Git ignores that file, its backups and any CSV files.
+
+1. In **Settings**, set the company name and currency.
+2. In **Suppliers → Import list**, download the template, replace the example with your suppliers, save it as CSV UTF-8 and choose it. Only the name is required.
+3. In **Inventory → Import list**, do the same for the items you stock. SKU, name and supplier are required. **On hand** becomes the opening stock in the bin you name, or in `MAIN/GENERAL`. Add other warehouses and bins before importing. Stock of items tracked by lot or serial must be identified before use.
+
+The app shows what it will add and any rows to fix before it saves. A file is imported completely or not at all, up to 2,000 rows at a time. Suppliers and SKUs already here are left unchanged, so the same file can be loaded again after adding rows. Items start with automatic requests off. Turn them on for each item in **Edit rules**.
+
 ## Permissions
 
 Every active member can view purchasing records and export reports. Roles control changes. There is one organization, one workspace currency and one shared production plan.
