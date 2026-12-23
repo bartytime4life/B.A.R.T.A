@@ -1,0 +1,143 @@
+// Exercise view generation and event handlers without a browser or network.
+import { test } from 'node:test';
+import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { buildReport } from '../src/report.mjs';
+import { demoSnapshot } from '../src/demo.mjs';
+
+const source = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+function screen(data = buildReport(demoSnapshot(),{demo:true})) {
+  const elements = {}, listeners = {}, downloads = [];
+  function el(id) {
+    return elements[id] ??= {
+      innerHTML:'', textContent:'', open:false,
+      addEventListener(name,fn){listeners[name]=fn;},
+      querySelector(){return {focus(){}};},
+      showModal(){this.open=true;},
+      close(){this.open=false;listeners.close();},
+      scrollIntoView(){}
+    };
+  }
+  const location={hash:''};
+  const doc=el('document');
+  doc.querySelectorAll=()=>[];
+  doc.getElementById=el;
+  doc.createElement=()=>({click(){}});
+  const window={operationsDemo:data,addEventListener:doc.addEventListener,scrollTo(){}};
+  const URL={createObjectURL(blob){downloads.push(blob);return 'blob:demo';},revokeObjectURL(){}};
+  const history={pushState(_s,_t,hash){location.hash=hash;}};
+  runInNewContext(source,{document:doc,location,window,history,URL,Blob,setTimeout(){}});
+  return {
+    data,downloads,el,
+    route(name){location.hash='#'+name;listeners.hashchange();},
+    click(act,id=''){listeners.click({target:{closest:s=>s==='[data-act]'?{dataset:{act,id}}:null}});},
+    input(id,value){listeners[id==='query'?'input':'change']({target:{id,value}});}
+  };
+}
+
+test('queue filters, finding, linked order and record revision navigation',()=>{
+  const {data,el,input,click}=screen();
+  assert.match(el('page').innerHTML,/Shift overview/);
+  assert.match(el('page').innerHTML,/\$4,278\.00/);
+  input('filter','high');
+  input('role','payables_clerk');
+  assert.match(el('list').innerHTML,/three-way review/);
+  assert.doesNotMatch(el('list').innerHTML,/Release date/);
+  input('query','missing_id');
+  assert.match(el('list').innerHTML,/No matches/);
+  click('clear');
+  click('finding',data.findings.findIndex(f=>f.code==='R07'));
+  const drawer=el('drawer');
+  assert.match(drawer.innerHTML,/\$98\.00/);
+  click('order',data.orders.findIndex(l=>l.po==='PO-4002'));
+  assert.match(drawer.innerHTML,/MR-1002/);
+  click('record',data.records.findIndex(r=>r.id==='MR-1002'));
+  assert.match(drawer.innerHTML,/Revision 2/);
+  assert.match(drawer.innerHTML,/Revision 1/);
+  click('back');
+  assert.match(drawer.innerHTML,/Follow the order/);
+});
+
+test('filter orders by linked ID, paginate records and inspect coverage',()=>{
+  const {el,input,click,route}=screen();
+  route('orders');
+  input('query','VI-7002');
+  assert.match(el('list').innerHTML,/PO-4002/);
+  assert.doesNotMatch(el('list').innerHTML,/PO-4001/);
+  route('records');
+  click('next');
+  assert.match(el('list').innerHTML,/16–30/);
+  input('role','ledger');
+  assert.match(el('list').innerHTML,/VI-7002/);
+  assert.doesNotMatch(el('list').innerHTML,/GR-6002/);
+  route('checks');
+  input('filter','unavailable');
+  assert.match(el('list').innerHTML,/R12/);
+  assert.doesNotMatch(el('list').innerHTML,/R11/);
+  click('feed','shipping');
+  assert.match(el('drawer').innerHTML,/outbox\/shipping\/manifest\.json/);
+  click('browse','arrival');
+  assert.match(el('list').innerHTML,/AV-5003/);
+});
+
+test('all drawers render and exported evidence is scoped to the right view',async()=>{
+  const {data,el,click,input,downloads}=screen();
+  for (const kind of ['record','finding','check','order']) {
+    for (const i of data[kind+'s'].keys()) {
+      click(kind,i);
+      assert.ok(el('drawer').open);
+      click('close');
+    }
+  }
+  for(const id of ['needs','orders','balance','dock']) click('metric',id);
+  click('clear');
+  click('export');
+  click('json');
+  const result=JSON.parse(await downloads[0].text());
+  assert.equal(result.records,undefined);
+  assert.equal(result.dispatch,undefined);
+  assert.equal(result.findings.length,5);
+  assert.equal(result.digest,data.digest);
+  input('query','PO-4002');
+  click('csv');
+  assert.match(await downloads[1].text(),/Sample/);
+});
+
+test('queue CSV respects filters and neutralizes spreadsheet formulas',async()=>{
+  const {data,input,click,downloads}=screen();
+  data.findings[0].title=' =example';
+  input('query',' =example');
+  click('csv');
+  const csv=await downloads[0].text();
+  assert.equal(csv.trim().split('\r\n').length,2);
+  assert.match(csv,/"' =example"/);
+  assert.doesNotMatch(csv,/three-way review/);
+});
+
+test('display values are text, and a site without sources never claims that all checks passed',()=>{
+  const snap=demoSnapshot();
+  snap.site.name='<unsafe title>';
+  snap.events=[];
+  for(const f of Object.values(snap.feeds)) Object.assign(f,{types:[],state:'missing',records:0});
+  const {el,click}=screen(buildReport(snap,{demo:true}));
+  assert.match(el('page').innerHTML,/&lt;unsafe title&gt;/);
+  assert.doesNotMatch(el('page').innerHTML,/<unsafe title>/);
+  assert.match(el('page').innerHTML,/Limited coverage/);
+  assert.match(el('list').innerHTML,/available evidence/);
+  click('metric','balance');
+  assert.match(el('page').innerHTML,/All checks/);
+});
+
+test('outbound view links departures to a sale and excludes the forecast',()=>{
+  const {el,route,click,data,input}=screen();
+  route('dispatch');
+  assert.match(el('list').innerHTML,/DS-2002/);
+  assert.doesNotMatch(el('list').innerHTML,/DS-2005/);
+  input('query','SH-8001');
+  assert.match(el('list').innerHTML,/6 shipped units already counted/);
+  assert.doesNotMatch(el('list').innerHTML,/DS-2003/);
+  click('sale',data.dispatch.findIndex(row=>row.id==='DS-2002'));
+  assert.match(el('drawer').innerHTML,/SH-8001/);
+  assert.match(el('drawer').innerHTML,/Remaining<\/small><b>18/);
+});

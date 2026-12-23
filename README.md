@@ -1,0 +1,73 @@
+# Operations
+
+A shift lead can start with a shortage or disputed bill and follow it back to the sale, material requirement, order and delivery. Operations reads the four apps’ published files on one computer. The team makes corrections and approvals in the app that owns each record.
+
+**Node.js 24+** · **No package installation** · **Windows and Linux** · **Local use**
+
+## Try the sample
+
+[Download the source ZIP](https://github.com/bartytime4life/Operations/archive/refs/heads/main.zip), extract it, and double-click **Launch.cmd** on Windows. Or open a terminal in the extracted folder and run the following command.
+
+```sh
+node server.mjs --demo
+```
+
+Open [Operations on this computer](http://127.0.0.1:4350/). Stop it with Ctrl+C. Without a configured root the dashboard opens the same clearly labeled sample. To create a portable demo that needs no server, run `npm run preview` and open `dist/Operations-Demo.html`. It always uses fictional records.
+
+### A two-minute review
+
+1. In **Overview**, select **Bill needs a three-way review**. For PO-4002, Purchasing ordered 48 wheels at $87. The dock recorded 36. Purchasing posted 36. Ledger shows 42 billed at $98. Check the six units and the price before deciding what to do.
+2. Open the order line, then **MR-1002**. Its history shows that the planner revised the need from 48 to 60 after ordering. The extra need and the bill discrepancy are separate questions.
+3. Open **Dock arrivals**. AV-5003 has no published receipt link. Check for an existing receipt in Shipping and Purchasing before recording another.
+4. In **Outbound**, open **DS-2002**. Of 30 units sold, 10 have shipped and 2 are packed. Demand Desk already counts 6 of those 10. That leaves 18 to pack.
+5. Open **Checks & feeds** for the inputs and limits behind each check. Export the filtered queue as CSV or all current findings and coverage as JSON. Keep exports private.
+
+## Connect an existing site
+
+Use the local folder that already contains `site.json` and `outbox`. Point Operations there without moving any app databases. Never put the site data in this repository.
+
+```powershell
+# Windows PowerShell — substitute the actual existing folder.
+$env:OPERATIONS_DATA_ROOT = 'C:\SiteData'
+node server.mjs
+```
+
+```sh
+# Linux — substitute the actual existing folder.
+node server.mjs --root /srv/site-data
+```
+
+Select **Refresh** after a source app publishes. Operations rejects an invalid configured folder instead of falling back to the sample. For first-time setup, use the [site example](docs/alignment/site.example.json) and follow [the connection guide](docs/operating-guide.md) before changing any producer settings.
+
+| App | Shared folder setting | Records to expect |
+| --- | --- | --- |
+| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | `DESK_DATA_ROOT` | Sales, forecasts, net material requirements |
+| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | `PURCHASING_DATA_ROOT` | Vendors, items, stock by bin, requests, purchase orders, receipts |
+| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | `SHIPPING_DATA_ROOT` | Arrivals and, on outbound-capable versions, shipments |
+| [Ledger / Accounting](https://github.com/bartytime4life/Accounting) | `LEDGER_DATA_ROOT` | Order-linked vendor bills and their payment status. Customer sharing is optional on supporting versions. |
+
+```mermaid
+flowchart TD
+  D[Demand Desk] -->|Sales and requirements| R[Verified outboxes]
+  P[Purchasing] -->|Orders and receipts| R
+  S[Shipping] -->|Dock and dispatch| R
+  L[Ledger] -->|Linked bills| R
+  R --> Q[Operations review]
+  Q --> A[Trace an order]
+  Q --> B[Investigate a finding]
+  Q --> C[Export a report]
+```
+
+## Reports and tests
+
+| Command | Result |
+| --- | --- |
+| `npm test` | Built-in Node tests, no network or live site required |
+| `node server.mjs --demo --report` | Print the sample report as JSON |
+| `node server.mjs --report --root /srv/site-data` | Print a detailed local snapshot including operational record history |
+| `node server.mjs --watch --root /srv/site-data` | Serve the dashboard and save a summary after 02:00 site time while running |
+| `node server.mjs --watch --report --root /srv/site-data` | Save a summary now and print the detailed report |
+
+The default server is loopback-only. It has no sign-in, so use it on a trusted workstation. Anyone with local access may be able to read the review. The server never edits stock, orders, shipments, approvals or books. Only `--watch` writes summaries to the site's `reconcile` folder.
+
+[Operating guide and rule coverage](docs/operating-guide.md) · [Shared file contract](docs/alignment/README.md) · [Reconciliation definitions](docs/alignment/reconciliation.json)

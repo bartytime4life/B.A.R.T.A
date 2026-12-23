@@ -1,0 +1,19 @@
+{
+  "version": "0.2.2",
+  "files": {
+    "README.md": "759f31846a5712b8f2878d66a2fc9530423e87ee9b7772dabb7575f29c2c3a7b",
+    "conventions.json": "6b5382c7a0eae7da941b207e06bc94bee016ad467a3521712cacf6a8c72674d0",
+    "data-root.cases.json": "97dafdddda4231dbb5823c2b1b0ce094dfc1b5e09656130ddc494485e4c3d368",
+    "data-root.md": "589b949f619c3418c033cff904ddd7ef004fdf5ef4947556eef4447b2f26afec",
+    "glossary.md": "6bf19e3c282f17bfe740d17f479d9af795a2614b82640d90c8aef914c2c2c0b2",
+    "ids.json": "26edb45dd4e1093ebba16ca60c24a0b49de58d51018056250fc6bc497114aee4",
+    "outbox.md": "2b75c30dbaf386344a1c5836abd1a66cda829f93934b892f87f0a6cc4d6fe840",
+    "ownership.json": "5d416b787476f219fe19196e13c7e9af8c124474870da16468013befe98ee91c",
+    "reconciliation.json": "ef9bda0067ea783cc0fc0e241a0f6612cfe36d2726849c1ef75761ff1be0b34e",
+    "records.json": "aff1534bbe3df521eadf43274236ffb76ddece50403d54666263c31e83470a71",
+    "roles.json": "0614e98698043d686d45db8c51444aa5c12831fd2a414624db50c35355578cb3",
+    "site.example.json": "154f02fd041b958332fcf2e6972d0f35865ced02f5603bb7664cd324fd0db162",
+    "statuses.json": "99892eb00c2f7e135567eab6c978d136c114d71e3c13338c074b2853fd23e11e"
+  },
+  "set": "00cee6629e38ad7369e0daac744332bc069e68d3918b6ece3b58738c9179f49d"
+}

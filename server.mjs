@@ -1,0 +1,90 @@
+import { createServer } from 'node:http';
+import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+import { readSnapshot } from './src/reader.mjs';
+import { demoSnapshot } from './src/demo.mjs';
+import { buildReport } from './src/report.mjs';
+
+const assets = new Map([
+  ['/', ['index.html', 'text/html']], ['/style.css', ['style.css', 'text/css']],
+  ['/app.js', ['app.js', 'text/javascript']], ['/mark.svg', ['mark.svg', 'image/svg+xml']]
+]);
+
+export function serverFor(getReport) {
+  return createServer((req, res) => {
+    const host = '127.0.0.1:' + req.socket.localPort;
+    function send(code, mime, body) {
+      res.writeHead(code, {
+        'Content-Type': mime + '; charset=utf-8', 'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
+        'Content-Security-Policy': "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+        'Cross-Origin-Resource-Policy': 'same-origin'
+      });
+      res.end(body);
+    }
+    if (req.headers.host !== host || (req.headers.origin && req.headers.origin !== 'http://' + host) ||
+        req.headers['sec-fetch-site'] === 'cross-site') return send(403, 'text/plain', 'Local access only.');
+    if (req.method !== 'GET') return send(405, 'text/plain', 'Read only.');
+    try {
+      if (req.url === '/api/report') return send(200, 'application/json', JSON.stringify(getReport()));
+      if (!assets.has(req.url)) return send(404, 'text/plain', 'Not found.');
+      const [name, type] = assets.get(req.url);
+      send(200, type, readFileSync(new URL('./public/' + name, import.meta.url)));
+    } catch (error) {
+      console.error(error.message);
+      send(503, 'text/plain', 'Report unavailable. Check the site folder and the terminal, then refresh.');
+    }
+  });
+}
+
+export function selectRoot(values, env) {
+  if (values.demo && values.root !== undefined) throw Error('Choose either --demo or --root.');
+  if (values.demo) return null;
+  const root = values.root ?? env.OPERATIONS_DATA_ROOT;
+  if (root !== undefined && !root.trim()) throw Error('Empty data root. Use --demo for sample data.');
+  return root ?? null;
+}
+
+async function main() {
+  const { values } = parseArgs({ options: {
+    demo: { type: 'boolean' }, open: { type: 'boolean' }, report: { type: 'boolean' },
+    root: { type: 'string' }, port: { type: 'string' }, watch: { type: 'boolean' }
+  }});
+  const root = selectRoot(values, process.env);
+  if (!root && values.watch) throw Error('Choose a real data root before using --watch.');
+  if (!root && values.report && !values.demo) throw Error('Use --demo or configure an Operations data root.');
+  const port = Number(values.port ?? process.env.OPERATIONS_PORT ?? 4350);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid port.');
+  let siteID;
+  function report() {
+    const snapshot = root ? readSnapshot(root) : demoSnapshot();
+    siteID ??= snapshot.site.site;
+    if (snapshot.site.site !== siteID) throw Error('Site changed. Restart Operations to switch sites.');
+    return buildReport(snapshot, { demo: !root });
+  }
+  const first = report();
+  const watcher = values.watch ? await import('./src/watch.mjs') : null;
+  if (values.report) {
+    if (watcher) watcher.saveReport(root, first);
+    console.log(JSON.stringify(first, null, 2));
+    if (Object.values(first.feeds).some(f => f.state === 'invalid')) process.exitCode = 2;
+    return;
+  }
+  const server = serverFor(report);
+  server.on('error', error => { console.error(error.message); process.exitCode = 1; });
+  server.listen(port, '127.0.0.1', () => {
+    const url = 'http://127.0.0.1:' + port + '/';
+    console.log('Operations • ' + (root ? 'local outboxes' : 'SAMPLE DATA') + ' • ' + url);
+    if (watcher) watcher.schedule(root, first, report);
+    if (values.open && process.platform === 'win32') {
+      const child = spawn('explorer.exe', [url], { detached: true, stdio: 'ignore' });
+      child.on('error', () => console.error('Open ' + url + ' in a browser.'));
+      child.unref();
+    }
+  });
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(error => { console.error(error.message); process.exitCode = 1; });
+}
