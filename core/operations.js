@@ -206,9 +206,6 @@ const Ops = (() => {
   // shipment. Even a matching total can hide a later replacement.
   const unassigned=(s,l)=>l.line==null&&s.changes?.some(e=>e.type==="returnSale"&&e.shipment===undefined);
   const stillOut=l=>(l.manual??l.qty)-(l.returned??0);
-  // A previous version could acknowledge a line even with no manual units.
-  // Keep its record for review, but don't tell Shipping that it was fulfilled.
-  const unverified=l=>l.qty===0&&l.manual===0;
   function unmatchedReturns(d,ship,source){
     let left=source.returned??0;
     for(const r of d.returns??[])if(r.shipment===ship.id)for(const l of r.lines){
@@ -517,7 +514,7 @@ const Ops = (() => {
         }
         check(["shipped","delivered"].includes(status),"This has not left yet.");
         if(known){
-          if(!known.lines.some(unverified))return original;
+          if(!known.lines.some(Ops.unverifiedShipmentLine))return original;
           check(!a.automatic,"Earlier confirmation has no matching fulfillment. Check the sale before counting the unmatched units.");
           check(known.lines.length===lines.length,"The shipment has changed. Review the original lines.");
         }
@@ -530,7 +527,7 @@ const Ops = (() => {
           if(known){
             const old=known.lines.find(v=>v.line===l.line);
             check(old?.signal===s.signal&&old.item===l.item,"The shipment has changed. Review the original lines.");
-            if(!unverified(old)){
+            if(!Ops.unverifiedShipmentLine(old)){
               check((old.manual??old.qty)===l.qty,"The shipment quantity has changed.");
               return old;
             }
@@ -767,6 +764,9 @@ const Ops = (() => {
     return {input,result,stats,signals,revenue,margin,inventory,committed,outstanding,proposals,labor,overtimeMinutes,
       budgetLeft:c.budget-committed-proposals};
   }
-  return {inbound,linked,recorded,renameItem,removeItem,create,change,upgrade,openDesk,analyze,balance,buildPreview,normalize,resize,supplierDrive,saleUnits,returnSources,validReturnLines,unverified};
+  return {inbound,linked,recorded,renameItem,removeItem,create,change,upgrade,openDesk,analyze,balance,buildPreview,normalize,resize,supplierDrive,saleUnits,returnSources,validReturnLines};
 })();
+// A previous version could acknowledge a line even with no manual units.
+// Keep its record for review, but don't tell Shipping that it was fulfilled.
+Ops.unverifiedShipmentLine=l=>l.qty===0&&l.manual===0;
 if(typeof module!=="undefined") module.exports=Ops;

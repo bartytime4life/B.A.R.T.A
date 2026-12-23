@@ -47,7 +47,7 @@ function startShipping({root,desk,write,every=15000,paused=()=>false,onReviewCha
         if(!left(shipment)&&shipment.status!=="cancelled")continue;
         const current=desk();
         const known=current.data.shipments?.find(s=>s.id===shipment.id);
-        if(left(shipment)?known&&!known.lines.some(Ops.unverified):!known)continue;
+        if(left(shipment)?known&&!known.lines.some(Ops.unverifiedShipmentLine):!known)continue;
         const action={type:"shipment",automatic:true,shipment:{id:shipment.id,status:shipment.status,lines:shipment.lines}};
         let next;
         try{next=Ops.change(current.data,action)}

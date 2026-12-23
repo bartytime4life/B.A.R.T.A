@@ -326,8 +326,8 @@ const path=require("node:path");
     assert.deepEqual(returnedOnce.slice(0,2),[0,2]);
     await acknowledge();
     await page.waitForFunction(()=>d.returns?.some(v=>v.id==="AV-0001"));
-    await page.getByRole("heading",{name:/^Customer return/}).waitFor({state:"detached"});
     assert.deepEqual(await shippedState(),returnedOnce);
+    await page.getByRole("heading",{name:/^Customer return/}).waitFor({state:"detached"});
     // A separate sale has both a manual fulfillment and a shipment.
     await booking.getByLabel("Product",{exact:true}).selectOption("Cargo");
     await booking.getByLabel("Receipt ID").fill("mixed-return");
