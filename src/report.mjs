@@ -48,12 +48,15 @@ function orderLines(data, has, vendorLines) {
   const poLine = (row, line) => key(row.purchase_order, line.po_line);
   const receipts = groupLines((data.receipt ?? []).filter(r => r.status === 'posted'), poLine);
   const arrivals = groupLines((data.arrival ?? []).filter(a => a.status === 'recorded' && a.kind === 'purchase'), poLine);
-  const invoices = groupLines((data.vendor_invoice ?? []).filter(liveBill), (_, l) => key(l.purchase_order, l.po_line));
+  // Keep voids reachable from their original order without counting their units.
+  const bills = (data.vendor_invoice ?? []).filter(b => b.status !== 'draft');
+  const invoices = groupLines(bills, (_, l) => key(l.purchase_order, l.po_line));
+  const activeBills = new Set(bills.filter(liveBill).map(b => b.id));
+  const payments = Map.groupBy(data.payment ?? [], p => p.vendor_invoice);
   const total = rows => {
     const sum = rows.reduce((s, r) => s + r.line.qty, 0);
     return Number.isSafeInteger(sum) ? sum : null;
   };
-  const payments = Map.groupBy((data.payment ?? []).filter(p => ['recorded', 'reconciled'].includes(p.status)), p => p.vendor_invoice);
   const lines = [];
   const outbound = new Map();
   for (const r of vendorLines) {
@@ -64,9 +67,20 @@ function orderLines(data, has, vendorLines) {
   for (const order of data.purchase_order ?? []) {
     for (const line of order.lines) {
       const k = key(order.id, line.line);
-      const dock = arrivals.get(k) ?? [], posted = receipts.get(k) ?? [], billed = invoices.get(k) ?? [];
+      const dock = arrivals.get(k) ?? [], posted = receipts.get(k) ?? [], charges = invoices.get(k) ?? [];
+      const billed = charges.filter(r => activeBills.has(r.id));
+      // A bill can span several lines and orders. Link documents, never allocate money.
+      // Keep the typed links too, since an item code can look like a Ledger ID.
+      const ledgerRefs = [], ledgerHistory = [];
+      for (const id of unique(charges.map(r => r.id))) {
+        const documents = activeBills.has(id) ? ledgerRefs : ledgerHistory;
+        documents.push(id);
+        for (const p of payments.get(id) ?? []) {
+          if (p.status === 'void') ledgerHistory.push(p.id);
+          else if (['recorded', 'reconciled'].includes(p.status)) documents.push(p.id);
+        }
+      }
       const need = needs.get(line.mr);
-      const linked = [...dock, ...posted, ...billed];
       const mismatch = [...dock, ...posted].some(r => r.line.item !== line.item);
       lines.push({
         po: order.id, line: line.line, vendor: vendors.get(order.vendor)?.name || order.vendor,
@@ -77,10 +91,9 @@ function orderLines(data, has, vendorLines) {
         dock: has('shipping', 'arrival') && !mismatch ? total(dock) : null,
         receipts: has('purchasing', 'receipt') && !mismatch ? total(posted) : null,
         billed: has('ledger', 'vendor_invoice') ? total(billed) : null,
-        mismatch,
+        mismatch, ledgerRefs, ledgerHistory,
         refs: unique([...(need?.sources ?? []), line.mr, order.requisition, order.id,
-          ...linked.map(r => r.id), ...billed.flatMap(b => (payments.get(b.id) ?? []).map(p => p.id)),
-          ...(outbound.get(k) ?? []), order.vendor, line.item])
+          ...dock.map(r => r.id), ...posted.map(r => r.id), ...ledgerRefs, ...(outbound.get(k) ?? []), order.vendor, line.item])
       });
     }
   }
