@@ -10,6 +10,7 @@
   "scripts": {
     "postinstall": "node install-backup.cjs",
     "start": "node server.mjs",
+    "demo": "node demo.mjs --open",
     "backup": "node backup.mjs",
     "test": "node --test test/*.test.mjs",
     "test:browser": "node test/browser.mjs"

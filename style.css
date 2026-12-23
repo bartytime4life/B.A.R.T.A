@@ -19,6 +19,9 @@ body {
     Arial,
     sans-serif;
 }
+a {
+  color: var(--green);
+}
 header {
   background: #111e32;
   color: #fff;
@@ -40,14 +43,26 @@ nav {
   flex-wrap: wrap;
   margin-left: auto;
 }
-nav button {
+nav button,
+nav a {
   margin: 2px;
   background: transparent;
   border-color: transparent;
   color: #dbe4ef;
 }
-nav button:hover {
+nav button:hover,
+nav a:hover {
   background: #24344e;
+}
+/* A link that looks and presses like the buttons beside it. */
+nav a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 16px;
+  border-radius: 8px;
+  font-weight: 600;
+  text-decoration: none;
 }
 nav button[aria-current] {
   background: #fff;
@@ -123,6 +138,49 @@ summary {
   padding: 8px 0;
   overflow-wrap: anywhere;
 }
+.split {
+  display: flex;
+  margin: 8px 0 4px;
+}
+.split span {
+  flex: 0 1 0;
+  min-width: 4px;
+  height: 8px;
+  border-radius: 4px;
+}
+/* A margin, for web views without flex gap. */
+.split span + span {
+  margin-left: 2px;
+}
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 -7px;
+  color: var(--muted);
+}
+.figures span {
+  margin: 0 7px;
+}
+.figures span::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 3px;
+}
+.split .done,
+.figures .done::before {
+  background: #0b8a78;
+}
+.split .waiting,
+.figures .waiting::before {
+  background: #d08a1d;
+}
+.split .left,
+.figures .left::before {
+  background: #d3dce6;
+}
 .tag {
   border-radius: 20px;
   padding: 2px 10px;
@@ -138,6 +196,7 @@ summary {
 }
 .tag.shipped,
 .tag.delivered,
+.tag.counted,
 .tag.posted {
   background: #dcf3ee;
   color: #05594e;
@@ -258,7 +317,7 @@ legend {
   header span {
     flex-basis: 100%;
     margin-right: 0;
-    padding-right: 84px;
+    padding-right: 144px;
   }
   header span {
     font-size: 14px;
@@ -279,12 +338,18 @@ legend {
     font-size: 15px;
     overflow-wrap: anywhere;
   }
-  nav button:last-child {
+  nav button:last-child,
+  nav a {
     position: absolute;
     right: 14px;
     top: 8px;
+    margin: 0;
     padding: 0 8px;
-    border-color: #536179;
+    font-size: 15px;
+    border: 1px solid #536179;
+  }
+  nav a {
+    right: 100px;
   }
   .row > .end {
     margin-left: 6px;
@@ -313,4 +378,47 @@ legend {
 section.card:focus {
   outline: 3px solid var(--green);
   outline-offset: 2px;
+}
+.help {
+  max-width: 760px;
+}
+.help h3 {
+  font-size: 16px;
+  margin: 14px 0 0;
+}
+/* A long label wraps as one shape instead of two. */
+.help .tag {
+  display: inline-block;
+}
+.help li {
+  margin: 6px 0;
+}
+.help dt {
+  font-weight: 700;
+  margin-top: 12px;
+}
+.help dd {
+  margin: 2px 0 0;
+}
+.help table {
+  width: 100%;
+  margin: 10px 0;
+  border-collapse: collapse;
+}
+.help th,
+.help td {
+  padding: 9px 12px 9px 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.toc {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 14px -8px;
+  padding: 0;
+  list-style: none;
+}
+.toc li {
+  margin: 4px 8px;
 }

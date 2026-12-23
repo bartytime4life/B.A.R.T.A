@@ -19,5 +19,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: node .github/wiki/build.mjs "$RUNNER_TEMP/wiki"
       - run: npx playwright install --with-deps chrome
       - run: npm run test:browser

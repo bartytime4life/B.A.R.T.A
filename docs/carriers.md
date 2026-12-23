@@ -1,25 +1,53 @@
-# UPS WorldShip and FedEx Ship Manager
+# UPS and FedEx labels
 
-This is optional. Shipping & Receiving can hand packed shipments to either program and bring the tracking numbers back. Labels, prices, pickups and your carrier account stay in the carrier's own program. This app keeps no carrier password and connects to nothing on the internet.
+If you ship with UPS WorldShip or FedEx Ship Manager, you don't have to type addresses into it. This app hands over each packed shipment, and brings the tracking number back. It's optional, and off until you turn it on.
 
-You need UPS WorldShip or FedEx Ship Manager installed on the same Windows computer, with your account set up in it. It works for addresses in the United States. Send other packages from the carrier's program and type the tracking number in here.
+![Labels in four steps. You pack a shipment and choose Label with UPS WorldShip or FedEx Ship Manager, which writes ToShip.csv. Their program reads the address and prints the label. It writes the tracking number to Shipped.csv. The number then shows here, as a link to the carrier.](images/carrier-labels.png)
 
-**Not tried with the real programs yet.** The steps follow the makers' help pages and other vendors' guides, and the file exchange was tested with sample files. Menu names can differ between versions. Make one test label and void it before relying on this.
+Labels, prices, pickups and your carrier account stay in the carrier's own program. This app keeps no carrier password and doesn't contact UPS or FedEx.
 
-## Turn it on
+> [!IMPORTANT]
+> **We haven't tried this with the real programs yet.** The steps follow the makers' help pages and other vendors' guides, and the files were tested with samples. Menu names can differ between versions. Make one test label and void it before you rely on this.
 
-1. As an Admin, open **Settings → Carrier software**, tick the program and save. The page shows its folder, for example `C:\SiteData\shipping\ups`.
-2. The folder now holds three files. Leave their names and first lines as they are.
+- [What you need](#what-you-need)
+- [Set it up once](#1-turn-it-on)
+- [Make a label](#make-a-label)
+- [Change your mind](#change-your-mind)
+- [If something is wrong](#if-something-is-wrong)
+- [What's in the files](#whats-in-the-files)
 
-| File | What it holds |
+## What you need
+
+- UPS WorldShip or FedEx Ship Manager on **the same Windows PC** as this app, with your account set up in it.
+- An Admin login here.
+- About half an hour, once.
+
+It works for addresses in the United States. For other countries, make the label in the carrier's program and type the tracking number in here.
+
+## 1. Turn it on
+
+Open **Settings → Carrier software**, tick the program and choose **Save**. The page then shows its folder. You'll need it in the next step.
+
+![Carrier software in Settings, with UPS WorldShip ticked and its folder, C:\SiteData\shipping\ups.](images/screen-carriers.png)
+
+The folder now holds three files. Leave their names and first lines as they are.
+
+| File | What it's for |
 | --- | --- |
-| `ToShip.csv` | Shipments waiting for a label. This app writes it. Only read it |
+| `ToShip.csv` | Shipments waiting for a label. This app writes it, and the carrier's program only reads it |
 | `Shipped.csv` | One row for each label. The carrier's program adds them |
-| `schema.ini` | Tells Windows how to read the other two, so ZIP codes keep their zeros |
+| `schema.ini` | Tells Windows how to read the other two, so that ZIP codes keep their zeros |
 
-3. Make a data source for the folder. Run `C:\Windows\SysWOW64\odbcad32.exe`, the 32-bit version, because these programs normally need it. Under **User DSN**, choose **Add → Microsoft Text Driver**. Name it `ShippingUPS` or `ShippingFedEx`, clear **Use Current Directory**, select the folder and save. Don't use **Define Format**, which rewrites `schema.ini`.
+## 2. Let Windows read the folder
 
-## Connect UPS WorldShip
+Both programs reach the files through a Windows **data source**.
+
+1. Press **Windows key + R** and run `C:\Windows\SysWOW64\odbcad32.exe`. That's the 32-bit version, which these programs normally need.
+2. Under **User DSN**, choose **Add → Microsoft Text Driver**.
+3. Name it `ShippingUPS` or `ShippingFedEx`.
+4. Clear **Use Current Directory**, select the folder from step 1, and save. Don't use **Define Format**, because it rewrites `schema.ini`.
+
+## 3. Connect UPS WorldShip
 
 1. Under **Import-Export**, create a map that imports shipments from the ODBC source `ShippingUPS`. Use the table `ToShip.csv` and connect:
 
@@ -36,7 +64,7 @@ You need UPS WorldShip or FedEx Ship Manager installed on the same Windows compu
 4. Turn on **Automatic Export After Processing Shipment** with the export map.
 5. Turn on **Keyed Import** with the import map when you start shipping.
 
-## Connect FedEx Ship Manager
+## 3. Or connect FedEx Ship Manager
 
 1. Choose **Integration → FedEx Integration Assistant**, create a profile, and choose **Both Import and Export**.
 2. For the import, choose ODBC and `ShippingFedEx`, and **After I enter a lookup value**. Use the table `ToShip.csv` and match:
@@ -55,24 +83,40 @@ You need UPS WorldShip or FedEx Ship Manager installed on the same Windows compu
 
 ## Make a label
 
-1. In **To ship**, choose **Ship**, tick **Packed, but not picked up yet** and save.
+1. In **To ship**, choose **Ship**. Tick **Packed, but not picked up yet** and save.
 2. On the shipment, choose **Label with UPS WorldShip** or **Label with FedEx Ship Manager**. Check the address and send it.
-3. In the carrier's program, type the shipment's number, such as `SH-0001`. Weigh it, choose the service and print.
-4. The tracking number shows on the shipment here within about 20 seconds. Choose **Mark as shipped** once the carrier has picked it up. Until then the goods stay in stock.
+3. In the carrier's program, type the shipment's number, such as `SH-0001`. The address fills itself in. Weigh the box, choose the service and print.
+4. The tracking number shows on the shipment here within about 20 seconds.
+5. When the driver has it, choose **Mark as shipped**. Until then the goods stay in stock.
 
-For several packages, the shipment lists every tracking number that fits in 100 characters. A label voided in the carrier's program is removed here. A tracking number you type yourself is never replaced.
+If a shipment has several boxes, it lists every tracking number that fits in 100 characters. A number you typed yourself is never replaced.
 
-Shipping checks the sale when you send or change the address and again at pickup. If the sale changes after you send it, the old address may still be in the carrier's file. Choose **Don't use** on the shipment to withdraw the address. You can do this even when the desk is offline.
+## Change your mind
 
-To switch carriers, choose **Don't use** on the shipment first. This removes the imported tracking number and unlocks the carrier field, even if an Admin has turned off the carrier. Void any unused label in the carrier's program too, including after a cancellation. If the carrier or label changed while you had the pickup form open, reload and verify the number before marking the package shipped.
+**The address was wrong.** Choose **Change address** on the shipment, correct it and send it again. Then void the first label and print a new one.
+
+**You voided the label in the carrier's program.** Its number disappears here by itself.
+
+**You want another carrier, or no label.** Choose **Don't use UPS WorldShip**, or the FedEx one, on the shipment. It takes the address back out of the file, removes the number that came from the program, and lets you choose again. This works even when the desk is closed, or an Admin has turned that carrier off. Void the unused label in the carrier's program too, or you may be charged for it.
+
+**You cancelled the shipment.** Void its label as well.
+
+This app looks at the sale when you send the address, and again at pickup. If the sale changed in between, the old address may still be in the carrier's file, so take it back out with the same button. If the label changed while your pickup form was open, you're asked to reload and compare the number with the box.
 
 ## If something is wrong
 
-- **The number isn't found in the carrier's program.** Check that the shipment is still packed and was sent to that program.
-- **The tracking number doesn't come back.** Open `Shipped.csv` in Notepad. If the row is missing, check the export map. You can always type the number under **Mark as shipped**.
-- **To ship and Shipments say files can't be exchanged.** The message gives the reason. The app tries again every few seconds, and shipping works without it.
+| What you see | What to check |
+| --- | --- |
+| The carrier's program doesn't find the number | Is the shipment still packed, and was it sent to that program? Does the data source point to the folder under **Settings**? |
+| The tracking number doesn't come back | Open `Shipped.csv` in Notepad. If the row is missing, check the export in the carrier's program. Meanwhile, type the number under **Mark as shipped** |
+| **Can't exchange files with …** | The message gives the reason, often that another program has the file open. The app tries again every few seconds, and shipping works without it |
+| **its first line must name the columns ShipmentID, TrackingNumber, Voided** | The file was changed, for example by Excel. Close the carrier's program and delete `Shipped.csv`. The app makes a new one |
 
-`ToShip.csv` holds names, addresses and phone numbers of shipments that haven't left. `Shipped.csv` holds only numbers. This app never shortens it. To start it again, close the carrier's program and delete the file, and the app makes a new one.
+## What's in the files
+
+`ToShip.csv` holds the names, addresses and phone numbers of shipments waiting for a label. A shipment is taken out once it has left and its tracking number is known. Turning the carrier off takes all of them out.
+
+`Shipped.csv` holds only numbers. It grows with every label, and this app never shortens it. To start it again, close the carrier's program and delete the file.
 
 ## Sources
 

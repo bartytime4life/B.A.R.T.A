@@ -1,1 +1,5 @@
 * text=auto eol=lf
+*.pdf binary
+# These are for reading on GitHub. Installers and updates leave them out.
+docs/images export-ignore
+docs/brief.pdf export-ignore

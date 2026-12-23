@@ -9,6 +9,7 @@ import { createStore } from "./store.mjs";
 
 const files = {
   "/": ["index.html", "text/html"],
+  "/help": ["help.html", "text/html"],
   "/app.mjs": ["app.mjs", "text/javascript"],
   "/style.css": ["style.css", "text/css"],
 };
