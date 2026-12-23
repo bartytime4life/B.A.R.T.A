@@ -67,6 +67,32 @@ function matchesHash(password, stored) {
   );
 }
 
+// Track each desk address separately from the shipper's chosen destination.
+// Keep just one digest on the local pack, outside the shared shipment lines.
+function deskAddresses(s, signals) {
+  return s.lines.map(({ demand_signal }) => {
+    const sale = signals.get(demand_signal);
+    check(
+      sale?.kind === "sale" && sale.status === "confirmed",
+      `Check sale ${demand_signal} in Production Demand Desk before pickup.`,
+      409,
+    );
+    return sale.ship_to?.trim() || null;
+  });
+}
+
+function checkDestination(s, signals) {
+  const current = deskAddresses(s, signals);
+  // For older packs the only address we can verify is the one on the shipment.
+  check(
+    s.deskAddressHash === undefined
+      ? current.every((address) => address === s.ship_to)
+      : digest(JSON.stringify(current)) === s.deskAddressHash,
+    "The delivery address changed or can't be verified. Check the sale in Production Demand Desk, then cancel and repack this shipment.",
+    409,
+  );
+}
+
 export function createStore({ database, backups, root, site }) {
   if (database !== ":memory:")
     mkdirSync(dirname(database), { recursive: true });
@@ -410,8 +436,11 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       "A packed line has no valid item ID. Check the shipment before pickup.",
       409,
     );
-    if (s.kind === "sale")
-      checkPickup(s, currentSales().signals, shipments(), arrivals());
+    if (s.kind === "sale") {
+      const { signals } = currentSales();
+      checkPickup(s, signals, shipments(), arrivals());
+      checkDestination(s, signals);
+    }
   }
 
   const actions = {
@@ -541,6 +570,8 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
           (g) => g.id === v.sale,
         );
         const s = shipment(v, sale, customers);
+        if (!v.sent)
+          s.deskAddressHash = digest(JSON.stringify(deskAddresses(s, signals)));
         return {
           ...s,
           name: customers.get(s.customer)?.name ?? s.customer,
@@ -789,7 +820,7 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
         carriers: Object.entries(carriers)
           .filter(([c]) => inUse(c))
           .map(([id, c]) => ({ id, ...c, problem: carrying[id] ?? null })),
-        shipments: out.map((s) => ({
+        shipments: out.map(({ deskAddressHash, ...s }) => ({
           ...s,
           ...(s.status === "packed" && { address: s.label?.to ?? guess(s) }),
           counted: s.lines.every((l) =>
