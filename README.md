@@ -58,6 +58,8 @@ Each verified ZIP goes into **Central Storage Backups** under the Windows user p
 
 Keep one copy of each app beside the backup app. Supported folder names include the names below, each repository's GitHub clone name and its extracted ZIP name ending in `-main`. Remove duplicate copies from the parent folder to avoid backing up the wrong project.
 
+For a shared Operations site with all four publishers and no Sales or Workflow home yet, set `CENTRAL_OPERATIONS_SITE=1` in the account that runs live backups. Use the same local folder for each publisher data root. This mode requires the site metadata, outbox, Desk, Purchasing, Shipping and online Ledger databases. Central also validates any Sales or Workflow home it discovers and refuses to drop previously protected databases. Leave the setting unset for the standard full suite. Offline backups are unchanged.
+
 The backup scans installed folders every run, including standalone Accounting data and Purchasing beside its server. It skips Git metadata, Python virtual environments, caches, node_modules and shared snapshot history. It also checks the default Sales and Workflow homes and reads the server account's configured app paths. Empty projects have no records to recover.
 
 **Open any of the seven apps normally.** Once its server starts listening, the app asks Windows to run the Central Storage Backup task. Each request backs up the full set. Overlapping starts queue in order. The 9 AM schedule and manual runs remain available. Opening another browser tab in an already running app does not start a new backup.

@@ -17,7 +17,7 @@ from pathlib import Path
 from uuid import uuid4
 import suite_drafts
 
-from backup import ROOTS, absolute, digest, require, separate, inventory, check, tree
+from backup import DATABASES, ROOTS, absolute, digest, require, separate, inventory, check, tree
 
 PROJECTS = ("Operations", "Sales", "Purchasing Manager", "Accounting",
             "Shipping & Receiving", "Workflow", "Production-demand-desk")
@@ -258,6 +258,9 @@ def validate(data, info):
         with closing(sqlite3.connect((data / name).as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
             db.execute("PRAGMA trusted_schema=OFF")
             require(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], f"Damaged: {name}")
+    operations = info.get("operations_site", False)
+    if operations:
+        require("site" in actual, "Missing Operations site")
     if "site" in actual:
         mapping = tree(data)
         for app in ("shipping", "desk", "purchasing"):
@@ -269,7 +272,13 @@ def validate(data, info):
         if ledger.exists():
             mapping = {"site/ledger": ledger, **mapping}
             actual.update(inventory({"site/ledger": ledger}))
-        check(mapping, actual, "verify", partial=len(projects) < len(PROJECTS))
+        if operations:
+            # An installed checkout does not imply a provisioned Sales or Workflow home.
+            # Require every publisher, plus any additional home included in the archive.
+            for name in ("site/outbox", *DATABASES):
+                if name.startswith("site/") or name.split("/")[0] in actual:
+                    require(name in actual, f"Missing {name}")
+        check(mapping, actual, "verify", partial=operations or len(projects) < len(PROJECTS))
 
 
 def unpack(archive, target):
@@ -292,7 +301,7 @@ def unpack(archive, target):
     return info
 
 
-def archive(paths, store, frozen, previous=(), previous_projects=()):
+def archive(paths, store, frozen, previous=(), previous_projects=(), *, operations_site=False):
     projects = [name for name in PROJECTS if "projects/" + name in paths]
     lost = set(previous_projects) - set(projects)
     require(not lost, f"Previously protected projects missing: {sorted(lost)}")
@@ -316,6 +325,8 @@ def archive(paths, store, frozen, previous=(), previous_projects=()):
         info = dict(format="central-live-1", utc=stamp, mode="VSS" if frozen else "SQLite online",
                     entries=entries, databases=databases, empty=empty, projects=projects,
                     drafts=draft_count, draft_status=draft_status)
+        if operations_site:
+            info["operations_site"] = True
         package = stage / "archive.zip"
         with zipfile.ZipFile(package, "x", zipfile.ZIP_DEFLATED) as z:
             z.writestr("manifest.json", json.dumps(info, indent=2))
@@ -364,7 +375,8 @@ def run():
             paths = discover(BASE, Path.home(), os.environ)
             elevated = bool(ctypes.windll.shell32.IsUserAnAdmin())
             prior = state.get("projects", PROJECTS if state.get("last") else ())
-            output, info = archive(paths, HOME, elevated, state.get("databases", []), prior)
+            output, info = archive(paths, HOME, elevated, state.get("databases", []), prior,
+                                   operations_site=os.environ.get("CENTRAL_OPERATIONS_SITE") == "1")
             state.update(last=str(output), databases=info["databases"], empty=info["empty"],
                          drafts=info["drafts"], draft_status=info["draft_status"],
                          projects=info["projects"], mode=info["mode"], result="Local backup verified", copies={})

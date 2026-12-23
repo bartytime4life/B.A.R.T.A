@@ -181,6 +181,28 @@ class Online(unittest.TestCase):
         with self.assertRaises(ValueError):
             live.unpack(package, self.base / "recovery")
 
+    def test_four_publishers_without_sales_and_workflow(self):
+        fixture = test_backup.Recovery()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        paths = live.discover(self.base, self.base, {"OPERATIONS_DATA_ROOT": str(fixture.root)})
+        with self.assertRaisesRegex(ValueError, "Missing sales"):
+            live.archive(paths, self.store, False)
+        package, info = live.archive(paths, self.store, False, operations_site=True)
+        self.assertTrue(live.unpack(package, self.base / "four")["operations_site"])
+        with self.assertRaisesRegex(ValueError, "previous|missing"):
+            live.archive(paths, self.store, False, ["sales/sales.sqlite"], operations_site=True)
+        with self.assertRaisesRegex(ValueError, "Missing Operations site"):
+            live.archive(self.paths, self.store, False, operations_site=True)
+        paths["sales"] = self.base / "empty-sales"
+        paths["sales"].mkdir()
+        with self.assertRaisesRegex(ValueError, "Missing sales"):
+            live.archive(paths, self.store, False, operations_site=True)
+        del paths["sales"]
+        (fixture.root / "shipping/shipping.sqlite").unlink()
+        with self.assertRaisesRegex(ValueError, "Missing site/shipping"):
+            live.archive(paths, self.store, False, operations_site=True)
+
     def test_disappearance(self):
         with self.assertRaisesRegex(ValueError, "missing"):
             live.archive(self.paths, self.store, False, ["sales/sales.sqlite"])
