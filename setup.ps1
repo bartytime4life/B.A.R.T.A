@@ -17,7 +17,7 @@ else {
     }
 }
 & (Join-Path $PSScriptRoot 'Install.cmd') /quiet
-if ($LASTEXITCODE) { Write-Warning 'Central Storage Backup setup failed. Check Python 3.13+ with Tk and retry Install.cmd /quiet.' }
+if ($LASTEXITCODE) { Write-Warning 'Central Storage Backup setup failed. Check the setup error and retry Install.cmd /quiet.' }
 # A new process runs the installer that was just downloaded.
 $arguments = @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $PSScriptRoot 'install-monitor.ps1'))
 if ($NoBrowser) { $arguments += '-NoBrowser' }
