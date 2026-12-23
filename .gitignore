@@ -1,0 +1,16 @@
+node_modules/
+*.sqlite*
+*.db*
+*.pem
+*.key
+*.crt
+*.pfx
+*.log
+.env*
+data/
+outbox/
+site.json
+reconcile/
+*.csv
+*.jsonl
+.DS_Store
