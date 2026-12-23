@@ -85,6 +85,7 @@ test("a sale ships in two parts and is published as the rules say", (t) => {
     },
   ]);
   assert.ok(!JSON.stringify(rows).includes("back door"));
+  assert.equal(Object.hasOwn(rows[0].record, "customer_from_desk"), false);
   const shapes = JSON.parse(
     readFileSync(new URL("../docs/alignment/records.json", import.meta.url)),
   );
@@ -121,6 +122,83 @@ test("a packed shipment holds its units until it leaves or is cancelled", (t) =>
     () => act("unship", { id: "SH-0002", reason: "x" }),
     /delivered/,
   );
+});
+
+test("pickup rechecks reservations, shipments and the desk's latest fulfillment", (t) => {
+  const { site, act, shipping } = launch(t);
+  act("shipment", send(3));
+  act("delivered", { id: "SH-0001" });
+  act("shipment", send(2));
+  act("shipment", send(2, { sent: false }));
+  act("shipment", send(3, { sent: false }));
+  const pickup = () => act("send", { id: "SH-0004", date: today() });
+  const over = () =>
+    assert.throws(pickup, { status: 409, message: /exceed sale DS-0002 by 1/ });
+
+  // All ten were committed, but only nine are now on order.
+  site.add("demand_signal", "DS-0002", (r) => (r.qty = 9));
+  over();
+  // The desk counts the delivered three, plus one fulfilled elsewhere.
+  site.add("demand_signal", "DS-0002", (r) => {
+    r.qty = 10;
+    r.fulfilled_qty = 4;
+    r.shipments = ["SH-0001"];
+  });
+  over();
+  assert.equal(shipping().shipments[0].status, "packed");
+  assert.equal(site.published().rows.length, 5);
+
+  // The three acknowledged units count once. Both reservations now fit exactly.
+  site.add("demand_signal", "DS-0002", (r) => (r.qty = 11));
+  pickup();
+  act("send", { id: "SH-0003", date: today() });
+  assert.equal(left(shipping()), 0);
+  assert.equal(site.published().rows.length, 7);
+});
+
+test("a change to any packed sale line stops the entire pickup", (t) => {
+  const { site, act, shipping } = launch(t);
+  site.add("demand_signal", "DS-0002", (r) => (r.id = "DS-0003"));
+  const { id } = act(
+    "shipment",
+    send(1, {
+      sent: false,
+      lines: [
+        { demand_signal: "DS-0002", qty: 1 },
+        { demand_signal: "DS-0003", qty: 1 },
+      ],
+    }),
+  );
+  const original = {
+    kind: "sale",
+    status: "confirmed",
+    item: "BICYCLE",
+    customer: "CUS-0001",
+    order_reference: "PO 7781",
+  };
+  for (const edit of [
+    { status: "cancelled" },
+    { status: "fulfilled" },
+    { kind: "forecast" },
+    { item: "HELMET" },
+    { customer: "CUS-0009" },
+    { customer: null },
+    { order_reference: "PO 7782" },
+  ]) {
+    site.add("demand_signal", "DS-0003", (r) =>
+      Object.assign(r, original, edit),
+    );
+    assert.throws(() => act("send", { id, date: today() }), {
+      status: 409,
+      message: /DS-0003/,
+    });
+  }
+  assert.equal(shipping().shipments[0].status, "packed");
+  assert.deepEqual(
+    site.published().rows.map((r) => r.record.status),
+    ["packed"],
+  );
+  act("unship", { id, reason: "Order changed before pickup" });
 });
 
 test("wrong shipments are refused with a reason", (t) => {
@@ -167,7 +245,13 @@ test("lines of one customer order ship together, and a missing customer is asked
     () => act("shipment", alone({ customer: "CUS-0009" })),
     /Choose the customer/,
   );
-  act("shipment", alone({ customer: "CUS-0001" }));
+  // A buyer Accounting doesn't have yet is left open, not matched to someone else.
+  const unlisted = act("shipment", alone({ customer: null, unlisted: true })).id;
+  const open = shipping().shipments.find((s) => s.id === unlisted);
+  assert.deepEqual([open.customer, open.name], [null, null]);
+  act("unship", { id: unlisted, reason: "Entered to test" });
+  const { id } = act("shipment", alone({ customer: "CUS-0001", sent: false }));
+  act("send", { id, date: today() });
   assert.equal(shipping().shipments[0].name, "Corner Bike Shop");
 });
 
@@ -210,4 +294,152 @@ test("a damaged desk or Accounting file shows a warning and keeps what it had", 
   assert.equal(s.problems.length, 2);
   assert.equal(left(s), 10);
   assert.equal(s.customers[0].name, "Corner Bike Shop");
+});
+
+test("Desk acknowledgments cannot free dispatched units when fulfillment is missing or understated", (t) => {
+  const { site, act, shipping } = launch(t);
+  act("shipment", send(5));
+  const { id } = act("shipment", send(5, { sent: false }));
+  for (const qty of [undefined, 0, 3]) {
+    site.add("demand_signal", "DS-0002", (r) => {
+      r.shipments = ["SH-0001"];
+      r.fulfilled_qty = qty;
+      r.qty = 9;
+    });
+    assert.equal(left(shipping()), 0);
+    assert.throws(() => act("send", { id, date: today() }), { status: 409 });
+  }
+  assert.equal(site.published().rows.length, 2);
+});
+
+test("only the acknowledged return of an acknowledged shipment frees replacement units", (t) => {
+  const { site, act, shipping } = launch(t);
+  act("shipment", send(4));
+  act("shipment", send(6));
+  const { id } = act("customerReturn", {
+    key: "customer-return-1",
+    shipment: "SH-0002",
+    date: today(),
+    lines: [{ line: 1, qty: 2 }],
+  });
+  const update = (fields) =>
+    site.add("demand_signal", "DS-0002", (r) => Object.assign(r, fields));
+  // Neither a return against another dispatch nor an uncounted return
+  // can reduce the shipment floor, even if the desk omits fulfilled_qty.
+  update({ shipments: ["SH-0001"], returns: [id], fulfilled_qty: undefined });
+  assert.equal(left(shipping()), 0);
+  update({ shipments: ["SH-0001", "SH-0002"], returns: [] });
+  assert.equal(left(shipping()), 0);
+  // A refund reduces the sale as well. A replacement keeps the original ten.
+  update({ qty: 8, returns: [id], fulfilled_qty: 8 });
+  assert.equal(left(shipping()), 0);
+  update({ qty: 10 });
+  assert.equal(left(shipping()), 2);
+  update({ returns: [id, id], fulfilled_qty: undefined });
+  assert.equal(left(shipping()), 2);
+  const replacement = act("shipment", send(2, { sent: false }));
+  act("send", { id: replacement.id, date: today() });
+  assert.equal(left(shipping()), 0);
+  assert.equal(shipping().shipments[0].status, "shipped");
+});
+
+test("pickup waits until the desk stops counting a cancelled return", (t) => {
+  const { site, act, shipping } = launch(t);
+  act("shipment", send(8));
+  const back = act("customerReturn", {
+    key: "customer-return-2",
+    shipment: "SH-0001",
+    date: today(),
+    lines: [{ line: 1, qty: 3 }],
+  });
+  site.add("demand_signal", "DS-0002", (r) => {
+    r.shipments = ["SH-0001"];
+    r.returns = [back.id];
+    r.fulfilled_qty = 5;
+  });
+  const { id } = act("shipment", send(1, { sent: false }));
+  act("cancel", { id: back.id, reason: "Wrong customer" });
+  const pickup = () => act("send", { id, date: today() });
+  assert.throws(pickup, { status: 409, message: /cancelled return AV-0001/ });
+  assert.throws(() => act("shipment", send(1)), { status: 409 });
+  assert.equal(site.published().rows.length, 4);
+  assert.equal(shipping().shipments[0].status, "packed");
+  site.add("demand_signal", "DS-0002", (r) => {
+    r.returns = [];
+    r.fulfilled_qty = 8;
+  });
+  pickup();
+  assert.equal(left(shipping()), 1);
+});
+
+test("a changed buyer or destination stops both packing and immediate shipment", (t) => {
+  const { site, act, shipping } = launch(t);
+  site.add("demand_signal", "DS-0002", (r) => {
+    delete r.customer;
+    delete r.order_reference;
+  });
+  const [sale] = shipping().sales;
+  const openForm = {
+    sale: sale.id,
+    previousCustomer: sale.customer,
+    previousShipTo: sale.ship_to,
+    ship_to: "Dock 4",
+    customer: null,
+    unlisted: true,
+  };
+  const conflict = { status: 409, message: /customer.*address/i };
+  site.add("demand_signal", "DS-0002", (r) => (r.customer = "CUS-0001"));
+  for (const sent of [false, true]) {
+    assert.throws(() => act("shipment", send(1, { ...openForm, sent })), conflict);
+  }
+  for (const choice of [
+    { unlisted: true },
+    { customer: "CUS-0002" },
+    { previousCustomer: null, customer: "CUS-0001" },
+  ]) {
+    assert.throws(() => act("shipment", send(1, { sale: sale.id, ...choice })), conflict);
+  }
+  site.add("demand_signal", "DS-0002", (r) => {
+    delete r.customer;
+    r.ship_to = "2 New Lane";
+  });
+  for (const sent of [false, true]) {
+    assert.throws(() => act("shipment", send(1, { ...openForm, sent })), conflict);
+  }
+  assert.deepEqual(shipping().shipments, []);
+  act("shipment", send(1, { ...openForm, previousShipTo: "2 New Lane" }));
+  const [row] = site.published().rows;
+  assert.equal(row.record.customer, null);
+  assert.equal(row.record.ship_to, "Dock 4");
+  assert.equal(row.record.id, "SH-0001");
+});
+
+test("one order reference with different destinations gets separate shipments", (t) => {
+  const { site, shipping, act } = launch(t);
+  site.add("demand_signal", "DS-0002", (r) => delete r.customer);
+  for (const [id, ship_to] of [
+    ["DS-0003", "2 New Lane"],
+    ["DS-0004", "2 New Lane"],
+    ["DS-0005", null],
+  ]) {
+    site.add("demand_signal", "DS-0002", (r) => Object.assign(r, { id, ship_to }));
+  }
+  const groups = shipping().sales;
+  assert.equal(new Set(groups.map((g) => g.id)).size, 3);
+  const second = groups.find((g) => g.ship_to === "2 New Lane");
+  assert.deepEqual(second.lines.map((l) => l.demand_signal), ["DS-0003", "DS-0004"]);
+  const order = {
+    sale: second.id,
+    ship_to: second.ship_to,
+    unlisted: true,
+    lines: second.lines.map(({ demand_signal }) => ({ demand_signal, qty: 1 })),
+  };
+  assert.throws(
+    () => act("shipment", send(1, {
+      ...order, lines: [{ demand_signal: "DS-0002", qty: 1 }],
+    })),
+    /each line/,
+  );
+  act("shipment", send(1, order));
+  assert.equal(site.published().rows[0].record.ship_to, "2 New Lane");
 });

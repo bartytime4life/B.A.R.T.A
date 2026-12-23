@@ -70,6 +70,7 @@ An arrival number can be posted once. Purchasing refuses a second receipt for it
 
 ### Freight and returns
 
+- **Carrier software (optional):** UPS WorldShip and FedEx Ship Manager can print the labels. They exchange files with Shipping only, so the shared rules don't change. See [carriers.md](carriers.md).
 - **Freight bills:** the carrier is a vendor, so its bill is entered in Ledger. The `SH-` or `AV-` number goes on it as a reference.
 - **Customer returns:** Shipping records an arrival of kind `customer_return` that names the shipment. The desk records the return. Ledger issues any credit.
 - **Vendor returns:** Shipping records a shipment of kind `vendor_return`. Purchasing removes the stock.
@@ -168,7 +169,7 @@ A receipt that carries an `arrival` number is matched without help. One posted w
 | --- | --- |
 | The same delivery is entered in Shipping and in Purchasing's Receiving screen | Purchasing warns when an open arrival exists for that order |
 | Goods arrive for an order Purchasing can't share, such as one with a fractional quantity | Receive it in Purchasing directly, as today |
-| A sale has no customer | Shipping asks for one when Ledger shares its customers. Otherwise it ships without one. Register sales already fulfilled never appear |
+| A sale has no customer | Shipping asks for one when Ledger shares its customers, or takes “Not in this list” for a buyer Ledger doesn't have. Otherwise it ships without one. Register sales already fulfilled never appear |
 | An older database is restored | Restore that app's outbox folder from the same time, as Purchasing already requires |
 | Cost of goods sold is not posted on shipment | Out of scope here. Agree the method with the accountant before automating it |
 

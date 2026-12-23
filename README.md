@@ -2,7 +2,12 @@
 
 Records what arrives at and leaves the dock and shares it with [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager), [Accounting](https://github.com/bartytime4life/Accounting) and [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk).
 
-The [integration plan](docs/integration-plan.md) says how the four apps fit together.
+The [integration plan](docs/integration-plan.md) says how these four apps fit together. Two more use the same shared folder:
+
+- [Sales](https://github.com/bartytime4life/Sales) takes the order and hands it to the desk. It then appears here under **To ship** with its Sales number, such as SO-1001. Sales shows the shipment, carrier and tracking number on the order.
+- [Operations](https://github.com/bartytime4life/Operations) compares the records of all the apps, including arrivals, shipments and returns from here. It changes nothing.
+
+Neither needs a setting in this app. Sales has a [guide to running them all together](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md).
 
 ## Start
 
@@ -28,7 +33,9 @@ If Purchasing Manager already has records, follow [Moving an existing installati
 3. In Purchasing Manager, open the arrival under **Receiving → Arrivals to post**, choose the bins and record the receipt. This app never changes stock.
 4. The arrival shows as posted here within a minute.
 
-If someone receives the order in Purchasing Manager without choosing the arrival, open **Arrivals** here and choose the receipt it was posted as. Until then, those units count twice and **Expected** shows too few still to come. Versions of Purchasing Manager without **Arrivals to post** always need this step.
+If the delivery already has a receipt, check the order, quantities and tracking details in **Receiving** in Purchasing Manager. Choose **Link receipt** there when it matches. This shares the arrival number with Shipping and Operations without adding stock twice. On older installations, choosing a receipt here under **Arrivals** creates a match visible only in Shipping.
+
+Use **Remove manual match** to correct a link you made here. In Purchasing Manager, **Unlink** corrects a link added later and leaves stock alone. **Undo** reverses a delivery. When Shipping can't verify the receipt files, it pauses matching and cancellation of purchase arrivals until it can check again.
 
 To correct an arrival, cancel it with a reason and record it again. If its receipt is undone in Purchasing Manager, the arrival goes back to waiting.
 
@@ -37,15 +44,25 @@ To correct an arrival, cancel it with a reason and record it again. If its recei
 To set up, turn on **Settings → Export files** in Production Demand Desk, with `DESK_DATA_ROOT` set to the shared folder. In Accounting, set `LEDGER_DATA_ROOT` and choose **Settings → Shipping & Receiving**. Accounting is optional. Without it, shipments have no customer list and no invoices.
 
 1. **To ship** lists the sales with units still to send. Lines with the same customer and customer order are listed together. Choose **Ship**.
-2. Check the address and quantities, then save. Tick **Packed, but not picked up yet** to hold the units until the carrier comes, then choose **Mark as shipped**.
+2. Check the address and quantities, then save. If the sale doesn't name one of Accounting's customers, choose who it is, or **Not in this list** when Accounting doesn't have the buyer yet. Don't pick a similar name: Sales flags the order, and the invoice would go to the wrong customer. Tick **Packed, but not picked up yet** to hold the units until the carrier comes, then choose **Mark as shipped**.
 3. The desk takes the units out of stock. The shipment says so within about a minute. If it doesn't, open **Sales & POS** in the desk, which may be asking where the goods were taken from.
 4. In Accounting, **Invoices → Shipments** creates the invoice.
 
 A sale can go out in several shipments. You can't ship more than was sold, so if the customer ordered more, change the sale in the desk first.
 
-At pickup, Shipping rechecks the delivery address on every packed sale against the latest Demand Desk export. A change leaves the shipment packed. Confirm the destination, cancel the old pack and pack it again. If the export is unavailable, restore it and retry. An address entered at the dock stays valid while the Desk addresses remain unchanged. For packs saved before address tracking, each Desk address must match the packed destination or the goods need repacking.
+**At pickup**, Shipping checks every packed line against the latest shared sale. If the sale has changed or there aren't enough units left, the whole shipment stays packed. Check the order in the desk, then retry or cancel and repack. If the sales files are missing or incomplete, the last readable sales may still appear, but packing and pickup for sales pause. Vendor returns remain separate.
+
+Orders going to different addresses appear separately under **To ship**, even when the order reference is the same. Changing the customer replaces an automatically filled address. Choosing **Not in this list** clears it. Addresses from the desk and addresses you type stay in place.
+
+If the buyer or destination changes at the desk while the form is open, reload and review the sale before saving. If the address changes after packing, the shipment stays packed. Confirm the destination, cancel and pack it again. An address entered at the dock stays valid while the desk's address is unchanged.
+
+The available quantity includes other packed reservations and counts dispatched units once. A replacement becomes available when the desk counts both the original shipment and its return. If the desk still counts a cancelled return, wait for the corrected sale before shipping again.
 
 To correct a shipment, cancel it with a reason. The desk puts the units back in stock. If it was invoiced, void that invoice in Accounting. A delivered shipment can't be cancelled.
+
+## Print labels with UPS or FedEx software
+
+This is optional and off until an Admin turns it on under **Settings → Carrier software**. Choose a packed shipment to send to UPS WorldShip or FedEx Ship Manager on this computer. Shipping checks the sale before it shares the address and again at pickup. Tracking numbers come back automatically. [Setting it up](docs/carriers.md) takes one connection for each program.
 
 ## Take goods back from a customer
 
@@ -58,19 +75,20 @@ To correct a return, cancel its arrival with a reason. The desk undoes it.
 ## Return goods to a vendor
 
 1. Under **Arrivals**, open the one the goods came in on and choose **Return to vendor**. Enter the address, the quantities or serial numbers, and save.
-2. In Purchasing Manager, **Receiving → Vendor returns** takes the units out of stock. Damaged units left out of the receipt were never in stock, so enter 0 for those.
+2. Use the day the goods left, on or after their arrival. For a packed return, enter the date at pickup. Check any repeated serial numbers on the original arrival before sending a return. Each serial can identify only one unit of the same item, even across separate order lines.
+3. In Purchasing Manager, match the arrival to its receipt before deducting stock. Under **Receiving → Vendor returns**, enter only the quantity that went into stock. If three went back and two were never stocked, enter **1**. Enter **0** for a line where none were stocked.
 
-The order keeps its received quantity, so order any replacement again. Goods received without an arrival here are returned in Purchasing Manager alone.
+Only lines with an item ID appear in the return form. Other lines can still be received. Handle their returns and any goods received without an arrival here directly in Purchasing Manager. The order keeps its received quantity, so order any replacement again.
 
 ## Checks
 
-**Checks** lists records that don't agree:
+Open **Checks** to compare dock records with the latest shared files. Choose **Open** on a finding to review the arrival or shipment. Choose **Check again** after correcting the source record.
 
-- An arrival not posted in Purchasing Manager after two days.
-- A receipt whose quantity differs from its arrival. Damaged units may be counted or left out.
-- More units shipped than were sold.
+- **R15** flags purchase arrivals more than two site calendar days old without a linked posted receipt. Look for an existing receipt before posting.
+- **R16** compares the posted receipts for an arrival by order, line and item. It adds split bins together and allows damaged units to be kept or left out.
+- **R18** compares shipped and delivered units with each sale, subtracting customer returns the desk has recorded. Packed and cancelled shipments and vendor returns do not count.
 
-Each one goes away once the records agree. If they never will, close it with a reason. It opens again if the figures change. Accounting shows shipments with no invoice after five days, because it has the invoices.
+Each finding goes away once the records agree. If they never will, close it with a reason. It opens again if the figures change. Missing or incomplete files are listed separately. Check **R17** in Accounting, which holds the invoices.
 
 ## Roles
 

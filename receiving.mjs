@@ -20,38 +20,73 @@ export const words = (value, max, name) => {
   check(s.length <= max, `Use up to ${max} characters for the ${name}.`);
   return s;
 };
+// JavaScript accepts year zero and rolls some impossible dates into the next month.
+// The other apps need the exact calendar day that was entered.
+export const businessDate = (date) =>
+  typeof date === "string" &&
+  /^\d{4}-\d\d-\d\d$/.test(date) &&
+  !date.startsWith("0000-") &&
+  new Date(date + "T00:00:00Z").toJSON()?.slice(0, 10) === date;
+
 export function past(date, today, message) {
   check(
-    typeof date === "string" &&
-      /^\d{4}-\d\d-\d\d$/.test(date) &&
-      new Date(date + "T00:00:00Z").toJSON()?.slice(0, 10) === date &&
-      date <= today,
+    businessDate(date) && date <= today,
     message + " It can't be in the future.",
   );
   return date;
 }
 const sum = (list, f) => list.reduce((n, x) => n + f(x), 0);
 
-// An arrival is posted once a receipt in Purchasing Manager is matched to it. If that
-// receipt is reversed there, the arrival waits again.
-export function progress(arrival, receipts) {
-  if (arrival.status === "cancelled") return "cancelled";
-  return posting(arrival, receipts) ? "posted" : "waiting";
+// Index the posted receipts once per read. A receipt naming an arrival
+// takes precedence over a manual link. Reversals no longer count.
+export function receiptLinks(arrivals, receipts) {
+  const links = new Map();
+  function link(id, receipt) {
+    if (!links.has(id)) links.set(id, []);
+    links.get(id).push(receipt);
+  }
+  for (const r of receipts.values())
+    if (r.status === "posted" && r.arrival) link(r.arrival, r);
+  for (const a of arrivals) {
+    const r = receipts.get(a.receipt);
+    if (r?.status === "posted" && !r.arrival) link(a.id, r);
+  }
+  return links;
 }
-// The receipt that names this arrival, or the one a person matched.
-export function posting(arrival, receipts) {
-  return [...receipts.values()].find(
-    (r) =>
-      r.status === "posted" &&
-      (r.arrival ? r.arrival === arrival.id : r.id === arrival.receipt),
-  )?.id;
+
+export function progress(arrival, links) {
+  if (arrival.status === "cancelled") return "cancelled";
+  if (arrival.kind === "customer_return") return "waiting";
+  return links.has(arrival.id) ? "posted" : "waiting";
+}
+
+// Match quantities by order, line and item. Purchasing can split one line
+// across bins. Damaged units are part of the quantity that reached the dock.
+export function differences(arrival, receipts, tolerance = 0) {
+  const totals = new Map();
+  function add(record, side) {
+    for (const { po_line, item, qty, damaged_qty } of record.lines) {
+      const order = record.purchase_order;
+      const key = JSON.stringify([order, po_line, item]);
+      if (!totals.has(key))
+        totals.set(key, { order, po_line, item, arrived: 0n, damaged: 0n, posted: 0n });
+      const row = totals.get(key);
+      row[side] += BigInt(qty);
+      if (side === "arrived") row.damaged += BigInt(damaged_qty ?? 0);
+    }
+  }
+  add(arrival, "arrived");
+  for (const receipt of receipts) add(receipt, "posted");
+  const margin = BigInt(tolerance);
+  return [...totals.values()].filter(
+    ({ arrived, damaged, posted }) =>
+      posted < arrived - damaged - margin || posted > arrived + margin,
+  );
 }
 
 // Orders with their vendor and item names, and what is still on its way.
-export function orders(shared, arrivals) {
-  const waiting = arrivals.filter(
-    (a) => progress(a, shared.receipt) === "waiting",
-  );
+export function orders(shared, arrivals, links = receiptLinks(arrivals, shared.receipt)) {
+  const waiting = arrivals.filter((a) => progress(a, links) === "waiting");
   return [...shared.purchase_order.values()]
     .filter((o) => open.includes(o.status))
     .map((o) => ({
@@ -82,6 +117,35 @@ export function orders(shared, arrivals) {
       }),
     }))
     .sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id));
+}
+
+// A serial identifies one unit of an item, even across separate order lines.
+// Check only the incoming serials against history, so an older duplicate
+// doesn't prevent unrelated deliveries from being recorded.
+export function duplicateSerial(lines, arrivals = []) {
+  const key = (s) => s.trim().replace(/\s+/g, " ").toUpperCase();
+  const incoming = new Map();
+  for (const { item, serials } of lines) {
+    if (!serials?.length) continue;
+    const seen = incoming.get(item) ?? new Set();
+    if (item) incoming.set(item, seen);
+    for (const serial of serials) {
+      const code = key(serial);
+      if (seen.has(code)) return serial;
+      seen.add(code);
+    }
+  }
+  if (!incoming.size) return null;
+  for (const a of arrivals) {
+    if (a.status !== "recorded") continue;
+    for (const { item, serials } of a.lines) {
+      const seen = incoming.get(item);
+      if (!seen) continue;
+      for (const serial of serials ?? [])
+        if (seen.has(key(serial))) return serial;
+    }
+  }
+  return null;
 }
 
 // Turns what the receiver entered into an arrival, or refuses it with what to put right.
@@ -128,20 +192,6 @@ export function arrival(entry, order, today, arrivals) {
         serials.length === v.qty && serials.every(Boolean),
         `Enter one serial number for each unit of ${l.name}: ${count(v.qty)} needed, ${count(serials.length)} entered.`,
       );
-      const taken = new Set(
-        arrivals
-          .filter((a) => a.status === "recorded")
-          .flatMap((a) => a.lines)
-          .filter((x) => l.item && x.item === l.item)
-          .flatMap((x) => x.serials.map((s) => s.toUpperCase())),
-      );
-      for (const s of serials) {
-        check(
-          !taken.has(s.toUpperCase()),
-          `Serial ${s} is entered twice or is already on another arrival.`,
-        );
-        taken.add(s.toUpperCase());
-      }
     }
     if (v.qty > l.left)
       over.push(
@@ -158,6 +208,11 @@ export function arrival(entry, order, today, arrivals) {
     });
   }
   check(lines.length, "Enter the quantity that arrived on at least one line.");
+  const repeated = duplicateSerial(lines, arrivals);
+  check(
+    repeated === null,
+    `Serial ${repeated} is entered twice or is already on another arrival.`,
+  );
   check(
     !over.length || entry.over === true,
     `More arrived than expected. ${over.join(". ")}. Check the count, then tick “More arrived than expected” to record it.`,
@@ -174,8 +229,7 @@ export function arrival(entry, order, today, arrivals) {
   };
 }
 
-// Receipts in Purchasing Manager that could be the posting of this arrival. A person
-// chooses, because receipts there don't carry the arrival number yet.
+// Receipts posted without an arrival number need a person to choose the match.
 export function matches(a, receipts, arrivals) {
   const taken = new Set(
     arrivals
@@ -194,12 +248,7 @@ export function matches(a, receipts, arrivals) {
     .map((r) => ({
       id: r.id,
       date: r.received_date,
-      same:
-        a.lines.every(
-          (l) =>
-            sum(r.lines, (x) => (x.po_line === l.po_line ? x.qty : 0)) ===
-            l.qty,
-        ) && sum(r.lines, (x) => x.qty) === sum(a.lines, (x) => x.qty),
+      same: differences(a, [r]).length === 0,
     }))
     .sort((x, y) => y.same - x.same || x.id.localeCompare(y.id));
 }

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { DatabaseSync } from "node:sqlite";
 import { place } from "../snapshot.mjs";
 import { createStore } from "../store.mjs";
 import { makeSite } from "./site.mjs";
@@ -182,6 +183,72 @@ test("goods go back to the vendor from the arrival they came in on", (t) => {
   assert.equal(state().arrivals[0].returnable[0].left, 12);
 });
 
+test("a vendor return cannot ship before arrival, even at later pickup", (t) => {
+  const { site, act, state, arrive } = launch(t);
+  const arrival = arrive([{ po_line: 1, qty: 3 }], { date: ago(2) });
+  const entry = {
+    arrival,
+    ship_to: "1 Rim Road",
+    lines: [{ line: 1, qty: 1 }],
+  };
+  const before = site.published().rows;
+  assert.throws(
+    () => act("vendorReturn", { ...entry, sent: true, date: ago(3) }),
+    /before.*arrived/,
+  );
+  assert.deepEqual(site.published().rows, before);
+  const { id } = act("vendorReturn", { ...entry, sent: false });
+  const packed = site.published().rows;
+  assert.equal(id, "SH-0001");
+  assert.throws(() => act("send", { id, date: ago(3) }), /before.*arrived/);
+  assert.deepEqual(site.published().rows, packed);
+  assert.equal(state().shipping.shipments[0].status, "packed");
+  act("send", { id, date: ago(2) });
+  assert.equal(state().shipping.shipments[0].shipped_date, ago(2));
+  act("vendorReturn", { ...entry, sent: true, date: ago(2) });
+  assert.equal(state().arrivals[0].returnable[0].left, 1);
+});
+
+test("ambiguous serials on a legacy arrival block new and packed returns", (t) => {
+  const { site, act, state, arrive } = launch(t);
+  site.add("item", "WHEEL-26", (r) => (r.tracking = "serial"));
+  const arrival = arrive([{ po_line: 1, qty: 2, serials: ["A", "B"] }]);
+  const entry = {
+    arrival, ship_to: "1 Rim Road", sent: false,
+    lines: [{ line: 1, qty: 1, serials: ["A"] }],
+  };
+  const { id } = act("vendorReturn", entry);
+  // Earlier versions could accept the same serial on two lines of one SKU.
+  const db = new DatabaseSync(place(site.env).database);
+  try {
+    const old = JSON.parse(db.prepare("SELECT data FROM arrival WHERE n=1").get().data);
+    old.lines.push({
+      ...old.lines[0], line: 2, po_line: 2, qty: 1, serials: ["a"],
+    });
+    old.names.push(old.names[0]);
+    db.prepare("UPDATE arrival SET data=? WHERE n=1").run(JSON.stringify(old));
+  } finally {
+    db.close();
+  }
+  act("carriers", { ups: true, fedex: false });
+  const before = site.published().rows;
+  assert.throws(
+    () => act("label", { id, carrier: "ups" }),
+    { status: 409, message: /serial/i },
+  );
+  assert.throws(() => act("send", { id, date: today() }), /serial/i);
+  assert.throws(
+    () => act("vendorReturn", {
+      ...entry, lines: [{ line: 2, qty: 1, serials: ["a"] }],
+    }),
+    /serial/i,
+  );
+  assert.deepEqual(site.published().rows, before);
+  assert.equal(state().shipping.shipments[0].status, "packed");
+  act("unship", { id, reason: "Correct the arrival" });
+  assert.equal(state().shipping.shipments[0].status, "cancelled");
+});
+
 test("serial numbers going back are the ones that came in", (t) => {
   const { site, act, state, arrive } = launch(t);
   site.add("item", "WHEEL-26", (r) => (r.tracking = "serial"));
@@ -254,4 +321,59 @@ test("R18 finds more shipped than sold", (t) => {
   site.add("demand_signal", "DS-0002", (r) => (r.qty = 7));
   assert.deepEqual(open(), [["R18", "DS-0002"]]);
   assert.match(state().checks[0].text, /8 of Bicycle .* but 7 were sold/);
+});
+
+test("a purchase without an item ID can arrive but cannot publish a vendor shipment", (t) => {
+  const { site, act, state, arrive } = launch(t);
+  const id = arrive([{ po_line: 1, qty: 2 }], { order: "PO-1005" });
+  const [paint] = state().arrivals;
+  assert.equal(paint.lines[0].item, null);
+  assert.deepEqual(paint.returnable, []);
+  for (const sent of [false, true]) {
+    assert.throws(
+      () => act("vendorReturn", {
+        arrival: id,
+        ship_to: "1 Paint Road",
+        sent,
+        date: today(),
+        lines: [{ line: 1, qty: 1 }],
+      }),
+      /item ID/,
+    );
+  }
+  assert.deepEqual(state().shipping.shipments, []);
+  assert.deepEqual(site.published().rows.map((r) => r.type), ["arrival"]);
+});
+
+test("a mixed arrival keeps the original numbered line and never exports a missing item", (t) => {
+  const { site, act, state, arrive } = launch(t);
+  // The untracked rim tape comes first. Filtering must preserve the wheel's
+  // original line number and its corresponding display name.
+  const arrival = arrive(
+    [{ po_line: 2, qty: 1 }, { po_line: 1, qty: 3 }],
+    { over: true },
+  );
+  const back = (lines) => act("vendorReturn", {
+    arrival,
+    ship_to: "1 Rim Road",
+    sent: true,
+    date: today(),
+    lines,
+  });
+  assert.deepEqual(
+    state().arrivals[0].returnable.map((l) => [l.line, l.name, l.left]),
+    [[2, "26 inch wheel", 3]],
+  );
+  const tape = { line: 1, qty: 1 };
+  const wheel = { line: 2, qty: 2 };
+  assert.throws(() => back([tape]), /item ID/);
+  assert.throws(() => back([wheel, tape]), /item ID/);
+  assert.equal(site.published().rows.length, 1);
+  assert.equal(back([wheel]).id, "SH-0001");
+  const shipment = site.published().rows.find((r) => r.type === "shipment");
+  assert.deepEqual(
+    shipment.record.lines.map((l) => [l.item, l.po_line, l.qty]),
+    [["WHEEL-26", 1, 2]],
+  );
+  assert.equal(state().arrivals[0].returnable[0].left, 1);
 });

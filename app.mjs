@@ -46,8 +46,13 @@ function toast(text) {
   clearTimeout(told);
   told = setTimeout(() => ($("toast").textContent = ""), 5000);
 }
+// Use DOM methods supported by older embedded browsers too.
+function replace(parent, ...kids) {
+  parent.textContent = "";
+  parent.append(...kids);
+}
 function show(...kids) {
-  $("main").replaceChildren(...kids.flat(Infinity).filter(Boolean));
+  replace($("main"), ...kids.flat(Infinity).filter(Boolean));
 }
 
 const field = (label, name, props = {}) =>
@@ -97,7 +102,7 @@ async function refresh() {
 
 function door(first) {
   state = undefined;
-  $("nav").replaceChildren();
+  replace($("nav"));
   $("site").textContent = "";
   show(
     h(
@@ -152,7 +157,10 @@ const canReceive = () =>
 const canShip = () =>
   ["Admin", "Receiver and shipper", "Shipper"].includes(state.user.role);
 function enter(what) {
-  form = { ...what, key: crypto.randomUUID() };
+  // Keep the same random key through retries of this form.
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const key = Array.from(bytes, (n) => n.toString(16).padStart(2, "0")).join("");
+  form = { ...what, key };
   render();
   scrollTo(0, 0);
 }
@@ -169,7 +177,8 @@ function expected() {
         (s) => s.toLowerCase().includes(q),
       ),
     );
-    found.replaceChildren(
+    replace(
+      found,
       ...(orders.length
         ? orders.map(orderCard)
         : [
@@ -382,8 +391,14 @@ function arrivals() {
     h(
       "p",
       { class: "muted" },
-      "Post each one from Arrivals to post, under Receiving in Purchasing Manager. If it was received there another way, choose its receipt here.",
+      "Open Receiving in Purchasing Manager. If the delivery already has a receipt, use Link receipt there to avoid adding stock twice. A manual match here is visible only in Shipping.",
     ),
+    !state.receiptsReady &&
+      h(
+        "p",
+        { class: "notice" },
+        "Receipt status may be out of date. Matching and cancellation of purchase arrivals are paused.",
+      ),
     state.arrivals.length
       ? state.arrivals.map(arrivalCard)
       : h("p", { class: "card muted" }, "Nothing has been recorded yet."),
@@ -394,7 +409,7 @@ function arrivalCard(a) {
   const back = a.kind === "customer_return";
   return h(
     "section",
-    { class: "card" },
+    { class: "card", id: a.id, tabindex: -1 },
     h(
       "div",
       { class: "row" },
@@ -429,6 +444,12 @@ function arrivalCard(a) {
           {},
           h("strong", {}, number(l.qty) + " × " + a.names[i]),
           l.damaged_qty ? `, ${number(l.damaged_qty)} damaged` : "",
+          !back && !l.item && a.status === "recorded" &&
+            h(
+              "div",
+              { class: "muted" },
+              "No item ID. Handle any vendor return for this line in Purchasing Manager.",
+            ),
           l.lot && h("div", { class: "muted" }, "Lot " + l.lot),
           l.serials.length > 0 &&
             h("div", { class: "muted" }, "Serials " + l.serials.join(", ")),
@@ -452,6 +473,7 @@ function arrivalCard(a) {
         "Return to vendor",
       ),
     canReceive() &&
+      (back || state.receiptsReady) &&
       (waiting || a.progress === "counted") &&
       h(
         "div",
@@ -467,7 +489,7 @@ function arrivalCard(a) {
                   a.id + " matched to " + r.id,
                 ),
             },
-            `Posted as ${r.id}` + (r.same ? "" : " (different quantities)"),
+            `Posted as ${r.id}` + (r.same ? "" : " (different quantities or items)"),
           ),
         ),
         h(
@@ -486,7 +508,8 @@ function arrivalCard(a) {
         ),
       ),
     canReceive() &&
-      a.progress === "posted" &&
+      state.receiptsReady &&
+      a.manualReceipt &&
       h(
         "button",
         {
@@ -497,19 +520,31 @@ function arrivalCard(a) {
               "Receipt removed from " + a.id,
             ),
         },
-        "Wrong receipt",
+        "Remove manual match to " + a.manualReceipt,
       ),
   );
 }
 
 function hints() {
-  const { problems } = state.shipping;
+  const { deskReady } = state.shipping;
+  const problems = [
+    ...state.shipping.problems,
+    ...state.shipping.carriers
+      .filter((c) => c.problem)
+      .map((c) => `Can't exchange files with ${c.program}: ${c.problem}`),
+  ];
   return (
-    problems.length > 0 &&
+    (!deskReady || problems.length > 0) &&
     h(
       "div",
       { class: "notice" },
       problems.map((p) => h("p", {}, p)),
+      !deskReady &&
+        h(
+          "p",
+          {},
+          "Packing, carrier labels and pickup for sales are paused until the desk shares complete sales files.",
+        ),
     )
   );
 }
@@ -545,6 +580,7 @@ function saleCard(g) {
         (late ? "Late, due " : "Due ") + date(g.due),
       ),
       canShip() &&
+        state.shipping.deskReady &&
         h(
           "button",
           {
@@ -554,6 +590,7 @@ function saleCard(g) {
           "Ship",
         ),
     ),
+    h("p", { class: "address" }, g.ship_to || "Enter the address when shipping."),
     h(
       "ul",
       { class: "lines" },
@@ -575,25 +612,39 @@ function saleCard(g) {
 }
 
 const carriage = (s = {}) => [
-  field("Carrier", "carrier", { maxlength: 80, value: s.carrier ?? "" }),
+  field("Carrier", "carrier", {
+    maxlength: 80,
+    value: s.carrier ?? "",
+    readonly: !!s.label,
+  }),
   field("Tracking number", "tracking", {
     maxlength: 100,
     value: s.tracking ?? "",
   }),
 ];
-const dateSent = () =>
+const dateSent = (min) =>
   field("Date shipped", "date", {
     type: "date",
     required: true,
     value: state.today,
+    min,
     max: state.today,
   });
 function sending() {
   const { sale: g, key } = form;
   const { customers } = state.shipping;
+  let autoFilled = false;
   const to = h(
     "textarea",
-    { name: "to", rows: 3, required: true, maxlength: 300 },
+    {
+      name: "to",
+      rows: 3,
+      required: true,
+      maxlength: 300,
+      oninput: () => {
+        autoFilled = false;
+      },
+    },
     g.ship_to ?? "",
   );
   return [
@@ -618,12 +669,21 @@ function sending() {
                   name: "customer",
                   required: true,
                   onchange: (e) => {
+                    // Keep a Desk address or an operator's edit across selections.
+                    if (!autoFilled && to.value.trim()) return;
                     const c = customers.find((c) => c.id === e.target.value);
-                    if (c?.address && !to.value.trim()) to.value = c.address;
+                    to.value = c?.address ?? "";
+                    autoFilled = Boolean(to.value);
                   },
                 },
                 h("option", { value: "" }, "Choose…"),
                 customers.map((c) => h("option", { value: c.id }, c.name)),
+                h("option", { value: "unlisted" }, "Not in this list"),
+              ),
+              h(
+                "small",
+                { class: "muted" },
+                "If the buyer isn't here, choose “Not in this list”. Accounting asks who they are when it invoices the shipment.",
               ),
             ),
           h("label", {}, "Ship to", to),
@@ -661,7 +721,11 @@ function sending() {
           const { id } = await call("shipment", {
             key,
             sale: g.id,
-            customer: f.customer?.value,
+            previousCustomer: g.customer,
+            previousShipTo: g.ship_to,
+            ...(f.customer?.value === "unlisted"
+              ? { customer: null, unlisted: true }
+              : { customer: f.customer?.value }),
             ship_to: f.to.value,
             sent: !f.packed.checked,
             date: f.date.value,
@@ -683,6 +747,118 @@ function sending() {
   ];
 }
 
+// Checks the address before UPS WorldShip or FedEx Ship Manager gets it.
+function labelling() {
+  const { label: s, carrier: c } = form;
+  const a = s.address;
+  const part = (label, name, maxlength, props = {}) =>
+    field(label, name, { maxlength, value: a[name], ...props });
+  return [
+    h("button", { type: "button", onclick: leave }, "← Back"),
+    h("h1", {}, "Label with " + c.program),
+    h("p", { class: "muted" }, [s.id, s.name].filter(Boolean).join(" · ")),
+    h("p", { class: "address" }, s.ship_to),
+    h(
+      "div",
+      { class: "card" },
+      ask(
+        "Send to " + c.program,
+        [
+          h(
+            "div",
+            { class: "fields" },
+            part("Company or name", "company", 35, { required: true }),
+            part("Contact, if any", "contact", 35),
+            part("Phone", "phone", 15, { type: "tel" }),
+            part("Street address", "address1", 35, { required: true }),
+            part("Suite or floor", "address2", 35),
+            part("City", "city", 30, { required: true }),
+            part("State", "state", 2, { required: true }),
+            part("ZIP code", "postal", 10, { required: true }),
+          ),
+          h(
+            "p",
+            { class: "muted" },
+            `Next, enter ${s.id} in ${c.program}. Weigh it and choose the service there.`,
+          ),
+        ],
+        async (f) => {
+          await call("label", {
+            id: s.id,
+            carrier: c.id,
+            ...Object.fromEntries(Object.keys(a).map((k) => [k, f[k].value])),
+          });
+          form = null;
+          await refresh();
+          toast(`${s.id} is ready in ${c.program}`);
+        },
+      ),
+    ),
+  ];
+}
+function labels(s) {
+  const { carriers, deskReady } = state.shipping;
+  if (s.status !== "packed" || !canShip()) return null;
+  const mine = carriers.find((c) => c.id === s.label?.carrier);
+  const ready = s.kind !== "sale" || deskReady;
+  if (!s.label && !ready) return null;
+  const open = (c, text) =>
+    ready && h("button", { onclick: () => enter({ label: s, carrier: c }) }, text);
+  if (!s.label)
+    return h(
+      "div",
+      { class: "row" },
+      carriers.map((c) => open(c, "Label with " + c.program)),
+    );
+  const program = mine?.program ?? s.carrier;
+  let message = `Enter ${s.id} in ${program} to make the label. The tracking number then shows here.`;
+  if (s.tracking)
+    message = s.label.tracking
+      ? `Label made in ${program}. Mark it as shipped once it is picked up.`
+      : "A tracking number was entered by hand. Check it against the label at pickup.";
+  if (!mine) message = `${program} is off. Verify the tracking number before pickup.`;
+  if (!ready) message = "Check the sale before printing a label or handing over the package.";
+  return [
+    h("p", {}, message),
+    h(
+      "div",
+      { class: "row" },
+      mine && open(mine, "Change address"),
+      h(
+        "button",
+        {
+          onclick: () =>
+            act("label", { id: s.id, carrier: null }, s.id + " taken back"),
+        },
+        "Don't use " + program,
+      ),
+    ),
+  ];
+}
+// Links each tracking number to the carrier's own page.
+function trackingLinks(s) {
+  const page = /\bups\b/i.test(s.carrier)
+    ? "https://www.ups.com/track?tracknum="
+    : /\bfed\s?ex\b/i.test(s.carrier)
+      ? "https://www.fedex.com/fedextrack/?trknbr="
+      : null;
+  if (!page || !s.tracking) return s.tracking;
+  return s.tracking.split(/,\s*/).flatMap((n, i) => [
+    i ? ", " : "",
+    h(
+      "a",
+      {
+        href: page + encodeURIComponent(n),
+        target: "_blank",
+        rel: "noreferrer",
+      },
+      n,
+    ),
+  ]);
+}
+const dotted = (parts) =>
+  parts.filter(Boolean).flatMap((p, i) => (i ? [" · ", p] : [p]));
+
 const stage = {
   packed: "Packed, waiting for pickup",
   shipped: "Shipped",
@@ -691,20 +867,21 @@ const stage = {
 };
 function shipments() {
   const list = state.shipping.shipments;
+  const dates = new Map(state.arrivals.map((a) => [a.id, a.arrived_date]));
   return [
     h("h1", {}, "Shipments"),
     hints(),
     list.length
-      ? list.map(shipmentCard)
+      ? list.map((s) => shipmentCard(s, dates.get(s.arrival)))
       : h("p", { class: "card muted" }, "Nothing has been shipped yet."),
   ];
 }
-function shipmentCard(s) {
+function shipmentCard(s, arrived) {
   const out = ["shipped", "delivered"].includes(s.status);
   const back = s.kind === "vendor_return";
   return h(
     "section",
-    { class: "card" },
+    { class: "card", id: s.id, tabindex: -1 },
     h(
       "div",
       { class: "row" },
@@ -714,15 +891,13 @@ function shipmentCard(s) {
     h(
       "p",
       { class: "muted" },
-      [
+      dotted([
         s.reference,
         s.shipped_date && date(s.shipped_date),
         s.carrier,
-        s.tracking,
+        trackingLinks(s),
         "recorded by " + s.by,
-      ]
-        .filter(Boolean)
-        .join(" · "),
+      ]),
     ),
     back &&
       h("p", { class: "muted" }, "Return to the vendor, from " + s.arrival),
@@ -762,6 +937,7 @@ function shipmentCard(s) {
             ? "Taken out of stock in Production Demand Desk."
             : "Not taken out of stock in Production Demand Desk yet.",
       ),
+    labels(s),
     canReceive() &&
       out &&
       !back &&
@@ -777,16 +953,18 @@ function shipmentCard(s) {
         "div",
         { class: "row" },
         s.status === "packed"
-          ? h(
+          ? (back || state.shipping.deskReady) && h(
               "details",
               {},
               h("summary", {}, "Mark as shipped"),
-              ask("Mark as shipped", [dateSent(), carriage(s)], async (f) => {
+              ask("Mark as shipped", [dateSent(arrived), carriage(s)], async (f) => {
                 await call("send", {
                   id: s.id,
                   date: f.date.value,
                   carrier: f.carrier.value,
                   tracking: f.tracking.value,
+                  previousTracking: s.tracking,
+                  previousCarrier: s.carrier,
                 });
                 await refresh();
                 toast(s.id + " shipped");
@@ -807,6 +985,13 @@ function shipmentCard(s) {
           ask(
             "Cancel shipment",
             [
+              s.label &&
+                s.tracking &&
+                h(
+                  "p",
+                  { class: "muted" },
+                  "Void the label in the carrier's program too, or you may be charged for it.",
+                ),
               s.status === "shipped" &&
                 h(
                   "p",
@@ -979,7 +1164,7 @@ function sendingBack() {
                   }),
             ),
           ),
-          h("div", { class: "fields" }, dateSent(), carriage()),
+          h("div", { class: "fields" }, dateSent(a.arrived_date), carriage()),
           field("Note", "note", { maxlength: 500 }),
           h(
             "label",
@@ -1026,6 +1211,14 @@ function sendingBack() {
   ];
 }
 
+function openRecord(id) {
+  view = id.startsWith("AV-") ? "arrivals" : "shipments";
+  render();
+  const record = $(id);
+  record.focus({ preventScroll: true });
+  record.scrollIntoView({ block: "center" });
+}
+
 const openChecks = () => state.checks.filter((c) => !c.closed);
 function reviewing() {
   const open = openChecks();
@@ -1033,8 +1226,25 @@ function reviewing() {
   const card = (c) =>
     h(
       "section",
-      { class: "card" },
+      { class: "card check" + (c.closed ? "" : " review") },
+      h(
+        "div",
+        { class: "row" },
+        h("span", { class: "tag" + (c.closed ? "" : " waiting") }, c.code),
+        h("h2", {}, {
+          R15: "Waiting for a receipt",
+          R16: "Receipt quantities differ",
+          R18: "Shipped above sale quantity",
+        }[c.code]),
+      ),
       h("p", {}, c.text),
+      h(
+        "div",
+        { class: "row" },
+        c.records.map((id) =>
+          h("button", { onclick: () => openRecord(id) }, "Open " + id),
+        ),
+      ),
       c.closed
         ? h(
             "p",
@@ -1058,15 +1268,52 @@ function reviewing() {
             ),
     );
   return [
-    h("h1", {}, "Checks"),
+    h(
+      "div",
+      { class: "row" },
+      h("h1", {}, "Checks"),
+      h(
+        "button",
+        {
+          class: "primary end",
+          async onclick() {
+            this.disabled = true;
+            try {
+              await refresh();
+              toast("Checks updated");
+            } catch (e) {
+              if (e.status === 401) return start();
+              toast(e.message);
+            } finally {
+              this.disabled = false;
+            }
+          },
+        },
+        "Check again",
+      ),
+    ),
     h(
       "p",
       { class: "muted" },
-      "Records that don't agree between the apps. Each one goes away by itself once they do. Shipments that still need an invoice are in Accounting.",
+      `Site date ${date(state.today)} · Checks use the latest shared files. Review missing invoices (R17) in Accounting.`,
     ),
+    state.checkNotes.length > 0 &&
+      h(
+        "div",
+        { class: "notice", role: "status" },
+        state.checkNotes.map((note) => h("p", {}, note)),
+      ),
     open.length
       ? open.map(card)
-      : h("p", { class: "card muted" }, "Everything agrees."),
+      : h(
+          "p",
+          { class: "card muted" },
+          state.checkNotes.length
+            ? "Some checks are incomplete. No open issues in the records compared."
+            : closed.length
+              ? "No open checks. See the decisions below."
+              : "No differences found.",
+        ),
     closed.length > 0 &&
       h(
         "details",
@@ -1199,10 +1446,42 @@ function settings() {
       h(
         "section",
         { class: "card" },
+        h("h2", {}, "Carrier software"),
+        h(
+          "p",
+          { class: "muted" },
+          "Optional. Sends packed shipments to a program on this computer, and brings the tracking numbers back. Connect it once, as described in docs/carriers.md.",
+        ),
+        ask(
+          "Save",
+          state.carriers.map((c) => [
+            h(
+              "label",
+              { class: "tick" },
+              h("input", { type: "checkbox", name: c.id, checked: c.on }),
+              c.program,
+            ),
+            c.on && h("p", { class: "muted path" }, "Files in " + c.folder),
+          ]),
+          async (f) => {
+            await call(
+              "carriers",
+              Object.fromEntries(
+                state.carriers.map((c) => [c.id, f[c.id].checked]),
+              ),
+            );
+            await refresh();
+            toast("Saved");
+          },
+        ),
+      ),
+      h(
+        "section",
+        { class: "card" },
         h("h2", {}, "Backup"),
         h(
           "p",
-          {},
+          { class: "path" },
           state.backup?.error
             ? "The last backup failed: " + state.backup.error
             : state.backup
@@ -1249,7 +1528,8 @@ function render() {
     checks: "Checks" + (open ? ` (${number(open)})` : ""),
     settings: "Settings",
   };
-  $("nav").replaceChildren(
+  replace(
+    $("nav"),
     ...Object.entries(tabs).map(([id, name]) =>
       h(
         "button",
@@ -1280,6 +1560,7 @@ function render() {
     ...(form?.sale || view === "ship" || view === "shipments"
       ? []
       : state.problems),
+    ...(view === "checks" && !state.shipping.deskReady ? state.shipping.problems : []),
     state.sharing && "Your records are saved, but not shared: " + state.sharing,
   ].filter(Boolean);
   show(
@@ -1296,7 +1577,9 @@ function render() {
           ? takingBack()
           : form.vendorReturn
             ? sendingBack()
-            : receive()
+            : form.label
+              ? labelling()
+              : receive()
       : {
           expected,
           arrivals,

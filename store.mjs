@@ -8,16 +8,24 @@ import {
 } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
+import {
+  address,
+  carriers,
+  createExchange,
+  guess,
+  joined,
+} from "./carriers.mjs";
 import { checks, resolvers } from "./checks.mjs";
 import { createOutbox } from "./outbox.mjs";
-import { createReader } from "./reader.mjs";
+import { createReader, isSku } from "./reader.mjs";
 import {
   Problem,
   arrival,
   check,
+  duplicateSerial,
   matches,
   orders,
-  posting,
+  receiptLinks,
   progress,
 } from "./receiving.mjs";
 import {
@@ -26,7 +34,7 @@ import {
   returned,
   vendorReturn,
 } from "./returns.mjs";
-import { carriage, sales, shipment, shippedOn } from "./shipping.mjs";
+import { carriage, checkPickup, sales, shipment, shippedOn } from "./shipping.mjs";
 import { dailyBackup } from "./snapshot.mjs";
 
 export const roles = [
@@ -96,6 +104,7 @@ CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER NOT NULL,
 CREATE TABLE IF NOT EXISTS arrival(n INTEGER PRIMARY KEY AUTOINCREMENT,key TEXT UNIQUE NOT NULL,data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS shipment(n INTEGER PRIMARY KEY AUTOINCREMENT,key TEXT UNIQUE NOT NULL,data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS closed(key TEXT PRIMARY KEY,reason TEXT NOT NULL,name TEXT NOT NULL,at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS carrier(id TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,name TEXT NOT NULL,event TEXT NOT NULL,at TEXT NOT NULL);`);
   const all = (s, ...p) => sql.prepare(s).all(...p);
   const get = (s, ...p) => sql.prepare(s).get(...p);
@@ -114,6 +123,16 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       : null;
   let sharing = null;
   let backup = null;
+  // One folder for each carrier's program, beside the database.
+  const exchanges = Object.fromEntries(
+    Object.keys(carriers).map((c) => [
+      c,
+      createExchange(
+        join(database === ":memory:" ? "." : dirname(database), c),
+      ),
+    ]),
+  );
+  const carrying = {};
 
   const today = () =>
     new Intl.DateTimeFormat("en-CA", {
@@ -163,8 +182,19 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     return {
       problems: [...desk.problems, ...ledger.problems],
       signals: desk.demand_signal,
+      deskReady: desk.demand_signal.size > 0 && desk.complete.has("demand_signal"),
       customers: ledger.customer,
     };
+  }
+
+  function currentSales() {
+    const data = demand();
+    check(
+      data.deskReady,
+      "Can't verify sales in Production Demand Desk. Check its export files and try again.",
+      409,
+    );
+    return data;
   }
 
   // Only the fields other apps need. Notes and people's names stay here.
@@ -215,6 +245,56 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     } catch (e) {
       if (sharing !== e.message) console.error("Sharing failed: " + e.message);
       sharing = e.message;
+    }
+  }
+  const inUse = (c) => !!get("SELECT id FROM carrier WHERE id=?", c);
+  // Waiting for a label, or able to be printed again until it leaves.
+  const forLabel = (c) =>
+    shipments().filter(
+      (s) =>
+        s.label?.carrier === c &&
+        (s.status === "packed" || (s.status === "shipped" && !s.tracking)),
+    );
+  // Copies tracking numbers from the carriers' programs. A number someone typed is kept.
+  function collect(c, found) {
+    for (const s of shipments()) {
+      if (s.label?.carrier !== c || s.status === "cancelled") continue;
+      const labels = [...(found.get(s.id) ?? [])].filter(
+        ([n]) => !s.label.earlier.includes(n),
+      );
+      if (!labels.length || s.tracking !== s.label.tracking) continue;
+      const tracking = joined(
+        labels.filter(([, used]) => used).map(([n]) => n),
+      );
+      if (tracking === s.tracking) continue;
+      s.tracking = s.label.tracking = tracking;
+      ship(s, look("shipment", s.id).n);
+      const by = { id: s.label.uid, name: carriers[c].program };
+      publishShipment(by, s);
+      log(
+        by,
+        tracking ? `Label for ${s.id}: ${tracking}` : `Voided label of ${s.id}`,
+      );
+    }
+  }
+  // A file held open by the other program is tried again a few seconds later.
+  function exchange() {
+    for (const [c, files] of Object.entries(exchanges)) {
+      if (!inUse(c)) continue;
+      try {
+        files.write(forLabel(c));
+        if (files.changed()) {
+          const { found, done } = files.read();
+          transact(() => collect(c, found));
+          done();
+          files.write(forLabel(c));
+        }
+        carrying[c] = null;
+      } catch (e) {
+        if (carrying[c] !== e.message)
+          console.error(`${carriers[c].program}: ${e.message}`);
+        carrying[c] = e.message;
+      }
     }
   }
   function saveBackup() {
@@ -304,37 +384,77 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     made.save(n, { id, ...made.data, at: new Date().toISOString() });
     return { id };
   }
-  const discrepancies = (list, out, receipts, signals) => {
+  function discrepancies(list, out, from, desk, links, date) {
     const closed = new Map(all("SELECT * FROM closed").map((c) => [c.key, c]));
-    return checks({
+    const { found, notes } = checks({
       arrivals: list,
-      receipts,
+      links: from.complete?.has("receipt") && from.receipt.size ? links : null,
       shipments: out,
-      signals,
-      today: today(),
-    }).map((c) => {
+      signals: desk.deskReady ? desk.signals : null,
+      today: date,
+    });
+    const items = found.map((c) => {
       const { reason, name } = closed.get(c.key) ?? {};
       return { ...c, closed: reason ? { reason, name } : null };
     });
-  };
+    return { checks: items, checkNotes: notes };
+  }
+
+  // Check both new returns and packs saved before the arrival checks existed.
+  function checkReturn(s, date) {
+    if (s.kind !== "vendor_return") return;
+    const { a } = find(s.arrival);
+    check(
+      a.kind === "purchase" && a.status === "recorded",
+      "Check the original purchase arrival before returning these goods.",
+      409,
+    );
+    check(
+      !date || date >= a.arrived_date,
+      "Goods can't go back to the vendor before they arrived on " + a.arrived_date + ".",
+    );
+    const items = new Set(s.lines.map((l) => l.item));
+    const repeated = duplicateSerial(a.lines.filter((l) => items.has(l.item)));
+    check(
+      repeated === null,
+      "Check repeated serial " + repeated + " on " + a.id + " before returning this item.",
+      409,
+    );
+  }
 
   // Saves goods that leave now, or are packed and waiting.
   function outgoing(user, v, build) {
     shipper(user);
     check(typeof v.sent === "boolean", "Choose packed or shipped.");
-    return create("shipment", "SH-", v.key, () => ({
-      data: {
-        status: v.sent ? "shipped" : "packed",
-        ...build(),
-        ...(v.sent && { shipped_date: shippedOn(v.date, today()) }),
-        by: user.name,
-      },
-      save(n, full) {
-        ship(full, n);
-        publishShipment(user, full);
-        log(user, `${v.sent ? "Shipped" : "Packed"} ${full.id}`);
-      },
-    }));
+    return create("shipment", "SH-", v.key, () => {
+      const data = build();
+      data.status = v.sent ? "shipped" : "packed";
+      if (v.sent) data.shipped_date = shippedOn(v.date, today());
+      checkReturn(data, data.shipped_date);
+      data.by = user.name;
+      return {
+        data,
+        save(n, full) {
+          ship(full, n);
+          publishShipment(user, full);
+          log(user, `${v.sent ? "Shipped" : "Packed"} ${full.id}`);
+        },
+      };
+    });
+  }
+
+  // Check the same reservation before handing off the address and at pickup.
+  function checkPacked(s, date) {
+    check(
+      s.lines.every((l) => isSku(l.item)),
+      "A packed line has no valid item ID. Check the shipment before pickup.",
+      409,
+    );
+    if (s.kind === "sale") {
+      const { signals } = currentSales();
+      checkPickup(s, signals, shipments(), arrivals());
+      checkDestination(s, signals);
+    } else checkReturn(s, date);
   }
 
   const actions = {
@@ -402,11 +522,19 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
         "Goods from this arrival went back to the vendor. Cancel that shipment first.",
         409,
       );
-      check(
-        progress(a, shared().receipt) !== "posted",
-        "This arrival is posted. Undo its receipt in Purchasing Manager first.",
-        409,
-      );
+      if (a.kind === "purchase") {
+        const from = shared();
+        check(
+          from.complete?.has("receipt"),
+          "Check the receipt files in Purchasing Manager before cancelling.",
+          409,
+        );
+        check(
+          !receiptLinks([a], from.receipt).has(a.id),
+          "This arrival is posted. Undo its receipt in Purchasing Manager first.",
+          409,
+        );
+      }
       const reason = because(v);
       Object.assign(a, { status: "cancelled", reason, receipt: null });
       store(n, a);
@@ -419,14 +547,27 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       const { n, a } = find(v.id);
       check(a.status === "recorded", "This arrival is cancelled.", 409);
       check(a.kind === "purchase", "A customer return has no receipt.", 409);
-      if (v.receipt !== null)
+      const from = shared();
+      check(
+        from.complete?.has("receipt"),
+        "Check the receipt files in Purchasing Manager and try again.",
+        409,
+      );
+      if (v.receipt !== null) {
         check(
-          matches(a, shared().receipt, arrivals()).some(
-            (r) => r.id === v.receipt,
-          ),
+          !receiptLinks([a], from.receipt).has(a.id) &&
+            matches(a, from.receipt, arrivals()).some((r) => r.id === v.receipt),
           "That receipt can't be matched. Reload to see the latest receipts.",
           409,
         );
+      } else {
+        const receipt = from.receipt.get(a.receipt);
+        check(
+          receipt?.status === "posted" && !receipt.arrival,
+          "Only a manual match can be removed here. Check the receipt in Purchasing Manager.",
+          409,
+        );
+      }
       a.receipt = v.receipt;
       store(n, a);
       log(
@@ -438,8 +579,8 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     },
     shipment(user, v) {
       return outgoing(user, v, () => {
-        const { signals, customers } = demand();
-        const sale = sales(signals, customers, shipments()).find(
+        const { signals, customers } = currentSales();
+        const sale = sales(signals, customers, shipments(), arrivals()).find(
           (g) => g.id === v.sale,
         );
         const s = shipment(v, sale, customers);
@@ -467,23 +608,107 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       shipper(user);
       const { n, a: s } = look("shipment", v.id);
       check(s.status === "packed", "This shipment is no longer waiting.", 409);
-      if (s.kind === "sale") {
-        const desk = readDesk?.();
+      const date = shippedOn(v.date, today());
+      checkPacked(s, date);
+      check(
+        (v.previousCarrier === undefined || v.previousCarrier === s.carrier) &&
+          (v.previousTracking == null || v.previousTracking === s.tracking),
+        "The carrier or tracking number changed. Reload and check the label before pickup.",
+        409,
+      );
+      const details = carriage(v);
+      if (s.label) {
+        const carrier = carriers[s.label.carrier].name;
         check(
-          desk && !desk.problems.length,
-          "Can't verify delivery addresses. Check the Production Demand Desk files and try again.",
+          !details.carrier || details.carrier === carrier,
+          "Withdraw the existing label before changing carriers.",
           409,
         );
-        checkDestination(s, desk.demand_signal);
+        // A label may have been printed while this form was open.
+        details.carrier = carrier;
+        details.tracking ??= s.tracking;
       }
       Object.assign(s, {
         status: "shipped",
-        shipped_date: shippedOn(v.date, today()),
-        ...carriage(v),
+        shipped_date: date,
+        ...details,
       });
       ship(s, n);
       publishShipment(user, s);
       log(user, `Shipped ${s.id}`);
+    },
+    // Hands a packed shipment to a carrier's program, or takes it back when carrier is null.
+    label(user, v) {
+      shipper(user);
+      const { n, a: s } = look("shipment", v.id);
+      check(s.status === "packed", "This shipment is no longer waiting.", 409);
+      if (v.carrier === null) {
+        // Keep manually typed numbers when withdrawing the carrier's label.
+        const imported = s.label?.tracking && s.tracking === s.label.tracking;
+        if (imported) s.tracking = null;
+        delete s.label;
+        ship(s, n);
+        if (imported) publishShipment(user, s);
+        return log(user, `Took ${s.id} back from the carrier's program`);
+      }
+      check(
+        !s.label || s.label.carrier === v.carrier,
+        "Withdraw the existing label before changing carriers.",
+        409,
+      );
+      check(
+        typeof v.carrier === "string" &&
+          Object.hasOwn(carriers, v.carrier) && inUse(v.carrier),
+        "Turn that carrier on under Settings first.",
+        409,
+      );
+      checkPacked(s);
+      const { name, program } = carriers[v.carrier];
+      const to = address(v);
+      if (s.label?.carrier !== v.carrier) {
+        // Numbers already in the file belong to an older shipment with this number, from
+        // before a backup was restored, or to a label made before this.
+        let earlier;
+        try {
+          earlier = [
+            ...(exchanges[v.carrier].read().found.get(s.id)?.keys() ?? []),
+          ];
+        } catch (e) {
+          check(false, `Can't read the files of ${program}: ${e.message}`, 409);
+        }
+        // Only a number imported for this label can be replaced by later rows.
+        s.label = { carrier: v.carrier, tracking: null, earlier };
+      }
+      Object.assign(s.label, { to, uid: user.id });
+      s.carrier = name;
+      ship(s, n);
+      publishShipment(user, s);
+      log(user, `Sent ${s.id} to ${program}`);
+    },
+    carriers(user, v) {
+      admin(user);
+      check(!setup, setup);
+      for (const [c, { program }] of Object.entries(carriers)) {
+        check(typeof v[c] === "boolean", "Choose on or off.");
+        if (v[c] === inUse(c)) continue;
+        try {
+          // Turning it off also clears the addresses out of its folder.
+          exchanges[c].write(v[c] ? forLabel(c) : []);
+        } catch (e) {
+          check(
+            false,
+            `Can't write the files of ${program}: ${e.message}`,
+            409,
+          );
+        }
+        run(
+          v[c]
+            ? "INSERT INTO carrier VALUES(?)"
+            : "DELETE FROM carrier WHERE id=?",
+          c,
+        );
+        log(user, `Turned ${v[c] ? "on" : "off"} ${program}`);
+      }
     },
     delivered(user, v) {
       shipper(user);
@@ -519,13 +744,12 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     },
     // Closes a check that a person has looked into and that will not agree by itself.
     close(user, v) {
-      const { signals } = demand();
-      const c = discrepancies(
-        arrivals(),
-        shipments(),
-        shared().receipt,
-        signals,
-      ).find((c) => c.key === v.key && !c.closed);
+      const list = arrivals();
+      const from = shared();
+      const current = discrepancies(
+        list, shipments(), from, demand(), receiptLinks(list, from.receipt), today(),
+      );
+      const c = current.checks.find((c) => c.key === v.key && !c.closed);
       check(c, "That check has changed or is already closed.", 409);
       ({ receiver, shipper })[resolvers[c.code]](user);
       const reason = because(v);
@@ -587,24 +811,33 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     const from = shared();
     const list = arrivals();
     const out = shipments();
-    const { problems, signals, customers } = demand();
+    const desk = demand();
+    const { problems, signals, customers, deskReady } = desk;
+    const date = today();
+    const receiptsReady = from.complete?.has("receipt") ?? false;
+    const links = receiptLinks(list, from.receipt);
     return {
       user,
       setup,
       site: site?.name ?? null,
-      today: today(),
+      today: date,
       roles,
       problems: from.problems,
       // Shown only with outgoing goods, because receiving works without these files.
       shipping: {
         problems,
-        sales: sales(signals, customers, out),
+        deskReady,
+        sales: sales(signals, customers, out, list),
         customers: [...customers.values()]
           .filter((c) => c.status === "active")
           .map(({ id, name, address }) => ({ id, name, address }))
           .sort((a, b) => a.name.localeCompare(b.name)),
+        carriers: Object.entries(carriers)
+          .filter(([c]) => inUse(c))
+          .map(([id, c]) => ({ id, ...c, problem: carrying[id] ?? null })),
         shipments: out.map(({ deskAddressHash, ...s }) => ({
           ...s,
+          ...(s.status === "packed" && { address: s.label?.to ?? guess(s) }),
           counted: s.lines.every((l) =>
             signals.get(l.demand_signal)?.shipments?.includes(s.id),
           ),
@@ -615,10 +848,12 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
         })),
       },
       sharing,
-      checks: discrepancies(list, out, from.receipt, signals),
-      orders: orders(from, list),
+      ...discrepancies(list, out, from, desk, links, date),
+      orders: orders(from, list, links),
+      receiptsReady,
       arrivals: list.map((a) => {
-        const status = progress(a, from.receipt);
+        const linked = links.get(a.id) ?? [];
+        const status = progress(a, links);
         if (a.kind === "customer_return")
           return {
             ...a,
@@ -637,12 +872,22 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
           ...a,
           returnable: returnable(a, out),
           progress: status,
-          receipt: posting(a, from.receipt) ?? null,
-          matches: status === "waiting" ? matches(a, from.receipt, list) : [],
+          receipt: linked[0]?.id ?? null,
+          manualReceipt: linked.find((r) => !r.arrival)?.id ?? null,
+          matches:
+            receiptsReady && status === "waiting"
+              ? matches(a, from.receipt, list)
+              : [],
         };
       }),
       ...(user.role === "Admin" && {
         backup,
+        carriers: Object.entries(carriers).map(([id, c]) => ({
+          id,
+          ...c,
+          on: inUse(id),
+          folder: exchanges[id].folder,
+        })),
         people: all(
           "SELECT id,name,login,role,active FROM users ORDER BY name",
         ),
@@ -681,8 +926,21 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     return open(row);
   }
 
+  exchange();
   share();
   saveBackup();
+  function refreshCarriers() {
+    if (
+      Object.keys(exchanges).some(
+        (c) => inUse(c) && (carrying[c] || exchanges[c].changed()),
+      )
+    ) {
+      exchange();
+      share();
+    }
+  }
+  const watch = setInterval(refreshCarriers, 3000);
+  watch.unref();
   const timer = setInterval(() => {
     share();
     saveBackup();
@@ -713,13 +971,17 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       ),
     act(user, type, v, token) {
       if (!Object.hasOwn(actions, type)) throw new Problem("Not found.", 404);
+      // Import a recent void or reprint before comparing the pickup form.
+      if (type === "send") refreshCarriers();
       const result = transact(() => actions[type](user, v, token));
+      exchange();
       share();
       return result ?? {};
     },
     state,
     close() {
       clearInterval(timer);
+      clearInterval(watch);
       sql.close();
     },
   };

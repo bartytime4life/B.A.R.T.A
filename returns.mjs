@@ -1,5 +1,6 @@
 // The rules for goods that come back from a customer or go back to a vendor.
 import { check, count, past, words } from "./receiving.mjs";
+import { isSku } from "./reader.mjs";
 import { carriage } from "./shipping.mjs";
 
 const sum = (list, f) => list.reduce((n, x) => n + f(x), 0);
@@ -24,7 +25,10 @@ const sentBack = (arrival, line, shipments) =>
 export function returnable(arrival, shipments) {
   if (arrival.kind !== "purchase" || arrival.status !== "recorded") return [];
   return arrival.lines
-    .map((l, i) => {
+    .flatMap((l, i) => {
+      // Purchase lines can lack an item ID. Both the desk and Accounting
+      // require one on every shipment, including returns to a vendor.
+      if (!isSku(l.item)) return [];
       const gone = sentBack(arrival, l, shipments);
       const serials = gone.flatMap((x) => x.serials);
       return {
@@ -115,6 +119,15 @@ export function customerReturn(entry, shipment, today, arrivals) {
 
 // Turns goods going back to a vendor into a packed shipment, or refuses them.
 export function vendorReturn(entry, arrival, order, shipments) {
+  const untracked = new Set(
+    arrival.lines.filter((l) => !isSku(l.item)).map((l) => l.line),
+  );
+  check(
+    !Array.isArray(entry.lines) ||
+      !entry.lines.some((l) => untracked.has(l?.line)),
+    "Handle lines without an item ID in Purchasing Manager. No shipment was saved.",
+    409,
+  );
   const lines = returnable(arrival, shipments);
   check(lines.length, "Nothing on this arrival can go back.", 409);
   check(
