@@ -46,16 +46,57 @@ class Verification(unittest.TestCase):
         self.assertEqual(len(alerts), 1)
         for app in verify.APPS:
             self.assertIn(app, alerts[0])
-        good = self.monitor(self.listing(), 481, alerts.append)
+        partial = self.listing()
+        partial.remove(next(item for item in partial if item["Path"].startswith("records/")))
+        self.monitor(partial, 481, alerts.append)
+        self.assertEqual(len(alerts), 1)
+        good = self.monitor(self.listing(), 482, alerts.append)
         self.assertFalse(good["retry"])
         self.assertFalse(good["alerted_apps"])
+        self.monitor(self.listing(), 483, alerts.append)
+        self.assertEqual(alerts[1:], [verify.RECOVERY])
         before = self.listing()
         self.record(deleted=True, stamp=500)
         for t in (500, 620, 740):
             self.monitor(before, t, alerts.append)
-        self.assertEqual(len(alerts), 2)
+        self.assertEqual(len(alerts), 3)
         self.assertIn("Sales", alerts[-1])
         self.assertNotIn("Operations", alerts[-1])
+        self.monitor(self.listing(), 741, alerts.append)
+        self.assertEqual(alerts.count(verify.RECOVERY), 2)
+
+    def test_recovery_waits_for_other_apps_and_retries_blocked_toast(self):
+        alerts = []
+        stale = self.listing()
+        self.record()
+        for t in (0, 120, 240):
+            self.monitor(stale, t, alerts.append)
+        sales = self.listing()
+        self.record("Workflow")
+        self.monitor(sales, 241, alerts.append)
+        self.monitor([], 242, alerts.append)
+        self.monitor(self.listing()+[{"Path":"records/extra.json"}], 243, alerts.append)
+        self.assertEqual(len(alerts), 1)
+        def blocked(message):
+            self.assertEqual(message, verify.RECOVERY)
+            raise OSError()
+        self.assertIn("alert_error", self.monitor(self.listing(), 244, blocked))
+        self.monitor(self.listing(), 245, alerts.append)
+        self.monitor(self.listing(), 246, alerts.append)
+        self.assertEqual(alerts[1:], [verify.RECOVERY])
+
+    def test_disappearing_file_is_not_recovery(self):
+        alerts = []
+        stale = self.listing()
+        self.record()
+        for t in (0, 120, 240):
+            self.monitor(stale, t, alerts.append)
+        record = next((self.home/"Drafts").glob("*.json"))
+        record.unlink()
+        self.monitor(stale, 241, alerts.append)
+        self.assertEqual(len(alerts), 1)
+        self.monitor(self.listing(), 242, alerts.append)
+        self.assertEqual(alerts[1:], [verify.RECOVERY])
 
     def test_transient_and_conflicting_copies(self):
         stale = self.listing()

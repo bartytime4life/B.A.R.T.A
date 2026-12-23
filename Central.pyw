@@ -351,7 +351,9 @@ def show_verification():
             "Active drafts verified   " + str(count) if count else "No active drafts")
         sync_title.set(headline)
     retrying = report.get("retry") and config.get("folder") and apps
-    notice = ""
+    notice = report.get("alert_error", "") if config.get("folder") and apps else ""
+    if report.get("unresolved") and not retrying and not error:
+        notice = "Waiting for previously missing drafts to be verified before sending the recovery notification."
     if retrying:
         notice = report.get("alert_error") or ("Windows notified. Retrying automatically." if
                  report.get("alerted_apps") else "Retrying automatically before notifying you.")

@@ -15,6 +15,7 @@ APPS = ("Accounting", "Central Storage Backup", "Operations", "Production Demand
 REPORT = "draft-verification.json"
 RETRY_INTERVAL = 120
 RETRIES = 2
+RECOVERY = "All 8 apps are clear. Central verified all saved drafts and deletions against Google Drive."
 
 
 class Unavailable(Exception):
@@ -73,6 +74,8 @@ def windows_alert(message, validate=False):
             "-File", str(Path(__file__).with_name("Draft-Alert.ps1")), "-Message", message]
     if validate:
         args.append("-ValidateOnly")
+    if message == RECOVERY:
+        args.append("-Recovered")
     subprocess.run(args, capture_output=True, timeout=12, check=True,
                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
@@ -190,6 +193,21 @@ def handle_failures(home, result, previous, groups, matched, files, folder, noti
         result["alert_error"] = previous["alert_error"]
     result["retry"] = waiting
     result["alerted_apps"] = sorted(alerted & affected)
+    # Keep an incident open even if a different app is now the only one pending.
+    if alerted or previous.get("recovery_pending"):
+        unresolved = set(previous.get("unresolved", old)) | waiting.keys()
+        if not result["error"]:
+            for rows in matched.values():
+                unresolved.difference_update(hash_bytes(name.encode()) for name in rows)
+        result["recovery_pending"] = True
+        result["unresolved"] = sorted(unresolved)
+        if not (unresolved or waiting or result["error"] or result["extra"]):
+            try:
+                notify(RECOVERY)
+            except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+                result["alert_error"] = "Windows recovery notification unavailable. Central will try again."
+            else:
+                result["recovery_pending"] = False
 
 
 def inspect(home, reader=online, *, notify=None, clock=time.time):

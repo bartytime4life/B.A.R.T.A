@@ -18,6 +18,8 @@ During updates, edited tabs keep their document and reconnect to the new server.
 
 #### Verify Google Drive uploads
 
+After a failure alert, Central remembers which drafts still need verification across restarts. It sends one **Google Drive draft sync restored** notification once all eight apps are clear and no unmatched online files remain. A blocked recovery notification is retried after the next successful check.
+
 Open **Central Storage Backup > Google Drive draft sync**. Central compares the workspace marker, file sizes and SHA-256 checksums with Google's online metadata using the existing Demand Desk Google Drive connection. The API access is read-only. Central retries transfers through the connected Google Drive desktop folder. Connect Google Drive in Demand Desk under Purchasing if Central reports missing or expired access.
 
 While pending, Central checks about every two minutes with the panel open. It can resubmit missing drafts or deletions, replace older copies and receive verified newer copies. Conflicting versions with identical timestamps are left intact for review. An unreachable service or an unverified workspace triggers verification retries without writing to that workspace. After two spaced retries, another failure sends a grouped Windows notification. The message distinguishes an unavailable check from a pending transfer and excludes draft contents. Each app can alert again once it recovers. Central keeps checking and retries blocked notifications. Disconnecting draft sync turns off retries and alerts.

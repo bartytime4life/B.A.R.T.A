@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Message,
-    [switch]$ValidateOnly
+    [switch]$ValidateOnly,
+    [switch]$Recovered
 )
 $ErrorActionPreference = 'Stop'
 $appId = 'BusinessSuite.CentralStorageBackup'
@@ -14,8 +15,14 @@ New-ItemProperty -LiteralPath $key -Name DisplayName -Value 'Central Storage Bac
 $sender = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($appId)
 if ($sender.Setting -and $sender.Setting -ne 'Enabled') { throw 'Windows notifications are disabled.' }
 $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
-$xml.LoadXml('<toast><visual><binding template="ToastGeneric"><text>Google Drive draft sync needs attention</text><text>' +
-    [Security.SecurityElement]::Escape($Message) + '</text><text>Open Central Storage Backup to review draft sync.</text></binding></visual></toast>')
+$title = 'Google Drive draft sync needs attention'
+$detail = '<text>Open Central Storage Backup to review draft sync.</text>'
+if ($Recovered) {
+    $title = 'Google Drive draft sync restored'
+    $detail = ''
+}
+$xml.LoadXml('<toast><visual><binding template="ToastGeneric"><text>' + $title + '</text><text>' +
+    [Security.SecurityElement]::Escape($Message) + '</text>' + $detail + '</binding></visual></toast>')
 $toast = [Windows.UI.Notifications.ToastNotification]::new($xml)
 $toast.Group = 'DraftSync'
 $toast.Tag = 'Pending'
