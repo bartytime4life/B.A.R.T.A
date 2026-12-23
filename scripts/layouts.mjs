@@ -30,7 +30,7 @@ async function exercise(width, height) {
   };
   async function capture(name) {
     await page.screenshot({ path:`${out}${name}-${width}.png` });
-    const wide = await page.evaluate(() => ['html','main','dialog[open]','.panel'].flatMap(s =>
+    const wide = await page.evaluate(() => ['html','main','dialog[open]','.panel','.help table'].flatMap(s =>
       [...document.querySelectorAll(s)].filter(el => el.scrollWidth > el.clientWidth + 1).map(el => [s, el.scrollWidth, el.clientWidth])));
     assert.deepEqual(wide, [], `${name} is wider than the ${width} pixel screen`);
   }
@@ -101,6 +101,14 @@ async function exercise(width, height) {
     assert.equal(await page.locator('.connect .info-card').count(), 6);
     await page.locator('.connect .info-card h3').filter({ hasText:'Sales' }).waitFor();
     await capture('connections');
+    // The question mark opens the help at the topic of the page, in one tab.
+    const [help] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', { name:'Help' }).click()]);
+    await help.waitForLoadState();
+    assert.match(help.url(), /\/help#connections$/);
+    await help.close();
+    await page.goto(`http://127.0.0.1:${server.address().port}/help`);
+    await page.getByRole('heading', { name:'Help', exact:true }).waitFor();
+    await capture('help');
     assert.deepEqual(errors, []);
   } finally { await page.close(); server.close(); server.closeAllConnections(); }
 }

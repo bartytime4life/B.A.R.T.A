@@ -134,13 +134,21 @@ test('a link from another website opens a page and nothing else', async t => {
   await page('/api/setup', manager);
   const from = (mode, dest) => ({ headers:{ 'sec-fetch-site':'cross-site', 'sec-fetch-mode':mode, 'sec-fetch-dest':dest } });
   const link = from('navigate', 'document');
-  assert.match((await page('/', undefined, 200, link)).body, /<title>/);
+  for (const path of ['/','/help']) assert.match((await page(path, undefined, 200, link)).body, /<title>/);
   for (const path of ['/api/session','/api/state','/api/refresh']) await page(path, undefined, 403, link);
   await page('/api/tasks', { action:'create' }, 403, link);
   await page('/', undefined, 403, from('navigate', 'iframe'));
   await page('/', undefined, 403, from('cors', 'empty'));
   await page('/app.js', undefined, 403, from('no-cors', 'script'));
   await page('/', undefined, 403, { headers:{ ...link.headers, host:'other.example.test' } });
+});
+
+test('the help page needs no sign-in and has all its files', async t => {
+  const page = (await workspace(t).start())();
+  const { body } = await page('/help');
+  const parts = [...body.matchAll(/(?:src|href)="(?!https?:|#)([^"]+)"/g)].map(m => new URL(m[1], 'http://127.0.0.1/help').pathname);
+  assert.ok(parts.length > 3);
+  for (const path of new Set(parts)) assert.ok((await page(path)).body.length, path);
 });
 
 test('people and their work survive a restart, and the other apps\' files are never touched', async t => {
@@ -200,7 +208,7 @@ test('Workflow is useful alone, and the sample resets', async t => {
   const { body } = await alone('/api/state');
   assert.deepEqual([body.site, body.tasks.length], [null, 1]);
   const sample = (await start({}, true))();
-  for (const path of ['/','/app.js','/style.css','/mark.svg']) assert.ok((await sample(path)).body.length);
+  for (const path of ['/','/app.js','/style.css','/mark.svg','/help','/help.css']) assert.ok((await sample(path)).body.length);
   const task = (await sample('/api/state')).body.tasks[0];
   await sample('/api/tasks', { action:'take', id:task.id, version:task.version });
   await sample('/api/team', { login:'x' }, 404);

@@ -29,7 +29,7 @@ svg { width:19px; height:19px; flex:none; stroke:currentColor; fill:none; stroke
 .stack.small { gap:6px }
 .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px }
 .button,.icon { border-radius:9px; padding:0 15px; min-height:42px; justify-content:center; border:1px solid #d7e1dc; background:white; font-size:13px; white-space:nowrap; font-weight:620; box-shadow:0 1px 2px #17362b08 }
-.icon { width:41px; padding:0; flex:none }
+.icon { width:41px; padding:0; flex:none; color:inherit }
 .button:hover,.icon:hover,.chip:hover { background:#edf3ef }
 .primary { color:white; background:var(--accent); border-color:var(--accent) }
 .primary:hover { background:#0a5544 }
@@ -145,6 +145,7 @@ label input,label select,label textarea { color:var(--ink); font-weight:420; fon
 .auth .brand { padding:0; margin-bottom:26px }
 .auth .card { padding:30px }
 .auth p { margin-top:9px; margin-bottom:23px }
+.auth .link { color:#cfe3db; margin:18px 0 0 2px }
 .loading { text-align:center; margin:30vh auto }
 .sample { background:#e7f2fa; color:#265e8c }
 .soon { background:#fcf1d9; color:#875713 }

@@ -15,7 +15,8 @@ const icons = {
   refresh:'M20 4v6h-6m6 0a8 8 0 1 0-1 7',
   search:'M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0M15.5 15.5 21 21',
   logout:'M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5',
-  info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.5'
+  info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.5',
+  help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9.4a3 3 0 1 1 4.6 2.5q-1.6 1-1.6 2.3M12 17v.5'
 };
 const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
 const brand = '<div class="brand"><img src="/mark.svg" alt="">Workflow</div>';
@@ -23,6 +24,9 @@ const button = (action, label, kind = '', symbol = '') =>
   `<button type="button" class="button ${kind}" data-action="${action}">${symbol ? icon(symbol) : ''}${label}</button>`;
 const tool = (action, symbol, label, kind = '') =>
   `<button type="button" class="icon ${kind}" data-action="${action}" title="${label}" aria-label="${label}">${icon(symbol)}</button>`;
+// Reuse one help tab, so that reading help does not fill the browser with them.
+const help = (topic, content, kind = 'icon') =>
+  `<a class="${kind}" href="/help#${topic}" target="workflow-help" ${kind === 'icon' ? 'title="Help" aria-label="Help"' : ''}>${content}</a>`;
 const badge = (kind, label) => `<span class="badge ${kind}">${esc(label)}</span>`;
 const date = value => new Date(value + 'T12:00:00').toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' });
 // Details from the records carry dates as YYYY-MM-DD.
@@ -119,7 +123,7 @@ function auth(setup) {
     <p class="muted">${setup ? 'Set up the first account on this computer. You can add colleagues under Team.' : 'Use the account from your Workflow manager.'}</p>
     <form class="stack" id="${setup ? 'setup' : 'login'}">${credentials(setup)}
     <div class="error" role="alert"></div><button class="button primary">${setup ? 'Create account' : 'Sign in'}${icon('arrow')}</button></form>
-    </div></div></section>`;
+    </div>${help(setup ? 'start' : 'sign-in', setup ? 'What is Workflow?' : 'Help with signing in', 'link')}</div></section>`;
 }
 async function start() {
   const session = await api('session');
@@ -182,7 +186,7 @@ function render() {
     <main>
       ${demo ? `<div class="demo-note">${icon('info')}Sample workspace · Fictional records from December 22, 2026. Changes reset on restart.</div>` : ''}
       <div class="between heading"><div><h1>${pages[page]}</h1><p class="muted">${esc(site?.name || 'Local workspace')} · ${date(data.today)}</p></div>
-        <div class="row">${tool('refresh', 'refresh', 'Refresh records')}
+        <div class="row">${help(page, icon('help'))}${tool('refresh', 'refresh', 'Refresh records')}
         ${canWrite() && ['mine','all'].includes(page) ? button('new', 'New task', 'primary', 'plus') : ''}
         ${page === 'team' ? button('addMember', 'Add member', 'primary', 'plus') : ''}</div>
       </div>

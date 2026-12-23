@@ -1,0 +1,81 @@
+/* The help page. Colors, badges and buttons come from style.css, so they always
+   match the app. */
+.help { font-size:15px; line-height:1.6 }
+.help .wrap { width:min(1160px,100%); margin:0 auto; padding-inline:clamp(16px,3vw,32px) }
+.help .top { background:radial-gradient(ellipse at top left,#235e50,#0d322c 75%); color:#dfefe8; padding:26px 0 34px }
+.help .top .brand { padding:0 }
+.help .top .button { background:#ffffff14; border-color:#ffffff2e; color:white; box-shadow:none }
+.help .top .button:hover { background:#ffffff26 }
+.help .top h1 { color:white; margin-top:34px; font-size:clamp(30px,4vw,42px) }
+.help .top p { max-width:620px; font-size:17px; margin-top:8px }
+.quick { list-style:none; padding:0; margin:28px 0 0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px }
+.quick a { display:block; height:100%; padding:15px 17px; border-radius:12px; background:#ffffff12; border:1px solid #ffffff24; color:#c9ded6; font-weight:480; font-size:13.5px }
+.quick a:hover { background:#ffffff20 }
+.quick b { display:block; color:white; font-size:15px; font-weight:640; letter-spacing:-.01em }
+
+.layout { display:grid; grid-template-columns:200px minmax(0,1fr); gap:clamp(24px,4vw,56px); align-items:start; padding-block:34px 70px }
+.layout>nav { position:sticky; top:24px; display:grid; gap:1px; font-size:14px }
+.layout>nav b { font-size:11px; font-weight:670; text-transform:uppercase; letter-spacing:.085em; color:var(--dim); padding:0 10px 8px }
+.layout>nav a { padding:6px 10px; border-radius:7px; color:#3d5850; font-weight:530 }
+.layout>nav a:hover { background:#e9f1ec }
+.help main { padding:0; margin:0; max-width:none; display:grid; gap:22px }
+.help section { background:white; border:1px solid var(--line); border-radius:var(--radius); padding:clamp(20px,3vw,34px); scroll-margin-top:18px; display:grid; grid-template-columns:minmax(0,1fr); gap:16px }
+.help section:target { border-color:#78ad98; box-shadow:0 0 0 3px #56b9a333 }
+.help h2 { font-size:25px }
+.help section ul { padding-left:20px; display:grid; gap:8px }
+.help section a { text-decoration:underline; text-underline-offset:2px }
+.help code { font:13px/1.5 ui-monospace, Consolas, monospace; background:#eef4f0; border-radius:5px; padding:2px 6px; overflow-wrap:anywhere }
+.help .badge { display:inline-flex; vertical-align:baseline }
+.help figure { margin:4px 0 }
+.help figure img { display:block; width:100%; height:auto }
+.tip { background:#edf4e1; color:#385928; padding:13px 16px; border-radius:10px }
+
+.steps { list-style:none; padding:0; counter-reset:step; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px }
+.steps li { counter-increment:step; background:var(--page); border-radius:12px; padding:16px }
+.steps li::before { content:counter(step); display:grid; place-items:center; width:30px; height:30px; border-radius:50%; background:var(--forest); color:var(--lime); font-weight:700; margin-bottom:12px }
+.steps h3 { font-size:16px; letter-spacing:-.015em }
+.steps p { font-size:14px; line-height:1.5; margin-top:5px; color:#405c54 }
+.keys { list-style:none; padding:0; counter-reset:key; display:grid; grid-template-columns:1fr 1fr; gap:14px 28px }
+.keys li { counter-increment:key; position:relative; padding-left:40px }
+.keys li::before { content:counter(key); position:absolute; left:0; top:-1px; display:grid; place-items:center; width:27px; height:27px; border-radius:50%; background:var(--forest); color:white; font-size:13px; font-weight:700; box-shadow:0 0 0 2px var(--lime) }
+
+.help table { font-size:14px }
+.help th { letter-spacing:.055em }
+.help th,.help td { padding:11px 14px; vertical-align:top }
+.help th:first-child,.help td:first-child { padding-left:14px }
+.help details { border:1px solid var(--line); border-radius:11px }
+.help summary { padding:13px 16px; font-weight:620; cursor:pointer; border-radius:11px }
+.help summary:hover { background:#f7faf7 }
+.help summary:focus-visible { outline:3px solid #56b9a3; outline-offset:2px }
+.help details p { padding:0 16px 15px }
+.help dl { margin:0; display:grid; grid-template-columns:110px minmax(0,1fr); gap:12px 18px }
+.help dt { font-weight:650 }
+.help dd { margin:0 }
+
+@media(max-width:1000px){
+  .quick,.steps { grid-template-columns:1fr 1fr }
+}
+@media(max-width:820px){
+  .layout { grid-template-columns:minmax(0,1fr); padding-block:18px 50px }
+  .layout>nav { position:static; grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); background:white; border:1px solid var(--line); border-radius:var(--radius); padding:16px 8px }
+  .layout>nav b { grid-column:1/-1 }
+}
+@media(max-width:620px){
+  .help .top { padding-block:18px 24px }
+  .help .top h1 { margin-top:24px }
+  .steps,.keys,.help dl { grid-template-columns:minmax(0,1fr) }
+  .help dl { gap:4px } .help dd { margin-bottom:12px }
+  /* Rows become small cards, because three columns do not fit on a phone. */
+  .help thead { display:none }
+  .help table,.help tbody,.help tr,.help td { display:block }
+  .help tr { border-top:1px solid var(--line); padding:12px 0 }
+  .help td,.help td:first-child { border:0; padding:2px 0 }
+  .help td:first-child { font-weight:650 }
+}
+@media print {
+  .help .top { background:none; color:black; padding:0 }
+  .help .top h1,.help .top .brand { color:black }
+  .quick,.layout>nav,.help .top .button { display:none }
+  .layout { display:block }
+  .help section { border:0; padding:14px 0; break-inside:avoid-page }
+}

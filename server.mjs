@@ -19,7 +19,11 @@ import { digestOf, readReport, siteDate } from './lib/report.mjs';
 import { duties, kinds } from './lib/steps.mjs';
 
 const files = new Map([['/', ['index.html','text/html']], ['/style.css',['style.css','text/css']],
-  ['/app.js',['app.js','text/javascript']], ['/mark.svg',['mark.svg','image/svg+xml']]]);
+  ['/app.js',['app.js','text/javascript']], ['/mark.svg',['mark.svg','image/svg+xml']],
+  // The help page also opens from disk, so its pictures keep the paths they have there.
+  ['/help',['help.html','text/html']], ['/help.css',['help.css','text/css']],
+  ['/docs/art/life-light.svg',['../docs/art/life-light.svg','image/svg+xml']],
+  ['/docs/screens/my-work-guide.webp',['../docs/screens/my-work-guide.webp','image/webp']]]);
 const headers = {
   'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'no-referrer',
   'Cross-Origin-Resource-Policy':'same-origin', 'Cross-Origin-Opener-Policy':'same-origin', 'X-Frame-Options':'DENY',
