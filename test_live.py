@@ -25,6 +25,29 @@ class Online(unittest.TestCase):
             db.executescript("PRAGMA journal_mode=WAL; CREATE TABLE counts(n); INSERT INTO counts VALUES(0); "
                              "CREATE TABLE sessions(id); INSERT INTO sessions VALUES(1);")
 
+    def test_existing_desk_monitor(self):
+        monitor = self.base / "ProductionDemandDesk"
+        monitor.mkdir()
+        old = self.base / "Other desk"
+        old.mkdir()
+        (old / "server.cjs").touch()
+        (old / "unrelated.txt").write_text("private")
+        with closing(sqlite3.connect(old / "desk.sqlite")) as db:
+            db.executescript("CREATE TABLE orders(n); INSERT INTO orders VALUES(42);")
+        config = monitor / "monitor-config.json"
+        config.write_text(live.json.dumps({"root": str(old)}), encoding="utf-8-sig")
+        env = {"LOCALAPPDATA": str(self.base)}
+        paths = live.discover(self.base, self.base, env)
+        self.assertEqual(paths["overrides/desk.sqlite"], old / "desk.sqlite")
+        package, _ = live.archive(paths, self.store, False)
+        restore = self.base / "restore"
+        live.unpack(package, restore)
+        with closing(sqlite3.connect(restore / "data/overrides/desk.sqlite")) as db:
+            self.assertEqual(db.execute("SELECT n FROM orders").fetchone(), (42,))
+        self.assertFalse(list(restore.rglob("unrelated.txt")))
+        env["DESK_DB"] = str(self.db)
+        self.assertEqual(live.discover(self.base, self.base, env)["overrides/desk.sqlite"], self.db)
+
     def test_reinstall_folder_names(self):
         (self.base / "Purchasing Manager").rename(self.base / "purchasing-manager")
         (self.base / "Shipping & Receiving").rename(self.base / "bartytime4life-Shipping---Receiving-main")

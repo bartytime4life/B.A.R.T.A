@@ -19,3 +19,4 @@ status.json
 running.lock
 Central Storage Backups/
 .publish/
+/dist/

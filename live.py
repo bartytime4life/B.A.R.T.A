@@ -58,6 +58,17 @@ def discover(base, home, env):
         if folder.is_dir() or name in registered:
             paths["projects/" + name] = folder
     require(paths, "No installed business apps found")
+    # A pre-suite Windows monitor can still be running a different checkout.
+    # Include only its active SQLite file, never the rest of a synced folder.
+    desk = paths.get("projects/Production-demand-desk")
+    if desk and env.get("LOCALAPPDATA") and not (env.get("DESK_DB") or env.get("DESK_DATA_ROOT")):
+        config = Path(env["LOCALAPPDATA"]) / "ProductionDemandDesk/monitor-config.json"
+        if config.is_file():
+            root = json.loads(config.read_text(encoding="utf-8-sig")).get("root")
+            if root and Path(root).is_absolute() and not str(root).startswith("\\\\"):
+                active = absolute(root)
+                if active != desk and (active / "server.cjs").is_file() and (active / "desk.sqlite").is_file():
+                    paths["overrides/desk.sqlite"] = active / "desk.sqlite"
     for key, default in (("SALES_HOME", ".barta-sales"), ("WORKFLOW_HOME", ".workflow")):
         folder = absolute(env.get(key) or home / default)
         if folder.exists() or env.get(key):
