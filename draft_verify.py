@@ -1,4 +1,4 @@
-"""Read-only verification of Central draft snapshots against Google Drive metadata."""
+"""Check online metadata, retry safe Drive folder transfers and report persistent failures."""
 from datetime import datetime, timezone
 from pathlib import Path
 import hashlib
@@ -13,6 +13,8 @@ import suite_drafts as drafts
 APPS = ("Accounting", "Central Storage Backup", "Operations", "Production Demand Desk",
         "Purchasing Manager", "Sales", "Shipping & Receiving", "Workflow")
 REPORT = "draft-verification.json"
+RETRY_INTERVAL = 120
+RETRIES = 2
 
 
 class Unavailable(Exception):
@@ -65,7 +67,132 @@ def inventory(home):
     return groups
 
 
-def inspect(home, reader=online):
+def windows_alert(message, validate=False):
+    powershell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    args = [str(powershell), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned",
+            "-File", str(Path(__file__).with_name("Draft-Alert.ps1")), "-Message", message]
+    if validate:
+        args.append("-ValidateOnly")
+    subprocess.run(args, capture_output=True, timeout=12, check=True,
+                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
+def retry_record(home, folder, name, entry, files, repeat, verified):
+    """Only restage missing uploads or replace a provably older mounted copy."""
+    source = home / "Drafts" / name
+    target = folder / name
+    remote = files.get("records/" + name)
+    digest = ((remote or {}).get("Hashes") or {}).get("sha256")
+    if target.is_symlink() or folder.is_symlink() or folder.is_junction():
+        return
+    mounted = None
+    if target.exists():
+        mounted = drafts.read(target)
+        if mounted != entry:
+            if type(mounted["time"]) is not int or mounted["time"] >= entry["time"]:
+                return
+            # Never replace data that may be arriving from another computer.
+            if remote and digest != hash_bytes(target.read_bytes()):
+                return
+        elif not repeat or (remote and (not digest or digest != verified)):
+            return
+    elif remote and (not digest or digest not in (verified, hash_bytes(source.read_bytes()))):
+        return
+    # Recheck the source after the online request and before publishing.
+    if (drafts.read(source) == entry and drafts.cloud(home) == folder and
+            (drafts.read(target) == mounted if target.exists() else mounted is None)):
+        drafts.put(target, entry)
+
+
+def receive(home, folder, files, groups):
+    """Accept incoming records only after the mounted bytes match the online copy."""
+    local = {name: entry for rows in groups.values() for name, entry in rows.items()}
+    if folder.is_symlink() or folder.is_junction():
+        return False
+    changed = False
+    for path, meta in files.items():
+        name = path.removeprefix("records/")
+        if name == path or not drafts.NAME.fullmatch(name):
+            continue
+        prior = local.get(name)
+        source = folder / name
+        target = home / "Drafts" / name
+        try:
+            if source.is_symlink() or source.stat().st_size > drafts.LIMIT:
+                continue
+            data = source.read_bytes()
+            if hash_bytes(data) != (meta.get("Hashes") or {}).get("sha256"):
+                continue
+            entry = json.loads(data)
+            if type(entry["time"]) is not int or (prior and prior["time"] >= entry["time"]):
+                continue
+            if drafts.cloud(home) == folder and (drafts.read(target) == prior if target.exists() else prior is None):
+                drafts.put(target, entry)
+                changed = True
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return changed
+
+
+def handle_failures(home, result, previous, groups, matched, files, folder, notify, now):
+    # Keep the grace period across edits so continuous typing cannot mask an outage.
+    old = previous.get("retry", {})
+    alerted = set(previous.get("alerted_apps", []))
+    affected = set()
+    verified = previous.get("verified_files", {})
+    result["verified_files"] = {}
+    waiting = {}
+    due_alerts = set()
+    if result["extra"]:
+        groups = {app: dict(rows) for app, rows in groups.items()}
+        known = {name for rows in groups.values() for name in rows}
+        for path in files:
+            name = path.removeprefix("records/")
+            if path != name and drafts.NAME.fullmatch(name) and name not in known:
+                groups.setdefault("Unassigned", {})[name] = None
+                result["apps"].setdefault("Unassigned", dict(active=0, last=None))["status"] = "Pending"
+    for app, rows in groups.items():
+        for name, entry in rows.items():
+            key = hash_bytes(name.encode())
+            if not result["error"] and name in matched.get(app, {}):
+                result["verified_files"][key] = matched[app][name]
+                continue
+            if key in verified:
+                result["verified_files"][key] = verified[key]
+            affected.add(app)
+            prior = old.get(key, {})
+            attempt = prior.get("attempts", 0)
+            if now >= prior.get("next", 0):
+                if not result["error"] and entry is not None:
+                    # Limit re-writing identical mounted files while Drive is stalled.
+                    try:
+                        retry_record(home, folder, name, entry, files,
+                                     attempt < RETRIES or attempt % 12 == 0, verified.get(key))
+                    except (OSError, ValueError, KeyError, TypeError):
+                        pass  # Keep the local copy and retry this slot on the next cycle.
+                attempt += 1
+                prior = dict(prior, attempts=attempt, next=now+RETRY_INTERVAL)
+                if attempt > RETRIES and app not in alerted:
+                    due_alerts.add(app)
+            waiting[key] = prior
+            row = result["apps"][app]
+            row["attempts"] = max(row.get("attempts", 0), attempt)
+    if due_alerts:
+        names = ", ".join(sorted(due_alerts))
+        reason = "Cannot verify Google Drive uploads" if result["error"] else "Drafts still pending"
+        try:
+            notify(f"{reason} after two retries. Affected apps include {names}.")
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+            result["alert_error"] = "Windows alert unavailable. Check notification settings for Central Storage Backup."
+        else:
+            alerted.update(due_alerts)
+    elif affected - alerted and previous.get("alert_error"):
+        result["alert_error"] = previous["alert_error"]
+    result["retry"] = waiting
+    result["alerted_apps"] = sorted(alerted & affected)
+
+
+def inspect(home, reader=online, *, notify=None, clock=time.time):
     path = home / REPORT
     previous = drafts.read(path) if path.exists() else {}
     config = home / "draft-sync.json"
@@ -75,6 +202,8 @@ def inspect(home, reader=online):
     problem = ""
     extra = 0
     matched = {}
+    folder = None
+    files = {}
     groups = {name: {} for name in APPS}
     try:
         groups = inventory(home)
@@ -82,7 +211,6 @@ def inspect(home, reader=online):
         if not folder:
             raise Unavailable("Draft sync is off. Connect Google Drive in Draft recovery.")
         raw = (folder.parent / "workspace.json").read_bytes()
-        files = {}
         for item in reader():
             name = item["Path"]
             if name in files:
@@ -94,6 +222,8 @@ def inspect(home, reader=online):
                     (meta.get("Hashes") or {}).get("sha256") == hash_bytes(data))
         if not agrees("workspace.json", raw):
             raise Unavailable("Google Drive workspace does not match this PC. Check your account or wait for upload.")
+        if notify and cfg.get("folder") and cfg == drafts.read(config) and receive(home, folder, files, groups):
+            groups = inventory(home)
         expected = set()
         for app, rows in groups.items():
             matched[app] = {}
@@ -147,6 +277,8 @@ def inspect(home, reader=online):
             status = "No local records"
         result["apps"][app] = dict(status=status, active=count, matches=len(confirmed), total=len(rows),
                                     last=last, signature=signature)
+    if notify and cfg.get("folder") and cfg == drafts.read(config):
+        handle_failures(home, result, previous, groups, matched, files, folder, notify, clock())
     drafts.put(path, result)
     return result
 
@@ -161,9 +293,11 @@ def check(due=False):
         except OSError:
             return
         report = home / REPORT
-        if due and report.exists() and time.time() - report.stat().st_mtime < 240:
-            return
-        inspect(home)
+        if due and report.exists():
+            interval = RETRY_INTERVAL if drafts.read(report).get("retry") else 240
+            if time.time() - report.stat().st_mtime < interval:
+                return
+        inspect(home, notify=windows_alert)
 
 
 if __name__ == "__main__":

@@ -25,6 +25,75 @@ class Verification(unittest.TestCase):
     def check(self, listing=None):
         return verify.inspect(self.home, self.listing if listing is None else lambda:listing)
 
+    def monitor(self, listing, seconds, notify):
+        return verify.inspect(self.home, lambda: listing, clock=lambda: seconds, notify=notify)
+
+    def test_grouped_retries_recovery_and_new_outage(self):
+        stale = self.listing()
+        alerts = []
+        for app in verify.APPS:
+            self.record(app)
+        for path in (self.root/"records").glob("*.json"):
+            path.unlink()
+        for t in (0, 1, 119, 120, 239):
+            report = self.monitor(stale, t, alerts.append)
+            self.assertEqual(len(report["retry"]), 8)
+            self.assertEqual(len(self.listing()), 9)
+            self.assertFalse(alerts)
+        for t in (240, 360, 480):
+            self.record(stamp=t)
+            self.monitor(stale, t, alerts.append)
+        self.assertEqual(len(alerts), 1)
+        for app in verify.APPS:
+            self.assertIn(app, alerts[0])
+        good = self.monitor(self.listing(), 481, alerts.append)
+        self.assertFalse(good["retry"])
+        self.assertFalse(good["alerted_apps"])
+        before = self.listing()
+        self.record(deleted=True, stamp=500)
+        for t in (500, 620, 740):
+            self.monitor(before, t, alerts.append)
+        self.assertEqual(len(alerts), 2)
+        self.assertIn("Sales", alerts[-1])
+        self.assertNotIn("Operations", alerts[-1])
+
+    def test_transient_and_conflicting_copies(self):
+        stale = self.listing()
+        alerts = []
+        self.record()
+        self.monitor(stale, 0, alerts.append)
+        self.assertFalse(self.monitor(self.listing(), 120, alerts.append)["retry"])
+        mounted = next((self.root/"records").glob("*.json"))
+        original = drafts.read(mounted)
+        conflict = dict(original, items=[{"value":"other PC"}])
+        drafts.put(mounted, conflict)
+        self.monitor(self.listing(), 240, alerts.append)
+        self.assertEqual(drafts.read(mounted), conflict)
+        self.assertEqual(drafts.read(self.home/"Drafts"/mounted.name), original)
+        drafts.put(mounted, dict(conflict, time=200))
+        self.assertFalse(self.monitor(self.listing(), 360, alerts.append)["retry"])
+        self.assertEqual(drafts.read(self.home/"Drafts"/mounted.name)["time"], 200)
+        self.assertFalse(alerts)
+
+    def test_unavailable_notifications_and_disabled_sync(self):
+        alerts = []
+        def blocked(message):
+            raise OSError("disabled")
+        for t in (0, 120, 240):
+            self.monitor([], t, alerts.append)
+        self.record()
+        for t in (300, 420, 540):
+            report = self.monitor([], t, blocked)
+        self.assertIn("alert_error", report)
+        self.monitor([], 541, alerts.append)
+        self.assertFalse(alerts)
+        self.monitor([], 660, alerts.append)
+        self.assertIn("Cannot verify", alerts[0])
+        drafts.put(self.home/"draft-sync.json", {})
+        for t in (800, 920, 1040):
+            self.assertNotIn("retry", self.monitor([], t, alerts.append))
+        self.assertEqual(len(alerts), 1)
+
     def test_all_apps_and_no_history(self):
         empty = self.check()["apps"]
         self.assertEqual(len(empty),8)

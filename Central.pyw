@@ -335,7 +335,11 @@ def show_verification():
         row = apps.get(name, {})
         pending += row.get("status") == "Pending"
         label = "Not checked" if error else row.get("status", "Waiting")
-        values = (name, row.get("active","—"), label, local_time(row.get("last")))
+        attempts = row.get("attempts", 0) if config.get("folder") else 0
+        state = label
+        if attempts:
+            state = ("Unverified" if error else "Pending") + f" · retry {attempts}"
+        values = (name, row.get("active","—"), state, local_time(row.get("last")))
         if not table.exists(name):
             table.insert("", "end", iid=name)
         table.item(name, values=values, tags=(label,))
@@ -346,13 +350,20 @@ def show_verification():
             "Review unmatched drafts" if report.get("extra") or "Unassigned" in apps else
             "Active drafts verified   " + str(count) if count else "No active drafts")
         sync_title.set(headline)
+    retrying = report.get("retry") and config.get("folder") and apps
+    notice = ""
+    if retrying:
+        notice = report.get("alert_error") or ("Windows notified. Retrying automatically." if
+                 report.get("alerted_apps") else "Retrying automatically before notifying you.")
     sync_info.set("Last check   " + local_time(report.get("checked")) + "   ·   Local time\n" +
                   (error or (f"{report['extra']} online files have no local match. Wait for Drive to finish syncing."
-                             if report.get("extra") else "Checks run every five minutes while Central is open.")))
+                             if report.get("extra") else "")) + " " +
+                  (notice or "Checks run every five minutes while Central is open."))
     folder = HOME / "Drafts"
     changed = folder.is_dir() and (not report.get("checked") or
         folder.stat().st_mtime > datetime.fromisoformat(report["checked"]).timestamp())
-    if verification is None and (not last_started or time.monotonic() - last_started >= (30 if changed else 300)):
+    interval = 30 if changed else draft_verify.RETRY_INTERVAL if retrying else 300
+    if verification is None and (not last_started or time.monotonic() - last_started >= interval):
         verify_drive()
 
 
