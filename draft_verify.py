@@ -229,6 +229,8 @@ def inspect(home, reader=online, *, notify=None, clock=time.time):
     matched = {}
     folder = None
     files = {}
+    history_files = {}
+    workspace_mismatch = False
     groups = {name: {} for name in APPS}
     try:
         groups = inventory(home)
@@ -238,6 +240,9 @@ def inspect(home, reader=online, *, notify=None, clock=time.time):
         raw = (folder.parent / "workspace.json").read_bytes()
         for item in reader():
             name = item["Path"]
+            if name.startswith("history/"):
+                history_files[name] = item if name not in history_files else {}
+                continue
             if name in files:
                 raise Unavailable("Duplicate names found in Google Drive. Check the draft folder.")
             files[name] = item
@@ -246,6 +251,7 @@ def inspect(home, reader=online, *, notify=None, clock=time.time):
             return (not meta.get("IsDir") and meta.get("Size") == len(data) and
                     (meta.get("Hashes") or {}).get("sha256") == hash_bytes(data))
         if not agrees("workspace.json", raw):
+            workspace_mismatch = True
             raise Unavailable("Google Drive workspace does not match this PC. Check your account or wait for upload.")
         if notify and cfg.get("folder") and cfg == drafts.read(config) and receive(home, folder, files, groups):
             groups = inventory(home)
@@ -312,6 +318,15 @@ def inspect(home, reader=online, *, notify=None, clock=time.time):
             draft_history.record(home, cfg.get("space"), epoch, pending, retried, verified, problem)
         except (sqlite3.Error, OSError, ValueError):
             result["history_error"] = "Could not save sync history. Check available disk space and file access."
+        else:
+            if workspace_mismatch:
+                result["history_sync"] = "History saved locally. Waiting for the correct Google Drive workspace."
+            elif cfg.get("folder"):
+                try:
+                    result["history_sync"] = draft_history.sync(home, cfg["space"], folder, APPS,
+                                                                None if problem else history_files)
+                except (sqlite3.Error, OSError, ValueError, TypeError, KeyError, RecursionError):
+                    result["history_sync"] = "History saved locally. Retrying Google Drive on the next check."
     drafts.put(path, result)
     return result
 

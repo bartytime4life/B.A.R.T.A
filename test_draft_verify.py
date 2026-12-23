@@ -39,7 +39,7 @@ class Verification(unittest.TestCase):
         for t in (0, 1, 119, 120, 239):
             report = self.monitor(stale, t, alerts.append)
             self.assertEqual(len(report["retry"]), 8)
-            self.assertEqual(len(self.listing()), 9)
+            self.assertEqual(sum(item["Path"].startswith("records/") for item in self.listing()), 8)
             self.assertFalse(alerts)
         for t in (240, 360, 480):
             self.record(stamp=t)
@@ -101,6 +101,82 @@ class Verification(unittest.TestCase):
         self.assertEqual(len(alerts), 1)
         self.monitor(self.listing(), 241, alerts.append)
         self.assertEqual(alerts[-1], verify.RECOVERY)
+
+    def test_shared_history_same_incident_ids_all_apps_and_recovery(self):
+        other = self.home.parent / "second"
+        drafts.connect(self.root.parent, other)
+        space = drafts.read(self.root/"workspace.json")["space"]
+        pending = {app: {app} for app in verify.APPS}
+        def sync(home):
+            return history.sync(home, space, drafts.cloud(home), verify.APPS,
+                                {row["Path"]:row for row in self.listing()})
+        for home in (self.home, other):
+            history.record(home, space, 100, pending, set(pending), set(), "")
+            sync(home)
+        for home in (self.home, other):
+            self.assertIn("verified", sync(home))
+            self.assertEqual(len(history.read_page(home, combined=True)), 16)
+            self.assertEqual(len(history.read_page(home, combined=True, computer="This PC")), 8)
+            self.assertEqual(len(history.computers(home)), 3)
+        history.record(self.home, space, 150, {}, set(), set(pending), "")
+        self.assertEqual(history.read_page(other, "Sales", combined=True)[1][4], "Ongoing")
+        sync(self.home)
+        sync(other)
+        sync(other)
+        remote = history.computers(other)[-1]
+        rows = history.read_page(other, combined=True, computer=remote)
+        self.assertEqual(len(rows), 8)
+        for row in rows:
+            self.assertEqual(row[2:6], (100,150,"Recovered",1))
+            self.assertEqual([r[1] for r in history.read_page(other, incident=row[0])],
+                             ["Recovered","Retry","Failure"])
+        self.assertEqual(len(list((self.root/"history").glob("*.json"))), 2)
+        drafts.put(other/"draft-sync.json", {})
+        self.assertEqual(len(history.read_page(other, combined=True)), 8)
+        self.assertEqual(history.read_page(other, incident=rows[0][0]), [])
+
+    def test_history_catchup_and_corruption(self):
+        from unittest.mock import patch
+        other = self.home.parent/"second"
+        drafts.connect(self.root.parent, other)
+        space = drafts.read(self.root/"workspace.json")["space"]
+        def run(home):
+            return verify.inspect(home,self.listing,notify=lambda m:None)
+        with patch.object(history, "BATCH", 2):
+            for n in range(5):
+                history.record(self.home, space, n, {"Sales":{"private-slot"}}, {"Sales"}, set(), "")
+            run(self.home)
+            files = sorted((self.root/"history").glob("*.json"))
+            self.assertEqual(len(files), 3)
+            self.assertNotIn("private-slot",files[0].read_text())
+            saved = files[0].read_bytes()
+            files[0].write_text("broken")
+            self.assertIn("incomplete", run(other)["history_sync"])
+            self.assertFalse(history.read_page(other, combined=True))
+            files[0].write_bytes(saved)
+            run(other)
+            row, = history.read_page(other, combined=True)
+            self.assertEqual(row[5], 5)
+            self.assertEqual(len(history.read_page(other, incident=row[0])), 6)
+            self.assertEqual(run(other)["error"], "")
+            self.assertEqual(history.read_page(other, combined=True), [row])
+
+    def test_workspace_isolation_and_online_confirmation(self):
+        alerts = []
+        first = self.listing()
+        self.record()
+        self.monitor([], 10, alerts.append)
+        self.assertFalse((self.root/"history").exists())
+        self.assertIn("Waiting", self.monitor(first, 20, alerts.append)["history_sync"])
+        # The recovery itself adds an event that needs one more online check.
+        self.assertIn("Waiting", self.monitor(self.listing(), 30, alerts.append)["history_sync"])
+        self.assertIn("verified", self.monitor(self.listing(), 31, alerts.append)["history_sync"])
+        another = self.home.parent / "different Drive"
+        another.mkdir()
+        self.root = drafts.connect(another,self.home)
+        self.monitor(self.listing(), 40, alerts.append)
+        self.assertTrue(all(event[2] >= 40 for path in (self.root/"history").glob("*.json")
+                            for event in drafts.read(path)["events"]))
 
     def test_recovery_waits_for_other_apps_and_retries_blocked_toast(self):
         alerts = []
