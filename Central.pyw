@@ -1,9 +1,11 @@
 """Windows control panel for Central Storage Backup."""
 import os
+import re
 import json
 import subprocess
 import sys
 import tkinter as tk
+import msvcrt
 from uuid import UUID, uuid4
 from tkinter import ttk, filedialog, messagebox
 from pathlib import Path
@@ -70,17 +72,64 @@ def dialog(action):
 
 initial_version = installed_version()
 draft_key = "BUSINESS_SUITE_PANEL_DRAFT"
-draft_id = UUID(os.environ.pop(draft_key)) if draft_key in os.environ else uuid4()
+preferred = UUID(os.environ.pop(draft_key)) if draft_key in os.environ else None
+
+
+def claim_panel():
+    # Windows releases the byte lock even on sudden process termination.
+    existing = [p for p in HOME.glob("panel-*.json") if re.fullmatch("panel-[a-f0-9]{32}", p.stem)]
+    existing.sort(key=lambda p: p.stat().st_mtime_ns if p.exists() else 0, reverse=True)
+    for slot in [preferred, *(UUID(p.stem[6:]) for p in existing), UUID(int=0), uuid4()]:
+        if slot is None:
+            continue
+        handle = (HOME / f"panel-{slot.hex}.lock").open("a+b")
+        try:
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            return slot, handle
+        except OSError:
+            handle.close()
+    raise OSError("Unable to reserve a draft")
+
+
+draft_id, panel_lock = claim_panel()
 draft_path = HOME / f"panel-{draft_id.hex}.json"
 
 
+def checkpoint():
+    if form_values() == saved_values:
+        draft_path.unlink(missing_ok=True)
+        return
+    draft = {name: [flag.get(), path.get()] for name, (flag, path) in rows.items()}
+    tmp = draft_path.with_suffix(".tmp")
+    with tmp.open("w", encoding="utf8") as stream:
+        json.dump(draft, stream)
+        stream.flush()
+        os.fsync(stream.fileno())
+    tmp.replace(draft_path)
+    if load(draft_path) != draft:
+        raise OSError("Draft verification failed")
+
+
+retry_save = None
+
+
+def autosave(*args):
+    global retry_save
+    if retry_save is not None:
+        root.after_cancel(retry_save)
+        retry_save = None
+    try:
+        checkpoint()
+        root.title("Central Storage Backup" + (" - draft saved" if draft_path.exists() else ""))
+    except (ValueError, OSError):
+        root.title("Central Storage Backup - draft write failed, retrying")
+        retry_save = root.after(2500, autosave)
+
+
 def restart_panel():
-    if form_values() != saved_values:
-        draft = {name: [flag.get(), path.get()] for name, (flag, path) in rows.items()}
-        save(draft_path, draft)
-        if load(draft_path) != draft:
-            raise OSError("Draft verification failed")
-        os.environ[draft_key] = draft_id.hex
+    checkpoint()
+    os.environ[draft_key] = draft_id.hex
     try:
         os.execv(sys.executable, [sys.executable, *sys.argv])
     finally:
@@ -152,6 +201,8 @@ def apply():
         settings.clear()
         settings.update(selected)
         saved_values[:] = form_values()
+        checkpoint()
+        root.title("Central Storage Backup")
         messagebox.showinfo("Saved", "Your choices apply to the next backup.")
     except (ValueError, OSError) as error:
         messagebox.showerror("Check folder", str(error))
@@ -187,6 +238,9 @@ if draft_path.exists():
         if name in rows:
             rows[name][0].set(enabled)
             rows[name][1].set(folder)
-    draft_path.unlink(missing_ok=True)
+    root.title("Central Storage Backup - draft restored")
+for pair in rows.values():
+    for variable in pair:
+        variable.trace_add("write", autosave)
 refresh()
 root.mainloop()

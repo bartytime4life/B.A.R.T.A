@@ -12,11 +12,17 @@ Run the latest installer **once on each older Windows installation**, using the 
 
 Apps already open before restart support was installed need one normal close and relaunch after everyone has saved their work. Windows sign-out is unnecessary. After that, the running app watches its installed revision and restarts after an update. Closed apps stay closed. Demo servers and separate services outside the enrolled suite keep their own lifecycle.
 
-Leave browser tabs open during updates. Each edited tab takes an in-memory draft before acknowledging the restart. It keeps its editor, selected files and pending rows in the same document, reconnects to the updated server and restores field values and focus automatically. The guard sends only readiness and a page identifier. It never submits records or copies passwords into drafts. Untouched pages reload. Edited pages pick up new browser code on the next normal page load. The previous confirmation prompt disappears once the new client has loaded.
+During updates, edited tabs keep their document and reconnect to the new server. This preserves in-memory details such as file selections. Untouched pages reload. Edited pages pick up new browser code on the next normal page load. A suspended tab can delay a restart. Sign in again when an app requires it. The Demand Desk tray waits for open reviews and active exports. Keep both the installation folder and the suite update state in place.
 
-Browser drafts cover automatic server restarts only. Closing, manually refreshing or crashing the tab discards its memory. A suspended tab can delay an update. Apps can still require sign-in. Sales and Workflow reopen the original editor after the same user signs back in with the same role. Keep using Save to commit finished work.
+### Recovering drafts
 
-Central Storage writes and verifies a private, per-window destination draft under Central Storage Backups, restores it on relaunch and removes the draft. Unapplied changes stay unapplied. The panel waits for open dialogs and backups and retries on a write failure. The Demand Desk tray waits for open reviews and active exports. The restart guard never forces an old process to stop. Keep both the installed application folder and the suite update state in place.
+In an enrolled app, edits to supported controls write to a local browser journal and then IndexedDB with strict durability. Reopen the same app address in the same normal browser profile, with the same app account and workspace. The most recent available draft opens automatically. Separate tabs have independent drafts in browsers supporting Web Locks. Nothing is submitted automatically. Save finished work normally. Closing the tab preserves the draft. Using the editor's own cancel or discard control can remove it.
+
+Examples include Sales quotes, Workflow tasks and notes, purchase orders and requisitions, Shipping and Receiving forms, Demand Desk workspace and planning inputs, Accounting journal entries and new bills or invoices, and Operations filters. If the layout or source record has changed, or a form cannot be rebuilt, a recovered draft can show the saved fields separately for copying. Passwords, sign-in steps, selected files, hidden controls and some specialized editors are excluded. A file must be reselected after reopening the browser.
+
+Browser drafts can contain private business information. Use a separate Windows and browser profile for each person. Account and workspace matching controls automatic display. It does not encrypt browser storage or isolate people sharing a browser profile. Browser drafts are local to the browser and are outside the suite archives and cloud copies. Private mode, clearing site data, storage eviction, or changing the host or port can prevent recovery. If a storage warning appears, keep the tab open and save the record. A sudden power cut can lose changes that have not finished writing.
+
+Central writes each destination edit to a per-window file under Central Storage Backups, flushes it to disk, atomically replaces the previous draft and verifies the result. Reopening the panel restores pending choices without activating cloud destinations. Saving or reverting the choices clears the draft. The panel waits for open dialogs and backups before restarting and retries failed writes.
 
 The task reads the official GitHub release, verifies its publisher, SHA-256 asset digest and eight revisions, and requires a successful Central Storage backup before applying changes. It preserves user files and settings. An edited program file blocks that app. Interrupted writes are rolled back on the next check. Git checkouts require Git, the original HTTPS remote, a clean main branch and a fast-forward. No branch changes or forced resets are performed. A separate development checkout used by an existing monitor is left in place.
 
@@ -37,6 +43,7 @@ python suite/build.py
 python suite/test_install.py --fresh-runtimes
 python suite/test_restarts.py
 python suite/test_restarts.py --browser
+python suite/test_restarts.py --disk
 ~~~
 
 The build uses committed Central Storage HEAD, the local suite scripts and each companion's origin/main. It prints the commit IDs and the executable's SHA-256 digest. The resulting **dist/BusinessSuiteSetup.exe** contains source from all eight public repositories. No Git history or local working data is packaged.

@@ -104,6 +104,11 @@ setTimeout(()=>process.exit(2),60000).unref();
                                        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
             try:
                 wait(lambda: len(starts()) == 1)
+                if '--disk' in sys.argv and not entry.endswith('.pyw'):
+                    node = BASE.parent/'Purchasing Manager/node_modules/playwright'
+                    subprocess.run(['node', Path(__file__).with_name('test_disk.cjs'), node, base, app],
+                                   cwd=root, check=True, timeout=48)
+                    return
                 if '--browser' in sys.argv:
                     node = BASE.parent/'Purchasing Manager/node_modules/playwright'
                     page = '/login' if entry == 'src/online.py' else '/'
@@ -112,10 +117,17 @@ setTimeout(()=>process.exit(2),60000).unref();
                     assert len(starts()) == (2 if app in ('Sales', 'Workflow') else 3)
                     return
                 if entry.endswith('.pyw'):
-                    time.sleep(1)
-                    version('b')
+                    wait(lambda: any("unfinished" in p.read_text()
+                                     for p in (home/'Central Storage Backups').glob('panel-*.json')))
+                    if '--disk' in sys.argv:
+                        process.kill()  # Only the disposable, hidden test panel.
+                        process.wait(timeout=5)
+                        process = subprocess.Popen([exe, entry], cwd=root, env=env, stdout=log, stderr=log)
+                    else:
+                        time.sleep(.5)
+                        version('b')
                     wait(lambda: json.loads((root/'restored').read_text()) ==
-                         [[True, "unfinished"], [False, ""], False, False])
+                         [[True, "unfinished"], [False, ""], False, True])
                 else:
                     page = '/login' if entry == 'src/online.py' else '/'
                     wait(lambda: bool(get('/_suite/00000000-0000-0000-0000-000000000000/idle', True)))
@@ -152,5 +164,8 @@ if __name__ == '__main__':
     cases.append(('Accounting','src/online.py'))
     if '--browser' in sys.argv:
         cases = [case for case in cases if not case[1].endswith('.pyw')]
+    if '--disk' in sys.argv:
+        cases = [case for case in cases if case[1] != 'src/online.py' and
+                 (not os.environ.get('DRAFT_TEST') or case[0] in os.environ['DRAFT_TEST'].split(','))]
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         list(pool.map(exercise, cases))
