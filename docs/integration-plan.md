@@ -1,6 +1,6 @@
 # Integration plan: Shipping & Receiving with its sister apps
 
-Status: 22 December 2026. The approach is agreed. Steps 0 to 3 are merged. Step 4 is built and in review as pull requests. Step 5 is not started.
+Status: 22 December 2026. The approach is agreed. Steps 0 to 4 are merged. Step 5, the last one, is built and in review as pull requests.
 
 Written from the code of the three sister apps, listed under [Sources](#sources). The app here is new, written in Node like Purchasing Manager.
 
@@ -66,7 +66,7 @@ An arrival number can be posted once. Purchasing refuses a second receipt for it
 4. The desk raises the sale's fulfilled quantity and reduces finished stock.
 5. Ledger offers a draft customer invoice for the shipped units. A person checks and posts it.
 
-**One stock reduction per line.** The shipment line names the app that holds the item's stock. The desk handles finished goods. Purchasing handles purchased items, for example vendor returns. The other app ignores that line. The desk sells only finished goods, so every line in step 4 says `desk`, and Purchasing starts reading shipments with vendor returns in step 5.
+**One stock reduction per line.** The shipment line names the app that holds the item's stock. The desk handles finished goods. Purchasing handles purchased items, for example vendor returns. The other app ignores that line. The desk sells only finished goods, so every line in step 4 says `desk`, and Purchasing reads shipments with vendor returns since step 5.
 
 ### Freight and returns
 
@@ -140,6 +140,15 @@ New checks for step 5, using the next free numbers in `reconciliation.json`:
 | R16 | A receipt whose quantity differs from its arrival |
 | R17 | A shipment with no customer invoice after the allowed days |
 | R18 | More units shipped than sold |
+
+How step 5 was settled:
+
+- Both returns start from what was recorded: a customer return from its shipment, a vendor return from its arrival.
+- A person in the desk says whether returned units are refunded or still owed. Damaged units stay out of stock.
+- Purchasing asks which units to take out, because damaged ones may never have gone in. The order keeps its received quantity.
+- Ledger works out what to credit from what was shipped, returned and invoiced.
+- Each check runs where its data already is: R15, R16 and R18 in Shipping, R17 in Ledger. They run whenever the page is read, not only at night. A person can close one with a reason, and it opens again if its figures change.
+- Version 0.2.3 adds optional fields only: `returns` on a demand signal, `demand_signal` and `description` on arrival lines, `arrival` on a shipment, and `purchase_order`, `po_line`, `lot` and `serials` on shipment lines.
 
 ## What Shipping must do
 
