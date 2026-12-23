@@ -97,6 +97,7 @@ test('all drawers render and exported evidence is scoped to the right view',asyn
   const result=JSON.parse(await downloads[0].text());
   assert.equal(result.records,undefined);
   assert.equal(result.dispatch,undefined);
+  assert.equal(result.returns,undefined);
   assert.equal(result.findings.length,6);
   assert.equal(result.digest,data.digest);
   input('query','PO-4002');
@@ -155,4 +156,21 @@ test('a cancelled departure stays searchable with its review and filtered queue 
   assert.match(el('drawer').innerHTML,/Check billing for a cancelled shipment/);
   assert.match(el('drawer').innerHTML,/Remaining<\/small><b>8/);
   assert.match(el('drawer').innerHTML,/SH-8004/);
+});
+
+test('return filters and both source paths work from the offline demo',()=>{
+  const {el,route,input,click,data}=screen();
+  route('returns');
+  input('filter','pending');
+  assert.match(el('list').innerHTML,/AV-5011/);
+  assert.doesNotMatch(el('list').innerHTML,/AV-5010/);
+  input('filter','vendor');
+  input('query','PO-4001');
+  assert.match(el('list').innerHTML,/SH-8006/);
+  click('returned',data.returns.findIndex(x=>x.id==='SH-8006'));
+  assert.match(el('drawer').innerHTML,/Linked order lines/);
+  click('returned',data.returns.findIndex(x=>x.id==='AV-5010'));
+  assert.match(el('drawer').innerHTML,/Undamaged<\/dt><dd>1/);
+  assert.match(el('drawer').innerHTML,/DS-2004/);
+  assert.match(el('drawer').innerHTML,/SH-8005/);
 });

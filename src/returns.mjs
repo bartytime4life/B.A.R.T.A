@@ -57,7 +57,7 @@ export function reviewReturns(data, has) {
       } else if (!sale.shipments?.includes(source.id)) {
         state = 'review'; note = 'Desk counted this return without counting the original shipment.';
       } else {
-        state = 'applied'; note = 'Demand Desk has removed these units from fulfillment. Check invoicing and credits in Ledger.';
+        state = 'applied'; note = 'Demand Desk has removed these units from fulfillment. Confirm whether the customer needs a replacement or a credit. Check Ledger before issuing either.';
       }
       add({ id: a.id, kind: 'customer', source: a.shipment, sourceLine: l.po_line,
         line: l.line, date: a.arrived_date, signal, item: l.item, qty: l.qty, damaged: l.damaged_qty,

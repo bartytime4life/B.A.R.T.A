@@ -257,3 +257,23 @@ test('accept Ledger freight without a PO and preserve microsecond timestamps', t
   publish(root, 'ledger', [[invoice]]);
   assert.equal(readSnapshot(root).feeds.ledger.state, 'invalid');
 });
+
+test('invalid return IDs or line references reject the source without rejecting its peers',t=>{
+  for (const returns of [['AV-0001','AV-0001'],['SH-0001'],false]) {
+    const root=folder(t);
+    publish(root,'desk',[[event('desk','demand_signal','DS-0001',{
+      status:'confirmed',kind:'sale',qty:4,item:'BIKE',due_date:'2026-12-23',returns
+    })]]);
+    publish(root,'purchasing',[[vendor()]]);
+    const snapshot=readSnapshot(root);
+    assert.equal(snapshot.feeds.desk.state,'invalid');
+    assert.equal(snapshot.feeds.purchasing.state,'verified');
+  }
+  const root=folder(t);
+  publish(root,'shipping',[[event('shipping','arrival','AV-0001',{
+    status:'recorded',kind:'customer_return',shipment:null,purchase_order:null,
+    arrived_date:'2026-12-22',carrier:null,tracking:null,
+    lines:[{line:1,po_line:1,item:'BIKE',qty:1,damaged_qty:0,lot:null,serials:[]}]
+  })]]);
+  assert.equal(readSnapshot(root).feeds.shipping.state,'invalid');
+});

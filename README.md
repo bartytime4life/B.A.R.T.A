@@ -21,7 +21,8 @@ Open [Operations on this computer](http://127.0.0.1:4350/). Stop it with Ctrl+C.
 3. Open **Dock arrivals**. AV-5003 has no published receipt link. Check for an existing receipt in Shipping and Purchasing before recording another.
 4. In **Outbound**, open **DS-2002**. Of 30 units sold, 10 have shipped and 2 are packed. Demand Desk already counts 6 of those 10. That leaves 18 to pack.
 5. Search for **SH-8004** in **Outbound**. Open the sale, then the billing reminder. Shipping cancelled a departure. Check the original shipment and any credits in Ledger before shipping or billing again.
-6. Open **Checks & feeds** for the inputs and limits behind each check. Export the filtered queue as CSV or all current findings and coverage as JSON. Keep exports private.
+6. Open **Returns**. Search **SH-8005** to compare a two-bike return already counted by Desk with one still awaiting review. Open **SH-8006** under vendor returns to trace two racks back to their original order.
+7. Open **Checks & feeds** for the inputs and limits behind each check. Export the filtered queue as CSV or all current findings and coverage as JSON. Keep exports private.
 
 ## Connect an existing site
 
@@ -42,9 +43,9 @@ Select **Refresh** after a source app publishes. Operations rejects an invalid c
 
 | App | Shared folder setting | Records to expect |
 | --- | --- | --- |
-| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | `DESK_DATA_ROOT` | Sales, forecasts, net material requirements |
+| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | `DESK_DATA_ROOT` | Sales, forecasts, net material requirements and acknowledged returns |
 | [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | `PURCHASING_DATA_ROOT` | Vendors, items, stock by bin, requests, purchase orders, receipts |
-| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | `SHIPPING_DATA_ROOT` | Arrivals and, on outbound-capable versions, shipments |
+| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | `SHIPPING_DATA_ROOT` | Arrivals and shipments. Customer and vendor returns require a producer that publishes the 0.2.3 return links. |
 | [Ledger / Accounting](https://github.com/bartytime4life/Accounting) | `LEDGER_DATA_ROOT` | Order-linked vendor bills and their payment status. Customer sharing is optional on supporting versions. |
 
 ```mermaid

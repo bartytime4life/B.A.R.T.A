@@ -87,14 +87,17 @@ function orderLines(data, has, returns) {
 }
 
 // Display only an allowlist of operational fields. Outboxes may contain private extensions.
-const fields = new Set(('status name item kind qty fulfilled_qty shipments returns shipment need_date release_date due_date stock_from sources ' +
+const fields = new Set(('status name item kind qty fulfilled_qty need_date release_date due_date stock_from ' +
   'base_unit available warehouse bin vendor purchase_order requisition arrived_date received_date ' +
   'arrival shipped_date invoice_date total credited paid currency unit price line po_line mr received_qty ' +
   'description damaged_qty demand_signal tracking_type standard_cost terms_days amount payment_date vendor_invoice').split(' '));
-function select(record) {
-  return Object.fromEntries(Object.entries(record).filter(([k, v]) =>
-    fields.has(k) && (['string', 'number', 'boolean'].includes(typeof v) ||
-      (['sources','shipments','returns'].includes(k) && Array.isArray(v) && v.every(s => typeof s === 'string')))));
+function select(record, type) {
+  const values = Object.fromEntries(Object.entries(record).filter(([k, v]) =>
+    fields.has(k) && ['string', 'number', 'boolean'].includes(typeof v)));
+  if (type === 'arrival' && record.shipment) values.shipment = record.shipment;
+  const links = type === 'demand_signal' ? ['shipments','returns'] : type === 'material_requirement' ? ['sources'] : [];
+  for (const key of links) if (Array.isArray(record[key])) values[key] = record[key];
+  return values;
 }
 
 function history(events) {
@@ -103,9 +106,9 @@ function history(events) {
     const k = JSON.stringify([e.type, e.id]);
     if (!records.has(k)) records.set(k, { id: e.id, type: e.type, module: e.module, versions: [] });
     const row = records.get(k);
-    const values = select(e.record);
+    const values = select(e.record, e.type);
     if (e.type === 'customer') delete values.name;
-    if (Array.isArray(e.record.lines)) values.lines = e.record.lines.filter(l => l && typeof l === 'object' && !Array.isArray(l)).map(select);
+    if (Array.isArray(e.record.lines)) values.lines = e.record.lines.filter(l => l && typeof l === 'object' && !Array.isArray(l)).map(l => select(l));
     row.versions.push({ rev: e.rev, at: e.at, batch: e.batch, values });
   }
   for (const row of records.values()) row.versions.sort((a, b) => b.rev - a.rev);

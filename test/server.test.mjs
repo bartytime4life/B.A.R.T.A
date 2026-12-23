@@ -82,6 +82,7 @@ test('optional report archive keeps only summaries, does not overwrite or accept
   assert.equal(summary.records,undefined);
   assert.equal(summary.orders,undefined);
   assert.equal(summary.dispatch,undefined);
+  assert.equal(summary.returns,undefined);
 });
 
 test('02:00 follows site time and catches up on the spring-forward gap',()=>{

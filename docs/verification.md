@@ -33,3 +33,18 @@ npm run test:browser
 ```
 
 Chrome runs at 1440×900, 1024×768, 768×1024, 390×844 and 320×640. The two phone profiles emulate touch. Checks include navigation, queue counts and filters, order history, browser downloads, the offline sample, the captured cancellation, and the four-source order trace. Screenshots go to `dist/layouts`. CI keeps the **operations-layouts** artifact for seven days. These checks cover Operations in Chrome, without certifying physical devices or other browser engines.
+
+## Returns and mixed-version sites
+
+A fresh run of the same 22 steps used [Shipping #2](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/commit/8f83ad95d2afa664adc9e85e40f13f9f9a05f1ea), [Desk](https://github.com/bartytime4life/production-demand-desk/commit/baf1a6fe84640bffac58b10fd1d98629ba6795b5), [Purchasing](https://github.com/bartytime4life/purchasing-manager/commit/3737f653f0ec065798caa0a462ef5d92a434cfa2) and [Ledger](https://github.com/bartytime4life/Accounting/commit/1bb512717f682c4ab0de886568b39f7fd99a26d4). All four feeds verified on the same site with Shipping publishing 0.2.2 and the other apps publishing 0.2.3.
+
+The returns exercise used the same three apps with a separate test build of Shipping from [PR #4](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/pull/4), which includes [PR #3](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/pull/3). The [captured example](../test/fixtures/returns) came from [7c189ed](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/commit/7c189ed2b289f4fb05327195549e93d77d85cc32). The refund, credit and vendor return sequence also ran on [46f9e40](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/commit/46f9e4012e5def7ee7c515122a58ddc108ef57aa). These trials do not establish that a deployed Shipping instance publishes returns.
+
+| Step | What the applications showed |
+| --- | --- |
+| Customer sent back two bikes from SH-0001 | AV-0002 listed one damaged unit. Desk restocked one usable bike after review. |
+| Refund | Desk reduced the sale to eight. Ten shipped less two acknowledged returns left eight fulfilled, zero to ship. Ledger credited $900 once. Repeating the credit step did not duplicate it. |
+| Replacement scenario, separate copy | Desk retained ten sold and eight fulfilled, leaving two due. Ledger also offered a credit. The operator needs to reconcile the customer's choice before acting. |
+| Vendor return | SH-0003 linked to AV-0001. Purchasing reduced available wheels from 40 to 38. After cancellation and reversal, stock returned to 40. The posted receipt stayed at 40. |
+
+The [returns test](../test/returns.test.mjs) replays 27 batches containing 28 revisions at the point before the vendor return was cancelled. It also varies the evidence to test replacement, pending and inconsistent returns. Only synthetic outboxes are included. The Desk decision and accounting entries remain in their respective apps. A browser download or scheduled summary omits the returns table.
