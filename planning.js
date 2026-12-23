@@ -156,6 +156,17 @@ el("single").onclick=()=>preset([0,0,0,1000]);
 el("steady").onclick();
 if(typeof location!=="undefined" && location.hash==="#desk"){
   const saved=sessionStorage.getItem("deskPlan");
+  if(!saved && globalThis.suiteDrafts){
+    const id=localStorage.getItem("deskId");
+    if(id)fetch("/api/desks").then(r=>r.ok?r.json():[]).then(list=>{
+      const record=list.find(r=>r.id===id);
+      if(record){
+        sessionStorage.setItem("deskPlan",JSON.stringify({...Ops.analyze(record.data).input,
+          name:record.data.config.name,deskId:id,version:record.version}));
+        location.reload();
+      }
+    }).catch(()=>{});
+  }
   if(saved){
     const initial=JSON.parse(saved);
     function showDesk(snapshot){
@@ -176,6 +187,9 @@ if(typeof location!=="undefined" && location.hash==="#desk"){
     display(products[current]);
     }
     showDesk(initial);
+    if(globalThis.suiteDrafts) fetch("/api/session").then(r=>r.json()).then(s=>{
+      if(!s.required||s.user)planDrafts(s.user?.id??"local",initial.deskId,initial.version);
+    }).catch(()=>{});
     if(initial.deskId&&location.protocol==="http:"){
       let edited=false,version=initial.version;
       document.addEventListener("input",e=>{if(e.target!==el("product"))edited=true});
@@ -196,3 +210,17 @@ if(typeof location!=="undefined" && location.hash==="#desk"){
     }
   }else el("scenario").textContent="Snapshot unavailable. Showing example data. Reopen from Operations.";
 }
+
+function planDrafts(owner,id,version){
+  globalThis.suiteDrafts?.start(["Planner",owner,id],{
+    active:()=>true, root:()=>document.body,
+    context:()=>({length:weeks.length,current,version}),
+    open(d){
+      if(version!==d.version||!Number.isInteger(d.length)||d.length<1||d.length>520)return false;
+      if(weeks.length!==d.length)setupInputs(d.length);
+      current=d.current;return true;
+    },
+    after:render
+  });
+}
+if(globalThis.suiteDrafts&&location.hash!=="#desk")planDrafts("local","example",0);

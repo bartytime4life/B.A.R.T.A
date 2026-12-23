@@ -101,6 +101,7 @@ async function save(action,id=active){
     }
     if(action.type==="config"&&action.config.products?.length===c.products.length+1)
       selected=action.config.products.at(-1).name;
+    globalThis.suiteDrafts?.discard();
     dirty=false;active=id;
     if(action.type==="create")page=0;
     await refresh(true);notice(action.editors?"Editor list saved. Check the OneDrive status under Suppliers.":duplicate?"Already recorded. No extra demand added.":"Saved · Plan recalculated",true);
@@ -1182,6 +1183,20 @@ function render(){
   if(page===-1)setup();else [overview,inventory,purchasing,sales,signals,finance,settings,shiftCalendar,people][page]();
   // The page behind this button needs a desk to show.
   if(online&&!session.required)$("account").hidden=!d;
+  if(!signedOut()) {
+    const owner=session.user?.id??"local";
+    globalThis.suiteDrafts?.start(["Demand Desk",owner,active],{
+      active:()=>!signedOut()&&(session.user?.id??"local")===owner,
+      root:()=>$("content"),
+      context:()=>page===8?null:{page,selected,version:records.find(r=>r.id===active)?.version},
+      open(saved){
+        if(saved.version!==records.find(r=>r.id===active)?.version||
+           !Number.isInteger(saved.page)||saved.page < -1||saved.page>7)return false;
+        page=saved.page;selected=saved.selected;render();return true;
+      },
+      after(){dirty=true}
+    });
+  }
   if(viewOnly()&&page!==8){
     for(const b of $("content").querySelectorAll("button[type=submit]")){b.disabled=true;b.title="Your role can view the desk but not change it."}
   }
