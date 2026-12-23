@@ -134,9 +134,12 @@ export function shipment(entry, sale, customers) {
   const customer = sale.customer ?? (entry.customer || null);
   if (!sale.customer) {
     const open = [...customers.values()].filter((c) => c.status === "active");
+    // Sales can name a buyer Accounting doesn't have yet. Don't force a wrong match.
     check(
-      customer === null ? !open.length : open.some((c) => c.id === customer),
-      "Choose the customer.",
+      customer === null
+        ? !open.length || entry.unlisted === true
+        : open.some((c) => c.id === customer),
+      "Choose the customer, or “Not in this list”.",
     );
   }
   check(

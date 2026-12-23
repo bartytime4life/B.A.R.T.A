@@ -652,6 +652,12 @@ function sending() {
                 },
                 h("option", { value: "" }, "Choose…"),
                 customers.map((c) => h("option", { value: c.id }, c.name)),
+                h("option", { value: "unlisted" }, "Not in this list"),
+              ),
+              h(
+                "small",
+                { class: "muted" },
+                "If the buyer isn't here, choose “Not in this list”. Accounting asks who they are when it invoices the shipment.",
               ),
             ),
           h("label", {}, "Ship to", to),
@@ -689,7 +695,9 @@ function sending() {
           const { id } = await call("shipment", {
             key,
             sale: g.id,
-            customer: f.customer?.value,
+            ...(f.customer?.value === "unlisted"
+              ? { customer: null, unlisted: true }
+              : { customer: f.customer?.value }),
             ship_to: f.to.value,
             sent: !f.packed.checked,
             date: f.date.value,

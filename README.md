@@ -2,7 +2,12 @@
 
 Records what arrives at and leaves the dock and shares it with [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager), [Accounting](https://github.com/bartytime4life/Accounting) and [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk).
 
-The [integration plan](docs/integration-plan.md) says how the four apps fit together.
+The [integration plan](docs/integration-plan.md) says how these four apps fit together. Two more use the same shared folder:
+
+- [Sales](https://github.com/bartytime4life/Sales) takes the order and hands it to the desk. It then appears here under **To ship** with its Sales number, such as SO-1001. Sales shows the shipment, carrier and tracking number on the order.
+- [Operations](https://github.com/bartytime4life/Operations) compares the records of all the apps, including arrivals, shipments and returns from here. It changes nothing.
+
+Neither needs a setting in this app. Sales has a [guide to running them all together](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md).
 
 ## Start
 
@@ -39,7 +44,7 @@ To correct an arrival, cancel it with a reason and record it again. If its recei
 To set up, turn on **Settings → Export files** in Production Demand Desk, with `DESK_DATA_ROOT` set to the shared folder. In Accounting, set `LEDGER_DATA_ROOT` and choose **Settings → Shipping & Receiving**. Accounting is optional. Without it, shipments have no customer list and no invoices.
 
 1. **To ship** lists the sales with units still to send. Lines with the same customer and customer order are listed together. Choose **Ship**.
-2. Check the address and quantities, then save. Tick **Packed, but not picked up yet** to hold the units until the carrier comes, then choose **Mark as shipped**.
+2. Check the address and quantities, then save. If the sale doesn't name one of Accounting's customers, choose who it is, or **Not in this list** when Accounting doesn't have the buyer yet. Don't pick a similar name: Sales flags the order, and the invoice would go to the wrong customer. Tick **Packed, but not picked up yet** to hold the units until the carrier comes, then choose **Mark as shipped**.
 3. The desk takes the units out of stock. The shipment says so within about a minute. If it doesn't, open **Sales & POS** in the desk, which may be asking where the goods were taken from.
 4. In Accounting, **Invoices → Shipments** creates the invoice.
 

@@ -245,6 +245,11 @@ test("lines of one customer order ship together, and a missing customer is asked
     () => act("shipment", alone({ customer: "CUS-0009" })),
     /Choose the customer/,
   );
+  // A buyer Accounting doesn't have yet is left open, not matched to someone else.
+  const unlisted = act("shipment", alone({ customer: null, unlisted: true })).id;
+  const open = shipping().shipments.find((s) => s.id === unlisted);
+  assert.deepEqual([open.customer, open.name], [null, null]);
+  act("unship", { id: unlisted, reason: "Entered to test" });
   const { id } = act("shipment", alone({ customer: "CUS-0001", sent: false }));
   act("send", { id, date: today() });
   assert.equal(shipping().shipments[0].name, "Corner Bike Shop");
