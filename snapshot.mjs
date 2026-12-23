@@ -23,6 +23,7 @@ const placed =
 // holds this database.
 export const outboxPlace = placed && {
   dir: join(process.env.PURCHASING_DATA_ROOT, "outbox", "purchasing"),
+  desk: join(process.env.PURCHASING_DATA_ROOT, "outbox", "desk"),
   site: placed.site,
 };
 export const database = process.env.PURCHASING_DB || placed?.db || beside;

@@ -147,7 +147,7 @@ export function records(db) {
       qty: whole(l.ordered ?? l.qty),
       price: cents(l.price),
       currency,
-      mr: null,
+      mr: l.mr ?? null,
       description: l.item,
       unit: l.unit,
       ...more(l),

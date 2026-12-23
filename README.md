@@ -148,7 +148,7 @@ The folder must be on the computer's own disk. The server refuses to start if it
 
 ### Shared files
 
-With PURCHASING_DATA_ROOT set and a `site.json` in that folder, each saved change also publishes the changed records to `outbox/purchasing` for Ledger and the Production Demand Desk to read, in the format of [docs/alignment/outbox.md](docs/alignment/outbox.md): suppliers, items, stock by bin, requests, orders and receipts. Files are only added, never changed, and `manifest.json` lists them with their checksums. The first start publishes everything already recorded. The app never reads the folder back as data, and demo workspaces publish nothing. An Admin can see the latest files, or why something was not shared, in **Settings**. A problem there never blocks a save, and the app retries every minute. Restart after editing `site.json`.
+With PURCHASING_DATA_ROOT set and a `site.json` in that folder, each saved change also publishes the changed records to `outbox/purchasing` for Ledger and the Production Demand Desk to read, in the format of [docs/alignment/outbox.md](docs/alignment/outbox.md): suppliers, items, stock by bin, requests, orders and receipts. Files are only added, never changed, and `manifest.json` lists them with their checksums. The first start publishes everything already recorded. The app never reads this folder back as data, and demo workspaces publish nothing. An Admin can see the latest files, or why something was not shared, in **Settings**. A problem there never blocks a save, and the app retries every minute. Restart after editing `site.json`.
 
 A few records need care when read elsewhere:
 
@@ -156,10 +156,22 @@ A few records need care when read elsewhere:
 - An order that is approved but not issued is shared as `pending_approval`, because the shared list has no separate word for it. Its `approvers` are filled in.
 - Shared quantities are whole numbers and amounts are whole cents. An order or receipt with a quantity such as 2.5 is left out, or stays as last shared, and Settings lists it. Use a smaller unit to share it.
 - Receipts from before undo was available have no line details and are left out. Receipts recorded before this version have no `received_by`.
-- `mr` is always empty until material requirements arrive from the Demand Desk.
+- `mr` names the material requirement a line was [requested for](#requests-from-the-production-demand-desk), and is empty on other lines.
 - Receipt lines give the bin as warehouse and bin together, such as `MAIN/GENERAL`.
 - Delivery dates follow the computer's clock, so set it to the site's time zone.
 
 The database keeps a copy of every published file, so a missing file is written again. If you restore an older database, restore `outbox/purchasing` from the same time. Otherwise the app finds files it does not know, stops sharing and says so in Settings, and overwrites nothing. To start sharing again from the restored records, stop the server and rename `outbox/purchasing`, then start it. The app writes a fresh set, and the other modules must import it from the beginning.
+
+### Requests from the Production Demand Desk
+
+When the Production Demand Desk publishes to the same shared data folder, **Requisitions** lists what production needs to buy, with the date it is needed, the date to order by and how much is still to be requested. The app reads `outbox/desk` every 15 seconds and never writes to it.
+
+1. Give each purchased item the same item ID in both apps. An item that is not in Inventory is listed, but cannot be requested until it is added.
+2. In the desk, choose **Purchasing → Use Purchasing Manager**, so it subtracts the stock and issued orders kept here. Without it, the list warns that the figures leave out this app's stock.
+3. Open a row and choose **Create requisition** to check it first, or **Request all**, which makes one request for each supplier and date. Quantities are rounded up to the item's order multiple. The usual approvals still apply.
+
+The same need is not requested twice. Requests and orders awaiting approval or issue are subtracted from what is still to request, including automatic replenishment for the same item. An issued order counts here until the desk has planned with it. Rejecting or withdrawing a request puts the need back on the list.
+
+If a file is missing or was altered, the list keeps the last figures it could trust and says why. Demo workspaces do not show it.
 
 Run `node verify.mjs` for role, workflow, database restart and backup tests. With Chrome installed, `npm ci` and `npm test` also run two-session browser tests on port 4397 using an isolated in-memory database. The optional TEST_DESK environment variable selects a connected checkout for the browser test and requires ports 3000 and 4320 to be free. Lucide and Inter license files are included in assets.

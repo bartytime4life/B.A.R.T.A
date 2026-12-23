@@ -545,6 +545,12 @@ h3 {
   margin: 20px 0;
 }
 .table > .split,
+.needs .toolbar h2 {
+  margin-right: auto;
+}
+.needs > p:not(.empty) {
+  padding: 0 22px 16px;
+}
 .toolbar {
   padding: 19px 22px;
 }

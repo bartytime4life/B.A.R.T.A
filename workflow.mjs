@@ -376,6 +376,11 @@ export function apply(db, user, c) {
         price: num(l.price),
         received: 0,
       }));
+      for (const l of v.lines)
+        check(
+          l.mr == null || /^MR-\d{4,9}$/.test(l.mr),
+          "Check the production requirement.",
+        );
       const parent =
         po && c.request ? db.requests.find((r) => r.id === c.request) : null;
       const demand =
@@ -392,6 +397,12 @@ export function apply(db, user, c) {
           v.lines[i].bin ?? (prior || parent)?.lines[i]?.bin,
         ),
       );
+      // Keep the production requirement each stocked line was requested for.
+      lines.forEach((l, i) => {
+        const source = (prior || parent)?.lines.find((a) => a.sku === l.sku);
+        const mr = v.lines[i].mr === undefined ? source?.mr : v.lines[i].mr;
+        if (l.sku && mr) l.mr = mr;
+      });
       for (const existing of (prior || parent)?.lines || []) {
         if (existing.sku)
           check(
@@ -541,6 +552,7 @@ export function apply(db, user, c) {
         if (t === "Cancelled") check(!db.invoices.some((i) => i.po === o.id));
       }
       o.status = t;
+      if (t === "Issued") o.issuedAt = new Date().toISOString();
       return (
         o.id +
         " · " +
