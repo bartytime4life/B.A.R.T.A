@@ -5,6 +5,7 @@ import json
 import subprocess
 import sys
 import tkinter as tk
+import suite_drafts
 import msvcrt
 from uuid import UUID, uuid4
 from tkinter import ttk, filedialog, messagebox
@@ -99,6 +100,7 @@ draft_path = HOME / f"panel-{draft_id.hex}.json"
 def checkpoint():
     if form_values() == saved_values:
         draft_path.unlink(missing_ok=True)
+        suite_drafts.panel(HOME, draft_id, {})
         return
     draft = {name: [flag.get(), path.get()] for name, (flag, path) in rows.items()}
     tmp = draft_path.with_suffix(".tmp")
@@ -109,6 +111,7 @@ def checkpoint():
     tmp.replace(draft_path)
     if load(draft_path) != draft:
         raise OSError("Draft verification failed")
+    suite_drafts.panel(HOME, draft_id, draft)
 
 
 retry_save = None
@@ -229,10 +232,56 @@ for i, provider in enumerate(PROVIDERS):
     ttk.Checkbutton(line, text=provider, width=16, variable=flag).grid(row=0, column=0)
     ttk.Entry(line, textvariable=path).grid(row=0, column=1, sticky="ew", padx=8, ipady=4)
     ttk.Button(line, text="Browse...", command=lambda f=flag, p=path: browse(f, p)).grid(row=0, column=2)
+@dialog
+def manage_drafts():
+    window = tk.Toplevel(root)
+    window.title("Draft recovery")
+    window.transient(root)
+    window.grab_set()
+    body = ttk.Frame(window, padding=18)
+    body.pack()
+    summary = tk.StringVar()
+    ttk.Label(body, textvariable=summary, wraplength=470).pack(anchor="w")
+
+    def update_view():
+        records, result = suite_drafts.sync(HOME)
+        total = sum(not row.get("deleted") for row in records.values())
+        folder = load(HOME / "draft-sync.json").get("folder", "")
+        summary.set(f"{total} active drafts   |   {result}\n{folder}\n\n"
+                    "Use your private Google Drive folder on each computer. Draft files contain business data. "
+                    "Anyone with folder access can read them. Saving a draft never posts a record or enables ZIP uploads.")
+
+    def choose():
+        path = filedialog.askdirectory(parent=window, title="Select your private My Drive folder", mustexist=True)
+        if path:
+            try:
+                suite_drafts.connect(path, HOME)
+                update_view()
+            except (OSError, ValueError, KeyError) as error:
+                messagebox.showerror("Unable to connect", str(error), parent=window)
+
+    def disconnect():
+        save(HOME / "draft-sync.json", {})
+        update_view()
+
+    ttk.Button(body, text="Connect Google Drive", command=choose).pack(side="left", pady=10)
+    ttk.Button(body, text="Use local drafts only", command=disconnect).pack(side="left", padx=8)
+    ttk.Button(body, text="Done", command=window.destroy).pack(side="right")
+    update_view()
+    root.wait_window(window)
+
+
+ttk.Button(frame, text="Draft recovery", command=manage_drafts).grid(row=10, sticky="w")
 ttk.Button(frame, text="Save destinations", style="Primary.TButton", command=apply).grid(row=10, sticky="e", pady=12)
 ttk.Label(frame, textvariable=copies, wraplength=710, style="Small.TLabel").grid(row=11, sticky="w")
 ttk.Label(frame, text="Check each provider's sync status for upload confirmation.", style="Small.TLabel").grid(row=12, sticky="w", pady=6)
 saved_values = form_values()
+remote_draft = suite_drafts.panel(HOME, draft_id)
+if remote_draft and remote_draft["time"] >= (draft_path.stat().st_mtime_ns // 1000000 if draft_path.exists() else 0):
+    if remote_draft.get("deleted"):
+        draft_path.unlink(missing_ok=True)
+    elif isinstance(remote_draft.get("destinations"), dict):
+        save(draft_path, remote_draft["destinations"])
 if draft_path.exists():
     for name, (enabled, folder) in load(draft_path).items():
         if name in rows:

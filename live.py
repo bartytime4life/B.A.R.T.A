@@ -15,6 +15,7 @@ from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
+import suite_drafts
 
 from backup import ROOTS, absolute, digest, require, separate, inventory, check, tree
 
@@ -96,6 +97,7 @@ def register_project(name, folder):
     require((folder / marker).is_file(), f"Missing {marker} in {folder}")
     separate([HOME, folder])
     HOME.mkdir(mode=0o700, exist_ok=True)
+    suite_drafts.sync(HOME)
     config = HOME / "apps.json"
     registered = load(config)
     if name in registered:
@@ -308,10 +310,12 @@ def archive(paths, store, frozen, previous=(), previous_projects=()):
             databases = capture(paths, data, False)
         missing = set(previous) - set(databases)
         require(not missing, f"Previously protected databases missing: {sorted(missing)}")
+        draft_count, draft_status = suite_drafts.snapshot(store, data)
         entries = inventory(tree(data))
         empty = [app for app in projects if not any(k.startswith("projects/" + app + "/") for k in entries)]
         info = dict(format="central-live-1", utc=stamp, mode="VSS" if frozen else "SQLite online",
-                    entries=entries, databases=databases, empty=empty, projects=projects)
+                    entries=entries, databases=databases, empty=empty, projects=projects,
+                    drafts=draft_count, draft_status=draft_status)
         package = stage / "archive.zip"
         with zipfile.ZipFile(package, "x", zipfile.ZIP_DEFLATED) as z:
             z.writestr("manifest.json", json.dumps(info, indent=2))
@@ -362,6 +366,7 @@ def run():
             prior = state.get("projects", PROJECTS if state.get("last") else ())
             output, info = archive(paths, HOME, elevated, state.get("databases", []), prior)
             state.update(last=str(output), databases=info["databases"], empty=info["empty"],
+                         drafts=info["drafts"], draft_status=info["draft_status"],
                          projects=info["projects"], mode=info["mode"], result="Local backup verified", copies={})
             save(status, state)
             state["copies"] = secondary(output, load(HOME / "cloud.json"), paths)

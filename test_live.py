@@ -25,6 +25,33 @@ class Online(unittest.TestCase):
             db.executescript("PRAGMA journal_mode=WAL; CREATE TABLE counts(n); INSERT INTO counts VALUES(0); "
                              "CREATE TABLE sessions(id); INSERT INTO sessions VALUES(1);")
 
+    def test_draft_backup_and_drive_recovery(self):
+        drafts = live.suite_drafts
+        other = self.base / "second-pc"
+        drive = self.base / "drive"
+        drive.mkdir()
+        drafts.connect(drive, self.store)
+        drafts.connect(drive, other)
+        user = ["Sales", "user", "sales", "site"]
+        slot = "1-2-3-4"
+        entry = {"items": [{"value": "unposted"}], "time": 1000}
+        drafts.exchange(user, {"slot": slot, "entry": entry}, self.store)
+        package, info = live.archive(self.paths, self.store, False)
+        self.assertEqual(info["drafts"], 1)
+        unpacked = self.base / "unpacked"
+        live.unpack(package, unpacked)
+        self.assertEqual(list(drafts.records(unpacked/"data/drafts").values()), [entry])
+        self.assertFalse(drafts.exchange(["Sales", "other"], {}, other)["entries"])
+        self.assertEqual(drafts.exchange(user, {}, other)["entries"][slot], entry)
+        drafts.exchange(user, {"slot":slot,"entry":{"time":1100,"deleted":True}}, other)
+        drafts.exchange(user, {"slot":slot,"entry":entry}, self.store)
+        self.assertTrue(drafts.exchange(user, {}, self.store)["entries"][slot]["deleted"])
+        drive.rename(self.base/"offline")
+        drafts.exchange(user, {"slot":slot,"entry":dict(entry,time=1200)}, other)
+        (self.base/"offline").rename(drive)
+        drafts.sync(other)
+        self.assertEqual(drafts.exchange(user, {}, self.store)["entries"][slot]["time"],1200)
+
     def test_existing_desk_monitor(self):
         monitor = self.base / "ProductionDemandDesk"
         monitor.mkdir()

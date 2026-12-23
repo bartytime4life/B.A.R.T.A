@@ -1,5 +1,9 @@
 # Business Central Storage Backup
 
+## Draft recovery
+
+Open **Central Storage Backup > Draft recovery** to connect your private Google Drive for desktop folder or switch back to local drafts. Sign in to the same app and workspace on another browser to resume supported drafts. For separate PCs, use the same Google Drive account and wait for the folder to sync. Drafts do not copy the underlying business databases, accounts or sign-in sessions. Keep the folder private. Anyone with access can read the files. Full ZIP uploads have separate settings.
+
 **Already installed?** Run the [current Windows installer](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe) once per PC and Windows account to enable [automatic updates for all eight apps](suite/README.md#automatic-updates). Updates are checked at sign-in and every 15 minutes.
 
 **[Download BusinessSuiteSetup.exe for Windows](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe)** to install Central Storage Backup and all seven business apps. Run it while online, then open **Start > Business Suite**. The installer is unsigned. It preserves existing app folders. See the [setup guide](suite/README.md) and [release checksums and versions](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest).
@@ -8,7 +12,7 @@ Back up any of the seven business apps on one Windows PC while they are running.
 
 ## Automatic setup from a business app
 
-Each companion includes an offline copy of this app. On Windows, run its **Install.cmd** or start its normal server. Direct npm installs and the Windows setup scripts for Demand Desk and Accounting also request setup. The first app checks the bundled ZIP and installs Central Storage Backup in a sibling folder named **Business-Central-storage-Backup**. Later apps reuse the scheduled task. An existing installation, disabled task or custom schedule stays in place. No cloud service is enabled during setup.
+Each companion includes an offline copy of this app. On Windows, run its **Install.cmd** or start its normal server. Direct npm installs and the Windows setup scripts for Demand Desk and Accounting also request setup. The first app checks the bundled ZIP and installs Central Storage Backup in a sibling folder named **Business-Central-storage-Backup**. Later apps reuse the scheduled task. An existing installation, disabled task or custom schedule stays in place. Full archive uploads stay off by default. A previously connected Google Drive draft folder can reconnect automatically.
 
 Setup checks for Node.js 24 or newer with built-in SQLite and Python 3.13 or newer with Tk, SQLite and pythonw.exe. It reuses compatible installations. If either runtime is missing, Windows setup downloads only what is needed and verifies its SHA-256 checksum before extraction. The downloads require internet access. If interrupted, reconnect and rerun **Install.cmd**.
 

@@ -11,14 +11,15 @@ const selector = {
   'Accounting':'#editor [name=description]'
 }[app];
 let context, page;
-async function launch() {
-  context = await chromium.launchPersistentContext(profile,{channel:'chrome',headless:true});
+async function launch(folder=profile) {
+  context = await chromium.launchPersistentContext(folder,{channel:'chrome',headless:true});
   page = context.pages()[0];
   page.setDefaultTimeout(5500);
   page.on('pageerror', e=>console.error(app,e.message));
+  page.on('response', r=>{if(r.url().endsWith('/api/suite-drafts')&&!r.ok())console.error(app,'draft status',r.status())});
   await page.goto(url);
 }
-async function signIn() {
+async function signIn(name='draftuser') {
   const login = page.locator('input[name=login]');
   if (!['Sales','Workflow','Purchasing Manager','Shipping & Receiving'].includes(app)) return;
   await page.locator('input[name=login],'+selector+',#network,[data-action=new]').first().waitFor({state:'attached'});
@@ -27,7 +28,7 @@ async function signIn() {
     const field = page.locator('input[name='+name+']');
     if (await field.isVisible()) await field.fill('Example');
   }
-  await login.fill('draftuser');
+  await login.fill(name);
   await page.locator('input[type=password]').fill('Disposable example 123!');
   await page.locator('form button').first().click();
   await login.waitFor({state:'hidden'});
@@ -43,6 +44,16 @@ async function verify() {
   try {
     await launch();
     await signIn();
+    if (app==='Sales') {
+      await page.locator('[data-page=team]').click();
+      await page.locator('[data-action=addMember]').click();
+      await page.locator('#team input[name=login]').fill('seconduser');
+      await page.locator('#team input[type=password]').fill('Disposable example 123!');
+      await page.locator('#team select[name=role]').selectOption('manager');
+      await page.locator('#team button.primary').click();
+      await page.locator('#team').waitFor({state:'hidden'});
+      await page.locator('[data-page=orders]').click();
+    }
     if (['Sales','Workflow'].includes(app)) await page.locator('[data-action=new]').first().click();
     if (app==='Purchasing Manager') {
       await page.getByText('Purchase orders',{exact:true}).first().click();
@@ -63,6 +74,17 @@ async function verify() {
     await verify();
     await context.close();
     await launch();
+    await verify();
+    await context.close();
+    if (app==='Sales') {
+      await launch(profile+'-other');
+      await signIn('seconduser');
+      await page.locator('[data-action=new]').first().waitFor();
+      await page.waitForTimeout(450);
+      assert.equal(await page.locator(selector).count(),0,'Different account saw the first draft');
+      await context.close();
+    }
+    await launch(profile+'-fresh');
     await verify();
     if (app === 'Sales' || app === 'Workflow') {
       // Same account in a second tab must not steal an active editor.
@@ -90,7 +112,7 @@ async function verify() {
       await page.waitForFunction(()=>document.querySelector('#billForm [name=party]')?.value==='Sample Customer');
       assert.equal(await page.locator('.docItem').count(),2);
     }
-    console.log('PASS',app,'refresh and full browser relaunch');
+    console.log('PASS',app,'refresh, relaunch and recovery into a fresh Chrome profile');
   } catch (error) {
     console.log(app,await page.locator('body').innerText().then(t=>t.slice(0,260)).catch(()=>''),error.message);
     process.exitCode=1;

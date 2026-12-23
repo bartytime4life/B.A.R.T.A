@@ -55,6 +55,14 @@ def exercise(case):
         def version(letter):
             control.write_text(json.dumps({'apps': {app: {'root': str(root), 'version': letter * 40}}}))
         version('a')
+        if '--disk' in sys.argv:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("suite_drafts", BASE/'suite_drafts.py')
+            drafts = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(drafts)
+            drive = home/'Mock Drive'
+            drive.mkdir()
+            drafts.connect(drive, home/'Central Storage Backups')
         script = root / entry
         code = script.read_text(encoding='utf8')
         if python:
@@ -108,6 +116,7 @@ setTimeout(()=>process.exit(2),60000).unref();
                     node = BASE.parent/'Purchasing Manager/node_modules/playwright'
                     subprocess.run(['node', Path(__file__).with_name('test_disk.cjs'), node, base, app],
                                    cwd=root, check=True, timeout=48)
+                    assert drafts.records(drive/drafts.FOLDER/'records')
                     return
                 if '--browser' in sys.argv:
                     node = BASE.parent/'Purchasing Manager/node_modules/playwright'
@@ -122,6 +131,10 @@ setTimeout(()=>process.exit(2),60000).unref();
                     if '--disk' in sys.argv:
                         process.kill()  # Only the disposable, hidden test panel.
                         process.wait(timeout=5)
+                        wait(lambda: any(v.get("destinations", {}).get("Dropbox") == [True, "unfinished"]
+                                         for v in drafts.records(drive/drafts.FOLDER/'records').values()))
+                        (home/'Central Storage Backups').rename(home/'Old profile')
+                        drafts.connect(drive, home/'Central Storage Backups')
                         process = subprocess.Popen([exe, entry], cwd=root, env=env, stdout=log, stderr=log)
                     else:
                         time.sleep(.5)
