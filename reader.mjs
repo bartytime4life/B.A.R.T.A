@@ -4,6 +4,7 @@
 import { hash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { businessDate } from "./receiving.mjs";
 
 const spec = (name) =>
   JSON.parse(
@@ -16,6 +17,10 @@ const shapes = spec("records");
 const statuses = spec("statuses").records;
 const ids = spec("ids");
 const number = new RegExp(ids.pattern);
+const recordId = (value, kind) =>
+  typeof value === "string" &&
+  number.test(value) &&
+  ids.prefixes[value.split("-")[0]]?.record === kind;
 const sku = new RegExp(ids.other_formats.item.pattern);
 export const isSku = (value) => typeof value === "string" && sku.test(value);
 const sources = {
@@ -37,10 +42,6 @@ const why = (e) => (e instanceof Refused ? e.message : "it could not be read");
 const whole = (n) => Number.isSafeInteger(n) && n >= 0;
 const text = (s) => typeof s === "string" && s.length > 0 && s.length <= 500;
 const object = (v) => !!v && typeof v === "object" && !Array.isArray(v);
-const day = (s) =>
-  typeof s === "string" &&
-  /^\d{4}-\d\d-\d\d$/.test(s) &&
-  Number.isFinite(Date.parse(s));
 
 function lines(list, shape) {
   need(Array.isArray(list), "it has no lines");
@@ -73,8 +74,8 @@ function check(kind, r) {
       "the item has no name, unit or tracking rule",
     );
   if (kind === "purchase_order") {
-    need(number.test(r.vendor), "the vendor's number is not valid");
-    need(day(r.due_date), "the due date is not valid");
+    need(recordId(r.vendor, "vendor"), "the vendor's number is not valid");
+    need(businessDate(r.due_date), "the due date is not valid");
     lines(r.lines, shapes.records.purchase_order_line);
     need(r.lines.length, "it has no lines");
     need(
@@ -87,13 +88,12 @@ function check(kind, r) {
     );
   }
   if (kind === "receipt") {
-    need(number.test(r.purchase_order), "the order's number is not valid");
+    need(recordId(r.purchase_order, "purchase_order"), "the order's number is not valid");
     need(
-      r.arrival == null ||
-        (typeof r.arrival === "string" && /^AV-\d{4,9}$/.test(r.arrival)),
+      r.arrival == null || recordId(r.arrival, "arrival"),
       "the arrival number is not valid",
     );
-    need(day(r.received_date), "the received date is not valid");
+    need(businessDate(r.received_date), "the received date is not valid");
     lines(r.lines, shapes.records.receipt_line);
     need(
       r.lines.every((l) => whole(l.po_line)),
@@ -103,13 +103,13 @@ function check(kind, r) {
   if (kind === "demand_signal") {
     need(["sale", "forecast"].includes(r.kind), "its kind is not known");
     need(isSku(r.item), "an item ID is not valid");
-    need(day(r.due_date), "the due date is not valid");
+    need(businessDate(r.due_date), "the due date is not valid");
     need(
       whole(r.qty) && whole(r.fulfilled_qty ?? 0),
       "a quantity is not a whole number",
     );
     need(
-      (r.customer ?? null) === null || number.test(r.customer),
+      r.customer == null || recordId(r.customer, "customer"),
       "the customer's number is not valid",
     );
     need(
@@ -118,10 +118,11 @@ function check(kind, r) {
       ),
       "its address, reference or description is not valid",
     );
+    const links = (list, type) =>
+      list === undefined ||
+      (Array.isArray(list) && list.every((id) => recordId(id, type)));
     need(
-      [r.shipments, r.returns].every(
-        (v) => v === undefined || (Array.isArray(v) && v.every(text)),
-      ),
+      links(r.shipments, "shipment") && links(r.returns, "arrival"),
       "its shipments or returns are not valid",
     );
   }
@@ -191,8 +192,7 @@ export function createReader(folder, site, module = "purchasing") {
           "a line belongs somewhere else",
         );
         need(
-          typeof v.id === "string" &&
-            (kind === "item" ? sku : number).test(v.id) &&
+          (kind === "item" ? isSku(v.id) : recordId(v.id, kind)) &&
             whole(v.rev) &&
             object(v.record) &&
             v.record.id === v.id,

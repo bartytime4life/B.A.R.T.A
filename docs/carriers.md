@@ -64,7 +64,7 @@ For several packages, the shipment lists every tracking number that fits in 100 
 
 Shipping checks the sale when you send or change the address and again at pickup. If the sale changes after you send it, the old address may still be in the carrier's file. Choose **Don't use** on the shipment to withdraw the address. You can do this even when the desk is offline.
 
-Withdrawing a shipment removes the imported tracking number here. Void any unused label in the carrier's program too, including after a cancellation. If the carrier or label changed while you had the pickup form open, reload and verify the number before marking the package shipped.
+To switch carriers, choose **Don't use** on the shipment first. This removes the imported tracking number and unlocks the carrier field, even if an Admin has turned off the carrier. Void any unused label in the carrier's program too, including after a cancellation. If the carrier or label changed while you had the pickup form open, reload and verify the number before marking the package shipped.
 
 ## If something is wrong
 

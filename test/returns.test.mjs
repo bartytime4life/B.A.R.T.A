@@ -127,6 +127,25 @@ test("a customer return names its shipment and waits for the desk", (t) => {
   assert.equal(state().shipping.shipments[1].lines[0].returned, 0);
 });
 
+test("a vendor return cannot leave before its arrival, immediately or at pickup", (t) => {
+  const { site, act, arrive } = launch(t);
+  const arrival = arrive([{ po_line: 1, qty: 2 }], { date: ago(1) });
+  const back = (sent, date) =>
+    act("vendorReturn", {
+      arrival, sent, date, ship_to: "1 Rim Road", lines: [{ line: 1, qty: 1 }],
+    });
+  const early = { status: 400, message: /before.*arriv/i };
+  assert.throws(() => back(true, ago(2)), early);
+  assert.equal(site.published().rows.length, 1);
+  assert.equal(back(true, ago(1)).id, "SH-0001");
+  const { id } = back(false);
+  const packed = site.published().rows;
+  assert.throws(() => act("send", { id, date: ago(2) }), early);
+  assert.deepEqual(site.published().rows, packed);
+  act("send", { id, date: today() });
+  assert.equal(site.published().rows.at(-1).record.shipped_date, today());
+});
+
 test("goods go back to the vendor from the arrival they came in on", (t) => {
   const { site, act, state, arrive } = launch(t);
   arrive([{ po_line: 1, qty: 12, damaged_qty: 2 }]);

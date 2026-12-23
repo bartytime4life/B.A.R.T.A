@@ -373,23 +373,34 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     return { checks: items, checkNotes: notes };
   }
 
+  function departure(s, date) {
+    const day = shippedOn(date, today());
+    if (s.kind === "vendor_return")
+      check(
+        day >= find(s.arrival).a.arrived_date,
+        "Goods can't go back to the vendor before they arrived.",
+      );
+    return day;
+  }
+
   // Saves goods that leave now, or are packed and waiting.
   function outgoing(user, v, build) {
     shipper(user);
     check(typeof v.sent === "boolean", "Choose packed or shipped.");
-    return create("shipment", "SH-", v.key, () => ({
-      data: {
-        status: v.sent ? "shipped" : "packed",
-        ...build(),
-        ...(v.sent && { shipped_date: shippedOn(v.date, today()) }),
-        by: user.name,
-      },
-      save(n, full) {
-        ship(full, n);
-        publishShipment(user, full);
-        log(user, `${v.sent ? "Shipped" : "Packed"} ${full.id}`);
-      },
-    }));
+    return create("shipment", "SH-", v.key, () => {
+      const data = build();
+      data.status = v.sent ? "shipped" : "packed";
+      if (v.sent) data.shipped_date = departure(data, v.date);
+      data.by = user.name;
+      return {
+        data,
+        save(n, full) {
+          ship(full, n);
+          publishShipment(user, full);
+          log(user, `${v.sent ? "Shipped" : "Packed"} ${full.id}`);
+        },
+      };
+    });
   }
 
   // Check the same reservation before handing off the address and at pickup.
@@ -559,14 +570,23 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
         "The carrier or tracking number changed. Reload and check the label before pickup.",
         409,
       );
-      const { tracking } = s;
+      const details = carriage(v);
+      if (s.label) {
+        const carrier = carriers[s.label.carrier].name;
+        check(
+          !details.carrier || details.carrier === carrier,
+          "Withdraw the existing label before changing carriers.",
+          409,
+        );
+        // A label may have been printed while this form was open.
+        details.carrier = carrier;
+        details.tracking ??= s.tracking;
+      }
       Object.assign(s, {
         status: "shipped",
-        shipped_date: shippedOn(v.date, today()),
-        ...carriage(v),
+        shipped_date: departure(s, v.date),
+        ...details,
       });
-      // The label may have been printed while this form was open.
-      if (s.label) s.tracking ??= tracking;
       ship(s, n);
       publishShipment(user, s);
       log(user, `Shipped ${s.id}`);
@@ -576,17 +596,23 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       shipper(user);
       const { n, a: s } = look("shipment", v.id);
       check(s.status === "packed", "This shipment is no longer waiting.", 409);
-      // A carrier change must not attach the old label to the new shipment file.
-      const imported = s.label?.tracking && s.tracking === s.label.tracking;
-      if (s.label?.carrier !== v.carrier && imported) s.tracking = null;
       if (v.carrier === null) {
+        // Keep manually typed numbers when withdrawing the carrier's label.
+        const imported = s.label?.tracking && s.tracking === s.label.tracking;
+        if (imported) s.tracking = null;
         delete s.label;
         ship(s, n);
         if (imported) publishShipment(user, s);
         return log(user, `Took ${s.id} back from the carrier's program`);
       }
       check(
-        Object.hasOwn(carriers, v.carrier) && inUse(v.carrier),
+        !s.label || s.label.carrier === v.carrier,
+        "Withdraw the existing label before changing carriers.",
+        409,
+      );
+      check(
+        typeof v.carrier === "string" &&
+          Object.hasOwn(carriers, v.carrier) && inUse(v.carrier),
         "Turn that carrier on under Settings first.",
         409,
       );

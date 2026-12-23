@@ -20,12 +20,17 @@ export const words = (value, max, name) => {
   check(s.length <= max, `Use up to ${max} characters for the ${name}.`);
   return s;
 };
+// JavaScript accepts year zero and rolls some impossible dates into the next month.
+// The other apps need the exact calendar day that was entered.
+export const businessDate = (date) =>
+  typeof date === "string" &&
+  /^\d{4}-\d\d-\d\d$/.test(date) &&
+  !date.startsWith("0000-") &&
+  new Date(date + "T00:00:00Z").toJSON()?.slice(0, 10) === date;
+
 export function past(date, today, message) {
   check(
-    typeof date === "string" &&
-      /^\d{4}-\d\d-\d\d$/.test(date) &&
-      new Date(date + "T00:00:00Z").toJSON()?.slice(0, 10) === date &&
-      date <= today,
+    businessDate(date) && date <= today,
     message + " It can't be in the future.",
   );
   return date;

@@ -94,3 +94,56 @@ test("item IDs stay strings even when a number would pass the SKU pattern", (t) 
   assert.match(desk.problems[0], /item ID/);
   assert.equal(desk.complete.has("demand_signal"), false);
 });
+
+test("a list containing a number is not a vendor, order or customer ID", (t) => {
+  const a = open(t);
+  a.add("purchase_order", "PO-1001", (r) => (r.vendor = [r.vendor]));
+  a.add("receipt", "GR-1002", (r) => (r.purchase_order = [r.purchase_order]));
+  const purchasing = a.read();
+  assert.equal(purchasing.complete.has("purchase_order"), false);
+  assert.equal(purchasing.complete.has("receipt"), false);
+  assert.equal(purchasing.purchase_order.get("PO-1001").vendor, "VEN-0001");
+  assert.equal(purchasing.receipt.get("GR-1002").purchase_order, "PO-1001");
+
+  a.add("demand_signal", "DS-0002", (r) => (r.customer = [r.customer]));
+  const desk = createReader(join(a.root, "outbox", "desk"), "prairie-test", "desk")();
+  assert.match(desk.problems[0], /customer's number/);
+  assert.equal(desk.complete.has("demand_signal"), false);
+  assert.equal(desk.demand_signal.get("DS-0002").customer, "CUS-0001");
+});
+
+test("optional sale links may be omitted but must refer to the right record type", (t) => {
+  for (const wrong of [
+    { customer: "VEN-0001" },
+    { shipments: ["AV-0001"] },
+    { returns: ["SH-0001"] },
+  ]) {
+    const a = open(t);
+    const read = createReader(join(a.root, "outbox", "desk"), "prairie-test", "desk");
+    a.add("demand_signal", "DS-0002", (r) => {
+      r.customer = null;
+      delete r.shipments;
+      delete r.returns;
+    });
+    assert.deepEqual(read().problems, []);
+    a.add("demand_signal", "DS-0002", (r) => Object.assign(r, wrong));
+    assert.equal(read().complete.has("demand_signal"), false);
+  }
+});
+
+test("shared business dates must be real calendar days in years 0001 through 9999", (t) => {
+  const a = open(t);
+  a.add("purchase_order", "PO-1001", (r) => (r.due_date = "2028-02-29"));
+  assert.equal(a.read().purchase_order.get("PO-1001").due_date, "2028-02-29");
+  a.add("purchase_order", "PO-1001", (r) => (r.due_date = "2026-02-29"));
+  a.add("receipt", "GR-1002", (r) => (r.received_date = "0000-01-01"));
+  const purchasing = a.read();
+  assert.equal(purchasing.complete.has("purchase_order"), false);
+  assert.equal(purchasing.complete.has("receipt"), false);
+  assert.equal(purchasing.purchase_order.get("PO-1001").due_date, "2028-02-29");
+
+  a.add("demand_signal", "DS-0002", (r) => (r.due_date = "2026-04-31"));
+  const desk = createReader(join(a.root, "outbox", "desk"), "prairie-test", "desk")();
+  assert.match(desk.problems[0], /due date/);
+  assert.equal(desk.complete.has("demand_signal"), false);
+});
