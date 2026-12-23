@@ -1,3 +1,4 @@
+import { enableBackup, requestStartupBackup } from './lib/central-backup.mjs';
 import { createServer } from 'node:http';
 import { createServer as createTLS } from 'node:https';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -144,6 +145,7 @@ export function buildServer(config) {
     }
   }
   const server = config.tls ? createTLS(config.tls,handle) : createServer(handle);
+  if (!demo) enableBackup(db, home, server);
   server.once('close', () => db.close());
   return server;
 }
@@ -155,6 +157,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const url = config.origin || 'http://127.0.0.1:' + config.port;
   const server = buildServer(config);
   server.listen(config.port, config.host, () => {
+    if (!config.demo) requestStartupBackup();
     console.log(config.demo ? 'Sales demo · resets when stopped' : 'Sales', url);
     if (values.open) {
       const launch = { win32:['rundll32.exe','url.dll,FileProtocolHandler'], darwin:['open'] }[process.platform] ?? ['xdg-open'];

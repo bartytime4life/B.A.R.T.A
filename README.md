@@ -82,3 +82,9 @@ The second command needs Node 24, Python 3.11+ with Ledger dependencies and trus
 The test creates an isolated temporary site. Three kits at $123.45 need six tubes. One in stock leaves a request for five. Shipping dispatches two kits, Operations sees one remaining, and Ledger previews two units to invoice. The test dispatches the last kit and follows a return through acknowledgement and reversal. It removes its test data when finished.
 
 With an additional `Workflow` checkout, run `node scripts/suite-smoke.mjs /path/to/parent-of-checkouts --workflow`. This also verifies the same order in Workflow, the links to its documents, the open tasks and stable task IDs after refresh. On versions with [optional CSV reminders](docs/companions.md#optional-checks-before-desk-publishes), the test checks that an older confirmation triggers review and the matching sent export clears that reminder.
+
+## Central Storage Backup on Windows
+
+After the server starts listening, it asks Windows Task Scheduler to run the **Central Storage Backup** task. The normal server also handles live copy requests through its open SQLite connection. Demo runs skip backups.
+
+Updates and fresh checkouts include this integration. Keep the separate Central Storage Backup app installed and the task registered under the server account. On a new PC, run `./Schedule.ps1` in the backup app folder, then confirm the new archive in its control panel. Keep the expected project folder names and data paths. If the task is unavailable, the app continues running. Set `CENTRAL_BACKUP_ON_START=0` to skip the startup request during testing.
