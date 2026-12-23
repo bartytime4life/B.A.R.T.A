@@ -11048,16 +11048,35 @@ function treasuryScreen() {
       ]),
   );
 }
+// Ledger keeps the books. The demo shows this app's own finance screens, and so does a
+// workspace that used them before, so its records stay readable.
+const booksHere = () =>
+  db.demo ||
+  !!db.banks?.length ||
+  !!db.runs?.length ||
+  !!db.journals?.some((j) => j.kind !== "Landed");
 function apOverview() {
-  const bills = db.invoices.filter((i) => i.status !== "Paid");
+  const bills = db.invoices.filter((i) => i.status !== "Paid"),
+    books = booksHere();
+  // Orders in another currency still need a rate.
+  const rates =
+    !books && can("Finance")
+      ? btn("Exchange rates", ratesScreen) +
+        btn("Automatic rates", feedScreen)
+      : "";
+  if (!books && !bills.length)
+    return rates && '<div class="tools">' + rates + "</div>";
   return (
     '<div class="tools">' +
-    btn("Cash forecast", cashFlow, "chart-column") +
-    (can("Finance", "Approver")
+    rates +
+    (books ? btn("Cash forecast", cashFlow, "chart-column") : "") +
+    (books && can("Finance", "Approver")
       ? btn("Payment runs", runsScreen, "list-checks")
       : "") +
-    (can("Finance") ? btn("Treasury", treasuryScreen, "landmark") : "") +
-    (can("Finance")
+    (books && can("Finance")
+      ? btn("Treasury", treasuryScreen, "landmark")
+      : "") +
+    (books && can("Finance")
       ? btn("General ledger", () => ledgerScreen(), "book-open")
       : "") +
     (can("Finance")
@@ -11420,7 +11439,7 @@ function paymentControls(i) {
   if (i.run) return "<p>Reserved by " + esc(i.run) + "</p>";
   return (
     '<div class="tools">' +
-    (!i.journal
+    (!i.journal && db.demo
       ? btn(
           "Post invoice",
           () =>

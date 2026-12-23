@@ -274,6 +274,8 @@ By default another person must approve everything you submit. If you are the onl
 
 ## Purchasing ledger and month-end close
 
+In your own workspace the books are kept in Ledger, so this section applies to the demo. The app refuses new entries of these kinds, and anything recorded here earlier stays readable.
+
 Use **Invoices → General ledger** as Finance or Admin. The purchasing subledger uses the workspace currency. Export CSV or review outbound journals for a configured accounting destination. Opening balances, sales, payroll, inventory consumption and manufacturing journals remain outside this ledger.
 
 1. **Before posting**, review **Accounts** against your chart. Codes must be distinct. The first journal (including a receipt carrying charges) locks the mapping and currency. Assign the PO cost center before that PO's first journal. Existing paid bills and historical receipts are not automatically posted. Reconcile those separately at cutover.
@@ -284,6 +286,8 @@ Use **Invoices → General ledger** as Finance or Admin. The purchasing subledge
 6. **Close period** permanently locks purchasing postings through a completed calendar month. Review open receipts, legacy records, unposted bills, clearing accounts and external reconciliation first. Back up the database. Supply a reconciliation reference. The server verifies balanced cumulative totals and rejects undated unpaid bills or unposted bills due for posting through the cutoff. Close history retains the user, timestamp, reference, journal count and cumulative totals. Closing does not freeze production planning or operational stock movements.
 
 ## Accounting destinations and reconciliation
+
+In your own workspace the books are kept in Ledger, so this section applies to the demo. **Exchange rates** and **Automatic rates** still work there, under **Invoices**, because orders in another currency need them. The app refuses new entries of these kinds, and anything recorded here earlier stays readable.
 
 Finance and Admin manage these workflows in **Invoices → General ledger**. Demand Desk displays the latest rates, pending journal counts per configured destination, monthly realized FX variance, reversal counts and the exception count from the latest comparison per supplier and currency. It cannot send journals or change accounting records.
 
@@ -326,6 +330,8 @@ Use **Connectors → Review** to check the destination and next 50 pending journ
 
 ## Treasury, supplier runs and bank reconciliation
 
+In your own workspace the books are kept in Ledger, so this section applies to the demo. The app refuses new entries of these kinds, and anything recorded here earlier stays readable.
+
 1. Finance or Admin opens **Invoices → Treasury → Add account**. Use an account label, end-of-day opening balance in workspace currency and minimum reserve. Do not enter routing details. Statement balances are maintained by import.
 2. Post and schedule matched bills for the same date. Under **Payment runs → New run**, choose the account and invoices. Submission reserves each bill. A different Approver, Finance user or Admin approves the run. Approval checks available balance after reserves, approved runs and outstanding payments. A changed conversion estimate requires cancellation and resubmission. An unassigned unmatched payment conservatively reduces the approval capacity of each account.
 3. Finance exports the approved CSV to review payment instructions. Execute payments externally. Confirm only a fully settled run on its scheduled date or later, recording the batch reference and actual individual debits. The app uses the scheduled date as the effective payment date. If only some payments succeeded or dates differ, cancel the run and record actual payments individually. Cancellation never stops a bank transfer.
@@ -334,6 +340,8 @@ Use **Connectors → Review** to check the destination and next 50 pending journ
 6. Projected 30-day headroom equals statement balances less reserves, outstanding payments and scheduled, ready or estimated purchasing cash outflows through day 30. Unmatched historical payments can understate headroom. Reconcile before relying on it. The estimate excludes future deposits, held bills and uncommitted demand. Production Demand Desk receives summary amounts, run and exception counts and rate status. Bank statement rows and payment instructions stay in Purchasing Manager.
 
 ## Accounts payable and payment planning
+
+In your own workspace the books are kept in Ledger, so this section applies to the demo. The app refuses new entries of these kinds, and anything recorded here earlier stays readable.
 
 1. In **Invoices → Record invoice**, select a committed PO. Finance or Admin checks the supplier document against the prefilled PO quantities and prices. Enter the supplier invoice date, invoice number, amount after confirmed credits and payment due date. One invoice covers the whole PO. Use the original quantities before credits. If applicable, enter the early payment percentage and last eligible date.
 2. The app checks each billed quantity against both the order and received quantity, compares unit prices, and checks the net total. Partial receipts, quality holds and unresolved credits block payment. An invoice with a discrepancy can be saved for review. Older unpaid invoices without line details require verification and resaving. Paid invoices remain in history.

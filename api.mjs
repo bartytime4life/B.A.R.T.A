@@ -38,7 +38,7 @@ import { createOutbox, numberSuppliers } from "./outbox.mjs";
 import { requestNeeds, watchNeeds } from "./needs.mjs";
 import { checkArrival, watchArrivals } from "./arrivals.mjs";
 import { settleReturn, watchReturns } from "./returns.mjs";
-import { checkBills, watchBills } from "./bills.mjs";
+import { checkBills, checkBooks, watchBills } from "./bills.mjs";
 import { addresses, siblings } from "./apps.mjs";
 const sql = new DatabaseSync(database);
 sql.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000;
@@ -942,6 +942,7 @@ export async function api(req, res, path) {
     if (v.type === "deliver") {
       requireRole(user, "Finance");
       const record = get("SELECT * FROM workspace");
+      if (!JSON.parse(record.data).demo) checkBooks(v);
       check(
         record.revision === v.revision && user.id === v.uid,
         "Refresh before sending.",
@@ -1077,6 +1078,7 @@ export async function api(req, res, path) {
       } else {
         if (!db.demo && (v.type === "submitBill" || (v.type === "reviewBill" && v.data?.accept)))
           check(false, "Vendor bills are recorded in Ledger now.");
+        if (!db.demo) checkBooks(v);
         const recordAlerts = alerts.watch(db);
         const link = ["linkArrival", "unlinkArrival"].includes(v.type);
         const postArrival = v.type === "receive" && v.arrival !== undefined;

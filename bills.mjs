@@ -119,6 +119,30 @@ export function billed(db, bills) {
     );
 }
 
+// Accounts, tax codes, bank accounts, payment runs and period closes are kept in Ledger.
+// Undoing an entry made here before that is still allowed.
+const bookkeeping = [
+  "accounts",
+  "taxCode",
+  "postInvoice",
+  "closePeriod",
+  "bank",
+  "reserve",
+  "bankImport",
+  "bankMatch",
+  "createRun",
+  "approveRun",
+  "settleRun",
+  "statement",
+  "deliver",
+];
+export function checkBooks(command) {
+  check(
+    !bookkeeping.includes(command.type),
+    "The books are kept in Ledger now. Record this there.",
+  );
+}
+
 // New bills belong in Ledger, and an order it has a bill for can't be cancelled here.
 // Invoices recorded here before that can still be corrected and paid.
 // Undoing a delivery that Ledger has paid for needs those bills listed in the command.

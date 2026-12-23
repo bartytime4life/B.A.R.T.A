@@ -177,6 +177,22 @@ test("the server shows Ledger's bills and keeps them when a file is damaged", as
   const answer = await change({ type: "invoice", data: invoice }, 400);
   assert.match(answer.error, /recorded in Ledger/);
 
+  // So are the books. An exchange rate is still needed to order in another currency.
+  for (const type of [
+    ...["accounts", "taxCode", "postInvoice", "closePeriod", "statement"],
+    ...["bank", "reserve", "bankImport", "bankMatch", "deliver"],
+    ...["createRun", "approveRun", "settleRun"],
+  ])
+    assert.match(
+      (await change({ type, data: {} }, 400)).error,
+      /kept in Ledger/,
+      type,
+    );
+  await change({
+    type: "rate",
+    data: { currency: "EUR", date: "2026-01-02", rate: "1.2", source: "Bank" },
+  });
+
   // A bill entered moments ago already blocks cancelling its order.
   cpSync(fixture, dir, { recursive: true });
   await change(cancel, 409);
