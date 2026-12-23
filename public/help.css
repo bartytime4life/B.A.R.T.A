@@ -3,6 +3,7 @@
 .help { font-size:15px; line-height:1.6 }
 .help .wrap { width:min(1160px,100%); margin:0 auto; padding-inline:clamp(16px,3vw,32px) }
 .help .top { background:radial-gradient(ellipse at top left,#235e50,#0d322c 75%); color:#dfefe8; padding:26px 0 34px }
+.help .top .between { flex-wrap:wrap }
 .help .top .brand { padding:0 }
 .help .top .button { background:#ffffff14; border-color:#ffffff2e; color:white; box-shadow:none }
 .help .top .button:hover { background:#ffffff26 }
