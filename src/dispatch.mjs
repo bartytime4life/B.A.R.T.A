@@ -11,11 +11,11 @@ export function dispatch(data, has, findings = [], returns = reviewReturns(data,
   const cancelled = new Map();
   if (connected) {
     // Keep prior departures reachable after Desk removes them from its totals.
-    for (const f of findings) if (f.code === 'OPS01') {
-      const [shipment, ...signals] = f.refs;
-      for (const signal of signals) {
+    for (const f of findings) if (['OPS01','OPS03'].includes(f.code)) {
+      const [document, ...refs] = f.refs;
+      for (const signal of refs.filter(id => id.startsWith('DS-'))) {
         if (!cancelled.has(signal)) cancelled.set(signal, []);
-        cancelled.get(signal).push(shipment);
+        cancelled.get(signal).push(document);
       }
     }
     for (const s of data.shipment ?? []) {

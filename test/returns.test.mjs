@@ -124,3 +124,21 @@ test('recorded damage can explain a short receipt, never an excess',t=>{
     assert.equal(has(report(s),'R16'),flag);
   }
 });
+
+test('a cancelled return still needs a credit review after Desk restores fulfillment',t=>{
+  const s=sample(t);
+  const cancel=structuredClone(s.events.find(e=>e.id==='AV-0002'));
+  cancel.rev=2;
+  cancel.record.status='cancelled';
+  s.events.push(cancel);
+  const stale=report(s);
+  assert.equal(dispatch(stale).remaining,null);
+  assert.ok(has(stale,'OPS02'));
+  Object.assign(current(s,'DS-0001'),{qty:10,fulfilled_qty:10,returns:[]});
+  const synced=report(s);
+  assert.equal(dispatch(synced).remaining,0);
+  assert.deepEqual(synced.findings.map(f=>[f.code,f.refs]),[['OPS03',['AV-0002','SH-0001','DS-0001']]]);
+  assert.ok(dispatch(synced).refs.includes('AV-0002'));
+  assert.match(synced.findings[0].detail,/credit status is unknown/);
+  assert.equal(synced.returns.some(r=>r.id==='AV-0002'),false);
+});

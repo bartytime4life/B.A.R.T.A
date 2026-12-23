@@ -46,6 +46,7 @@ Open **Returns** and search for a shipment, arrival, order, sale or item. Each r
 | R18 | Compares matching departures less returns acknowledged by Desk with current demand. Packed and cancelled shipments are excluded. A cancelled sale has zero demand. |
 | OPS01 | Operations also flags a currently cancelled sale shipment with an earlier shipped or delivered revision. Open the shipment, review the prior quantities and look up any invoice, credit or reversal in Ledger. Packed-only cancellations are excluded. |
 | OPS02 | A return has conflicting links, exceeds the original line across multiple documents, or is still counted after cancellation. Remaining is withheld for affected sales until the evidence agrees. |
+| OPS03 | A recorded customer return was cancelled. Check Ledger for any existing credit and confirm the customer balance before further billing. Operations cannot verify a credit or its reversal. |
 
 OPS01 is a local reminder. It cannot tell whether a customer was billed or credited. It stays visible while the published history shows a cancelled departure, even after the billing review. Keep the outcome in Ledger. R17 remains unavailable. See the [tested example](verification.md).
 

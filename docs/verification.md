@@ -45,6 +45,7 @@ The returns exercise used the same three apps with a separate test build of Ship
 | Customer sent back two bikes from SH-0001 | AV-0002 listed one damaged unit. Desk restocked one usable bike after review. |
 | Refund | Desk reduced the sale to eight. Ten shipped less two acknowledged returns left eight fulfilled, zero to ship. Ledger credited $900 once. Repeating the credit step did not duplicate it. |
 | Replacement scenario, separate copy | Desk retained ten sold and eight fulfilled, leaving two due. Ledger also offered a credit. The operator needs to reconcile the customer's choice before acting. |
+| Customer return cancellation | After a credit had been issued, Shipping cancelled the return. Desk restored the sale to ten fulfilled. Ledger still showed two credited units and suggested invoicing two. OPS03 asks for a billing review without assuming any credit exists. |
 | Vendor return | SH-0003 linked to AV-0001. Purchasing reduced available wheels from 40 to 38. After cancellation and reversal, stock returned to 40. The posted receipt stayed at 40. |
 
 The [returns test](../test/returns.test.mjs) replays 27 batches containing 28 revisions at the point before the vendor return was cancelled. It also varies the evidence to test replacement, pending and inconsistent returns. Only synthetic outboxes are included. The Desk decision and accounting entries remain in their respective apps. A browser download or scheduled summary omits the returns table.

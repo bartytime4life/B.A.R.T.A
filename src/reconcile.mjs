@@ -6,7 +6,8 @@ const limits = rules.defaults;
 // Local advisories leave the shared contract and its R17 evidence rules intact.
 const localChecks = {
   OPS01: { finds: 'Sale shipment cancelled after dispatch', resolver: rules.checks.R17.resolver },
-  OPS02: { finds: 'Return conflicts with the original movement or sale', resolver: 'receiver' }
+  OPS02: { finds: 'Return conflicts with the original movement or sale', resolver: 'receiver' },
+  OPS03: { finds: 'Customer return cancelled after it was recorded', resolver: rules.checks.R17.resolver }
 };
 const ordered = new Set(['issued', 'in_transit', 'partially_received', 'received', 'closed_short']);
 const key = (order, line) => JSON.stringify([order, line]);
@@ -334,5 +335,23 @@ export function reconcile({ feeds, events, site }, today) {
     for (const issue of returns.issues) flag('high', 'Review return links', issue.detail,
       'Verify the original line, cancellation status and quantity in Shipping, then refresh the affected source app.', ...issue.refs);
   } : null, 'Uses published lines and Desk acknowledgments. Inspect stock and credit decisions in the owning apps.');
+  check('OPS03', ['arrival'], flag => {
+    const recorded = new Map();
+    for (const e of valid) {
+      if (e.type !== 'arrival' || e.record.kind !== 'customer_return' || e.record.status !== 'recorded') continue;
+      if ((recorded.get(e.id)?.rev ?? 0) < e.rev) recorded.set(e.id, e);
+    }
+    const sent = byId(shipments);
+    for (const a of arrivals) {
+      const original = recorded.get(a.id)?.record;
+      if (a.status !== 'cancelled' || a.kind !== 'customer_return' || !original) continue;
+      const source = sent.get(original.shipment);
+      const signals = original.lines.map(l => l.demand_signal ?? source?.lines.find(s => s.line === l.po_line)?.demand_signal);
+      flag('high', 'Check credits for a cancelled return',
+        `${a.id} was recorded against ${original.shipment}, then cancelled. Customer credit status is unknown.`,
+        'Check the original invoice and any credits in Ledger. Confirm the customer balance before further billing.',
+        a.id, original.shipment, ...signals);
+    }
+  }, 'A cancellation in Shipping does not establish whether a customer credit was issued or reversed in Ledger.');
   return { checks, findings, returns };
 }

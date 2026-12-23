@@ -41,8 +41,8 @@ const bill = (id = 'VI-0001', values = {}, rev) => row('vendor_invoice', id, {
 
 test('all 18 shared checks and local advisories expose missing evidence without manufacturing exceptions', () => {
   const result = run();
-  assert.equal(result.checks.length, 20);
-  assert.equal(new Set(result.checks.map(c => c.code)).size, 20);
+  assert.equal(result.checks.length, 21);
+  assert.equal(new Set(result.checks.map(c => c.code)).size, 21);
   assert.ok(result.checks.every(c => c.state === 'unavailable' && c.note && c.resolver));
   assert.deepEqual(result.findings, []);
   const broken = snapshot([receipt(), bill(), arrival(), order()]);
