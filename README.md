@@ -96,3 +96,9 @@ For integration checks, place the six trusted repositories in `companions/` usin
 | `npm run test:suite -- companions` | Book three kits in Sales, request five tubes, ship two kits, check Ledger and retain the last kit’s assignment after refresh. |
 | `npm run test:layouts` | Test task handoffs, filtered CSV, order details and six connections from 320 to 1440 pixels. Install Playwright for development and set `BROWSER_EXE` to Chrome or Chromium. |
 | `npm run test:team` | With the same browser setup, sign in as a manager, a mobile buyer and a read-only viewer. Verify an assignment and note across all three sessions. |
+
+## Central Storage Backup on Windows
+
+After the server starts listening, it asks Windows Task Scheduler to run the **Central Storage Backup** task. The normal server also handles live copy requests through its open SQLite connection. Demo runs skip backups.
+
+Updates and fresh checkouts include this integration. Keep the separate Central Storage Backup app installed and the task registered under the server account. On a new PC, run `./Schedule.ps1` in the backup app folder, then confirm the new archive in its control panel. Keep the expected project folder names and data paths. If the task is unavailable, the app continues running. Set `CENTRAL_BACKUP_ON_START=0` to skip the startup request during testing.
