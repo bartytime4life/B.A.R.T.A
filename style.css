@@ -984,3 +984,14 @@ dialog video {
     font-size: 0;
   }
 }
+.fields label.tick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tick input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}

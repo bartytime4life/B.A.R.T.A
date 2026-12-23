@@ -2,6 +2,7 @@
 // this app's orders, as described in docs/alignment/outbox.md, and only shows them.
 import { readFileSync } from "node:fs";
 import { date, need, object, reader, watch, whole } from "./needs.mjs";
+import { paidFor } from "./model.mjs";
 import { check } from "./workflow.mjs";
 
 const spec = (name) =>
@@ -47,6 +48,10 @@ function valid(r) {
     need(
       l.purchase_order === null || /^PO-\d{4,9}$/.test(l.purchase_order),
       "an order number is not valid",
+    );
+    need(
+      l.po_line === null || whole(l.po_line),
+      "an order's line number is not valid",
     );
   }
 }
@@ -99,6 +104,7 @@ export function billed(db, bills) {
         lines: b.lines.map((l) => ({
           item: l.description,
           order: l.purchase_order,
+          line: l.po_line,
           qty: l.qty,
           price: l.price / 100,
         })),
@@ -115,11 +121,28 @@ export function billed(db, bills) {
 
 // New bills belong in Ledger, and an order it has a bill for can't be cancelled here.
 // Invoices recorded here before that can still be corrected and paid.
+// Undoing a delivery that Ledger has paid for needs those bills listed in the command.
 export function checkBills(db, command, bills) {
   check(
     command.type !== "invoice" || command.id,
     "Vendor bills are recorded in Ledger now.",
   );
+  if (command.type === "undoReceipt") {
+    const receipt = db.receipts.find((r) => r.id === command.id);
+    const order = db.orders.find((o) => o.id === receipt?.po);
+    if (!order || receipt.undone) return;
+    const seen = Array.isArray(command.paid) ? command.paid : [];
+    const missed = paidFor(order, receipt, billed(db, bills)).filter(
+      (b) => !seen.includes(b.id),
+    );
+    return check(
+      !missed.length,
+      "Ledger has already paid for these goods on bill " +
+        missed.map((b) => b.number).join(", ") +
+        ". Close this and choose Undo again to confirm.",
+      409,
+    );
+  }
   if (command.type !== "transition" || command.status !== "Cancelled") return;
   const bill = billed(db, bills).find(
     (b) => b.status !== "Void" && b.orders.includes(command.id),
