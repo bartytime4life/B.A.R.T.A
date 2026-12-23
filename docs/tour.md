@@ -1,9 +1,9 @@
 # A tour of Workflow
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/facts-dark.svg">
   <img src="art/facts-light.svg" width="100%" alt="Six business apps read and none of them changed. Five minutes between checks. One file holds every account, task and note. No cloud accounts, packages or trackers.">
-</picture>
+</picture></p>
 
 Every picture here shows the built-in sample, a made-up bicycle maker called Smoky Hill Cycles on December 22, 2026. The company and the people are fictional. The pages and the rules are real, and you can open them yourself with [the two-minute sample](../README.md#try-it-in-two-minutes).
 
@@ -11,10 +11,10 @@ To show it to somebody who is not at a computer, print the [one-page summary](wo
 
 ## Half a minute with one task
 
-<picture>
+<p><picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="screens/my-work.webp">
   <img src="screens/walkthrough.webp" width="100%" alt="A short silent film of Workflow. Sam takes the task for a late delivery and writes a note. At noon the wheels arrive and are booked in with Purchasing. The task finishes by itself, and the order shows what comes next.">
-</picture>
+</picture></p>
 
 | Time | What happens |
 | --- | --- |
@@ -30,10 +30,10 @@ It is 8:40 on a Tuesday. Thirty trail bikes are due next week. Twelve wheels are
 
 Each of these facts is in an app somewhere. Nobody has all of them. This is what Workflow makes of them:
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/morning-dark.svg">
   <img src="art/morning-light.svg" width="100%" alt="A calendar with one square for each of 21 tasks, in rows by duty. Five are late, seven are due within a week, four are due later and five have no date. The payables clerk has the most, with eight.">
-</picture>
+</picture></p>
 
 <details>
 <summary>The same numbers as a table</summary>
@@ -89,10 +89,10 @@ Every sale from Demand Desk, with four bars from “parts requested” to “shi
 
 ![Sale DS-2002 for 30 trail bikes. 10 have shipped, 2 are packed and 18 are left to pack. Below that are the tasks that come next.](screens/order.webp)
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/trace-dark.svg">
   <img src="art/trace-light.svg" width="100%" alt="Sale DS-2002 for 30 bikes: 10 shipped, 2 packed and 18 left. Lines join ten records in four apps to the seven open tasks that depend on them.">
-</picture>
+</picture></p>
 
 <details>
 <summary>The ten records and seven tasks as tables</summary>
@@ -128,10 +128,10 @@ When a customer asks “where is my order?”, the answer is one page, not four 
 
 Workflow runs the same checks as [Operations](https://github.com/bartytime4life/Operations) on every record the apps share. When two apps disagree, the disagreement becomes a task.
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/bill-dark.svg">
   <img src="art/bill-light.svg" width="100%" alt="48 wheels were ordered at $87 each and 36 arrived, worth $3,132. The vendor billed 42 wheels at $98, which is $4,116. Six wheels that never arrived add $522 and the higher price adds $462.">
-</picture>
+</picture></p>
 
 <details>
 <summary>The same numbers as a table</summary>

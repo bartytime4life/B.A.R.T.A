@@ -2,10 +2,10 @@
 
 Workflow does three things, over and over: it **reads** what the other apps have shared, **works out** what has to happen next, and **shows** it to the people who can do it. It never writes anything back.
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/journey-dark.svg">
   <img src="art/journey-light.svg" width="100%" alt="An order travels from Sales to Demand Desk to Shipping. If parts are missing it takes a second line through a purchase request, an order, a dock arrival, a receipt, a vendor bill and a payment. Workflow raises a task for the right person at each stop.">
-</picture>
+</picture></p>
 
 **On this page:** [What it reads](#what-it-reads) · [How it knows the files are right](#how-it-knows-the-files-are-right) · [When it looks](#when-it-looks) · [From a record to a task](#from-a-record-to-a-task) · [How a task ends](#how-a-task-ends) · [What it stores](#what-it-stores) · [Questions people ask](#questions-people-ask)
 
@@ -58,10 +58,10 @@ Take purchase order `PO-4002`. It was due on December 18, 12 wheels are missing,
 
 ## How a task ends
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/life-dark.svg">
   <img src="art/life-light.svg" width="100%" alt="A record changes, a task appears, someone takes it, the work is done in the app that owns the record, and the task finishes itself. A task can also be blocked, impossible to check for now, waiting for a person to confirm it, or come back after someone closed it.">
-</picture>
+</picture></p>
 
 **With proof.** A task finishes when current, verified records show that the step is done. A record that has only disappeared proves nothing, so its task stays.
 

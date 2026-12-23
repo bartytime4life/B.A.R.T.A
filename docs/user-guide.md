@@ -53,10 +53,10 @@ Select a task to open it.
 
 ## How tasks finish
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/life-dark.svg">
   <img src="art/life-light.svg" width="100%" alt="A record changes, a task appears, someone takes it, the work is done in the app that owns the record, and the task finishes itself.">
-</picture>
+</picture></p>
 
 **Most tasks finish themselves.** Workflow checks the shared records every five minutes, when someone opens a page, and when you select **Refresh**. When the records show that the job is done, the task moves to **Finished**.
 

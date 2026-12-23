@@ -4,10 +4,10 @@ There is no uninstall button. Removing Workflow means moving two folders, in the
 
 **Your business records are safe.** Orders, purchases, shipments and bills belong to the other apps. Only the accounts, tasks and notes made in Workflow leave with it.
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/folders-dark.svg">
   <img src="art/folders-light.svg" width="100%" alt="Only Workflow uses its program folder, its data folder, its shortcut and its settings. The shared business files, the backups, the backup and update tasks, and Node.js and Python belong to every app.">
-</picture>
+</picture></p>
 
 ## Do you need to remove it?
 

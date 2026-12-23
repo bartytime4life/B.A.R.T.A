@@ -25,10 +25,10 @@ Sales has promised a date. Purchasing is waiting for wheels. There is a pallet a
   <br><sub>One late delivery, from “four days late” to done. Recorded in the app with the sample company.</sub>
 </p>
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/art/facts-dark.svg">
   <img src="docs/art/facts-light.svg" width="100%" alt="Six business apps read and none of them changed. Five minutes between checks. One file holds every account, task and note. No cloud accounts, packages or trackers.">
-</picture>
+</picture></p>
 
 ## What your team gets
 
@@ -59,10 +59,10 @@ The pictures below show the built-in sample, a made-up bicycle maker called Smok
 
 ### 21 jobs, already sorted by person and by day
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/art/morning-dark.svg">
   <img src="docs/art/morning-light.svg" width="100%" alt="A calendar with one square for each of 21 tasks, in rows by duty. Five are late, seven are due within a week, four are due later and five have no date. The payables clerk has the most, with eight.">
-</picture>
+</picture></p>
 
 Nobody typed these in. Workflow found them in the records of four apps, gave each one to the right duty and worked out when it is due.
 
@@ -85,10 +85,10 @@ Nobody typed these in. Workflow found them in the records of four apps, gave eac
 
 ### $984 to question before anyone pays
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/art/bill-dark.svg">
   <img src="docs/art/bill-light.svg" width="100%" alt="48 wheels were ordered at $87 each and 36 arrived, worth $3,132. The vendor billed 42 wheels at $98, which is $4,116. Six wheels that never arrived add $522 and the higher price adds $462.">
-</picture>
+</picture></p>
 
 The order, the receipt and the bill live in two different apps. Workflow puts them side by side and asks the payables clerk to look.
 
@@ -106,10 +106,10 @@ The order, the receipt and the bill live in two different apps. Workflow puts th
 
 ### One sale, every record, every next step
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/art/trace-dark.svg">
   <img src="docs/art/trace-light.svg" width="100%" alt="Sale DS-2002 for 30 bikes: 10 shipped, 2 packed and 18 left. Lines join ten records in four apps to the seven open tasks that depend on them.">
-</picture>
+</picture></p>
 
 When a customer calls, the whole story is on one page. See it in [the tour](docs/tour.md#order-progress).
 
@@ -131,26 +131,26 @@ Changes disappear when you close the sample.
 
 ## How it works
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/art/journey-dark.svg">
   <img src="docs/art/journey-light.svg" width="100%" alt="An order travels from Sales to Demand Desk to Shipping. If parts are missing it takes a second line through a purchase request, an order, a dock arrival, a receipt, a vendor bill and a payment. Workflow raises a task for the right person at each stop.">
-</picture>
+</picture></p>
 
 Each app saves the records it wants to share as files in one folder on your computer. Workflow reads that folder, checks that every file is complete and unchanged, and turns what it finds into tasks. It looks again every five minutes, when someone opens a page, and when someone selects **Refresh**.
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/art/life-dark.svg">
   <img src="docs/art/life-light.svg" width="100%" alt="A record changes, a task appears, someone takes it, the work is done in the app that owns the record, and the task finishes itself. A task can also be blocked, impossible to check for now, waiting for a person to confirm it, or come back after someone closed it.">
-</picture>
+</picture></p>
 
 Read [how it works](docs/how-it-works.md) for the details, or [what creates a task](docs/tasks.md) for every rule.
 
 ## Part of a suite
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/art/suite-dark.svg">
   <img src="docs/art/suite-light.svg" width="100%" alt="Sales sends orders to Production Demand Desk. Demand Desk, Purchasing Manager, Shipping and Receiving, and Ledger add files to one shared folder. Workflow and Operations only read them. Central Storage Backup installs, updates and backs up every app.">
-</picture>
+</picture></p>
 
 Every app keeps its own records and stays in charge of them:
 
@@ -181,10 +181,10 @@ Then open [Workflow](http://127.0.0.1:4370/) on that computer and create the fir
 
 ## Uninstall
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/art/folders-dark.svg">
   <img src="docs/art/folders-light.svg" width="100%" alt="Only Workflow uses its program folder, its data folder, its shortcut and its settings. The shared business files, the backups, the backup and update tasks, and Node.js and Python belong to every app.">
-</picture>
+</picture></p>
 
 Workflow never changes the other apps’ records, so removing it loses nothing but its own accounts, tasks and notes. Follow the [uninstall guide](docs/uninstall.md). It keeps a copy in case you change your mind.
 

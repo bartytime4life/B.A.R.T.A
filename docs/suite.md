@@ -2,10 +2,10 @@
 
 Workflow is one of eight apps that run a small manufacturer or workshop together. Each app does one job, owns its own records and works without the others. Workflow is the one that turns everybody’s records into a to-do list.
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/suite-dark.svg">
   <img src="art/suite-light.svg" width="100%" alt="Sales sends orders to Production Demand Desk. Demand Desk, Purchasing Manager, Shipping and Receiving, and Ledger add files to one shared folder. Workflow and Operations only read them. Central Storage Backup installs, updates and backs up every app.">
-</picture>
+</picture></p>
 
 ## The eight apps
 

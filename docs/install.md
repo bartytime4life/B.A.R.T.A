@@ -121,10 +121,10 @@ You can start adding tasks at once. To fill the list from your other apps, [conn
 
 ## What was installed
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/folders-dark.svg">
   <img src="art/folders-light.svg" width="100%" alt="Only Workflow uses its program folder, its data folder, its shortcut and its settings. The shared business files, the backups, the backup and update tasks, and Node.js and Python belong to every app.">
-</picture>
+</picture></p>
 
 These are the full paths, in case you need to look something up:
 

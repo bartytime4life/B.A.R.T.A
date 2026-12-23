@@ -7,6 +7,7 @@
 <table>
 <tr>
 <td width="33%" valign="top"><h3>Is it for us?</h3>
+See what it does, what it needs and what it leaves alone.<br><br>
 <a href="tour.md">Product tour</a><br>
 <a href="gallery.md">Data gallery</a><br>
 <a href="workflow-brief.pdf">One-page PDF</a><br>
@@ -14,12 +15,14 @@
 <a href="suite.md">The Business Suite</a><br>
 <a href="security.md">Security and privacy</a></td>
 <td width="33%" valign="top"><h3>I use it</h3>
+Take work, finish it and see why it is on your list.<br><br>
 <a href="user-guide.md">User guide</a><br>
 <a href="tasks.md">What creates a task</a><br>
 <a href="user-guide.md#how-tasks-finish">How tasks finish</a><br>
 <a href="glossary.md">Words we use</a><br>
 <a href="troubleshooting.md">Troubleshooting</a></td>
 <td width="33%" valign="top"><h3>I look after it</h3>
+Set it up, keep it safe and, if you must, remove it cleanly.<br><br>
 <a href="install.md">Install</a><br>
 <a href="setup.md">Connect and share</a><br>
 <a href="settings.md">Settings</a><br>
@@ -30,10 +33,10 @@
 
 ## What a morning looks like
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/morning-dark.svg">
   <img src="art/morning-light.svg" width="100%" alt="A calendar with one square for each of 21 tasks, in rows by duty. Five are late, seven are due within a week, four are due later and five have no date. The payables clerk has the most, with eight.">
-</picture>
+</picture></p>
 
 21 jobs, each for the right person and most with a date. Nobody typed them in. They come from the records of four different apps at a made-up bicycle maker. [See how to read it](gallery.md#who-has-to-do-what-and-when).
 
@@ -55,10 +58,10 @@ It is a complete little company with fictional records. Click on anything. Every
 
 ## One of eight apps
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/suite-dark.svg">
   <img src="art/suite-light.svg" width="100%" alt="Sales sends orders to Production Demand Desk. Demand Desk, Purchasing Manager, Shipping and Receiving, and Ledger add files to one shared folder. Workflow and Operations only read them. Central Storage Backup installs, updates and backs up every app.">
-</picture>
+</picture></p>
 
 Workflow works alone and gets better with each app you add. [See what each one brings](suite.md#which-ones-do-you-need).
 

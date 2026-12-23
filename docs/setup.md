@@ -97,10 +97,10 @@ A duty never gives permission in another app. A **Payment approver** in Workflow
 
 Out of the box, Workflow only answers on its own computer. To let others in, give it a private web address with HTTPS.
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/network-dark.svg">
   <img src="art/network-light.svg" width="100%" alt="Office computers and phones reach Workflow through a private web address on your own network. Workflow and the other apps run on one computer. Demand Desk and Operations only open on that computer. The public internet has no way in.">
-</picture>
+</picture></p>
 
 Before you start:
 
