@@ -23,6 +23,9 @@ jobs:
         with:
           path: central
           persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14'
       - name: Check eight main branches and publish changed builds
         working-directory: central
         env:
