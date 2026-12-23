@@ -215,13 +215,16 @@ const path=require("node:path");
     assert.match(require("node:fs").readFileSync(await records.path(),"utf8"),/"type":"desk_config"/);
     assert.ok((await fs.readdir(path.join(dataRoot,"outbox","desk"))).includes("manifest.json"));
     // A sale for one of Ledger's customers, and a shipment the desk can't count by itself.
+    const manifests={};
     const share=async(module,type,record)=>{
-      const folder=path.join(dataRoot,"outbox",module),name=`${module}.${type}.000001.jsonl`,at="2026-03-02T12:00:00Z";
+      const files=manifests[module]??=[],prefix=module+"."+type+".";
+      const seq=files.filter(f=>f.name.startsWith(prefix)).length+1;
+      const folder=path.join(dataRoot,"outbox",module),name=prefix+String(seq).padStart(6,"0")+".jsonl",at="2026-03-02T12:00:00Z";
       const body=JSON.stringify({spec:"0.2.3",site:"prairie-test",module,type,id:record.id,rev:1,at,by:"u-1",record:{...record,updated_at:at,updated_by:"u-1"}})+"\n";
       await fs.mkdir(folder,{recursive:true});
       await fs.writeFile(path.join(folder,name),body);
-      await fs.writeFile(path.join(folder,"manifest.json"),JSON.stringify({spec:"0.2.3",site:"prairie-test",module,
-        files:[{name,bytes:Buffer.byteLength(body),sha256:require("node:crypto").createHash("sha256").update(body).digest("hex"),records:1}]}));
+      files.push({name,bytes:Buffer.byteLength(body),sha256:require("node:crypto").createHash("sha256").update(body).digest("hex"),records:1});
+      await fs.writeFile(path.join(folder,"manifest.json"),JSON.stringify({spec:"0.2.3",site:"prairie-test",module,files}));
     };
     await share("ledger","customer",{id:"CUS-0001",status:"active",name:"Corner Shop",address:"12 Main St\nTopeka",terms_days:30});
     await click("Publish now");
@@ -266,6 +269,64 @@ const path=require("node:path");
     page.once("dialog",d=>d.accept());
     await click("Already recorded here");
     await page.getByRole("heading",{name:/^Customer return/}).waitFor({state:"detached"});
+    // A separate sale has both a manual fulfillment and a shipment.
+    await booking.getByLabel("Receipt ID").fill("mixed-return");
+    await booking.getByLabel("Units",{exact:true}).fill("7");
+    await booking.getByLabel(/^Unit price/).fill("100");
+    await click("Book sale");
+    await page.getByRole("cell",{name:"mixed-return",exact:true}).waitFor();
+    const mixed=await page.evaluate(()=>{
+      const s=d.sales.find(s=>s.id==="mixed-return");
+      return {signal:s.signal,product:s.item,item:c.items.find(i=>i.name===s.item).id};
+    });
+    await click("Inventory");
+    const opening=page.locator("form").filter({has:page.getByRole("button",{name:"Post movement"})});
+    await opening.getByLabel("Item",{exact:true}).selectOption(mixed.product);
+    await opening.getByLabel("Units",{exact:true}).fill("7");
+    await opening.getByLabel("Reason").fill("Ready for dispatch");
+    await click("Post movement");
+    await page.getByRole("cell",{name:"Ready for dispatch"}).waitFor();
+    await click("Sales & POS");
+    const fulfill=page.locator("form").filter({has:page.getByRole("button",{name:"Fulfill",exact:true})});
+    const whichSale=fulfill.getByLabel("Sale",{exact:true});
+    await whichSale.selectOption({label:await whichSale.locator("option").filter({hasText:"mixed-return"}).textContent()});
+    await fulfill.getByLabel("Units",{exact:true}).fill("3");
+    await click("Fulfill");
+    const source=page.getByLabel("Fulfillment source",{exact:true});
+    const returned=page.getByLabel("Units returned",{exact:true});
+    const manual="Manual fulfillment · 3 units";
+    assert.equal(await source.locator("option:checked").textContent(),manual);
+    await share("shipping","shipment",{id:"SH-0002",status:"shipped",kind:"sale",customer:null,vendor:null,ship_to:"12 Main St",
+      shipped_date:"2026-03-04",carrier:null,tracking:null,lines:[{line:1,demand_signal:mixed.signal,item:mixed.item,qty:4,stock_module:"desk"}]});
+    await click("Save details");
+    await page.waitForFunction(()=>d.sales.find(s=>s.id==="mixed-return")?.filled===7);
+    assert.equal(await source.inputValue(),"");
+    assert.ok(await source.evaluate(s=>s.required&&s.validity.valueMissing));
+    await source.selectOption({label:manual});
+    assert.equal(await returned.getAttribute("max"),"3");
+    await source.selectOption({label:"SH-0002 · line 1 · 4 units"});
+    assert.equal(await returned.getAttribute("max"),"4");
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+    await returned.fill("4");
+    await fill("Return reason","Returned by carrier");
+    await click("Record return");
+    await page.getByRole("cell",{name:"Returned by carrier",exact:true}).waitFor();
+    await page.reload();
+    await click("Sales & POS");
+    await page.waitForFunction(()=>shipping.desk===active);
+    await page.getByRole("cell",{name:"Returned by carrier",exact:true}).waitFor();
+    assert.deepEqual(await page.evaluate(()=>{
+      const s=d.sales.find(s=>s.id==="mixed-return"),entry=s.changes.at(-1);
+      return [s.filled,entry.shipment,entry.line,entry.qty,Ops.balance(d,s.item)];
+    }),[3,"SH-0002",1,4,4]);
+    assert.equal(await source.locator("option:checked").textContent(),manual);
+    assert.equal(await returned.getAttribute("max"),"3");
+    await returned.fill("1");
+    await fill("Return reason","Returned at counter");
+    await click("Record return");
+    await page.getByRole("cell",{name:"Returned at counter",exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>d.sales.find(s=>s.id==="mixed-return").changes.at(-1).shipment),null);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
     for(let i=0;i<10;i++){
       await click("＋ New business");
       await fill("Business name","Profile "+i);

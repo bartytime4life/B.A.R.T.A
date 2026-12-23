@@ -196,6 +196,49 @@ const Ops = (() => {
   }
   // The ordered quantity is kept for receipt matching. Every total uses this.
   const saleUnits=s=>s.qty-(s.cancelled??0);
+  // Older desks kept the sale and quantity, but no link from a return to a
+  // shipment. Even a matching total can hide a later replacement.
+  const unassigned=(s,l)=>l.line==null&&s.changes?.some(e=>e.type==="returnSale"&&e.shipment===undefined);
+  const stillOut=l=>(l.manual??l.qty)-(l.returned??0);
+  // Earlier versions saved shipment lines in file order. Restore the number
+  // only when the file agrees with the saved sale and quantity.
+  function shipmentLine(ship,s,line,original){
+    const source=ship.lines.find(l=>l.line===line);
+    if(source||!original)return source;
+    const index=original.findIndex(l=>l.line===line),saved=ship.lines[index],sent=original[index];
+    if(!saved||saved.line!=null||saved.signal!==s.signal||sent.demand_signal!==s.signal||saved.qty!==sent.qty)return;
+    check(!unassigned(s,saved),"Check earlier returns by hand before recording this shipment line.");
+    return Object.assign(saved,{line,item:sent.item});
+  }
+  function returnSources(d,s){
+    const sources=[];
+    let manual=s.filled,review=false;
+    for(const ship of d.shipments??[])for(const l of ship.lines){
+      if(l.signal!==s.signal||!stillOut(l))continue;
+      if(unassigned(s,l)){review=true;continue}
+      const qty=stillOut(l);
+      sources.push({shipment:ship.id,line:l.line??null,qty});
+      manual-=qty;
+    }
+    if(manual>0)sources.push({shipment:null,line:null,qty:manual,review});
+    return sources;
+  }
+  function takeReturn(d,s,qty,shipment,line){
+    const sources=returnSources(d,s);
+    if(shipment===undefined)check(sources.length===1,"Choose which fulfillment these units came from.");
+    const from=shipment===undefined?sources[0]:sources.find(v=>v.shipment===shipment&&v.line===(line??null));
+    check(from,"Check the shipment and line. There are no matching units left on "+s.signal+".");
+    check(qty<=from.qty,"Only "+from.qty+" of "+qty+" are still out on this fulfillment.");
+    if(from.shipment){
+      const ship=d.shipments.find(v=>v.id===from.shipment);
+      const matches=ship.lines.filter(l=>l.signal===s.signal&&(l.line??null)===from.line);
+      check(matches.length===1,"Review the original shipment lines before returning these units.");
+      const l=matches[0];
+      l.returned=(l.returned??0)+qty;
+    }
+    s.filled-=qty;
+    return {shipment:from.shipment,line:from.line};
+  }
   // Who a sale is for. Shipping & Receiving groups sales with the same customer and order.
   function buyer(s,a){
     const text=(v,max)=>{
@@ -442,9 +485,12 @@ const Ops = (() => {
         const {id,status,lines}=a.shipment,known=d.shipments?.find(s=>s.id===id);
         if(status==="cancelled"){
           if(!known)return original;
-          for(const l of known.lines)if(l.qty){
-            const s=d.sales.find(s=>s.signal===l.signal),qty=Math.min(l.qty,s?.filled??0);
-            if(!qty)continue; // Already returned here.
+          const pending=d.returns?.find(r=>r.shipment===id&&r.lines.some(l=>l.qty));
+          check(!pending,"Settle return "+pending?.id+" before cancelling this shipment.");
+          if(!a.recorded)for(const l of known.lines)if(l.qty){
+            const s=d.sales.find(s=>s.signal===l.signal),qty=stillOut(l);
+            if(!qty)continue;
+            check(s&&!unassigned(s,l)&&qty<=s.filled,"Check earlier returns on "+l.signal+" and correct stock and fulfillment by hand.");
             s.filled-=qty;
             if(l.location)move(s.item,qty,l.location,id+" cancelled");
           }
@@ -453,60 +499,81 @@ const Ops = (() => {
         }
         check(["shipped","delivered"].includes(status),"This has not left yet.");
         if(known)return original;
+        const reserved=new Map();
         const counted=lines.map(l=>{
           const s=d.sales.find(s=>s.signal===l.demand_signal);
           check(s,l.demand_signal+" is not a sale on this desk.");
-          // Someone already recorded these units with Fulfill.
-          if(a.recorded)return {signal:s.signal,qty:0};
+          const source={signal:s.signal,line:num(l.line,1),item:l.item};
+          num(l.qty,1);
+          // Fulfill already moved these units. Link only available manual units
+          // for returns. Cancelling this acknowledgement never moves stock.
+          if(a.recorded){
+            const available=reserved.get(s)??returnSources(d,s).find(v=>!v.shipment&&!v.review)?.qty??0;
+            const manual=l.qty<=available&&l.item===c.items.find(i=>i.name===s.item).id?l.qty:0;
+            reserved.set(s,available-manual);
+            return {...source,qty:0,manual};
+          }
           check(l.item===c.items.find(i=>i.name===s.item).id,s.signal+" is now for another product.");
           check(l.qty<=saleUnits(s)-s.filled,"Only "+(saleUnits(s)-s.filled)+" of "+l.qty+" are still open on "+s.signal+".");
           s.filled+=l.qty;
-          if(!c.products.find(p=>p.name===s.item).stocked)return {signal:s.signal,qty:l.qty};
+          if(!c.products.find(p=>p.name===s.item).stocked)return {...source,qty:l.qty};
           const from=a.location?[a.location]:d.locations.filter(p=>balance(d,s.item,p)>=l.qty);
           check(from.length,"No location holds "+l.qty+" of "+s.item+".");
           check(from.length===1,"Choose where "+s.item+" was taken from.");
           move(s.item,-l.qty,from[0],id);
-          return {signal:s.signal,qty:l.qty,location:from[0]};
+          return {...source,qty:l.qty,location:from[0]};
         });
         (d.shipments??=[]).push({id,lines:counted});
         break;
       }
       // Units a customer sent back through Shipping & Receiving. A person says whether they are refunded or still owed.
       case "return":{
-        const {id,status,lines}=a.arrival,known=d.returns?.find(r=>r.id===id);
+        const {id,status,lines,shipment}=a.arrival,known=d.returns?.find(r=>r.id===id);
         if(status==="cancelled"){
           if(!known)return original;
           // When recorded is set, someone corrects the sale and stock by hand.
           if(!a.recorded)for(const l of known.lines)if(l.qty){
-            const s=d.sales.find(s=>s.signal===l.signal),open=saleUnits(s)-s.filled+(l.refund?l.qty:0);
+            const s=d.sales.find(s=>s.signal===l.signal);
+            const source=d.shipments?.find(v=>v.id===known.shipment)?.lines.find(v=>v.line===l.line&&v.signal===l.signal);
+            check(source&&source.returned>=l.qty&&source.item===c.items.find(i=>i.name===s?.item)?.id,
+              "Check the original shipment and product. Correct this return by hand.");
+            const open=saleUnits(s)-s.filled+(l.refund?l.qty:0);
             check(l.qty<=open,"Its units on "+s.signal+" were shipped again.");
+            source.returned-=l.qty;
             s.filled+=l.qty;
             if(l.refund)s.cancelled-=l.qty;
             if(l.location)move(s.item,-l.stocked,l.location,id+" cancelled");
-            (s.changes??=[]).push({type:"returnCancelled",time:new Date().toISOString(),reason:id+" was cancelled in Shipping & Receiving",qty:l.qty});
+            (s.changes??=[]).push({type:"returnCancelled",time:new Date().toISOString(),reason:id+" was cancelled in Shipping & Receiving",qty:l.qty,shipment:known.shipment,line:l.line});
           }
           d.returns=d.returns.filter(r=>r!==known);
           break;
         }
         check(status==="recorded","This return is not valid.");
         if(known)return original;
+        const ship=d.shipments?.find(v=>v.id===shipment);
         const counted=lines.map(l=>{
           const s=d.sales.find(s=>s.signal===l.demand_signal);
           check(s,l.demand_signal+" is not a sale on this desk.");
           if(a.recorded)return {signal:s.signal,qty:0};
           check(typeof a.refund==="boolean","Choose whether the units are refunded or still owed");
+          check(ship,"Check the original shipment. Count it before recording this return.");
+          num(l.qty,1);num(l.damaged_qty,0,l.qty);
+          const line=num(l.po_line,1);
+          const source=shipmentLine(ship,s,line,a.original);
+          check(source?.signal===s.signal&&source.item===l.item,"Check the original shipment line, sale and product.");
           check(l.item===c.items.find(i=>i.name===s.item).id,s.signal+" is now for another product.");
           check(l.qty<=s.filled,"Only "+s.filled+" of "+l.qty+" are counted as fulfilled on "+s.signal+".");
-          s.filled-=l.qty;
+          takeReturn(d,s,l.qty,shipment,line);
           if(a.refund)s.cancelled=(s.cancelled??0)+l.qty;
-          (s.changes??=[]).push({type:"returnSale",time:new Date().toISOString(),reason:id+" in Shipping & Receiving",qty:l.qty,refund:a.refund});
+          const entry={qty:l.qty,refund:a.refund,line};
+          (s.changes??=[]).push({type:"returnSale",time:new Date().toISOString(),reason:id+" in Shipping & Receiving",shipment,...entry});
           // Damaged units never go back into stock.
           const stocked=l.qty-l.damaged_qty;
-          if(!stocked||!c.products.find(p=>p.name===s.item).stocked)return {signal:s.signal,qty:l.qty,refund:a.refund};
+          if(!stocked||!c.products.find(p=>p.name===s.item).stocked)return {signal:s.signal,...entry};
           move(s.item,stocked,a.location,id);
-          return {signal:s.signal,qty:l.qty,refund:a.refund,stocked,location:a.location};
+          return {signal:s.signal,...entry,stocked,location:a.location};
         });
-        (d.returns??=[]).push({id,lines:counted});
+        (d.returns??=[]).push({id,shipment,lines:counted});
         break;
       }
       case "fill":{
@@ -530,7 +597,7 @@ const Ops = (() => {
           check(typeof a.refund==="boolean","Choose whether the units are refunded or still owed");
           entry.qty=num(a.qty,1,s.filled);
           entry.refund=a.refund;
-          s.filled-=entry.qty;
+          Object.assign(entry,takeReturn(d,s,entry.qty,a.shipment,a.line));
           if(a.refund)s.cancelled=(s.cancelled??0)+entry.qty;
           if(c.products.find(p=>p.name===s.item).stocked)move(s.item,entry.qty,a.location,"Return "+s.source+" "+s.id);
         }else{
@@ -659,6 +726,6 @@ const Ops = (() => {
     return {input,result,stats,signals,revenue,margin,inventory,committed,outstanding,proposals,labor,overtimeMinutes,
       budgetLeft:c.budget-committed-proposals};
   }
-  return {inbound,linked,recorded,renameItem,removeItem,create,change,upgrade,openDesk,analyze,balance,buildPreview,normalize,resize,supplierDrive,saleUnits};
+  return {inbound,linked,recorded,renameItem,removeItem,create,change,upgrade,openDesk,analyze,balance,buildPreview,normalize,resize,supplierDrive,saleUnits,returnSources};
 })();
 if(typeof module!=="undefined") module.exports=Ops;

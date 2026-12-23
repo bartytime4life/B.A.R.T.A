@@ -72,6 +72,98 @@ test("a person decides when the desk can't",()=>{
 const back=(id,qty,damaged=0,more={})=>({id,status:"recorded",kind:"customer_return",purchase_order:null,shipment:"SH-0001",arrived_date:"2027-01-06",
   carrier:null,tracking:null,lines:[{line:1,po_line:1,demand_signal:"DS-0001",item:"BIKE",qty,damaged_qty:damaged,lot:null,serials:[]}],...more});
 const giveBack=(d,arrival,more)=>Ops.change(d,{type:"return",arrival,...more});
+const manual=(d,qty,more)=>Ops.change(d,{type:"returnSale",source:"Phone",id:"r1",qty,refund:false,location:"Main",reason:"Returned",...more});
+const fill=(d,qty)=>Ops.change(d,{type:"fill",source:"Phone",id:"r1",qty,location:"Main"});
+const cancel=(d,id,qty,more)=>ship(d,sent(id,qty,{status:"cancelled"}),more);
+test("cancelling a returned shipment leaves later shipments and manual replacements alone",()=>{
+  const out=ship(sold(),sent("SH-0001",4));
+  const returned=manual(out,4);
+  assert.deepEqual(signal(returned).shipments,["SH-0001"]);
+  const sentAgain=ship(returned,sent("SH-0002",6));
+  const d=cancel(sentAgain,"SH-0001",4);
+  assert.deepEqual([Ops.balance(d,"Bike"),signal(d).fulfilled_qty,signal(d).shipments],[14,6,["SH-0002"]]);
+  assert.equal(cancel(d,"SH-0001",4),d);
+  const replaced=cancel(fill(manual(out,3),3),"SH-0001",4);
+  assert.deepEqual([Ops.balance(replaced,"Bike"),replaced.sales[0].filled],[17,3]);
+});
+test("manual returns choose an outstanding line or a manual fulfillment, never a different source",()=>{
+  const d=fill(ship(ship(sold(),sent("SH-0001",4)),sent("SH-0002",3)),2);
+  const from={shipment:"SH-0001",line:1};
+  assert.throws(()=>manual(d,1),/Choose/);
+  assert.throws(()=>manual(d,5,from),/Only 4/);
+  assert.throws(()=>manual(d,3,{shipment:null}),/Only 2/);
+  assert.throws(()=>manual(d,1,{...from,line:2}),/line/);
+  const returned=manual(manual(d,1,{shipment:null}),3,{...from,location:"Annex",refund:true});
+  assert.deepEqual(returned.sales[0].changes.map(e=>e.shipment),[null,"SH-0001"]);
+  const left=cancel(returned,"SH-0001",4);
+  assert.deepEqual([Ops.balance(left,"Bike","Main"),Ops.balance(left,"Bike","Annex"),left.sales[0].filled,Ops.saleUnits(left.sales[0])],[13,3,4,7]);
+});
+test("an imported return is limited to the named shipment line, including damaged units",()=>{
+  const first=sent("SH-0001",4),second={...first.lines[0],line:2,qty:3};
+  const out=ship(sold(),{...first,lines:[...first.lines,second]});
+  const line={...back("AV-0001",2,1).lines[0],po_line:2};
+  const receive=(d,id,more)=>giveBack(d,back(id,2,1,{lines:[line],...more}),{refund:false,location:"Annex"});
+  assert.throws(()=>receive(out,"AV-0001",{shipment:"SH-9999"}),/shipment/i);
+  assert.throws(()=>receive(out,"AV-0001",{lines:[{...line,po_line:3}]}),/line/);
+  assert.throws(()=>receive(out,"AV-0001",{lines:[line,{...line,line:2}]}),/Only 1/);
+  assert.deepEqual([out.sales[0].filled,Ops.balance(out,"Bike","Annex")],[7,0]);
+  const d=receive(out,"AV-0001");
+  assert.deepEqual([d.sales[0].filled,Ops.balance(d,"Bike","Annex"),...Ops.returnSources(d,d.sales[0]).map(l=>l.qty)],[5,1,4,1]);
+  assert.throws(()=>receive(d,"AV-0002"),/Only 1/);
+  const undone=receive(d,"AV-0001",{status:"cancelled"});
+  assert.deepEqual([undone.sales[0].filled,Ops.balance(undone,"Bike","Annex"),...Ops.returnSources(undone,undone.sales[0]).map(l=>l.qty)],[7,0,4,3]);
+  assert.equal(Ops.balance(cancel(undone,"SH-0001",7),"Bike"),20);
+});
+test("a shipment already recorded with Fulfill can only draw on those manual units",()=>{
+  const mixed=ship(fill(sold(),3),sent("SH-0002",7));
+  const out=ship(mixed,sent("SH-0001",3),{recorded:true});
+  const count={refund:false,location:"Main"};
+  assert.throws(()=>giveBack(out,back("AV-0001",4),count),/Only 3/);
+  const returned=giveBack(out,back("AV-0001",3,1),count);
+  assert.deepEqual([Ops.balance(returned,"Bike"),returned.sales[0].filled],[12,7]);
+  assert.throws(()=>cancel(returned,"SH-0001",3),/Settle return AV-0001/);
+  const undone=giveBack(returned,back("AV-0001",3,1,{status:"cancelled"}));
+  const left=cancel(undone,"SH-0001",3);
+  assert.deepEqual([Ops.balance(left,"Bike"),left.sales[0].filled],[10,10]);
+  const onlyAuto=ship(ship(sold(),sent("SH-0002",7)),sent("SH-0001",3),{recorded:true});
+  assert.throws(()=>giveBack(onlyAuto,back("AV-0002",1),count),/no matching units/);
+});
+test("an arrival must match the original sale, product and shipment line, even across sales of the same item",()=>{
+  const two=Ops.change(sold(),{...sale,id:"r2"});
+  const first=sent("SH-0001",4),second={...first.lines[0],line:2,demand_signal:"DS-0002"};
+  const out=ship(two,{...first,lines:[...first.lines,second]});
+  const line={...back("AV-0001",2).lines[0],po_line:2,demand_signal:second.demand_signal};
+  const receive=more=>giveBack(out,back("AV-0001",2,0,{lines:[{...line,...more}]}),{refund:true,location:"Annex"});
+  assert.throws(()=>receive({po_line:1}),/original shipment line/);
+  assert.throws(()=>receive({item:"OTHER"}),/original shipment line/);
+  assert.throws(()=>receive({damaged_qty:3}),/integer/);
+  const d=receive({});
+  assert.deepEqual(d.sales.map(s=>[s.filled,Ops.saleUnits(s)]),[[4,10],[2,8]]);
+  assert.deepEqual(d.returns[0].lines.map(l=>l.line),[2]);
+  assert.equal(Ops.balance(d,"Bike","Annex"),2);
+});
+test("older shipments use verified lines and hold ambiguous cancellations for manual correction",()=>{
+  const first=sent("SH-0001",4);
+  const old=ship(sold(),first);
+  old.shipments[0].lines=[{signal:"DS-0001",qty:4,location:"Main"}];
+  const receive=(d,original)=>giveBack(d,back("AV-0001",1),{original,refund:false,location:"Main"});
+  assert.throws(()=>receive(old,sent("SH-0001",3).lines),/original shipment line/);
+  const received=receive(old,first.lines);
+  assert.deepEqual([received.shipments[0].lines[0].line,received.sales[0].filled],[1,3]);
+  assert.equal(Ops.balance(cancel(old,"SH-0001",4),"Bike"),20);
+  // This saved desk had returned three, then fulfilled three more by hand.
+  // The total still matches the old shipment, masking the earlier return.
+  const legacy=fill(manual(old,3),3);
+  delete legacy.shipments[0].lines[0].returned;
+  delete legacy.sales[0].changes[0].shipment;
+  delete legacy.sales[0].changes[0].line;
+  assert.throws(()=>cancel(legacy,"SH-0001",4),/earlier returns/);
+  assert.throws(()=>receive(legacy,first.lines),/earlier returns/);
+  const mixed=ship(legacy,sent("SH-0002",6));
+  assert.deepEqual(Ops.returnSources(mixed,mixed.sales[0]).map(v=>[v.shipment,v.qty]),[["SH-0002",6],[null,4]]);
+  const corrected=cancel(manual(mixed,1,{shipment:null}),"SH-0001",4,{recorded:true});
+  assert.deepEqual([Ops.balance(corrected,"Bike"),corrected.sales[0].filled,signal(corrected).shipments],[11,9,["SH-0002"]]);
+});
 test("a customer return is refunded or still owed, and only good units go back into stock",()=>{
   const out=ship(sold(),sent("SH-0001",10));
   assert.throws(()=>giveBack(out,back("AV-0001",3)),/refunded or still owed/);
@@ -139,18 +231,49 @@ test("the server counts shipments from the files and never from the page",async 
   await until(v=>v.data.sales[0].filled===0,desk);
   shipping("shipment",sent("SH-0004",5));
   await until(v=>v.data.sales[0].filled===5,desk);
-  shipping("arrival",back("AV-0001",2),back("AV-0002",2,0,{kind:"purchase",purchase_order:"PO-1001"}));
+  const returned=back("AV-0001",2,0,{shipment:"SH-0004"});
+  shipping("arrival",returned,back("AV-0002",2,0,{kind:"purchase",purchase_order:"PO-1001",shipment:null}));
   const list=(await until(v=>v.waiting.length,()=>get("/api/shipping"))).waiting;
-  assert.deepEqual(list.map(v=>[v.id,v.kind,v.cancelled]),[["AV-0001","return",false]]);
+  assert.deepEqual(list.map(v=>[v.id,v.kind,v.cancelled,v.shipment]),[["AV-0001","return",false,"SH-0004"]]);
   assert.equal((await act({type:"return",arrival:"AV-0002",refund:true,location:"Main"})).status,400);
-  assert.equal((await act({type:"return",arrival:"AV-0001",refund:false,location:"Annex"})).status,200);
-  assert.deepEqual([(await desk()).data.sales[0].filled,(await get("/api/shipping")).waiting],[3,[]]);
-  shipping("arrival",back("AV-0001",2,0,{status:"cancelled"}));
+  assert.equal((await act({type:"return",arrival:"AV-0001",shipment:"SH-0001",lines:[{po_line:99}],refund:false,location:"Annex"})).status,200);
+  const saved=(await desk()).data;
+  assert.deepEqual([saved.returns[0].shipment,saved.returns[0].lines[0].line],["SH-0004",1]);
+  assert.deepEqual([saved.sales[0].filled,Ops.balance(saved,"Bike","Annex"),(await get("/api/shipping")).waiting],[3,2,[]]);
+  shipping("arrival",{...returned,status:"cancelled"});
   await until(v=>v.data.sales[0].filled===5,desk);
   const changes=(await get("/api/changes?desk=bikes")).changes.filter(c=>c.record_type==="shipment");
   assert.deepEqual(changes.map(c=>[c.record_id,c.user_name]),[["SH-0004","Shipping & Receiving"],["SH-0001","Shipping & Receiving"],["SH-0003","Not signed in"],["SH-0001","Shipping & Receiving"]]);
+  // Finish the sale, then replace two units returned from SH-0004.
+  shipping("shipment",sent("SH-0005",5));
+  await until(v=>v.data.sales[0].filled===10,desk);
+  const replaced=back("AV-0003",2,0,{shipment:"SH-0004"});
+  shipping("arrival",replaced);
+  await until(v=>v.waiting.some(w=>w.id==="AV-0003"),()=>get("/api/shipping"));
+  assert.equal((await act({type:"return",arrival:"AV-0003",refund:false,location:"Main"})).status,200);
+  const owed=(await desk()).data;
+  assert.deepEqual([owed.sales[0].filled,Ops.balance(owed,"Bike")],[8,12]);
+  shipping("shipment",sent("SH-0006",2));
+  const before=await until(v=>v.data.sales[0].filled===10,desk);
+  assert.equal(Ops.balance(before.data,"Bike"),10);
+  // Both cancellations arrive in one poll. Neither can move stock until someone settles the return.
+  shipping("arrival",{...replaced,status:"cancelled"});
+  shipping("shipment",sent("SH-0004",5,{status:"cancelled"}));
+  const blocked=await until(v=>v.waiting.some(w=>w.id==="SH-0004"),()=>get("/api/shipping"));
+  assert.deepEqual(blocked.waiting.map(w=>[w.id,w.cancelled]).sort(),[["AV-0003",true],["SH-0004",true]]);
+  assert.equal((await act({type:"shipment",shipment:"SH-0004",cancelled:true,recorded:true})).status,400);
+  assert.match(blocked.waiting.find(w=>w.id==="AV-0003").reason,/shipped again/);
+  assert.match(blocked.waiting.find(w=>w.id==="SH-0004").reason,/AV-0003/);
+  assert.equal((await act({type:"shipment",shipment:"SH-0004",cancelled:true,recorded:true})).status,400);
+  assert.deepEqual(await desk(),before);
+  assert.equal((await act({type:"return",arrival:"AV-0003",recorded:true})).status,200);
+  assert.deepEqual((await get("/api/shipping")).waiting,[]);
+  const after=(await desk()).data,published=signal(after);
+  // Only the three units still out on SH-0004 come back. SH-0005 and SH-0006 stay fulfilled.
+  assert.deepEqual([after.sales[0].filled,Ops.balance(after,"Bike","Main"),Ops.balance(after,"Bike","Annex")],[7,13,0]);
+  assert.deepEqual([published.shipments,published.returns],[["SH-0003","SH-0005","SH-0006"],[]]);
   fs.appendFileSync(file," ");
   const {problems}=await until(v=>v.problems.length,()=>get("/api/shipping"));
   assert.match(problems[0],/contents changed/);
-  assert.equal((await desk()).data.sales[0].filled,5);
+  assert.equal((await desk()).data.sales[0].filled,7);
 });
