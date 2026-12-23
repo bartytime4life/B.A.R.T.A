@@ -371,12 +371,16 @@ test("a deleted shared file comes back, and a restored database never overwrites
     rmSync(database + end, { force: true });
   renameSync(old, database);
   const again = createStore(place(site.env));
-  t.after(() => again.close());
-  const token = again.signIn({ login: "ada", password });
-  const user = again.who(token);
-  again.act(user, "arrival", entry());
-  assert.match(again.state(user).sharing, /was not written from this database/);
-  assert.equal(readFileSync(first, "utf8"), body);
+  try {
+    const token = again.signIn({ login: "ada", password });
+    const user = again.who(token);
+    again.act(user, "arrival", entry());
+    assert.match(again.state(user).sharing, /was not written from this database/);
+    assert.equal(readFileSync(first, "utf8"), body);
+  } finally {
+    // Release SQLite's file handles before the site cleanup runs on Windows.
+    again.close();
+  }
 });
 
 test("without a shared folder or site.json the app says what to set", async (t) => {
