@@ -1,0 +1,156 @@
+"""Opt-in end-to-end checks on isolated copies, ephemeral ports and empty profiles."""
+import concurrent.futures
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.request import Request, urlopen
+
+from build import APPS, BASE
+
+
+def wait(predicate, seconds=18):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        try:
+            if predicate():
+                return
+        except (OSError, ValueError):
+            pass
+        time.sleep(.25)
+    raise AssertionError('Timed out waiting for ' + repr(predicate))
+
+
+def exercise(case):
+    app, entry = case
+    source = BASE if app == APPS[0] else BASE.parent / app
+    with tempfile.TemporaryDirectory(prefix='Restart test ') as tmp:
+        home = Path(tmp)
+        root = home / app
+        root.mkdir()
+        names = subprocess.check_output(['git', '-C', source, 'ls-files', '-z'], text=True).split('\0')
+        for name in names:
+            if name and (source / name).is_file() and not name.startswith(('suite/', '.git')):
+                (root / name).parent.mkdir(exist_ok=True, parents=True)
+                shutil.copyfile(source / name, root / name)
+        python = entry.endswith(('.py', '.pyw'))
+        exe = (source / '.venv/Scripts/python.exe' if app == 'Accounting' else sys.executable) if python else 'node'
+        with socket.socket() as sock:
+            sock.bind(('127.0.0.1', 0))
+            port = sock.getsockname()[1]
+        env = {k: v for k, v in os.environ.items() if not k.startswith(('DESK_', 'LEDGER_', 'OPERATIONS_', 'WORKFLOW_', 'PURCHASING_', 'SALES_', 'SHIPPING_', 'TLS_'))
+               and k not in ('PUBLIC_ORIGIN', 'TEAM_IP')}
+        env.update(LOCALAPPDATA=tmp, USERPROFILE=tmp, CENTRAL_BACKUP_ON_START='0', PORT=str(port),
+                   SALES_PORT=str(port), WORKFLOW_PORT=str(port), OPERATIONS_PORT=str(port),
+                   SALES_HOME=str(home/'sales-test'), WORKFLOW_HOME=str(home/'workflow-test'),
+                   DESK_GOOGLE_DRIVE_DIR=str(home/'drive'), DESK_FEED_DIR=str(home/'feeds'))
+        control = home / 'Programs/Business Suite/Updates/installed.json'
+        control.parent.mkdir(parents=True)
+        def version(letter):
+            control.write_text(json.dumps({'apps': {app: {'root': str(root), 'version': letter * 40}}}))
+        version('a')
+        script = root / entry
+        code = script.read_text(encoding='utf8')
+        if python:
+            code = code.replace('("127.0.0.1", 8765)', f'("127.0.0.1", {port})')
+            marker = '''
+import os, time, threading
+def finish_test():
+    for _ in range(240):
+        if os.path.exists("finished"):
+            break
+        time.sleep(.25)
+    os._exit(0)
+threading.Thread(target=finish_test, daemon=True).start()
+with open("starts", "a") as record:
+    record.write(str(os.getpid())+"\\n")
+'''
+            if entry.endswith('.pyw'):
+                code = code.replace('root = tk.Tk()', 'root = tk.Tk(); root.withdraw()')
+                code = code.replace('root.mainloop()', '''
+def exercise_edit():
+    if Path("saved").exists():
+        rows[PROVIDERS[0]][1].set("")
+    root.after(100, exercise_edit)
+rows[PROVIDERS[0]][1].set("unfinished")
+exercise_edit()
+root.mainloop()''')
+            script.write_text(marker + code, encoding='utf8')
+        else:
+            module = 'require("node:fs")' if entry.endswith('cjs') else 'restartFS'
+            marker = '' if entry.endswith('cjs') else 'import restartFS from "node:fs";\n'
+            marker += f'''
+{module}.appendFileSync('starts',process.pid+'\\n');
+setInterval(()=>{{if({module}.existsSync('finished')) process.exit(0)}},200).unref();
+setTimeout(()=>process.exit(2),60000).unref();
+'''
+            script.write_text(marker + code, encoding='utf8')
+        base = f'http://127.0.0.1:{port}'
+        def get(path, post=False):
+            headers = {'Origin':base, 'Accept':'text/html', 'Sec-Fetch-Site':'same-origin'}
+            with urlopen(Request(base + path, b'' if post else None, headers=headers), timeout=3) as response:
+                return response.read().decode()
+        def starts():
+            return (root/'starts').read_text().splitlines()
+        logpath = home/'log'
+        with logpath.open('wb') as log:
+            process = subprocess.Popen([exe, entry], cwd=root, env=env, stdout=log, stderr=log,
+                                       creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            try:
+                wait(lambda: len(starts()) == 1)
+                if '--browser' in sys.argv:
+                    node = BASE.parent/'Purchasing Manager/node_modules/playwright'
+                    subprocess.run(['node', Path(__file__).with_name('test_restart_browser.cjs'), node, base, control],
+                                   cwd=root, check=True, timeout=45)
+                    assert len(starts()) == 2
+                    return
+                if entry.endswith('.pyw'):
+                    time.sleep(1)
+                    version('b')
+                    time.sleep(4)
+                    assert len(starts()) == 1
+                    (root/'saved').touch()
+                else:
+                    page = '/login' if entry == 'src/online.py' else '/'
+                    wait(lambda: bool(get('/_suite/00000000-0000-0000-0000-000000000000/idle', True)))
+                    def register():
+                        prefix = re.search(r'(/_suite/[a-f0-9-]+/)client.js', get(page))[1]
+                        assert 'document.currentScript' in get(prefix+'client.js')
+                        return lambda action: get(prefix+action, True)
+                    tab, other = register(), register()
+                    assert tab('editing') == 'running'
+                    version('b')
+                    wait(lambda: other('idle') == 'waiting')
+                    time.sleep(2.3)
+                    assert len(starts()) == 1
+                    assert tab('idle') == 'prepare'
+                    tab('locked')
+                    other('locked')
+                wait(lambda: len(starts()) == 2)
+                if not entry.endswith('.pyw'):
+                    wait(lambda: tab('locked') == 'restarted')
+                    assert 'client.js' in get(page)
+                print('PASS', app, entry, starts(), flush=True)
+            except Exception:
+                print('FAILED', app, entry, logpath.read_text(errors='replace')[-1000:], flush=True)
+                raise
+            finally:
+                (root/'finished').touch()
+                process.wait(timeout=10)
+                time.sleep(.8)
+
+
+if __name__ == '__main__':
+    cases = [(app, {APPS[0]:'Central.pyw', 'Accounting':'src/app.py',
+                    'Production-demand-desk':'server.cjs'}.get(app,'server.mjs')) for app in APPS]
+    cases.append(('Accounting','src/online.py'))
+    if '--browser' in sys.argv:
+        cases = [('Sales', 'server.mjs')]
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        list(pool.map(exercise, cases))

@@ -1,5 +1,6 @@
 """Windows control panel for Central Storage Backup."""
 import os
+import json
 import subprocess
 import sys
 import tkinter as tk
@@ -35,6 +36,38 @@ copies = tk.StringVar()
 settings = load(HOME / "cloud.json")
 rows = {}
 proc = None
+in_dialog = False
+
+
+def installed_version():
+    try:
+        directory = Path(os.environ["LOCALAPPDATA"]) / "Programs/Business Suite/Updates"
+        if (directory / "pending.json").exists():
+            return None
+        app = json.loads((directory / "installed.json").read_bytes())["apps"]["Central-storage-backup"]
+        if Path(app["root"]).resolve() == Path(__file__).resolve().parent:
+            return app["version"]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return None
+
+
+def form_values():
+    return [(flag.get(), path.get()) for flag, path in rows.values()]
+
+
+def dialog(action):
+    def guarded(*args):
+        global in_dialog
+        in_dialog = True
+        try:
+            return action(*args)
+        finally:
+            in_dialog = False
+    return guarded
+
+
+initial_version = installed_version()
 
 
 def refresh():
@@ -43,6 +76,13 @@ def refresh():
         proc = None
         run_button.configure(state="normal")
     state = load(HOME / "status.json")
+    current = installed_version()
+    if initial_version and current and current != initial_version:
+        if form_values() != saved_values:
+            root.title("Update ready - save destination edits to restart Central Storage Backup")
+        elif not (in_dialog or proc or root.grab_current() or state.get("result") == "Running"):
+            # Reopen only this panel. Never stop a backup or close an active file dialog.
+            os.execv(sys.executable, [sys.executable, *sys.argv])
     status.set(state.get("result", "Ready for first backup") + "   " + state.get("attempt", ""))
     lines = [state.get("mode", "Local") + "   |   " + Path(state.get("last", "")).name,
              "Databases in last verified set: " + (", ".join(Path(p).name for p in state.get("databases", [])) or "None")]
@@ -63,6 +103,7 @@ def run():
     status.set("Starting backup...")
 
 
+@dialog
 def browse(flag, path):
     chosen = filedialog.askdirectory(title="Choose the local sync folder", mustexist=True)
     if chosen:
@@ -70,6 +111,7 @@ def browse(flag, path):
         flag.set(True)
 
 
+@dialog
 def apply():
     try:
         selected = {}
@@ -92,6 +134,7 @@ def apply():
         save(HOME / "cloud.json", selected)
         settings.clear()
         settings.update(selected)
+        saved_values[:] = form_values()
         messagebox.showinfo("Saved", "Your choices apply to the next backup.")
     except (ValueError, OSError) as error:
         messagebox.showerror("Check folder", str(error))
@@ -121,5 +164,6 @@ for i, provider in enumerate(PROVIDERS):
 ttk.Button(frame, text="Save destinations", style="Primary.TButton", command=apply).grid(row=10, sticky="e", pady=12)
 ttk.Label(frame, textvariable=copies, wraplength=710, style="Small.TLabel").grid(row=11, sticky="w")
 ttk.Label(frame, text="Check each provider's sync status for upload confirmation.", style="Small.TLabel").grid(row=12, sticky="w", pady=6)
+saved_values = form_values()
 refresh()
 root.mainloop()

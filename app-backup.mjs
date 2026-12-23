@@ -21,6 +21,7 @@ export function requestStartupBackup() {
 export function enableBackup(db, home, server) {
   if (!home) return;
   let busy = false;
+  server.backupBusy = () => busy;
   const timer = setInterval(async () => {
     if (busy) return;
     if (!db.isOpen) { clearInterval(timer); return; }
