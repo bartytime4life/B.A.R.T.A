@@ -20,7 +20,7 @@ def release(folder):
     print(folder.name, ref)
     with ZipFile(io.BytesIO(git('archive', '--format=zip', ref))) as archive:
         for file in archive.infolist():
-            if file.is_dir() or file.filename.startswith('suite/'):
+            if file.is_dir() or file.filename.startswith(('suite/', '.github/')):
                 continue
             path = Path(file.filename)
             if (path.is_absolute() or '..' in path.parts or

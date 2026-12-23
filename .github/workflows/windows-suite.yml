@@ -1,0 +1,30 @@
+name: Windows suite installer
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '4,14,24,34,44,54 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: publish-windows-suite
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.repository == 'bartytime4life/Business-Central-storage-Backup' && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: central
+          persist-credentials: false
+      - name: Check eight main branches and publish changed builds
+        working-directory: central
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python suite/publish.py
