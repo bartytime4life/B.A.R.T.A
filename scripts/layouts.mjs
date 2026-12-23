@@ -123,6 +123,14 @@ async function exercise(width, height) {
     assert.match(await drawer.locator('.numbers').filter({hasText:'Remaining'}).innerText(),/18/);
     await fit('outbound-detail');
     await close();
+    await page.getByLabel('Search dispatch').fill('SO-1002');
+    assert.equal(await page.locator('.orderRow').count(),2);
+    await click(button(/DS-2002/));
+    await click(button('SO-1002',drawer));
+    await drawer.getByText('Linked records',{exact:true}).waitFor();
+    await button('PO-4002',drawer).first().waitFor();
+    await fit('sales-order');
+    await close();
     await go('Returns','Returns');
     await page.getByLabel('All returns').selectOption('pending');
     assert.equal(await page.locator('.returnRow').count(),1);

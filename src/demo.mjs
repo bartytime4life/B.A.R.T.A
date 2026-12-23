@@ -38,7 +38,7 @@ export function demoSnapshot() {
   demand(1, 18, 'CARGO-26', 12, december(18), 'fulfilled');
   demand(2, 8, 'TRAIL-29', 24, december(30));
   demand(2, 15, 'TRAIL-29', 30, december(30));
-  demand(3, 8, 'RIVER-27', 8, december(29));
+  demand(3, 8, 'RIVER-27', 8, december(30));
   demand(4, 10, 'COMMUTE-8', 18, december(31));
   demand(5, 17, 'CARGO-26', 15, '2027-01-04', 'draft', 'forecast');
 
@@ -77,6 +77,11 @@ export function demoSnapshot() {
     kind: 'sale', item: 'COMMUTE-8', qty: 36, due_date: december(31),
     fulfilled_qty: 8, shipments: ['SH-8005'], returns: ['AV-5010']
   });
+
+  // Sales sent three orders. SO-1002 has two products and one delivery date.
+  const booked = { 'DS-2001': 'SO-1001-5e1f0a01', 'DS-2002': 'SO-1002-5e1f0a02',
+    'DS-2003': 'SO-1002-5e1f0a02', 'DS-2004': 'SO-1003-5e1f0a03' };
+  for (const e of events) if (booked[e.id]) e.record.order_reference = booked[e.id];
 
   // Each row follows one material from its planning signal through the last
   // action taken. A safety stock purchase has no customer signal.

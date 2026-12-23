@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { dispatch } from './dispatch.mjs';
 import { latest, reconcile } from './reconcile.mjs';
+import { salesOrder, salesOrders } from './sales.mjs';
 
 export function siteDate(zone, now = new Date()) {
   return new Intl.DateTimeFormat('sv-SE', {
@@ -95,6 +96,8 @@ function select(record, type) {
   const values = Object.fromEntries(Object.entries(record).filter(([k, v]) =>
     fields.has(k) && ['string', 'number', 'boolean'].includes(typeof v)));
   if (type === 'arrival' && record.shipment) values.shipment = record.shipment;
+  const order = type === 'demand_signal' && salesOrder(record.order_reference);
+  if (order) values.sales_order = order;
   const links = type === 'demand_signal' ? ['shipments','returns'] : type === 'material_requirement' ? ['sources'] : [];
   for (const key of links) if (Array.isArray(record[key])) values[key] = record[key];
   return values;
@@ -126,6 +129,7 @@ export function buildReport(snapshot, { demo = false, now = new Date() } = {}) {
     key: fingerprint([site, f.code, [...f.refs].sort(), f.detail, f.title])
   })).sort((a, b) => severity[a.severity] - severity[b.severity] || a.code.localeCompare(b.code) || a.key.localeCompare(b.key));
   const orders = orderLines(data, has, returns.rows);
+  const outbound = dispatch(data, has, rows, returns);
   const receipts = (data.receipt ?? []).filter(r => r.status === 'posted');
   const posted = new Set(receipts.map(r => r.arrival).filter(Boolean));
   const unlinked = new Set(receipts.filter(r => !r.arrival).map(r => r.id));
@@ -140,7 +144,7 @@ export function buildReport(snapshot, { demo = false, now = new Date() } = {}) {
     ? 'Sole-operator mode observed' : 'Sole-operator status unverified';
   return {
     schema: 'operations.report/1', demo, today, site: { site, name, currency, time_zone, spec },
-    soleOperator, feeds, metrics, orders, dispatch: dispatch(data, has, rows, returns), returns: returns.rows,
+    soleOperator, feeds, metrics, orders, dispatch: outbound, sales: salesOrders(data, outbound, orders), returns: returns.rows,
     checks, findings: rows, records: history(events),
     digest: fingerprint([site, today, feeds, events])
   };
