@@ -53,9 +53,10 @@ function phones(canvas, shots, { scale }) {
     g.drawImage(shot, x + pad, pad); g.restore();
   }
 }
-async function desktop(page, name, { marks = [], title = '127.0.0.1:4370' } = {}) {
+async function desktop(page, name, { marks = [], point, title = '127.0.0.1:4370' } = {}) {
   await page.mouse.move(0, 0);
   await page.evaluate(() => document.activeElement?.blur());
+  if (point) { await page.locator(point).hover(); await page.locator('#tip').waitFor(); }
   const at = [];
   for (const [selector, dx, dy, side] of marks) {
     const box = await page.locator(selector).first().boundingBox();
@@ -100,6 +101,13 @@ try {
   await dana.locator('.kpis').waitFor();
   await go(dana, 'all');
   await desktop(dana, 'all-work');
+  await dana.locator('[data-view=calendar]').click();
+  await dana.setViewportSize({ ...size, height:890 }); // Room for every duty.
+  await desktop(dana, 'calendar', { point:'.square[aria-label*="DS-2002"]' });
+  await dana.setViewportSize(size);
+  await dana.locator('[data-rows=person]').click();
+  await desktop(dana, 'calendar-person');
+  await dana.locator('[data-view=list]').click();
   await go(dana, 'orders');
   await desktop(dana, 'orders');
   await dana.locator('[data-sale="DS-2002"]').click();

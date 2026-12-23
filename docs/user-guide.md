@@ -85,7 +85,7 @@ To give it to one person, open the new task, take it and hand it over.
 
 ## Find anything in All work
 
-![All work with its filters, a duty menu, a search field and the full task list.](screens/all-work.webp)
+![All work with its filters, a duty menu, a search field, the switch between list and calendar, and the full task list.](screens/all-work.webp)
 
 | Filter | Shows |
 | --- | --- |
@@ -101,6 +101,24 @@ To give it to one person, open the new task, take it and hand it over.
 Search for a word, a person, a task number or a record number such as `PO-4002`. Search, filter and duty work together.
 
 **Export CSV** saves the tasks you are looking at as a spreadsheet. It has the task, department, duty, owner, due date, status, record numbers and the reason a task is blocked. Notes and activity are left out.
+
+### See it as a calendar
+
+Select **Calendar** above the list. Every square is one task on the day it is due. The letters say which kind of record is behind it, such as PO for a purchase order. [Words we use](glossary.md#record-numbers) explains them all.
+
+![The calendar with one row for each duty and one column for each day. A small card describes the task for sale DS-2002.](screens/calendar.webp)
+
+| You see | It means |
+| --- | --- |
+| A red square | Late. All late tasks are in the first column |
+| An orange square | Due today or within 7 days |
+| A green square | Due later |
+| A gray square | No due date |
+| A dark ring | Blocked |
+| A dashed outline | The records behind it cannot be checked right now |
+| No letters | A task without a record number, such as one you typed in |
+
+Point at a square to read what it is about. Select it to open the task. **Duty** and **Person** change what the rows are. Filters, duty and search work here as well. On a phone, swipe sideways to see the later days.
 
 ## Follow an order
 
@@ -134,6 +152,7 @@ Workflow fits a phone screen. Open the same web address and sign in. To keep it 
 
 - **Hand out work.** Open a task with nobody on it, take it, then hand it over. The menu marks who has the right duty.
 - **Look at Late and Nobody yet each morning.** Those two filters show what is slipping.
+- **See who has what.** In **All work**, select **Calendar**, then **Person**. The first row is everything nobody has taken.
 - **Add a person.** Under **Team**, select **Add member**. Choose the access and at least one duty. Give them the first password in private.
 - **Change someone’s duties.** Select **Duties** beside their name. Their **My work** changes right away.
 - **Someone leaves.** Select **Disable**. They are signed out at once and their open tasks go back to the team. Their name stays on past notes. **Enable** brings the account back.

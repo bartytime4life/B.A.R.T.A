@@ -22,14 +22,14 @@ What Workflow knows, in pictures. The numbers come from the built-in sample, a m
 
 | Duty | Late | Due in 7 days | Due later | No date | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
+| Planner | 0 | 1 | 0 | 1 | 2 |
+| Sales / requester | 0 | 0 | 0 | 1 | 1 |
 | Buyer | 2 | 0 | 0 | 1 | 3 |
 | Purchase approver | 1 | 0 | 0 | 0 | 1 |
 | Receiver | 1 | 0 | 0 | 0 | 1 |
+| Shipper | 0 | 1 | 3 | 0 | 4 |
 | Payables clerk | 1 | 5 | 0 | 2 | 8 |
 | Payment approver | 0 | 0 | 1 | 0 | 1 |
-| Planner | 0 | 1 | 0 | 1 | 2 |
-| Shipper | 0 | 1 | 3 | 0 | 4 |
-| Sales | 0 | 0 | 0 | 1 | 1 |
 | **Everyone** | **5** | **7** | **4** | **5** | **21** |
 
 </details>
@@ -121,10 +121,16 @@ Good to know before you [install](install.md) or [uninstall](uninstall.md) it.
 
 <table>
 <tr>
-<td width="50%" valign="top"><a href="tour.md#my-work"><img src="screens/my-work.webp" alt="My work, with Sam’s tasks and what he can take next."></a><br>
+<td width="50%" valign="top"><a href="tour.md#my-work"><img src="screens/my-work.webp" alt="My work, with Sam’s tasks and what Sam can take next."></a><br>
 <b>My work.</b> What is yours, and what is waiting for someone like you</td>
 <td width="50%" valign="top"><a href="tour.md#all-work"><img src="screens/all-work.webp" alt="All work, with 21 tasks and filters."></a><br>
 <b>All work.</b> Everything, with filters and export</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="tour.md#all-work"><img src="screens/calendar.webp" alt="The calendar with a row for each duty and a square for each task."></a><br>
+<b>Calendar by duty.</b> The whole team’s week, late work first</td>
+<td width="50%" valign="top"><a href="tour.md#all-work"><img src="screens/calendar-person.webp" alt="The calendar with a row for each person, and one for tasks nobody has taken."></a><br>
+<b>Calendar by person.</b> Who has what, and what nobody has</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><a href="tour.md#one-task"><img src="screens/task.webp" alt="An open task with its records and history."></a><br>

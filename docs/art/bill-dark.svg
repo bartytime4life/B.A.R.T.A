@@ -76,17 +76,17 @@
 <circle cx="313" cy="217" r="3" fill="#12211e"/>
 <circle cx="340" cy="217" r="9.3" fill="#35a585" stroke="#35a585" stroke-width="1.8"/>
 <circle cx="340" cy="217" r="3" fill="#12211e"/>
-<circle cx="43" cy="244" r="9.3" fill="#d04a35" stroke="#d04a35" stroke-width="1.8"/>
+<circle cx="43" cy="244" r="9.3" fill="#cc4631" stroke="#cc4631" stroke-width="1.8"/>
 <circle cx="43" cy="244" r="3" fill="#12211e"/>
-<circle cx="70" cy="244" r="9.3" fill="#d04a35" stroke="#d04a35" stroke-width="1.8"/>
+<circle cx="70" cy="244" r="9.3" fill="#cc4631" stroke="#cc4631" stroke-width="1.8"/>
 <circle cx="70" cy="244" r="3" fill="#12211e"/>
-<circle cx="97" cy="244" r="9.3" fill="#d04a35" stroke="#d04a35" stroke-width="1.8"/>
+<circle cx="97" cy="244" r="9.3" fill="#cc4631" stroke="#cc4631" stroke-width="1.8"/>
 <circle cx="97" cy="244" r="3" fill="#12211e"/>
-<circle cx="124" cy="244" r="9.3" fill="#d04a35" stroke="#d04a35" stroke-width="1.8"/>
+<circle cx="124" cy="244" r="9.3" fill="#cc4631" stroke="#cc4631" stroke-width="1.8"/>
 <circle cx="124" cy="244" r="3" fill="#12211e"/>
-<circle cx="151" cy="244" r="9.3" fill="#d04a35" stroke="#d04a35" stroke-width="1.8"/>
+<circle cx="151" cy="244" r="9.3" fill="#cc4631" stroke="#cc4631" stroke-width="1.8"/>
 <circle cx="151" cy="244" r="3" fill="#12211e"/>
-<circle cx="178" cy="244" r="9.3" fill="#d04a35" stroke="#d04a35" stroke-width="1.8"/>
+<circle cx="178" cy="244" r="9.3" fill="#cc4631" stroke="#cc4631" stroke-width="1.8"/>
 <circle cx="178" cy="244" r="3" fill="#12211e"/>
 <circle cx="205" cy="244" r="9.3" fill="none" stroke="#5f776f" stroke-width="1.8"/>
 <circle cx="205" cy="244" r="3" fill="#5f776f"/>
@@ -103,7 +103,7 @@
 <circle cx="41" cy="291.4" r="6.5" fill="#35a585" stroke="#35a585" stroke-width="1.8"/>
 <g fill="#e9f3ef" transform="translate(57 296) scale(0.006836)"><use href="#gx"/><use href="#gp" x="1322"/></g>
 <g fill="#a5bab3" transform="translate(82.13 296) scale(0.006348)"><use href="#g1n"/><use href="#g1o" x="1163"/><use href="#g1o" x="1981"/><use href="#g1p" x="2789"/><use href="#g1q" x="3305"/><use href="#g1r" x="4443"/><use href="#g1s" x="5646"/><use href="#g1n" x="7458"/><use href="#g1u" x="8621"/><use href="#g1s" x="9853"/><use href="#g1v" x="11665"/><use href="#g1r" x="13329"/><use href="#g1o" x="14532"/><use href="#g1r" x="15285"/><use href="#g1w" x="17034"/><use href="#g1x" x="18216"/><use href="#g1y" x="19453"/><use href="#g1u" x="20685"/><use href="#g1z" x="21917"/><use href="#g1r" x="22594"/><use href="#g1s" x="23797"/></g>
-<circle cx="41" cy="316.4" r="6.5" fill="#d04a35" stroke="#d04a35" stroke-width="1.8"/>
+<circle cx="41" cy="316.4" r="6.5" fill="#cc4631" stroke="#cc4631" stroke-width="1.8"/>
 <g fill="#e9f3ef" transform="translate(57 321) scale(0.006836)"><use href="#gp"/></g>
 <g fill="#a5bab3" transform="translate(73.09 321) scale(0.006348)"><use href="#g20"/><use href="#g1p" x="1266"/><use href="#g21" x="1782"/><use href="#g21" x="2298"/><use href="#g1r" x="2814"/><use href="#g1s" x="4017"/><use href="#g20" x="5829"/><use href="#g1y" x="7095"/><use href="#g1z" x="8327"/><use href="#g1u" x="9570"/><use href="#g1x" x="10802"/><use href="#g1z" x="12039"/><use href="#g1o" x="13282"/><use href="#g1r" x="14035"/><use href="#g1w" x="15238"/><use href="#g1r" x="16420"/><use href="#g1p" x="17623"/><use href="#g1q" x="18139"/><use href="#g1r" x="19277"/><use href="#g1s" x="20480"/></g>
 <circle cx="41" cy="341.4" r="6.5" fill="none" stroke="#5f776f" stroke-width="1.8"/>
@@ -115,12 +115,12 @@
 <g fill="#e9f3ef" transform="translate(432.88 195.16) scale(0.007813)"><use href="#gl"/><use href="#gx" x="1310"/><use href="#gn" x="2559"/><use href="#go" x="3027"/><use href="#gx" x="3879"/><use href="#gy" x="5170"/></g>
 <g fill="#e9f3ef" transform="translate(427.14 354) scale(0.006104)"><use href="#gx"/><use href="#gp" x="1302"/><use href="#gv" x="3076"/><use href="#gd" x="4796"/><use href="#ge" x="6051"/><use href="#ge" x="7250"/><use href="#gh" x="8450"/><use href="#gi" x="8984"/></g>
 <g fill="#a5bab3" transform="translate(407.4 371) scale(0.005859)"><use href="#g1n"/><use href="#g1z" x="1163"/><use href="#g1z" x="2406"/><use href="#g25" x="3105"/><use href="#g1r" x="4337"/><use href="#g1n" x="6086"/><use href="#g26" x="7249"/><use href="#g1o" x="8518"/><use href="#g1r" x="9271"/><use href="#g1r" x="10474"/><use href="#g1s" x="11677"/><use href="#g27" x="13489"/><use href="#g28" x="14812"/><use href="#g29" x="16101"/></g>
-<path d="M536 186.85714285714286q0 -4 4 -4h68q4 0 4 4v17.306122448979593h-76z" fill="#d04a35"/>
+<path d="M536 186.85714285714286q0 -4 4 -4h68q4 0 4 4v17.306122448979593h-76z" fill="#cc4631"/>
 <path d="M615 182.86L649 182.86" fill="none" stroke="#3c574f" stroke-width="1.2"/>
 <g fill="#e9f3ef" transform="translate(548.88 173.86) scale(0.007813)"><use href="#g2a"/><use href="#gl" x="1359"/><use href="#g2b" x="2670"/><use href="#gy" x="3913"/><use href="#gy" x="5172"/></g>
 <g fill="#e9f3ef" transform="translate(530.3 354) scale(0.006104)"><use href="#gp"/><use href="#g2c" x="1774"/><use href="#gw" x="3623"/><use href="#gs" x="4858"/><use href="#ge" x="5622"/><use href="#gv" x="7286"/><use href="#gd" x="9006"/><use href="#ge" x="10261"/><use href="#ge" x="11460"/><use href="#gh" x="12660"/><use href="#gi" x="13194"/></g>
 <g fill="#a5bab3" transform="translate(538.33 371) scale(0.005859)"><use href="#g1u"/><use href="#g1x" x="1232"/><use href="#g1z" x="2469"/><use href="#g1o" x="3712"/><use href="#g1r" x="4465"/><use href="#g1w" x="5668"/><use href="#g1r" x="6850"/><use href="#g1p" x="8053"/><use href="#g1q" x="8569"/><use href="#g1r" x="9707"/><use href="#g1s" x="10910"/></g>
-<path d="M652 168q0 -4 4 -4h68q4 0 4 4v14.857142857142858h-76z" fill="#d04a35"/>
+<path d="M652 168q0 -4 4 -4h68q4 0 4 4v14.857142857142858h-76z" fill="#cc4631"/>
 <path d="M731 164L765 164" fill="none" stroke="#3c574f" stroke-width="1.2"/>
 <g fill="#e9f3ef" transform="translate(664.29 155) scale(0.007813)"><use href="#g2a"/><use href="#gl" x="1359"/><use href="#gm" x="2670"/><use href="#gp" x="4024"/><use href="#gy" x="5323"/></g>
 <g fill="#e9f3ef" transform="translate(647.74 354) scale(0.006104)"><use href="#gl"/><use href="#go" x="1321"/><use href="#go" x="2183"/><use href="#g2c" x="3510"/><use href="#gw" x="5359"/><use href="#gs" x="6594"/><use href="#ge" x="7358"/><use href="#ge" x="9022"/><use href="#gj" x="10241"/><use href="#g2d" x="11410"/><use href="#gd" x="12594"/></g>

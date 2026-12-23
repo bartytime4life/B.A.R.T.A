@@ -86,7 +86,7 @@ function film() {
   return chunk('RIFF', body);
 }
 
-const scene = { cursor:[700, 420], step:-1, steps:7 };
+const scene = { cursor:[700, 420], step:-1, steps:8 };
 // One line below the window for each step, with the time of day in Kansas.
 async function caption(time, line) {
   await at(`2026-12-22T${time.replace(/^\d+/, hour => +hour + 6).padStart(5, '0')}:00Z`);
@@ -190,7 +190,19 @@ try {
   await look(sam); await show(1200);
   await press(sam.locator('[data-sale="DS-2002"]').first());
   await sam.getByText('Linked records').waitFor();
-  await look(sam); await show(5000);
+  await look(sam); await show(3400);
+  await press(sam.locator('.drawer-head [data-action=close]'));
+  await sam.locator('.nav[data-page=all]').click();
+  await look(sam); await show(300);
+  await press(sam.locator('[data-view=calendar]'));
+
+  await caption('12:16', 'The whole week on one page, for everyone.');
+  await sam.locator('.export-row').evaluate(el => scrollTo(0, el.getBoundingClientRect().top + scrollY - 10));
+  scene.cursor = [640, 90];
+  await look(sam); await show(2600);
+  const sale = await sam.getByRole('button', { name:'Pack and ship sale, DS-2002' }).boundingBox();
+  await glide([sale.x + sale.width / 2, sale.y + sale.height / 2]);
+  await look(sam); await show(4600);
 
   const file = film();
   writeFileSync(new URL('../docs/screens/walkthrough.webp', import.meta.url), file);

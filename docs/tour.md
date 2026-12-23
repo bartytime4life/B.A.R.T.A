@@ -9,11 +9,11 @@ Every picture here shows the built-in sample, a made-up bicycle maker called Smo
 
 To show it to somebody who is not at a computer, print the [one-page summary](workflow-brief.pdf).
 
-## Half a minute with one task
+## One task in 40 seconds
 
 <p><picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="screens/my-work.webp">
-  <img src="screens/walkthrough.webp" width="100%" alt="A short silent film of Workflow. Sam takes the task for a late delivery and writes a note. At noon the wheels arrive and are booked in with Purchasing. The task finishes by itself, and the order shows what comes next.">
+  <img src="screens/walkthrough.webp" width="100%" alt="A short silent film of Workflow. Sam takes the task for a late delivery and writes a note. At noon the wheels arrive and are booked in with Purchasing. The task finishes by itself, the order shows what comes next, and a calendar shows the whole week.">
 </picture></p>
 
 | Time | What happens |
@@ -23,6 +23,7 @@ To show it to somebody who is not at a computer, print the [one-page summary](wo
 | 12:10 | The wheels arrive. Lee books them in with Purchasing, as always. |
 | 12:14 | Workflow reads the new receipt and finishes the task. Nobody ticks a box. |
 | 12:15 | The order shows what comes next for the customer. |
+| 12:16 | The calendar shows the whole week, for everyone. |
 
 ## The morning problem
 
@@ -40,14 +41,14 @@ Each of these facts is in an app somewhere. Nobody has all of them. This is what
 
 | Duty | Late | Due in 7 days | Due later | No date | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
+| Planner | 0 | 1 | 0 | 1 | 2 |
+| Sales / requester | 0 | 0 | 0 | 1 | 1 |
 | Buyer | 2 | 0 | 0 | 1 | 3 |
 | Purchase approver | 1 | 0 | 0 | 0 | 1 |
 | Receiver | 1 | 0 | 0 | 0 | 1 |
+| Shipper | 0 | 1 | 3 | 0 | 4 |
 | Payables clerk | 1 | 5 | 0 | 2 | 8 |
 | Payment approver | 0 | 0 | 1 | 0 | 1 |
-| Planner | 0 | 1 | 0 | 1 | 2 |
-| Shipper | 0 | 1 | 3 | 0 | 4 |
-| Sales | 0 | 0 | 0 | 1 | 1 |
 | **Everyone** | **5** | **7** | **4** | **5** | **21** |
 
 </details>
@@ -77,9 +78,17 @@ Here Sam has called the vendor and marked the task **Blocked**, with the reason 
 
 ## All work
 
-![The All work page with 21 open tasks, filter buttons for late, due soon, nobody yet, blocked, problems, unavailable and finished, a duty menu, a search box and an Export CSV button.](screens/all-work.webp)
+![The All work page with 21 open tasks, filter buttons for late, due soon, nobody yet, blocked, problems, unavailable and finished, a duty menu, a search box, a switch between list and calendar and an Export CSV button.](screens/all-work.webp)
 
 A manager’s view. Filter by what is late, what is blocked or what nobody has. Narrow it to one duty, or search for a vendor, a person or a record number. **Export CSV** saves exactly what is on the screen for a meeting or a spreadsheet.
+
+Select **Calendar**, and the same tasks line up by day. Every square is one task. Point at it to read what it is, or select it to open it.
+
+![The same 21 tasks as a calendar, with one row for each duty. Five red squares are late, seven orange ones are due within a week, four green ones later and five gray ones have no date. A small card describes the task for sale DS-2002.](screens/calendar.webp)
+
+Select **Person** to see who has what, and what nobody has taken:
+
+![The calendar with one row for each person. Nobody has taken 15 of the 21 tasks. One of the two tasks that Sam has carries a dark ring, because it is blocked.](screens/calendar-person.webp)
 
 ## Order progress
 

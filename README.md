@@ -18,9 +18,9 @@ Sales has promised a date. Purchasing is waiting for wheels. There is a pallet a
 **Workflow does.** It reads the records your business apps already keep, works out what has to happen next, and gives the team one shared to-do list with owners and due dates. When the records show that a job is done, the task finishes by itself.
 
 <p align="center">
-  <a href="docs/tour.md#half-a-minute-with-one-task"><picture>
+  <a href="docs/tour.md#one-task-in-40-seconds"><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/screens/my-work.webp">
-    <img src="docs/screens/walkthrough.webp" width="100%" alt="A short silent film of Workflow. Sam takes the task for a late delivery and writes a note. At noon the wheels arrive and are booked in with Purchasing. The task finishes by itself, and the order shows what comes next.">
+    <img src="docs/screens/walkthrough.webp" width="100%" alt="A short silent film of Workflow. Sam takes the task for a late delivery and writes a note. At noon the wheels arrive and are booked in with Purchasing. The task finishes by itself, the order shows what comes next, and a calendar shows the whole week.">
   </picture></a>
   <br><sub>One late delivery, from “four days late” to done. Recorded in the app with the sample company.</sub>
 </p>
@@ -55,7 +55,7 @@ Everything runs on your own computer. Nothing is sent to a cloud service.</td>
 
 ## A busy morning, made clear
 
-The pictures below show the built-in sample, a made-up bicycle maker called Smoky Hill Cycles. The company is fictional. The rules are the ones the app uses, so you can open the same screens yourself.
+The pictures below show the built-in sample, a made-up bicycle maker called Smoky Hill Cycles. The company is fictional. The rules are the ones the app uses, so you can look up every number in [the sample](#try-it-in-two-minutes) yourself.
 
 ### 21 jobs, already sorted by person and by day
 
@@ -64,21 +64,21 @@ The pictures below show the built-in sample, a made-up bicycle maker called Smok
   <img src="docs/art/morning-light.svg" width="100%" alt="A calendar with one square for each of 21 tasks, in rows by duty. Five are late, seven are due within a week, four are due later and five have no date. The payables clerk has the most, with eight.">
 </picture></p>
 
-Nobody typed these in. Workflow found them in the records of four apps, gave each one to the right duty and worked out when it is due.
+Nobody typed these in. Workflow found them in the records of four apps and gave each one to the right duty, with a due date wherever the records allow it. In the app, this is the **Calendar** under **All work**, and every square opens its task.
 
 <details>
 <summary>The same numbers as a table</summary>
 
 | Duty | Late | Due in 7 days | Due later | No date | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
+| Planner | 0 | 1 | 0 | 1 | 2 |
+| Sales / requester | 0 | 0 | 0 | 1 | 1 |
 | Buyer | 2 | 0 | 0 | 1 | 3 |
 | Purchase approver | 1 | 0 | 0 | 0 | 1 |
 | Receiver | 1 | 0 | 0 | 0 | 1 |
+| Shipper | 0 | 1 | 3 | 0 | 4 |
 | Payables clerk | 1 | 5 | 0 | 2 | 8 |
 | Payment approver | 0 | 0 | 1 | 0 | 1 |
-| Planner | 0 | 1 | 0 | 1 | 2 |
-| Shipper | 0 | 1 | 3 | 0 | 4 |
-| Sales | 0 | 0 | 0 | 1 | 1 |
 | **Everyone** | **5** | **7** | **4** | **5** | **21** |
 
 </details>
@@ -124,6 +124,7 @@ You do not need the other apps, an account or an internet connection for this. Y
 Then try these:
 
 - **Take a job.** In **My work**, open **Request parts**. 36 brake sets are needed and nobody has asked for them. Select **Take this task**, add a note, then hand it to someone else.
+- **See the week.** In **All work**, select **Calendar**. Point at a square to read what it is. Select **Person** to see who has what.
 - **Follow an order.** In **Order progress**, select **DS-2002**. Ten bikes have shipped, two are packed and eighteen are left.
 - **Look for trouble.** In **All work**, select **Problems**. Search for `PO-4002`, then choose **Export CSV** to save what you see.
 

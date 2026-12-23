@@ -15,7 +15,7 @@ Workflow was built in December 2026, when the other apps had already learned to 
 | December 22 and 23 | On Windows, a daily backup sets itself up, and Node.js and Python are fetched if they are missing | [Backup](https://github.com/bartytime4life/Workflow/commit/92e99e2) · [Python](https://github.com/bartytime4life/Workflow/commit/886b2f2) · [Node.js](https://github.com/bartytime4life/Workflow/commit/6c58b7e) |
 | December 23 | Updates wait until nobody is in the middle of something, and unsaved text survives them | [Restarts](https://github.com/bartytime4life/Workflow/commit/fe1c51c) · [Drafts](https://github.com/bartytime4life/Workflow/commit/225356d) |
 | December 23 | Voided bills and payments are checked | [Pull request 6](https://github.com/bartytime4life/Workflow/pull/6) |
-| December 23 | These guides, the help inside the app and the wiki. Links from web mail open the page, and the shortcut works while Workflow is already running | [All changes](https://github.com/bartytime4life/Workflow/commits/main/) |
+| December 23 | A **Calendar** of the whole team’s week. These guides, the help inside the app and the wiki. Links from web mail open the page, and the shortcut works while Workflow is already running | [Pull request 7](https://github.com/bartytime4life/Workflow/pull/7) |
 
 ## The decisions behind it
 

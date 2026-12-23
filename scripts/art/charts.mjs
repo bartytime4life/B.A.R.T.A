@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { demoSnapshot } from '../../lib/demo.mjs';
 import { integrate } from '../../lib/integration.mjs';
-import { ownerOf } from '../../lib/steps.mjs';
+import { duties, ownerOf } from '../../lib/steps.mjs';
 import { buildReport } from '../../src/report.mjs';
 import { Sheet, measure } from './kit.mjs';
 
@@ -19,8 +19,8 @@ const latest = (type, id) => snapshot.events.filter(e => e.type === type && e.id
 const money = cents => '$' + (cents / 100).toLocaleString('en-US');
 const sample = 'Sample data. Smoky Hill Cycles is a made-up company.';
 
-const people = { buyer:'Buyer', purchase_approver:'Purchase approver', receiver:'Receiver', payables_clerk:'Payables clerk',
-  payment_approver:'Payment approver', planner:'Planner', shipper:'Shipper', requester:'Sales' };
+// The duties that have something to do, in the order the app lists them.
+const people = Object.fromEntries(Object.entries(duties).filter(([id]) => tasks.some(x => x.duty === id)));
 
 // One square per task: who it is for down the side, when it is due across.
 export function morning(t) {
@@ -63,7 +63,7 @@ export function morning(t) {
       const kind = urgency(task);
       s.rect(x, top, tile, tile, { r:6, fill:t[kind] });
       s.text(task.refs[0].split('-')[0], x + tile / 2, top + 15.8, { size:10, weight:700, anchor:'middle',
-        fill:kind === 'soon' ? t.onSoon : kind === 'none' ? t.onNone : '#ffffff' });
+        fill:{ soon:t.onSoon, later:t.onLater, none:t.onNone }[kind] ?? '#ffffff' });
     };
     for (const [i, list] of stacks) list.forEach((task, n) =>
       square(task, left[i] + (widths[i] - tile) / 2, middle - (list.length * (tile + 3) - 3) / 2 + n * (tile + 3)));

@@ -38,13 +38,13 @@ Set it up, keep it safe and, if you must, remove it cleanly.<br><br>
   <img src="art/morning-light.svg" width="100%" alt="A calendar with one square for each of 21 tasks, in rows by duty. Five are late, seven are due within a week, four are due later and five have no date. The payables clerk has the most, with eight.">
 </picture></p>
 
-21 jobs, each for the right person and most with a date. Nobody typed them in. They come from the records of four different apps at a made-up bicycle maker. [See how to read it](gallery.md#who-has-to-do-what-and-when).
+21 jobs, each for the right person and most with a date. Nobody typed them in. They come from the records of four different apps at a made-up bicycle maker. In the app, this is the **Calendar** under **All work**. [See how to read it](gallery.md#who-has-to-do-what-and-when).
 
 ## What each person sees
 
-<p align="center"><a href="tour.md#half-a-minute-with-one-task"><picture><source media="(prefers-reduced-motion: reduce)" srcset="screens/my-work.webp"><img src="screens/walkthrough.webp" width="100%" alt="A short silent film of Workflow. Sam takes the task for a late delivery and writes a note. At noon the wheels arrive and are booked in with Purchasing. The task finishes by itself, and the order shows what comes next."></picture></a></p>
+<p align="center"><a href="tour.md#one-task-in-40-seconds"><picture><source media="(prefers-reduced-motion: reduce)" srcset="screens/my-work.webp"><img src="screens/walkthrough.webp" width="100%" alt="A short silent film of Workflow. Sam takes the task for a late delivery and writes a note. At noon the wheels arrive and are booked in with Purchasing. The task finishes by itself, the order shows what comes next, and a calendar shows the whole week."></picture></a></p>
 
-A late delivery, from “four days late” to done, in half a minute. [Read what happens](tour.md#half-a-minute-with-one-task).
+A late delivery, from “four days late” to done, in 40 seconds. [Read what happens](tour.md#one-task-in-40-seconds).
 
 <p align="center"><img src="screens/phones.webp" width="100%" alt="Three phones showing My work, an open task and Order progress."></p>
 
