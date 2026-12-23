@@ -12,15 +12,8 @@ $configFile = Join-Path $folder 'monitor-config.json'
 $heartbeat = Join-Path $folder 'monitor-status.json'
 
 # Check everything before stopping a desk that works.
-$node = (Get-Command node.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source
-if (!$node) {
-    $standard = Join-Path $env:ProgramFiles 'nodejs\node.exe'
-    if (Test-Path -LiteralPath $standard) { $node = $standard }
-}
-$install = 'Install it with: winget install OpenJS.NodeJS.LTS   Then run setup again.'
-if (!$node) { throw "Node 24 or newer is required and was not found. $install" }
-$version = [string](& $node --version)
-if ($version -notmatch '^v(\d+)\.' -or [int]$Matches[1] -lt 24) { throw "Node 24 or newer is required. Found $version. $install" }
+. (Join-Path $PSScriptRoot 'Ensure-Node.ps1')
+$node = Resolve-CentralNode
 
 # A saved DESK_DATA_ROOT or DESK_DB decides where the database is, so read saved settings first.
 Update-DeskSettings
