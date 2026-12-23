@@ -25,16 +25,17 @@ function start(file,port,token,options={}){
     accounts.recordDesk(actor,id,action,before,after,extra);
     outbox.stage(id,after);
   };
-  // Number desks saved by an older version. The startup backup above keeps the original.
+  // Update older desks before publishing. The startup backup above keeps the original.
   for(const {id,data} of db.prepare("SELECT id,data FROM desk").all()){
     try{
-      const old=JSON.parse(data),next=Ops.upgrade(old);
+      const old=JSON.parse(data),next=Ops.openDesk(old);
       if(next!==old)accounts.transaction(()=>{
         db.prepare("UPDATE desk SET data=?,version=version+1 WHERE id=?").run(JSON.stringify(next),id);
         recordDesk({id:null,name:"Desk update"},id,{type:"upgrade"},old,next);
       });
-    }catch(e){console.error("Could not add IDs to desk "+id+": "+e.message)}
+    }catch(e){console.error("Could not update desk "+id+": "+e.message)}
   }
+  outbox.attempt();
   const clients=new Set();
   const notify=()=>{for(const c of clients)c.write("data: sync\n\n")};
   function applyDelivery(event){

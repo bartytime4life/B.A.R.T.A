@@ -61,6 +61,15 @@ Choose **Create bicycle example** for a worked case or **Create desk** to start 
 
 Type money as you would write it, such as `49.99`. The smallest amount is 0.01, so for a part that costs less, use a pack as the unit. Desk configuration and the register connection still use whole hundredths, where 4999 means 49.99.
 
+### Check parts before recording a build
+
+In **Inventory → Record a build**, choose the item, location and completed quantity. The desk shows how many units the parts at that location can cover, each part's required quantity and the balance or shortage. Incoming orders and stock at other locations do not count. Use **Transfer stock** first if you moved parts between locations.
+
+For example, if each lamp uses four screws and Main holds ten, entering three lamps shows a shortage of two screws. **Use 2** fills in the smaller batch without posting anything. Check the quantity against what you actually made, then choose **Record build**. The desk rechecks local stock before posting all the movements together.
+
+- An engineer-to-order product needs approval in **Settings → Product settings**. A shared subassembly can still be built for another product that is clear to proceed.
+- For parts managed by Purchasing Manager, check the reported free stock and record usage there. These parts stay outside the local limit. The preview does not reserve parts or check shift capacity.
+
 ### Plan a product family
 
 1. In Settings, resize the horizon. Extra weeks start at zero. To shorten it, first clear any later forecasts. The desk prevents shortening past recorded sales or purchases. This resizes the current period without rolling the start date forward.
@@ -105,6 +114,8 @@ Open **Shift calendar** and choose a work center. Use a separate center for each
 3. **Setup & changeover** charges setup when an item starts a run. Contiguous units of the same item in a shift share that setup. Switching items adds a center-wide changeover unless a directional override exists. An A to B override does not affect B to A. A unit and its required setup must fit in the same shift.
 4. **Locked production orders** reserve the item, quantity, start week, shift and resulting finish week before flexible work. Enter a unique ID or use **Prepare lock** on a run and supply the ID. The desk reserves locks in entry order and assigns finished output to open requirements. Locks survive recalculation and remain even if demand falls. Unlock before changing the order’s center, lead time, shift or horizon boundary. Unlocking releases a reservation without posting stock.
 5. **Shift schedule** shows regular minutes after downtime, overtime usage, run sequence and shortfalls. A closure or missing component does not move a lock. The desk flags the conflict and still includes its planned output. Resolve the conflict before committing dependent work. Use automatic mode for material checks. Review only displays unconstrained requirements.
+
+For assemble-to-order products, locked production covers orders and safety stock first. Remaining units count toward the parts forecast for their finish week. For example, with ten kits forecast, four locked and no other demand, the plan prepares parts for six more kits. Both scheduling modes use this rule. Opening or restoring an older desk recalculates affected requirements and keeps their existing IDs. If export files are on, corrections appear as new revisions. Review any purchases already placed against the old figures.
 
 **Intrashift downtime** accepts multiple local time intervals for every week or just one week. For example, a Monday shift from 08:00 to 16:00 with lunch from 12:00 to 12:30 has 450 regular minutes. Overlapping intervals count once. Week-specific downtime minutes block time from the shift start. Work can resume at the end of an outage. Batches split only between complete units, and continuing the same run across a break retains its setup.
 
@@ -222,7 +233,9 @@ After that, saved changes are published within a minute, or right away with **Pu
 
 Each requirement says in `stock_from` whose stock and orders were already subtracted: `purchasing` when the desk [uses Purchasing Manager's](#stock-and-orders-from-purchasing-manager), otherwise `desk`. It lists the `DS-` numbers it is for. The list is empty when only safety stock or a locked production order needs the item. Every version names the account that made the change. It says `desk` for changes made without a signed-in person, such as register sales.
 
-Published files are never edited. A correction is a new version of the record in a later file. If a file is deleted, the desk writes it again. If one was changed, or the folder has files this database does not know, the desk stops publishing and says why in **Overview** and **Settings**. Saving in the desk always keeps working. When you copy an older `desk.sqlite` back by hand, also put back the `outbox\desk` folder from the same time.
+Published files are never edited. A correction is a new version of the record in a later file. Before publishing, the desk checks each existing batch's size and SHA-256 checksum against the database. If a batch changed or the folder contains an unknown batch, publishing stops and pending records stay queued. **Overview** and **Settings** identify the problem. Saving in the desk still works.
+
+If a batch was damaged, move that file outside the export folder for review and choose **Publish now**. The desk rebuilds missing batches from its records. For an unknown batch, check that the database and export folder belong together before moving any files. When you copy an older `desk.sqlite` back by hand, also put back the `outbox\desk` folder from the same time.
 
 ### Shipments from Shipping & Receiving
 

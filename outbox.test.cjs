@@ -152,6 +152,30 @@ test("published files follow the shared format and only grow",async t=>{
   assert.equal(u.read()["DS-0004"].record.qty,1);
   assert.equal((await u.status()).waiting,0);
 });
+test("opening an older ATO desk corrects the published requirement once and keeps its ID",async t=>{
+  const u=await desk(t);
+  await u.act({type:"create",config:{...config,strategy:"ATO"}});
+  await u.act({type:"lock",id:"Run",item:"Kit",qty:5,start:3,shift:"Standard"});
+  const {data,version}=await u.row();
+  assert.equal(data.requirements[0].qty,10);
+  await u.stop();
+  // Simulate the old planner buying tubes for both the forecast and the lock.
+  data.requirements[0].qty=20;
+  const db=new DatabaseSync(u.file),box=require("./outbox.cjs").startOutbox({db,root:u.root});
+  try{
+    db.prepare("UPDATE desk SET data=? WHERE id='one'").run(JSON.stringify(data));
+    box.enable("one");
+  }finally{box.close();db.close()}
+  assert.equal(u.read()["MR-0001"].record.qty,20);
+  await u.open();
+  const row=await u.row(),latest=u.read()["MR-0001"];
+  assert.deepEqual([row.version,row.data.requirements[0].qty,latest.rev,latest.record.qty],[version+1,10,2,10]);
+  assert.deepEqual(row.data.counters,data.counters);
+  assert.deepEqual(row.data.locks,data.locks);
+  await u.stop();await u.open();
+  assert.deepEqual(await u.row(),row);
+  assert.deepEqual(u.read()["MR-0001"],latest);
+});
 test("each version names the person who made the change, and only a site admin turns files on",async t=>{
   const u=await desk(t),origin=u.origin();
   await u.act({type:"create",config});
@@ -212,6 +236,42 @@ test("a lost file is written again and a changed or unknown one stops publishing
   assert.match(r.body,/older copy/);
   assert.equal(fs.readFileSync(path.join(u.folder,"desk.demand_signal.000002.jsonl"),"utf8"),text);
   assert.ok((await u.status()).waiting>0);
+});
+test("a same-size edit stops every batch before repairs or new sequence numbers",async t=>{
+  const u=await desk(t);
+  await u.act({type:"create",config});
+  await u.act(sale("a"));
+  await u.good("outbox",{command:"enable",id:"one"});
+  const demand=path.join(u.folder,"desk.demand_signal.000001.jsonl");
+  const material=path.join(u.folder,"desk.material_requirement.000001.jsonl");
+  const manifest=path.join(u.folder,"manifest.json");
+  const first=fs.readFileSync(demand),original=fs.readFileSync(material,"utf8"),index=fs.readFileSync(manifest);
+  const edited=original.replace('"qty":20','"qty":21');
+  assert.notEqual(edited,original);
+  assert.equal(Buffer.byteLength(edited),Buffer.byteLength(original));
+  fs.writeFileSync(material,edited);
+  fs.rmSync(demand);
+  await u.act(sale("b",{qty:5}));
+  const before=await u.status(),names=u.names();
+  assert.ok(before.waiting>0);
+  const r=await u.post("outbox",{command:"publish"});
+  assert.equal(r.code,400);
+  assert.match(r.body,/desk\.material_requirement\.000001\.jsonl was changed/);
+  const blocked=await u.status();
+  assert.equal(blocked.error,r.body);
+  assert.equal(blocked.waiting,before.waiting);
+  assert.equal(blocked.files,before.files);
+  assert.deepEqual(u.names(),names);
+  assert.deepEqual(fs.readFileSync(manifest),index);
+  assert.equal(fs.readFileSync(material,"utf8"),edited);
+  fs.rmSync(material);
+  await u.good("outbox",{command:"publish"});
+  assert.deepEqual(fs.readFileSync(demand),first);
+  assert.equal(fs.readFileSync(material,"utf8"),original);
+  const latest=u.read(),after=await u.status();
+  assert.deepEqual([after.error,after.waiting],[null,0]);
+  assert.deepEqual([latest["DS-0003"].rev,latest["DS-0003"].record.qty],[1,5]);
+  assert.deepEqual([latest["MR-0001"].rev,latest["MR-0001"].record.qty],[2,30]);
 });
 test("export files need a matching site, and a later mismatch never blocks a save",async t=>{
   const u=await desk(t,{site:null}),settings=change=>fs.writeFileSync(path.join(u.root,"site.json"),JSON.stringify({...site,...change}));

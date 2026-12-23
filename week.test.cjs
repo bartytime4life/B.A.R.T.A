@@ -54,6 +54,47 @@ test("finished locks must be closed and started locks do not draw parts again",(
   }
   assert.deepEqual(Ops.analyze(next).result.conflicts,[]);
 });
+for(const rule of ["due","review"]){
+  const config={...base,strategy:"ATO",policy:{rule},forecast:[0,0,8,0,0,0]};
+  const assemble=(...actions)=>actions.reduce(Ops.change,Ops.create(config));
+  test(rule+": locked assembly consumes the parts forecast once",()=>{
+    for(const [ordered,locked,extra] of [[0,3,5],[0,8,0],[0,10,0],[4,2,4],[4,6,2]]){
+      const d=assemble(...(ordered?[sale(3,ordered)]:[]),lock("Run",2,locked));
+      const x=Ops.analyze(d),total=Math.max(8,locked);
+      assert.deepEqual(net(x,"Part"),[[1,2,total]]);
+      assert.equal(x.proposals,total*100);
+      assert.deepEqual(d.requirements.map(m=>[m.id,m.qty,m.status]),[["MR-0001",total,"open"]]);
+      const parts=x.result.rows.find(r=>r.name==="Part");
+      assert.equal(parts.demand.some(([,,kind])=>kind==="Parts"),extra>0);
+      if(rule!=="review")assert.equal(x.result.allocations.find(a=>a.kind==="Parts")?.qty??0,extra);
+    }
+  });
+  test(rule+": orders and safety take priority over parts preparation",()=>{
+    // Three of five locked units are committed to a sale. Only two can
+    // reduce the eight units of preparation for Week 3.
+    for(const due of [2,4]){
+      const d=assemble(sale(due,3),lock("Run",2,5));
+      assert.deepEqual(net(Ops.analyze(d),"Part"),[[1,2,11]]);
+    }
+    const buffered=Ops.create({...config,items:[{...base.items[0],safety:2},base.items[1]]});
+    const d=Ops.change(buffered,lock("Run",2,5));
+    assert.deepEqual(net(Ops.analyze(d),"Part"),[[1,2,10]]);
+  });
+  test(rule+": a second lock can free earlier units only if it finishes in time",()=>{
+    const runs=[sale(4,5),lock("First",2,3)];
+    // A Week 4 completion can meet the whole sale, freeing the Week 3
+    // run for its own forecast. A Week 5 completion cannot do that.
+    assert.deepEqual(net(Ops.analyze(assemble(...runs,lock("Second",3,5))),"Part"),[[1,2,8],[2,3,5]]);
+    assert.deepEqual(net(Ops.analyze(assemble(...runs,lock("Second",4,5))),"Part"),[[1,2,11],[3,4,5]]);
+  });
+  test(rule+": started assembly already drew its share of the parts forecast",()=>{
+    for(const qty of [3,8]){
+      const d=assemble(lock("Run",2,qty),week(3));
+      const parts=Ops.analyze(d).result.rows.filter(r=>r.name==="Part");
+      assert.equal(parts.reduce((n,r)=>n+r.qty,0),8-qty);
+    }
+  });
+}
 test("current week must stay inside the horizon",()=>{
   const d=play(week(5));
   assert.throws(()=>Ops.change(d,week(7)));

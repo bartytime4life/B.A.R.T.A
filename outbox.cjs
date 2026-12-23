@@ -123,9 +123,15 @@ function startOutbox({db,root,every=60000,now=Date.now,paused=()=>false}){
     ready(data);
     fs.mkdirSync(folder,{recursive:true});
     const present=new Set(fs.readdirSync(folder).filter(n=>/^desk\.[a-z_]+\.\d{6,}\.jsonl$/.test(n)));
-    const known=new Set(db.prepare("SELECT name FROM outbox_file").all().map(f=>f.name));
+    const known=new Map(db.prepare("SELECT name,bytes,sha256 FROM outbox_file ORDER BY type,seq").all().map(f=>[f.name,f]));
     const extra=[...present].filter(n=>!known.has(n)).sort();
     check(!extra.length,"The export folder holds "+extra[0]+", which this desk has no record of. The database may be an older copy. Nothing was published.");
+    // Check every existing batch before assigning pending lines or rebuilding a missing file.
+    for(const f of known.values())if(present.has(f.name)){
+      const file=path.join(folder,f.name);
+      check(fs.statSync(file).size===f.bytes&&sha(fs.readFileSync(file))===f.sha256,
+        f.name+" was changed after it was published. Move it outside the export folder, then publish again to write the original.");
+    }
     transaction(()=>{
       stage(desk,data);
       for(const type of types){
@@ -139,10 +145,7 @@ function startOutbox({db,root,every=60000,now=Date.now,paused=()=>false}){
     });
     const files=db.prepare("SELECT * FROM outbox_file ORDER BY type,seq").all();
     for(const f of files){
-      if(present.has(f.name)){
-        check(fs.statSync(path.join(folder,f.name)).size===f.bytes,f.name+" was changed after it was published. Delete it, then publish again to write the original.");
-        continue;
-      }
+      if(present.has(f.name))continue;
       const text=body(site,f.spec,db.prepare("SELECT * FROM outbox_line WHERE type=? AND seq=? ORDER BY n").all(f.type,f.seq));
       check(sha(text)===f.sha256,"Could not rebuild "+f.name+".");
       place(f.name,text);
@@ -183,7 +186,7 @@ function startOutbox({db,root,every=60000,now=Date.now,paused=()=>false}){
       files:db.prepare("SELECT count(*) AS n FROM outbox_file").get().n,
       waiting:db.prepare("SELECT count(*) AS n FROM outbox_line WHERE seq IS NULL").get().n};
   }
-  attempt();
+  // The server makes the first attempt after updating older saved desks.
   const timer=setInterval(()=>{if(!paused())attempt()},every);
   timer.unref();
   return {stage,publish,attempt,enable,status,desk:()=>chosen()?.desk,close:()=>clearInterval(timer)};

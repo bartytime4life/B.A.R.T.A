@@ -79,7 +79,7 @@ function startBackups({db,directory,recent=24,days=30,now=Date.now,paused=()=>fa
     let data;
     try{data=copy.prepare("SELECT data FROM desk WHERE id=?").get(id)?.data}finally{copy.close()}
     if(!data)throw Error("This backup was made before the desk was created.");
-    const next=Ops.upgrade(JSON.parse(data),JSON.parse(row.data).counters);
+    const next=Ops.openDesk(JSON.parse(data),JSON.parse(row.data).counters);
     data=JSON.stringify(next);
     if(data===row.data)throw Error("The desk already matches this backup.");
     Ops.analyze(next);

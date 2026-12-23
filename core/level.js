@@ -58,8 +58,8 @@ function levelPlan(context,retry){
     const confirmed=Math.min(row.flexible,p.orders[row.week-1]);
     job(item,confirmed,row.week,"Order",rank);
     job(item,row.flexible-confirmed,row.week,"Plan",rank);
-    if(p.strategy==="ATO"&&Object.keys(item.parts??{}).length)
-      job(item,Math.max(0,p.forecast[row.week-1]-row.required),row.release,"Parts",rank,row.week);
+    if(row.partsOnly&&Object.keys(item.parts??{}).length)
+      job(item,row.partsOnly,row.release,"Parts",rank,row.week);
   }
   function ledgerFor(item){return ledgers.get(item.name)}
   function compare(a,b){
