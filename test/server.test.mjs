@@ -24,6 +24,19 @@ async function listen(t, report) {
   return 'http://127.0.0.1:'+server.address().port;
 }
 
+test('installation setting selects the site without overriding explicit roots or demo',t=>{
+  const root=site(t);
+  const file=join(root,'operations-root.txt');
+  assert.equal(selectRoot({}, {}, file),null);
+  appendFileSync(file,'\r\n');
+  assert.throws(()=>selectRoot({}, {}, file),/Empty data root/);
+  appendFileSync(file,root+'\r\n');
+  assert.equal(selectRoot({}, {}, file),root);
+  assert.equal(selectRoot({}, {OPERATIONS_DATA_ROOT:'env'},file),'env');
+  assert.equal(selectRoot({root:'explicit'}, {}, file),'explicit');
+  assert.equal(selectRoot({demo:true}, {}, file),null);
+});
+
 test('explicit root wins, implicit demo never masks broken settings',()=>{
   assert.equal(selectRoot({}, {}),null);
   assert.equal(selectRoot({demo:true},{OPERATIONS_DATA_ROOT:'from-env'}),null);

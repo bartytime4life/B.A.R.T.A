@@ -32,6 +32,8 @@ For a second shift, run `npm run preview` and open `dist/Operations-Pickup-Revie
 
 Use the local folder that already contains `site.json` and `outbox`. Point Operations there without moving any app databases. Never put the site data in this repository.
 
+To configure only this installation, save the absolute site folder path as a single line in `operations-root.txt` beside `server.mjs`. Git ignores that file. This setting applies to the launcher and reports without changing other apps or Central's backup settings. Back up the site separately until it is part of Central's shared site backup. An explicit `--root` takes priority over `OPERATIONS_DATA_ROOT`, which takes priority over the file. Use `--demo` for sample data.
+
 ```powershell
 # Windows PowerShell — substitute the actual existing folder.
 $env:OPERATIONS_DATA_ROOT = 'C:\SiteData'

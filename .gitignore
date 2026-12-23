@@ -5,6 +5,7 @@ node_modules/
 *.jsonl
 *.partial
 site.json
+/operations-root.txt
 outbox/
 reconcile/
 exports/

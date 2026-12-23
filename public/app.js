@@ -435,7 +435,7 @@ async function refresh() {
     $('drawer').close();
     $('status').textContent='';
     page=0; filter=query=role=''; render();
-    window.suiteDrafts?.start(['Operations',report.soleOperator,report.site?.id], {
+    window.suiteDrafts?.start(['Operations',report.soleOperator,report.site.site], {
       active:()=>!!report, root:()=>$('page'),
       context:()=>({view,query:$('query')?.value || '',filter:$('filter')?.value || '',role:$('role')?.value || ''}),
       open(d) {
