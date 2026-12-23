@@ -1,5 +1,5 @@
-// Publishes demand signals and material requirements as files Purchasing Manager and
-// Ledger can read. Format: docs/alignment/outbox.md. Every new version of a record is
+// Publishes demand signals and material requirements as files Purchasing Manager, Ledger
+// and Shipping & Receiving can read. Format: docs/alignment/outbox.md. Every new version of a record is
 // stored with the desk change that caused it, then written out in batches, so a crash
 // or a missing folder delays a file but never loses or repeats one.
 const {createHash}=require("node:crypto");
@@ -24,7 +24,11 @@ function records(data){
     add("demand_signal",s.signal,{kind:"sale",item:ids.get(s.item),qty:units||s.qty,
       // A later correction can move the sale to another week than its original date.
       due_date:s.date&&clock.weekOf(s.date)===s.week?s.date:clock.date(s.week),
-      status:!units?"cancelled":s.filled>=units?"fulfilled":"confirmed"});
+      status:!units?"cancelled":s.filled>=units?"fulfilled":"confirmed",
+      customer:s.customer??null,price:s.price,currency:c.currency,ship_to:s.shipTo??null,order_reference:s.orderReference??null,
+      description:s.item,fulfilled_qty:s.filled,
+      // Shipments that fulfilled_qty already counts, so Shipping & Receiving does not count them twice.
+      shipments:(data.shipments??[]).filter(v=>v.lines.some(l=>l.signal===s.signal)).map(v=>v.id)});
     if(units>s.filled)cause(s.signal,s.item,s.week,"Order");
   }
   for(const f of data.forecastSignals??[]){
@@ -180,6 +184,6 @@ function startOutbox({db,root,every=60000,now=Date.now}){
   attempt();
   const timer=setInterval(attempt,every);
   timer.unref();
-  return {stage,publish,enable,status,close:()=>clearInterval(timer)};
+  return {stage,publish,enable,status,desk:()=>chosen()?.desk,close:()=>clearInterval(timer)};
 }
 module.exports={startOutbox,records};

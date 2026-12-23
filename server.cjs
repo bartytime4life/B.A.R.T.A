@@ -70,6 +70,15 @@ function start(file,port,token,options={}){
     });
     notify();
   }});
+  const shipping=require("./shipping.cjs").startShipping({root:options.dataRoot,every:options.shippingEvery,
+    desk:()=>state().find(r=>r.id===outbox.desk()),write(row,action,data){
+      accounts.transaction(()=>{
+        if(!db.prepare("UPDATE desk SET data=?,version=version+1 WHERE id=? AND version=?")
+          .run(JSON.stringify(data),row.id,row.version).changes)throw Error("The desk changed. Trying again shortly.");
+        recordDesk({id:null,name:"Shipping & Receiving"},row.id,action,row.data,data,{source:{kind:"import_file",name:"shipping"}});
+      });
+      notify();
+    }});
   const sharing=require("./sharing.cjs").startSharing({...options,db,state,connectors,notify});
   // The Windows tray and monitor run without a person, so they use a key only this Windows account can read.
   const trayPaths=["/api/sharing","/api/permissions","/api/permissions/ack","/api/backups"];
@@ -101,6 +110,7 @@ function start(file,port,token,options={}){
         if(req.url==="/api/sharing")return reply(200,sharing.status());
         if(req.url==="/api/backups")return reply(200,backups.status());
         if(req.url==="/api/purchasing")return reply(200,purchasing.status());
+        if(req.url==="/api/shipping")return reply(200,shipping.status());
         if(route==="/api/outbox")return reply(200,outbox.status(new URL(req.url,"http://"+host).searchParams.get("desk")??""));
         if(req.url.split("?")[0]==="/api/permissions"){
           const q=new URL(req.url,"http://"+host).searchParams;
@@ -163,7 +173,7 @@ function start(file,port,token,options={}){
         if(!can("site_admin"))return reply(403,"Only a site admin can restore a backup.");
         const version=backups.restore(payload.name,payload.id,payload.version,(before,after)=>
           recordDesk(actor,payload.id,{type:"restore"},before,after,{source:{kind:"import_file",name:payload.name}}));
-        notify();connectors.wake();sharing.refresh(payload.id);purchasing.refresh();
+        notify();connectors.wake();sharing.refresh(payload.id);purchasing.refresh();shipping.refresh();
         return reply(200,{version});
       }
       if(req.url==="/api/outbox"){
@@ -184,6 +194,7 @@ function start(file,port,token,options={}){
       if(!row&&(pos||action.type!=="create"))return reply(404,"Desk missing");
       const old=row&&JSON.parse(row.data);
       if(!pos&&action.type==="purchasing")action=purchasing.action(id,old,action.connect===true);
+      if(!pos&&action.type==="shipment")action=shipping.action(id,action);
       const data=row?Ops.change(old,pos?{...action,type:"sale"}:action):Ops.create(action.config);
       if(data===old)return reply(200,{duplicate:true});
       db.exec("BEGIN IMMEDIATE");
@@ -203,12 +214,14 @@ function start(file,port,token,options={}){
       notify();
       // Item IDs and the calendar decide which shared records this desk uses.
       if(action.type==="config"||action.type==="purchasing")purchasing.refresh();
+      // New stock or a corrected sale may let a waiting shipment be counted.
+      shipping.refresh();
       if(["create","tracking","purchase","supplier","supplierAccess"].includes(action.type))connectors.wake();
       if(action.type==="supplierAccess"||action.type==="supplier")sharing.enqueue(id,action.name);
       reply(200,{version:(row?.version??0)+1});
     }catch(e){reply(e.status??400,e.message)}
   });
-  server.on("close",()=>{backups.close();purchasing.close();outbox.close();sharing.close();connectors.close();feeds.close();db.close()});
+  server.on("close",()=>{backups.close();purchasing.close();shipping.close();outbox.close();sharing.close();connectors.close();feeds.close();db.close()});
   server.listen(port,"127.0.0.1",()=>{
     console.log("Production Demand Desk http://127.0.0.1:"+server.address().port);
     // Only after the port is ours, so a second copy cannot replace the running server's key.

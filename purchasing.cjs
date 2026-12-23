@@ -1,5 +1,5 @@
-// Reads the files Purchasing Manager shares, as described in docs/alignment/outbox.md, and keeps
-// the stock and orders of a connected desk up to date. Nothing here writes to that folder.
+// Reads the files the other apps share, as described in docs/alignment/outbox.md, and keeps
+// the stock and orders of a desk connected to Purchasing Manager up to date. Nothing here writes to that folder.
 // A file that breaks a rule is refused, and the desk then keeps the last figures it could trust.
 const fs=require("node:fs");
 const path=require("node:path");
@@ -10,8 +10,11 @@ const Ops=require("./core/operations.js");
 const spec=name=>JSON.parse(fs.readFileSync(path.join(__dirname,"docs","alignment",name+".json"),"utf8"));
 const shapes=spec("records"),statuses=spec("statuses").records,ids=spec("ids");
 const number=new RegExp(ids.pattern),sku=new RegExp(ids.other_formats.item.pattern);
-const kinds=["vendor","item","stock_balance","purchase_order"];
-const fileName=/^purchasing\.([a-z]+(?:_[a-z]+)*)\.(\d{6})\.jsonl$/;
+const sources={
+  purchasing:{name:"Purchasing Manager",kinds:["vendor","item","stock_balance","purchase_order"]},
+  shipping:{name:"Shipping & Receiving",kinds:["shipment"]},
+  ledger:{name:"Ledger",kinds:["customer"]}
+};
 const whole=n=>Number.isSafeInteger(n)&&n>=0;
 const text=s=>typeof s==="string"&&s.length>0&&s.length<=500;
 const object=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
@@ -24,6 +27,16 @@ function check(kind,r){
   need([...shapes.common,...shapes.records[kind]].every(f=>Object.hasOwn(r,f)),"a required field is missing");
   // Stock balances have no status list of their own. They use the item's.
   need(statuses[kind==="stock_balance"?"item":kind].includes(r.status),"its status is not one of the shared ones");
+  if(kind==="customer")need(text(r.name)&&typeof r.address==="string"&&r.address.length<=500,"the customer has no name or address");
+  if(kind==="shipment"){
+    need(Array.isArray(r.lines)&&r.lines.length,"it has no lines");
+    for(const l of r.lines){
+      need(object(l)&&shapes.records.shipment_line.every(f=>Object.hasOwn(l,f)),"a line is missing a field");
+      need(whole(l.line)&&whole(l.qty)&&l.qty,"a quantity is not a whole number");
+      need(sku.test(l.item)&&(l.demand_signal===null||number.test(l.demand_signal)),"a line has no valid number");
+    }
+    need(new Set(r.lines.map(l=>l.line)).size===r.lines.length,"two lines have the same number");
+  }
   if(kind==="vendor")need(text(r.name),"the vendor has no name");
   if(kind==="item")need(text(r.name)&&text(r.base_unit),"the item has no name or unit");
   if(kind==="stock_balance")need(sku.test(r.item)&&whole(r.qty)&&whole(r.available)&&r.available<=r.qty,"a quantity is not valid");
@@ -39,15 +52,17 @@ function check(kind,r){
 }
 
 // Returns a function giving the newest version of every record, or throwing the reason it cannot.
-function reader(folder,site){
+function reader(folder,site,source="purchasing"){
+  const {name:app,kinds}=sources[source];
+  const fileName=RegExp("^"+source+"\\.([a-z]+(?:_[a-z]+)*)\\.(\\d{6})\\.jsonl$");
   let seen=new Map();
   function manifest(){
     let data;
     try{data=JSON.parse(fs.readFileSync(path.join(folder,"manifest.json"),"utf8"))}
-    catch(e){throw Error(e.code==="ENOENT"?"Purchasing Manager has not shared any files yet.":"manifest.json could not be read.")}
+    catch(e){throw Object.assign(Error(e.code==="ENOENT"?app+" has not shared any files yet.":"manifest.json could not be read."),{absent:e.code==="ENOENT"})}
     try{
       need(object(data)&&Array.isArray(data.files),"it is not a list of files");
-      need(data.module==="purchasing","it belongs to another module");
+      need(data.module===source,"it belongs to another module");
       need(data.site===site.site,"it belongs to another site");
       // A later 0.2.x only adds. Anything else could mean something different.
       need(/^0\.2\.\d+$/.test(data.spec),"this version of the desk cannot read its format");
@@ -68,7 +83,7 @@ function reader(folder,site){
     need(content.length===bytes&&createHash("sha256").update(content).digest("hex")===sha256,"its contents changed after it was written");
     const rows=content.toString("utf8").replace(/\n$/,"").split("\n").map(line=>{
       const {site:from,module,type,id,rev,record}=JSON.parse(line)??{};
-      need(from===site.site&&module==="purchasing"&&type===kind,"a line belongs somewhere else");
+      need(from===site.site&&module===source&&type===kind,"a line belongs somewhere else");
       need(text(id)&&whole(rev)&&object(record)&&record.id===id,"a line has no valid number");
       need(kind==="stock_balance"||(kind==="item"?sku:number).test(id),"a line has no valid number");
       try{check(kind,record)}catch(e){throw new Refused(id+": "+reason(e))}

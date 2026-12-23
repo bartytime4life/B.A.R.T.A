@@ -362,7 +362,7 @@ function backups(){
 }
 function overview(){
   backupWarning();
-  sharedWarning();
+  sharedWarning();shippingWarning();
   outboxWarning();
   calendarNeeded();
   currentWeek();
@@ -697,9 +697,61 @@ function saleChanges(open){
     }).join(", ");
   if(history.length)table(card("Sale changes"),["Time","Sale","Change","Reason"],history.map(e=>[new Date(e.time).toLocaleString(),e.sale,describe(e),e.reason]));
 }
+let shipping={customers:[],waiting:[],problems:[]};
+const buyerLabel=v=>v.id+" · "+v.name;
+// Optional details that Shipping & Receiving and Ledger use.
+function buyerFields(s={}){
+  const known=shipping.customers,mine=known.find(v=>v.id===s.customer);
+  return {...(known.length||s.customer?{customer:["Customer (optional)",["None",...known.map(buyerLabel),...(s.customer&&!mine?[s.customer]:[])],mine?buyerLabel(mine):s.customer??"None"]}:{}),
+    shipTo:["Ship to (optional)",null,s.shipTo??""],orderReference:["Customer order (optional)",null,s.orderReference??""]};
+}
+const buyerValues=v=>({customer:v.customer&&v.customer!=="None"?v.customer.split(" · ")[0]:undefined,shipTo:v.shipTo,orderReference:v.orderReference});
+function optionalBuyer(f){
+  f.shipTo.required=f.orderReference.required=false;
+  f.shipTo.maxLength=300;f.orderReference.maxLength=60;
+  if(!f.customer)return;
+  let filled="";
+  f.customer.addEventListener("change",()=>{
+    const address=(shipping.customers.find(v=>buyerLabel(v)===f.customer.value)?.address??"").replace(/\s*\n\s*/g,", ");
+    if(!f.shipTo.value||f.shipTo.value===filled)f.shipTo.value=filled=address;
+  });
+}
+// Reads once per visit. The page is drawn again only when something here changed.
+function shippingStatus(){
+  if(!online)return;
+  api("/api/shipping").then(r=>r.json()).then(found=>{
+    if(JSON.stringify(found)===JSON.stringify(shipping))return;
+    shipping=found;
+    if(page===3&&!dirty)render();
+  }).catch(()=>{});
+}
+function shippingWarning(){
+  if(!online)return;
+  const host=node($("content"),"div");
+  api("/api/shipping").then(r=>r.json()).then(({desk,waiting})=>{
+    if(desk===active&&waiting.length&&host.isConnected)
+      node(host,"p","Shipped but not counted as fulfilled · "+waiting.map(v=>v.id).join(", ")+". See Sales & POS.","warn");
+  }).catch(()=>{});
+}
+function shipmentCards(){
+  if(!online||shipping.desk!==active)return;
+  for(const p of shipping.problems)node($("content"),"p","Shared files could not be used · "+p+" The desk keeps the last records it read.","warn");
+  for(const v of shipping.waiting){
+    const names=v.lines.map(l=>n(l.qty)+" × "+(d.sales.find(s=>s.signal===l.signal)?.item??l.item)+" ("+l.signal+")");
+    const a=card("Shipment "+v.id+" is not counted yet",v.reason);
+    node(a,"p","Shipped "+v.date+" · "+names.join(", "));
+    if(viewOnly())continue;
+    if(d.locations.length>1)form(a,{location:["Taken from",d.locations]},"Count shipment",f=>save({type:"shipment",shipment:v.id,location:f.location}));
+    button(a,"Already recorded here",()=>{
+      if(confirm("Close "+v.id+" without changing stock or fulfilled units? Use this when someone already recorded these units with Fulfill."))save({type:"shipment",shipment:v.id,recorded:true});
+    });
+  }
+}
 function sales(){
+  shippingStatus();
+  shipmentCards();
   const a=card("Record sale","Sales are confirmed demand until fulfilled. Use a unique receipt ID per source. Prices are in hundredths of "+c.currency+".");
-  form(a,{item:["Product",c.products.map(p=>p.name),selected],source:["Channel",null,"Store"],id:["Receipt ID"],week:["Demand week",weeks,now],qty:["Units","number",1],price:["Unit price × 100","number"]},"Book sale",v=>save({...v,week:+v.week,type:"sale"}));
+  optionalBuyer(form(a,{item:["Product",c.products.map(p=>p.name),selected],source:["Channel",null,"Store"],id:["Receipt ID"],week:["Demand week",weeks,now],qty:["Units","number",1],price:["Unit price × 100","number"],...buyerFields()},"Book sale",v=>save({...v,...buyerValues(v),week:+v.week,type:"sale"})));
   const log=card("Sales register","Only stocked products draw inventory at fulfillment.");
   table(log,["Demand ID","Channel","Receipt","Product","Week","Units","Filled","Cancelled","Value"],d.sales.slice().reverse().map(s=>[s.signal,s.source,s.id,s.item,dated(s.week),Ops.saleUnits(s),s.filled,s.cancelled??0,cash(s.price*Ops.saleUnits(s))]));
   const open=d.sales.filter(s=>s.filled<Ops.saleUnits(s));
@@ -707,6 +759,21 @@ function sales(){
     const names=open.map((s,i)=>(i+1)+" · "+s.item+" · "+s.source+" / "+s.id);
     form(log,{sale:["Sale",names],...(c.products.some(p=>p.stocked)?{location:["From",d.locations]}:{}),qty:["Units","number",1]},"Fulfill",v=>{
       const s=open[names.indexOf(v.sale)];save({type:"fill",id:s.id,source:s.source,qty:v.qty,location:v.location});
+    });
+  }
+  if(open.length){
+    const list=open.map((s,i)=>(i+1)+" · "+s.item+" · "+s.source+" / "+s.id),b=card("Customer and delivery","Shipping & Receiving sends each open sale to this customer and address. Sales with the same customer and customer order are packed together.");
+    const pick=form(b,{sale:["Sale to send",list],...buyerFields(open[0])},"Save details",v=>{
+      const s=open[list.indexOf(v.sale)];save({...buyerValues(v),type:"saleBuyer",source:s.source,id:s.id});
+    });
+    optionalBuyer(pick);
+    pick.sale.addEventListener("change",()=>{
+      const s=open[list.indexOf(pick.sale.value)],known=shipping.customers.find(v=>v.id===s.customer),value=known?buyerLabel(known):s.customer??"None";
+      if(pick.customer){
+        if(![...pick.customer.options].some(o=>o.value===value))pick.customer.add(new Option(value,value));
+        pick.customer.value=value;
+      }
+      pick.shipTo.value=s.shipTo??"";pick.orderReference.value=s.orderReference??"";
     });
   }
   saleChanges(open);

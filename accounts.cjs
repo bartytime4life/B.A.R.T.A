@@ -43,13 +43,14 @@ function index(value){
 }
 function subject(action,data,desk){
   const type=action.type;
-  if(["sale","fill","cancelSale","returnSale","correctSale"].includes(type))
+  if(["sale","fill","cancelSale","returnSale","correctSale","saleBuyer"].includes(type))
     return ["demand_signal",data.sales.find(s=>s.source===action.source&&s.id===action.id)?.signal];
   if(type==="purchase")return ["purchase_order",data.purchases.at(-1).id];
   if(["arrival","tracking","delivery","cancel","receive"].includes(type))return ["purchase_order",action.id];
   if(["supplier","supplierAccess"].includes(type))return ["vendor",action.name];
   if(["adjust","transfer"].includes(type))return ["stock_movement",action.item];
   if(["lock","unlock"].includes(type))return ["production_order",action.id];
+  if(type==="shipment")return ["shipment",action.shipment.id];
   if(type==="location")return ["location",action.name];
   return ["desk",desk];
 }

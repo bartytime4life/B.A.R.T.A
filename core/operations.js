@@ -146,6 +146,17 @@ const Ops = (() => {
   }
   // The ordered quantity is kept for receipt matching. Every total uses this.
   const saleUnits=s=>s.qty-(s.cancelled??0);
+  // Who a sale is for. Shipping & Receiving groups sales with the same customer and order.
+  function buyer(s,a){
+    const text=(v,max)=>{
+      check(v===undefined||v===null||(typeof v==="string"&&v.trim().length<=max),"Use up to "+max+" characters.");
+      return v?.trim()||undefined;
+    };
+    const customer=text(a.customer,14);
+    check(!customer||/^CUS-\d{4,9}$/.test(customer),"Choose a customer from Ledger.");
+    const next={customer,shipTo:text(a.shipTo,300),orderReference:text(a.orderReference,60)};
+    for(const [k,v] of Object.entries(next))if(v)s[k]=v;else delete s[k];
+  }
   function balance(d,item,location){
     return sum(d.moves.filter(m=>m.item===item&&(!location||m.location===location)).map(m=>m.qty));
   }
@@ -332,6 +343,47 @@ const Ops = (() => {
         week(sale.week);
         check(c.products.some(p=>p.name===sale.item),"Sale must match a finished product");
         d.sales.push({...sale,filled:0});
+        buyer(d.sales.at(-1),a);
+        break;
+      }
+      case "saleBuyer":{
+        const s=d.sales.find(s=>s.id===a.id&&s.source===a.source);
+        check(s,"Unknown sale");
+        buyer(s,a);
+        break;
+      }
+      // Something Shipping & Receiving sent. It is counted once, and undone if it is cancelled there.
+      case "shipment":{
+        const {id,status,lines}=a.shipment,known=d.shipments?.find(s=>s.id===id);
+        if(status==="cancelled"){
+          if(!known)return original;
+          for(const l of known.lines)if(l.qty){
+            const s=d.sales.find(s=>s.signal===l.signal),qty=Math.min(l.qty,s?.filled??0);
+            if(!qty)continue; // Already returned here.
+            s.filled-=qty;
+            if(l.location)move(s.item,qty,l.location,id+" cancelled");
+          }
+          d.shipments=d.shipments.filter(s=>s!==known);
+          break;
+        }
+        check(["shipped","delivered"].includes(status),"This has not left yet.");
+        if(known)return original;
+        const counted=lines.map(l=>{
+          const s=d.sales.find(s=>s.signal===l.demand_signal);
+          check(s,l.demand_signal+" is not a sale on this desk.");
+          // Someone already recorded these units with Fulfill.
+          if(a.recorded)return {signal:s.signal,qty:0};
+          check(l.item===c.items.find(i=>i.name===s.item).id,s.signal+" is now for another product.");
+          check(l.qty<=saleUnits(s)-s.filled,"Only "+(saleUnits(s)-s.filled)+" of "+l.qty+" are still open on "+s.signal+".");
+          s.filled+=l.qty;
+          if(!c.products.find(p=>p.name===s.item).stocked)return {signal:s.signal,qty:l.qty};
+          const from=a.location?[a.location]:d.locations.filter(p=>balance(d,s.item,p)>=l.qty);
+          check(from.length,"No location holds "+l.qty+" of "+s.item+".");
+          check(from.length===1,"Choose where "+s.item+" was taken from.");
+          move(s.item,-l.qty,from[0],id);
+          return {signal:s.signal,qty:l.qty,location:from[0]};
+        });
+        (d.shipments??=[]).push({id,lines:counted});
         break;
       }
       case "fill":{
