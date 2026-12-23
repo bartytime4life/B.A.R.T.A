@@ -113,12 +113,18 @@ try {
     '"SH-0001","1Z999AA10123456784","N"\r\n',
   );
   // Wait for the carrier import, even on a slow test machine.
-  await page.waitForFunction(async () => {
-    const state = await (await fetch("/api/state")).json();
-    return state.shipping.shipments.some(
-      (s) => s.id === "SH-0001" && s.tracking === "1Z999AA10123456784",
-    );
-  }, undefined, { polling: 250 });
+  // Polled from here, because waitForFunction doesn't wait for a promise's answer.
+  const labelled = () =>
+    page.evaluate(async () => {
+      const state = await (await fetch("/api/state")).json();
+      return state.shipping.shipments.some(
+        (s) => s.id === "SH-0001" && s.tracking === "1Z999AA10123456784",
+      );
+    });
+  for (let tries = 40; !(await labelled()); tries--) {
+    assert.ok(tries, "the tracking number was not imported");
+    await page.waitForTimeout(250);
+  }
   await page.reload();
   await page.getByRole("button", { name: "Shipments" }).click();
   await page.getByText("Label made in UPS WorldShip").waitFor();
