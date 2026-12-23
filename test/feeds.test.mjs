@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readFeeds, readSite } from '../lib/feeds.mjs';
+import { tracked } from '../lib/orders.mjs';
 
 const metadata = { site: 'test-office', spec: '0.2.3', currency: 'USD', name: 'Test Office', time_zone: 'UTC',
   level: 1, suite: null, dropbox: { backup: false, intake: false, exports: false, bridge: false } };
@@ -160,4 +161,23 @@ test('Operations selects the latest dated local report, disallows demo or foreig
     assert.equal(readFeeds(root).operations, null);
     assert.equal(readFeeds(root).feeds.operations.state, 'invalid');
   }
+});
+
+test('material trace links an order only by signal, requirement and SKU, without sharing costs', t => {
+  const root=fixture(t);
+  const need={id:'MR-0001',item:'TUBE',qty:5,status:'open',sources:[sale.id,'DS-2005'],need_date:'2027-03-29'};
+  const line={item:need.item,mr:need.id,price:8900,qty:5,currency:'USD',line:1};
+  const request={id:'PR-1001',status:'requested',requester:'hide-me',lines:[line]};
+  const po={id:'PO-1002',status:'issued',lines:[line,{ ...line, line:2 }]};
+  publish(root,'desk',[['demand_signal',1,sale],['material_requirement',1,need,{...need,id:'MR-0002',sources:['DS-2005']}]]);
+  publish(root,'purchasing',[['requisition',1,request],['requisition',2,{...request,status:'converted'}],
+    ['purchase_order',1,po,{...po,id:'PO-1003',lines:[{...line,item:'OTHER'}]}]]);
+  const feed=readFeeds(root);
+  const order={stage:'sent',reference:sale.order_reference,customerId:sale.customer,dueDate:sale.due_date,
+    lines:[{item:sale.description,price:sale.price,qty:sale.qty}]};
+  const { materials }=tracked(order,feed);
+  assert.deepEqual(materials,[{id:'MR-0001',item:'TUBE',status:'open',qty:5,needDate:need.need_date,shared:true,
+    documents:[{id:'PR-1001',status:'converted'},{id:'PO-1002',status:'issued'}]}]);
+  assert.doesNotMatch(JSON.stringify(feed),/8900|hide-me|requester/);
+  assert.deepEqual(tracked({...order,reference:'unrelated'},feed).materials,[]);
 });

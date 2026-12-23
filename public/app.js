@@ -162,14 +162,17 @@ function search(prompt, csv=false) {
 const includes = text => text.toLowerCase().includes(query.toLowerCase().trim());
 const results = () => data.orders.filter(o => matches(o,filter) && includes([
   o.id,o.reference,o.po,o.customer,o.customerId,o.stage,...o.lines.map(l=>l.item),...o.signals.map(s=>s.id),
-  ...o.shipments.flatMap(s=>[s.id,s.tracking])].join(' ')));
+  ...o.shipments.flatMap(s=>[s.id,s.tracking]),...o.materials.flatMap(m=>[m.id,m.item,...m.documents.map(d=>d.id)])].join(' ')));
 function empty(title, note, action='') {
   return `<div class="empty"><h3>${title}</h3><p>${note}</p>${action}</div>`;
 }
 function stage(o) {
   if (o.review) return badge('retry','Check records');
   if (o.filled) return badge('fulfilled','Fulfilled');
-  if (o.stage==='sent' && o.shipments.some(s=>['shipped','delivered'].includes(s.status))) return badge('shipped','Dispatched');
+  if (o.stage==='sent') {
+    const dispatched = o.shipments.filter(s=>['shipped','delivered'].includes(s.status)).reduce((n,s)=>n+quantity(s),0);
+    if (dispatched) return badge('shipped',dispatched<quantity(o)?'Part shipped':'Dispatched');
+  }
   return badge(o.stage,status[o.stage]);
 }
 function showResults() {
@@ -254,6 +257,17 @@ function panel(title, inner, footer='', form='', extra='') {
   drawer.scrollTop=0;
 }
 const quantity = row => row.lines.reduce((s,l)=>s+l.qty,0);
+function materials(o) {
+  if (!o.materials.length) return '';
+  return `<section class="stack segment no-print"><h3>Materials & purchasing</h3>
+    ${o.materials.map(m=>`<div class="stack small">
+      <h4>${esc(m.id)} · ${esc(m.item)} × ${m.qty}</h4>
+      <small>${m.shared?'Shared across demand signals · ':''}Needed ${date(m.needDate)} · ${esc(m.status)}</small>
+      <div class="row wrap">${m.documents.map(doc=>`<span class="badge">${esc(doc.id)} · ${esc(doc.status.replaceAll('_',' '))}</span>`).join('')||
+        '<small>No matching published purchasing document.</small>'}</div></div>`).join('')}
+      <p class="muted">Quantities are net material needs from Desk. They can cover multiple sales and forecasts.</p></section>`;
+}
+
 function delivery(o) {
   if (!['sent','retry','sending'].includes(o.stage)) return '';
   const signal = o.signals.map(s=>`<div><h4>${esc(s.id)} · ${esc(s.description)}</h4>
@@ -295,6 +309,7 @@ async function detail(id) {
     ${o.issue?`<div class="message warn no-print">${esc(o.issue)}</div>`:''}
     ${confirmed&&!data.deskId?`<div class="message no-print">${icon('info')}${data.demo?'Sample orders stay in the demo.':'Sending is off. Connect Demand Desk on the host to send this order.'}</div>`:''}
     ${delivery(o)}
+    ${materials(o)}
     ${o.notes?`<div class="stack small segment no-print"><h4>Internal notes</h4><p>${esc(o.notes)}</p></div>`:''}
     <div class="stack segment no-print"><h3>Activity</h3><ul class="history" id="history"></ul></div>`,
     controls,'',tool('print','print','Print or save PDF'));
@@ -373,9 +388,10 @@ function csv() {
     const safe = /^[\s]*[=+\-@]/.test(s) ? "'"+s : s;
     return '"'+safe.replaceAll('"','""')+'"';
   };
-  const rows=[['Order','Customer','Ledger ID','Customer PO','Due','Stage','USD before tax and freight','Desk reference','Demand signals','Dispatches','Review'],
+  const rows=[['Order','Customer','Ledger ID','Customer PO','Due','Stage','USD before tax and freight','Desk reference','Demand signals','Dispatches','Material needs','Purchasing records','Review'],
     ...results().map(o=>[o.id,o.customer,o.customerId,o.po,o.dueDate,o.stage,(o.total/100).toFixed(2),o.reference,
-      o.signals.map(s=>s.id).join(' '),o.shipments.map(s=>s.id).join(' '),o.review||o.issue?'Yes':'No'])];
+      o.signals.map(s=>s.id).join(' '),o.shipments.map(s=>s.id).join(' '),o.materials.map(m=>m.id).join(' '),
+      [...new Set(o.materials.flatMap(m=>m.documents.map(d=>d.id)))].join(' '),o.review||o.issue?'Yes':'No'])];
   const file=new Blob(['\uFEFF'+rows.map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'});
   const a=document.createElement('a');
   a.href=URL.createObjectURL(file);

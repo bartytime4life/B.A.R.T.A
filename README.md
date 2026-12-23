@@ -9,7 +9,7 @@ Create a quote, confirm the order and follow it from production planning to the 
 ## Try it in two minutes
 
 1. Extract the ZIP and double-click **Demo.cmd** on Windows or run `node server.mjs --demo`. Open [the sample workspace](http://127.0.0.1:4361/).
-2. Open **SO-1008**. Compare the ten units ordered with the four dispatched. Scroll down to the Demand Desk and Shipping records. Both can refer to the same four units.
+2. Open **SO-1008**. Compare the ten units ordered with the four dispatched. Scroll down to the Demand Desk and Shipping records. Both can refer to the same four units. Under **Materials & purchasing**, follow the wheel requirement to the issued purchase order.
 3. Open **Customers**, choose **New quote** and enter a finished product, due date, quantity and unit price. Save it, print it or save as PDF, then select **Confirm order**. Use **Revise** if the buyer makes a change.
 4. Filter the order list, search by customer or PO and export the matching rows as CSV. Stop the server with Ctrl+C.
 
@@ -29,14 +29,14 @@ The local database is `.barta-sales/sales.sqlite` in the server user's home dire
 | App | How Sales works with it |
 | --- | --- |
 | [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | Books each confirmed line through the authenticated POS endpoint on the same host. Matches published demand signals by Sales reference and product. |
-| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | Shows available component stock by SKU. Desk computes net requirements. Purchasing owns requests, approvals and receipts. |
+| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | Shows available component stock by SKU and traces material needs to requisitions and purchase orders. Desk computes net requirements. Purchasing owns requests, approvals and receipts. |
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | Ships against Desk signals. Sales shows the linked dispatch, carrier, tracking and status. The shorter [Shipping repository](https://github.com/bartytime4life/Shipping---Receiving) contains the plan. |
 | [Accounting](https://github.com/bartytime4life/Accounting) | Select a shared Ledger customer and shipping address. Ledger matches shipped units to Desk prices for human invoice review. No invoice or payment is posted by Sales. |
 | [Operations](https://github.com/bartytime4life/Operations) | Reconciles the apps' published records. Sales reads the latest dated summary in `reconcile` when available. Start Operations with `--watch --report` to save one now. |
 
 Follow [the companion setup guide](docs/companions.md) to use the same existing `site.json` and `outbox` root in each service. The first configured site ID is bound to the Sales database. Outboxes are read-only here. No Sales process opens another application's database.
 
-For example, on Windows, configure **the Sales process** in PowerShell. Replace the path and desk ID. Supply the same private `DESK_POS_TOKEN` to the standalone Desk server and Sales through your process environment. Do not put it in a script, URL or Git. The commands assume that token has already been set.
+For example, on Windows, configure **the Sales process** in PowerShell. Replace the path and desk ID. Desk shows this ID beside the business name in the desk selector. Supply the same private `DESK_POS_TOKEN` to the standalone Desk server and Sales through your process environment. Do not put it in a script, URL or Git. The commands assume that token has already been set.
 
 ```powershell
 $env:SALES_DATA_ROOT = 'C:\SiteData'

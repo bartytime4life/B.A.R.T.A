@@ -199,6 +199,8 @@ async function run() {
   for (const name of Object.keys(repos)) assert.equal(final.feeds[name].state, 'verified', name);
   assert.equal(final.operations.findings, report.findings.length);
   assert.equal(final.orders[0].review, false);
+  const [material] = final.orders[0].materials;
+  assert.deepEqual([material.id, material.item, material.qty, material.documents[0].id], [need, 'TUBE', 5, request.id]);
   const [departure] = final.orders[0].shipments;
   assert.deepEqual([departure.id,departure.lines[0].qty], [shipment,2]);
   return [booked.id,signal.id,need,request.id,shipment].join(' → ');

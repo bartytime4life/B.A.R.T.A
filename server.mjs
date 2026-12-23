@@ -108,7 +108,7 @@ export function buildServer(config) {
       requireThat(user, 'Sign in again.', 401);
       if (!post && ['/api/state','/api/refresh'].includes(route)) {
         const data = snapshot(route === '/api/refresh');
-        const { sales, shipments, ...publicData } = data;
+        const { sales, shipments, requirements, purchases, ...publicData } = data;
         return send({ ...publicData, user, demo:!!demo, links:config.links,
           deskId: desk?.deskId || null, orders:orders.list().map(o => tracked(o,data)),
           team:user.role === 'manager' ? accounts.list() : [] });
