@@ -5,6 +5,7 @@
   "type": "module",
   "engines": { "node": ">=24" },
   "scripts": {
+    "postinstall": "node install-backup.cjs",
     "start": "node server.mjs",
     "demo": "node server.mjs --demo",
     "check:site": "node scripts/check-site.mjs",
