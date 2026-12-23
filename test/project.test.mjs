@@ -153,3 +153,14 @@ test('a first arrival and first order prompt coverage checks when the correspond
   assert.equal(orders[0].remaining, null);
   assert.deepEqual(tasks.map(t => t.id), ['coverage:receipt', 'coverage:shipment']);
 });
+
+test('order-line discrepancies retain a task across revisions without combining separate lines', () => {
+  const {flag,report,result} = fixture();
+  for (const line of [1,2]) flag('R07',['PO-4001','VI-7001'],'payables_clerk','PO-4001 line '+line+' • 9 billed, 6 ordered.');
+  const original = result().tasks;
+  assert.equal(original.length,2);
+  report.findings[0].detail='PO-4001 line 1 • 8 billed, 6 ordered.';
+  const next = result().tasks;
+  assert.equal(next[0].id,original[0].id);
+  assert.notEqual(next[0].detail,original[0].detail);
+});

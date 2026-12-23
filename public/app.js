@@ -235,8 +235,11 @@ function orderDetail(id) {
     ['purchasing','Requests & orders',/^(PR|PO)-/],['shipping','Arrivals & shipments',/^(AV|SH)-/],
     ['purchasing','Receipts',/^GR-/],['ledger','Vendor bills',/^VI-/]
   ];
+  const siblings=data.orders.filter(o=>o.id!==id && row.reference && row.reference===o.reference);
   openDrawer(row.item,`<p>${esc(row.note)}</p><div class="facts">
     ${[['Ordered',row.qty],['Shipped',row.shipped],['Packed',row.packed],['Left to pack',row.remaining]].map(([k,v])=>`<span>${k}<b>${number(v)}</b></span>`).join('')}</div>
+    ${siblings.length?'<h3>Other lines on this order</h3>':''}
+    ${siblings.map(o=>`<button class="linked" data-order="${esc(o.id)}">${esc(o.item)} · ${o.id} ${icon('more')}</button>`).join('')}
     <h3>Linked records</h3><p>Shared documents can cover multiple lines. Select a reference to find related tasks.</p>
     <div class="trace">${groups.map(([a,label,re])=>{
       const list=row.refs.filter(r=>re.test(r));
@@ -306,6 +309,7 @@ async function taskDetail(id) {
     ${t.inactive?'<div class="warn">This task is absent from the latest source. Its outcome is unknown. History is read-only.</div>':''}
     ${t.changed?`<div class="warn">${t.reopened?'Reopened for review. ':''}The evidence changed since the last update.</div>`:''}
     <p class="text">${esc(t.detail)}</p>
+    ${t.note?`<p class="text"><b>Last note</b> · ${esc(t.note)}</p>`:''}
     ${t.refs.length?`<div class="refs">${refs(t.refs)}</div>`:''}
     ${t.evidence.length?`<div class="facts">${t.evidence.map(e=>`<span>${esc(e.label)}<b>${esc(e.value)}</b></span>`).join('')}</div>`:''}
     <div class="next"><strong>Next step</strong><p>${esc(t.action)}</p>${openApp(t.app)}</div>

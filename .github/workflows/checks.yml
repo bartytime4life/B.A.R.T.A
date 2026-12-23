@@ -45,3 +45,55 @@ jobs:
           path: test-results/*.png
           retention-days: 7
           if-no-files-found: ignore
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: bartytime4life/Operations
+          ref: 963b0aa6a29fc9d51699d5ec93e35128062023a5
+          path: companions/Operations
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: bartytime4life/production-demand-desk
+          ref: 3877d2096990e8c865d08900f216ec6b5c2725aa
+          path: companions/production-demand-desk
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: bartytime4life/Sales
+          ref: 94dbd282d66a5d833eed9be41479d204431f003e
+          path: companions/Sales
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: bartytime4life/purchasing-manager
+          ref: d13ee7e3e06c513c1637f8675f17ee1e24a75d84
+          path: companions/purchasing-manager
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: bartytime4life/Accounting
+          ref: 395814e1eb94919112397b7930f4d13896163fb3
+          path: companions/Accounting
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: bartytime4life/bartytime4life-Shipping---Receiving
+          ref: 8f83ad95d2afa664adc9e85e40f13f9f9a05f1ea
+          path: companions/bartytime4life-Shipping---Receiving
+          persist-credentials: false
+      - run: python -m pip install -r companions/Accounting/requirements.txt
+      - run: npm run test:operations -- companions/Operations
+      - run: npm run test:suite -- companions

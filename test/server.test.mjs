@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -82,6 +82,7 @@ test('configuration keeps sample, local and proxy settings separate', () => {
   const shared = configuration([], env);
   assert.deepEqual(shared.links, {sales:env.WORKFLOW_SALES_URL});
   assert.equal(shared.port, 4370);
+  assert.equal(configuration(['--root',tmpdir()],{}).links.ledger, 'http://127.0.0.1:8766');
   const demo = configuration(['--demo'], env);
   assert.deepEqual(demo.links, {});
   assert.equal(demo.port, 4371);
@@ -181,6 +182,7 @@ test('private origin requires local bootstrap and preserves work across a server
   const privateConfig = {...config,origin:'https://workflow.example.test',links:{}};
   const admin = credentials('lead');
   await assert.rejects(buildServer({...config,home:join(config.root,'home')}), /WORKFLOW_HOME/);
+  assert.equal(existsSync(join(config.root,'home')),false);
   await assert.rejects(buildServer(privateConfig), /first admin locally/);
   await serve(config, async client => {
     const api = client();

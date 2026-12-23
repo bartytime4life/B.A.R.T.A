@@ -19,6 +19,10 @@ try {
   const original = files();
   const read = await sourceFor({root,operations});
   const first = read();
+  const lines = first.orders.filter(o=>o.reference==='SO-1002-5e1f0a02');
+  assert.deepEqual(lines.map(o=>o.id).sort(),['DS-2002','DS-2003']);
+  assert.ok(!lines.find(o=>o.id==='DS-2003').refs.includes('SH-8001'));
+  assert.equal(first.salesCount,3);
   const line = first.orders.find(o=>o.id==='DS-2002');
   assert.deepEqual([line.qty,line.shipped,line.packed,line.remaining],[30,10,2,18]);
   assert.ok(first.tasks.some(t=>t.app==='ledger' && t.refs.includes('VI-7002')));
