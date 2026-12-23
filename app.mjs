@@ -180,6 +180,7 @@ function door(first) {
           await refresh();
         },
       ),
+      h("p", {}, h("a", { href: "/help", target: "_blank" }, "Help")),
     ),
   );
 }
@@ -249,6 +250,29 @@ function expected() {
     found,
   ];
 }
+// A bar split into what is done, waiting and left, with the figures under it.
+function split(parts) {
+  const bar = h("div", { class: "split", "aria-hidden": "true" });
+  for (const [kind, n] of parts) {
+    if (!n) continue;
+    const part = h("span", { class: kind });
+    // The page's security policy blocks style attributes, but not this.
+    part.style.flexGrow = n;
+    bar.append(part);
+  }
+  return [
+    bar,
+    h(
+      "div",
+      { class: "figures" },
+      parts
+        .filter(([kind, n]) => n || kind === "left")
+        .map(([kind, n, words]) =>
+          h("span", { class: kind }, number(n) + " " + words),
+        ),
+    ),
+  ];
+}
 function orderCard(o) {
   return h(
     "section",
@@ -280,13 +304,22 @@ function orderCard(o) {
           "li",
           {},
           h("strong", {}, l.name),
-          l.item && l.item !== l.name ? " " + l.item : "",
           h(
-            "div",
+            "span",
             { class: "muted" },
-            `${number(l.left)} of ${number(l.ordered)} ${l.unit} still expected` +
-              (l.docked ? `, ${number(l.docked)} waiting to be posted` : ""),
+            [
+              l.item && l.item !== l.name ? " " + l.item : "",
+              // Kept on one line, so a phone doesn't split the number from its unit.
+              `${number(l.ordered)} ${l.unit} ordered`.replaceAll(" ", "\u00a0"),
+            ]
+              .filter(Boolean)
+              .join(" · "),
           ),
+          split([
+            ["done", l.received, "received"],
+            ["waiting", l.docked, "waiting to be posted"],
+            ["left", l.left, "still expected"],
+          ]),
         ),
       ),
     ),
@@ -633,11 +666,15 @@ function saleCard(g) {
           {},
           h("strong", {}, l.name),
           h(
-            "div",
+            "span",
             { class: "muted" },
-            `${l.demand_signal} · ${number(l.left)} of ${number(l.ordered)} still to ship` +
-              (l.packed ? `, ${number(l.packed)} packed` : ""),
+            ` ${l.demand_signal} · ${number(l.ordered)} sold`,
           ),
+          split([
+            ["done", l.ordered - l.left - l.packed, "fulfilled"],
+            ["waiting", l.packed, "packed"],
+            ["left", l.left, "still to ship"],
+          ]),
         ),
       ),
     ),
@@ -1578,6 +1615,8 @@ function render() {
         name,
       ),
     ),
+    // In its own tab, so a form that is being filled in stays open.
+    h("a", { href: "/help", target: "_blank" }, "Help"),
     h(
       "button",
       {

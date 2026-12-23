@@ -58,6 +58,30 @@ try {
   await page.getByText("26 inch wheel").waitFor();
   await fits();
   await shot("expected");
+  // The bars are sized by script, which the page's security policy has to allow.
+  const bar = page.locator(".split").first();
+  const [whole, part] = await Promise.all(
+    [bar, bar.locator("span").first()].map((l) => l.boundingBox()),
+  );
+  assert.ok(part.width > 4 && part.width <= whole.width);
+
+  // Help opens beside the app, so nothing that is being entered is lost.
+  const [help] = await Promise.all([
+    page.waitForEvent("popup"),
+    page.getByRole("link", { name: "Help" }).click(),
+  ]);
+  help.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  for (const width of [390, 320]) {
+    await help.setViewportSize({ width, height: 844 });
+    await help.getByRole("heading", { name: "What the labels mean" }).waitFor();
+    assert.ok(
+      await help.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      "the help page is wider than the viewport",
+    );
+  }
+  await help.close();
 
   await page.getByLabel("Find an order").fill("PO-1001");
   await page.getByRole("button", { name: "Record arrival" }).click();

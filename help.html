@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Help · Shipping &amp; Receiving</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <strong>Shipping &amp; Receiving</strong>
+      <span>Help</span>
+    </header>
+    <main class="help">
+      <p><a href="/">Open the app</a></p>
+      <h1>Help</h1>
+      <p>
+        This app records what reaches the dock and what leaves it. It never
+        changes stock. Purchasing Manager and Production Demand Desk do that,
+        once they have read what you recorded here.
+      </p>
+      <ul class="toc">
+        <li><a href="#arrive">Goods arrive</a></li>
+        <li><a href="#leave">Goods leave</a></li>
+        <li><a href="#return">Something comes back</a></li>
+        <li><a href="#labels">What the labels mean</a></li>
+        <li><a href="#checks">Checks</a></li>
+        <li><a href="#mistakes">Fix a mistake</a></li>
+        <li><a href="#messages">Messages</a></li>
+        <li><a href="#roles">Who can do what</a></li>
+      </ul>
+
+      <section class="card" id="arrive">
+        <h2>Goods arrive</h2>
+        <ol>
+          <li>
+            Open <b>Expected</b> and find the order by its number, vendor or
+            item.
+          </li>
+          <li>
+            Press <b>Record arrival</b>. Enter what you counted, even when it
+            differs from the order.
+          </li>
+          <li>
+            Enter damaged units too. They are part of the quantity that arrived.
+          </li>
+          <li>
+            Fill in the lot or serial numbers if the form asks for them. Record
+            each lot as its own arrival.
+          </li>
+          <li>Press <b>Save arrival</b>. It gets a number such as AV-0012.</li>
+          <li>
+            Someone posts it in Purchasing Manager, under Receiving. That is
+            when stock goes up.
+          </li>
+        </ol>
+        <p class="muted">
+          If more arrived than the order still expects, check the count and tick
+          “More arrived than expected”.
+        </p>
+      </section>
+
+      <section class="card" id="leave">
+        <h2>Goods leave</h2>
+        <ol>
+          <li>Open <b>To ship</b>. The sale due soonest is at the top.</li>
+          <li>
+            Press <b>Ship</b>, check the address and enter the quantity for each
+            line. You can send part of a sale now and the rest later.
+          </li>
+          <li>
+            Tick “Packed, but not picked up yet” if the carrier hasn't taken it.
+          </li>
+          <li>Press <b>Save shipment</b>. It gets a number such as SH-0031.</li>
+          <li>
+            At pickup, open <b>Shipments</b> and choose <b>Mark as shipped</b>.
+            The app checks the sale again first.
+          </li>
+          <li>Press <b>Mark as delivered</b> once it gets there.</li>
+        </ol>
+        <p class="muted">
+          After it ships, Production Demand Desk takes the units out of stock
+          and Accounting can invoice them.
+        </p>
+      </section>
+
+      <section class="card" id="return">
+        <h2>Something comes back</h2>
+        <h3>From a customer</h3>
+        <p>
+          Find the shipment under <b>Shipments</b> and press
+          <b>Customer returned goods</b>. Count good and damaged units apart.
+          Then finish it in Production Demand Desk, under Sales &amp; POS: were
+          the units refunded, or are they still owed?
+        </p>
+        <h3>To a vendor</h3>
+        <p>
+          Find the delivery under <b>Arrivals</b> and press
+          <b>Return to vendor</b>. Once it ships, take the units out of stock in
+          Purchasing Manager, under Receiving.
+        </p>
+      </section>
+
+      <section class="card" id="labels">
+        <h2>What the labels mean</h2>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Label</th>
+              <th scope="col">What it means</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="tag waiting">Waiting to be posted</span></td>
+              <td>
+                It is at the dock but not in stock. Someone still posts it in
+                Purchasing Manager.
+              </td>
+            </tr>
+            <tr>
+              <td><span class="tag posted">Posted as GR-0045</span></td>
+              <td>Purchasing Manager put it in stock under that receipt.</td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tag waiting"
+                  >Waiting for Production Demand Desk</span
+                >
+              </td>
+              <td>
+                A customer return that nobody has finished in Production Demand
+                Desk yet.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tag counted"
+                  >Counted in Production Demand Desk</span
+                >
+              </td>
+              <td>The return is finished there.</td>
+            </tr>
+            <tr>
+              <td>
+                <span class="tag packed">Packed, waiting for pickup</span>
+              </td>
+              <td>
+                The units are set aside for that sale. They are still in stock.
+              </td>
+            </tr>
+            <tr>
+              <td><span class="tag shipped">Shipped</span></td>
+              <td>
+                The carrier has it. A line below says whether Production Demand
+                Desk has taken it out of stock.
+              </td>
+            </tr>
+            <tr>
+              <td><span class="tag delivered">Delivered</span></td>
+              <td>It got there. A delivered shipment can't be cancelled.</td>
+            </tr>
+            <tr>
+              <td><span class="tag">Cancelled</span></td>
+              <td>
+                It doesn't count any more. Its number is never used again.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <h3>The bars</h3>
+        <p>
+          Each bar is the whole order or sale. Green is finished, amber is
+          waiting on someone, and gray is still to come.
+        </p>
+        <div class="figures">
+          <span class="done">received or fulfilled</span>
+          <span class="waiting">waiting to be posted, or packed</span>
+          <span class="left">still expected, or still to ship</span>
+        </div>
+      </section>
+
+      <section class="card" id="checks">
+        <h2>Checks</h2>
+        <p>
+          The number beside <b>Checks</b> is how many records don't agree with
+          the other apps.
+        </p>
+        <table>
+          <tbody>
+            <tr>
+              <th scope="row">R15</th>
+              <td>An arrival has waited more than 2 days for its receipt.</td>
+            </tr>
+            <tr>
+              <th scope="row">R16</th>
+              <td>The receipt has a different quantity than the arrival.</td>
+            </tr>
+            <tr>
+              <th scope="row">R17</th>
+              <td>
+                Goods shipped more than 5 days ago have no invoice. Accounting
+                shows this one.
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">R18</th>
+              <td>More units were shipped than were sold.</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          Correct the record that is wrong, in the app that owns it, and the
+          check clears by itself. If the difference is right, close the check
+          with a reason. It opens again if the figures change.
+        </p>
+      </section>
+
+      <section class="card" id="mistakes">
+        <h2>Fix a mistake</h2>
+        <ul>
+          <li>
+            <b>Wrong arrival:</b> choose <b>Cancel this arrival</b>, give a
+            reason and record it again. If it is already posted, undo its
+            receipt in Purchasing Manager first.
+          </li>
+          <li>
+            <b>Wrong shipment:</b> choose <b>Cancel this shipment</b>. If it was
+            marked as shipped, Production Demand Desk puts the units back. If
+            Accounting already invoiced it, void that invoice there.
+          </li>
+          <li>
+            <b>Wrong receipt matched:</b> choose <b>Remove manual match</b> on
+            the arrival.
+          </li>
+        </ul>
+      </section>
+
+      <section class="card" id="messages">
+        <h2>Messages</h2>
+        <dl>
+          <dt>Can't reach the app</dt>
+          <dd>
+            It isn't running, or this device lost its connection. Start it on
+            the computer it is installed on.
+          </dd>
+          <dt>Set SHIPPING_DATA_ROOT, or add site.json</dt>
+          <dd>
+            Setup isn't finished, so nothing can be saved yet. The install guide
+            has the steps.
+          </dd>
+          <dt>An app hasn't shared any files yet</dt>
+          <dd>
+            It isn't connected to the shared folder, or it hasn't saved a record
+            since it was.
+          </dd>
+          <dt>A file was refused</dt>
+          <dd>
+            A shared file was changed, or one is missing. You still see what was
+            read before it. Don't edit the file. Restore it from a backup.
+          </dd>
+          <dt>Packing, carrier labels and pickup are paused</dt>
+          <dd>
+            Production Demand Desk's sales files are missing or damaged.
+            Receiving still works.
+          </dd>
+          <dt>Your records are saved, but not shared</dt>
+          <dd>
+            Your work is safe here. The message says what stops the other apps
+            from seeing it. The app tries again every minute.
+          </dd>
+          <dt>Too many tries. Wait a minute.</dt>
+          <dd>
+            Eight wrong passwords in a minute lock that login for a moment.
+          </dd>
+        </dl>
+      </section>
+
+      <section class="card" id="roles">
+        <h2>Who can do what</h2>
+        <table>
+          <tbody>
+            <tr>
+              <th scope="row">Receiver</th>
+              <td>
+                Records, matches and cancels arrivals, takes customer returns,
+                and closes checks R15 and R16.
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">Shipper</th>
+              <td>
+                Packs, ships and cancels shipments, sends goods back to vendors,
+                and closes check R18.
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">Receiver and shipper</th>
+              <td>Does both.</td>
+            </tr>
+            <tr>
+              <th scope="row">Viewer</th>
+              <td>Sees everything on the dock and changes nothing.</td>
+            </tr>
+            <tr>
+              <th scope="row">Admin</th>
+              <td>
+                Does both, adds people, turns on carrier software, and sees
+                backups and the list of changes.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <p>
+        <a
+          href="https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/blob/main/docs/README.md"
+          target="_blank"
+          rel="noreferrer"
+          >All guides, with pictures</a
+        >
+        cover installing, connecting the other apps, backups and removal. They
+        open online.
+      </p>
+    </main>
+  </body>
+</html>
