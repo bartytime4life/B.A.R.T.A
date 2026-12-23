@@ -792,13 +792,15 @@ function returnDetail(s) {
           change({ type: "vendorReturn", id: s.id, byHand: true }),
         ),
     );
-  const receipt = s.arrival && db.receipts.find(
-    (r) => !r.undone && r.arrival === s.arrival,
-  );
   form(
     "Take " + s.id + " out of stock",
     '<p class="wide">' +
-      (receipt ? esc(s.arrival + " · Receipt " + receipt.id) + "<br>" : "") +
+      (s.receipt
+        ? esc(s.arrival + " · Receipt " + s.receipt) + "<br>"
+        : s.localOrder
+          ? "Match " + esc(s.arrival || s.order) +
+            " to its receipt before taking stock. Check existing receipts first.<br>"
+          : "") +
       "Enter only the quantity that went into stock. Enter 0 if all units on a line were left out of the receipt.</p>" +
       s.lines
         .map((l) => {

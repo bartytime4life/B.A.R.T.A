@@ -354,6 +354,35 @@ test("a rejected shipment feed cannot debit or restore a linked delivery", async
   await change(post, 409);
 });
 
+test("resolve a local receipt before taking stock, but allow never-stocked goods", async (t) => {
+  const { change, call, po, dir } = await setup(t, 16, { returns: true });
+  const first = await change({ type: "receive", id: po, data: { q0: 10 } });
+  const second = await change({ type: "receive", id: po, data: { q0: 6 } });
+  const receipt = first.db.receipts[0].id;
+  const post = {
+    type: "vendorReturn", id: "SH-0001",
+    lines: [{ line: 1, qty: 1, bin: "MAIN/GENERAL" }],
+  };
+  const refused = await change(post, 409);
+  assert.match(refused.error, /AV-0001/);
+  assert.deepEqual((await call("state")).db, second.db);
+  const file = join(dir, "manifest.json");
+  const shipped = JSON.parse(readFileSync(file, "utf8"));
+  shipped.files.pop();
+  writeFileSync(file, JSON.stringify(shipped));
+  const damaged = await change({
+    type: "vendorReturn", id: "SH-0003", lines: [{ line: 1, qty: 0 }],
+  });
+  assert.equal(damaged.db.inventory[0].onHand, 16);
+  await change({ type: "linkArrival", id: po, receipt, arrival: "AV-0001" });
+  const sent = await change(post);
+  assert.equal(sent.db.inventory[0].onHand, 15);
+  await change({
+    type: "undoReceipt", id: receipt, data: { reason: "Wrong delivery" },
+  }, 409);
+  assert.deepEqual((await call("state")).db, sent.db);
+});
+
 test("a linked return cannot consume another delivery or be deducted again by undo", async (t) => {
   const { change, call, po } = await setup(t, 12, { returns: true });
   await change({ type: "receive", id: po, data: { q0: 6 } });

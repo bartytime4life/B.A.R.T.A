@@ -216,7 +216,7 @@ If a file is missing or was altered, the list keeps the last arrivals it could t
 
 ### Returns to vendors
 
-Shipping & Receiving records goods that go back to a vendor. **Receiving → Vendor returns** lists each one that left.
+Shipping & Receiving records goods that go back to a vendor. **Receiving → Vendor returns** lists each one that left. For an order in Purchasing, match the arrival to its receipt before deducting stock. If the goods were already recorded, use **Link receipt** to avoid receiving them twice. You can still enter zero for goods never stocked.
 
 1. Open a row. Check the receipt, quantities and bins. Enter only the quantity that went into stock. If three wheels went back and two were damaged and never stocked, enter **1**. Enter **0** if none were stocked.
 2. Press **Take out of stock**. For a linked arrival, Purchasing checks the order line, quantity remaining on the receipt, and any lot or serial numbers. If a shipment mixes stocked and unstocked serial numbers, correct only the stocked serials under **Inventory** and enter **0** for that line.

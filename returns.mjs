@@ -82,6 +82,13 @@ export function outstandingReturns(db, shipments) {
       cancelled: s.status === "cancelled",
       date: s.shipped_date,
       arrival: s.arrival ?? null,
+      receipt: s.arrival
+        ? db.receipts.find((r) => r.arrival === s.arrival && !r.undone)?.id ?? null
+        : null,
+      localOrder: s.lines.some(
+        (l) => l.stock_module === "purchasing" &&
+          db.orders.some((o) => o.id === l.purchase_order),
+      ),
       order: s.lines.find((l) => l.purchase_order)?.purchase_order ?? null,
       supplier:
         db.suppliers.find((v) => v.id === s.vendor)?.name ?? s.vendor ?? "",
@@ -202,9 +209,7 @@ export function settleReturn(db, user, command, shipments) {
       ),
     "Check the quantities.",
   );
-  const receipt = s.arrival && db.receipts.find(
-    (r) => r.arrival === s.arrival && !r.undone,
-  );
+  const receipt = s.receipt && db.receipts.find((r) => r.id === s.receipt);
   // One delivery can have several shipments back to the vendor. Count each
   // active debit against its own order line, including splits in this shipment.
   const remaining = receipt?.lines?.map((l) => l.qty);
@@ -220,6 +225,13 @@ export function settleReturn(db, user, command, shipments) {
     if (!qty) continue;
     check(l.sku, l.name + " is not in Inventory. Enter 0.");
     check(qty <= l.qty, "Only " + l.qty + " of " + l.name + " went back.");
+    // Otherwise a later link and undo could deduct these same units twice.
+    check(
+      receipt || !s.localOrder,
+      "Check the receipt for " + (s.arrival || s.order) +
+        " in Receiving before taking stock. Enter 0 for goods never stocked.",
+      409,
+    );
     if (receipt) {
       check(
         l.order === receipt.po &&
