@@ -5,6 +5,8 @@ export function lineage(db, id) {
     inputs = new Map(),
     madeOn = new Map(),
     usedOn = new Map();
+  // Build IDs are typed by hand, so match them ignoring case.
+  const build = (job) => job.toUpperCase();
   function link(index, key, value) {
     if (!index.has(key)) index.set(key, new Set());
     index.get(key).add(value);
@@ -12,13 +14,13 @@ export function lineage(db, id) {
   for (const x of db.inventory)
     for (const l of x.lots || [])
       if (l.job) {
-        link(outputs, l.job, l.id);
-        link(madeOn, l.id, l.job);
+        link(outputs, build(l.job), l.id);
+        link(madeOn, l.id, build(l.job));
       }
   for (const m of db.movements)
     if (m.trace && m.issued && m.job) {
-      link(inputs, m.job, m.trace);
-      link(usedOn, m.trace, m.job);
+      link(inputs, build(m.job), m.trace);
+      link(usedOn, m.trace, build(m.job));
     }
   function walk(jobs, records) {
     const seen = new Set([id]),
@@ -77,6 +79,9 @@ export function day(n = 0) {
 }
 export const total = (o) =>
   Math.round(o.lines.reduce((s, l) => s + l.qty * l.price, 0) * 100) / 100;
+// With single-user approvals on, an Admin may review their own submissions.
+export const selfReview = (db, user) =>
+  db.policy?.solo === true && user?.role === "Admin";
 export function requiredReviews(db, o) {
   return db.policy?.second != null && total(o) >= db.policy.second ? 2 : 1;
 }
@@ -220,7 +225,7 @@ export function seed() {
   }));
   return db;
 }
-export function parseCSV(input) {
+export function csvRows(input) {
   const rows = [],
     row = [];
   let field = "",
@@ -244,6 +249,10 @@ export function parseCSV(input) {
   }
   if (quoted) throw Error("Unclosed quote");
   if (field || row.length) rows.push([...row, field]);
+  return rows;
+}
+export function parseCSV(input) {
+  const rows = csvRows(input);
   if (
     rows.shift()?.join(",").trim() !==
     "Material,Supplier,Need week,Release by,Short units,Proposed units,Suggested action,Buyer decision"
@@ -316,6 +325,7 @@ export function vendorTotal(db, o, taxRate = 0) {
   return base + Number((BigInt(base) * BigInt(taxRate) + 5000n) / 10000n);
 }
 export function payable(db, o) {
+  if (!o) return (cents(db.amount) + cents(db.extras || 0)) / 100;
   const rows = (db.quality || []).filter((q) => q.po === o.id);
   const hold = rows.some((q) => !["Accepted", "Credited"].includes(q.status));
   const credit = rows.reduce((s, q) => s + (q.credit?.cents || 0), 0);
@@ -358,7 +368,7 @@ export function invoiceIssues(db, invoice) {
   return issues;
 }
 export function match(db, invoice) {
-  return !invoiceIssues(db, invoice).length;
+  return ["Matched", "Paid"].includes(invoiceStatus(db, invoice));
 }
 export function discountCents(i, date, base = Math.round(i.amount * 100)) {
   if (
@@ -369,4 +379,56 @@ export function discountCents(i, date, base = Math.round(i.amount * 100)) {
   )
     return 0;
   return Number((BigInt(base) * BigInt(i.discount) + 5000n) / 10000n);
+}
+const cents = (n) => Math.round(n * 100);
+// What an invoice asks for: ordered items plus shipping, tax and other charges.
+
+export const delivered = (o) =>
+  total({ lines: o.lines.map((l) => ({ ...l, qty: l.received })) });
+export const billed = (db, o, except) =>
+  db.invoices
+    .filter((i) => i.po === o.id && i !== except)
+    .reduce((s, i) => s + cents(i.amount), 0) / 100;
+// Items are payable once received. Paid and earlier invoices use up the
+// delivered value first. Invoices for extra charges alone need no receipt.
+// New invoices are stored at the front of the list.
+// Bills paid in Ledger for goods this receipt covers, which undoing it would leave paid
+// but not received. What did arrive counts toward the oldest bill first, as in Ledger.
+export function paidFor(order, receipt, bills) {
+  const oldest = bills
+    .filter((b) => b.status !== "Void" && b.status !== "Credited")
+    .sort((a, b) => a.id.slice(3) - b.id.slice(3));
+  const found = new Set();
+  receipt.lines?.forEach((r, i) => {
+    if (!r.qty) return;
+    const left = order.lines[i].received - r.qty;
+    let claimed = 0;
+    for (const b of oldest)
+      for (const l of b.lines)
+        if (l.order === order.id && l.line === i + 1) {
+          claimed += l.qty;
+          if (b.paid && claimed > left + 0.0005) found.add(b);
+        }
+  });
+  return [...found];
+}
+export function invoiceStatus(db, invoice) {
+  if (invoice.status === "Paid") return "Paid";
+  const o = db.orders.find((o) => o.id === invoice.po);
+  if (invoice.lines) return invoiceIssues(db, invoice).length ? "On hold" : "Matched";
+  if (!o || !committed(o) || payable(db, o).hold) return "On hold";
+  if (!invoice.amount) return "Matched";
+  const at = db.invoices.indexOf(invoice);
+  const used = db.invoices.reduce(
+    (s, i, n) =>
+      i.po === o.id && i !== invoice && (i.status === "Paid" || n > at)
+        ? s + cents(i.amount)
+        : s,
+    0,
+  );
+  const claimed = used + cents(invoice.amount);
+  if (claimed <= cents(delivered(o)) - cents(payable(db, o).credit)) return "Matched";
+  return open(o) && claimed <= cents(total(o))
+    ? "Awaiting delivery"
+    : "On hold";
 }

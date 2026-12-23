@@ -214,7 +214,13 @@ export function configure(db, c, user) {
     lead: count(v.lead, 0, 52),
     price: v.price,
     auto: v.auto,
+    // Lines for this item start as not for production.
+    nonProduction: v.nonProduction ?? current?.nonProduction ?? false,
   };
+  valid(
+    typeof values.nonProduction === "boolean",
+    "Choose whether production uses this item.",
+  );
   valid(
     usable(db, values, values.defaultBin),
     "Choose an available default bin within the planning warehouse.",
@@ -308,6 +314,46 @@ export function receiveUnits(
       },
     );
 }
+// Take a mistaken purchase receipt back out of stock.
+export function returnUnits(db, receipt, user, reason) {
+  const lines = receipt.lines.filter((l) => l.sku && l.qty);
+  const note = "Receipt undone · " + reason;
+  const used =
+    "Some of this delivery has been used, moved or adjusted. Correct the stock through Inventory instead.";
+  for (const { sku, qty, bin: path } of lines) {
+    const x = stock(db, sku);
+    if (!tracked(x)) {
+      valid((x.balances[path] || 0) >= qty, used);
+      move(db, x, -qty, note, user.name, receipt.po, path);
+    }
+  }
+  for (const sku of new Set(lines.map((l) => l.sku))) {
+    const x = stock(db, sku);
+    if (!tracked(x)) continue;
+    const lots = x.lots.filter((l) => l.source.receipt === receipt.id);
+    const ids = new Set(lots.map((l) => l.id));
+    const events = db.movements.filter(
+      (m) => m.sku === sku && ids.has(m.trace) && m.delta,
+    );
+    const total = (list, n) => list.reduce((s, x) => s + n(x), 0);
+    valid(
+      total(lots, (l) => total(Object.values(l.bins), Number)) ===
+        total(
+          lines.filter((l) => l.sku === sku),
+          (l) => l.qty,
+        ) && events.length === lots.length,
+      used,
+    );
+    for (const l of lots)
+      for (const [path, n] of Object.entries(l.bins)) {
+        l.bins[path] = 0;
+        move(db, x, -n, note, user.name, receipt.po, path, traceRef(l));
+      }
+    // Free the lot and serial numbers for a corrected receipt. The movement
+    // history keeps the original identifiers.
+    x.lots = x.lots.filter((l) => !ids.has(l.id));
+  }
+}
 export function adjust(db, c, user) {
   const x = stock(db, c.id),
     v = c.data;
@@ -322,7 +368,10 @@ export function adjust(db, c, user) {
   );
   const qty = count(v.qty, 1);
   const path = v.bin ?? x.defaultBin;
-  bin(db, path);
+  valid(
+    bin(db, path).available || v.kind !== "Issue",
+    "Release stock from the hold bin before issuing.",
+  );
   if (tracked(x)) {
     const reason = v.kind + " · " + v.reason.trim();
     if (v.kind === "Add" || v.kind === "Identify") {
@@ -339,11 +388,6 @@ export function adjust(db, c, user) {
       );
     } else {
       const issue = v.kind === "Issue";
-      if (issue)
-        valid(
-          bin(db, path).available,
-          "Release stock from the hold bin before issuing.",
-        );
       if (!issue) valid(v.trace, "Select a record to dispose of.");
       for (const [l, n] of allocations(x, path, qty, v.trace, issue)) {
         l.bins[path] -= n;
@@ -369,6 +413,35 @@ export function adjust(db, c, user) {
     " · Bin balance " +
     x.balances[path]
   );
+}
+// Remove a SKU added by mistake. Anything with history stays for the records.
+export function removeItem(db, c) {
+  const x = stock(db, c.id);
+  valid(x, "Choose an inventory item.");
+  valid(
+    !db.plan?.materials.some((m) => m.id === x.id),
+    x.id + " is in the current production plan. Remove the plan first.",
+  );
+  valid(
+    !(db.counts || []).some((a) =>
+      ["Counting", "Pending approval"].includes(a.status),
+    ),
+    "Finish or cancel open stock counts first.",
+  );
+  const moves = db.movements.filter((m) => m.sku === x.id);
+  valid(
+    !x.lots.length &&
+      moves.every((m) => m.reason === "Opening balance") &&
+      ![...db.requests, ...db.orders].some((o) =>
+        o.lines.some((l) => l.sku === x.id),
+      ) &&
+      !(db.counts || []).some((a) => a.lines.some((l) => l.sku === x.id)),
+    x.id +
+      " has stock movements, counts or purchasing records, so it stays in the history. Set it to Manual to stop automatic requests.",
+  );
+  db.movements = db.movements.filter((m) => m.sku !== x.id);
+  db.inventory = db.inventory.filter((a) => a !== x);
+  return x.id + " · Item removed · " + x.onHand + " " + x.unit;
 }
 export function transfer(db, c, user) {
   const x = stock(db, c.id),
@@ -544,7 +617,7 @@ export function recommendations(db) {
     );
     const req = db.requests.find(
       (o) =>
-        !["Converted", "Rejected"].includes(o.status) &&
+        !["Converted", "Rejected", "Withdrawn"].includes(o.status) &&
         o.lines.some((l) => l.sku === x.id),
     );
     const outstanding = orders

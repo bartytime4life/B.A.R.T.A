@@ -1,11 +1,13 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { test } from "node:test";
+import { setup as arrivalWorkspace } from "./arrival-test-server.mjs";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { calculate, exportActions } from "./desk/planning.mjs";
-import { parseCSV, blank, merge, day } from "./model.mjs";
-import { readFileSync } from "node:fs";
+import { parseCSV, blank, merge, day, invoiceStatus } from "./model.mjs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 const list = calculate(JSON.parse(readFileSync("desk/demo.json"))).actions;
 const db = blank();
 assert.equal(merge(db, parseCSV(exportActions(list))), list.length);
@@ -73,6 +75,118 @@ async function post(p, x) {
 const state = (p) => p.evaluate(async () => (await fetch("/api/state")).json());
 const pass = randomUUID();
 try {
+  await test("review a dock arrival and correct a link on mobile", async (t) => {
+    const { base, po, change, password } = await arrivalWorkspace(t);
+    const first = await change({
+      type: "receive",
+      id: po,
+      data: { q0: 2, lot0: "L1", serials0: "S1, S2" },
+    });
+    const receipt = first.db.receipts[0].id;
+    const p = watch(await browser.newPage());
+    t.after(() => p.close());
+    await p.goto(base + "/#Receiving");
+    await fill(p, "login", "pat");
+    await fill(p, "password", password);
+    await click(p, "Sign in");
+    await wait(p, "Review receipts");
+    await click(p, "AV-0001");
+    await p.getByText(/3 arrived · 1 damaged · 2 to receive/).waitFor();
+    await click(p, "Receive a separate delivery");
+    const confirm = p.getByRole("checkbox");
+    assert.ok(await confirm.evaluate((x) => x.validity.valueMissing));
+    await click(p, "Record receipt");
+    assert.equal((await state(p)).revision, first.revision);
+    await p.locator("dialog").getByRole("button", { name: "Close" }).click();
+    await p.setViewportSize({ width: 390, height: 844 });
+    await click(p, "AV-0001");
+    const choice = p.getByRole("radio", { name: new RegExp(receipt) });
+    assert.equal(await choice.isChecked(), false);
+    assert.ok(
+      await p.locator("dialog").evaluate((d) => d.scrollWidth <= d.clientWidth),
+    );
+    await choice.check();
+    await click(p, "Link receipt");
+    await click(p, "Unlink AV-0001");
+    await fill(p, "reason", "Wrong match");
+    await click(p, "Remove link");
+    await wait(p, "Review receipts");
+    const current = await state(p);
+    assert.equal(current.revision, first.revision + 2);
+    assert.deepEqual(current.db.receipts, first.db.receipts);
+    assert.deepEqual(current.db.inventory, first.db.inventory);
+  });
+  await test("mark an order that production does not use", async (t) => {
+    const { base, po, password } = await arrivalWorkspace(t);
+    const p = watch(await browser.newPage());
+    t.after(() => p.close());
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.goto(base + "/#Purchase%20orders");
+    await fill(p, "login", "pat");
+    await fill(p, "password", password);
+    await click(p, "Sign in");
+    await click(p, po);
+    const current = await state(p);
+    const refused = await post(p, {
+      type: "invoice",
+      data: { id: "TEST-01", po, amount: 1, due: "2099-01-01" },
+      revision: current.revision,
+      uid: current.user.id,
+    });
+    assert.equal(refused.status(), 400);
+    assert.equal(await p.getByRole("button", { name: "Invoice", exact: true }).count(), 0);
+    await click(p, "Production use");
+    await p.getByRole("checkbox", { name: "26 inch wheel" }).check();
+    await click(p, "Save");
+    const mark = p.getByText("Not for production", { exact: true });
+    await mark.waitFor();
+    assert.equal((await state(p)).db.orders[0].lines[0].nonProduction, true);
+    // Vendors get a printed copy, so it leaves internal notes out.
+    await p.emulateMedia({ media: "print" });
+    assert.equal(await mark.isVisible(), false);
+    await p.emulateMedia({ media: "screen" });
+    await p.goto(base + "/#Settings");
+    await wait(p, "Other apps");
+    const sales = p.getByRole("link", { name: "Sales", exact: true });
+    assert.equal(await sales.getAttribute("href"), "http://127.0.0.1:4360");
+  });
+  await test("verify a shipment before settling a linked return on mobile", async (t) => {
+    const { base, po, change, password, dir } = await arrivalWorkspace(t, 10, {
+      returns: true,
+    });
+    const received = await change({
+      type: "receive", id: po, arrival: "AV-0001", data: { q0: 10 },
+    });
+    const file = join(dir, "shipping.shipment.000001.jsonl");
+    const original = readFileSync(file);
+    appendFileSync(file, "x");
+    const command = { type: "vendorReturn", id: "SH-0001", lines: [] };
+    await change(command, 409);
+    const p = watch(await browser.newPage());
+    t.after(() => p.close());
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.goto(base + "/#Receiving");
+    await fill(p, "login", "pat");
+    await fill(p, "password", password);
+    await click(p, "Sign in");
+    await click(p, "SH-0001");
+    await p.getByText(/Stock changes are paused/).waitFor();
+    const debit = p.getByRole("button", { name: "Take out of stock" });
+    assert.equal(await debit.count(), 0);
+    assert.equal((await state(p)).revision, received.revision);
+
+    writeFileSync(file, original);
+    await change(command, 400); // Valid feed again, still missing the quantities.
+    await p.reload();
+    await click(p, "SH-0001");
+    await p.getByText("AV-0001 · Receipt " + received.db.receipts[0].id).waitFor();
+    await fill(p, "q1", "1");
+    await debit.click();
+    await p.locator("dialog").waitFor({ state: "hidden" });
+    const settled = await state(p);
+    assert.equal(settled.db.inventory[0].onHand, 9);
+    assert.deepEqual(settled.db.receipts, received.db.receipts);
+  });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 960 },
   });
@@ -327,7 +441,7 @@ try {
   await wait(p, "Monitoring Panama");
   const { pollRisk } = await import("./api.mjs");
   const timestamp = Date.now();
-  const send = async (url) =>
+  const sendRisk = async (url) =>
     Response.json(
       url.hostname === "www.gov.uk"
         ? { results: [] }
@@ -351,7 +465,7 @@ try {
               ],
             },
     );
-  await pollRisk(timestamp, { RISK_WEATHER_MODE: "noncommercial" }, send);
+  await pollRisk(timestamp, { RISK_WEATHER_MODE: "noncommercial" }, sendRisk);
   await desk.waitForFunction(() =>
     [...document.querySelectorAll("#continuityRows tbody tr")].some(
       (tr) =>
@@ -1285,6 +1399,121 @@ try {
       document.querySelector("#balances tbody td:nth-child(4)")?.textContent ===
       "2",
   );
+  await click(p, "Invoices");
+  await p.getByRole("heading", { name: "Bills in Ledger" }).waitFor();
+  const sample = (await state(p)).db;
+  const old = sample.invoices.find((i) => !i.lines && invoiceStatus(sample, i) === "Matched");
+  assert.ok(old);
+  await click(p, old.id);
+  await fill(p, "extras", "8.50");
+  await click(p, "Save invoice");
+  await wait(p, old.id + " matched");
+  await click(p, old.id);
+  await click(p, "Mark paid");
+  await wait(p, old.id + " marked paid");
+  const settled = (await state(p)).db.invoices.find(i => i.id === old.id);
+  assert.equal(settled.status, "Paid");
+  assert.equal(settled.extras, 8.5);
+  await click(p, old.id);
+  await p.getByText(/other charges \$8\.50/).waitFor();
+  await p.keyboard.press("Escape");
+  const command = async (page, x) => {
+    const now = await state(page);
+    const body = { ...x, revision: now.revision, uid: now.user.id };
+    assert.equal((await post(page, body)).status(), 200);
+    return (await state(page)).db;
+  };
+  const line = { item: "Cable", qty: 10, unit: "ea", price: 5 };
+  const paper = {
+    supplier: "Example",
+    category: "General",
+    due: "2099-01-01",
+    requester: "Test Admin",
+    lines: [line],
+  };
+  const pr = (await command(p, { type: "document", kind: "PR", data: paper }))
+    .requests[0].id;
+  const review = (id, status) => command(r, { type: "transition", id, status });
+  await review(pr, "Approved");
+  const draft = async () =>
+    (
+      await command(p, {
+        type: "document",
+        kind: "PO",
+        data: paper,
+        request: pr,
+      })
+    ).orders[0].id;
+  const doomed = await draft();
+  const send = (id, status) => command(p, { type: "transition", id, status });
+  await send(doomed, "Cancelled");
+  await p.reload();
+  await click(p, "Requisitions");
+  await click(p, pr);
+  await click(p, "Reopen request");
+  await wait(p, "Create purchase order");
+  const partial = await draft();
+  await send(partial, "Pending approval");
+  await review(partial, "Rejected");
+  await p.reload();
+  await click(p, "Purchase orders");
+  await click(p, partial);
+  await wait(p, "Edit");
+  assert.equal(
+    await p.getByRole("button", { name: "Submit for approval" }).count(),
+    0,
+  );
+  await click(p, "Edit");
+  await click(p, "Save draft");
+  await click(p, "Submit for approval");
+  await wait(p, "Requires an independent approver.");
+  await review(partial, "Approved");
+  await send(partial, "Issued");
+  await command(p, { type: "receive", id: partial, data: { q0: 8 } });
+  await p.reload();
+  await click(p, partial);
+  await click(p, "Close short");
+  await fill(p, "reason", "Supplier discontinued it");
+  await click(p, "Close order");
+  await wait(p, "Total $40.00");
+  await wait(p, "of 10");
+  await p.keyboard.press("Escape");
+  const extra = { ...line, item: "Second item", qty: 1 };
+  const oops = (
+    await command(p, {
+      type: "document",
+      kind: "PO",
+      data: { ...paper, lines: [line, extra] },
+    })
+  ).orders[0].id;
+  await send(oops, "Pending approval");
+  await review(oops, "Approved");
+  await send(oops, "Issued");
+  await command(p, { type: "receive", id: oops, data: { q0: 10, q1: 0 } });
+  await p.reload();
+  await click(p, oops);
+  await p.getByRole("button", { name: /^Undo GR-/ }).click();
+  await fill(p, "reason", "Counted the wrong box");
+  await click(p, "Undo receipt");
+  await p.getByText(/^GR-.*Undone/).waitFor();
+  await wait(p, "Issued");
+  await p.keyboard.press("Escape");
+  const unwanted = (
+    await command(p, {
+      type: "document",
+      kind: "PR",
+      data: { ...paper, lines: [line, extra] },
+    })
+  ).requests[0].id;
+  await p.reload();
+  await click(p, "Requisitions");
+  await p.locator("#q").fill("second item");
+  await click(p, unwanted);
+  await click(p, "Withdraw request");
+  await fill(p, "reason", "Changed my mind");
+  await click(p, "Withdraw");
+  await wait(p, "Withdrawn");
+  await p.keyboard.press("Escape");
   await click(p, "Settings");
   await click(p, "Edit rules");
   await fill(p, "second", "100");
@@ -1308,6 +1537,106 @@ try {
   await click(p, "Submit for approval");
   await wait(p, "0 of 2 approvals · Two independent reviewers required.");
   await p.keyboard.press("Escape");
+  const elsewhere = async (x) => {
+    const now = await state(p);
+    const body = { ...x, revision: now.revision, uid: now.user.id };
+    assert.equal((await post(p, body)).status(), 200);
+  };
+  const vendorEdit = (name, terms, id) => ({
+    type: "vendor",
+    id,
+    data: { name, category: "Parts", terms, email: "", contact: "", notes: "" },
+  });
+  await elsewhere(vendorEdit("Shared Vendor", "Net 30"));
+  await p.reload();
+  await click(p, "Suppliers");
+  await click(p, "Import list");
+  const choose = (text) =>
+    p.setInputFiles("#list", {
+      name: "suppliers.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(text),
+    });
+  await choose("Name,Category\nListed Vendor,Parts\n,Tools\n");
+  await p.getByText(/Row 3: Name is empty/).waitFor();
+  await choose("Name,Category\nListed Vendor,Parts\nShared Vendor,Tools\n");
+  await wait(p, "1 to add · 1 already here");
+  await click(p, "Import suppliers");
+  await wait(p, "Listed Vendor");
+  const openVendor = () =>
+    p.locator("tbody tr").filter({ hasText: "Shared Vendor" }).click();
+  await openVendor();
+  await fill(p, "notes", "Typed notes");
+  await elsewhere(vendorEdit("Unrelated Vendor", "Net 30"));
+  await click(p, "Save supplier");
+  await wait(p, "Shared Vendor saved");
+  const shared = async () =>
+    (await state(p)).db.suppliers.find((v) => v.name === "Shared Vendor");
+  assert.equal((await shared()).notes, "Typed notes");
+  await openVendor();
+  await fill(p, "notes", "Second edit");
+  await elsewhere(vendorEdit("Shared Vendor", "Net 60", "Shared Vendor"));
+  for (let i = 0; i < 2; i++) {
+    await click(p, "Save supplier");
+    await p.getByText(/Someone else changed this record/).waitFor();
+    assert.equal(await p.inputValue("dialog [name=notes]"), "Second edit");
+    assert.equal((await shared()).terms, "Net 60");
+  }
+  p.once("dialog", (d) => d.accept());
+  await click(p, "Close");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  // An unrelated record with the same ID as this invoice must not block it.
+  const now = (await state(p)).db;
+  const target = now.invoices.find((i) => i.status === "Unpaid");
+  const twin = now.orders.find((o) => o.status === "Draft").id;
+  await elsewhere({
+    type: "invoice",
+    id: target.id,
+    data: { ...target, id: twin },
+  });
+  await p.reload();
+  await click(p, "Invoices");
+  await click(p, twin);
+  await fill(p, "extras", "2");
+  await elsewhere({ type: "transition", id: twin, status: "Cancelled" });
+  await click(p, "Save invoice");
+  await p
+    .getByText(new RegExp("^" + twin + " (awaiting|matched|on hold)"))
+    .waitFor();
+  await click(p, "Purchase orders");
+  await click(p, "New purchase order");
+  await click(p, "+ Add line");
+  let warned = false;
+  p.once("dialog", (d) => {
+    warned = true;
+    return d.accept();
+  });
+  await p.keyboard.press("Escape");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  assert.ok(warned);
+  await click(p, "Suppliers");
+  await openVendor();
+  await fill(p, "notes", "Second edit");
+  let asked = 0;
+  const answer = (accept) =>
+    p.once("dialog", (d) => {
+      asked++;
+      return accept ? d.accept() : d.dismiss();
+    });
+  for (let i = 0; i < 3; i++) {
+    answer(false);
+    await p.keyboard.press("Escape");
+    assert.equal(await p.inputValue("dialog [name=notes]"), "Second edit");
+  }
+  answer(true);
+  await click(p, "Close");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  assert.equal(asked, 4);
+  await openVendor();
+  assert.equal(await p.inputValue("dialog [name=terms]"), "Net 60");
+  await p.keyboard.press("Escape");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  assert.equal(asked, 4);
   await click(p, "Settings");
   await click(p, "Second Reviewer");
   await p.selectOption("[name=active]", "Disabled");
@@ -1318,6 +1647,57 @@ try {
     await r.evaluate(async () => (await fetch("/api/state")).status),
     401,
   );
+  await click(p, "Edit rules");
+  await p.selectOption("[name=approver]", "Admins can approve their own");
+  await fill(p, "second", "");
+  await click(p, "Save rules");
+  await p.getByText(/Admins can approve their own submissions/).waitFor();
+  await click(p, "Requisitions");
+  await click(p, "New requisition");
+  await fill(p, "item", "Own request");
+  await fill(p, "price", "5");
+  await click(p, "Submit request");
+  await click(p, "Approve");
+  await click(p, "Create purchase order");
+  await fill(p, "supplier", "Own Supplier");
+  await click(p, "Place order");
+  await wait(p, "Issued");
+  await click(p, "Receive items");
+  await click(p, "Record receipt");
+  await wait(p, "Received");
+  assert.deepEqual(
+    (await state(p)).db.history
+      .slice(1, 6)
+      .map((h) => h.event.replace(/^PO-\d+/, "PO")),
+    [
+      "PO · Order placed",
+      "PO · Issued",
+      "PO · Approved",
+      "PO · Pending approval",
+      "PO draft saved",
+    ],
+  );
+  await p.keyboard.press("Escape");
+  await click(p, "Invoices");
+  await click(p, "Demand Desk");
+  await click(p, "Remove plan");
+  await click(p, "Remove");
+  await p.getByText(/^Open Demand Desk to load a shared plan/).waitFor();
+  await desk.getByText(/^No shared plan/).waitFor();
+  assert.ok(await desk.locator("#uplift").isDisabled());
+  await click(p, "Inventory");
+  await click(p, "Add item");
+  for (const [k, v] of Object.entries({
+    id: "TYPO",
+    name: "Mistyped",
+    supplier: "Test",
+  }))
+    await fill(p, k, v);
+  await click(p, "Save item");
+  await click(p, "TYPO");
+  await click(p, "Remove item");
+  await click(p, "Remove");
+  await wait(p, "TYPO · Item removed · 0 ea");
   await p.setViewportSize({ width: 390, height: 844 });
   await p.goto(base + "/#Overview");
   await wait(p, "Purchasing overview");

@@ -33,11 +33,14 @@ import {
   requireRole,
   roles,
 } from "./workflow.mjs";
-import { fileURLToPath } from "node:url";
-const sql = new DatabaseSync(
-  process.env.PURCHASING_DB ||
-    fileURLToPath(new URL("purchasing.sqlite", import.meta.url)),
-);
+import { dailyBackup, database, outboxPlace } from "./snapshot.mjs";
+import { createOutbox, numberSuppliers } from "./outbox.mjs";
+import { requestNeeds, watchNeeds } from "./needs.mjs";
+import { checkArrival, watchArrivals } from "./arrivals.mjs";
+import { settleReturn, watchReturns } from "./returns.mjs";
+import { checkBills, watchBills } from "./bills.mjs";
+import { addresses, siblings } from "./apps.mjs";
+const sql = new DatabaseSync(database);
 sql.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT NOT NULL,login TEXT UNIQUE NOT NULL,role TEXT NOT NULL,hash TEXT NOT NULL,active INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER,expires INTEGER);
@@ -146,6 +149,105 @@ function session(res, user, secure) {
       (secure ? "; Secure" : ""),
   );
 }
+// Records shared with Ledger and the Demand Desk. A problem there must not stop
+// anyone's work: the change is saved, Settings shows the reason, and the next
+// save or check catches up.
+const outbox =
+  outboxPlace?.site && createOutbox(sql, outboxPlace.dir, outboxPlace.site);
+let shared =
+  outboxPlace &&
+  (outbox
+    ? { files: 0, folder: outboxPlace.dir, held: 0, reasons: [] }
+    : { off: "There is no site.json in the data folder." });
+// What the Production Demand Desk says it needs. It is read, never stored here.
+const needs =
+  outboxPlace?.site && watchNeeds(outboxPlace.desk, outboxPlace.site);
+// What reached the dock, from Shipping & Receiving. Also only read.
+const arrivals =
+  outboxPlace?.site && watchArrivals(outboxPlace.shipping, outboxPlace.site);
+// What Shipping & Receiving sent back to vendors. Also only read.
+const returns =
+  outboxPlace?.site && watchReturns(outboxPlace.shipping, outboxPlace.site);
+// The vendor bills Ledger keeps for this app's orders. Also only read.
+const bills =
+  outboxPlace?.site && watchBills(outboxPlace.ledger, outboxPlace.site);
+const links = addresses(process.env);
+// Changes whenever another app shares something new.
+const feedVersion = () =>
+  needs
+    ? needs.version() + arrivals.version() + returns.version() + bills.version()
+    : 0;
+if (needs)
+  setInterval(() => {
+    needs.refresh();
+    arrivals.refresh();
+    returns.refresh();
+    bills.refresh();
+  }, 15000).unref();
+let held = [];
+let staged = false;
+function shareFailed(err) {
+  if (shared?.error !== err.message)
+    console.error("Sharing records failed", err.message);
+  shared = { error: err.message };
+}
+// Call inside the transaction that saves the workspace.
+function stage(db, user) {
+  if (!outbox) return;
+  if (db.demo) {
+    shared = { off: "Demo data is not shared." };
+    return;
+  }
+  sql.exec("SAVEPOINT outbox");
+  try {
+    held = outbox.stage(db, user);
+    staged = true;
+  } catch (err) {
+    sql.exec("ROLLBACK TO outbox");
+    staged = false;
+    shareFailed(err);
+  }
+  sql.exec("RELEASE outbox");
+}
+// Call after that transaction has been committed.
+function share(full = false) {
+  if (!staged) return;
+  try {
+    outbox.flush(full || !!shared.error);
+    shared = {
+      ...outbox.summary(),
+      folder: outboxPlace.dir,
+      held: held.length,
+      reasons: held.slice(0, 5).map((h) => h.id + ": " + h.reason),
+    };
+  } catch (err) {
+    shareFailed(err);
+  }
+}
+function save(db, user) {
+  numberSuppliers(db);
+  run(
+    "UPDATE workspace SET revision=revision+1,data=? WHERE id=1",
+    serializeWorkspace(db),
+  );
+  stage(db, user);
+}
+// At start, number the suppliers of an older workspace and share anything not
+// shared yet. Later checks only retry after a failure.
+function catchUp() {
+  if (staged) return share(true);
+  const system = { id: 0 };
+  transact(() => {
+    const row = get("SELECT data FROM workspace");
+    if (!row) return;
+    const db = JSON.parse(row.data);
+    const old = !db.warehouses;
+    if (old) reconcile(db);
+    if (numberSuppliers(db) || old) save(db, system);
+    else stage(db, system);
+  });
+  share(true);
+}
 const attempts = new Map();
 import { accuracy, outlook as forecastOutlook } from "./forecast.mjs";
 import { monitorTower } from "./tower.mjs";
@@ -174,19 +276,42 @@ function refreshExpiry() {
         { id: 0, name: "Replenishment", login: "system" },
         "Daily stock review · " + generated.join(", "),
       );
-    run(
-      "UPDATE workspace SET revision=revision+1,data=? WHERE id=1",
-      serializeWorkspace(db),
-    );
+    save(db, { id: 0 });
   });
+  share();
   lastCheck = today;
 }
+// A failed backup must not stop the app. Settings shows the problem instead,
+// and the next check tries again.
+let backup = null;
+let copied;
+function saveBackup() {
+  try {
+    const row = get("SELECT revision FROM workspace");
+    if (!row || (row.revision === copied && backup?.day === day())) return;
+    const latest = dailyBackup(database);
+    backup = latest && { ...latest, day: day() };
+    // A copy left by an earlier run may be older than the current records.
+    if (!latest || latest.fresh) copied = row.revision;
+  } catch (err) {
+    if (!backup?.error) console.error("Daily backup failed", err.message);
+    backup = { error: err.message };
+  }
+}
+saveBackup();
 refreshExpiry();
+catchUp();
 setInterval(() => {
+  saveBackup();
   try {
     refreshExpiry();
   } catch (err) {
     console.error("Stock refresh failed", err.message);
+  }
+  try {
+    if (outbox && !shared.off) catchUp();
+  } catch (err) {
+    shareFailed(err);
   }
 }, 60000).unref();
 import { ledgerReport, ledgerView } from "./ledger.mjs";
@@ -612,7 +737,22 @@ function snapshot(user, desk = false) {
     revision,
     user,
     db,
+    needs: needs && !db.demo ? needs.view(db) : null,
+    arrivals: arrivals && !db.demo ? arrivals.view(db) : null,
+    returns: returns && !db.demo ? returns.view(db) : null,
+    bills: bills && !db.demo ? bills.view(db) : null,
+    apps:
+      needs && !db.demo
+        ? siblings(links, {
+            desk: [needs, needs.demand],
+            shipping: [arrivals, returns],
+            ledger: [bills],
+          })
+        : null,
+    feedVersion: feedVersion(),
     roles,
+    backup: user.role === "Admin" ? backup : null,
+    shared: user.role === "Admin" ? shared : null,
     users:
       user.role === "Admin"
         ? sql.prepare("SELECT " + fields + " FROM users ORDER BY name").all()
@@ -679,6 +819,8 @@ export async function api(req, res, path) {
       Date.now(),
     );
     if (user) delete user.hash;
+    if (post && !cross && path === "/api/suite-drafts")
+      return (await import("./suite-drafts.cjs")).default(req,res,"Purchasing",user,v);
     refreshExpiry();
     const exists = get("SELECT revision FROM workspace");
     if (!post && path === "/api/session")
@@ -694,11 +836,16 @@ export async function api(req, res, path) {
       const admin = transact(() => {
         const u = addUser(v, "Admin");
         const db = initial(v.mode, v.legacy);
+        if (v.solo === true)
+          db.policy = { second: null, maximum: null, solo: true };
         if (v.company?.trim()) db.company = v.company.trim();
+        numberSuppliers(db);
         run("INSERT INTO workspace VALUES(1,1,?)", serializeWorkspace(db));
+        stage(db, u);
         audit(u, "Workspace initialized · " + v.mode);
         return u;
       });
+      share();
       session(res, admin, false);
       return send(200, snapshot(admin));
     }
@@ -752,7 +899,12 @@ export async function api(req, res, path) {
       return;
     }
     if (!post && ["/api/revision", "/api/desk/revision"].includes(path))
-      return send(200, { revision: exists.revision, uid: user.id });
+      return send(200, {
+        revision: exists.revision,
+        uid: user.id,
+        feedVersion: feedVersion(),
+        ...(user.role === "Admin" && !desk ? { backup, shared } : {}),
+      });
     if (!post && ["/api/state", "/api/desk/state"].includes(path))
       return send(200, snapshot(user, desk));
     if (post && path === "/api/logout") {
@@ -827,6 +979,7 @@ export async function api(req, res, path) {
         sending.delete(site.id);
       }
     }
+    delete v.steps;
     const message = transact(() => {
       const row = get("SELECT * FROM workspace");
       check(
@@ -922,7 +1075,50 @@ export async function api(req, res, path) {
         msg = "Password changed";
       } else {
         const recordAlerts = alerts.watch(db);
-        msg = apply(db, user, v);
+        const link = ["linkArrival", "unlinkArrival"].includes(v.type);
+        const postArrival = v.type === "receive" && v.arrival !== undefined;
+        if (postArrival || link) {
+          check(
+            arrivals && !db.demo,
+            "Shipping & Receiving has shared nothing yet.",
+            409,
+          );
+          arrivals.refresh();
+          check(
+            !arrivals.error(),
+            "Check the files from Shipping & Receiving before posting or changing an arrival link.",
+            409,
+          );
+        }
+        if (link) {
+          msg = arrivals.changeLink(db, user, v);
+        } else if (v.type === "requestNeeds") {
+          check(needs && !db.demo, "The Demand Desk has shared nothing yet.");
+          needs.refresh();
+          msg = requestNeeds(db, user, v, needs.records());
+        } else if (v.type === "vendorReturn") {
+          check(
+            returns && !db.demo,
+            "Shipping & Receiving has shared nothing yet.",
+          );
+          returns.refresh();
+          check(
+            !returns.error(),
+            "Check the shipment files from Shipping & Receiving before adjusting stock.",
+            409,
+          );
+          msg = settleReturn(db, user, v, returns.records());
+        } else {
+          if (postArrival) checkArrival(db, v, arrivals.records());
+          if (
+            bills &&
+            !db.demo &&
+            ["transition", "undoReceipt"].includes(v.type)
+          )
+            bills.refresh();
+          if (!db.demo || v.type !== "invoice") checkBills(db, v, bills && !db.demo ? bills.records() : []);
+          msg = apply(db, user, v);
+        }
         if (v.type === "supplierEvidence") {
           const doc = db.suppliers.find((s) => s.name === v.id).compliance
             .documents[0];
@@ -963,9 +1159,19 @@ export async function api(req, res, path) {
             "receive",
             "inspect",
             "shipReturn",
+            "closeShort",
+            "reopen",
+            "withdraw",
+            "undoReceipt",
             "document",
+            "placeOrder",
+            "requestNeeds",
+            "vendorReturn",
             "csv",
+            "importList",
+            "clearPlan",
             "inventory",
+            "removeItem",
             "movement",
             "approveCount",
             "transfer",
@@ -983,13 +1189,12 @@ export async function api(req, res, path) {
             msg += " · Automatic requests " + generated.join(", ");
         }
       }
+      for (const step of v.steps || []) audit(user, step);
       audit(user, msg);
-      run(
-        "UPDATE workspace SET revision=revision+1,data=? WHERE id=1",
-        serializeWorkspace(db),
-      );
+      save(db, user);
       return msg;
     });
+    share();
     if (v.type === "feed") setImmediate(pollFeed);
     setImmediate(sendAlerts);
     return send(200, { ...snapshot(user, desk), message, result: v.result });

@@ -4,9 +4,14 @@ import {
   day,
   total,
   requiredReviews,
+  selfReview,
   exceedsLimit,
   open,
   committed,
+  billed,
+  delivered,
+  invoiceStatus,
+  match,
   parseCSV,
   merge,
 } from "./model.mjs";
@@ -30,11 +35,15 @@ import {
   stock,
   configure,
   adjust,
+  receiveUnits,
+  returnUnits,
   stockLine,
   createLocation,
   transfer,
+  removeItem,
   availability,
 } from "./inventory.mjs";
+import { lists, readList } from "./intake.mjs";
 import { traceHold } from "./trace.mjs";
 import { countAction } from "./counts.mjs";
 import { cents } from "./costing.mjs";
@@ -68,6 +77,13 @@ export const roles = [
 export const demandKey = (a) => JSON.stringify([a.id, a.supplier, a.date]);
 export function check(ok, message = "Invalid entry", status = 400) {
   if (!ok) throw Object.assign(Error(message), { status });
+}
+export function checkReceiptReturns(db, receipt) {
+  check(
+    !db.vendorReturns?.some((r) => r.receipt === receipt.id && !r.undone),
+    "This receipt has an active vendor return. Resolve the return before undoing or unlinking the receipt.",
+    409,
+  );
 }
 export function requireRole(user, ...allowed) {
   check(
@@ -297,8 +313,57 @@ function internalAction(db, user, c) {
     return x;
   };
   const next = (p) => p + "-" + ++db.seq;
+  // Supplier names that differ only in case or spacing are the same supplier.
+  const plainName = (s) => s.trim().replace(/\s+/g, " ").toLowerCase();
+  const known = (name) =>
+    db.suppliers.find((s) => s.name === name)?.name ??
+    db.suppliers.find((s) => plainName(s.name) === plainName(name))?.name;
+  const vendorName = (value, optional = false) => {
+    const name = label(value, optional);
+    return known(name) ?? name;
+  };
+  // One person who may review their own work can run every remaining step at
+  // once. Each step still applies its own checks and is recorded separately.
+  const place = (o) => {
+    check(
+      selfReview(db, user),
+      "Only an Admin who can approve their own submissions can place an order in one step.",
+      403,
+    );
+    check(
+      db.orders.includes(o) &&
+        ["Draft", "Pending approval", "Approved"].includes(o.status),
+      "Only an order that has not been issued can be placed.",
+      409,
+    );
+    const steps = ["Pending approval", "Approved", "Issued"];
+    const from = steps.indexOf(o.status) + 1;
+    c.steps = [
+      ...(c.steps || []),
+      ...steps
+        .slice(from)
+        .map((status) =>
+          apply(db, user, { type: "transition", id: o.id, status }),
+        ),
+    ];
+    c.result = o.id;
+    return o.id + " · Order placed";
+  };
+  const pause = (o) => {
+    const paused = [];
+    for (const line of o.lines.filter((l) => l.sku)) {
+      const x = stock(db, line.sku);
+      if (x?.auto) {
+        x.auto = false;
+        paused.push(x.id);
+      }
+    }
+    return paused.length
+      ? " · Automatic requests paused for " + paused.join(", ")
+      : "";
+  };
   const ensure = (name, category = "General") => {
-    if (name && !db.suppliers.some((s) => s.name === name))
+    if (name && !known(name))
       db.suppliers.push({ name, category, terms: "Net 30", email: "" });
   };
   const v = c.data || {},
@@ -331,7 +396,12 @@ function internalAction(db, user, c) {
       return transfer(db, c, user);
     case "inventory":
       allow("Buyer", "Planner");
+      if (typeof v.supplier === "string")
+        v.supplier = vendorName(v.supplier, true);
       return configure(db, c, user);
+    case "removeItem":
+      allow("Buyer", "Planner");
+      return removeItem(db, c);
     case "startCount":
     case "saveCount":
     case "submitCount":
@@ -358,14 +428,22 @@ function internalAction(db, user, c) {
       }
       const second = amount(v.second),
         maximum = amount(v.maximum);
-      db.policy = { second, maximum };
+      const solo = v.solo ?? false;
+      check(typeof solo === "boolean", "Choose who approves submissions.");
+      check(
+        !solo || second === null,
+        "Turn off the second approval before approving your own submissions.",
+      );
+      db.policy = { second, maximum, solo };
       return (
         "Approval rules · " +
         db.currency +
         " · Second review " +
         (second ?? "off") +
         " · PO maximum " +
-        (maximum ?? "off")
+        (maximum ?? "off") +
+        " · Own approvals " +
+        (solo ? "on" : "off")
       );
     }
     case "openingCost": {
@@ -470,6 +548,11 @@ function internalAction(db, user, c) {
         price: num(l.price),
         received: 0,
       }));
+      for (const l of v.lines)
+        check(
+          l.mr == null || /^MR-\d{4,9}$/.test(l.mr),
+          "Check the production requirement.",
+        );
       const parent =
         po && !prior && c.request
           ? db.requests.find((r) => r.id === c.request)
@@ -488,6 +571,28 @@ function internalAction(db, user, c) {
           v.lines[i].bin ?? (prior || parent)?.lines[i]?.bin,
         ),
       );
+      // Keep the production requirement each stocked line was requested for.
+      lines.forEach((l, i) => {
+        const source = (prior || parent)?.lines.find((a) => a.sku === l.sku);
+        const mr = v.lines[i].mr === undefined ? source?.mr : v.lines[i].mr;
+        if (l.sku && mr) l.mr = mr;
+      });
+      // A line bought for production names its requirement. Any other line can
+      // be marked, so Operations does not ask which requirement is missing.
+      lines.forEach((l, i) => {
+        const chosen = v.lines[i].nonProduction;
+        check([undefined, true, false].includes(chosen));
+        const source = (prior || parent)?.lines.find((a) =>
+          l.sku ? a.sku === l.sku : !a.sku && a.item === l.item,
+        );
+        if (
+          !l.mr &&
+          (chosen ??
+            source?.nonProduction ??
+            (l.sku && stock(db, l.sku).nonProduction))
+        )
+          l.nonProduction = true;
+      });
       for (const existing of (prior || parent)?.lines || []) {
         if (existing.sku)
           check(
@@ -512,7 +617,7 @@ function internalAction(db, user, c) {
         reviews: [],
         date: prior?.date || day(),
         status: po ? "Draft" : "Requested",
-        supplier: label(v.supplier, !po),
+        supplier: vendorName(v.supplier, !po),
         category: label(v.category),
         due: date(v.due),
         requester: label(v.requester),
@@ -571,7 +676,37 @@ function internalAction(db, user, c) {
       else list.unshift(o);
       if (user.role !== "Requester") ensure(o.supplier, o.category);
       c.result = o.id;
-      return o.id + (po ? " draft saved" : " submitted");
+      const saved = o.id + (po ? " draft saved" : " submitted");
+      if (!c.place) return saved;
+      c.steps = [saved];
+      return place(prior || o);
+    }
+    case "placeOrder":
+      return place(doc());
+    // Only describes the lines, so it is allowed after approval and issue.
+    case "productionUse": {
+      buyer();
+      const o = doc();
+      check(
+        Array.isArray(c.lines) &&
+          c.lines.length === o.lines.length &&
+          c.lines.every((n) => typeof n === "boolean"),
+        "Choose the lines that are not for production.",
+      );
+      check(
+        o.lines.every((l, i) => !l.mr || !c.lines[i]),
+        "A line with a production requirement is for production.",
+      );
+      o.lines.forEach((l, i) => {
+        if (c.lines[i]) l.nonProduction = true;
+        else delete l.nonProduction;
+      });
+      const marked = c.lines.flatMap((n, i) => (n ? [i + 1] : []));
+      return (
+        o.id +
+        " · Not for production: " +
+        (marked.length ? "line " + marked.join(", ") : "no lines")
+      );
     }
     case "transition": {
       const o = doc(),
@@ -597,14 +732,16 @@ function internalAction(db, user, c) {
           "Already reviewed",
           409,
         );
+        const alone = selfReview(db, user),
+          own = [o.author, o.editor, o.submittedBy].includes(user.id);
         check(
-          ![o.author, o.editor, o.submittedBy].includes(user.id),
+          !own || alone,
           "Another person must review this submission.",
           403,
         );
         o.reviews ??= [];
         check(
-          !o.reviews.some((r) => r.id === user.id),
+          alone || !o.reviews.some((r) => r.id === user.id),
           "A different reviewer must make the next decision.",
           403,
         );
@@ -614,7 +751,11 @@ function internalAction(db, user, c) {
           decision: t,
           time: new Date().toISOString(),
         });
-        if (t === "Approved" && o.reviews.length < (o.requiredReviews ?? 1)) {
+        if (
+          t === "Approved" &&
+          !alone &&
+          o.reviews.length < (o.requiredReviews ?? 1)
+        ) {
           return o.id + " · First approval recorded, second review required";
         }
         o.reviewedBy = user.id;
@@ -687,25 +828,113 @@ function internalAction(db, user, c) {
           );
         }
       }
-      if (["Cancelled", "Rejected"].includes(t)) {
-        const paused = [];
-        for (const line of o.lines.filter((l) => l.sku)) {
-          const x = stock(db, line.sku);
-          if (x?.auto) {
-            x.auto = false;
-            paused.push(x.id);
-          }
-        }
-        if (paused.length)
-          return (
-            o.id +
-            " · " +
-            t +
-            " · Automatic requests paused for " +
-            paused.join(", ")
-          );
+      if (t === "Issued") o.issuedAt = new Date().toISOString();
+      return (
+        o.id +
+        " · " +
+        t +
+        (["Cancelled", "Rejected"].includes(t) ? pause(o) : "")
+      );
+    }
+    case "closeShort": {
+      buyer();
+      const o = byId(db.orders, c.id);
+      check(
+        o.status === "Partial",
+        "Only a partly received order can be closed short.",
+        409,
+      );
+      const reason = label(v.reason);
+      // Keep the approved quantity in ordered. The received quantity becomes
+      // final, so totals, invoice matching and incoming supply all follow it.
+      const short = o.lines.filter((l) => l.received < l.qty);
+      for (const l of short) {
+        l.ordered = l.qty;
+        l.qty = l.received;
       }
-      return o.id + " · " + t;
+      o.closedShort = {
+        id: user.id,
+        name: user.name,
+        reason,
+        time: new Date().toISOString(),
+      };
+      o.status = "Received";
+      // Let the remaining demand be requested again.
+      for (const a of db.demand)
+        if (a.link && a.link === o.request && short.some((l) => l.sku === a.id))
+          delete a.link;
+      return o.id + " · Closed short · " + reason;
+    }
+    case "withdraw": {
+      allow("Buyer", "Requester");
+      const req = byId(db.requests, c.id);
+      check(
+        user.role !== "Requester" || req.author === user.id,
+        "Only the author may withdraw this request.",
+        403,
+      );
+      check(
+        ["Requested", "Rejected", "Approved", "Sourcing"].includes(req.status),
+        "This request already has an order or was withdrawn.",
+        409,
+      );
+      const reason = label(v.reason);
+      req.status = "Withdrawn";
+      req.withdrawn = {
+        id: user.id,
+        name: user.name,
+        reason,
+        time: new Date().toISOString(),
+      };
+      for (const a of db.demand) if (a.link === req.id) delete a.link;
+      return req.id + " · Withdrawn · " + reason + pause(req);
+    }
+    case "undoReceipt": {
+      allow("Receiver");
+      const receipt = byId(db.receipts, c.id),
+        o = byId(db.orders, receipt.po);
+      check(!receipt.undone, "This receipt was already undone.", 409);
+      checkReceiptReturns(db, receipt);
+      check(
+        receipt.lines,
+        "This receipt was recorded before undo was available.",
+      );
+      check(!o.closedShort, "This order was closed short.");
+      const reason = label(v.reason);
+      receipt.lines.forEach((l, i) => {
+        o.lines[i].received = +(o.lines[i].received - l.qty).toFixed(3);
+      });
+      const paid = db.invoices
+        .filter((i) => i.po === o.id && i.status === "Paid")
+        .reduce((s, i) => s + i.amount, 0);
+      check(
+        Math.round(paid * 100) <= Math.round(delivered(o) * 100),
+        "An invoice covering this delivery is already paid.",
+      );
+      returnUnits(db, receipt, user, reason);
+      receipt.undone = {
+        id: user.id,
+        name: user.name,
+        reason,
+        time: new Date().toISOString(),
+      };
+      o.status = o.lines.some((l) => l.received) ? "Partial" : "Issued";
+      return (
+        receipt.id + " undone · " + o.id + " · " + o.status + " · " + reason
+      );
+    }
+    case "reopen": {
+      buyer();
+      const req = byId(db.requests, c.id);
+      check(
+        req.status === "Converted" &&
+          db.orders.find((o) => o.id === req.link)?.status === "Cancelled",
+        "Only a request with a cancelled order can be reopened.",
+        409,
+      );
+      delete req.link;
+      req.status = req.quotes?.length ? "Sourcing" : "Approved";
+      return req.id + " · Reopened";
     }
     case "quote": {
       buyer();
@@ -715,7 +944,7 @@ function internalAction(db, user, c) {
         !o.rfq || o.rfq.status === "Cancelled",
         "Use the current RFQ to record bids.",
       );
-      const supplier = label(v.supplier);
+      const supplier = vendorName(v.supplier);
       ensure(supplier, o.category);
       o.quotes.push({
         supplier,
@@ -808,11 +1037,23 @@ function internalAction(db, user, c) {
         .join(", ");
       check(n > 0, "Enter a quantity");
       postCharges(db, user, o, receipt, charges);
-      db.receipts.unshift({ id: receipt, po: o.id, date: day(), items });
+      db.receipts.unshift({
+        id: receipt,
+        ...(c.arrival ? { arrival: c.arrival } : {}),
+        po: o.id,
+        by: user.id,
+        date: day(),
+        items,
+        lines: o.lines.map((l, i) => ({
+          sku: l.sku,
+          qty: +v["q" + i],
+          bin: l.sku ? (v["bin" + i] ?? l.bin) : undefined,
+        })),
+      });
       o.status = o.lines.every((l) => l.received === l.qty)
         ? "Received"
         : "Partial";
-      return o.id + " · " + o.status;
+      return o.id + " · " + o.status + (c.arrival ? " · " + c.arrival : "");
     }
     case "supplierRisk": {
       buyer();
@@ -848,7 +1089,12 @@ function internalAction(db, user, c) {
       buyer();
       const name = label(v.name),
         s = db.suppliers.find((s) => s.name === name);
-      check(c.id ? s && name === c.id : !s, "Check supplier name");
+      check(
+        c.id ? s && name === c.id : !known(name),
+        c.id
+          ? "Check supplier name"
+          : "This supplier is already saved as " + known(name) + ".",
+      );
       const data = {
         name,
         category: label(v.category),
@@ -893,13 +1139,89 @@ function internalAction(db, user, c) {
     case "closePeriod":
       allow("Finance");
       return ledgerAction(db, user, c);
-    case "invoice":
     case "schedulePayment":
     case "scheduleBatch":
     case "unschedule":
-    case "pay":
       allow("Finance");
       return payableAction(db, user, c);
+    case "importList": {
+      check(Object.hasOwn(lists, c.kind), "Choose what to import.");
+      const suppliers = c.kind === "suppliers";
+      if (suppliers) buyer();
+      else allow("Buyer", "Planner");
+      let list;
+      try {
+        list = readList(c.kind, c.csv, db);
+      } catch (e) {
+        check(false, e.message);
+      }
+      check(!list.problems.length, list.problems[0]);
+      check(list.add.length, "This file has nothing new to add.");
+      for (const { row, data } of list.add)
+        try {
+          apply(db, user, {
+            type: suppliers ? "vendor" : "inventory",
+            data,
+          });
+        } catch (e) {
+          e.message = "Row " + row + ": " + e.message;
+          throw e;
+        }
+      return (
+        "Imported " +
+        lists[c.kind].title +
+        " · " +
+        list.add.length +
+        " added" +
+        (list.known ? " · " + list.known + " already here" : "")
+      );
+    }
+    case "invoice": {
+      allow("Finance");
+      if (v.lines || db.invoices.find(i => i.id === c.id)?.lines) return payableAction(db, user, c);
+      const o = byId(db.orders, v.po),
+        i = c.id ? byId(db.invoices, c.id) : null;
+      const data = {
+        id: label(v.id),
+        po: o.id,
+        supplier: o.supplier,
+        due: date(v.due),
+        amount: num(+v.amount),
+        extras: num(+(v.extras || 0)),
+        status: "Unpaid",
+      };
+      check(
+        [data.amount, data.extras].every((n) => +n.toFixed(2) === n) &&
+          data.amount + data.extras > 0,
+        "Enter an amount above zero with up to two decimal places.",
+      );
+      check(
+        committed(o) && (!i || (i.po === o.id && i.status !== "Paid")),
+        "Check the invoice and its order.",
+      );
+      check(
+        !db.invoices.some((j) => j !== i && j.id === data.id),
+        "That invoice number is already recorded.",
+      );
+      check(
+        i || !data.amount || billed(db, o) < total(o),
+        "Other invoices already cover every item on this order. Enter only extra charges.",
+      );
+      if (i) Object.assign(i, data);
+      else db.invoices.unshift(data);
+      return data.id + " " + invoiceStatus(db, i || data).toLowerCase();
+    }
+    case "pay": {
+      allow("Finance");
+      const i = byId(db.invoices, c.id);
+      if (i.lines) return payableAction(db, user, c);
+      check(
+        i.status === "Unpaid" && match(db, i),
+        "Receive the invoiced items before payment.",
+      );
+      i.status = "Paid";
+      return i.id + " marked paid";
+    }
     case "csv": {
       allow("Buyer", "Planner");
       const list = parseCSV(c.csv).filter(
@@ -933,6 +1255,18 @@ function internalAction(db, user, c) {
       db.plan = p;
       db.scenario = { uplift: 0, delay: 0 };
       return "Plan loaded · " + p.title;
+    }
+    case "clearPlan": {
+      allow("Planner");
+      check(db.plan, "There is no production plan to remove.", 409);
+      const { title } = db.plan;
+      db.planEpoch++;
+      db.demand = db.demand.filter((a) => !a.live);
+      db.decisions = {};
+      db.scenario = { uplift: 0, delay: 0 };
+      delete db.plan;
+      delete db.sync;
+      return "Plan removed · " + title;
     }
     case "scenario":
       allow("Planner");

@@ -1,5 +1,5 @@
 import {
-  mkdtempSync,
+  mkdirSync, utimesSync, mkdtempSync,
   rmSync,
   readdirSync,
   writeFileSync,
@@ -18,7 +18,7 @@ import { connectors, deliver } from "./connectors.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { supplierView, reminders, supplierSummary } from "./portal.mjs";
 import { supplierNotifications } from "./notifications.mjs";
-import { day, lineage, match, payable } from "./model.mjs";
+import { day, lineage, invoiceStatus, match, payable } from "./model.mjs";
 import { receiveUnits } from "./inventory.mjs";
 import {
   fetchSignals,
@@ -45,6 +45,7 @@ import { agreement } from "./sourcing.mjs";
 import { cents } from "./costing.mjs";
 import { calculate, shift } from "./desk/planning.mjs";
 import { outlook, accuracy } from "./forecast.mjs";
+import { dailyBackup } from "./snapshot.mjs";
 import assert from "node:assert/strict";
 import {
   initial,
@@ -3080,6 +3081,49 @@ if (!process.argv[2]) {
     },
   });
   assert.equal(db.invoices[0].status, "Paid");
+  {
+  const billing = initial("empty");
+  const billingAct = (u, type, rest = {}) => {
+    const c = { type, ...rest };
+    apply(billing, u, c);
+    return c.result;
+  };
+  const po = billingAct(a, "document", {
+    kind: "PO",
+    data: { ...data, lines: [{ item: "Bolt", unit: "ea", qty: 10, price: 5 }] },
+  });
+  for (const [u, status] of [
+    [a, "Pending approval"],
+    [b, "Approved"],
+    [a, "Issued"],
+  ])
+    billingAct(u, "transition", { id: po, status });
+  const invoice = (number, amount, extras, edit) =>
+    billingAct(f, "invoice", {
+      id: edit,
+      data: { id: number, amount, extras, po, due: action.date },
+    });
+  const pay = (number) => billingAct(f, "pay", { id: number });
+  invoice("I-1", 40, 8);
+  assert.throws(() => pay("I-1"), /Receive/);
+  billingAct(w, "receive", { id: po, data: { q0: 8 } });
+  invoice("I-2", 10, 0);
+  assert.throws(() => pay("I-2"), /Receive/);
+  assert.throws(() => invoice("I-3", 1, 0), /every item/);
+  assert.throws(() => invoice("I-2", 0, 5), /already recorded/);
+  assert.throws(() => invoice("I-3", 0, 0), /above zero/);
+  assert.throws(() => invoice("I-3", 0, 1.234), /two decimal/);
+  invoice("I-3", 0, 5);
+  pay("I-3");
+  pay("I-1");
+  assert.throws(() => invoice("I-1", 1, 0, "I-1"), /Check the invoice/);
+  billingAct(w, "receive", { id: po, data: { q0: 2 } });
+  invoice("I-2", 10.01, 0, "I-2");
+  assert.throws(() => pay("I-2"), /Receive/);
+  invoice("I-2", 10, 0, "I-2");
+  pay("I-2");
+  assert.ok(billing.invoices.every((i) => i.status === "Paid"));
+  console.log("Partial, separate and extra charge invoices passed");
   cmd(p, "scenario", { uplift: 10, delay: 1 });
   const admin = { id: 7, role: "Admin", name: "Taylor" };
   const policy = (second, maximum) =>
@@ -3139,6 +3183,10 @@ if (!process.argv[2]) {
     "contract",
     "vendor",
     "receive",
+    "closeShort",
+    "reopen",
+    "withdraw",
+    "undoReceipt",
     "quote",
     "invoice",
     "csv",
@@ -3147,9 +3195,503 @@ if (!process.argv[2]) {
       () => cmd({ role: "Viewer" }, type, { id, status: "Issued" }),
       (e) => e.status === 403,
     );
+  policy(null, null);
+  }
+  const recovery = initial("demo");
+  const act = (u, type, rest = {}) => {
+    const c = { type, ...rest };
+    apply(recovery, u, c);
+    reconcile(recovery);
+    return c.result;
+  };
+  const move = (u, id, status) => act(u, "transition", { id, status });
+  const need = recovery.demand.find((d) => d.proposed > 1);
+  const wanted = {
+    ...data,
+    supplier: need.supplier,
+    due: need.date,
+    lines: [{ item: need.name, qty: need.proposed, unit: "ea", price: 3 }],
+  };
+  const ask = act(r, "document", {
+    kind: "PR",
+    data: wanted,
+    demand: demandKey(need),
+  });
+  move(b, ask, "Approved");
+  const orderIt = () =>
+    act(a, "document", { kind: "PO", data: wanted, request: ask });
+  const dropped = orderIt();
+  assert.throws(() => act(a, "reopen", { id: ask }), /cancelled order/);
+  move(a, dropped, "Cancelled");
+  assert.throws(orderIt, /approved/);
+  act(a, "reopen", { id: ask });
+  assert.equal(recovery.requests[0].status, "Approved");
+  assert.throws(() => act(a, "reopen", { id: ask }), /cancelled order/);
+  const short = orderIt();
+  move(a, short, "Pending approval");
+  move(b, short, "Approved");
+  move(a, short, "Issued");
+  const close = (u, reason = "Discontinued") =>
+    act(u, "closeShort", { id: short, data: { reason } });
+  assert.throws(() => close(a), /partly received/);
+  act(w, "receive", { id: short, data: { q0: 1 } });
+  assert.throws(
+    () => close(w),
+    (e) => e.status === 403,
+  );
+  assert.throws(() => close(a, " "));
+  const linkedDemand = () => recovery.demand.filter((d) => d.link === ask);
+  assert.equal(linkedDemand().length, 1);
+  close(a);
+  const closed = recovery.orders[0];
+  assert.equal(closed.status, "Received");
+  assert.equal(closed.lines[0].qty, 1);
+  assert.equal(closed.lines[0].ordered, need.proposed);
+  assert.equal(closed.closedShort.reason, "Discontinued");
+  assert.equal(linkedDemand().length, 0);
+  assert.equal(
+    recovery.inventory.find((i) => i.id === need.id).summary.incoming,
+    0,
+  );
+  act(f, "invoice", {
+    data: { id: "SHORT", amount: 3, po: short, due: need.date },
+  });
+  act(f, "pay", { id: "SHORT" });
+  assert.equal(recovery.invoices[0].status, "Paid");
+  assert.throws(() => close(a), /partly received/);
+  console.log("Short closing and cancelled order recovery passed");
+  const undoing = initial("empty");
+  const go = (u, type, rest = {}) => {
+    const c = { type, ...rest };
+    run(undoing, u, c);
+    return c.result;
+  };
+  for (const [sku, tracking] of [
+    ["PLAIN", "Quantity"],
+    ["TRACED", "Lot + serial"],
+  ])
+    go(p, "inventory", {
+      data: { ...part, id: sku, name: sku, tracking, onHand: 0, auto: false },
+    });
+  const goods = {
+    ...data,
+    supplier: "  supplier ",
+    lines: ["PLAIN", "TRACED"].map((sku) => ({
+      sku,
+      item: sku,
+      qty: 2,
+      unit: "ea",
+      price: 5,
+    })),
+  };
+  const addVendor = (name) =>
+    go(a, "vendor", {
+      data: {
+        name,
+        category: "Parts",
+        terms: "Net 30",
+        email: "",
+        contact: "",
+        notes: "",
+      },
+    });
+  addVendor("Supplier");
+  const buy = go(a, "document", { kind: "PO", data: goods });
+  assert.equal(undoing.orders[0].supplier, "Supplier");
+  assert.equal(undoing.suppliers.length, 1);
+  assert.throws(() => addVendor("SUPPLIER"), /already saved as Supplier/);
+  for (const [u, status] of [
+    [a, "Pending approval"],
+    [b, "Approved"],
+    [a, "Issued"],
+  ])
+    go(u, "transition", { id: buy, status });
+  const bills = (number, amount) =>
+    go(f, "invoice", {
+      data: { id: number, amount, po: buy, due: action.date },
+    });
+  bills("U-1", 20);
+  assert.equal(
+    invoiceStatus(undoing, undoing.invoices[0]),
+    "Awaiting delivery",
+  );
+  go(f, "invoice", {
+    id: "U-1",
+    data: { id: "U-1", amount: 20.01, po: buy, due: action.date },
+  });
+  assert.equal(invoiceStatus(undoing, undoing.invoices[0]), "On hold");
+  go(f, "invoice", {
+    id: "U-1",
+    data: { id: "U-1", amount: 20, po: buy, due: action.date },
+  });
+  const deliverGoods = () => {
+    go(w, "receive", {
+      id: buy,
+      data: { q0: 2, q1: 2, lot1: "L1", serials1: "A,B" },
+    });
+    return undoing.receipts[0].id;
+  };
+  const undo = (id, u = w) =>
+    go(u, "undoReceipt", { id, data: { reason: "Wrong order" } });
+  // The server rolls back a refused command. Mirror that for direct calls.
+  const refuse = (fn, error) => {
+    const before = structuredClone(undoing);
+    assert.throws(fn, error);
+    for (const k of Object.keys(undoing)) delete undoing[k];
+    Object.assign(undoing, before);
+  };
+  const first = deliverGoods();
+  refuse(
+    () => undo(first, a),
+    (e) => e.status === 403,
+  );
+  undo(first);
+  assert.equal(undoing.orders[0].status, "Issued");
+  assert.deepEqual(
+    undoing.inventory.map((i) => [i.onHand, i.lots.length, i.summary.incoming]),
+    [
+      [0, 0, 2],
+      [0, 0, 2],
+    ],
+  );
+  refuse(() => undo(first), /already undone/);
+  const again = deliverGoods();
+  go(w, "movement", {
+    id: "TRACED",
+    data: { kind: "Issue", qty: 1, reason: "Used" },
+  });
+  refuse(() => undo(again), /used, moved or adjusted/);
+  assert.equal(undoing.inventory[0].onHand, 2);
+  const switched = structuredClone(undoing);
+  switched.inventory[1].lots = [];
+  switched.movements = switched.movements.filter((m) => !m.trace);
+  assert.throws(
+    () =>
+      apply(switched, w, {
+        type: "undoReceipt",
+        id: again,
+        data: { reason: "Tracking came later" },
+      }),
+    /used, moved or adjusted/,
+  );
+  go(f, "pay", { id: "U-1" });
+  refuse(() => undo(again), /already paid/);
+  const wish = (u) =>
+    go(u, "document", {
+      kind: "PR",
+      data: { ...goods, lines: [{ ...goods.lines[0], sku: "" }] },
+    });
+  const withdraw = (u, id) =>
+    go(u, "withdraw", { id, data: { reason: "Not needed" } });
+  const mine = wish(r);
+  assert.throws(
+    () => withdraw({ ...r, id: 99 }, mine),
+    (e) => e.status === 403,
+  );
+  withdraw(r, mine);
+  assert.equal(undoing.requests[0].status, "Withdrawn");
+  assert.throws(() => withdraw(r, mine), /withdrawn/);
+  assert.throws(() => go(b, "transition", { id: mine, status: "Approved" }));
+  go(p, "inventory", {
+    id: "PLAIN",
+    data: { ...undoing.inventory[0], auto: true },
+  });
+  const automatic = undoing.requests[0];
+  assert.ok(automatic.automatic);
+  withdraw(a, automatic.id);
+  assert.equal(undoing.inventory[0].auto, false);
+  assert.equal(undoing.requests[0].id, automatic.id);
+  assert.equal(undoing.inventory[0].summary.waiting, undefined);
+  console.log("Withdrawn requests, undone receipts and supplier names passed");
+  const single = initial("empty");
+  const owner = { id: 1, role: "Admin", name: "Sole user" };
+  const by = (u, type, rest = {}) => {
+    const c = { type, ...rest };
+    run(single, u, c);
+    return c.result;
+  };
+  const rules = (rest) =>
+    by(owner, "policy", { data: { second: null, maximum: null, ...rest } });
+  const plain = {
+    ...data,
+    lines: [{ item: "Desk", unit: "ea", qty: 1, price: 50 }],
+  };
+  const own = by(owner, "document", { kind: "PR", data: plain });
+  const accept = (id, u = owner) =>
+    by(u, "transition", { id, status: "Approved" });
+  assert.throws(() => accept(own), /Another person/);
+  assert.throws(() => rules({ solo: true, second: 10 }), /second approval/);
+  assert.throws(() => rules({ solo: "yes" }), /Choose/);
+  rules({ second: 10 });
+  const two = by(owner, "document", { kind: "PR", data: plain });
+  rules({ solo: true });
+  accept(own);
+  accept(two);
+  assert.ok(single.requests.every((q) => q.status === "Approved"));
+  const both = { id: 8, role: "Approver", name: "Approver" };
+  single.requests[0].status = "Requested";
+  single.requests[0].author = both.id;
+  assert.throws(() => accept(two, both), /Another person/);
+  accept(two);
+  const solo = by(owner, "document", { kind: "PO", data: plain, request: own });
+  by(owner, "transition", { id: solo, status: "Pending approval" });
+  accept(solo);
+  by(owner, "transition", { id: solo, status: "Issued" });
+  by(owner, "receive", { id: solo, data: { q0: 1 } });
+  by(owner, "invoice", {
+    data: { id: "ONE", amount: 50, extras: 4, po: solo, due: action.date },
+  });
+  by(owner, "pay", { id: "ONE" });
+  assert.equal(single.invoices[0].status, "Paid");
+  const quick = { type: "document", kind: "PO", data: plain, place: true };
+  apply(single, owner, quick);
+  const placed = single.orders.find((o) => o.id === quick.result);
+  assert.equal(placed.status, "Issued");
+  assert.equal(placed.reviewedBy, owner.id);
+  assert.equal(placed.reviews.length, 1);
+  assert.equal(quick.steps.length, 4);
+  assert.throws(
+    () => by(owner, "placeOrder", { id: placed.id }),
+    /not been issued/,
+  );
+  for (const status of ["Draft", "Pending approval", "Approved"]) {
+    const id = by(owner, "document", { kind: "PO", data: plain });
+    if (status !== "Draft")
+      by(owner, "transition", { id, status: "Pending approval" });
+    if (status === "Approved") accept(id);
+    by(owner, "placeOrder", { id });
+    assert.equal(single.orders.find((o) => o.id === id).status, "Issued");
+  }
+  const buyer = { id: 9, role: "Buyer", name: "Buyer" };
+  assert.throws(
+    () => apply(structuredClone(single), buyer, { ...quick }),
+    /in one step/,
+  );
+  rules({ solo: true, maximum: 1 });
+  assert.throws(
+    () => apply(structuredClone(single), owner, { ...quick }),
+    /limit/,
+  );
+  rules({ solo: false });
+  assert.throws(
+    () => apply(structuredClone(single), owner, { ...quick }),
+    /in one step/,
+  );
+  rules({ solo: true });
+  by(owner, "inventory", { data: { ...part, auto: false } });
+  by(owner, "movement", {
+    id: part.id,
+    data: { kind: "Count", qty: 9, reason: "Recount" },
+  });
+  const approveOwn = () =>
+    by(owner, "approveCount", {
+      id: single.counts[0].id,
+      data: { reason: "Checked" },
+    });
+  rules({ solo: false });
+  assert.throws(approveOwn, /different person/);
+  rules({ solo: true });
+  approveOwn();
+  assert.equal(single.inventory[0].onHand, 9);
+  console.log("Single-user approvals passed");
+  {
+    const shop = initial("empty");
+    const boss = { id: 1, name: "Owner", role: "Admin" };
+    const does = (type, more = {}) => {
+      const c = { type, ...more };
+      const message = apply(shop, boss, c);
+      reconcile(shop);
+      return message;
+    };
+    const sku = (id) => shop.inventory.find((x) => x.id === id);
+    const adds = (id, more = {}) =>
+      does("inventory", {
+        data: { ...part, id, name: id, onHand: 0, auto: false, ...more },
+      });
+    const moves = (id, kind, qty, more = {}) =>
+      does("movement", {
+        id,
+        data: { kind, qty, reason: "Test", bin: main, ...more },
+      });
+    adds("BOLT", { onHand: 9 });
+    adds("GLUE", { tracking: "Lot" });
+    adds("KIT", { tracking: "Serial" });
+    // Lot numbers and build IDs match whatever their case.
+    moves("GLUE", "Add", 3, { lot: "L1", expiry: "2099-01-01" });
+    assert.throws(
+      () => moves("GLUE", "Add", 1, { lot: "l1", expiry: "2099-02-01" }),
+      /different expiration/,
+    );
+    moves("GLUE", "Add", 2, { lot: "l1", expiry: "2099-01-01" });
+    assert.deepEqual(
+      sku("GLUE").lots.map((l) => l.lot),
+      ["L1", "L1"],
+    );
+    moves("GLUE", "Issue", 1, { job: "JOB-1" });
+    moves("KIT", "Add", 1, { serials: "S1", job: "job-1" });
+    assert.deepEqual(
+      [...lineage(shop, sku("KIT").lots[0].id).components],
+      [sku("GLUE").lots[0].id],
+    );
+    // Lots saved by earlier versions can still differ in case.
+    sku("GLUE").lots[1].lot = "l1";
+    const hold = (hold) =>
+      does("traceHold", {
+        id: "GLUE",
+        trace: sku("GLUE").lots[0].id,
+        hold,
+        reason: "Check",
+      });
+    hold(true);
+    assert.ok(sku("GLUE").lots.every((l) => l.hold));
+    moves("GLUE", "Add", 1, { lot: "L1", expiry: "2099-01-01" });
+    assert.ok(sku("GLUE").lots[2].hold);
+    hold(false);
+    // Hold bins stop issues for quantity-only stock too.
+    does("bin", { data: { site: "MAIN", code: "HOLD", available: false } });
+    does("transfer", {
+      id: "BOLT",
+      data: { from: main, to: "MAIN/HOLD", qty: 4, reason: "Inspect" },
+    });
+    assert.throws(
+      () => moves("BOLT", "Issue", 1, { bin: "MAIN/HOLD" }),
+      /hold bin/,
+    );
+    moves("BOLT", "Issue", 1);
+    // A clean count needs no note. A difference does.
+    const audits = (change) => {
+      does("startCount", { data: { kind: "Physical audit" } });
+      const count = shop.counts[0];
+      const values = count.lines.map((l) => l.expected);
+      values[0] += change;
+      return [count, { id: count.id, data: { values, reason: "" } }];
+    };
+    const [clean, exact] = audits(0);
+    assert.match(does("submitCount", exact), /Matched · 0 variances/);
+    assert.equal(clean.status, "Matched");
+    const [off, differs] = audits(-1);
+    assert.throws(() => does("submitCount", differs), /Give a reason/);
+    does("cancelCount", { id: off.id, data: { reason: "Test" } });
+    // Remove mistakes, but keep anything with history.
+    adds("TYPO", { onHand: 5 });
+    does("startCount", { data: { kind: "Cycle count", sku: "BOLT" } });
+    assert.throws(
+      () => does("removeItem", { id: "TYPO" }),
+      /open stock counts/,
+    );
+    does("cancelCount", { id: shop.counts[0].id, data: { reason: "Test" } });
+    does("removeItem", { id: "TYPO" });
+    assert.equal(sku("TYPO"), undefined);
+    assert.ok(!shop.movements.some((m) => m.sku === "TYPO"));
+    adds("TYPO");
+    for (const id of ["BOLT", "GLUE"])
+      assert.throws(() => does("removeItem", { id }), /stays in the history/);
+    assert.throws(() => does("removeItem", { id: "NONE" }), /Choose/);
+    assert.throws(
+      () => apply(shop, w, { type: "removeItem", id: "TYPO" }),
+      /role/,
+    );
+    // The demo plan can be taken out again.
+    assert.throws(() => does("clearPlan"), /no production plan/);
+    does("plan", { plan: structuredClone(initial("demo").plan) });
+    const wanted = shop.demand[0];
+    assert.throws(
+      () => does("removeItem", { id: wanted.id }),
+      /Remove the plan/,
+    );
+    does("document", {
+      kind: "PR",
+      demand: demandKey(wanted),
+      data: {
+        supplier: wanted.supplier,
+        category: "Materials",
+        requester: "Owner",
+        due: wanted.date,
+        lines: [
+          {
+            sku: wanted.id,
+            item: wanted.id,
+            qty: wanted.proposed,
+            unit: "ea",
+            price: 1,
+          },
+        ],
+      },
+    });
+    assert.throws(() => apply(shop, a, { type: "clearPlan" }), /role/);
+    does("clearPlan");
+    assert.equal(shop.plan ?? shop.sync, undefined);
+    assert.deepEqual(shop.demand, []);
+    assert.equal(shop.requests.length, 1);
+    assert.throws(
+      () => does("removeItem", { id: wanted.id }),
+      /stays in the history/,
+    );
+    for (const m of initial("demo").plan.materials)
+      if (m.id !== wanted.id) does("removeItem", { id: m.id });
+    assert.equal(shop.inventory.length, 5);
+    console.log("Tracking case, hold bins, clean counts and removal passed");
+  }
   console.log(
     "Role, approval, receipt, payment and reconciliation checks passed",
   );
+  const place = mkdtempSync(join(tmpdir(), "pm-backup-"));
+  try {
+    const source = join(place, "live.sqlite");
+    const live = new DatabaseSync(source);
+    live.exec(
+      "CREATE TABLE sessions(token TEXT); INSERT INTO sessions VALUES('x'); CREATE TABLE note(n INTEGER); INSERT INTO note VALUES(1)",
+    );
+    const folder = join(place, "backups");
+    const files = () => readdirSync(folder).sort();
+    const count = (file, table) => {
+      const copy = new DatabaseSync(file, { readOnly: true });
+      const { n } = copy.prepare("SELECT COUNT(*) AS n FROM " + table).get();
+      copy.close();
+      return n;
+    };
+    const first = dailyBackup(source, "2026-01-01");
+    assert.equal(count(first.file, "note"), 1);
+    assert.equal(count(first.file, "sessions"), 0);
+    assert.equal(count(source, "sessions"), 1);
+    live.exec("INSERT INTO note VALUES(2)");
+    dailyBackup(source, "2026-01-01");
+    assert.equal(count(first.file, "note"), 1);
+    const past = new Date(Date.now() - 2 * 3600000);
+    utimesSync(first.file, past, past);
+    dailyBackup(source, "2026-01-01");
+    assert.equal(count(first.file, "note"), 2);
+    // Only this database's dated copies are cleared out.
+    const others = ["live.sqlite.123.sqlite", "other.sqlite.2020-01-01.sqlite"];
+    for (const name of others) writeFileSync(join(folder, name), "");
+    for (let d = 2; d <= 16; d++)
+      dailyBackup(source, "2026-01-" + String(d).padStart(2, "0"));
+    const dated = files().filter((f) => !others.includes(f));
+    assert.equal(dated.length, 14);
+    assert.equal(dated[0], "live.sqlite.2026-01-03.sqlite");
+    assert.ok(others.every((f) => files().includes(f)));
+    assert.equal(dailyBackup(":memory:"), null);
+    // Databases with the same name can share a chosen folder.
+    const twin = join(place, "twin", "live.sqlite");
+    mkdirSync(join(place, "twin"));
+    live.prepare("VACUUM INTO ?").run(twin);
+    process.env.PURCHASING_BACKUPS = join(place, "shared");
+    try {
+      const copies = [source, twin].map((f) => dailyBackup(f, "2026-01-01"));
+      assert.ok(copies.every((c) => c.fresh));
+      assert.notEqual(copies[0].file, copies[1].file);
+      assert.equal(dailyBackup(source, "2026-01-01").fresh, false);
+    } finally {
+      delete process.env.PURCHASING_BACKUPS;
+    }
+    live.close();
+    writeFileSync(source, "not a database, just text that is long enough");
+    assert.throws(() => dailyBackup(source, "2026-02-01"));
+    assert.equal(files().length, 16);
+  } finally {
+    rmSync(place, { recursive: true, force: true });
+  }
+  console.log("Daily backups, refresh and clean-up passed");
 } else {
   const { api } = await import("./api.mjs");
   let cookie = "";

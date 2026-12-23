@@ -1,0 +1,1 @@
+{"spec":"0.2.0","site":"prairie-test","module":"desk","type":"demand_signal","id":"DS-0003","rev":1,"at":"2026-12-23T00:05:48.636Z","by":"desk","record":{"id":"DS-0003","kind":"sale","item":"BIKE","qty":10,"due_date":"2027-02-22","status":"confirmed","updated_at":"2026-12-23T00:05:48.636Z","updated_by":"desk"}}

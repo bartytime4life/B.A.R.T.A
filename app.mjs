@@ -12,16 +12,30 @@ import {
   payable,
   invoiceIssues,
   discountCents,
+  invoiceStatus,
+  delivered,
+  billed,
+  paidFor,
   requiredReviews,
+  selfReview,
   exceedsLimit,
 } from "./model.mjs";
 import { defaults, twin } from "./assets/twin.mjs";
 import { modelNetwork, emptyNetwork } from "./assets/cascade.mjs";
 import { calculate, shift } from "./desk/planning.mjs";
+import { lists, readList, template } from "./intake.mjs";
 const $ = (s) => document.querySelector(s),
   modal = $("dialog"),
   key = "purchasing-v1";
-let db = null,
+let backup = null,
+  shared = null,
+  db = null,
+  needs = null,
+  arrivals = null,
+  returns = null,
+  bills = null,
+  apps = null,
+  feedVersion,
   period = 30,
   filter = "",
   query = "",
@@ -61,7 +75,6 @@ function btn(label, fn, ic = "", cls = "") {
       !can("Buyer")) ||
     (["New requisition", "Create requisition"].includes(label) &&
       !can("Buyer", "Requester")) ||
-    (label === "Record invoice" && !can("Finance")) ||
     (label === "Import CSV" && !can("Planner", "Buyer"))
   )
     return "";
@@ -93,7 +106,19 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-click]");
   if (b) actions[b.dataset.click]?.();
   if (e.target === modal && e.clientX < modal.getBoundingClientRect().left)
+    dismiss();
+});
+// Ask before closing a form that has unsaved entries.
+let dirty = false;
+const discard = () => !dirty || confirm("Discard what you have typed?");
+function dismiss() {
+  if (discard()) {
+    globalThis.suiteDrafts?.discard();
     modal.close();
+  }
+}
+modal.addEventListener("input", (e) => {
+  if (e.target.closest("form")) dirty = true;
 });
 function toast(s) {
   (modal.open ? modal : document.body).append($("#toast"));
@@ -106,7 +131,9 @@ let user,
   users,
   roles,
   busy = false,
-  stale = false;
+  stale = false,
+  behind = false,
+  opened;
 const can = (...allowed) =>
   user?.role === "Admin" || allowed.includes(user?.role);
 const keyOf = (a) => JSON.stringify([a.id, a.supplier, a.date]);
@@ -130,27 +157,101 @@ async function api(path, body) {
 }
 function accept(state) {
   if (revision > state.revision) return;
-  ({ user, revision, users, roles, db } = state);
+  ({ user, revision, users, roles, db, backup, shared } = state);
+  ({ needs, arrivals, returns, bills, apps, feedVersion } = state);
   stale = false;
   document.body.classList.remove("locked");
   render();
+  startDrafts();
 }
+// The records a command edits, without calculated stock figures.
+function edited(command, { db, users }) {
+  if (command.receipt)
+    return JSON.stringify(db.receipts.find((r) => r.id === command.receipt));
+  if (command.type === "policy") return JSON.stringify(db.policy);
+  if (command.type === "settings")
+    return JSON.stringify([db.company, db.currency]);
+  if (command.type === "clearPlan") return JSON.stringify(db.plan);
+  if (command.type === "decision")
+    return JSON.stringify(db.decisions?.[command.key]);
+  // Invoice numbers, SKUs and supplier names are typed in, so they can match an
+  // ID from another list. Look only at the kind of record being edited.
+  const lists = {
+    vendor: db.suppliers,
+    contract: db.contracts,
+    invoice: db.invoices,
+    pay: db.invoices,
+    account: users,
+    inventory: db.inventory,
+    movement: db.inventory,
+    transfer: db.inventory,
+    traceHold: db.inventory,
+    removeItem: db.inventory,
+  };
+  const ids = [command.id, command.request, command.order].filter(
+    (id) => id != null,
+  );
+  const records = (
+    lists[command.type] || [...db.orders, ...db.requests, ...(db.counts || [])]
+  )
+    // A supplier is edited by name. Its number is only for other modules.
+    .filter((x) => ids.includes(command.type === "vendor" ? x.name : x.id))
+    .map((x) => ({ ...x, summary: undefined }));
+  const demand =
+    command.demand && db.demand.find((a) => keyOf(a) === command.demand);
+  return JSON.stringify([records, demand && [demand.proposed, demand.link]]);
+}
+// Save an open form over unrelated workspace changes. If someone changed the
+// same record, keep the form open instead of overwriting their work.
+async function save(command) {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await api("change", { ...command, revision, uid: user.id });
+    } catch (e) {
+      if (e.status !== 409 || !modal.querySelector("form")) throw e;
+      const latest = await api("state");
+      if (latest.user.id !== user.id) {
+        location.reload();
+        throw keep(Error("A different account is signed in."));
+      }
+      if (latest.revision === revision || tries === 3) throw keep(e);
+      // Password changes are not visible here, so never retry over one.
+      if (command.type === "account" && command.password)
+        throw keep(
+          Error(
+            "The workspace changed while this was open. Close and reopen this member before resetting the password.",
+          ),
+        );
+      if (edited(command, opened) !== edited(command, latest))
+        throw keep(
+          Error(
+            "Someone else changed this record. Your entries are still here. Copy what you need, then close and reopen it.",
+          ),
+        );
+      ({ user, revision, users, roles, db, backup, shared } = latest);
+      ({ needs, arrivals, returns, bills, apps, feedVersion } = latest);
+      behind = true;
+    }
+  }
+}
+const keep = (e) => Object.assign(e, { keep: true });
 async function change(command, follow = false) {
   if (busy) return;
   busy = true;
   try {
-    const state = await api("change", { ...command, revision, uid: user.id });
+    const state = await save(command);
+    globalThis.suiteDrafts?.discard();
     modal.close();
     accept(state);
     toast(state.message);
     if (follow)
       detail(
         [...db.orders, ...db.requests].find(
-          (o) => o.id === (state.result || command.id),
+          (o) => o.id === (state.result || command.order || command.id),
         ),
       );
   } catch (e) {
-    if (e.status === 409 || (command.type === "deliver" && e.status === 502)) {
+    if ((e.status === 409 && !e.keep) || (command.type === "deliver" && e.status === 502)) {
       modal.close();
       accept(await api("state"));
     }
@@ -158,6 +259,37 @@ async function change(command, follow = false) {
   } finally {
     busy = false;
   }
+}
+// What Settings says about the files shared with Ledger and the Demand Desk.
+function sharing() {
+  if (!shared) return "";
+  if (shared.error)
+    return (
+      '<p class="danger">Sharing records failed: ' + esc(shared.error) + "</p>"
+    );
+  if (shared.off)
+    return "<p>Records are not shared. " + esc(shared.off) + "</p>";
+  return (
+    "<p>" +
+    (shared.time
+      ? "Records last shared " +
+        esc(new Date(shared.time).toLocaleString()) +
+        " · " +
+        shared.files +
+        (shared.files === 1 ? " file" : " files")
+      : "No records to share yet") +
+    "<br><small>" +
+    esc(shared.folder) +
+    "</small></p>" +
+    (shared.held
+      ? '<p class="danger">' +
+        shared.held +
+        (shared.held === 1 ? " record is" : " records are") +
+        " not shared or not up to date in the shared files.<br><small>" +
+        shared.reasons.map(esc).join("<br>") +
+        "</small></p>"
+      : "")
+  );
 }
 async function refresh() {
   if (!user || busy) return;
@@ -171,12 +303,29 @@ async function refresh() {
     }
     if (r.revision !== revision && !busy) {
       if (modal.open) {
-        if (!stale) toast("Workspace updated. Close to refresh before saving.");
+        if (!stale && !modal.querySelector("form"))
+          toast("Workspace updated. Close to refresh.");
         stale = true;
         return;
       }
       const s = await api("state");
       if (!busy && !modal.open && s.revision > revision) accept(s);
+    } else if (r.feedVersion !== feedVersion && !busy && !modal.open) {
+      // Another app shared something new. No record here has changed.
+      const s = await api("state");
+      if (!busy && !modal.open) accept(s);
+    } else if (
+      (r.backup || r.shared) &&
+      !busy &&
+      !modal.open &&
+      (r.backup?.time !== backup?.time ||
+        r.backup?.error !== backup?.error ||
+        JSON.stringify(r.shared) !== JSON.stringify(shared))
+    ) {
+      // Backups and shared files finish or fail without changing any records.
+      backup = r.backup;
+      shared = r.shared;
+      if (page === "Settings") render();
     }
   } catch {
     const el = $("#network");
@@ -193,7 +342,7 @@ function lock(setup) {
     '<section class="card auth"><div class="authbrand">' +
     icon("layers") +
     " Purchasing Manager</div><h1>" +
-    (setup ? "Set up your team" : "Welcome back") +
+    (setup ? "Set up your workspace" : "Welcome back") +
     "</h1><p>" +
     (setup
       ? "Create the first administrator for this shared workspace."
@@ -202,6 +351,7 @@ function lock(setup) {
     (setup
       ? field("Your name", "name") +
         field("Company", "company") +
+        field("Who will use this?", "people", "", ["A team", "Just me"]) +
         field("Starting data", "mode", "", [
           "Empty workspace",
           ...(hasLegacy ? ["Import this browser’s records"] : []),
@@ -229,6 +379,8 @@ function lock(setup) {
     submit.disabled = true;
     try {
       if (setup) {
+        data.solo = data.people === "Just me";
+        delete data.people;
         data.mode = data.mode.startsWith("Import")
           ? "legacy"
           : data.mode.startsWith("Demo")
@@ -257,17 +409,58 @@ async function start() {
 }
 modal.addEventListener("close", () => {
   if ($("#toast")) document.body.append($("#toast"));
+  if (modal.open) return;
+  globalThis.suiteDrafts?.discard();
+  dirty = false;
+  if (behind) render();
 });
+modal.addEventListener("cancel", (e) => {
+  if (e.target === modal && !discard()) e.preventDefault();
+});
+let draftEditor;
+function startDrafts() {
+  const owner = user.id;
+  globalThis.suiteDrafts?.start(["Purchasing", owner, user.role, db.company], {
+    active: () => user?.id === owner,
+    root: () => modal.open ? modal : null,
+    context: () => ({
+      revision, ...draftEditor,
+      rows: [...modal.querySelectorAll("#lines .line")].map(row => ({
+        mr: row.dataset.mr, sku: row.querySelector("[name=sku]")?.value,
+      })),
+    }),
+    open(d) {
+      if (modal.open || d.revision !== revision) return false;
+      if (d.kind === "supplier") vendorForm(db.suppliers.find(s => s.name === d.id));
+      else if (d.kind === "contract") contractForm(db.contracts.find(c => c.id === d.id));
+      else if (d.kind === "invoice") invoiceForm(db.invoices.find(i => i.id === d.id));
+      else if (d.kind === "stock") stockForm(db.inventory.find(i => i.id === d.id));
+      else if (["PR","PO"].includes(d.kind) && d.rows.length && d.rows.length <= 1000) {
+        const record = [...db.orders,...db.requests].find(o => o.id === d.id);
+        if (d.id && !record) return false;
+        editor(d.kind, {...record, demand:d.demand, lines:d.rows}, d.edit);
+      } else return false;
+      return modal.open;
+    },
+    after() {
+      dirty = true;
+      if (modal.querySelector("#lines")) modal.querySelector("form").oninput?.();
+    },
+  });
+}
 function show(title, body) {
+  draftEditor = null;
   if (!user) return;
   document.body.append($("#toast"));
   modal.innerHTML =
     '<div class="split"><h2>' +
     esc(title) +
     "</h2>" +
-    tool("x", "Close", () => modal.close()) +
+    tool("x", "Close", dismiss) +
     "</div>" +
     body;
+  dirty = false;
+  opened = { db, users };
   if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
   icons();
@@ -323,7 +516,7 @@ const pending = () => [
 ];
 const late = (o) => open(o) && o.due < day();
 const expiring = (o) => o.summary?.status === "Expiring";
-const held = (i) => !match(db, i) && i.status !== "Paid";
+const held = (i) => invoiceStatus(db, i) === "On hold";
 function alerts() {
   const plans = (db.twinPlans || []).filter((p) => !p.archived);
   const reviews =
@@ -539,14 +732,18 @@ function alerts() {
       "Overdue",
       "red",
     ],
-    [
-      "file-warning",
-      "Invoice discrepancies",
-      db.invoices.filter(held).length,
-      "Invoices",
-      "On hold",
-      "purple",
-    ],
+    ...(db.invoices.length
+      ? [
+          [
+            "file-warning",
+            "Invoice discrepancies",
+            db.invoices.filter(held).length,
+            "Invoices",
+            "On hold",
+            "purple",
+          ],
+        ]
+      : []),
     [
       "calendar-clock",
       "Contracts expiring",
@@ -555,7 +752,531 @@ function alerts() {
       "Due within 30 days",
       "blue",
     ],
+    ...(needs
+      ? [
+          [
+            "factory",
+            "Needed by production",
+            needs.rows.filter((r) => r.left).length,
+            "Requisitions",
+            "",
+            "orange",
+          ],
+        ]
+      : []),
+    ...(arrivals
+      ? [
+          [
+            "package-check",
+            "Arrivals to post",
+            arrivals.rows.length,
+            "Receiving",
+            "",
+            "orange",
+          ],
+        ]
+      : []),
   ];
+}
+// Vendor bills and payments are recorded in Ledger, and shown here.
+function ledgerBills() {
+  const rows = bills?.rows ?? [];
+  return (
+    '<section class="card table needs"><div class="toolbar"><h2>Bills in Ledger</h2></div>' +
+    (bills?.error
+      ? '<p class="danger">The files from Ledger could not be used: ' +
+        esc(bills.error) +
+        " The list below may be out of date.</p>"
+      : "") +
+    (!bills
+      ? "<p>Vendor bills and payments are recorded in Ledger, so nothing is entered twice. To see them here, give both apps the same shared data folder. Then in Ledger choose <b>Settings → Purchasing Manager → Read orders</b>.</p>"
+      : rows.length
+        ? table([
+            ["Bill", "Supplier", "Order", "Amount", "Due", "Status"],
+            rows.map((b) =>
+              row(
+                [
+                  esc(b.number),
+                  esc(b.supplier),
+                  esc(b.orders.join(", ")),
+                  money(b.total),
+                  date(b.due),
+                  badge(b.status),
+                ],
+                () => billDetail(b),
+              ),
+            ),
+          ])
+        : '<p class="empty">Ledger has no bills for these orders yet. Enter one there under Bills → Orders.</p>') +
+    "</section>"
+  );
+}
+function billDetail(b) {
+  const left = Math.max(0, b.total - b.paid - b.credited);
+  show(
+    "Bill " + b.number,
+    '<div class="split"><h3>' +
+      esc(b.supplier) +
+      "</h3>" +
+      badge(b.status) +
+      "</div><p>Issued " +
+      date(b.date) +
+      " · Due " +
+      date(b.due) +
+      " · " +
+      esc(b.id) +
+      " in Ledger</p>" +
+      table([
+        ["Item", "Order", "Qty", "Cost", "Total"],
+        b.lines.map((l) =>
+          row([
+            esc(l.item),
+            esc(l.order || "Extra charge"),
+            esc(l.qty),
+            money(l.price),
+            money(l.qty * l.price),
+          ]),
+        ),
+      ]) +
+      "<h2>Total " +
+      money(b.total) +
+      "</h2><p>Paid " +
+      money(b.paid) +
+      (b.credited ? " · Credited " + money(b.credited) : "") +
+      (b.status === "Void" ? "" : " · Unpaid " + money(left)) +
+      "<br>Correct or pay this bill in Ledger.</p>" +
+      b.orders
+        .map((id) =>
+          btn("View " + id, () => detail(db.orders.find((o) => o.id === id))),
+        )
+        .join(""),
+  );
+}
+// Goods that Shipping & Receiving recorded at the dock.
+function atDock() {
+  if (!arrivals) return "";
+  const { rows, error } = arrivals;
+  if (!rows.length && !error) return "";
+  return (
+    '<section class="card table needs"><div class="toolbar"><h2>Arrivals to post</h2></div>' +
+    (error
+      ? '<p class="danger">The files from Shipping &amp; Receiving could not be used: ' +
+        esc(error) +
+        " The list below may be out of date.</p>"
+      : "") +
+    (rows.length
+      ? table([
+          ["Arrival", "Order", "Supplier", "Arrived", "Items", "Next step"],
+          rows.map((a) =>
+            row(
+              [
+                esc(a.id),
+                esc(a.po),
+                esc(a.supplier),
+                date(a.date),
+                esc(
+                  a.lines
+                    .map(
+                      (l) =>
+                        l.qty +
+                        " × " +
+                        l.name +
+                        (l.damaged ? " (" + l.damaged + " damaged)" : ""),
+                    )
+                    .join(", "),
+                ),
+                error
+                  ? "Check shared files"
+                  : a.matches.length
+                    ? badge("Review receipts")
+                    : esc(a.problem || (can("Receiver") ? "Post receipt" : "Waiting")),
+              ],
+              () => arrivalDetail(a),
+            ),
+          ),
+        ])
+      : "") +
+    "</section>"
+  );
+}
+// Shipping may have matched the delivery locally. A quantity match alone
+// isn't permission to link records or to put the goods into stock again.
+function reviewReceipts(o, a) {
+  const receiver = can("Receiver");
+  const title = "Review " + a.id;
+  const dock =
+    '<div class="wide dock-review"><strong>' +
+    esc(o.id + " · " + o.supplier) +
+    "</strong><div>" +
+    esc([date(a.date), a.carrier, a.tracking].filter(Boolean).join(" · ")) +
+    "</div>" +
+    a.lines
+      .map((l) =>
+        "<div><b>" + esc(l.name) + "</b> · " +
+        esc([
+          l.qty + " arrived",
+          l.damaged && l.damaged + " damaged",
+          l.qty - l.damaged + " to receive",
+          l.lot && "Lot " + l.lot,
+          l.serials.join(", "),
+        ].filter(Boolean).join(" · ")) +
+        "</div>",
+      )
+      .join("") +
+    "</div>";
+  const choices = a.matches.map((id) => {
+    const r = db.receipts.find((r) => r.id === id);
+    const serials = db.inventory.flatMap((x) =>
+      x.lots.filter((l) => l.source.receipt === id && l.serial).map((l) => l.serial),
+    );
+    return (
+      '<label class="wide tick receipt-choice">' +
+      (receiver
+        ? '<input type="radio" name="receipt" required value="' + esc(id) + '">'
+        : "") +
+      "<span><strong>" + esc(id) + " · " + date(r.date) + "</strong><br>" +
+      esc(r.items) +
+      (serials.length ? "<br>Serials kept · " + esc(serials.join(", ")) : "") +
+      "</span></label>"
+    );
+  }).join("");
+  if (!receiver)
+    return show(
+      title,
+      dock + "<p>A Receiver or Admin can link a matching receipt.</p>" +
+        choices + btn("View " + o.id, () => detail(o)),
+    );
+  form(
+    title,
+    dock +
+      '<p class="wide">These receipts cover the same quantities. Check the dock paperwork and any match in Shipping &amp; Receiving. Choose a receipt only if it covers this delivery. Linking leaves stock unchanged.</p>' +
+      choices,
+    "Link receipt",
+    ({ receipt }) =>
+      change({ type: "linkArrival", id: o.id, arrival: a.id, receipt }, true),
+    '<div class="controls">' +
+      btn("View " + o.id, () => detail(o)) +
+      (a.problem
+        ? ""
+        : btn("Receive a separate delivery", () => receive(o, a))) +
+      "</div>",
+  );
+}
+function arrivalDetail(a) {
+  const o = db.orders.find((o) => o.id === a.po);
+  if (arrivals.error)
+    return show(
+      a.id,
+      "<p>The dock list may be out of date. Check the shared files before posting or linking a delivery.</p>" +
+        (o ? btn("View " + o.id, () => detail(o)) : ""),
+    );
+  if (a.matches.length) return reviewReceipts(o, a);
+  if (o && !a.problem && can("Receiver")) return receive(o, a);
+  show(
+    a.id,
+    "<p>" +
+      esc(a.problem || "A Receiver or Admin can post this arrival.") +
+      (a.problem ? "<br>Correct it in Shipping &amp; Receiving." : "") +
+      "</p>" +
+      (o ? btn("View " + o.id, () => detail(o)) : ""),
+  );
+}
+// Goods that Shipping & Receiving sent back to a vendor.
+function goingBack() {
+  // Both lists come from the same folder, so its problems show once, above, if they can.
+  if (!returns || (!returns.rows.length && !returns.error)) return "";
+  return (
+    '<section class="card table needs"><div class="toolbar"><h2>Vendor returns</h2></div>' +
+    (returns.error && returns.error !== arrivals?.error
+      ? '<p class="danger">The files from Shipping &amp; Receiving could not be used: ' +
+        esc(returns.error) +
+        " The list below may be out of date.</p>"
+      : "") +
+    (returns.rows.length
+      ? table([
+          ["Shipment", "Order", "Supplier", "Shipped", "Items", "Next step"],
+          returns.rows.map((s) =>
+            row(
+              [
+                esc(s.id),
+                esc(s.order ?? ""),
+                esc(s.supplier),
+                s.date ? date(s.date) : "",
+                esc(s.lines.map((l) => l.qty + " × " + l.name).join(", ")),
+                returns.error
+                  ? "Check shared files"
+                  : !can("Receiver")
+                    ? "Waiting"
+                    : s.cancelled
+                      ? "Cancelled · Put back in stock"
+                      : "Take out of stock",
+              ],
+              () => returnDetail(s),
+            ),
+          ),
+        ])
+      : "") +
+    "</section>"
+  );
+}
+function returnDetail(s) {
+  if (returns.error)
+    return show(
+      s.id,
+      "<p>Stock changes are paused until Purchasing can verify the shipment files from Shipping &amp; Receiving.</p>",
+    );
+  if (!can("Receiver"))
+    return show(s.id, "<p>A Receiver or Admin can settle this return.</p>");
+  if (s.cancelled)
+    return show(
+      s.id + " was cancelled",
+      "<p>Put the units that were taken out for it back where they came from.</p>" +
+        btn(
+          "Put back in stock",
+          () => change({ type: "vendorReturn", id: s.id }),
+          "",
+          "primary",
+        ) +
+        " " +
+        btn("Already corrected", () =>
+          change({ type: "vendorReturn", id: s.id, byHand: true }),
+        ),
+    );
+  form(
+    "Take " + s.id + " out of stock",
+    '<p class="wide">' +
+      (s.receipt
+        ? esc(s.arrival + " · Receipt " + s.receipt) + "<br>"
+        : s.localOrder
+          ? "Match " + esc(s.arrival || s.order) +
+            " to its receipt before taking stock. Check existing receipts first.<br>"
+          : "") +
+      "Enter only the quantity that went into stock. Enter 0 if all units on a line were left out of the receipt.</p>" +
+      s.lines
+        .map((l) => {
+          const x = db.inventory.find((x) => x.id === l.sku);
+          if (!x)
+            return (
+              '<p class="wide">' +
+              esc(l.qty + " × " + l.name) +
+              " is not in Inventory, so nothing is taken out.</p>"
+            );
+          const serial =
+            tracked(x) && x.tracking.toLowerCase().includes("serial");
+          const marks = [
+            l.lot && "Lot " + l.lot,
+            l.serials.length && "Serials " + l.serials.join(", "),
+          ].filter(Boolean);
+          const has = (path) => (x.balances[path] || 0) >= l.qty;
+          return (
+            field(
+              esc(l.name) + " (" + esc(x.unit) + ")",
+              "q" + l.line,
+              l.qty,
+              "number",
+              'required step="1" min="0" max="' + l.qty + '"',
+            ) +
+            (serial
+              ? ""
+              : chooseBin(
+                  "Take from",
+                  "bin" + l.line,
+                  has(x.defaultBin)
+                    ? x.defaultBin
+                    : binList().find((b) => has(b.path))?.path,
+                  x,
+                )) +
+            (marks.length
+              ? '<p class="wide">' + esc(marks.join(" · ")) + "</p>"
+              : "")
+          );
+        })
+        .join(""),
+    "Take out of stock",
+    (v) =>
+      change({
+        type: "vendorReturn",
+        id: s.id,
+        lines: s.lines.map((l) => ({
+          line: l.line,
+          qty: Number(v["q" + l.line] ?? 0),
+          bin: v["bin" + l.line],
+        })),
+      }),
+  );
+}
+// The sales and forecasts a production requirement comes from.
+const reasonsFor = (mr) => needs?.reasons[mr] || [];
+const reasonNames = (mr) =>
+  [
+    ...new Set(
+      reasonsFor(mr).map((s) => s.order || (s.forecast ? "Forecast" : s.id)),
+    ),
+  ].join(", ");
+// Material requirements shared by the Production Demand Desk.
+function production() {
+  if (!needs) return "";
+  const { rows, error } = needs,
+    ready = rows.filter((r) => r.left && r.stocked),
+    unaware = [...new Set(rows.filter((r) => r.unaware).map((r) => r.item))];
+  const mayRequest = can("Buyer", "Requester");
+  const documents = (r) => {
+    const names = r.documents.join(", ");
+    if (!r.left) return names || "Covered by other requests";
+    if (!r.stocked) return "Add this item ID in Inventory first";
+    return (
+      (names ? names + " · " : "") + (mayRequest ? "Request" : "Not requested")
+    );
+  };
+  return (
+    '<section class="card table needs"><div class="toolbar"><h2>Needed by production</h2>' +
+    (ready.length > 1 && mayRequest
+      ? btn(
+          "Request all " + ready.length,
+          () =>
+            confirm(
+              "Submit requests for all " +
+                ready.length +
+                " open needs? Needs with the same supplier and date go on one request.",
+            ) && change({ type: "requestNeeds", ids: ready.map((r) => r.id) }),
+          "plus",
+          "primary",
+        )
+      : "") +
+    "</div>" +
+    (error
+      ? '<p class="danger">The Demand Desk\'s files could not be used: ' +
+        esc(error) +
+        " The list below may be out of date.</p>"
+      : needs.salesError
+        ? '<p class="danger">The sales behind these needs may be missing or out of date: ' +
+          esc(needs.salesError) +
+          "</p>"
+        : "") +
+    (unaware.length
+      ? "<p>The desk is not counting this app's stock and orders for " +
+        esc(unaware.join(", ")) +
+        ". Check stock before requesting, or turn on <b>Purchasing → Use Purchasing Manager</b> in the desk.</p>"
+      : "") +
+    (rows.length
+      ? table([
+          [
+            "Requirement",
+            "Item",
+            "For",
+            "Needed by",
+            "Order by",
+            "Needed",
+            "Requested or ordered",
+            "Still to request",
+            "Next step",
+          ],
+          rows.map((r) =>
+            row(
+              [
+                esc(r.id),
+                esc(r.item),
+                esc(reasonNames(r.id) || "—"),
+                date(r.need),
+                r.left && r.release < day()
+                  ? '<span class="danger">' + date(r.release) + "</span>"
+                  : date(r.release),
+                esc(r.qty),
+                esc(r.requested + r.ordered),
+                esc(r.left),
+                esc(documents(r)),
+              ],
+              () => needDetail(r),
+            ),
+          ),
+        ])
+      : '<p class="empty">Production needs nothing beyond stock and orders.</p>') +
+    "</section>"
+  );
+}
+function needDetail(r) {
+  const x = db.inventory.find((x) => x.id === r.item);
+  show(
+    x?.name || r.item,
+    "<p>" +
+      esc(r.id + " · " + r.item) +
+      "<br>Needed by " +
+      date(r.need) +
+      " · order by " +
+      date(r.release) +
+      "<br>" +
+      esc(
+        [
+          r.qty + " needed",
+          r.requested && r.requested + " requested",
+          r.ordered && r.ordered + " ordered",
+          r.left + " still to request",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      ) +
+      (r.left && r.suggest !== r.left
+        ? "<br>Sold in multiples of " +
+          esc(x.multiple) +
+          ", so the request is for " +
+          esc(r.suggest) +
+          "."
+        : "") +
+      (x
+        ? ""
+        : "<br>No inventory item has this ID. Add it in Inventory, or correct the item ID in the desk under Settings → Item policies.") +
+      "</p>" +
+      (reasonsFor(r.id).length
+        ? "<h3>Needed for</h3>" +
+          reasonsFor(r.id)
+            .map(
+              (s) =>
+                "<p>" +
+                esc(
+                  [
+                    s.order || (s.forecast ? "Forecast" : "Sale"),
+                    s.id,
+                    s.item + " × " + s.qty,
+                  ].join(" · "),
+                ) +
+                " · due " +
+                date(s.due) +
+                "</p>",
+            )
+            .join("")
+        : "") +
+      r.documents
+        .map((id) =>
+          btn("View " + id, () =>
+            detail([...db.orders, ...db.requests].find((o) => o.id === id)),
+          ),
+        )
+        .join("") +
+      (x && r.left
+        ? btn(
+            "Create requisition",
+            () =>
+              editor("PR", {
+                supplier: x.supplier,
+                due: r.need,
+                category: "Materials",
+                notes: "Production Demand Desk · " + r.id,
+                lines: [
+                  {
+                    item: x.name,
+                    sku: x.id,
+                    qty: r.suggest,
+                    unit: x.unit,
+                    price: x.price,
+                    mr: r.id,
+                  },
+                ],
+              }),
+            "plus",
+            "primary",
+          )
+        : ""),
+  );
 }
 function attention() {
   return alerts()
@@ -591,6 +1312,7 @@ function attention() {
 }
 function render() {
   if (!user) return;
+  behind = false;
   actions = [];
   if (user.role === "Supplier") return renderSupplier();
   let p = decodeURIComponent(location.hash.slice(1));
@@ -770,7 +1492,7 @@ function dashboard() {
     ],
   ];
   $("main").innerHTML =
-    `<div class="heading"><h1>Purchasing overview</h1><div class="tools"><label class="picker">${icon("calendar-days")}<select id="period">${[7, 30, 90, 365].map((n) => '<option value="' + n + '" ' + (period === n ? "selected" : "") + ">Last " + n + " days</option>").join("")}</select>${icon("chevron-down")}</label>${btn("New purchase order", () => editor("PO"), "plus", "primary")}</div></div>
+    `<div class="heading"><h1>Purchasing overview</h1><div class="tools"><label class="picker">${icon("calendar-days")}<select id="period">${[7, 30, 90, 365].map((n) => '<option value="' + n + '" ' + (period === n ? "selected" : "") + ">Last " + n + " days</option>").join("")}</select>${icon("chevron-down")}</label>${btn("New purchase order", () => editor("PO"), "plus", "primary")}</div></div>${firstSteps()}
  <div class="metrics">${metrics.map(([ic, label, n, c, note, p, f]) => `<button class="card metric" ${act(() => go(p, f))}><div><span class="tile ${c}">${icon(ic)}</span>${label}</div><strong>${n}</strong><small>${esc(note)}</small></button>`).join("")}</div>
  <div class="charts"><section class="card"><div class="split"><h2>Spend trend</h2>${btn("View report", () => go("Reports"), "arrow-up-right", "link")}</div><div class="legend"><span>Current period</span><span>Previous period</span></div>
  <div class="plot">${Array.from({ length: 5 }, (_, i) => '<div class="gridline" style="top:' + 25 * i + '%"><small>' + new Intl.NumberFormat("en-US", { notation: "compact", currency: db.currency, style: "currency", maximumFractionDigits: 2 }).format((max * (4 - i)) / 4) + "</small></div>").join("")}
@@ -831,7 +1553,7 @@ function badge(s) {
               "Revised",
             ].includes(s)
           ? "red"
-          : ["Unreviewed", "Draft", "Cancelled"].includes(s)
+          : ["Unreviewed", "Draft", "Cancelled", "Withdrawn"].includes(s)
             ? "gray"
             : "orange";
   return '<span class="badge ' + c + '">' + esc(s) + "</span>";
@@ -933,6 +1655,7 @@ const reqRows = (list) => [
       ],
       () => detail(o),
       o.status,
+      [...o.lines.map((l) => l.item), o.supplier, o.project].join(" "),
     ),
   ),
 ];
@@ -1138,11 +1861,12 @@ function scanField(label, name, value = "") {
       () =>
         scanner((code) => {
           const input = modal.querySelector('[name="' + name + '"]');
-          if (input)
-            input.value =
-              name.startsWith("serials") && input.value
-                ? input.value + ", " + code
-                : code;
+          if (!input) return;
+          input.value =
+            name.startsWith("serials") && input.value
+              ? input.value + ", " + code
+              : code;
+          dirty = true;
         }),
       "scan-barcode",
       "link",
@@ -1707,6 +2431,9 @@ function stockForm(x) {
         "Manual",
         "Automatic",
       ]) +
+      '<label class="wide tick"><input type="checkbox" name="nonProduction" ' +
+      (x?.nonProduction ? "checked" : "") +
+      "> Not used in production. New order lines for this item start with that mark.</label>" +
       '<p class="wide">Automatic mode submits a requisition for approval when stock reaches the reorder point or the base forecast predicts a shortage. Existing requests and orders block repeats.</p>',
     "Save item",
     (v) => {
@@ -1715,6 +2442,7 @@ function stockForm(x) {
         site: v.site === "All warehouses" ? "" : v.site,
         auto: v.mode === "Automatic",
         inspection: v.inspection === "Required",
+        nonProduction: Object.hasOwn(v, "nonProduction"),
       };
       for (const k of [
         "price",
@@ -1742,6 +2470,7 @@ function stockForm(x) {
       ),
     );
   };
+  draftEditor = { kind: "stock", id: x?.id };
 }
 function movement(x, path = x.defaultBin, trace = "") {
   form(
@@ -1761,7 +2490,7 @@ function movement(x, path = x.defaultBin, trace = "") {
         ? '<div id="trackingFields" class="fields wide"></div>'
         : '<p class="wide">Total across all bins ' +
           x.onHand +
-          ". Issue subtracts and Add increases stock. Count submits a proposed adjustment for independent approval. Record order deliveries through Receiving.</p>"),
+          ". Issue subtracts and Add increases stock. Count submits a proposed adjustment for approval. Record order deliveries through Receiving.</p>"),
     "Post movement",
     (v) =>
       change({
@@ -1787,8 +2516,7 @@ function movement(x, path = x.defaultBin, trace = "") {
             "Assign existing units without increasing stock. Unidentified here " +
             (x.unassigned[bin] || 0),
           Add: "Adds new stock. Use the same build ID as component issues to link a finished product.",
-          Count:
-            "Select a record. Count differences require independent approval.",
+          Count: "Select a record. Count differences require approval.",
           Dispose:
             "Select the exact record to remove, including expired stock.",
           Issue:
@@ -1916,7 +2644,8 @@ function stockDetail(x, path = x.defaultBin) {
           )
         : "") +
       (can("Buyer", "Planner")
-        ? btn("Edit rules", () => stockForm(x), "settings")
+        ? btn("Edit rules", () => stockForm(x), "settings") +
+          (unused(x) ? btn("Remove item", () => removeForm(x)) : "")
         : "") +
       (can("Receiver")
         ? btn("Record movement", () => movement(x, path), "clipboard-list") +
@@ -1977,6 +2706,37 @@ function stockDetail(x, path = x.defaultBin) {
       btn("Export", () => csv(...history), "download", "link") +
       "</div>" +
       table(history),
+  );
+}
+const unused = (x) =>
+  !db.plan?.materials.some((m) => m.id === x.id) &&
+  !x.lots.length &&
+  db.movements.every((m) => m.sku !== x.id || m.reason === "Opening balance") &&
+  ![...db.requests, ...db.orders, ...counts()].some((o) =>
+    o.lines.some((l) => l.sku === x.id),
+  );
+function removeForm(x) {
+  form(
+    "Remove " + x.id,
+    '<p class="wide">This deletes ' +
+      esc(x.name) +
+      " and its opening stock of " +
+      x.onHand +
+      " " +
+      esc(x.unit) +
+      ". You can add the SKU again later.</p>",
+    "Remove",
+    () => change({ type: "removeItem", id: x.id }),
+  );
+}
+function removePlan() {
+  form(
+    "Remove production plan",
+    '<p class="wide">This removes ' +
+      esc(db.plan.title) +
+      " and its demand from this workspace. Inventory items, requests and orders stay. Use Export plan first if you want a copy.</p>",
+    "Remove",
+    () => change({ type: "clearPlan" }),
   );
 }
 function traceRows(item) {
@@ -2596,7 +3356,7 @@ function countDetail(a) {
     form(
       id + " · " + a.kind,
       intro +
-        '<p class="wide">Enter physical quantities, including zeros. Save partial counts to resume later. Submit all lines with a reason for any differences.</p>' +
+        '<p class="wide">Enter physical quantities, including zeros. Save partial counts to resume later. Submit all lines. Differences need a reason.</p>' +
         a.lines
           .map((l, i) =>
             field(
@@ -2609,7 +3369,7 @@ function countDetail(a) {
           )
           .join("") +
         field(
-          "Count notes or variance reason",
+          "Notes, or the reason for differences",
           "reason",
           a.draftNote || "",
           "text",
@@ -2642,7 +3402,10 @@ function countDetail(a) {
     );
     return;
   }
-  const review = a.status === "Pending approval" && !owner && can("Approver");
+  const review =
+    a.status === "Pending approval" &&
+    (!owner || selfReview(db, user)) &&
+    can("Approver");
   const report = [
     ["Item / location / trace", "Book", "Counted", "Variance", "Cost", "Value"],
     a.lines.map((l) =>
@@ -3398,11 +4161,19 @@ function records(p) {
       return scoreRows();
     case "Suppliers":
       return [
-        ["Supplier", "Category", "Contact", "Terms", "Committed spend"],
+        [
+          "Supplier",
+          "Number",
+          "Category",
+          "Contact",
+          "Terms",
+          "Committed spend",
+        ],
         db.suppliers.map((s) =>
           row(
             [
               supplier(s.name),
+              esc(s.id),
               esc(s.category),
               esc(s.email),
               esc(s.terms),
@@ -3509,7 +4280,6 @@ function listing() {
     "Purchase orders": ["New purchase order", () => editor("PO")],
     Suppliers: ["Add supplier", () => vendorForm()],
     Contracts: ["New contract", () => contractForm()],
-    Invoices: ["Record invoice", () => invoiceForm()],
     Demand: ["Open Demand Desk", () => (location.href = "/desk/")],
   };
   const action = create[page],
@@ -3561,10 +4331,18 @@ function listing() {
       ? btn("View warehouses", () => go("Warehouses"), "warehouse")
       : "") +
     (page === "Demand"
-      ? (db.plan ? btn("Export plan", exportPlan, "download") : "") +
+      ? (db.plan
+          ? btn("Export plan", exportPlan, "download") +
+            (can("Planner") ? btn("Remove plan", removePlan) : "")
+          : "") +
         btn("Import CSV", () => $("#file").click(), "upload") +
         '<input hidden id="file" type="file" accept=".csv">'
       : "") +
+    (page === "Suppliers" && can("Buyer")
+      ? btn("Import list", () => importList("suppliers"), "upload")
+      : page === "Inventory" && can("Buyer", "Planner")
+        ? btn("Import list", () => importList("items"), "upload")
+        : "") +
     (action
       ? btn(...action, page === "Demand" ? "arrow-up-right" : "plus", "primary")
       : "") +
@@ -3585,6 +4363,14 @@ function listing() {
     (page === "Valuation" ? valuationOverview() : "") +
     (page === "Counts" ? countOverview() : "") +
     (page === "Inventory" ? stockOverview() : "") +
+    (page === "Requisitions" ? production() : "") +
+    (page === "Receiving" ? atDock() + goingBack() : "") +
+    (page === "Invoices"
+      ? ledgerBills() +
+        (db.invoices.length
+          ? "<h2>Recorded here before Ledger</h2><p>Unpaid ones can still be corrected and marked paid here. Don't enter them in Ledger as well.</p>"
+          : "")
+      : "") +
     (page === "Traceability"
       ? '<p>Search a lot, serial, work order, barcode or purchase order. Choose a record to trace movements and related products. Enable tracking under Inventory → Edit rules.</p><div class="tools">' +
         ["Expired", "Expiring", "On hold"]
@@ -3622,7 +4408,9 @@ function listing() {
           : "Open Demand Desk to load a shared plan.") +
         "<br>Demand updates automatically. Select a material to review it or create a requisition.</p>"
       : "") +
-    '<section class="card table"><div class="toolbar"><input id="q" placeholder="Search ' +
+    '<section class="card table"' +
+    (page === "Invoices" && !db.invoices.length ? " hidden" : "") +
+    '><div class="toolbar"><input id="q" placeholder="Search ' +
     page.toLowerCase() +
     '…" value="' +
     esc(query) +
@@ -3774,9 +4562,16 @@ document.addEventListener("keydown", (e) => {
     e.key.toLowerCase() === "k"
   ) {
     e.preventDefault();
-    search();
+    if (discard()) search();
   }
-  if (e.key === "Escape") document.body.classList.remove("mobile");
+  if (e.key === "Escape") {
+    document.body.classList.remove("mobile");
+    // Handled here because browsers let a repeated Escape skip "cancel".
+    if (dirty && document.querySelectorAll("dialog[open]").length === 1) {
+      e.preventDefault();
+      dismiss();
+    }
+  }
 });
 function field(label, name, value = "", type = "text", opts = "required") {
   return (
@@ -3825,14 +4620,22 @@ const supplierInput = (s, required = true) =>
     "text",
     'list="vendors" ' + (required ? "required" : ""),
   ) + vendors();
-function form(title, body, label, submit, other = "") {
+function form(title, body, label, submit, other = "", second = "") {
   show(
     title,
     '<form><div class="fields">' +
       body +
-      '</div><div class="controls"><button class="primary" type="submit">' +
+      '</div><div class="controls"><button class="' +
+      (second ? "" : "primary") +
+      '" type="submit">' +
       label +
-      "</button></div></form>" +
+      "</button>" +
+      (second
+        ? '<button class="primary" type="submit" value="second">' +
+          second +
+          "</button>"
+        : "") +
+      "</div></form>" +
       other,
   );
   $("dialog form").onsubmit = (e) => {
@@ -3845,14 +4648,47 @@ function form(title, body, label, submit, other = "") {
     );
     if ([...e.target.elements].some((x) => x.required && !x.value.trim()))
       return toast("Complete all required fields.");
-    submit(values, e.target);
+    submit(values, e.target, e.submitter?.value === "second");
   };
+}
+const stocked = (sku) => db.inventory.find((x) => x.id === sku);
+// Lines that name no production requirement, for the buyer to mark.
+function productionUse(o) {
+  form(
+    "Production use · " + o.id,
+    '<p class="wide">Tick what production does not use, such as office supplies. Operations asks about order lines that have neither a production requirement nor this mark. Approvals and amounts do not change.</p>' +
+      o.lines
+        .map((l, i) =>
+          l.mr
+            ? '<p class="wide">' + esc(l.item + " · " + l.mr) + "</p>"
+            : '<label class="wide tick"><input type="checkbox" name="n' +
+              i +
+              '" ' +
+              (l.nonProduction ? "checked" : "") +
+              "> " +
+              esc(l.item) +
+              "</label>",
+        )
+        .join(""),
+    "Save",
+    (v) =>
+      change(
+        {
+          type: "productionUse",
+          id: o.id,
+          lines: o.lines.map((l, i) => Object.hasOwn(v, "n" + i)),
+        },
+        true,
+      ),
+  );
 }
 function editor(kind, source = {}, edit = false) {
   const po = kind === "PO",
     lines = source.lines || [{ qty: 1, unit: "ea" }];
   const line = (l) =>
-    '<div class="line">' +
+    '<div class="line" data-mr="' +
+    esc(l.mr || "") +
+    '">' +
     (db.inventory.length
       ? '<label class="wide">Inventory SKU<select name="sku"><option value="">Untracked item or service</option>' +
         db.inventory
@@ -3883,7 +4719,15 @@ function editor(kind, source = {}, edit = false) {
     amount("Unit cost", "price", source.fx ? l.vendorCents / 100 : l.price) +
     '<button type="button" class="bare remove" aria-label="Remove line">' +
     icon("x") +
-    "</button></div>";
+    "</button>" +
+    (apps
+      ? '<label class="wide tick" ' +
+        (l.mr ? "hidden" : "") +
+        '><input type="checkbox" name="nonProduction" ' +
+        ((l.nonProduction ?? stocked(l.sku)?.nonProduction) ? "checked" : "") +
+        "> Not for production</label>"
+      : "") +
+    "</div>";
   form(
     (edit ? "Edit " : "New ") + (po ? "purchase order" : "requisition"),
     supplierInput(source.supplier, po) +
@@ -3922,7 +4766,7 @@ function editor(kind, source = {}, edit = false) {
       lines.map(line).join("") +
       '</div><div class="wide split"><button type="button" id="add">+ Add line</button><strong id="total"></strong></div>',
     po ? "Save draft" : "Submit request",
-    (v, f) => {
+    (v, f, place) => {
       const data = [...f.querySelectorAll(".line")].map((div) => {
         const [item, qty, unit, price] = [...div.querySelectorAll("input")].map(
           (x) => x.value.trim(),
@@ -3934,6 +4778,8 @@ function editor(kind, source = {}, edit = false) {
           price: +price,
           received: 0,
           sku: div.querySelector("[name=sku]")?.value,
+          mr: div.dataset.mr || null,
+          nonProduction: div.querySelector("[name=nonProduction]")?.checked,
           bin: div.querySelector("[name=destination]")?.value,
         };
       });
@@ -3961,10 +4807,13 @@ function editor(kind, source = {}, edit = false) {
           recovery: source.recovery,
           demand: source.demand ? keyOf(source.demand) : null,
           data: o,
+          place,
         },
         true,
       );
     },
+    "",
+    po && selfReview(db, user) ? "Place order" : "",
   );
   function update() {
     const unit = modal.querySelector("[name=currency]")?.value || db.currency;
@@ -3997,12 +4846,16 @@ function editor(kind, source = {}, edit = false) {
   }
   $("#add").onclick = () => {
     $("#lines").insertAdjacentHTML("beforeend", line({ qty: 1, unit: "ea" }));
+    dirty = true;
     icons();
     update();
+    globalThis.suiteDrafts?.save();
   };
   $("#lines").onclick = (e) => {
     if (e.target.closest(".remove") && $("#lines").children.length > 1) {
       e.target.closest(".line").remove();
+      globalThis.suiteDrafts?.save();
+      dirty = true;
       update();
     }
   };
@@ -4010,6 +4863,13 @@ function editor(kind, source = {}, edit = false) {
     if (e.target.name !== "sku") return;
     const x = db.inventory.find((a) => a.id === e.target.value);
     const r = e.target.closest(".line");
+    // Another item no longer answers the same production requirement.
+    r.dataset.mr = "";
+    const other = r.querySelector("[name=nonProduction]");
+    if (other) {
+      other.parentElement.hidden = false;
+      other.checked = !!x?.nonProduction;
+    }
     r.querySelector(".destination").hidden = !x;
     if (!x) return;
     r.querySelector("[name=destination]").value = x.defaultBin;
@@ -4033,6 +4893,7 @@ function editor(kind, source = {}, edit = false) {
         input.value = "";
       update();
     };
+  draftEditor = { kind, id: source.id, demand: source.demand, edit };
   $("dialog form").oninput = update;
   update();
 }
@@ -4044,6 +4905,12 @@ function detail(o) {
     ["Draft", "Pending approval", "Approved"].includes(s) &&
     exceedsLimit(db, o);
   const reviews = o.reviews || [];
+  // Someone who approves their own work can finish every step in one press.
+  const quick =
+    po &&
+    !blocked &&
+    ["Draft", "Pending approval", "Approved"].includes(s) &&
+    selfReview(db, user);
   const transition = (label, status, primary = false) =>
     btn(
       label,
@@ -4064,7 +4931,7 @@ function detail(o) {
   )
     tools +=
       btn("Edit", () => editor(po ? "PO" : "PR", o, true), "pencil") +
-      (po && !blocked
+      (po && s === "Draft" && !blocked && !quick
         ? transition("Submit for approval", "Pending approval", true)
         : "");
   if (po && o.award && s === "Draft" && can("Buyer") && !blocked)
@@ -4077,12 +4944,13 @@ function detail(o) {
   if (
     ["Requested", "Pending approval"].includes(s) &&
     can("Approver") &&
-    !reviews.some((r) => r.id === user.id) &&
-    ![o.author, o.editor, o.submittedBy].includes(user.id)
+    (selfReview(db, user) ||
+      (!reviews.some((r) => r.id === user.id) &&
+        ![o.author, o.editor, o.submittedBy].includes(user.id)))
   )
     tools +=
       transition("Reject", "Rejected") +
-      (blocked ? "" : transition("Approve", "Approved", true));
+      (blocked || quick ? "" : transition("Approve", "Approved", true));
   if (
     !po &&
     can("Buyer") &&
@@ -4113,22 +4981,40 @@ function detail(o) {
         ),
       "wallet",
     );
-  if (po && !blocked && can("Buyer") && s === "Approved")
+  if (quick)
+    tools += btn(
+      "Place order",
+      () => change({ type: "placeOrder", id: o.id }, true),
+      "shopping-cart",
+      "primary",
+    );
+  if (po && !blocked && !quick && can("Buyer") && s === "Approved")
     tools += transition("Mark issued", "Issued", true);
+  if (po && can("Buyer") && s === "Partial")
+    tools += btn("Close short", () =>
+      form(
+        "Close " + o.id + " short",
+        '<p class="wide">Use this when the rest of the order is not coming. The quantities already received become final, and the order total changes to match them. This cannot be undone.</p>' +
+          field("Reason", "reason", "", "text", 'required maxlength="250"'),
+        "Close order",
+        (data) => change({ type: "closeShort", id: o.id, data }, true),
+      ),
+    );
   if (po && can("Buyer") && s === "Issued")
     tools += transition("Mark in transit", "In transit");
   if (open(o) && can("Receiver"))
     tools += btn("Receive items", () => receive(o), "package-check", "primary");
-  if (po && committed(o) && can("Finance"))
-    tools += btn(
-      "Invoice",
-      () =>
-        invoiceForm(
-          db.invoices.find((i) => i.po === o.id),
-          o,
-        ),
-      "receipt-text",
-    );
+  if (po && committed(o) && can("Finance") && db.demo && !db.invoices.some(i => i.po === o.id)) tools += btn("Invoice", () => invoiceForm(null, o), "receipt-text");
+  if (po && committed(o)) {
+    for (const i of db.invoices.filter((i) => i.po === o.id))
+      tools += btn(i.id, () => invoiceForm(i), "receipt-text");
+    for (const b of bills?.rows.filter((b) => b.orders.includes(o.id)) ?? [])
+      tools += btn(
+        "Bill " + b.number + " · " + b.status,
+        () => billDetail(b),
+        "receipt-text",
+      );
+  }
   if (o.link)
     tools += btn(o.link, () => detail(db.orders.find((x) => x.id === o.link)));
   if (
@@ -4142,13 +5028,46 @@ function detail(o) {
       "Issued",
       "In transit",
     ].includes(s) &&
-    !db.invoices.some((i) => i.po === o.id)
+    !db.invoices.some((i) => i.po === o.id) &&
+    !bills?.rows.some((b) => b.status !== "Void" && b.orders.includes(o.id))
   )
     tools += btn("Cancel order", () => {
       if (confirm("Cancel " + o.id + "?")) {
         change({ type: "transition", id: o.id, status: "Cancelled" });
       }
     });
+  if (
+    !po &&
+    ["Requested", "Rejected", "Approved", "Sourcing"].includes(s) &&
+    (can("Buyer") || (can("Requester") && o.author === user.id))
+  )
+    tools += btn("Withdraw request", () =>
+      form(
+        "Withdraw " + o.id,
+        '<p class="wide">The request stays in the list as withdrawn and can no longer be approved or ordered.</p>' +
+          field("Reason", "reason", "", "text", 'required maxlength="250"'),
+        "Withdraw",
+        (data) => change({ type: "withdraw", id: o.id, data }, true),
+      ),
+    );
+  if (
+    po &&
+    apps &&
+    can("Buyer") &&
+    !["Rejected", "Cancelled"].includes(s) &&
+    o.lines.some((l) => !l.mr)
+  )
+    tools += btn("Production use", () => productionUse(o));
+  const source = db.requests.find((x) => po && x.id === o.request);
+  if (source) tools += btn(source.id, () => detail(source));
+  const linked = db.orders.find((x) => x.id === o.link);
+  if (can("Buyer") && s === "Converted" && linked?.status === "Cancelled")
+    tools += btn(
+      "Reopen request",
+      () => change({ type: "reopen", id: o.id }, true),
+      "",
+      "primary",
+    );
   show(
     o.id,
     '<div class="split"><h3>' +
@@ -4200,8 +5119,18 @@ function detail(o) {
         o.lines.map((l) =>
           row([
             esc((l.sku ? l.sku + " · " : "") + l.item) +
-              (l.bin ? "<br><small>" + esc(l.bin) + "</small>" : ""),
-            esc(l.qty),
+              (l.bin ? "<br><small>" + esc(l.bin) + "</small>" : "") +
+              (l.mr
+                ? '<br><small class="internal">' +
+                  esc(
+                    [l.mr, reasonNames(l.mr)].filter(Boolean).join(" · for "),
+                  ) +
+                  "</small>"
+                : l.nonProduction
+                  ? '<br><small class="internal">Not for production</small>'
+                  : ""),
+            esc(l.qty) +
+              (l.ordered ? "<br><small>of " + esc(l.ordered) + "</small>" : ""),
             esc(l.unit),
             money(l.price) +
               (o.fx
@@ -4280,10 +5209,21 @@ function detail(o) {
             ? "<p>" +
               reviews.length +
               " of 2 approvals · Two independent reviewers required.</p>"
-            : "<p>Requires an independent approver.</p>"
+            : selfReview(db, user)
+              ? "<p>Waiting for approval. You can approve this yourself.</p>"
+              : "<p>Requires an independent approver.</p>"
           : s === "Draft" && requiredReviews(db, o) === 2
             ? "<p>Two independent reviewers required on submission.</p>"
             : "") +
+      (o.closedShort
+        ? "<p>Closed short · " +
+          esc(o.closedShort.name) +
+          " · " +
+          esc(new Date(o.closedShort.time).toLocaleString()) +
+          " · " +
+          esc(o.closedShort.reason) +
+          "</p>"
+        : "") +
       db.receipts
         .filter((r) => r.po === o.id)
         .map(
@@ -4294,6 +5234,18 @@ function detail(o) {
             date(r.date) +
             " · " +
             esc(r.items) +
+            (r.arrival ? " · " + esc(r.arrival) : "") +
+            (r.linkedAfterPosting && !r.undone && can("Receiver")
+              ? " " + btn("Unlink " + r.arrival, () => unlinkArrival(r), "", "link")
+              : "") +
+            (r.undone
+              ? "<br>Undone · " +
+                esc(r.undone.name) +
+                " · " +
+                esc(r.undone.reason)
+              : r.lines && !o.closedShort && can("Receiver")
+                ? " " + btn("Undo " + r.id, () => undoReceipt(r), "", "link")
+                : "") +
             "</p>",
         )
         .join("") +
@@ -4301,6 +5253,68 @@ function detail(o) {
       tool("printer", "Print / PDF", () => window.print()) +
       tools +
       "</div>",
+  );
+}
+function unlinkArrival(r) {
+  form(
+    "Unlink " + r.arrival + " from " + r.id,
+    '<p class="wide">Use this to correct a mistaken match. The receipt and stock stay in place. If the arrival is still active, it will appear in Receiving again.</p>' +
+      field("Reason", "reason", "", "text", 'required maxlength="250"'),
+    "Remove link",
+    (data) =>
+      change(
+        { type: "unlinkArrival", id: r.po, arrival: r.arrival, receipt: r.id, data },
+        true,
+      ),
+  );
+}
+async function undoReceipt(r) {
+  // The page can be a moment behind, and a bill may just have been paid.
+  let latest;
+  try {
+    latest = await api("state");
+  } catch (e) {
+    return toast(e.message);
+  }
+  const order = latest.db.orders.find((o) => o.id === r.po);
+  const paid = paidFor(order, r, latest.bills?.rows ?? []);
+  form(
+    "Undo " + r.id,
+    '<p class="wide">' +
+      esc(r.items) +
+      '</p><p class="wide">Use this for a delivery recorded by mistake. The units leave stock and the order goes back to waiting for them. Undoing is refused if the stock was used or a paid invoice covers it.</p>' +
+      (latest.bills?.error
+        ? '<p class="wide danger">The files from Ledger could not be used, so newer payments may be missing here. Check Ledger first.</p>'
+        : "") +
+      (paid.length
+        ? '<p class="wide danger">Ledger has already paid for these goods: ' +
+          paid
+            .map(
+              (b) =>
+                esc(b.number) +
+                " (" +
+                money(b.paid) +
+                " of " +
+                money(b.total) +
+                " paid)",
+            )
+            .join(", ") +
+          ". Undoing leaves them paid but not received. It does not change the bill or the payment.</p>" +
+          '<label class="wide tick"><input type="checkbox" name="known" required> Undo the delivery anyway</label>'
+        : "") +
+      field("Reason", "reason", "", "text", 'required maxlength="250"'),
+    "Undo receipt",
+    ({ reason }) =>
+      change(
+        {
+          type: "undoReceipt",
+          id: r.id,
+          order: r.po,
+          data: { reason },
+          paid: paid.map((b) => b.id),
+        },
+        true,
+      ),
   );
 }
 function quote(o) {
@@ -8252,12 +9266,38 @@ function exchange(o) {
         .join(""),
   );
 }
-function receive(o) {
+// With an arrival from the dock, the form starts with what was recorded there.
+function receive(o, a = null) {
   const active = (o.portal?.shipments || []).filter(
     (s) => s.status === "In transit",
   );
+  const others = a ? [] : (arrivals?.rows ?? []).filter((r) => r.po === o.id);
+  const note = a
+    ? [
+        a.id + " arrived " + date(a.date),
+        a.carrier,
+        a.tracking,
+        a.lines.some((l) => l.damaged) &&
+          "Damaged units are left out. Add them only if you are keeping them" +
+            (a.lines.some((l) => l.damaged && l.serials.length)
+              ? ", and remove their serial numbers if not"
+              : ""),
+        a.over && "More arrived than the order has left. Check the quantities",
+      ]
+        .filter(Boolean)
+        .join(" · ") + "."
+    : others.length
+      ? others.map((r) => r.id).join(", ") +
+        " from the dock is waiting for this order. To post it, close this and choose it under Arrivals to post."
+      : "";
   form(
     "Receive against " + o.id,
+    (note ? '<p class="wide">' + esc(note) + "</p>" : "") +
+      (a?.matches.length
+        ? '<label class="wide tick receipt-choice"><input type="checkbox" required> This delivery is separate from ' +
+          esc(a.matches.join(", ")) +
+          ". Add these units to stock.</label>"
+        : "") +
     (active.length
       ? field(
           "Shipment · blank allocates earliest ETA first",
@@ -8271,11 +9311,13 @@ function receive(o) {
         .map((l, i) => {
           const remain = +(l.qty - l.received).toFixed(3);
           const x = db.inventory.find((x) => x.id === l.sku);
+          const from = a?.lines.find((v) => v.index === i);
+          const good = from ? from.qty - from.damaged : 0;
           return (
             field(
               esc(l.item) + " (" + esc(l.unit) + ")",
               "q" + i,
-              remain,
+              a ? Math.min(good, remain) : remain,
               "number",
               'required step="' +
                 (l.sku ? "1" : "0.001") +
@@ -8315,7 +9357,15 @@ function receive(o) {
     (v) => {
       if (!Object.values(v).some(Number))
         return toast("Enter a received quantity.");
-      change({ type: "receive", id: o.id, data: v }, true);
+      change(
+        {
+          type: "receive",
+          id: o.id,
+          data: v,
+          ...(a ? { arrival: a.id, reviewedReceipts: a.matches } : {}),
+        },
+        true,
+      );
     },
   );
   if (active.length)
@@ -8327,6 +9377,14 @@ function receive(o) {
           : +(l.qty - l.received).toFixed(3);
       });
     };
+  for (const l of a?.lines ?? []) {
+    const fill = (name, value) => {
+      const input = modal.querySelector('[name="' + name + l.index + '"]');
+      if (input && value) input.value = value;
+    };
+    fill("lot", l.lot);
+    fill("serials", l.serials.join(", "));
+  }
 }
 function vendorForm(s) {
   if (!can("Buyer"))
@@ -8351,6 +9409,7 @@ function vendorForm(s) {
       change({ type: "vendor", id: s?.name, data: v });
     },
   );
+  draftEditor = { kind: "supplier", id: s?.name };
 }
 const pendingContracts = () =>
   db.contracts.filter((c) => c.status === "Pending approval");
@@ -8528,6 +9587,7 @@ function contractForm(c, renew = false) {
         data: { ...v, renew: renew ? c.id : undefined },
       }),
   );
+  draftEditor = { kind: "contract", id: c?.id };
 }
 function readyToClose(o) {
   const f = o.rfq;
@@ -8857,7 +9917,7 @@ function invoiceRows() {
       "Status",
     ],
     db.invoices.map((i) => {
-      const s =
+      const s = !i.lines ? invoiceStatus(db, i) :
         i.status === "Paid"
           ? "Paid"
           : held(i)
@@ -8870,7 +9930,7 @@ function invoiceRows() {
           esc(i.id),
           supplier(i.supplier),
           esc(i.po),
-          money(i.amount) +
+          money(payable(i)) +
             (i.fx
               ? "<br>" + money(i.vendorAmount / 100, 2, i.fx.currency)
               : ""),
@@ -10093,6 +11153,7 @@ function settle(i) {
   }
 }
 function invoiceForm(i, order) {
+  if (i && !i.lines) return legacyInvoice(i);
   const eligible = db.orders.filter(
     (o) => committed(o) && !db.invoices.some((a) => a.po === o.id && i !== a),
   );
@@ -10301,6 +11362,58 @@ function invoiceForm(i, order) {
     $("#info").innerHTML = info(next);
     preview(true);
   };
+  draftEditor = { kind: "invoice", id: i?.id };
+}
+// An invoice recorded here before Ledger took over. New ones are entered there.
+function legacyInvoice(i) {
+  const o = db.orders.find((o) => o.id === i.po);
+  const info =
+    '<p class="wide">' +
+    esc(o.supplier) +
+    " · " +
+    money(total(o)) +
+    " · " +
+    esc(o.status) +
+    "<br>Received so far " +
+    money(delivered(o)) +
+    " · On other invoices " +
+    money(billed(db, o, i)) +
+    "<br>An invoice can be paid once the items on it have been received. Shipping, tax and other charges are recorded but not checked against the order.</p>";
+  const charges = () =>
+    money(payable(i)) +
+    (i.extras
+      ? "<p>Items " +
+        money(i.amount) +
+        " · Shipping, tax and other charges " +
+        money(i.extras) +
+        "</p>"
+      : "");
+  if (!can("Finance")) return show(i.id, info + charges());
+  if (i.status === "Paid")
+    return show(i.id, info + badge("Paid") + " " + charges());
+  form(
+    "Invoice · " + i.id,
+    field("Purchase order", "po", o.id, [o.id]) +
+      field("Invoice number", "id", i.id) +
+      amount("Items amount", "amount", i.amount) +
+      amount("Shipping, tax and other charges", "extras", i.extras ?? 0) +
+      field("Payment due", "due", i.due, "date") +
+      info,
+    "Save invoice",
+    (v) => {
+      change({ type: "invoice", id: i.id, data: v });
+    },
+    match(db, i)
+      ? btn(
+          "Mark paid",
+          () => {
+            change({ type: "pay", id: i.id });
+          },
+          "check",
+        )
+      : "",
+  );
+  draftEditor = { kind: "invoice", id: i?.id };
 }
 function paymentControls(i) {
   if (i.run) return "<p>Reserved by " + esc(i.run) + "</p>";
@@ -10473,6 +11586,93 @@ function exportPlan() {
     show("Plan unavailable", "<p>" + esc(e.message) + "</p>");
   }
 }
+// Suppliers or items from a spreadsheet. Nothing is saved until Import is pressed.
+function importList(kind) {
+  const { title, page, columns } = lists[kind];
+  show(
+    "Import " + title,
+    "<p>1. Download the template and open it in Excel, Google Sheets or similar.<br>2. Replace the example row with your own. Required: " +
+      columns
+        .filter((c) => c[2] === undefined)
+        .map((c) => esc(c[0]))
+        .join(", ") +
+      ". Leave other columns blank or remove them.<br>3. Save it as CSV UTF-8 and choose it here.</p><p>Records already here are left unchanged" +
+      (kind === "items" ? ". Items start with automatic requests off" : "") +
+      ".</p>" +
+      '<div class="controls">' +
+      btn(
+        "Download template",
+        () => download(title.replace(" ", "-") + ".csv", template(kind)),
+        "download",
+      ) +
+      btn("Choose file", () => $("#list").click(), "upload", "primary") +
+      '</div><input hidden id="list" type="file" accept=".csv"><div id="found"></div>',
+  );
+  $("#list").onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const box = $("#found");
+    try {
+      const csv = await file.text();
+      const { add, known, problems, ignored } = readList(kind, csv, db);
+      box.innerHTML =
+        "<h3>" +
+        esc(file.name) +
+        "</h3><p>" +
+        add.length +
+        " to add" +
+        (known ? " · " + known + " already here" : "") +
+        (ignored.length
+          ? "<br>Columns not used: " + esc(ignored.join(", "))
+          : "") +
+        "</p>" +
+        (problems.length
+          ? '<p class="danger">Fix ' +
+            (problems.length === 1 ? "this row" : "these rows") +
+            " in the file, then choose it again. Nothing has been saved.<br>" +
+            problems.slice(0, 10).map(esc).join("<br>") +
+            (problems.length > 10
+              ? "<br>and " + (problems.length - 10) + " more"
+              : "") +
+            "</p>"
+          : add.length
+            ? '<div class="controls">' +
+              btn(
+                "Import " + title,
+                async () => {
+                  await change({ type: "importList", kind, csv });
+                  if (!modal.open) go(page);
+                },
+                "check",
+                "primary",
+              ) +
+              "</div>"
+            : "");
+      icons();
+    } catch (err) {
+      box.innerHTML = '<p class="danger">' + esc(err.message) + "</p>";
+    }
+    e.target.value = "";
+  };
+}
+// The first steps in a workspace that holds nothing yet.
+function firstSteps() {
+  if (
+    !can("Buyer") ||
+    db.suppliers.length ||
+    db.inventory.length ||
+    db.orders.length ||
+    db.requests.length
+  )
+    return "";
+  return (
+    '<section class="card start"><h2>Get started</h2><p>This workspace is empty. Set it up in this order, or start with an order right away.</p><div class="controls">' +
+    (can() ? btn("Set company and currency", () => go("Settings")) : "") +
+    btn("Import suppliers", () => importList("suppliers"), "upload") +
+    btn("Import inventory", () => importList("items"), "upload") +
+    "</div></section>"
+  );
+}
 function review(list, demo, csv) {
   show(
     "Import buyer actions",
@@ -10541,15 +11741,20 @@ function reports() {
 }
 function policyForm() {
   const opts = 'min="0.01" max="10000000000" step="0.01"';
+  const own = "Admins can approve their own";
   form(
     "Approval rules",
-    field(
-      "Second approval at or above (" + db.currency + ")",
-      "second",
-      db.policy?.second ?? "",
-      "number",
-      opts,
-    ) +
+    field("Who approves submissions?", "approver", db.policy?.solo ? own : "", [
+      "Another person",
+      own,
+    ]) +
+      field(
+        "Second approval at or above (" + db.currency + ")",
+        "second",
+        db.policy?.second ?? "",
+        "number",
+        opts,
+      ) +
       field(
         "Maximum per purchase order (" + db.currency + ")",
         "maximum",
@@ -10557,7 +11762,7 @@ function policyForm() {
         "number",
         opts,
       ) +
-      '<p class="wide">Leave either amount blank to turn that rule off. The review count is set when a request or order is submitted. Two reviews require two eligible people besides the submitter. The order maximum also applies to pending approvals and orders awaiting issue.</p>',
+      '<p class="wide">Let Admins approve their own submissions if you work alone. Leave either amount blank to turn that rule off. The review count is set when a request or order is submitted. Two reviews require two eligible people besides the submitter. The order maximum also applies to pending approvals and orders awaiting issue.</p>',
     "Save rules",
     (v) =>
       change({
@@ -10565,8 +11770,40 @@ function policyForm() {
         data: {
           second: v.second ? Number(v.second) : null,
           maximum: v.maximum ? Number(v.maximum) : null,
+          solo: v.approver === own,
         },
       }),
+  );
+}
+// The other apps of this site. Some only read this app's files.
+function otherApps() {
+  if (!apps) return "";
+  const state = (a) =>
+    a.error
+      ? '<span class="danger">' + esc(a.error) + "</span>"
+      : !a.reads
+        ? "Reads what this app shares"
+        : a.shared
+          ? "Its shared files are read here"
+          : "Has shared nothing yet";
+  return (
+    '<section class="card table"><div class="split"><h2>Other apps</h2></div>' +
+    table([
+      ["App", "Shared files"],
+      apps.map((a) =>
+        row([
+          a.url
+            ? '<a class="link" target="_blank" rel="noopener" href="' +
+              esc(a.url) +
+              '">' +
+              esc(a.name) +
+              "</a>"
+            : esc(a.name),
+          state(a),
+        ]),
+      ),
+    ]) +
+    "</section>"
   );
 }
 function settingsBody() {
@@ -10588,7 +11825,11 @@ function settingsBody() {
           ),
         ),
       ]) +
-      "</section><p>Supplier accounts see released orders for their organization. Staff can read purchasing records. A separate Approver or Admin must review each submission. Changing access signs that member out.</p>"
+      "</section><p>Supplier accounts see released orders for their organization. Staff can read purchasing records. " +
+      (db.policy?.solo
+        ? "An Admin can approve their own submissions."
+        : "A separate Approver or Admin must review each submission.") +
+      " Changing access signs that member out.</p>"
     : "";
   return (
     '<section class="card settings"><div class="split"><h2>' +
@@ -10613,17 +11854,33 @@ function settingsBody() {
           "download",
         )
       : "") +
-    '</div></section><section class="card table"><div class="split"><h2>Approval rules</h2>' +
+    "</div>" +
+    (backup?.error
+      ? '<p class="danger">Automatic backup failed: ' +
+        esc(backup.error) +
+        "</p>"
+      : backup
+        ? "<p>Last automatic backup " +
+          esc(new Date(backup.time).toLocaleString()) +
+          "<br><small>" +
+          esc(backup.file) +
+          "</small></p>"
+        : "") +
+    sharing() +
+    '</section><section class="card table"><div class="split"><h2>Approval rules</h2>' +
     (can() ? btn("Edit rules", policyForm, "sliders-horizontal") : "") +
     '</div><div class="toolbar">' +
     (db.policy?.second
       ? "Two reviewers from " + money(db.policy.second)
-      : "One independent reviewer") +
+      : db.policy?.solo
+        ? "Admins can approve their own submissions"
+        : "One independent reviewer") +
     " · " +
     (db.policy?.maximum
       ? "Maximum per order " + money(db.policy.maximum)
       : "No order maximum") +
     "</div></section>" +
+    otherApps() +
     members
   );
 }

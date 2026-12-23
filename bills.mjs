@@ -1,0 +1,166 @@
+// Vendor bills and payments are kept in Ledger. This reads the bills Ledger shares for
+// this app's orders, as described in docs/alignment/outbox.md, and only shows them.
+import { readFileSync } from "node:fs";
+import { date, need, object, reader, watch, whole } from "./needs.mjs";
+import { paidFor } from "./model.mjs";
+import { check } from "./workflow.mjs";
+
+const spec = (name) =>
+  JSON.parse(
+    readFileSync(
+      new URL("./docs/alignment/" + name + ".json", import.meta.url),
+      "utf8",
+    ),
+  );
+const { common, records: required } = spec("records");
+const statuses = spec("statuses").records.vendor_invoice;
+const { supported_now: currencies } = spec("conventions").money;
+const text = (v) => typeof v === "string" && v.length <= 500;
+
+function valid(r) {
+  need(
+    [...common, ...required.vendor_invoice].every((f) => Object.hasOwn(r, f)),
+    "a required field is missing",
+  );
+  need(statuses.includes(r.status), "its status is not one of the shared ones");
+  need(text(r.vendor_number), "the vendor's bill number is not valid");
+  need(
+    r.vendor === null || /^VEN-\d{4,9}$/.test(r.vendor),
+    "the vendor's number is not valid",
+  );
+  need(date(r.invoice_date) && date(r.due_date), "a date is not valid");
+  need(
+    [r.total, r.paid ?? 0, r.credited ?? 0].every(whole),
+    "an amount is not in whole cents",
+  );
+  need(currencies.includes(r.currency), "its currency is not supported");
+  need(Array.isArray(r.lines) && r.lines.length, "it has no lines");
+  for (const l of r.lines) {
+    need(
+      object(l) &&
+        required.vendor_invoice_line.every((f) => Object.hasOwn(l, f)),
+      "a line is missing a field",
+    );
+    need(
+      whole(l.qty) && whole(l.price) && text(l.description),
+      "a line is not valid",
+    );
+    need(
+      l.purchase_order === null || /^PO-\d{4,9}$/.test(l.purchase_order),
+      "an order number is not valid",
+    );
+    need(
+      l.po_line === null || whole(l.po_line),
+      "an order's line number is not valid",
+    );
+  }
+}
+
+export const billReader = (dir, site) =>
+  reader(dir, site, {
+    module: "ledger",
+    type: "vendor_invoice",
+    id: /^VI-\d{4,9}$/,
+    valid,
+  });
+
+const words = {
+  draft: "Draft",
+  awaiting_delivery: "Awaiting delivery",
+  on_hold: "On hold",
+  matched: "To pay",
+  approved: "To pay",
+  partially_paid: "Partly paid",
+  paid: "Paid",
+  void: "Void",
+};
+
+// Bills for orders in this workspace, unpaid and earliest due first.
+export function billed(db, bills) {
+  const orders = new Map(db.orders.map((o) => [o.id, o]));
+  const names = new Map(db.suppliers.map((s) => [s.id, s.name]));
+  const settled = (r) => ["Paid", "Credited", "Void"].includes(r.status);
+  return bills
+    .map((b) => {
+      const list = [
+        ...new Set(b.lines.map((l) => l.purchase_order).filter(Boolean)),
+      ].filter((id) => orders.has(id));
+      const paid = b.paid ?? 0,
+        credited = b.credited ?? 0;
+      return {
+        id: b.id,
+        number: b.vendor_number,
+        supplier: names.get(b.vendor) ?? orders.get(list[0])?.supplier ?? "",
+        orders: list,
+        date: b.invoice_date,
+        due: b.due_date,
+        total: b.total / 100,
+        paid: paid / 100,
+        credited: credited / 100,
+        status:
+          b.status === "paid" && b.total && credited >= b.total
+            ? "Credited"
+            : words[b.status],
+        lines: b.lines.map((l) => ({
+          item: l.description,
+          order: l.purchase_order,
+          line: l.po_line,
+          qty: l.qty,
+          price: l.price / 100,
+        })),
+      };
+    })
+    .filter((b) => b.orders.length)
+    .sort(
+      (a, b) =>
+        settled(a) - settled(b) ||
+        a.due.localeCompare(b.due) ||
+        a.id.localeCompare(b.id),
+    );
+}
+
+// New bills belong in Ledger, and an order it has a bill for can't be cancelled here.
+// Invoices recorded here before that can still be corrected and paid.
+// Undoing a delivery that Ledger has paid for needs those bills listed in the command.
+export function checkBills(db, command, bills) {
+  check(
+    command.type !== "invoice" || command.id,
+    "Vendor bills are recorded in Ledger now.",
+  );
+  if (command.type === "undoReceipt") {
+    const receipt = db.receipts.find((r) => r.id === command.id);
+    const order = db.orders.find((o) => o.id === receipt?.po);
+    if (!order || receipt.undone) return;
+    const seen = Array.isArray(command.paid) ? command.paid : [];
+    const missed = paidFor(order, receipt, billed(db, bills)).filter(
+      (b) => !seen.includes(b.id),
+    );
+    return check(
+      !missed.length,
+      "Ledger has already paid for these goods on bill " +
+        missed.map((b) => b.number).join(", ") +
+        ". Close this and choose Undo again to confirm.",
+      409,
+    );
+  }
+  if (command.type !== "transition" || command.status !== "Cancelled") return;
+  const bill = billed(db, bills).find(
+    (b) => b.status !== "Void" && b.orders.includes(command.id),
+  );
+  check(
+    !bill,
+    "Ledger has bill " + bill?.number + " for this order. Void it there first.",
+    409,
+  );
+}
+
+export function watchBills(dir, site) {
+  const feed = watch(billReader(dir, site), "Ledger");
+  return {
+    ...feed,
+    view: (db) =>
+      feed.shared()
+        ? { error: feed.error(), rows: billed(db, feed.records()) }
+        : null,
+  };
+}

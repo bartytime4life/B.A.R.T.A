@@ -42,7 +42,17 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 | desk/ | Bundled Demand Desk client and planning logic |
 | connect-desk.mjs | Installs the optional connector into a separate checkout |
 | assets/ | Offline font, icons and ZXing barcode decoder with their licenses |
-| backup.mjs | Checked database snapshots |
+| intake.mjs, intake.test.mjs | Suppliers and items loaded from a spreadsheet |
+| snapshot.mjs, backup.mjs | Checked database snapshots, daily and on demand |
+| dataroot.mjs, dataroot.test.mjs | Shared data folder: placement, synced-folder refusal and `site.json` checks |
+| outbox.mjs, outbox.test.mjs | Supplier numbers, and the files shared with the other apps |
+| needs.mjs, needs.test.mjs | What production needs and the sales behind it, read from the Production Demand Desk and turned into requests |
+| arrivals.mjs, arrivals.test.mjs | What reached the dock, read from Shipping & Receiving and posted as receipts |
+| returns.mjs, returns.test.mjs | Goods sent back to vendors, read from Shipping & Receiving and taken out of stock |
+| apps.mjs, apps.test.mjs | Links to the other apps, and whether their files could be read |
+| bills.mjs, bills.test.mjs | Vendor bills and their status, read from Ledger |
+| fixtures/desk, fixtures/ledger, fixtures/returns, fixtures/shipping | Files written by those apps' own code, for the tests. Do not edit them by hand |
+| docs/alignment/, alignment.test.mjs | Shared contract with Ledger, Production Demand Desk and Shipping & Receiving, identical in all four repositories, and its check |
 
 ## Change and test
 

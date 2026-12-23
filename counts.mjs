@@ -1,6 +1,6 @@
 import { move, stock } from "./inventory.mjs";
 import { traceRef, tracked } from "./trace.mjs";
-import { day } from "./model.mjs";
+import { day, selfReview } from "./model.mjs";
 
 function requireCount(ok, message, status = 400) {
   if (!ok) throw Object.assign(Error(message), { status });
@@ -139,7 +139,7 @@ export function countAction(db, user, c) {
   }
   if (review) {
     requireCount(
-      a.owner.id !== user.id,
+      a.owner.id !== user.id || selfReview(db, user),
       "A different person must review this adjustment.",
       403,
     );
@@ -208,18 +208,23 @@ export function countAction(db, user, c) {
     }
     a.draftNote = typeof v.reason === "string" ? v.reason.slice(0, 250) : "";
     if (!submit) return a.id + " · Progress saved";
-    a.reason = note(v.reason);
+    // An exact match needs no explanation.
+    a.reason =
+      a.lines.some((l) => l.delta) || a.draftNote.trim() || quick
+        ? note(v.reason)
+        : "";
     a.submitted = now;
     a.status = a.lines.some((l) => l.delta) ? "Pending approval" : "Matched";
   }
   if (a.interval && ["Matched", "Approved"].includes(a.status))
     a.next = day(a.interval);
+  const changed = a.lines.filter((l) => l.delta).length;
   return (
     a.id +
     " · " +
     a.status +
     " · " +
-    a.lines.filter((l) => l.delta).length +
-    " variances"
+    changed +
+    (changed === 1 ? " variance" : " variances")
   );
 }

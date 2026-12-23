@@ -582,6 +582,12 @@ h3 {
   margin: 20px 0;
 }
 .table > .split,
+.needs .toolbar h2 {
+  margin-right: auto;
+}
+.needs > p:not(.empty) {
+  padding: 0 22px 16px;
+}
 .toolbar {
   padding: 19px 22px;
 }
@@ -696,6 +702,37 @@ dialog {
   padding: 25px;
   width: min(680px, 95vw);
   max-height: 90vh;
+}
+.dock-review,
+.receipt-choice {
+  display: block;
+  padding: 14px 16px;
+  border-radius: 10px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.dock-review {
+  background: #edf7f5;
+  color: #164f49;
+}
+.dock-review div + div {
+  margin-top: 8px;
+}
+.receipt-choice {
+  border: 1px solid #cdd7e0;
+}
+.receipt-choice:has(input) {
+  cursor: pointer;
+}
+.receipt-choice:has(input:checked) {
+  border-color: var(--green);
+  background: #f2fbf9;
+}
+.receipt-choice input {
+  accent-color: var(--green);
+}
+.receipt-choice + .receipt-choice {
+  margin-top: 8px;
 }
 .count-summary {
   display: flex;
@@ -1010,7 +1047,8 @@ dialog h2 {
   }
 }
 @media print {
-  body:has(dialog[open]) :is(aside, #shell, .controls, .bare, #toast) {
+  body:has(dialog[open])
+    :is(aside, #shell, .controls, .bare, .link, .internal, #toast) {
     display: none;
   }
   dialog[open] {
@@ -1251,4 +1289,23 @@ dialog video {
 }
 .capacityCell small {
   color: var(--load);
+.fields label.tick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fields label.tick[hidden] {
+  display: none;
+}
+.tick input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.start {
+  margin-bottom: 20px;
+}
+.start .controls {
+  justify-content: flex-start;
 }
