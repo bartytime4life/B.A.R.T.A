@@ -1,87 +1,143 @@
+<p align="center">
+  <a href="docs/tour.md"><img src="docs/assets/hero.png" alt="Operations. See where your orders, deliveries and bills disagree. The review queue is open beside a vendor bill that asks for more than was received. Sample data." width="100%"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/bartytime4life/Operations/actions/workflows/test.yml"><img alt="Operations tests" src="https://github.com/bartytime4life/Operations/actions/workflows/test.yml/badge.svg?branch=main"></a>
+  <img alt="Node.js 24 or newer" src="https://img.shields.io/badge/Node.js-24%2B-006e66">
+  <img alt="No runtime packages" src="https://img.shields.io/badge/runtime_packages-none-006e66">
+  <img alt="Windows and Linux" src="https://img.shields.io/badge/runs_on-Windows_%7C_Linux-006e66">
+</p>
+
+<p align="center">
+  <b><a href="docs/tour.md">Take the tour</a></b> ·
+  <b><a href="docs/Operations-brief.pdf">Two-page brief</a></b> ·
+  <b><a href="docs/install.md">Install</a></b> ·
+  <b><a href="docs/user-guide.md">User guide</a></b> ·
+  <b><a href="docs/suite.md">The Business Suite</a></b> ·
+  <b><a href="docs/troubleshooting.md">Get help</a></b> ·
+  <b><a href="docs/uninstall.md">Uninstall</a></b>
+</p>
+
 # Operations
 
-[![Operations · A fictional order for 48 wheels with 36 received and 42 billed](docs/images/operations.svg)](docs/guide/Client-demo.md)
+Purchasing knows what you ordered. The dock knows what arrived. Accounting knows what you were billed. Operations puts their records side by side and lists what disagrees, so someone can sort it out before the bill is paid or the truck leaves.
 
-**A local review dashboard for production, purchasing, shipping and accounts payable.** Follow a sale to the parts it needs, the order that bought them, the delivery at the dock and the vendor bill in Ledger. Open a finding to see the evidence and who should check it.
+It runs on one Windows or Linux computer that you control and opens in a browser. It only reads. Every correction is made in the app that owns the record.
 
-**[Client brief · PDF](docs/Operations-brief.pdf)** &nbsp; · &nbsp; **[Five-minute demo](docs/guide/Client-demo.md)** &nbsp; · &nbsp; **[Field guide](https://github.com/bartytime4life/Operations/wiki)** &nbsp; · &nbsp; **[Windows suite](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest)**
+<p align="center"><img src="docs/assets/walkthrough.gif" alt="A bill for 42 wheels is opened from the review queue, followed through its order, delivery and receipt, then the outbound sales and the check results are shown. Sample data." width="860"></p>
 
-[![Operations checks](https://github.com/bartytime4life/Operations/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/bartytime4life/Operations/actions/workflows/test.yml) &nbsp; Node.js 24+ &nbsp; · &nbsp; Windows & Linux &nbsp; · &nbsp; Read-only review of business records
+## What you get
 
-## Try one order
+| Feature | What it does |
+| --- | --- |
+| **One list instead of four reports** | Each disagreement shows its priority, the role that usually sorts it out and what to check next. |
+| **Bills checked against orders and deliveries** | See when a vendor bills for more than arrived, or at a higher price than you agreed. |
+| **One order, followed everywhere** | Start from a sale, a purchase order, a shipment or a bill and open everything linked to it. |
+| **What is really left to ship** | Each departure is counted once, even when two apps both report it. |
+| **The history behind each number** | Open any shared record to see its earlier versions, including voided bills and payments. |
+| **Honest gaps** | Every check says what it could not see. A dash means unknown, never zero. |
 
-[Download the ZIP](https://github.com/bartytime4life/Operations/archive/refs/heads/main.zip), extract it and run this command from the project folder. The demo uses fictional data and needs no package installation, accounts or connected apps.
+## From 84 record changes to 6 things to look at
 
-```sh
-node server.mjs --demo
-```
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/review-numbers-dark.png">
+  <img alt="One review of the sample business. 54 files are checked byte for byte. They hold 84 record changes from four apps, which make 65 current records linked by number. 6 of them need a look, each with an owner and a next step." src="docs/assets/review-numbers-light.png" width="860">
+</picture></p>
 
-Open [Operations on this computer](http://127.0.0.1:4350/). Look for **Sample data**. Stop the server with Ctrl+C. For a portable demonstration, run `npm run preview` and open `dist/Operations-Demo.html` or `dist/Operations-Pickup-Review.html` offline.
+Each one comes with the evidence. This is the bill from the animation above. It is $60 less than the order, so a glance at the totals would pass it.
 
-### A bill can come in under budget and still need review
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/three-way-match-dark.png">
+  <img alt="Purchase order PO-4002 for trail wheels. 48 ordered, 36 docked, 36 posted to stock and 42 billed. The bill asks for 42 at $98, which is $4,116. What arrived at the ordered price of $87 is $3,132. The $984 difference is $588 for 6 wheels not received and $396 for the higher price." src="docs/assets/three-way-match-light.png" width="860">
+</picture></p>
 
-Open **Bill needs a three-way review**. The sample bill totals **$4,116**, which is $60 less than the full order. Compare the quantities and prices separately and two questions emerge.
+<sub>Drawn from the fictional bicycle maker built into Operations. The app shows the quantities, the prices and the records behind them. The dollar totals in this picture are worked out from those figures. The <a href="docs/gallery.md">data gallery</a> has more, with every number in a table.</sub>
 
-| Evidence for PO-4002 | What the team sees | Who checks next |
-| --- | --- | --- |
-| Order and receipt | 48 ordered, 36 delivered and posted, 42 billed | Receiving checks for six more wheels |
-| Agreed and billed prices | $87 ordered, $98 billed per wheel | Purchasing checks for an approved change |
-| Revised need | The plan increased from 48 to 60 after ordering | Planning checks the extra requirement |
+## Try it in two minutes
 
-Payables can now ask for the missing evidence before deciding what to do in Ledger. Operations never approves a payment or changes a source record.
+You need no account and nothing to connect. The sample saves nothing.
 
-<details open>
-<summary><strong>Explore the sample dashboard</strong> · Six findings across four feeds</summary>
+1. [Download Operations](https://github.com/bartytime4life/Operations/archive/refs/heads/main.zip).
+2. **On Windows,** right-click the ZIP, choose **Properties**, tick **Unblock** and select **OK**. Then extract it and double-click **Demo.cmd**. If the PC has no suitable Node.js, this downloads a private copy first.
+   **On Linux,** extract it and run `node server.mjs --demo` with Node.js 24 or newer.
+3. Open [the sample](http://127.0.0.1:4350/) if it does not open by itself.
+4. Select **Bill needs a three-way review**, then the order line inside it, to follow those wheels through all four apps.
+5. Open **Outbound** and search for **SO-1002** to see what that customer is still waiting for.
 
-![Smoky Hill Cycles sample dashboard with priority and role filters, inbound progress, returns and source counts](docs/images/overview.png)
+The [product tour](docs/tour.md) shows every screen and has a longer walkthrough. Showing it to your team? There is a [five-minute script and a plan for a trial on your own orders](docs/demo.md).
 
-</details>
+## Install it for real
 
-### See what is still waiting at the dock
+| You want | Do this |
+| --- | --- |
+| **The whole suite on Windows** | Run [BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe). It installs all eight apps, daily backups and automatic updates. |
+| **Only Operations on Windows** | [Unblock and extract the ZIP](docs/install.md#install-operations-alone-on-windows) to a permanent folder and double-click **Launch.cmd**. |
+| **Operations on Linux** | Extract or clone it and run `node server.mjs --root /srv/site-data`. |
 
-![Fictional outbound order with 10 shipped, 2 packed and 18 remaining](docs/images/dispatch.svg)
+The [installation guide](docs/install.md) covers requirements, what gets put on the PC and updates. [Backups](docs/backups.md) and [moving or uninstalling](docs/uninstall.md) have guides of their own.
 
-Search **Outbound** for `SO-1002`. Select `DS-2002` and follow its shipments. When a sale changes after packing, Operations can withhold an unsafe estimate. [Follow the complete shift](docs/guide/Review-a-shift.md) or [see how quantities and balances work](docs/guide/Metrics-and-reports.md).
+## Connect an existing site
 
-## Connect the business suite
+A site is the one local folder where your apps share their records. It holds `site.json` and `outbox`. Operations reads that folder where it is. Nothing moves, and no app database is opened.
 
-Four apps publish to a shared local folder. Operations verifies the manifests and batches, compares linked records and presents a review queue. Corrections stay with the source apps. A verified feed can be empty or out of date. Check the latest records before acting.
+1. Save the full path of the folder, on one line, in a file named `operations-root.txt` beside `server.mjs`.
+2. Start Operations again. The label at the top changes from **Sample data** to **Local site**.
+3. Open **Checks & feeds** and confirm that the apps you use read **Verified**.
 
-[![How four publishers feed the local review, exports and optional summaries](docs/images/suite.svg)](docs/guide/Connect-the-suite.md)
+You can also set `OPERATIONS_DATA_ROOT` or pass `--root`. The [connection guide](docs/connect.md) explains the difference, sets up a new site and covers each app's own settings.
 
-| Publisher | Shared root setting | Evidence |
-| --- | --- | --- |
-| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | `DESK_DATA_ROOT` | Sales, material requirements, fulfillment and return decisions |
-| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | `PURCHASING_DATA_ROOT` | Suppliers, items, stock, orders and receipts |
-| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | `SHIPPING_DATA_ROOT` | Arrivals, departures and supported return links |
-| [Online Ledger](https://github.com/bartytime4life/Accounting) | `LEDGER_DATA_ROOT` | Order-linked vendor bills, payments and corrections |
+## Better with the whole suite
 
-[Sales](https://github.com/bartytime4life/Sales) sends confirmed lines through Desk. [Workflow](https://github.com/bartytime4life/Workflow) can turn saved findings into tasks. [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) protects installations and supports optional draft recovery.
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/suite-map-dark.png">
+  <img alt="Sales sends orders to Demand Desk. Demand Desk, Purchasing, Shipping and Receiving, and Ledger share records through one folder on the PC. Operations reads all four. Workflow turns each finding into a task. A saved daily summary goes back to Sales. Central Storage Backup installs, updates and backs up every app." src="docs/assets/suite-map-light.png" width="860">
+</picture></p>
 
-**Already have a site?** Put its absolute folder path on one line in `operations-root.txt` beside `server.mjs`. Start with `node server.mjs` or **Launch.cmd** on Windows. Explicit `--root` wins over `OPERATIONS_DATA_ROOT`, then the local path file. Without a setting, the dashboard shows a sample. Keep `site.json`, `outbox` and all business files outside the repo.
+Operations compares what other apps share, so by itself it only shows the sample. You do not need all of them on day one. Purchasing and Ledger together already run 9 checks, and all four publishing apps run 19. [See what each app adds](docs/suite.md).
 
-> [!IMPORTANT]
-> Run on a trusted workstation. Operations has no sign-in and listens on loopback. A normal Windows launch can configure and request Central backups. Explicit `--demo` skips that request. Keep exports private. Never put a live database in a synchronized folder.
+## Your data stays yours
 
-## Guides and support
+- **It cannot change your records.** Operations has no edit, approve or delete button, and it never opens another app's database.
+- **It stays on the computer.** The page answers only on that PC. There is no sign-in, so use it on a computer you trust.
+- **It sends nothing out.** The app has no telemetry and makes no internet connection of its own. Windows setup and automatic updates do download files, and they check each one before using it.
+- **It is backed up with the rest.** On Windows, setup adds a daily backup of the installed apps and tests each archive before it counts. [Practice a restore](docs/backups.md#practice-a-restore) before you need one.
 
-| Get started | Run a shift | Manage the installation |
-| --- | --- | --- |
-| [Install and launch](docs/guide/Install-and-launch.md) | [Review a shift](docs/guide/Review-a-shift.md) | [Backups and drafts](docs/guide/Backups-and-drafts.md) |
-| [Connect all four feeds](docs/guide/Connect-the-suite.md) | [Read and export reports](docs/guide/Metrics-and-reports.md) | [Move or uninstall](docs/guide/Move-or-uninstall.md) |
-| [Pilot plan](docs/guide/Client-demo.md) | [Checks and limitations](docs/operating-guide.md) | [Troubleshoot](docs/guide/Troubleshooting.md) |
+[Security and privacy](docs/security.md) lists everything it reads, writes and leaves out.
 
-Use the **?** in the dashboard for help without leaving the review. The [local field guide](docs/guide/Home.md) is included with the source.
+## All the guides
 
-## Engineering and verification
+| Guide | Read it when |
+| --- | --- |
+| [Product tour](docs/tour.md) | You are deciding whether Operations fits |
+| [Data gallery](docs/gallery.md) | You want to see the data, in charts and tables |
+| [Demo and pilot plan](docs/demo.md) | You are showing it to others or trying it on your own orders |
+| [Questions before you choose](docs/faq.md) | You have a quick question |
+| [The Business Suite](docs/suite.md) | You want to see what the other apps add |
+| [Security and privacy](docs/security.md) | You are reviewing it for your business |
+| [Install and launch](docs/install.md) | You are setting it up or updating it |
+| [Connect the suite](docs/connect.md) | You are linking the apps |
+| [Settings](docs/settings.md) | You need an option, a file or a command |
+| [Backups and drafts](docs/backups.md) | You want to know what is protected, and to test it |
+| [Move or uninstall](docs/uninstall.md) | You are changing PCs or removing it |
+| [Review a shift](docs/user-guide.md) | You work with the queue. This is the user guide |
+| [Metrics and reports](docs/reports.md) | You want to know what a number counts, or what an export holds |
+| [The 23 checks](docs/checks.md) | You want to know what one of them means |
+| [How it works](docs/how-it-works.md) | You want to know how files are checked and linked |
+| [Troubleshooting](docs/troubleshooting.md) | Something is not working |
+| [Glossary](docs/glossary.md) | A word is new to you |
+| [Project history](docs/history.md) and [tests against the real apps](docs/verification.md) | You want to see how it was built and proven |
+| [Development](docs/development.md) | You are changing the code |
 
-```sh
-npm test
-npm ci --ignore-scripts
-npm run preview
-npm run test:browser
-```
+The same guides are in the [wiki](https://github.com/bartytime4life/Operations/wiki), and the **?** button in the app opens help that works offline.
 
-The Node suite uses synthetic outboxes. Chrome checks desktop, tablet and touch layouts at five widths. `npm run guide` refreshes the screenshots, data graphics and PDF. `npm run wiki` validates links and builds the wiki without publishing it. See [documentation maintenance](docs/maintaining.md).
+## Good to know before you choose it
 
-[Project history](docs/guide/Project-history.md) · [Four-app and six-app exercises](docs/verification.md) · [File contract](docs/alignment/README.md) · [Reconciliation rules](docs/alignment/reconciliation.json)
+- It reads the four apps in this suite. It does not import from other accounting or ERP systems.
+- Amounts are in US dollars only.
+- It runs on one computer, without sign-in or access from other devices.
+- It reads the full history on every refresh. That suits a small business site, and [the size test](docs/verification.md#size-test) shows how it holds up as records grow.
+- 4 of the 23 checks are waiting for data that no app shares yet. The app marks them **Unavailable**.
+- The Windows suite installer is not code-signed, so Windows may ask you to confirm it.
+
+Built by [Barta AI Solutions](https://bartaaisolutions.com). Get in touch there about setup or a version for your business.

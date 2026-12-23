@@ -1,6 +1,10 @@
-# Four-app verification
+# Tests against the real apps
 
-[Field guide](guide/Home.md) · [Project history](guide/Project-history.md) · [Repeat the demo](guide/Client-demo.md) · [Maintain these checks](maintaining.md)
+This is the test record behind the guides. It names the exact versions of the apps, what each run did and what it showed. It is written for a technical reader. [Project history](history.md) has the short version.
+
+[Four apps](#four-apps) · [Repeat the checks](#repeat-the-checks) · [Returns](#returns-and-mixed-version-sites) · [With Sales](#six-app-check-with-sales) · [Pickup](#pickup-and-cancellation-checks) · [With Workflow](#merged-apps-payments-and-workflow) · [Payments](#vendor-payments-and-corrections) · [Setup and removal](#setup-and-removal) · [Size](#size-test)
+
+## Four apps
 
 On December 22, 2026, the four source applications ran against a temporary site with fictional customers, stock and documents. Operations read the published files via its local report endpoint after each step. No production files or external payment services were used.
 
@@ -15,10 +19,10 @@ The table identifies the builds that produced the saved fixture. A second run fr
 
 ## Results from the source applications
 
-- **Inbound** — DS-0002 required 40 wheels for 20 bikes. MR-0001 led to PR-1001 and PO-1002 at $25 per wheel. Arrival AV-0001 appeared once despite a retry. GR-1003 posted 40 to stock. Purchasing refused a second receipt. Demand Desk showed the need as covered.
-- **Payables** — Ledger approved VI-0001 for $1,000. It refused an excess bill. A recorded payment changed Purchasing from “To pay” to “Paid” and the published Operations balance from $1,000 to $0.
-- **Outbound** — DS-0001 used 10 bikes from opening stock. SH-0001 dispatched four. Shipping refused seven when six were left. SH-0002 dispatched six. Repeated submission did not create another departure. Ledger invoiced $1,800 and $2,700 respectively and rejected a second invoice for the same units.
-- **Reversal** — Cancelling SH-0002 left six units invoiced in Ledger. Operations withheld the remaining quantity while Desk still counted the departure. After sync, Desk stock and the remaining quantity both returned to six, including on repeat sync. Ledger’s four journal entries balanced. The cancellation requires billing review even when the entries balance.
+- **Inbound.** DS-0002 required 40 wheels for 20 bikes. MR-0001 led to PR-1001 and PO-1002 at $25 per wheel. Arrival AV-0001 appeared once despite a retry. GR-1003 posted 40 to stock. Purchasing refused a second receipt. Demand Desk showed the need as covered.
+- **Payables.** Ledger approved VI-0001 for $1,000. It refused an excess bill. A recorded payment changed Purchasing from “To pay” to “Paid” and the published Operations balance from $1,000 to $0.
+- **Outbound.** DS-0001 used 10 bikes from opening stock. SH-0001 dispatched four. Shipping refused seven when six were left. SH-0002 dispatched six. Repeated submission did not create another departure. Ledger invoiced $1,800 and $2,700 respectively and rejected a second invoice for the same units.
+- **Reversal.** Cancelling SH-0002 left six units invoiced in Ledger. Operations withheld the remaining quantity while Desk still counted the departure. After sync, Desk stock and the remaining quantity both returned to six, including on repeat sync. Ledger’s four journal entries balanced. The cancellation requires billing review even when the entries balance.
 
 The invoice amounts above were checked directly in Ledger. Its outbox does not publish customer invoices. OPS01 prompts review using the shipment history alone. It neither establishes an outstanding invoice nor initiates a credit.
 
@@ -34,7 +38,7 @@ npm run preview
 npm run test:browser
 ```
 
-Chrome runs at 1440×900, 1024×768, 768×1024, 390×844 and 320×640. The two phone profiles emulate touch. Checks include navigation, queue counts and filters, order history, browser downloads, the offline sample, the captured cancellation, and the four-source order trace. Screenshots go to `dist/layouts`. CI keeps the **operations-layouts** artifact for seven days. These checks cover Operations in Chrome, without certifying physical devices or other browser engines.
+Chrome runs at 1440×900, 1024×768, 768×1024, 390×844 and 320×640. The two phone profiles emulate touch. Checks include navigation, queue counts and filters, order history, browser downloads, the help page, the offline sample, the captured cancellation, and the four-source order trace. Screenshots go to `dist/layouts`. CI keeps the **operations-layouts** artifact for seven days. These checks cover Operations in Chrome, without certifying physical devices or other browser engines.
 
 ## Returns and mixed-version sites
 
@@ -94,3 +98,32 @@ The new 36 batches contain 37 revisions. PO-1002 received 40 wheels. Voiding PAY
 A separate branch of the test reissued the $1,000 payment on the original bill, then refunded $100. The payment stayed at $1,000, the bill showed $900 paid and $100 credited, and the balance stayed at zero. Ledger withheld approver identities, so R14 lacked evidence for an identity comparison.
 
 [Ledger #49](https://github.com/bartytime4life/Accounting/pull/49) exposed a new bill revision before the corresponding payment revision. Reading between the two updates during reversal or reissue produced a temporary R08 reminder. [Ledger #50](https://github.com/bartytime4life/Accounting/pull/50) published both revisions together in one manifest for each of the five paired changes tested. Both versions agreed at all ten completed checkpoints. Operations also tests the older intermediate states by withholding the corresponding payment revision in memory.
+
+## Setup and removal
+
+On December 23, 2026, the steps in the guides were run against the current main branch of every app: Sales [7eec3d6](https://github.com/bartytime4life/Sales/commit/7eec3d6), Demand Desk [cea1302](https://github.com/bartytime4life/production-demand-desk/commit/cea1302), Purchasing [2cc795a](https://github.com/bartytime4life/purchasing-manager/commit/2cc795a), Shipping [ca8e596](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/commit/ca8e596), Ledger [053724f](https://github.com/bartytime4life/Accounting/commit/053724f), Workflow [269c78e](https://github.com/bartytime4life/Workflow/commit/269c78e) and Central Storage Backup [c2137c6](https://github.com/bartytime4life/Business-Central-storage-Backup/commit/c2137c6). All of it used temporary folders on Linux.
+
+- **All seven apps on one new shared folder.** Each started, answered and created its database. Operations read the folder. The backup app then archived and verified all six databases.
+- **A shared folder with an app that was never opened.** The backup stopped with `Missing sales/sales.sqlite` or the same for another app. After each app was opened once, it succeeded. The [connection guide](connect.md#2-point-each-app-at-it) sets every app at the same time for this reason.
+- **A shared folder without Sales or Workflow data.** With [`CENTRAL_OPERATIONS_SITE=1`](backups.md#if-you-do-not-use-sales-or-workflow), the backup succeeded with the data of the four publishing apps. Without Ledger's data it still stopped, as it should.
+- **A restore, from archive to review.** The backup app checked an archive, unpacked it into a new folder and refused to unpack into the same folder twice. Operations opened the recovered `data/site` and verified all four apps. The site was the captured test site described above, and its database files were stand-ins, so this covers the shared files and not the other apps' own restores.
+- **Deleting the Operations folder.** The next backup failed for the whole suite, in three different installation layouts. After the [documented step](uninstall.md#retire-operations-and-keep-the-suite), it succeeded again, and the earlier archives were still there.
+- **An update while a page was open.** The old process ended, the new one answered, and the open pages came back without an error.
+- **The seven-app Sales test** passed with this version of Operations. It passed again later that day with newer versions of three apps: Sales [b4ae0eb](https://github.com/bartytime4life/Sales/commit/b4ae0eb), Demand Desk [8257f89](https://github.com/bartytime4life/production-demand-desk/commit/8257f89) and Purchasing [340f5d5](https://github.com/bartytime4life/purchasing-manager/commit/340f5d5).
+
+The backup app, its scheduled tasks and the installer are made for Windows. These runs used the real backup code with the Windows parts replaced, so they do not show that every step works on a given PC.
+
+## Size test
+
+Operations reads the whole history on every refresh. `node scripts/size.mjs` copies the sample's documents under new numbers and times the reading, checking and reporting. On December 23, 2026, on a 4-core Linux machine with Node.js 24:
+
+| Record changes | Files | One refresh |
+| ---: | ---: | ---: |
+| 84 (the sample) | 54 | 0.01 s |
+| 4,037 | 2,827 | 0.1 s |
+| 20,117 | 14,107 | 0.5 s |
+| 40,217 | 28,207 | 1 s |
+
+These times leave out the browser. With the largest site, opening the page took about 2.5 seconds in Chromium on the same machine. Windows opens many small files more slowly, above all with a virus scanner, so expect longer times there. This was not measured on Windows.
+
+**Next:** [project history](history.md) or [development](development.md).
