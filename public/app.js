@@ -39,6 +39,49 @@ const access = { manager:'Manager', member:'Member', viewer:'Read only' };
 let data, page = 'mine', filter = 'open', query = '', duty = '', active, busy = false, editing = false, timer;
 const canWrite = () => data.user.role !== 'viewer';
 
+
+// Keep the original controls and edit version while the new process authenticates
+// the owner. Never send a draft to the server or replay an interrupted submit.
+let parked;
+window.suiteEditor = {busy: () => busy};
+function requireLogin() {
+  if (!data) return;
+  if (drawer.open) {
+    parked = {
+      owner:data.user.login, role:data.user.role, active, editing, page, query, filter, duty,
+      focus:document.activeElement, scroll:drawer.scrollTop, nodes:[...drawer.childNodes]
+    };
+    drawer.close();
+    drawer.replaceChildren();
+  }
+  data = active = null;
+  editing = false;
+  page = 'mine';
+  query = '';
+  filter = 'open';
+  duty = '';
+  auth(false);
+}
+window.addEventListener('suite-reconnected', async () => {
+  if (!data) return;
+  const owner = data;
+  try {
+    const {user} = await api('session');
+    if (data === owner && (user?.login !== owner.user.login || user.role !== owner.user.role)) requireLogin();
+  } catch { /* The next authenticated request also checks the account. */ }
+});
+function resumeEditor() {
+  if (!parked || parked.owner !== data.user.login || parked.role !== data.user.role) return;
+  const draft = parked;
+  parked = null;
+  ({active, editing, page, query, filter, duty} = draft);
+  render();
+  drawer.replaceChildren(...draft.nodes);
+  drawer.showModal();
+  draft.focus?.focus({preventScroll:true});
+  drawer.scrollTop = draft.scroll;
+}
+
 async function api(path, body) {
   const res = await fetch('/api/' + path, body ? {
     method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body)
@@ -46,9 +89,7 @@ async function api(path, body) {
   const reply = await res.json();
   if (!res.ok) {
     if (res.status === 401 && !['login','password'].includes(path)) {
-      drawer.close();
-      data = null;
-      auth(false);
+      requireLogin();
     }
     throw Error(reply.error || 'Check the Workflow server.');
   }
@@ -465,6 +506,7 @@ document.addEventListener('submit', e => {
     drawer.close();
     if (form.id === 'password') { data = null; auth(false); return toast('Sign in with your new password.'); }
     await refresh();
+    if (form.id === 'login') resumeEditor();
     if (form.id === 'create') toast('Task added');
   });
 });
