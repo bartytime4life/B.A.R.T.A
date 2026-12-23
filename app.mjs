@@ -23,6 +23,7 @@ let backup = null,
   db = null,
   needs = null,
   arrivals = null,
+  returns = null,
   bills = null,
   feedVersion,
   period = 30,
@@ -144,7 +145,7 @@ async function api(path, body) {
 function accept(state) {
   if (revision > state.revision) return;
   ({ user, revision, users, roles, db, backup, shared } = state);
-  ({ needs, arrivals, bills, feedVersion } = state);
+  ({ needs, arrivals, returns, bills, feedVersion } = state);
   stale = false;
   document.body.classList.remove("locked");
   render();
@@ -212,7 +213,7 @@ async function save(command) {
           ),
         );
       ({ user, revision, users, roles, db, backup, shared } = latest);
-      ({ needs, arrivals, bills, feedVersion } = latest);
+      ({ needs, arrivals, returns, bills, feedVersion } = latest);
       behind = true;
     }
   }
@@ -652,6 +653,116 @@ function arrivalDetail(a) {
       (a.problem ? "<br>Correct it in Shipping &amp; Receiving." : "") +
       "</p>" +
       (o ? btn("View " + o.id, () => detail(o)) : ""),
+  );
+}
+// Goods that Shipping & Receiving sent back to a vendor.
+function goingBack() {
+  // Both lists come from the same folder, so its problems show once, above, if they can.
+  if (!returns || (!returns.rows.length && !returns.error)) return "";
+  return (
+    '<section class="card table needs"><div class="toolbar"><h2>Vendor returns</h2></div>' +
+    (returns.error && returns.error !== arrivals?.error
+      ? '<p class="danger">The files from Shipping &amp; Receiving could not be used: ' +
+        esc(returns.error) +
+        " The list below may be out of date.</p>"
+      : "") +
+    (returns.rows.length
+      ? table([
+          ["Shipment", "Order", "Supplier", "Shipped", "Items", "Next step"],
+          returns.rows.map((s) =>
+            row(
+              [
+                esc(s.id),
+                esc(s.order ?? ""),
+                esc(s.supplier),
+                s.date ? date(s.date) : "",
+                esc(s.lines.map((l) => l.qty + " × " + l.name).join(", ")),
+                !can("Receiver")
+                  ? "Waiting"
+                  : s.cancelled
+                    ? "Cancelled · Put back in stock"
+                    : "Take out of stock",
+              ],
+              () => returnDetail(s),
+            ),
+          ),
+        ])
+      : "") +
+    "</section>"
+  );
+}
+function returnDetail(s) {
+  if (!can("Receiver"))
+    return show(s.id, "<p>A Receiver or Admin can settle this return.</p>");
+  if (s.cancelled)
+    return show(
+      s.id + " was cancelled",
+      "<p>Put the units that were taken out for it back where they came from.</p>" +
+        btn(
+          "Put back in stock",
+          () => change({ type: "vendorReturn", id: s.id }),
+          "",
+          "primary",
+        ) +
+        " " +
+        btn("Already corrected", () =>
+          change({ type: "vendorReturn", id: s.id, byHand: true }),
+        ),
+    );
+  form(
+    "Take " + s.id + " out of stock",
+    '<p class="wide">Enter 0 for units that never went into stock, such as damaged ones left out of the receipt.</p>' +
+      s.lines
+        .map((l) => {
+          const x = db.inventory.find((x) => x.id === l.sku);
+          if (!x)
+            return (
+              '<p class="wide">' +
+              esc(l.qty + " × " + l.name) +
+              " is not in Inventory, so nothing is taken out.</p>"
+            );
+          const serial =
+            tracked(x) && x.tracking.toLowerCase().includes("serial");
+          const marks = [
+            l.lot && "Lot " + l.lot,
+            l.serials.length && "Serials " + l.serials.join(", "),
+          ].filter(Boolean);
+          const has = (path) => (x.balances[path] || 0) >= l.qty;
+          return (
+            field(
+              esc(l.name) + " (" + esc(x.unit) + ")",
+              "q" + l.line,
+              l.qty,
+              "number",
+              'required step="1" min="0" max="' + l.qty + '"',
+            ) +
+            (serial
+              ? ""
+              : chooseBin(
+                  "Take from",
+                  "bin" + l.line,
+                  has(x.defaultBin)
+                    ? x.defaultBin
+                    : binList().find((b) => has(b.path))?.path,
+                  x,
+                )) +
+            (marks.length
+              ? '<p class="wide">' + esc(marks.join(" · ")) + "</p>"
+              : "")
+          );
+        })
+        .join(""),
+    "Take out of stock",
+    (v) =>
+      change({
+        type: "vendorReturn",
+        id: s.id,
+        lines: s.lines.map((l) => ({
+          line: l.line,
+          qty: Number(v["q" + l.line] ?? 0),
+          bin: v["bin" + l.line],
+        })),
+      }),
   );
 }
 // Material requirements shared by the Production Demand Desk.
@@ -2681,7 +2792,7 @@ function listing() {
     (page === "Counts" ? countOverview() : "") +
     (page === "Inventory" ? stockOverview() : "") +
     (page === "Requisitions" ? production() : "") +
-    (page === "Receiving" ? atDock() : "") +
+    (page === "Receiving" ? atDock() + goingBack() : "") +
     (page === "Invoices"
       ? ledgerBills() +
         (db.invoices.length

@@ -199,4 +199,13 @@ An arrival can be posted once. Its number is shared on the receipt, so Shipping 
 
 If a file is missing or was altered, the list keeps the last arrivals it could trust and says why. Demo workspaces do not show it.
 
+### Returns to vendors
+
+Shipping & Receiving records goods that go back to a vendor. **Receiving → Vendor returns** lists each one that left.
+
+1. Open a row. Check the quantities and bins. Enter 0 for units that never went into stock, such as damaged ones left out of the receipt.
+2. Press **Take out of stock**. Serial numbers and lots are the ones recorded at the dock.
+
+This happens once for each shipment. If the shipment is cancelled later, the row comes back and puts the same units back. The order keeps its received quantity, so order any replacement again. Record the vendor's credit on its bill in Ledger.
+
 Run `node verify.mjs` for role, workflow, database restart and backup tests. With Chrome installed, `npm ci` and `npm test` also run two-session browser tests on port 4397 using an isolated in-memory database. The optional TEST_DESK environment variable selects a connected checkout for the browser test and requires ports 3000 and 4320 to be free. Lucide and Inter license files are included in assets.

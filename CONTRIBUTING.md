@@ -22,8 +22,9 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 | outbox.mjs, outbox.test.mjs | Supplier numbers, and the files shared with Ledger and Production Demand Desk |
 | needs.mjs, needs.test.mjs | What production needs, read from the Production Demand Desk and turned into requests |
 | arrivals.mjs, arrivals.test.mjs | What reached the dock, read from Shipping & Receiving and posted as receipts |
+| returns.mjs, returns.test.mjs | Goods sent back to vendors, read from Shipping & Receiving and taken out of stock |
 | bills.mjs, bills.test.mjs | Vendor bills and their status, read from Ledger |
-| fixtures/desk, fixtures/ledger, fixtures/shipping | Files written by those apps' own code, for the tests. Do not edit them by hand |
+| fixtures/desk, fixtures/ledger, fixtures/returns, fixtures/shipping | Files written by those apps' own code, for the tests. Do not edit them by hand |
 | docs/alignment/, alignment.test.mjs | Shared contract with Ledger, Production Demand Desk and Shipping & Receiving, identical in all four repositories, and its check |
 
 ## Change and test

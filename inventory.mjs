@@ -23,7 +23,7 @@ function count(n, min = 0, max = 1000000) {
 }
 export const stock = (db, id) => db.inventory.find((x) => x.id === id);
 const home = "MAIN/GENERAL";
-function bin(db, path) {
+export function bin(db, path) {
   valid(typeof path === "string", "Select a warehouse and bin.");
   const [site, code] = path.split("/");
   const found = db.warehouses
