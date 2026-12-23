@@ -11,12 +11,12 @@ Workflow is one of eight apps that run a small manufacturer or workshop together
 
 | App | Its job | What Workflow gets from it | Its guide |
 | --- | --- | --- | --- |
-| **Sales** | Quotes and customer orders | The order number on each sale, through Demand Desk. [An export](setup.md#add-a-sales-export) adds orders that were not sent yet | [Sales](https://github.com/bartytime4life/Sales/blob/main/docs/README.md) |
-| **Production Demand Desk** | Plans production and works out which parts are needed | Sales, needed parts and counted returns | [Demand Desk](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/README.md) |
-| **Purchasing Manager** | Requests, approvals, orders, receipts and stock | Requests, orders, receipts and vendor names | [Purchasing](https://github.com/bartytime4life/purchasing-manager#readme) |
+| **Sales** | Quotes and customer orders | The order number on each sale, through Demand Desk. [An export](setup.md#add-a-sales-export) adds orders that were not sent yet | [Sales wiki](https://github.com/bartytime4life/Sales/wiki) |
+| **Production Demand Desk** | Plans production and works out which parts are needed | Sales, needed parts and counted returns | [Demand Desk wiki](https://github.com/bartytime4life/production-demand-desk/wiki) |
+| **Purchasing Manager** | Requests, approvals, orders, receipts and stock | Requests, orders, receipts and vendor names | [Purchasing wiki](https://github.com/bartytime4life/purchasing-manager/wiki) |
 | **Shipping & Receiving** | What arrives at the dock and what leaves it | Arrivals, returns and shipments | [Shipping](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving#readme) |
 | **Ledger**, in the Accounting repository | Bills, invoices and payments | Vendor bills for shared orders, payments, and customer names if you choose | [Accounting](https://github.com/bartytime4life/Accounting#readme) |
-| **Operations** | Compares the records and lists what disagrees | The same checks, which are built into Workflow | [Operations](https://github.com/bartytime4life/Operations#readme) |
+| **Operations** | Compares the records and lists what disagrees | The same checks, which are built into Workflow | [Operations wiki](https://github.com/bartytime4life/Operations/wiki) |
 | **Workflow** | Who has to do what next | | You are here |
 | **Central Storage Backup** | Installs, updates and backs up all of them | Nothing. It protects Workflow’s data | [Backup and installer](https://github.com/bartytime4life/Business-Central-storage-Backup#readme) |
 
