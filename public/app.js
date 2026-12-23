@@ -14,7 +14,6 @@ const icons = {
   people:'M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M13 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M17 4a4 4 0 0 1 0 7m1 4q4 1 3 6',
   refresh:'M20 4v6h-6m6 0a8 8 0 1 0-1 7',
   search:'M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0M15.5 15.5 21 21',
-  export:'M12 3v12m-5-5 5 5 5-5M4 20h16',
   logout:'M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5',
   info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.5'
 };
@@ -95,8 +94,7 @@ function render() {
   const { user, site, demo } = data;
   const manager = user.role === 'manager';
   if (page === 'team' && (!manager || demo)) page = 'mine';
-  const loaded = Object.values(data.feeds).filter(f => f.state === 'verified').length;
-  const sources = Object.entries(data.feeds).filter(([m, f]) => m !== 'sales' || f.state !== 'missing').length || 5;
+  const loaded = Object.values(data.feeds).filter(f => ['verified','exported','linked'].includes(f.state) || f.computed).length;
   const nav = Object.entries(pages).filter(([id]) => id !== 'team' || (manager && !demo)).map(([id, label]) =>
     `${id === 'connections' ? '<span class="eyebrow extra">Settings</span>' : ''}
     <button data-page="${id}" class="nav ${id === page ? 'active' : ''}" ${id === page ? 'aria-current="page"' : ''}>${icon(id)}${label}</button>`).join('');
@@ -104,7 +102,7 @@ function render() {
   app.innerHTML = `<div class="shell"><aside>${brand}
     <nav aria-label="Workspace"><span class="eyebrow">Workspace</span>${nav}</nav>
     <div class="bottom">
-      <div class="site-switch"><b>${esc(site?.name || 'Local workspace')}</b><small>${demo ? 'Sample workspace' : `${loaded} of ${sources} sources loaded`}</small></div>
+      <div class="site-switch"><b>${esc(site?.name || 'Local workspace')}</b><small>${demo ? 'Sample workspace' : loaded + ' of 6 sources available'}</small></div>
       <div class="profile">${avatar(user.login)}
         <div class="grow">${demo ? 'alex' : `<button data-action="password" title="Change password">${esc(user.login)}</button>`}
         <br><small>${access[user.role]}</small></div>
@@ -179,39 +177,46 @@ function mine() {
 }
 
 const filters = { open:['All open', open], late:['Late', late], soon:['Due in 7 days', soon], free:['Nobody yet', t => open(t) && !t.assignee],
-  blocked:['Blocked', t => open(t) && t.blocked], check:['Problems', t => open(t) && t.source === 'finding'], finished:['Finished', t => !open(t)] };
+  blocked:['Blocked', t => open(t) && t.blocked], check:['Problems', t => open(t) && (t.source === 'finding' || ['publication','coverage'].includes(t.kind))], unavailable:['Unavailable', t=>open(t)&&!t.listed], finished:['Finished', t => !open(t)] };
 function all() {
   return `<section class="card panel"><div class="between toolbar">
     <div class="filters" aria-label="Task filters">${Object.entries(filters).map(([id, [label, test]]) =>
       `<button class="chip ${id === filter ? 'active' : ''}" data-filter="${id}" aria-pressed="${id === filter}">${label}<span>${data.tasks.filter(test).length}</span></button>`).join('')}</div>
     <div class="row tools"><select id="duty" aria-label="Duty"><option value="">All duties</option>${Object.entries(data.duties).map(([id, label]) =>
-      `<option value="${id}" ${id === duty ? 'selected' : ''}>${label}</option>`).join('')}</select>${search('Search tasks or records…')}${tool('export', 'export', 'Export these tasks as CSV')}</div></div>
+      `<option value="${id}" ${id === duty ? 'selected' : ''}>${label}</option>`).join('')}</select>${search('Search tasks or records…')}</div></div>
+    <div class="export-row"><small id="matchCount"></small>${button('export','Export CSV','slim')}</div>
     <div id="results"></div></section>`;
 }
 const search = prompt => `<label class="search">${icon('search')}<input id="search" type="search" value="${esc(query)}" placeholder="${prompt}" aria-label="${prompt}"></label>`;
 const includes = text => text.toLowerCase().includes(query.toLowerCase().trim());
-const shown = () => {
+function matchingTasks() {
   const rows = data.tasks.filter(t => filters[filter][1](t) && (!duty || t.duty === duty) &&
-    includes([t.id, t.title, t.detail, t.assignee, ...t.refs, ...t.sales].join(' ')));
-  return filter === 'finished' ? rows : rows.sort(order);
-};
-// Exports what the filters and search show.
+    includes([t.id, t.title, t.detail, t.assignee, apps[t.app], data.duties[t.duty], ...t.refs, ...t.sales].join(' ')));
+  if (filter !== 'finished') rows.sort(order);
+  return rows;
+}
 function exportTasks() {
-  const status = t => t.state === 'done' ? 'Finished' : t.state === 'closed' ? t.confirm ? 'Marked done' : 'Closed' : t.blocked ? 'Blocked' : 'Open';
-  const rows = [['Task','Title','Details','Duty','Assigned to','Due','Status','Priority','Records','App','Reason'],
-    ...shown().map(t => [t.id, t.title, t.detail, data.duties[t.duty], t.assignee, t.due, status(t), t.severity, t.refs.join(' '), apps[t.app], t.blocked ?? t.reason])];
-  // A leading quote stops spreadsheets from running typed text as a formula.
-  const cell = value => { const s = String(value ?? ''); return '"' + (/^[\s\uFEFF]*[=+@-]/.test(s) ? "'" : '') + s.replaceAll('"', '""') + '"'; };
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['\uFEFF' + rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n'], { type:'text/csv;charset=utf-8' }));
-  a.download = `${data.demo ? 'Sample-' : ''}Workflow-${data.today}.csv`;
+  const quote = value => {
+    const raw = String(value ?? '');
+    const text = /^[\s\uFEFF]*[=+@-]/.test(raw) ? "'" + raw : raw;
+    return '"' + text.replaceAll('"','""') + '"';
+  };
+  const rows = [['Task','Department','Duty','Owner','Due','Status','References','Blocked because'],
+    ...matchingTasks().map(t => [t.title,apps[t.app] ?? 'Manual',data.duties[t.duty],t.assignee,t.due,
+      open(t) && !t.listed ? 'unavailable' : t.blocked ? 'blocked' : t.state,t.refs.join(' '),t.blocked])];
+  const body = rows.map(r=>r.map(quote).join(',')).join('\r\n') + '\r\n';
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\uFEFF',body],{type:'text/csv;charset=utf-8'}));
+  a.download=(data.demo?'Sample-':'')+'Workflow-'+data.today+'.csv';
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 function showResults() {
   const target = $('#results');
   if (page === 'orders') { target.innerHTML = saleRows(); return paint(target); }
-  const rows = shown();
+  const rows=matchingTasks();
+  $('#matchCount').textContent=plural(rows.length, 'matching task');
+  $('[data-action="export"]').disabled=!rows.length;
   target.innerHTML = rows.length ? taskList(rows) + `<div class="foot">${plural(rows.length, 'task')}</div>`
     : empty(data.tasks.some(open) || query || filter !== 'open' ? 'No matching tasks' : 'All clear',
       data.site ? 'New steps appear here when the other apps publish them.' : 'Connect the other apps, or add a task by hand.',
@@ -251,22 +256,22 @@ function saleRows() {
 
 function connections() {
   const about = {
+    sales:`${data.feeds.sales?.references ?? 0} distinct order references in Demand Desk. ${data.feeds.sales?.records != null ? data.feeds.sales.records + ' rows in the optional export. Check its site and date in Sales.' : 'Pending bookings can also be checked with an optional Sales CSV.'}`,
     desk:'Sales, returns and the parts each sale needs.', purchasing:'Purchase requests, orders, receipts and vendors.',
     shipping:'Arrivals at the dock and shipments that left.', ledger:'Vendor bills for shared orders. Customer invoices and credits stay private to Ledger, so people confirm those here.',
-    sales:'Confirmed orders not yet sent to Demand Desk, from an order list somebody exports. Optional.',
-    operations:'Problems found by the latest saved check. Run Operations with --watch to save one each night.'
+    operations:data.feeds.operations?.computed ? 'Workflow ran the included Operations checks on the latest shared files. No summary was written.' : 'Problems from the latest saved Operations check. Run Operations with --watch to save one each night.'
   };
-  const label = { missing:'No files', verified:'Files verified', invalid:'Check files', sample:'Sample' };
+  const label = { linked:'Linked via Desk', exported:'Export loaded', missing:'No files', verified:'Files verified', invalid:'Check files', sample:'Sample' };
   return `<p class="muted">Workflow reads the files each app publishes and never changes them. A verified feed describes saved files, not a live server check.</p>
     <section class="grid connect">${Object.entries(about).map(([m, note]) => {
       const f = data.feeds[m] ?? { state:'missing' };
       const bills = m === 'ledger' && f.state === 'verified' && !f.types.includes('vendor_invoice');
       return `<div class="card info-card"><div class="between"><h3>${apps[m]}</h3>${link(m, 'Open')}</div>
-        <div class="row wrap status">${badge(f.state, !data.site ? 'Not connected' : m === 'sales' ? { ...label, missing:'Not in use', verified:'Export loaded' }[f.state] : label[f.state])}<small>${f.latestAt ? (m === 'sales' ? 'File saved ' : '') + date(f.latestAt.slice(0,10)) : ''}</small></div>
+        <div class="row wrap status">${badge(f.computed ? 'verified' : f.state, data.site ? f.computed ? 'Computed here' : label[f.state] : 'Not connected')}<small>${f.latestAt ? date(f.latestAt.slice(0,10)) : ''}</small></div>
         <p class="muted">${note}</p>
         ${f.issue ? `<div class="message warn">${esc(f.issue)}</div>` : ''}
         ${bills ? '<div class="message">Ledger has not shared any vendor bills yet, so missing bills are not listed.</div>' : ''}
-        ${f.stale ? '<div class="message">Other apps have published since this check. Its problems may already be fixed.</div>' : ''}</div>`;
+        ${f.stale ? '<div class="message">The saved Operations summary is out of date. This queue uses a fresh check.</div>' : ''}</div>`;
     }).join('')}</section>
     ${data.since ? `<p class="muted foot">Customer invoices and credits are listed for goods that moved on or after ${date(data.since)}.</p>` : ''}`;
 }
@@ -302,7 +307,7 @@ async function detail(id) {
   panel(esc(t.title), `
     <div class="row wrap">${dueBadge(t)}${t.severity === 'high' ? badge('late', 'High priority') : ''}${badge('plain', data.duties[t.duty])}<small>Task ${t.id}</small></div>
     <p>${prose(t.detail) || 'No description.'}</p>
-    ${t.action ? `<div class="message">${icon('arrow')}<div>${esc(t.action)}</div></div>` : ''}
+    ${t.action && t.listed ? `<div class="message">${icon('arrow')}<div>${esc(t.action)}</div></div>` : ''}
     ${t.blocked && open(t) ? `<div class="message warn"><div><b>Blocked.</b> ${esc(t.blocked)}</div></div>` : ''}
     ${t.waits.length && open(t) ? `<div class="message warn">Parts for this sale are still open: ${esc(t.waits.join(', '))}.</div>` : ''}
     ${open(t) && !t.listed ? '<div class="message warn">The records behind this task are missing or damaged right now. Check the source app before you act.</div>' : ''}
@@ -316,8 +321,9 @@ async function detail(id) {
       <button class="button">Hand over</button></form>` : ''}
     ${canWrite() ? `<form id="note" class="segment stack"><label>${act && (manager || own) ? t.confirm ? 'Note, why it is blocked, or how it was done' : 'Note, or why it is blocked or closed' : 'Note'}<textarea name="note" rows="2" maxlength="1200" required></textarea></label>
       <div class="row wrap"><button class="button">Add note</button>
-      ${act && (manager || own) ? `${t.blocked ? '' : '<button class="button" name="block" value="1">Mark blocked</button>'}<button class="button ${t.confirm ? 'primary' : 'ghost danger'}" name="close" value="1">${t.confirm ? 'Mark done' : 'Close anyway'}</button>` : ''}</div>
-      ${act && !t.confirm ? `<small>This task finishes by itself once ${esc(t.source === 'finding' ? 'a new Operations check no longer finds the problem' : t.kind === 'handoff' ? 'a newer Sales export shows the order was sent' : apps[t.app] + ' publishes the change')}. Closing it here changes nothing in the other apps.</small>` : ''}</form>` : ''}
+      ${act && !t.blocked && (manager || own) ? '<button class="button" name="block" value="1">Mark blocked</button>' : ''}
+      ${act && t.listed && (manager || own) ? `<button class="button ${t.confirm ? 'primary' : 'ghost danger'}" name="close" value="1">${t.confirm ? 'Mark done' : 'Close anyway'}</button>` : ''}</div>
+      ${act && !t.confirm ? `<small>This task finishes by itself once ${esc(t.source === 'finding' ? 'a new Operations check no longer finds the problem' : apps[t.app] + ' publishes the change')}. Closing it here changes nothing in the other apps.</small>` : ''}</form>` : ''}
     <section class="stack segment"><h3>Activity</h3><ul class="history" id="history"></ul></section>`,
   canWrite() ? [act && !own && (!t.assignee || manager) ? button('take', 'Take this task', 'primary') : '',
     act && t.assignee && (own || manager) ? button('release', 'Release') : '',
@@ -334,6 +340,8 @@ function saleDetail(id) {
   const tasks = openFor(id);
   panel(s.id, `<div><h3>${s.qty} × ${esc(s.label)}</h3><p class="muted">${esc([s.customer, s.reference, 'Due ' + date(s.due)].filter(Boolean).join(' · '))}</p></div>
     ${track(s)}
+    ${s.dispatch ? `<section class="counts" aria-label="Dispatch quantities">${[['Shipped',s.dispatch.shipped],['Packed',s.dispatch.packed],['Left to pack',s.dispatch.remaining]].map(([name,n])=>
+      `<div><small>${name}</small><b>${n==null?'Unknown':esc(n)}</b></div>`).join('')}</section>` : ''}
     <section class="stack segment"><h3>What happens next</h3>${tasks.length ? taskList(tasks) : '<p class="muted">No open tasks for this sale.</p>'}</section>
     <section class="stack segment"><h3>Linked records</h3>${s.documents.length ? `<ul class="docs">${s.documents.map(d =>
       `<li><div><b>${esc(d.id)}</b> · ${esc(d.what)}<br><small>${esc(apps[d.app])}</small></div>${badge('', words(d.status))}</li>`).join('')}</ul>`
@@ -400,6 +408,7 @@ async function execute(target) {
     return;
   }
   switch (d.action) {
+    case 'export': return exportTasks();
     case 'clear': query = ''; filter = 'open'; duty = ''; return render();
     case 'refresh': await refresh(true); return toast('Records refreshed');
     case 'new': return taskForm();
@@ -410,7 +419,6 @@ async function execute(target) {
     case 'take': return change(active, { action:'take' }, 'This task is yours');
     case 'release': return change(active, { action:'release' }, 'Task released');
     case 'unblock': return change(active, { action:'unblock' }, 'Task unblocked');
-    case 'export': return exportTasks();
     case 'reopen': return change(active, { action:'reopen' }, 'Task reopened');
   }
 }

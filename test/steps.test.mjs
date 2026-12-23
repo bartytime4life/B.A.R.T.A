@@ -132,27 +132,3 @@ test('files published by the four real apps produce the expected steps', t => {
   assert.ok(find(second, 'invoice:SH-0001'));
   assert.ok(second.steps.some(s => s.kind === 'credit'));
 });
-
-test('an exported Sales order is a task until an export shows it was sent', () => {
-  const order = extra => new Map([['SO-1006-5e1f0a06', { id:'SO-1006', ref:'SO-1006-5e1f0a06', stage:'confirmed', due:'2027-01-08', review:false, started:false, ...extra }]]);
-  const work = orders => read(demoSnapshot(), report, { ...when, orders });
-  const task = find(work(order()), 'handoff:SO-1006-5e1f0a06');
-  assert.deepEqual([task.app, task.duty, task.due, task.severity, task.refs], ['sales', 'planner', '2027-01-08', 'medium', ['SO-1006-5e1f0a06']]);
-  assert.equal(find(work(order({ stage:'retry', started:true })), task.key).severity, 'high');
-  for (const stage of ['sent','cancelled','quote']) {
-    const done = work(order({ stage }));
-    assert.equal(find(done, task.key), undefined);
-    assert.equal(done.settled(task), true, stage);
-  }
-  // No export, an unreadable one or a filtered one proves nothing.
-  assert.equal(work(null).settled(task), false);
-  assert.equal(work(new Map()).settled(task), false);
-});
-
-test('a Sales order that Demand Desk already knows links to its sales and warns against booking twice', () => {
-  const ref = 'SO-1002-5e1f0a02';
-  const work = read(demoSnapshot(), report, { ...when, orders:new Map([[ref, { id:'SO-1002', ref, stage:'confirmed', due:'2027-01-08', review:false, started:false }]]) });
-  const task = find(work, 'handoff:' + ref);
-  assert.deepEqual([task.refs, task.sales, task.severity], [[ref, 'DS-2002', 'DS-2003'], ['DS-2002', 'DS-2003'], 'high']);
-  assert.match(task.action, /Never book a second order/);
-});

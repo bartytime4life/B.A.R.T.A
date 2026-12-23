@@ -4,12 +4,14 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { buildServer } from '../server.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const out = new URL('../dist/layouts/', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1');
+const out = fileURLToPath(new URL('../dist/layouts/', import.meta.url));
 mkdirSync(out, { recursive:true });
-const browser = await chromium.launch(process.env.CI ? { channel:'chrome' } : {});
+const browser = await chromium.launch(process.env.BROWSER_EXE ? { executablePath:process.env.BROWSER_EXE }
+  : process.env.CI ? { channel:'chrome' } : {});
 
 async function exercise(width, height) {
   const server = buildServer({ demo:true, links:{ purchasing:'http://127.0.0.1:4320' } });
@@ -53,32 +55,33 @@ async function exercise(width, height) {
     await view('all');
     await capture('all');
     await page.locator('#search').fill('SH-8005');
-    await page.getByRole('button', { name:'Invoice shipped goods' }).click();
+    const [download] = await Promise.all([page.waitForEvent('download'), click('export')]);
+    assert.equal(download.suggestedFilename(), 'Sample-Workflow-2026-12-22.csv');
+    const csv = readFileSync(await download.path(), 'utf8').replace(/^\uFEFF/, '');
+    assert.equal(csv.split(/\r?\n/)[0].replaceAll('"', ''), 'Task,Department,Duty,Owner,Due,Status,References,Blocked because');
+    assert.match(csv, /SH-8005/);
+    assert.doesNotMatch(csv, /Called the vendor|Request parts/);
+    await page.getByRole('button', { name:'Verify customer billing' }).click();
     await click('take');
     await page.locator('#history', { hasText:'Took this task' }).waitFor();
     await page.locator('#note textarea').fill('Invoice posted.');
     await page.getByRole('button', { name:'Mark done' }).click();
     await page.getByText('Marked done').first().waitFor();
     await click('close');
-    // Block a task, find it again and export what the filter shows.
+    // Block a task, find it again and export the reason as text, not a formula.
     await page.locator('#search').fill('');
-    await page.getByRole('button', { name:'Send order to Demand Desk' }).click();
+    await page.getByRole('button', { name:'Chase late delivery' }).click();
     await click('take');
     await page.locator('#history', { hasText:'Took this task' }).waitFor();
-    await page.locator('#note textarea').fill('=1+1 waiting on the customer');
+    await page.locator('#note textarea').fill('=1+1 waiting on the vendor');
     await page.getByRole('button', { name:'Mark blocked' }).click();
     await page.locator('#history', { hasText:'Marked blocked' }).waitFor();
     await capture('blocked');
     await click('close');
     await page.locator('[data-filter="blocked"]').click();
     assert.equal(await page.locator('.task').count(), 1);
-    const saved = page.waitForEvent('download');
-    await click('export');
-    const file = await saved;
-    assert.equal(file.suggestedFilename(), 'Sample-Workflow-2026-12-22.csv');
-    const lines = readFileSync(await file.path(), 'utf8').trim().split('\r\n');
-    assert.equal(lines.length, 2);
-    assert.match(lines[1], /"Blocked","medium","SO-1006-5e1f0a06","Sales","'=1\+1 waiting on the customer"$/);
+    const [blocked] = await Promise.all([page.waitForEvent('download'), click('export')]);
+    assert.match(readFileSync(await blocked.path(), 'utf8'), /"blocked","[^"]*PO-4002[^"]*","'=1\+1 waiting on the vendor"\r\n$/);
     await click('new');
     await page.locator('[name=title]').fill('Count finished bikes');
     await page.locator('[name=duty]').selectOption('shipper');
@@ -95,10 +98,12 @@ async function exercise(width, height) {
     await capture('sale');
     await click('close');
     await view('connections');
+    assert.equal(await page.locator('.connect .info-card').count(), 6);
+    await page.locator('.connect .info-card h3').filter({ hasText:'Sales' }).waitFor();
     await capture('connections');
     assert.deepEqual(errors, []);
   } finally { await page.close(); server.close(); server.closeAllConnections(); }
 }
-try { for (const [w, h] of [[1440,900],[1024,768],[768,1024],[390,844]]) await exercise(w, h); }
+try { for (const [w, h] of [[1440,900],[1024,768],[768,1024],[390,844],[320,740]]) await exercise(w, h); }
 finally { await browser.close(); }
 console.log('Layouts passed. Screenshots are in dist/layouts.');

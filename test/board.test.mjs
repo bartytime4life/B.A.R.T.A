@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { Accounts } from '../lib/accounts.mjs';
@@ -101,6 +104,127 @@ test('manual tasks are checked, saved once and left alone by the records', t => 
   for (const bad of [{ title:'' }, { duty:'boss' }, { duty:'constructor' }, { due:'2027-02-30' }, { ref:'<b>' }, { title:'x'.repeat(121) }, { request:'' }, { title:5 }]) {
     assert.throws(() => board.create({ ...input, request:'request-2', ...bad }, ann), status(400));
   }
+});
+
+test('changed evidence invalidates pending edits once even when the basis is unchanged', t => {
+  const { sync, task, act, events } = setup(t);
+  sync([step()]);
+  act(ann, 'take');
+  let current = step();
+  for (const patch of [{ due:'2027-01-15' }, { refs:['PR-0001','MR-0004'] }, { detail:'New delivery date.' },
+    { waits:['MR-0004'] }, { basis:'6', detail:'6 × TUBE requested.' }]) {
+    const before = task(), logs = events();
+    current = { ...current, ...patch };
+    sync([current]);
+    sync([current]);
+    assert.equal(task().version, before.version + 1);
+    assert.equal(task().assignee, ann.login);
+    assert.throws(() => act(ann, 'close', { version:before.version, note:'Old decision' }), status(409));
+    assert.throws(() => act(ann, 'note', { version:before.version, note:'Old count' }), status(409));
+    assert.deepEqual(events(), ['Updated from the shared records', ...logs]);
+  }
+});
+
+test('loss and return of a source each invalidate old versions and keep the assignment and history', t => {
+  const { board, sync, task, act, events } = setup(t);
+  const work = step({ confirm:true, due:'2027-01-05' });
+  sync([work]);
+  act(ann, 'take');
+  act(ann, 'note', { note:'Asked the supplier' });
+  const before = task(), history = board.history(before.id);
+  sync([], false);
+  sync([], false);
+  assert.deepEqual(task(), { ...before, listed:false, version:before.version + 1 });
+  const missing = task();
+  assert.throws(() => act(ann, 'release', { version:before.version }), status(409));
+  assert.throws(() => act(lead, 'close', { note:'No evidence' }), status(409));
+  assert.throws(() => act(ann, 'close', { note:'No evidence' }), status(409));
+  assert.deepEqual(task(), missing);
+  sync([work]);
+  sync([work]);
+  assert.deepEqual(task(), { ...before, version:before.version + 2 });
+  assert.throws(() => act(ann, 'close', { version:missing.version, note:'Old screen' }), status(409));
+  assert.deepEqual(board.history(before.id).slice(2), history);
+  sync([], false);
+  sync([]);
+  sync([]);
+  assert.equal(task().state, 'done');
+  assert.equal(task().version, before.version + 4);
+  assert.equal(events().filter(e => /^Finished/.test(e)).length, 1);
+  sync([work]);
+  assert.equal(task().version, before.version + 5);
+  assert.equal(task().state, 'open');
+});
+
+test('a source returning unchanged preserves a human closure and a changed basis reopens it once', t => {
+  const { sync, task, act } = setup(t);
+  sync([step()]);
+  act(lead, 'close', { note:'Handled offline' });
+  const closed = task();
+  sync([], false);
+  assert.equal(task().listed, false);
+  sync([step()]);
+  assert.deepEqual(task(), { ...closed, version:closed.version + 2 });
+  sync([step({ basis:'6' })]);
+  assert.equal(task().state, 'open');
+  assert.equal(task().version, closed.version + 3);
+});
+
+test('a repeated finding advances the observation date without invalidating an unchanged decision', t => {
+  const { board, sync, task, events } = setup(t);
+  const finding = step({ key:'finding:R07:PR-0001', source:'finding', kind:'R07', seen:'2026-12-22' });
+  sync([finding]);
+  const before = task();
+  sync([{ ...finding, seen:'2026-12-23' }]);
+  assert.equal(board.get(before.id).seen, '2026-12-23');
+  assert.deepEqual(task(), before);
+  assert.equal(events().length, 1);
+});
+
+test('create retries are scoped to the creator and reject different content without mutating history', t => {
+  const { board, act } = setup(t);
+  const input = { request:'request-1', title:' Count bikes ', duty:'shipper', detail:'Dock 1', due:'2027-01-05', ref:'ds-2002', urgent:true };
+  const first = board.create(input, ann);
+  act(lead, 'assign', { assignee:bob.login });
+  const original = board.get(first.id), history = board.history(first.id);
+  const again = new Board(board.db);
+  assert.deepEqual(again.create({ ...input, title:'Count bikes', ref:'DS-2002' }, ann), original);
+  for (const patch of [{ title:'Check stock' }, { duty:'planner' }, { detail:'Dock 2' }, { due:null }, { ref:'' }, { urgent:false }]) {
+    assert.throws(() => again.create({ ...input, ...patch }, ann), status(409));
+  }
+  assert.deepEqual(again.get(first.id), original);
+  assert.deepEqual(again.history(first.id), history);
+  const other = again.create(input, bob);
+  assert.notEqual(other.id, first.id);
+  assert.deepEqual(again.create(input, bob), other);
+  assert.equal(again.list().length, 2);
+});
+
+test('legacy request keys still follow the creator after another member takes the task and Workflow restarts', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'workflow-legacy-'));
+  t.after(() => rmSync(dir, { recursive:true, force:true, maxRetries:4 }));
+  const path = join(dir, 'workflow.sqlite');
+  const input = { request:'legacy-1234', title:'Count bikes', duty:'shipper' };
+  const db = new DatabaseSync(path);
+  let saved, history;
+  try {
+    const board = new Board(db);
+    const { id, version } = board.create(input, ann);
+    // Reproduce the key shape used in existing Workflow files.
+    db.prepare('UPDATE tasks SET key=? WHERE id=?').run('manual:' + input.request, id);
+    saved = board.change({ id, version, action:'take' }, bob);
+    history = board.history(id);
+  } finally { db.close(); }
+  const reopened = new DatabaseSync(path);
+  try {
+    const again = new Board(reopened);
+    const other = again.create(input, bob);
+    assert.notEqual(other.id, saved.id);
+    assert.deepEqual(again.create(input, ann), saved);
+    assert.throws(() => again.create({ ...input, title:'Other' }, ann), status(409));
+    assert.deepEqual(again.get(saved.id), saved);
+    assert.deepEqual(again.history(saved.id), history);
+  } finally { reopened.close(); }
 });
 
 test('a blocked task keeps its reason until it is unblocked or finished', t => {

@@ -21,18 +21,13 @@ const purchasing = folder('purchasing-manager'), operations = folder('Operations
 const load = (dir, file) => import(pathToFileURL(join(dir, file)));
 const text = path => readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
 
-// Shared code and the contract must not drift apart from the originals.
-for (const name of ['reader','dispatch','returns','demo']) {
-  assert.equal(text(join(import.meta.dirname, '../lib', name + '.mjs')), text(join(operations, 'src', name + '.mjs')), name + '.mjs differs from Operations');
-}
+// operations-smoke compares all bundled reader modules with the pinned
+// checkout. Here, verify the four producers share the same alignment set.
+const shipping = folder('bartytime4life-Shipping---Receiving', 'Shipping---Receiving');
 const set = dir => JSON.parse(text(join(dir, 'docs/alignment/CHECKSUMS.json'))).set;
-for (const dir of [purchasing, operations, folder('Accounting', 'accounting'), folder('production-demand-desk')]) {
+for (const dir of [purchasing, operations, shipping, folder('Accounting', 'accounting'), folder('production-demand-desk')]) {
   assert.equal(set(dir), set(join(import.meta.dirname, '..')), 'Contract differs in ' + dir);
 }
-// Workflow also reads the order list Sales exports. Its columns must stay the same.
-const columns = code => /\[?\s*('Order',\s*'Customer'[^\]]*'Review')/.exec(code)?.[1].replace(/\s+/g, '');
-assert.ok(columns(text(join(import.meta.dirname, '../lib/sales.mjs'))));
-assert.equal(columns(text(join(folder('Sales', 'sales'), 'public/app.js'))), columns(text(join(import.meta.dirname, '../lib/sales.mjs'))), 'The Sales export has different columns');
 
 const { initial, apply, reconcile } = await load(purchasing, 'workflow.mjs');
 const { createOutbox, numberSuppliers } = await load(purchasing, 'outbox.mjs');

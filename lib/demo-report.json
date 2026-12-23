@@ -224,20 +224,6 @@
       "resolver": "payables_clerk",
       "state": "partial",
       "note": "A cancellation in Shipping does not establish whether a customer credit was issued or reversed in Ledger."
-    },
-    {
-      "code": "OPS04",
-      "title": "Vendor return cancelled after dispatch",
-      "resolver": "buyer",
-      "state": "partial",
-      "note": "The reminder stays visible after a correction. Stock balances alone cannot confirm a reversal for a specific shipment."
-    },
-    {
-      "code": "OPS05",
-      "title": "Packed shipment conflicts with current demand",
-      "resolver": "shipper",
-      "state": "partial",
-      "note": "Checks published sale status, item, stock source, customer ID and comparable quantities. Verify addresses and references in Shipping."
     }
   ],
   "findings": [
@@ -320,5 +306,5 @@
       "key": "50482ee8d85875303b1574cff4a55323ebbec5fef2abcb218749f04c92de2a18"
     }
   ],
-  "digest": "a2ea0f6a2acef9c0d8db43d124ab48b545b490dd826a36570b2e69d280f3280a"
+  "digest": "c8bffe883bd64ae61d2265e1fd62755dfc684952f30cae8d73c2b7a71a9e3e4e"
 }
