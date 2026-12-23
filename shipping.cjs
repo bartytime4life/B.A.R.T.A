@@ -7,7 +7,7 @@ const {reader}=require("./purchasing.cjs");
 const Ops=require("./core/operations.js");
 const left=v=>["shipped","delivered"].includes(v.status);
 
-function startShipping({root,desk,write,every=15000,paused=()=>false}){
+function startShipping({root,desk,write,every=15000,paused=()=>false,onReviewChange=()=>{}}){
   let site=null,readers={},shipments=[],returns=[],customers=[],problems=[],waiting=[];
   // Keeps the last good records of an app whose files are refused. An app that is not used is no problem.
   function read(name,last,pick){
@@ -20,7 +20,7 @@ function startShipping({root,desk,write,every=15000,paused=()=>false}){
   const returning=v=>({type:"return",arrival:{id:v.id,status:v.status,shipment:v.shipment,lines:v.lines}});
   function refresh(){
     if(paused())return;
-    const before=problems.join();
+    const before=problems.join(),prior=JSON.stringify(waiting);
     problems=[];waiting=[];
     try{
       const row=root&&desk(),now=row&&readSite(root);
@@ -46,8 +46,9 @@ function startShipping({root,desk,write,every=15000,paused=()=>false}){
       for(const shipment of shipments.filter(v=>v.kind==="sale").sort((a,b)=>left(a)-left(b)||a.id.localeCompare(b.id))){
         if(!left(shipment)&&shipment.status!=="cancelled")continue;
         const current=desk();
-        if(left(shipment)===!!current.data.shipments?.some(s=>s.id===shipment.id))continue;
-        const action={type:"shipment",shipment:{id:shipment.id,status:shipment.status,lines:shipment.lines}};
+        const known=current.data.shipments?.find(s=>s.id===shipment.id);
+        if(left(shipment)?known&&!known.lines.some(Ops.unverifiedShipmentLine):!known)continue;
+        const action={type:"shipment",automatic:true,shipment:{id:shipment.id,status:shipment.status,lines:shipment.lines}};
         let next;
         try{next=Ops.change(current.data,action)}
         catch(e){
@@ -60,14 +61,18 @@ function startShipping({root,desk,write,every=15000,paused=()=>false}){
         if(next!==current.data)write(current,action,next);
       }
     }catch(e){problems.push(e.message)}
-    finally{if(problems.length&&problems.join()!==before)console.error("Shipping: "+problems.join(" "))}
+    finally{
+      if(problems.length&&problems.join()!==before)console.error("Shipping: "+problems.join(" "));
+      // A new review can arrive without changing stock or the desk revision.
+      if(problems.join()!==before||JSON.stringify(waiting)!==prior)onReviewChange();
+    }
   }
   // What a person settles by hand. Its contents come from the files, never from the page.
   function returned(id,{arrival,refund,location,recorded}){
     const found=returns.find(v=>v.id===arrival);
     if(!found||desk()?.id!==id)throw Error("That return is no longer waiting. Refresh and retry.");
     const source=shipments.find(v=>v.id===found.shipment&&v.kind==="sale");
-    if(found.status==="recorded"&&recorded!==true&&(!source||!left(source)))throw Error("Check the original shipment before counting this return.");
+    if(found.status==="recorded"&&(!source||!left(source)))throw Error("Check the original shipment before counting this return.");
     return {...returning(found),original:source?.lines,refund,location,recorded:recorded===true};
   }
   function action(id,{shipment,location,recorded,cancelled}){

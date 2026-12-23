@@ -10,6 +10,7 @@
     "test:monitor": "powershell.exe -NoProfile -File ./desktop-monitor.test.ps1",
     "test:setup": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./setup.test.ps1",
     "test:browser": "node browser.test.cjs",
+    "test:shipping": "node scripts/check-shipping.mjs",
     "test:onedrive": "node scripts/check.cjs --onedrive",
     "test:google-drive": "node scripts/check.cjs --google-drive"
   }

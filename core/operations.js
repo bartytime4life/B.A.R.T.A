@@ -206,6 +206,15 @@ const Ops = (() => {
   // shipment. Even a matching total can hide a later replacement.
   const unassigned=(s,l)=>l.line==null&&s.changes?.some(e=>e.type==="returnSale"&&e.shipment===undefined);
   const stillOut=l=>(l.manual??l.qty)-(l.returned??0);
+  function unmatchedReturns(d,ship,source){
+    let left=source.returned??0;
+    for(const r of d.returns??[])if(r.shipment===ship.id)for(const l of r.lines){
+      if(l.signal!==source.signal)continue;
+      if(l.line==null)return 0; // An older acknowledgement has no line number.
+      if(l.line===source.line)left-=l.manual??l.qty;
+    }
+    return Math.max(0,left);
+  }
   // Earlier versions saved shipment lines in file order. Restore the number
   // only when the file agrees with the saved sale and quantity.
   function shipmentLine(ship,s,line,original){
@@ -504,22 +513,39 @@ const Ops = (() => {
           break;
         }
         check(["shipped","delivered"].includes(status),"This has not left yet.");
-        if(known)return original;
-        const reserved=new Map();
+        if(known){
+          if(!known.lines.some(Ops.unverifiedShipmentLine))return original;
+          check(!a.automatic,"Earlier confirmation has no matching fulfillment. Check the sale before counting the unmatched units.");
+          check(known.lines.length===lines.length,"The shipment has changed. Review the original lines.");
+        }
+        const manualLeft=new Map();
         const counted=lines.map(l=>{
           const s=d.sales.find(s=>s.signal===l.demand_signal);
           check(s,l.demand_signal+" is not a sale on this desk.");
           const source={signal:s.signal,line:num(l.line,1),item:l.item};
           num(l.qty,1);
+          if(known){
+            const old=known.lines.find(v=>v.line===l.line);
+            check(old?.signal===s.signal&&old.item===l.item,"The shipment has changed. Review the original lines.");
+            if(!Ops.unverifiedShipmentLine(old)){
+              check((old.manual??old.qty)===l.qty,"The shipment quantity has changed.");
+              return old;
+            }
+          }
+          check(l.item===c.items.find(i=>i.name===s.item).id,s.signal+" is now for another product.");
+          if((a.automatic||a.recorded)&&!manualLeft.has(s)){
+            const separate=returnSources(d,s).find(v=>!v.shipment);
+            check(!a.automatic||!separate,s.signal+" has "+separate?.qty+" units fulfilled separately. Count this shipment only if it is additional.");
+            manualLeft.set(s,separate?.review?0:separate?.qty??0);
+          }
           // Fulfill already moved these units. Link only available manual units
           // for returns. Cancelling this acknowledgement never moves stock.
           if(a.recorded){
-            const available=reserved.get(s)??returnSources(d,s).find(v=>!v.shipment&&!v.review)?.qty??0;
-            const manual=l.qty<=available&&l.item===c.items.find(i=>i.name===s.item).id?l.qty:0;
-            reserved.set(s,available-manual);
-            return {...source,qty:0,manual};
+            const available=manualLeft.get(s);
+            check(l.qty<=available,"Only "+available+" of "+l.qty+" units on "+s.signal+" match an unlinked manual fulfillment.");
+            manualLeft.set(s,available-l.qty);
+            return {...source,qty:0,manual:l.qty};
           }
-          check(l.item===c.items.find(i=>i.name===s.item).id,s.signal+" is now for another product.");
           check(l.qty<=saleUnits(s)-s.filled,"Only "+(saleUnits(s)-s.filled)+" of "+l.qty+" are still open on "+s.signal+".");
           s.filled+=l.qty;
           if(!c.products.find(p=>p.name===s.item).stocked)return {...source,qty:l.qty};
@@ -529,7 +555,8 @@ const Ops = (() => {
           move(s.item,-l.qty,from[0],id);
           return {...source,qty:l.qty,location:from[0]};
         });
-        (d.shipments??=[]).push({id,lines:counted});
+        if(known)known.lines=counted;
+        else (d.shipments??=[]).push({id,lines:counted});
         break;
       }
       // Units a customer sent back through Shipping & Receiving. A person says whether they are refunded or still owed.
@@ -561,14 +588,18 @@ const Ops = (() => {
         const counted=lines.map(l=>{
           const s=d.sales.find(s=>s.signal===l.demand_signal);
           check(s,l.demand_signal+" is not a sale on this desk.");
-          if(a.recorded)return {signal:s.signal,qty:0};
-          check(typeof a.refund==="boolean","Choose whether the units are refunded or still owed");
           check(ship,"Check the original shipment. Count it before recording this return.");
           num(l.qty,1);num(l.damaged_qty,0,l.qty);
           const line=num(l.po_line,1);
           const source=shipmentLine(ship,s,line,a.original);
           check(source?.signal===s.signal&&source.item===l.item,"Check the original shipment line, sale and product.");
           check(l.item===c.items.find(i=>i.name===s.item).id,s.signal+" is now for another product.");
+          if(a.recorded){
+            const available=unmatchedReturns(d,ship,source);
+            check(l.qty<=available,"Only "+available+" of "+l.qty+" units match a manual return on "+shipment+" line "+line+".");
+            return {signal:s.signal,line,qty:0,manual:l.qty};
+          }
+          check(typeof a.refund==="boolean","Choose whether the units are refunded or still owed");
           check(l.qty<=s.filled,"Only "+s.filled+" of "+l.qty+" are counted as fulfilled on "+s.signal+".");
           takeReturn(d,s,l.qty,shipment,line);
           if(a.refund)s.cancelled=(s.cancelled??0)+l.qty;
@@ -735,4 +766,7 @@ const Ops = (() => {
   }
   return {inbound,linked,recorded,renameItem,removeItem,create,change,upgrade,openDesk,analyze,balance,buildPreview,normalize,resize,supplierDrive,saleUnits,returnSources,validReturnLines};
 })();
+// A previous version could acknowledge a line even with no manual units.
+// Keep its record for review, but don't tell Shipping that it was fulfilled.
+Ops.unverifiedShipmentLine=l=>l.qty===0&&l.manual===0;
 if(typeof module!=="undefined") module.exports=Ops;
