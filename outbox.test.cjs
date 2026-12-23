@@ -29,7 +29,7 @@ test("records use dates, item IDs and shared statuses, and requirements name the
   // MTO ignores the forecast. The Week 3 sale is late: its tubes cannot arrive before Week 2.
   const needs=()=>of(records(d),"material_requirement");
   assert.deepEqual(needs(),[{id:"MR-0001",item:"TUBE",qty:32,need_date:"2027-01-11",release_date:"2027-01-04",
-    sources:["DS-0002","DS-0003","DS-0004"],status:"open"}]);
+    sources:["DS-0002","DS-0003","DS-0004"],status:"open",stock_from:"desk"}]);
   for(const r of list)assert.ok(statuses[r.type].includes(r.record.status),r.record.status);
   const set=change=>{d=Ops.change(d,{type:"config",config:{...d.config,...change}})};
   // Shown without capacity limits, each week's tubes trace straight back from the due week.

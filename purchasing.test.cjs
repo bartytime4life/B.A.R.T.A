@@ -199,20 +199,22 @@ test("the server connects one desk, follows new files and keeps the last figures
   const wanted=()=>{
     const out=path.join(root,"outbox","desk");
     return fs.readdirSync(out).filter(n=>n.includes("material_requirement")).sort()
-      .flatMap(n=>fs.readFileSync(path.join(out,n),"utf8").trimEnd().split("\n").map(JSON.parse)).filter(r=>r.record.item==="WHEEL-26").at(-1).record.qty;
+      .flatMap(n=>fs.readFileSync(path.join(out,n),"utf8").trimEnd().split("\n").map(JSON.parse)).filter(r=>r.record.item==="WHEEL-26").at(-1).record;
   };
   const files=async command=>{
     const r=await fetch(origin+"/api/outbox",{method:"POST",headers:{"Content-Type":"application/json",origin},body:JSON.stringify({command,id:"a"})});
     assert.equal(r.status,200,await r.clone().text());
   };
   await files("enable");
-  assert.equal(wanted(),188);
+  assert.equal(wanted().qty,188);
+  // Purchasing Manager must know its stock was already subtracted.
+  assert.equal(wanted().stock_from,"purchasing");
   fs.rmSync(dir,{recursive:true});
   const newer=publisher(dir);
   newer("item",wheel);newer("stock_balance",stock(30));
   await post("a",{type:"config",config:{...saved.data.config,budget:7}});
   await files("publish");
-  assert.equal(wanted(),170);
+  assert.equal(wanted().qty,170);
   // A new item ID takes effect with the same save.
   fs.rmSync(dir,{recursive:true});
   const again=publisher(dir);
@@ -224,6 +226,8 @@ test("the server connects one desk, follows new files and keeps the last figures
   assert.deepEqual(Ops.analyze(data).input.items.map(i=>i.stock),[0,0,8]);
   assert.equal((await post("a",{type:"purchasing",connect:false}))[0],200);
   assert.equal((await desk("a")).data.shared,undefined);
+  await files("publish");
+  assert.equal(wanted().stock_from,"desk");
   assert.equal((await post("b",{type:"purchasing",connect:true}))[0],200);
 });
 
