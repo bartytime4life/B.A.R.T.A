@@ -81,11 +81,14 @@ test("a sale can carry its customer, address and order",()=>{
 });
 test("the server counts shipments from the files and never from the page",async t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),"desk-shipping-"));
-  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   fs.writeFileSync(path.join(root,"site.json"),JSON.stringify(site));
   const server=start(path.join(root,"desk.sqlite"),0,null,{dataRoot:root,shippingEvery:50,provision:false,env:{}});
   await once(server,"listening");
-  t.after(()=>new Promise(done=>{server.close(done);server.closeAllConnections()}));
+  // Windows cannot delete the database while the server still has it open.
+  t.after(async()=>{
+    await new Promise(done=>{server.close(done);server.closeAllConnections()});
+    fs.rmSync(root,{recursive:true,force:true});
+  });
   const origin="http://127.0.0.1:"+server.address().port;
   const get=async p=>(await fetch(origin+p)).json();
   const post=(p,body)=>fetch(origin+p,{method:"POST",headers:{origin,"Content-Type":"application/json"},body:JSON.stringify(body)});
