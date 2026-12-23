@@ -1,0 +1,16 @@
+{
+  "name": "barta-workflow",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Assign, trace and resolve handoffs across the production suite.",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node server.mjs",
+    "demo": "node server.mjs --demo --open",
+    "test": "node --test",
+    "check": "node --check public/app.js && node --check server.mjs && node --test",
+    "test:suite": "node scripts/suite-smoke.mjs",
+    "test:operations": "node scripts/operations-smoke.mjs"
+  }
+}
