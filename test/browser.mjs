@@ -56,7 +56,6 @@ try {
 
   await page.getByLabel("Find an order").fill("PO-1001");
   await page.getByRole("button", { name: "Record arrival" }).click();
-  const arrivalDate = await page.getByLabel("Date arrived").inputValue();
   await page.getByLabel("Carrier").fill("UPS");
   const wheels = page.getByRole("group", { name: "26 inch wheel" });
   await wheels.getByLabel("Quantity arrived").fill("31");
@@ -138,6 +137,9 @@ try {
   await fits();
   await shot("labelled");
   await page.getByText("Mark as shipped", { exact: true }).first().click();
+  const carrier = page.getByLabel("Carrier", { exact: true });
+  assert.equal(await carrier.inputValue(), "UPS");
+  assert.equal(await carrier.isEditable(), false);
   site.add("demand_signal", "DS-0002", (r) => (r.qty = 3));
   await page.getByRole("button", { name: "Mark as shipped" }).click();
   await page.getByText(/exceed sale DS-0002 by 1/).waitFor();
@@ -159,7 +161,11 @@ try {
   await page.getByRole("button", { name: "Save return" }).click();
   await page.getByText("Waiting for Production Demand Desk").waitFor();
   await page.getByRole("button", { name: "Return to vendor" }).click();
-  assert.equal(await page.getByLabel("Date shipped").getAttribute("min"), arrivalDate);
+  const arrival = site.published().rows.find((r) => r.id === "AV-0001");
+  assert.equal(
+    await page.getByLabel("Date shipped").getAttribute("min"),
+    arrival.record.arrived_date,
+  );
   await page.getByLabel("Ship to").fill("1 Rim Road");
   await page.getByLabel("Quantity to return").fill("3");
   await fits();

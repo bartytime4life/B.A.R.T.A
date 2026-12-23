@@ -205,7 +205,7 @@ test("a vendor return cannot ship before arrival, even at later pickup", (t) => 
   assert.equal(state().shipping.shipments[0].status, "packed");
   act("send", { id, date: ago(2) });
   assert.equal(state().shipping.shipments[0].shipped_date, ago(2));
-  act("vendorReturn", { ...entry, sent: true, date: ago(1) });
+  act("vendorReturn", { ...entry, sent: true, date: ago(2) });
   assert.equal(state().arrivals[0].returnable[0].left, 1);
 });
 
@@ -230,7 +230,12 @@ test("ambiguous serials on a legacy arrival block new and packed returns", (t) =
   } finally {
     db.close();
   }
+  act("carriers", { ups: true, fedex: false });
   const before = site.published().rows;
+  assert.throws(
+    () => act("label", { id, carrier: "ups" }),
+    { status: 409, message: /serial/i },
+  );
   assert.throws(() => act("send", { id, date: today() }), /serial/i);
   assert.throws(
     () => act("vendorReturn", {

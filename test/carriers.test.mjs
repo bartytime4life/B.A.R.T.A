@@ -322,3 +322,44 @@ test("vendor labels and pickup still work when the sales file is refused", (t) =
   act("send", { id, date: today, carrier: "FedEx", tracking: "794600000003" });
   assert.equal(one(id).status, "shipped");
 });
+
+test("changing carriers at pickup requires withdrawing the active label first", (t) => {
+  const { site, act, pack, label, one } = launch(t);
+  act("carriers", { ups: true, fedex: true });
+  const id = pack();
+  act("label", { id, carrier: "ups", ...to });
+  label("ups", [id, "1ZTEST123", "N"]);
+  const before = site.published().rows;
+  const pickup = (tracking) =>
+    act("send", {
+      id, date: today, carrier: "FedEx", tracking,
+      previousCarrier: "UPS", previousTracking: "1ZTEST123",
+    });
+  assert.throws(() => pickup(""), { status: 409, message: /withdraw/i });
+  assert.throws(() => pickup("794600000002"), { status: 409 });
+  assert.throws(() => act("label", { id, carrier: "fedex", ...to }), { status: 409 });
+  assert.deepEqual(site.published().rows, before);
+  assert.equal(one(id).status, "packed");
+  assert.equal(one(id).tracking, "1ZTEST123");
+
+  // Disabling a carrier must still leave a way to withdraw its label.
+  act("carriers", { ups: false, fedex: true });
+  assert.throws(() => pickup(""), { status: 409 });
+  act("label", { id, carrier: null });
+  act("send", { id, date: today, carrier: "FedEx", tracking: "794600000002" });
+  const sent = site.published().rows.at(-1).record;
+  assert.deepEqual([sent.status, sent.carrier, sent.tracking], [
+    "shipped", "FedEx", "794600000002",
+  ]);
+});
+
+test("a pickup without a carrier field keeps the label's carrier and tracking together", (t) => {
+  const { act, pack, label, one } = launch(t);
+  act("carriers", { ups: true, fedex: false });
+  const id = pack();
+  act("label", { id, carrier: "ups", ...to });
+  label("ups", [id, "1ZKEEP123", "N"]);
+  act("send", { id, date: today });
+  assert.equal(one(id).carrier, "UPS");
+  assert.equal(one(id).tracking, "1ZKEEP123");
+});
