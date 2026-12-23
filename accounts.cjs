@@ -48,7 +48,7 @@ function subject(action,data,desk){
   if(type==="purchase")return ["purchase_order",data.purchases.at(-1).id];
   if(["arrival","tracking","delivery","cancel","receive"].includes(type))return ["purchase_order",action.id];
   if(["supplier","supplierAccess"].includes(type))return ["vendor",action.name];
-  if(["adjust","transfer"].includes(type))return ["stock_movement",action.item];
+  if(["adjust","transfer","build"].includes(type))return ["stock_movement",action.item];
   if(["lock","unlock"].includes(type))return ["production_order",action.id];
   if(type==="shipment")return ["shipment",action.shipment.id];
   if(type==="return")return ["arrival",action.arrival.id];
