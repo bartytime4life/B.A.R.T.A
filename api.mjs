@@ -438,6 +438,8 @@ export async function api(req, res, path) {
       Date.now(),
     );
     if (user) delete user.hash;
+    if (post && !cross && path === "/api/suite-drafts")
+      return (await import("./suite-drafts.cjs")).default(req,res,"Purchasing",user,v);
     refreshExpiry();
     const exists = get("SELECT revision FROM workspace");
     if (!post && path === "/api/session")
