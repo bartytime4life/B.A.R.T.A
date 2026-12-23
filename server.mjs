@@ -1,3 +1,4 @@
+import watchUpdates from "./suite-restart.cjs";
 import { enableBackup, requestStartupBackup } from './lib/central-backup.mjs';
 import { createServer } from 'node:http';
 import { createServer as createTLS } from 'node:https';
@@ -202,6 +203,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const config = configuration(process.env, values.demo);
   const url = config.origin || 'http://127.0.0.1:' + config.port;
   const server = buildServer(config);
+  if (!config.demo) watchUpdates('Workflow', {busy: () => server.backupBusy?.()})(server);
   server.listen(config.port, config.host, () => {
     if (!config.demo) requestStartupBackup();
     console.log(config.demo ? 'Workflow demo · resets when stopped' : 'Workflow', url);
