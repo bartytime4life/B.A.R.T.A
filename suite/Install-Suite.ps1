@@ -119,9 +119,14 @@ try {
     $links = New-Object -ComObject WScript.Shell
     foreach ($name in $paths.Keys) { Add-SuiteShortcut $name $paths[$name] $links }
     if (Test-Path -LiteralPath $desk) {
-        $current = (Get-Content -LiteralPath $desk -Raw -Encoding UTF8 | ConvertFrom-Json).root
+        $savedDesk = Get-Content -LiteralPath $desk -Raw -Encoding UTF8 | ConvertFrom-Json
+        $current = $savedDesk.root
         if ($current -ne $paths['Production-demand-desk']) {
-            Write-Host "Preserved your existing Demand Desk monitor at $current."
+            if ($savedDesk.appRoot -eq $paths['Production-demand-desk']) {
+                Write-Host "Demand Desk uses updated code with existing data in $current."
+            } else {
+                Write-Host "Preserved your existing Demand Desk monitor at $current."
+            }
             if ($check -contains "overrides/desk.sqlite = $current\desk.sqlite") {
                 Write-Host 'The separate Demand Desk database is included in backup sources.'
             } elseif (!$env:DESK_DB -and !$env:DESK_DATA_ROOT) {
