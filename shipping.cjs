@@ -1,4 +1,4 @@
-// Counts what Shipping & Receiving sends as fulfilled, and lists Ledger's customers for new sales.
+// Counts what Shipping & Receiving sends as fulfilled, asks about what customers send back, and lists Ledger's customers for new sales.
 // Only the desk that shares its sales takes part, because shipments name its DS- numbers.
 // Nothing here writes to the other apps' folders.
 const path=require("node:path");
@@ -8,7 +8,7 @@ const Ops=require("./core/operations.js");
 const left=v=>["shipped","delivered"].includes(v.status);
 
 function startShipping({root,desk,write,every=15000,paused=()=>false}){
-  let site=null,readers={},shipments=[],customers=[],problems=[],waiting=[];
+  let site=null,readers={},shipments=[],returns=[],customers=[],problems=[],waiting=[];
   // Keeps the last good records of an app whose files are refused. An app that is not used is no problem.
   function read(name,last,pick){
     try{return pick(readers[name]())}
@@ -17,6 +17,7 @@ function startShipping({root,desk,write,every=15000,paused=()=>false}){
       return last;
     }
   }
+  const returning=v=>({type:"return",arrival:{id:v.id,status:v.status,lines:v.lines}});
   function refresh(){
     if(paused())return;
     const before=problems.join();
@@ -27,7 +28,20 @@ function startShipping({root,desk,write,every=15000,paused=()=>false}){
       if(now.site!==site?.site)readers=Object.fromEntries(["shipping","ledger"].map(n=>[n,reader(path.join(root,"outbox",n),now,n)]));
       site=now;
       customers=read("ledger",customers,r=>r.customer);
-      shipments=read("shipping",shipments,r=>r.shipment);
+      [shipments,returns]=read("shipping",[shipments,returns],r=>[r.shipment,r.arrival.filter(v=>v.kind==="customer_return")]);
+      // Whether a return is refunded or still owed is a person's choice. Only a cancelled one is undone here.
+      for(const arrival of returns.sort((a,b)=>a.id.localeCompare(b.id))){
+        const current=desk(),known=!!current.data.returns?.some(r=>r.id===arrival.id),cancelled=arrival.status==="cancelled";
+        if(known!==cancelled)continue;
+        const wait=reason=>waiting.push({id:arrival.id,kind:"return",cancelled,date:arrival.arrived_date,reason,
+          lines:arrival.lines.map(l=>({signal:l.demand_signal,item:l.item,qty:l.qty,damaged:l.damaged_qty}))});
+        if(!cancelled){wait("Say whether the customer is refunded or still owed these units.");continue}
+        const action=returning(arrival);
+        let next;
+        try{next=Ops.change(current.data,action)}
+        catch(e){wait(e.message);continue}
+        if(next!==current.data)write(current,action,next);
+      }
       // Cancelled ones first, so their units are free again.
       for(const shipment of shipments.filter(v=>v.kind==="sale").sort((a,b)=>left(a)-left(b)||a.id.localeCompare(b.id))){
         if(!left(shipment)&&shipment.status!=="cancelled")continue;
@@ -46,7 +60,12 @@ function startShipping({root,desk,write,every=15000,paused=()=>false}){
     }catch(e){problems.push(e.message)}
     finally{if(problems.length&&problems.join()!==before)console.error("Shipping: "+problems.join(" "))}
   }
-  // The shipment a person settles by hand. Its contents come from the files, never from the page.
+  // What a person settles by hand. Its contents come from the files, never from the page.
+  function returned(id,{arrival,refund,location,recorded}){
+    const found=returns.find(v=>v.id===arrival);
+    if(!found||desk()?.id!==id)throw Error("That return is no longer waiting. Refresh and retry.");
+    return {...returning(found),refund,location,recorded:recorded===true};
+  }
   function action(id,{shipment,location,recorded}){
     const found=shipments.find(v=>v.id===shipment&&left(v));
     if(!found||desk()?.id!==id)throw Error("That shipment is no longer waiting. Refresh and retry.");
@@ -57,6 +76,6 @@ function startShipping({root,desk,write,every=15000,paused=()=>false}){
   refresh();
   const timer=root&&setInterval(refresh,every);
   if(timer)timer.unref();
-  return {refresh,action,status,close:()=>{if(timer)clearInterval(timer)}};
+  return {refresh,action,returned,status,close:()=>{if(timer)clearInterval(timer)}};
 }
 module.exports={startShipping};

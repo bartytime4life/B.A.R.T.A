@@ -737,7 +737,7 @@ function saleChanges(open){
   };
   f.sale.onchange();
   const history=d.sales.flatMap(s=>(s.changes??[]).map(e=>({...e,sale:s.source+" / "+s.id}))).sort((p,q)=>q.time.localeCompare(p.time));
-  const describe=e=>e.type==="cancelSale"?"Cancelled "+n(e.qty):e.type==="returnSale"?"Returned "+n(e.qty)+(e.refund?" · Refunded":" · Still owed"):
+  const describe=e=>e.type==="cancelSale"?"Cancelled "+n(e.qty):e.type==="returnSale"?"Returned "+n(e.qty)+(e.refund?" · Refunded":" · Still owed"):e.type==="returnCancelled"?"Return of "+n(e.qty)+" undone":
     Object.keys(e.after).filter(k=>e.after[k]!==e.before[k]).map(k=>{
       const show=v=>k==="price"?cash(v):k==="week"?"W"+v:typeof v==="number"?n(v):v;
       return ({item:"Product",week:"Week",qty:"Units",price:"Price"})[k]+" "+show(e.before[k])+" → "+show(e.after[k]);
@@ -777,13 +777,14 @@ function shippingWarning(){
   const host=node($("content"),"div");
   api("/api/shipping").then(r=>r.json()).then(({desk,waiting})=>{
     if(desk===active&&waiting.length&&host.isConnected)
-      node(host,"p","Shipped but not counted as fulfilled · "+waiting.map(v=>v.id).join(", ")+". See Sales & POS.","warn");
+      node(host,"p","Waiting for Shipping & Receiving records to be settled · "+waiting.map(v=>v.id).join(", ")+". See Sales & POS.","warn");
   }).catch(()=>{});
 }
 function shipmentCards(){
   if(!online||shipping.desk!==active)return;
   for(const p of shipping.problems)node($("content"),"p","Shared files could not be used · "+p+" The desk keeps the last records it read.","warn");
   for(const v of shipping.waiting){
+    if(v.kind==="return"){returnCard(v);continue}
     const names=v.lines.map(l=>n(l.qty)+" × "+(d.sales.find(s=>s.signal===l.signal)?.item??l.item)+" ("+l.signal+")");
     const a=card("Shipment "+v.id+" is not counted yet",v.reason);
     node(a,"p","Shipped "+v.date+" · "+names.join(", "));
@@ -793,6 +794,22 @@ function shipmentCards(){
       if(confirm("Close "+v.id+" without changing stock or fulfilled units? Use this when someone already recorded these units with Fulfill."))save({type:"shipment",shipment:v.id,recorded:true});
     });
   }
+}
+function returnCard(v){
+  const items=v.lines.map(l=>({...l,name:d.sales.find(s=>s.signal===l.signal)?.item??l.item}));
+  const a=card((v.cancelled?"Cancelled return ":"Customer return ")+v.id,v.reason);
+  node(a,"p","Returned "+v.date+" · "+items.map(l=>n(l.qty)+" × "+l.name+(l.damaged?", "+n(l.damaged)+" damaged":"")+" ("+l.signal+")").join(", "));
+  if(viewOnly())return;
+  if(!v.cancelled){
+    const outcomes=["Refunded","Still owed to customer"];
+    const good=items.some(l=>l.qty>l.damaged&&c.products.find(p=>p.name===l.name)?.stocked);
+    if(items.some(l=>l.damaged))node(a,"p","Damaged units stay out of stock.");
+    form(a,{outcome:["Outcome",outcomes],...(good?{location:["Return to",d.locations]}:{})},"Count return",
+      f=>save({type:"return",arrival:v.id,refund:f.outcome===outcomes[0],location:f.location}));
+  }
+  button(a,v.cancelled?"Corrected by hand":"Already recorded here",()=>{
+    if(confirm("Close "+v.id+" without changing stock or fulfilled units?"))save({type:"return",arrival:v.id,recorded:true});
+  });
 }
 function sales(){
   shippingStatus();

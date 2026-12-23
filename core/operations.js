@@ -418,6 +418,44 @@ const Ops = (() => {
         (d.shipments??=[]).push({id,lines:counted});
         break;
       }
+      // Units a customer sent back through Shipping & Receiving. A person says whether they are refunded or still owed.
+      case "return":{
+        const {id,status,lines}=a.arrival,known=d.returns?.find(r=>r.id===id);
+        if(status==="cancelled"){
+          if(!known)return original;
+          // When recorded is set, someone corrects the sale and stock by hand.
+          if(!a.recorded)for(const l of known.lines)if(l.qty){
+            const s=d.sales.find(s=>s.signal===l.signal),open=saleUnits(s)-s.filled+(l.refund?l.qty:0);
+            check(l.qty<=open,"Its units on "+s.signal+" were shipped again.");
+            s.filled+=l.qty;
+            if(l.refund)s.cancelled-=l.qty;
+            if(l.location)move(s.item,-l.stocked,l.location,id+" cancelled");
+            (s.changes??=[]).push({type:"returnCancelled",time:new Date().toISOString(),reason:id+" was cancelled in Shipping & Receiving",qty:l.qty});
+          }
+          d.returns=d.returns.filter(r=>r!==known);
+          break;
+        }
+        check(status==="recorded","This return is not valid.");
+        if(known)return original;
+        const counted=lines.map(l=>{
+          const s=d.sales.find(s=>s.signal===l.demand_signal);
+          check(s,l.demand_signal+" is not a sale on this desk.");
+          if(a.recorded)return {signal:s.signal,qty:0};
+          check(typeof a.refund==="boolean","Choose whether the units are refunded or still owed");
+          check(l.item===c.items.find(i=>i.name===s.item).id,s.signal+" is now for another product.");
+          check(l.qty<=s.filled,"Only "+s.filled+" of "+l.qty+" are counted as fulfilled on "+s.signal+".");
+          s.filled-=l.qty;
+          if(a.refund)s.cancelled=(s.cancelled??0)+l.qty;
+          (s.changes??=[]).push({type:"returnSale",time:new Date().toISOString(),reason:id+" in Shipping & Receiving",qty:l.qty,refund:a.refund});
+          // Damaged units never go back into stock.
+          const stocked=l.qty-l.damaged_qty;
+          if(!stocked||!c.products.find(p=>p.name===s.item).stocked)return {signal:s.signal,qty:l.qty,refund:a.refund};
+          move(s.item,stocked,a.location,id);
+          return {signal:s.signal,qty:l.qty,refund:a.refund,stocked,location:a.location};
+        });
+        (d.returns??=[]).push({id,lines:counted});
+        break;
+      }
       case "fill":{
         const s=d.sales.find(s=>s.id===a.id&&s.source===a.source);
         check(s,"Unknown sale");

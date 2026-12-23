@@ -51,6 +51,7 @@ function subject(action,data,desk){
   if(["adjust","transfer","build"].includes(type))return ["stock_movement",action.item];
   if(["lock","unlock"].includes(type))return ["production_order",action.id];
   if(type==="shipment")return ["shipment",action.shipment.id];
+  if(type==="return")return ["arrival",action.arrival.id];
   if(type==="location")return ["location",action.name];
   return ["desk",desk];
 }
