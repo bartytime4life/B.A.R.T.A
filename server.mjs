@@ -27,6 +27,8 @@ export function serverFor(getReport) {
     }
     if (req.headers.host !== host || (req.headers.origin && req.headers.origin !== 'http://' + host) ||
         req.headers['sec-fetch-site'] === 'cross-site') return send(403, 'text/plain', 'Local access only.');
+    if (req.url === '/api/suite-drafts' && req.method === 'POST' && !process.argv.includes('--demo'))
+      return import('./suite-drafts.cjs').then(m => m.default(req,res,'Operations',true));
     if (req.method !== 'GET') return send(405, 'text/plain', 'Read only.');
     try {
       if (req.url === '/api/report') return send(200, 'application/json', JSON.stringify(getReport()));
