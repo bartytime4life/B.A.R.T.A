@@ -413,6 +413,7 @@ function render() {
   list();
 }
 function navigate(target,selection='') {
+  window.suiteDrafts?.discard();
   $('drawer').close();
   if(location.hash!=='#'+target) history.pushState(null,'','#'+target);
   filter=selection; role=query=''; page=0;
@@ -434,6 +435,17 @@ async function refresh() {
     $('drawer').close();
     $('status').textContent='';
     page=0; filter=query=role=''; render();
+    window.suiteDrafts?.start(['Operations',report.soleOperator,report.site?.id], {
+      active:()=>!!report, root:()=>$('page'),
+      context:()=>({view,query:$('query')?.value || '',filter:$('filter')?.value || '',role:$('role')?.value || ''}),
+      open(d) {
+        if (!Object.hasOwn(views,d.view)) return false;
+        history.replaceState(null,'','#'+d.view);
+        ({query,filter,role}=d);
+        render();
+        return true;
+      }, after:list
+    });
   } catch {
     $('drawer').close();
     report=null;
