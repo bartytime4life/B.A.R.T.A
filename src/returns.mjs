@@ -54,10 +54,14 @@ export function reviewReturns(data, has) {
         state = 'review'; note = 'The original dispatch does not match a published sale.';
       } else if (!sale.returns?.includes(a.id)) {
         state = 'pending'; note = 'Check the return in Demand Desk. These units have not reopened the sale.';
+      } else if (!l.demand_signal) {
+        // The original shipment locates the sale for review. Shipping needs
+        // the explicit line link before it can offset a counted departure.
+        state = 'review'; note = 'Desk lists this return but the return line lacks a sale ID. Verify the link before packing.';
       } else if (!sale.shipments?.includes(source.id)) {
         state = 'review'; note = 'Desk counted this return without counting the original shipment.';
       } else {
-        state = 'applied'; note = 'Demand Desk has removed these units from fulfillment. Confirm whether the customer needs a replacement or a credit. Check Ledger before issuing either.';
+        state = 'applied'; note = 'Demand Desk acknowledges this return. Check fulfillment and stock in Desk. Confirm the customer’s choice and check Ledger for credits before replacing goods.';
       }
       add({ id: a.id, kind: 'customer', source: a.shipment, sourceLine: l.po_line,
         line: l.line, date: a.arrived_date, signal, item: l.item, qty: l.qty, damaged: l.damaged_qty,
@@ -76,6 +80,10 @@ export function reviewReturns(data, has) {
       let state = 'sent', note = 'Verify stock in Purchasing and any vendor credit in Ledger. Posted receipts remain gross.';
       if (!dock) {
         state = 'unknown'; note = 'Original arrival evidence is unavailable.';
+      } else if (l.stock_module !== 'purchasing') {
+        state = 'review'; note = 'Purchasing does not own this return line. Verify the stock source before adjusting inventory.';
+      } else if (source && s.shipped_date < source.arrived_date) {
+        state = 'review'; note = 'The vendor return predates its arrival. Check the dates in Shipping.';
       } else if (source?.kind !== 'purchase' || source.status !== 'recorded' ||
           source.purchase_order !== l.purchase_order || original?.item !== l.item ||
           (has('purchasing', 'purchase_order') && (orderLine?.item !== l.item || (s.vendor && s.vendor !== order?.vendor)))) {

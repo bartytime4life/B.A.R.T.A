@@ -277,3 +277,27 @@ test('invalid return IDs or line references reject the source without rejecting 
   })]]);
   assert.equal(readSnapshot(root).feeds.shipping.state,'invalid');
 });
+
+test('sale quantities and vendor serial lists must be usable by the receiving apps',t=>{
+  const ship = event('shipping','shipment','SH-0001',{
+    status:'shipped',kind:'sale',customer:null,vendor:null,ship_to:'Test',
+    shipped_date:'2026-12-20',carrier:null,tracking:null,
+    lines:[{line:1,demand_signal:'DS-0001',item:'BIKE',qty:1,stock_module:'desk'}]
+  });
+  const checkLine=(base,changes,expected)=>{
+    const root=folder(t), row=structuredClone(base);
+    Object.assign(row.record.lines[0],changes);
+    publish(root,'shipping',[[row]]);
+    publish(root,'desk',[[need()]]);
+    const {feeds,events}=readSnapshot(root);
+    assert.equal(feeds.shipping.state,expected,JSON.stringify(changes));
+    assert.equal(feeds.desk.state,'verified');
+    if (expected==='invalid') assert.deepEqual(events.map(e=>e.id),['MR-0001']);
+  };
+  checkLine(ship,{},'verified');
+  for(const change of [{qty:0},{item:null},{demand_signal:null}]) checkLine(ship,change,'invalid');
+  Object.assign(ship.record,{kind:'vendor_return',arrival:'AV-0001'});
+  Object.assign(ship.record.lines[0],{demand_signal:null,purchase_order:'PO-0001',po_line:1,stock_module:'purchasing'});
+  for(const serials of ['ABC',[3],['A','B'],['X'.repeat(201)]]) checkLine(ship,{serials},'invalid');
+  for(const serials of [undefined,[],['XYZ']]) checkLine(ship,{serials},'verified');
+});

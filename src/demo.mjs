@@ -8,7 +8,7 @@ import ownership from '../docs/alignment/ownership.json' with { type: 'json' };
 const december = day => `2026-12-${String(day).padStart(2, '0')}`;
 const spec = '0.2.3';
 
-export function demoSnapshot() {
+export function demoSnapshot({ followUp = false } = {}) {
   const site = {
     spec, site: 'smoky-hill-demo', name: 'Smoky Hill Cycles', currency: 'USD',
     time_zone: 'America/Chicago', level: 1, suite: null,
@@ -201,6 +201,15 @@ export function demoSnapshot() {
   const tires = material(8, 'TIRE-26', 'Reinforced cargo tire', 'VEN-3004', 3400, 30, 5, 17, 21, 28);
   tires.request(21);
   tires.order(21, 24);
+
+  // Follow-up shift for the pickup and stock review tests.
+  if (followUp) {
+    for (const [id, changes] of [['SH-8006', {status:'cancelled'}], ['DS-2002', {qty:11}]]) {
+      const e = events.findLast(row => row.id === id);
+      const at = december(22) + 'T18:00:00.000Z';
+      events.push({ ...e, rev:e.rev + 1, at, record:{ ...e.record, ...changes, updated_at:at } });
+    }
+  }
 
   // One batch per type and publication time. Counters restart for each type.
   events.sort((a, b) => a.at.localeCompare(b.at));

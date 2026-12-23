@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { dispatch } from './dispatch.mjs';
 import { latest, reconcile } from './reconcile.mjs';
 import { salesOrder, salesOrders } from './sales.mjs';
 
@@ -42,7 +41,7 @@ function openBalance(bills, currency) {
   return cents <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(cents) : null;
 }
 
-function orderLines(data, has, returns) {
+function orderLines(data, has, vendorLines) {
   const vendors = byId(data.vendor ?? []), items = byId(data.item ?? []);
   const needs = byId(data.material_requirement ?? []);
   const key = (id, n) => id && n ? JSON.stringify([id, n]) : null;
@@ -56,7 +55,7 @@ function orderLines(data, has, returns) {
   };
   const lines = [];
   const outbound = new Map();
-  for (const r of returns) if (r.kind === 'vendor') {
+  for (const r of vendorLines) {
     const k = key(r.po, r.poLine);
     if (!outbound.has(k)) outbound.set(k, []);
     outbound.get(k).push(r.id);
@@ -123,13 +122,12 @@ export function buildReport(snapshot, { demo = false, now = new Date() } = {}) {
   const today = demo ? '2026-12-22' : siteDate(time_zone, now);
   const data = latest(events);
   const has = (m, type) => feeds[m].state === 'verified' && feeds[m].types.includes(type);
-  const { checks, findings, returns } = reconcile(snapshot, today);
+  const { checks, findings, returns, cancelledVendorLines, dispatch } = reconcile(snapshot, today);
   const rows = findings.map(f => ({
     ...f, resolver: checks.find(c => c.code === f.code).resolver,
     key: fingerprint([site, f.code, [...f.refs].sort(), f.detail, f.title])
   })).sort((a, b) => severity[a.severity] - severity[b.severity] || a.code.localeCompare(b.code) || a.key.localeCompare(b.key));
-  const orders = orderLines(data, has, returns.rows);
-  const outbound = dispatch(data, has, rows, returns);
+  const orders = orderLines(data, has, [...returns.rows.filter(r => r.kind === 'vendor'), ...cancelledVendorLines]);
   const receipts = (data.receipt ?? []).filter(r => r.status === 'posted');
   const posted = new Set(receipts.map(r => r.arrival).filter(Boolean));
   const unlinked = new Set(receipts.filter(r => !r.arrival).map(r => r.id));
@@ -144,7 +142,7 @@ export function buildReport(snapshot, { demo = false, now = new Date() } = {}) {
     ? 'Sole-operator mode observed' : 'Sole-operator status unverified';
   return {
     schema: 'operations.report/1', demo, today, site: { site, name, currency, time_zone, spec },
-    soleOperator, feeds, metrics, orders, dispatch: outbound, sales: salesOrders(data, outbound, orders), returns: returns.rows,
+    soleOperator, feeds, metrics, orders, dispatch, sales: salesOrders(data, dispatch, orders), returns: returns.rows,
     checks, findings: rows, records: history(events),
     digest: fingerprint([site, today, feeds, events])
   };

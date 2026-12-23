@@ -29,7 +29,7 @@ const empty = text => `<div class="empty">${e(text)}</div>`;
 let report, view, query='', filter='', role='', page=0, previous=[], current;
 const offline = !!window.operationsDemo;
 const views = { overview:'Shift overview', orders:'Order tracker', dispatch:'Outbound sales', returns:'Returns', records:'Records', checks:'Checks & feeds' };
-const stages = {pending:'Awaiting Desk',applied:'Counted by Desk',sent:'Sent to vendor',review:'Check links',unknown:'Limited evidence'};
+const stages = {pending:'Awaiting Desk',applied:'Acknowledged',sent:'Sent to vendor',review:'Check links',unknown:'Limited evidence'};
 const last = r => r.versions[0].values;
 const count = n => n == null ? '—' : n.toLocaleString('en-US');
 const sourceNames = ['desk','purchasing','shipping','ledger'];
@@ -101,8 +101,8 @@ function browse() {
     records:types, checks:[['checked','Checked'],['partial','Partial'],['unavailable','Unavailable']]
   };
   const intro = {
-    dispatch:'Follow each sale from Demand Desk to Shipping. Remaining excludes packed units and counts each shipped unit once. A dash means the record is insufficient.',
-    returns:'Review recorded customer returns and dispatched vendor returns by line. Only returns acknowledged by Demand Desk reduce fulfilled sales. Confirm credits in Ledger.',
+    dispatch:'Remaining is a planning estimate. It excludes packed units and counts each departure once. A dash means more evidence or review is needed.',
+    returns:'Review customer and vendor returns by line. Check fulfillment in Demand Desk, stock adjustments in Purchasing and credits in Ledger.',
     orders:'Compare each purchase order line with dock arrivals, posted receipts and vendor bills. Quantities are separate stages and never added together.',
     records:'Find a document, follow its links and compare revisions. Names are for display. Links use record IDs.',
     checks:'Coverage describes the evidence available for each check. Partial checks can still raise findings.' };
@@ -248,7 +248,7 @@ function inspect(action,id,push=true) {
     heading=f.title; sub=f.code+' / '+title(f.resolver);
     html=`${badge(f.severity)}<p>${e(f.detail)}</p><div class="advice"><b>Next action</b><p>${e(f.action)}</p></div>
       ${f.refs.length?'<h3>Source records</h3>'+refs(f.refs):''}
-      ${relatedLines(f.refs.filter(r=>!f.refs.some(n=>n.startsWith('PO-')) || r.startsWith('PO-')))}
+      ${relatedLines(f.code==='OPS04'?[f.refs[0]]:f.refs.filter(r=>!f.refs.some(n=>n.startsWith('PO-')) || r.startsWith('PO-')))}
       <h3>Check coverage</h3>${checkRow(report.checks.find(c=>c.code===f.code))}`;
   } else if(action==='returned') {
     const r=report.returns[id];
@@ -268,7 +268,7 @@ function inspect(action,id,push=true) {
     const reminders=report.findings.filter(f=>f.code.startsWith('OPS') && f.refs.includes(row.id));
     heading=row.item; sub=row.id+' / '+title(row.status);
     html=`<div class="lineCard">${saleNumbers(row)}</div>
-      <p>Demand Desk reports <b>${count(row.fulfilled)}</b> fulfilled. Shipping reports departures separately.</p>
+      <p>Demand Desk reports <b>${count(row.fulfilled)}</b> fulfilled. Remaining is a planning estimate. Verify pickup in Shipping.</p>
       <div class="advice">${e(row.note)}</div>
       ${salesCards([row.id])}
       ${reminders.map(findingRow).join('')}
@@ -295,6 +295,7 @@ function inspect(action,id,push=true) {
     <div class="lineCard">${numbers(l)}</div>
     <p>Order price <b>${money(l.price)}</b> ${l.unit?'per '+e(l.unit):''}. Purchasing reports <b>${l.received}</b> received on this line.</p>
     ${l.mismatch?'<p class="notice">Item IDs differ. Dock and posted totals withheld.</p>':''}
+    ${report.findings.filter(f=>f.code==='OPS04' && l.refs.includes(f.refs[0])).map(findingRow).join('')}
     <p class="hint">Docked includes damaged units. Posted uses linked, unreversed receipt lines. The purchase order’s received total may include older receipts. A dash means the evidence is unavailable.</p>
     ${salesCards(l.refs)}
     <h3>Follow the order</h3>${l.refs.map(ref=>{

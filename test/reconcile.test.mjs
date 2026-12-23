@@ -41,8 +41,8 @@ const bill = (id = 'VI-0001', values = {}, rev) => row('vendor_invoice', id, {
 
 test('all 18 shared checks and local advisories expose missing evidence without manufacturing exceptions', () => {
   const result = run();
-  assert.equal(result.checks.length, 21);
-  assert.equal(new Set(result.checks.map(c => c.code)).size, 21);
+  assert.equal(result.checks.length, 23);
+  assert.equal(new Set(result.checks.map(c => c.code)).size, 23);
   assert.ok(result.checks.every(c => c.state === 'unavailable' && c.note && c.resolver));
   assert.deepEqual(result.findings, []);
   const broken = snapshot([receipt(), bill(), arrival(), order()]);
@@ -186,7 +186,7 @@ test('OPS01 uses the latest departure of a currently cancelled sale and never pr
   assert.equal(result.checks.find(c => c.code === 'R17').state, 'unavailable');
   assert.deepEqual(codes(ship('packed', 1), cancel), []);
   assert.deepEqual(codes(ship('shipped', 1), cancel, ship('shipped', 4)), []);
-  assert.deepEqual(codes(ship('shipped', 1, 'vendor_return'), ship('cancelled', 2, 'vendor_return')), []);
+  assert.deepEqual(codes(ship('shipped', 1, 'vendor_return'), ship('cancelled', 2, 'vendor_return')), ['OPS04']);
   assert.deepEqual(codes(ship('cancelled', 1)), []);
   const rejected = snapshot([ship('shipped', 1), cancel]);
   rejected.feeds.shipping.state = 'invalid';

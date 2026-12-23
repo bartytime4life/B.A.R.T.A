@@ -196,10 +196,19 @@ function validateFields(type, r, currency) {
         check(!arrivalLines.has(line.po_line), 'Duplicate order line on arrival.');
         arrivalLines.add(line.po_line);
       }
+      if (type === 'shipment' && r.kind === 'sale') {
+        check(positive(line.qty) && validId('item', line.item) && validId('demand_signal', line.demand_signal),
+          'Invalid sale shipment item, quantity or demand signal.');
+      }
       if ((type === 'arrival' && r.kind === 'customer_return') || (type === 'shipment' && r.kind === 'vendor_return')) {
         check(positive(line.qty) && validId('item', line.item), 'Invalid return item or quantity.');
-        if (type === 'shipment') check(line.demand_signal === null &&
-          validId('purchase_order', line.purchase_order) && positive(line.po_line), 'Invalid vendor return order line.');
+        if (type === 'shipment') {
+          check(line.demand_signal === null && validId('purchase_order', line.purchase_order) &&
+            positive(line.po_line), 'Invalid vendor return order line.');
+          check(line.serials === undefined || (Array.isArray(line.serials) &&
+            line.serials.every(s => text(s) && s.length <= 200) &&
+            (!line.serials.length || line.serials.length === line.qty)), 'Invalid vendor return serial numbers.');
+        }
       }
     }
   }

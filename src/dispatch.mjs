@@ -4,11 +4,18 @@ import { reviewReturns } from './returns.mjs';
 // already include some or all of those units, as well as manual fulfillment.
 const count = n => n <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(n) : null;
 
-export function dispatch(data, has, findings = [], returns = reviewReturns(data, has)) {
-  if (!has('desk', 'demand_signal')) return [];
+export function dispatch(data, has, findings, returns) {
+  return planDispatch(data, has, findings, returns).rows;
+}
+
+export function planDispatch(data, has, findings = [], returns = reviewReturns(data, has)) {
+  const rows = [], issues = [];
+  if (!has('desk', 'demand_signal')) return { rows, issues };
   const connected = has('shipping', 'shipment');
+  const sales = new Map((data.demand_signal ?? []).map(s => [s.id, s]));
   const linked = new Map();
   const cancelled = new Map();
+  const holds = new Set();
   if (connected) {
     // Keep prior departures reachable after Desk removes them from its totals.
     for (const f of findings) if (['OPS01','OPS03'].includes(f.code)) {
@@ -22,14 +29,24 @@ export function dispatch(data, has, findings = [], returns = reviewReturns(data,
       if (s.kind !== 'sale' || !['packed', 'shipped', 'delivered'].includes(s.status)) continue;
       for (const line of s.lines) {
         const id = line.demand_signal;
+        // Inspect packs even when their sale has disappeared from Outbound.
+        if (s.status === 'packed') {
+          const sale = sales.get(id);
+          const reason = sale?.kind !== 'sale' || sale.status !== 'confirmed' ? 'no matching confirmed sale'
+            : sale.item !== line.item || line.stock_module !== 'desk' ? 'item or stock source differs'
+            : sale.customer && sale.customer !== s.customer ? 'customer differs' : '';
+          if (reason) {
+            holds.add(id);
+            issues.push({ refs: [s.id, id], detail: s.id + ' line ' + line.line + ' • ' + reason + '.' });
+          }
+        }
         if (!linked.has(id)) linked.set(id, []);
         linked.get(id).push({ id: s.id, status: s.status, line });
       }
     }
   }
 
-  const rows = [];
-  for (const sale of data.demand_signal ?? []) {
+  for (const sale of sales.values()) {
     if (sale.kind !== 'sale' || !['confirmed', 'fulfilled'].includes(sale.status)) continue;
     const { id, item, status, due_date: due, qty, fulfilled_qty: fulfilled = null } = sale;
     const refs = new Set([id, ...(connected ? sale.shipments ?? [] : []), ...(cancelled.get(id) ?? [])]);
@@ -56,6 +73,7 @@ export function dispatch(data, has, findings = [], returns = reviewReturns(data,
     }
     let remaining = null, note;
     if (!connected) note = 'Shipment feed unavailable.';
+    else if (holds.has(id)) note = 'The pack and current sale disagree. Review the shipment before pickup.';
     else if (conflict) note = 'Shipment item or stock source differs. Review the linked lines.';
     else if (back?.blocked) note = 'Return evidence is missing or inconsistent. Check Shipping and Demand Desk before packing.';
     else if (fulfilled === null || !Array.isArray(sale.shipments)) {
@@ -66,14 +84,20 @@ export function dispatch(data, has, findings = [], returns = reviewReturns(data,
     } else {
       const pending = shipped - included;
       const left = BigInt(qty) - BigInt(fulfilled) - pending - packed;
-      if (left < 0n) note = 'Fulfilled, newly shipped and packed units exceed demand. Review before packing.';
-      else {
+      if (left < 0n) {
+        note = 'Fulfilled, newly shipped and packed units exceed demand. Review before packing.';
+        if (packed > 0n) issues.push({
+          refs: [id, ...linked.get(id).filter(s => s.status === 'packed').map(s => s.id)],
+          detail: id + ' exceeds current demand by ' + (-left) + ' including packed units.'
+        });
+      } else {
         remaining = count(left);
-        note = applied ? `${shipped} shipped, ${applied} returned and counted by Desk. ${pending} departures awaiting confirmation.`
+        note = applied ? `${shipped} shipped, ${applied} returned and acknowledged by Desk. ${pending} departures awaiting confirmation.`
           : shipped ? `${included} shipped units already counted by Desk. ${pending} awaiting Desk confirmation.`
           : fulfilled ? 'Desk reports fulfillment without linked shipments.'
           : cancelled.has(id) ? 'No current departures. Review the cancelled shipment.' : 'No units shipped yet.';
         if (back?.pending) note += ` Desk has yet to review ${back.pending} returned ${back.pending===1n?'unit':'units'}.`;
+        if (applied && left > 0n) note += ' Confirm the replacement with the customer and check Ledger for credits before packing.';
       }
     }
     const visible = connected && !conflict;
@@ -81,5 +105,6 @@ export function dispatch(data, has, findings = [], returns = reviewReturns(data,
       returned: visible && !back?.blocked && has('shipping', 'arrival') ? count(applied) : null,
       shipped: visible ? count(shipped) : null, fulfilled, remaining, refs: [...refs], note });
   }
-  return rows.sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id));
+  rows.sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id));
+  return { rows, issues };
 }

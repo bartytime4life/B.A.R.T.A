@@ -196,3 +196,24 @@ test('a Sales order number finds its lines, orders and findings and opens the fu
   click('back');
   assert.match(el('drawer').innerHTML,/Follow the order/);
 });
+
+test('stock and pickup reminders remain reachable from a changed order and sale',()=>{
+  const {data,el,route,click,input}=screen(buildReport(demoSnapshot({followUp:true}),{demo:true}));
+  const drawer=el('drawer');
+  route('orders');
+  input('query','SH-8006');
+  assert.match(el('list').innerHTML,/PO-4001/);
+  click('order',data.orders.findIndex(o=>o.po==='PO-4001'));
+  assert.match(drawer.innerHTML,/Check stock for a cancelled vendor return/);
+  click('finding',data.findings.findIndex(f=>f.code==='OPS04'));
+  assert.match(drawer.innerHTML,/Stock and credit reversals are unconfirmed/);
+  assert.match(drawer.innerHTML,/Linked order lines/);
+  route('dispatch');
+  assert.match(el('page').innerHTML,/planning estimate/);
+  click('sale',data.dispatch.findIndex(r=>r.id==='DS-2002'));
+  assert.match(drawer.innerHTML,/Remaining<\/small><b>—/);
+  assert.match(drawer.innerHTML,/Review packed goods before pickup/);
+  click('finding',data.findings.findIndex(f=>f.code==='OPS05'));
+  assert.match(drawer.innerHTML,/exceeds current demand by 1/);
+  assert.match(drawer.innerHTML,/SH-8003/);
+});
