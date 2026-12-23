@@ -72,10 +72,11 @@ const Ops = (() => {
   function approvedFor(c,name){
     return c.products.some(p=>(p.strategy!=="ETO"||p.approved)&&uses(c,p.name,name));
   }
-  // An item with any of these keeps its name and stays on the desk.
+  // An item with any of these keeps its name and stays on the desk. Orders in Purchasing Manager
+  // count toward the desk's budget. Stock there is not the desk's to lose.
   function recorded(d,name){
     return [d.moves,d.purchases,d.sales,d.locks??[]].some(list=>list.some(r=>r.item===name))||
-      !!linked(d,d.config.items.find(i=>i.name===name));
+      !!linked(d,d.config.items.find(i=>i.name===name))?.orders.length;
   }
   function renameItem(c,from,to){
     const name=v=>v===from?to:v;
@@ -113,6 +114,13 @@ const Ops = (() => {
   // item IDs match. Its stock and orders then replace the desk's own for that item.
   function linked(d,item){
     return item&&!item.center&&d.shared&&Object.hasOwn(d.shared.items,item.id)?d.shared.items[item.id]:null;
+  }
+  // Purchasing Manager sets the cost of its items. An item it has not priced yet keeps the desk's cost.
+  function price(d){
+    for(const i of d.config.items){
+      const cost=linked(d,i)?.cost;
+      if(cost)i.cost=cost;
+    }
   }
   // Permanent IDs shared with Purchasing Manager and Ledger, as set out in
   // docs/alignment/ids.json. A number is never reused, even after a cancellation.
@@ -668,6 +676,7 @@ const Ops = (() => {
       }
       default: throw Error("Unknown operation");
     }
+    price(d);
     return number(d,analyze(d));
   }
   function analyze(d){

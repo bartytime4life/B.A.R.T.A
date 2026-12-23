@@ -192,7 +192,7 @@ The desk plans production. Each of the other apps does its own part, and they sh
 | App | Gives the desk | Gets from the desk |
 | --- | --- | --- |
 | [Sales](https://github.com/bartytime4life/Sales) | Confirmed orders, through the [register connection](#orders-from-sales) | Which `DS-` number each line has, and how much is fulfilled |
-| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | [Stock and open orders](#stock-and-orders-from-purchasing-manager) for purchased parts | Material requirements to buy |
+| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | [Stock, open orders, costs and vendor names](#stock-and-orders-from-purchasing-manager) for purchased parts | Material requirements to buy |
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | [Shipments and returns](#shipments-from-shipping--receiving) | Sales to ship, with customer and address |
 | [Ledger](https://github.com/bartytime4life/Accounting) | The customer list | Agreed prices, for invoices |
 | [Operations](https://github.com/bartytime4life/Operations) | Nothing. It only checks the shared files | Sales and requirements to compare with the other apps |
@@ -231,20 +231,22 @@ Weeks appear with the date of their Monday, which is how they will be shared. A 
 
 ### Stock and orders from Purchasing Manager
 
-If Purchasing Manager runs on the same computer, the desk can plan with the stock and purchase orders kept there. Both apps need the same [shared data folder](#shared-data-folder) with a `site.json`. The desk only reads Purchasing Manager's files.
+If Purchasing Manager runs on the same computer, the desk can plan with the stock, purchase orders and costs kept there. Both apps need the same [shared data folder](#shared-data-folder) with a `site.json`. The desk only reads Purchasing Manager's files.
 
 1. Under **Settings → Item policies**, give each purchased item the same item ID as in Purchasing Manager. Items are matched by ID, never by name.
 2. Open **Purchasing** and choose **Use Purchasing Manager**. One desk can do this at a time.
 
-For every purchased item that matches, its free stock and its open orders then replace the desk's own. New files are picked up within 15 seconds.
+For every purchased item that matches, its free stock, open orders and cost then replace the desk's own. New files are picked up within 15 seconds.
 
 - Free stock leaves out hold bins and lots that are held or expired. Issued, in transit and partly received orders count as incoming from their due date. Drafts and orders awaiting approval or issue are listed but not counted.
 - Stock movements, orders and receipts for these items are refused in the desk. Record them in Purchasing Manager, including parts used in production.
 - What the desk recorded for them earlier is kept but not counted, so enter any order you still expect in Purchasing Manager. Purchases received there count toward the desk's budget if they were due in Week 1 or later.
+- An item with no cost in Purchasing Manager keeps the cost set in the desk. Lead time and safety stock are always set in the desk.
+- To use another part, choose it under **Settings → Bill of materials → From Purchasing Manager**. Its ID, name and cost are filled in. Under **Purchasing → Suppliers**, the name field suggests Purchasing Manager's vendors.
 - Finished products, subassemblies and items without a match keep using the desk's own records.
 - Bullwhip is not measured for these items, because the shared files do not say when an order was placed.
 
-If a file is missing or was altered, the desk keeps the last figures it could trust and says so in Overview and Purchasing. **Stop using Purchasing Manager** returns to the desk's own records.
+If a file is missing or was altered, the desk keeps the last figures it could trust and says so in Overview and Purchasing. **Stop using Purchasing Manager** returns to the desk's own records and keeps the latest costs.
 
 ### Export files for Purchasing Manager and Ledger
 

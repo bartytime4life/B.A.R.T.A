@@ -247,10 +247,18 @@ function sharedWarning(){
       node(host,"p","Purchasing Manager's files could not be used · "+error+" The plan keeps the last figures it read.","warn");
   }).catch(()=>{});
 }
+// Runs once Purchasing Manager's items and vendors are here, if this desk is connected and the page is still open.
+function fromPurchasing(show){
+  if(!online||!d.shared||viewOnly())return;
+  const host=node($("content"),"div");
+  api("/api/purchasing").then(r=>r.json()).then(found=>{
+    if(host.isConnected&&found.connected===active)show(found);
+  }).catch(()=>{});
+}
 function purchasingManager(){
   if(!online)return;
-  const a=card("Purchasing Manager",d.shared?"Stock and orders for the items below come from Purchasing Manager and update within 15 seconds. Order, receive and count them there.":
-    "This desk can plan with the stock and purchase orders kept in Purchasing Manager, so they are entered once.");
+  const a=card("Purchasing Manager",d.shared?"Stock, orders and costs for the items below come from Purchasing Manager and update within 15 seconds. Order, receive, count and price them there.":
+    "This desk can plan with the stock, purchase orders and costs kept in Purchasing Manager, so they are entered once.");
   const bought=c.items.filter(i=>!i.center);
   if(!d.shared){
     const host=node(a,"p","Checking for shared files…");
@@ -259,16 +267,16 @@ function purchasingManager(){
       host.textContent=connected?"Desk "+connected+" already uses Purchasing Manager. Only one desk can.":ready?
         "Items are matched by item ID, such as "+(bought[0]?.id??"WHEEL-26")+". Check the IDs under Settings → Item policies first.":"Not available yet · "+error;
       if(ready&&!viewOnly())button(a,"Use Purchasing Manager",()=>{
-        if(confirm("Use Purchasing Manager's stock and orders for every purchased item whose ID matches? The desk's own stock and orders for those items are kept but no longer counted. You can stop at any time."))
+        if(confirm("Use Purchasing Manager's stock, orders and costs for every purchased item whose ID matches? The desk's own stock and orders for those items are kept but no longer counted. Costs set there replace the desk's. You can stop at any time."))
           save({type:"purchasing",connect:true});
       });
     }).catch(()=>{if(host.isConnected)host.textContent="Could not check for shared files."});
     return;
   }
   const found=bought.filter(i=>shared(i.name)),missing=bought.filter(i=>!shared(i.name));
-  table(a,["Item","Item ID","Name there","Unit","Free stock","On hold","On order","Awaiting approval"],found.map(i=>{
+  table(a,["Item","Item ID","Name there","Unit","Unit cost","Free stock","On hold","On order","Awaiting approval"],found.map(i=>{
     const s=shared(i.name);
-    return [i.name,i.id,s.name,s.unit,s.stock,s.held,left(s.orders,o=>Ops.inbound.includes(o.status)),left(s.orders,waiting)];
+    return [i.name,i.id,s.name,s.unit,s.cost?cash(s.cost):cash(i.cost)+" · set here",s.stock,s.held,left(s.orders,o=>Ops.inbound.includes(o.status)),left(s.orders,waiting)];
   }));
   if(missing.length)node(a,"p","Not in Purchasing Manager · "+missing.map(i=>i.name+" ("+i.id+")").join(", ")+
     ". These still use the desk's own stock and orders. To match one, give it the same item ID under Settings → Item policies.");
@@ -283,7 +291,7 @@ function purchasingManager(){
   if(ignored.length)node(a,"p","No longer counted · desk orders "+ignored.map(p=>"PO "+p.id).join(", ")+
     ". If they are still expected, enter them in Purchasing Manager.","warn");
   if(!viewOnly())button(a,"Stop using Purchasing Manager",()=>{
-    if(confirm("Go back to the stock and orders recorded in this desk? Purchasing Manager is not changed."))save({type:"purchasing",connect:false});
+    if(confirm("Go back to the stock and orders recorded in this desk? Costs stay as they are now. Purchasing Manager is not changed."))save({type:"purchasing",connect:false});
   });
 }
 const size=bytes=>bytes<1048576?Math.max(1,Math.round(bytes/1024))+" KB":(bytes/1048576).toFixed(1)+" MB";
@@ -666,6 +674,12 @@ function suppliers(){
     save({type:"supplier",name:v.name,drive:v.drive,...(v.emails?{editors:parse(v.emails)}:{})}));
   add.emails.required=false;
   add.emails.placeholder="buyer@example.com";
+  // Offers the vendors' own spelling. Someone Purchasing Manager doesn't know can still be typed.
+  fromPurchasing(({vendors})=>{
+    const names=node(add.name.form,"datalist");names.id="vendorNames";
+    for(const v of vendors)if(!d.suppliers.includes(v.name))names.append(new Option(v.name));
+    add.name.setAttribute("list",names.id);
+  });
   node(a,"p","Switching drives changes the active CSV. Existing files and permissions stay in place. Review access in both drives before switching.");
   d.suppliers.forEach((name,i)=>{
     const entry=d.supplierAccess?.find(e=>e.name===name);
@@ -1055,6 +1069,18 @@ function settings(){
   const bom=v=>Object.fromEntries(parts.map((i,j)=>[i.name,v["part"+j]]).filter(([,qty])=>qty>0));
   const materials=card("Bill of materials · "+p.name,"Use the same component on multiple products to share inventory and purchasing. A zero removes it here. To take a component off the desk, use Remove under Item policies.");
   if(parts.length)form(materials,partFields,"Save materials",v=>update({...c,items:c.items.map(i=>i===root?{...i,parts:bom(v)}:i)}));
+  const pick=node(materials,"div");
+  fromPurchasing(({items})=>{
+    const label=i=>i.id+" · "+i.name,free=items.filter(i=>!c.items.some(j=>j.id===i.id));
+    if(!free.length)return;
+    node(pick,"strong","From Purchasing Manager");
+    form(pick,{item:["Item in Purchasing Manager",free.map(label)],qty:["Per unit","number",1],lead:["Lead weeks","number",1]},"Add from Purchasing Manager",v=>{
+      const {id,name,cost}=free.find(i=>label(i)===v.item);
+      if(c.items.some(i=>i.name===name))throw Error(name+" is already on this desk with another item ID. Set its ID to "+id+" under Item policies.");
+      update({...c,items:[...c.items.map(i=>i===root?{...i,parts:{...i.parts,[name]:v.qty}}:i),{name,id,cost,lead:v.lead}]});
+    });
+    node(pick,"strong","Not in Purchasing Manager");
+  });
   form(materials,{name:["New purchased item"],qty:["Per unit","number",1],cost:["Cost ("+c.currency+")","money",0],lead:["Lead weeks","number",1]},"Add component",v=>update({...c,
     items:[...c.items.map(i=>i===root?{...i,parts:{...i.parts,[v.name]:v.qty}}:i),{name:v.name,cost:v.cost,lead:v.lead}]}));
   const add=card("Add product","Starts with the selected product’s material quantities. Edit them below or set them to zero for a service.");
@@ -1073,6 +1099,7 @@ function settings(){
     const locked=Ops.recorded({...d,config:c},item.name);
     const fields={...!locked&&{name:["Item name",null,item.name]},id:["Item ID",null,item.id],lead:["Lead weeks","number",item.lead],safety:["Safety units","number",item.safety??0]};
     if(item.center)fields.minutes=["Minutes per unit","number",item.minutes];
+    else if(shared(item.name)?.cost)node(panel,"p","Cost from Purchasing Manager · "+cash(item.cost));
     else fields.cost=["Unit cost ("+c.currency+")","money",item.cost];
     form(panel,fields,"Update item",({name=item.name,...v})=>{
       const next={...c,items:c.items.map(i=>i===item?{...i,...v}:i)};

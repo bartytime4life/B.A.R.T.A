@@ -245,3 +245,55 @@ test("a running server picks up new files by itself",async t=>{
   for(let i=0;i<200&&row.data.shared.items["WHEEL-26"].stock!==6;i++)await new Promise(r=>setTimeout(r,10));
   assert.equal(row.data.shared.items["WHEEL-26"].stock,6);
 });
+
+test("costs come from Purchasing Manager, and an item it has not priced keeps the desk's cost",t=>{
+  const dir=folder(t),put=publisher(dir),read=reader(dir,site);
+  put("item",{...wheel,standard_cost:3100},{...wheel,id:"BELL",name:"Brass bell",standard_cost:0});
+  const costs=d=>d.config.items.slice(1).map(i=>i.cost);
+  let d=connect(Ops.create(config),read());
+  assert.deepEqual(costs(d),[3100,300]);
+  // 200 wheels and 100 bells proposed.
+  assert.equal(Ops.analyze(d).proposals,200*3100+100*300);
+  // A cost typed over it does not stick, but the unpriced item can still be edited.
+  const typed=structuredClone(d.config);
+  typed.items[1].cost=1;typed.items[2].cost=350;
+  d=Ops.change(d,{type:"config",config:typed});
+  assert.deepEqual(costs(d),[3100,350]);
+  put("item",{...wheel,standard_cost:3300});
+  d=connect(d,read());
+  assert.deepEqual(costs(d),[3300,350]);
+  assert.deepEqual(costs(Ops.change(d,{type:"purchasing",shared:null})),[3300,350]);
+  put("item",{...wheel,currency:"EUR"});
+  assert.throws(()=>connect(d,read()),/WHEEL-26 is priced in EUR/);
+  put("item",{...wheel,standard_cost:-1});
+  assert.throws(read,/WHEEL-26: the item's cost is not valid/);
+});
+
+test("a part picked by mistake can be removed until Purchasing Manager has orders for it",t=>{
+  const dir=folder(t),put=publisher(dir),read=reader(dir,site);
+  put("item",wheel);put("stock_balance",stock(5));
+  let d=connect(Ops.create(config),read());
+  const without=Ops.removeItem(d,"Wheel");
+  assert.deepEqual(Ops.change(d,{type:"config",config:without}).config.items.map(i=>i.name),["Bike","Bell"]);
+  put("purchase_order",order("PO-0001","issued","2027-01-20",50));
+  d=connect(d,read());
+  assert.throws(()=>Ops.removeItem(d,"Wheel"),/stays on the desk/);
+  assert.throws(()=>Ops.change(d,{type:"config",config:without}),/Preserve recorded/);
+});
+
+test("the connected desk is offered active items and vendors only",async t=>{
+  const dir=folder(t),{startPurchasing}=require("./purchasing.cjs");
+  fs.writeFileSync(path.join(dir,"site.json"),JSON.stringify(site));
+  const put=publisher(path.join(dir,"outbox","purchasing"));
+  put("item",wheel,{...wheel,id:"SEAT",name:"Saddle",standard_cost:1800},{...wheel,id:"OLD",status:"inactive"});
+  put("vendor",vendor,{...vendor,id:"VEN-0002",name:"Gone Ltd",status:"inactive"});
+  const row={id:"a",version:1,data:Ops.create(config)};
+  const watch=startPurchasing({root:dir,desks:()=>[row],write:(r,data)=>{r.data=data}});
+  t.after(watch.close);
+  assert.equal(watch.status().items,undefined);
+  row.data=Ops.change(row.data,watch.action("a",row.data,true));
+  watch.refresh();
+  const {items,vendors}=watch.status();
+  assert.deepEqual(items,[{id:"WHEEL-26",name:"26 inch wheel",unit:"ea",cost:2500},{id:"SEAT",name:"Saddle",unit:"ea",cost:1800}]);
+  assert.deepEqual(vendors,[{id:"VEN-0001",name:"Example Rim Co."}]);
+});
