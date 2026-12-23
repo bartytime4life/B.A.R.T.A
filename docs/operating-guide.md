@@ -1,5 +1,7 @@
 # Running a review
 
+[Field guide](guide/Home.md) · [Install](guide/Install-and-launch.md) · [Connect the suite](guide/Connect-the-suite.md) · [Troubleshooting](guide/Troubleshooting.md)
+
 ## Site setup
 
 The four publishers must describe the same business and use the same site identifier, USD and time zone. A folder with an unrelated site's outboxes will not produce a usable review. Do not point a running app at a new, empty data folder. Back up and migrate each source with its own instructions first.

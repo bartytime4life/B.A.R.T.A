@@ -32,6 +32,7 @@ function screen(data = buildReport(demoSnapshot(),{demo:true})) {
   runInNewContext(source,{document:doc,location,window,history,URL,Blob,setTimeout(){}});
   return {
     data,downloads,el,draftOwners,
+    help(){listeners.click({target:{closest:s=>s==='#help'}});return el('drawer').innerHTML;},
     route(name){location.hash='#'+name;listeners.hashchange();},
     click(act,id=''){listeners.click({target:{closest:s=>s==='[data-act]'?{dataset:{act,id}}:null}});},
     input(id,value){listeners[id==='query'?'input':'change']({target:{id,value}});}
@@ -44,6 +45,20 @@ test('draft storage uses the report site identifier even when operator status is
     const {draftOwners}=screen({...report,site:{...report.site,site}});
     assert.deepEqual(draftOwners,[['Operations',report.soleOperator,site]]);
   }
+});
+
+test('help distinguishes sample instructions from a live site with missing evidence',()=>{
+  const sample=screen().help();
+  assert.match(sample,/Try the sample order/);
+  assert.match(sample,/4 of 4 feeds verified/);
+  const snap=demoSnapshot();
+  snap.site.name='<Example>';
+  Object.assign(snap.feeds.ledger,{state:'missing',types:[],records:0});
+  const live=screen(buildReport(snap,{demo:false})).help();
+  assert.match(live,/&lt;Example&gt;/);
+  assert.match(live,/3 of 4 feeds verified/);
+  assert.match(live,/Start a shift review/);
+  assert.doesNotMatch(live,/PO-4002|Try the sample order|<Example>/);
 });
 
 test('queue filters, finding, linked order and record revision navigation',()=>{
