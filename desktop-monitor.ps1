@@ -2,8 +2,10 @@ param([switch]$TestAlert,[switch]$FunctionsOnly)
 $ErrorActionPreference = 'Stop'
 $appId = 'ProductionDemandDesk.Monitor'
 $base = 'http://127.0.0.1:4387'
-$stateFile = Join-Path $PSScriptRoot 'monitor-status.json'
-$keyFile = Join-Path $PSScriptRoot 'desk.key'
+# Code may run from the auto-updated checkout. State always stays in this account's monitor folder.
+$deskState = Join-Path $env:LOCALAPPDATA 'ProductionDemandDesk'
+$stateFile = Join-Path $deskState 'monitor-status.json'
+$keyFile = Join-Path $deskState 'desk.key'
 
 function Get-DeskHealth($heartbeat, $now=[DateTimeOffset]::UtcNow) {
     if (!$heartbeat.checked) { return 'Waiting for monitor' }
@@ -263,17 +265,35 @@ function Update-DeskSettings {
     }
 }
 
+# Keep the original data paths even when the program is in a separate checkout.
+# Explicit Windows settings still take precedence. Never edit the user's environment.
+function Set-DeskLaunchPaths($Config) {
+    if (!$Config.appRoot) { return $Config.root }
+    if (![IO.File]::Exists((Join-Path $Config.appRoot 'server.cjs'))) {
+        throw "Missing linked desk program at $($Config.appRoot)."
+    }
+    $database = Get-DeskDatabase $Config.root
+    if (![IO.File]::Exists($database)) { throw "Missing linked desk database at $database." }
+    if (!$env:DESK_DATA_ROOT -and !$env:DESK_DB) { $env:DESK_DB = $database }
+    if (!$env:DESK_FEED_DIR) { $env:DESK_FEED_DIR = Join-Path $Config.root 'feeds' }
+    if (!$env:DESK_BACKUP_DIR -and (!$env:DESK_DATA_ROOT -or $env:DESK_DB)) {
+        $env:DESK_BACKUP_DIR = Join-Path $Config.root 'backups'
+    }
+    return $Config.appRoot
+}
+
 function Start-DeskServer {
-    $config = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $PSScriptRoot 'monitor-config.json') | ConvertFrom-Json
+    $config = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $deskState 'monitor-config.json') | ConvertFrom-Json
     Update-DeskSettings
+    $program = Set-DeskLaunchPaths $config
     # Starting without the database would create an empty desk.
     $data = Get-DeskDatabase $config.root
     if (![IO.File]::Exists($data)) {
         throw "No desk data was found at $data. If you moved the desk, run setup.cmd in its new folder. If you set DESK_DATA_ROOT or DESK_DB, stop the desk and move desk.sqlite there first."
     }
-    $env:DESK_LOG = Join-Path $PSScriptRoot 'server.log'
+    $env:DESK_LOG = Join-Path $deskState 'server.log'
     $env:PORT = '4387'
-    Start-Process -FilePath $config.node -WorkingDirectory $config.root -ArgumentList 'server.cjs' -WindowStyle Hidden
+    Start-Process -FilePath $config.node -WorkingDirectory $program -ArgumentList 'server.cjs' -WindowStyle Hidden
 }
 
 function Restart-DeskServer {

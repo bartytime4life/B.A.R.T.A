@@ -97,3 +97,28 @@ function Show-DeskAlert { throw 'Blocked' }
 try { $cursor = Send-DeskIncidents $alerts 10 } catch { if ($_.Exception.Message -ne 'Blocked') { throw } }
 if ($cursor -ne 13) { throw 'Delivery failed' }
 Write-Output 'Desktop alert checks passed'
+
+# A linked monitor uses the updated program without creating a second database.
+$savePaths = $env:DESK_DB, $env:DESK_DATA_ROOT, $env:DESK_FEED_DIR, $env:DESK_BACKUP_DIR
+$testHome = Join-Path ([IO.Path]::GetTempPath()) ('desk-link-' + [guid]::NewGuid().ToString('N'))
+[void][IO.Directory]::CreateDirectory($testHome)
+$sample = Join-Path $testHome 'desk.sqlite'
+try {
+    $env:DESK_DB = $null; $env:DESK_DATA_ROOT = $null; $env:DESK_FEED_DIR = $null; $env:DESK_BACKUP_DIR = $null
+    $linked = [pscustomobject]@{root=$testHome;appRoot=$PSScriptRoot}
+    try { Set-DeskLaunchPaths $linked; throw 'Accepted a missing database' }
+    catch { if ($_.Exception.Message -notmatch 'Missing linked desk database') { throw } }
+    [IO.File]::WriteAllText($sample,'sample')
+    if ((Set-DeskLaunchPaths $linked) -ne $PSScriptRoot -or $env:DESK_DB -ne $sample -or
+        $env:DESK_FEED_DIR -ne (Join-Path $testHome 'feeds') -or
+        $env:DESK_BACKUP_DIR -ne (Join-Path $testHome 'backups')) { throw 'Wrong linked paths' }
+    $env:DESK_FEED_DIR = 'D:\custom'
+    $env:DESK_BACKUP_DIR = 'E:\custom'
+    $null = Set-DeskLaunchPaths $linked
+    if ($env:DESK_FEED_DIR -ne 'D:\custom' -or $env:DESK_BACKUP_DIR -ne 'E:\custom') { throw 'Replaced a custom folder' }
+} finally {
+    $env:DESK_DB, $env:DESK_DATA_ROOT, $env:DESK_FEED_DIR, $env:DESK_BACKUP_DIR = $savePaths
+    [IO.File]::Delete($sample)
+    [IO.Directory]::Delete($testHome)
+}
+Write-Output 'Linked desk path checks passed'

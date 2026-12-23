@@ -1,4 +1,4 @@
-param([switch]$NoBrowser)
+param([switch]$NoBrowser, [switch]$LinkExisting)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'desktop-monitor.ps1') -FunctionsOnly
 $folder = Join-Path $env:LOCALAPPDATA 'ProductionDemandDesk'
@@ -18,31 +18,61 @@ $node = Resolve-CentralNode
 # A saved DESK_DATA_ROOT or DESK_DB decides where the database is, so read saved settings first.
 Update-DeskSettings
 $database = Get-DeskDatabase $PSScriptRoot
+$config = $null
 if (Test-Path -LiteralPath $configFile) {
-    $previous = (Get-Content -Raw -Encoding UTF8 -LiteralPath $configFile | ConvertFrom-Json).root
+    $config = Get-Content -Raw -Encoding UTF8 -LiteralPath $configFile | ConvertFrom-Json
+    $previous = $config.root
+}
+$linked = $LinkExisting -or ($config -and $config.appRoot -eq $PSScriptRoot)
+if ($linked) {
+    if (!$config -or !$previous -or $previous -eq $PSScriptRoot -or ![IO.Path]::IsPathRooted($previous)) {
+        throw 'Linking requires an existing desk in a separate folder.'
+    }
+    if ([IO.File]::Exists((Join-Path $PSScriptRoot 'desk.sqlite'))) {
+        throw 'The program folder already has a database. Resolve the two desk locations before linking.'
+    }
+    $config | Add-Member -NotePropertyName appRoot -NotePropertyValue $PSScriptRoot -Force
+    if (!(Test-CentralNode $config.node)) { $config.node = $node }
+    $node = $config.node
+    $null = Set-DeskLaunchPaths $config
+    $monitor = Join-Path $PSScriptRoot 'desktop-monitor.ps1'
+    $tray = Join-Path $PSScriptRoot 'desk-tray.ps1'
+    $open = Join-Path $PSScriptRoot 'desk-open.ps1'
+} elseif ($config) {
     if ($previous -and $previous -ne $PSScriptRoot -and !(Test-Path -LiteralPath $database) -and
         [IO.File]::Exists((Join-Path $previous 'desk.sqlite'))) {
         throw "Your desk data is in $previous, but this folder has none. Run setup there, or stop the desk and copy desk.sqlite here first. Nothing was changed."
     }
 }
-# Fails if another program uses the port.
-$null = Get-VerifiedDeskListener
+# Link without interrupting the running server, tray or monitor.
+if (!$LinkExisting) {
+    # Fails if another program uses the port.
+    $null = Get-VerifiedDeskListener
 
-Write-Host 'Stopping the running desk, if any...'
-# The monitor goes first because it restarts the others.
-Stop-DeskScript $monitor
-Stop-DeskScript $tray
-Stop-DeskServer
+    Write-Host 'Stopping the running desk, if any...'
+    # The monitor goes first because it restarts the others.
+    Stop-DeskScript $monitor
+    Stop-DeskScript $tray
+    Stop-DeskServer
+}
 
 Write-Host 'Installing...'
 New-Item -ItemType Directory -Path $folder -Force | Out-Null
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'desktop-monitor.ps1') -Destination $monitor -Force
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'desk-tray.ps1') -Destination $tray -Force
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'desk-open.ps1') -Destination $open -Force
-@{root=$PSScriptRoot;node=$node} | ConvertTo-Json | Set-Content -Encoding UTF8 -LiteralPath $configFile
+if ($linked) {
+    $tmp = Join-Path $folder ('monitor-' + [guid]::NewGuid().ToString('N') + '.tmp')
+    $config | ConvertTo-Json -Depth 32 | Set-Content -Encoding UTF8 -LiteralPath $tmp
+    [IO.File]::Replace($tmp, $configFile, (Join-Path $folder ('monitor-before-' + [guid]::NewGuid().ToString('N') + '.json')))
+} else {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'desktop-monitor.ps1') -Destination $monitor -Force
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'desk-tray.ps1') -Destination $tray -Force
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'desk-open.ps1') -Destination $open -Force
+    @{root=$PSScriptRoot;node=$node} | ConvertTo-Json | Set-Content -Encoding UTF8 -LiteralPath $configFile
+}
 $key = 'HKCU:\Software\Classes\AppUserModelId\ProductionDemandDesk.Monitor'
-if (!(Test-Path $key)) { New-Item $key -Force | Out-Null }
-New-ItemProperty $key -Name DisplayName -Value 'Production Demand Desk' -PropertyType String -Force | Out-Null
+if (!$LinkExisting) {
+    if (!(Test-Path $key)) { New-Item $key -Force | Out-Null }
+    New-ItemProperty $key -Name DisplayName -Value 'Production Demand Desk' -PropertyType String -Force | Out-Null
+}
 $shortcuts = New-Object -ComObject WScript.Shell
 foreach ($entry in @(
     @{link=$link;script=$monitor;about='Check OneDrive and Google Drive permissions and display local desktop alerts'},
@@ -55,6 +85,11 @@ foreach ($entry in @(
     $shortcut.Description = $entry.about
     $shortcut.WindowStyle = 7
     $shortcut.Save()
+}
+
+if ($LinkExisting) {
+    Write-Host "Linked $PSScriptRoot to existing data at $previous. The change takes effect at next sign-in."
+    return
 }
 
 Write-Host 'Starting the desk...'
