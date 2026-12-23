@@ -98,6 +98,7 @@ test('all drawers render and exported evidence is scoped to the right view',asyn
   assert.equal(result.records,undefined);
   assert.equal(result.dispatch,undefined);
   assert.equal(result.returns,undefined);
+  assert.equal(result.sales,undefined);
   assert.equal(result.findings.length,6);
   assert.equal(result.digest,data.digest);
   input('query','PO-4002');
@@ -173,4 +174,25 @@ test('return filters and both source paths work from the offline demo',()=>{
   assert.match(el('drawer').innerHTML,/Undamaged<\/dt><dd>1/);
   assert.match(el('drawer').innerHTML,/DS-2004/);
   assert.match(el('drawer').innerHTML,/SH-8005/);
+});
+
+test('a Sales order number finds its lines, orders and findings and opens the full trace',()=>{
+  const {data,el,input,click,route}=screen();
+  input('query','so-1002');
+  assert.match(el('list').innerHTML,/three-way review/);
+  route('dispatch');
+  input('query','SO-1002');
+  assert.match(el('list').innerHTML,/DS-2002/);
+  assert.match(el('list').innerHTML,/DS-2003/);
+  assert.doesNotMatch(el('list').innerHTML,/DS-2004/);
+  route('orders');
+  input('query','SO-1002');
+  assert.match(el('list').innerHTML,/PO-4002/);
+  assert.doesNotMatch(el('list').innerHTML,/PO-4001/);
+  click('order',data.orders.findIndex(l=>l.po==='PO-4002'));
+  assert.match(el('drawer').innerHTML,/data-act="booking"[^>]*>SO-1002/);
+  click('booking',data.sales.findIndex(o=>o.id==='SO-1002'));
+  for(const text of ['DS-2002','DS-2003','PO-4002','VI-7002','three-way review']) assert.ok(el('drawer').innerHTML.includes(text),text);
+  click('back');
+  assert.match(el('drawer').innerHTML,/Follow the order/);
 });

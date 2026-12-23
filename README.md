@@ -22,7 +22,8 @@ Open [Operations on this computer](http://127.0.0.1:4350/). Stop it with Ctrl+C.
 4. In **Outbound**, open **DS-2002**. Of 30 units sold, 10 have shipped and 2 are packed. Demand Desk already counts 6 of those 10. That leaves 18 to pack.
 5. Search for **SH-8004** in **Outbound**. Open the sale, then the billing reminder. Shipping cancelled a departure. Check the original shipment and any credits in Ledger before shipping or billing again.
 6. Open **Returns**. Search **SH-8005** to compare a two-bike return already counted by Desk with one still awaiting review. Open **SH-8006** under vendor returns to trace two racks back to their original order.
-7. Open **Checks & feeds** for the inputs and limits behind each check. Export the filtered queue as CSV or all current findings and coverage as JSON. Keep exports private.
+7. Search for **SO-1002** in **Outbound**, **Orders** or the queue. Open DS-2002 and select the Sales order to see both of its lines, the purchases behind them and the findings on linked records.
+8. Open **Checks & feeds** for the inputs and limits behind each check. Export the filtered queue as CSV or all current findings and coverage as JSON. Keep exports private.
 
 ## Connect an existing site
 
@@ -48,8 +49,13 @@ Select **Refresh** after a source app publishes. Operations rejects an invalid c
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | `SHIPPING_DATA_ROOT` | Arrivals and shipments. Customer and vendor returns require a producer that publishes the 0.2.3 return links. |
 | [Ledger / Accounting](https://github.com/bartytime4life/Accounting) | `LEDGER_DATA_ROOT` | Order-linked vendor bills and their payment status. Customer sharing is optional on supporting versions. |
 
+### Work with Sales
+
+[Sales](https://github.com/bartytime4life/Sales) has no outbox. It sends each confirmed order line to Demand Desk, and Desk publishes the line with the Sales order number. Operations reads that number, so searching for `SO-1001` finds the sale, its shipments, the purchases behind it and any findings on them. Order references typed in Desk or sent by another POS are not shown. In return, Sales shows the finding count from the latest summary in `reconcile`. Run Operations with `--watch` to keep it current. To set up all six apps, follow [the Sales companion guide](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md).
+
 ```mermaid
 flowchart TD
+  S0[Sales] -->|Confirmed order lines| D
   D[Demand Desk] -->|Sales and requirements| R[Verified outboxes]
   P[Purchasing] -->|Orders and receipts| R
   S[Shipping] -->|Dock and dispatch| R
@@ -58,6 +64,7 @@ flowchart TD
   Q --> A[Trace an order]
   Q --> B[Investigate a finding]
   Q --> C[Export a report]
+  Q -->|Saved summary| S0
 ```
 
 ## Reports and tests

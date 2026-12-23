@@ -49,3 +49,19 @@ The returns exercise used the same three apps with a separate test build of Ship
 | Vendor return | SH-0003 linked to AV-0001. Purchasing reduced available wheels from 40 to 38. After cancellation and reversal, stock returned to 40. The posted receipt stayed at 40. |
 
 The [returns test](../test/returns.test.mjs) replays 27 batches containing 28 revisions at the point before the vendor return was cancelled. It also varies the evidence to test replacement, pending and inconsistent returns. Only synthetic outboxes are included. The Desk decision and accounting entries remain in their respective apps. A browser download or scheduled summary omits the returns table.
+
+## Six-app check with Sales
+
+On December 22, 2026, the [Sales suite test](https://github.com/bartytime4life/Sales/blob/94dbd282d66a5d833eed9be41479d204431f003e/scripts/suite-smoke.mjs) ran with this version of Operations and the current main branch of each app. It uses a temporary site and fictional records.
+
+| Application | Commit | Contract published |
+| --- | --- | --- |
+| Sales | [94dbd28](https://github.com/bartytime4life/Sales/commit/94dbd282d66a5d833eed9be41479d204431f003e) | None. Orders travel through Desk. |
+| Demand Desk | [3877d20](https://github.com/bartytime4life/production-demand-desk/commit/3877d2096990e8c865d08900f216ec6b5c2725aa) | 0.2.3 |
+| Purchasing Manager | [d13ee7e](https://github.com/bartytime4life/purchasing-manager/commit/d13ee7e3e06c513c1637f8675f17ee1e24a75d84) | 0.2.3 |
+| Ledger | [6fb47b2](https://github.com/bartytime4life/Accounting/commit/6fb47b2d5b415efc2c1aa039f6b6dad5cb573459) | 0.2.3 |
+| Shipping & Receiving | [8f83ad9](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/commit/8f83ad95d2afa664adc9e85e40f13f9f9a05f1ea) | 0.2.2 |
+
+Sales booked three kits as SO-1001. Desk published DS-0001 and MR-0001, Purchasing raised PR-1001 for the five missing tubes, and SH-0001 dispatched two kits. Operations verified all four feeds, linked those four records to SO-1001 and showed one kit remaining. Sales then read the summary saved by Operations.
+
+The same test passed with Shipping at [24e87a4](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/commit/24e87a4), the head of its open pull request #5, which publishes 0.2.3. It covers one order line. Orders with several lines, shared requirements and cancelled lines are covered by the [Sales order tests](../test/sales.test.mjs) with synthetic records.

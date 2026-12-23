@@ -125,13 +125,22 @@ function matches(...values) {
 }
 function filteredFindings() {
   return report.findings.filter(f=>(!filter || filter===f.severity) && (!role || role===f.resolver) &&
-    matches(f.code, f.title, f.detail, f.refs.join(' '),title(f.resolver),f.action));
+    matches(f.code, f.title, f.detail, f.refs.join(' '),
+      ...report.sales.filter(o=>o.refs.some(id=>f.refs.includes(id))).map(o=>o.id),title(f.resolver),f.action));
 }
 function findingRow(f) {
   return `<button class="finding row" data-act="finding" data-id="${report.findings.indexOf(f)}">
     ${badge(f.severity)}<span class="rowText"><b>${e(f.title)}</b>
     <small>${e(f.code)} <span>·</span> ${e(f.refs.slice(0,3).join(' / ') || 'Feed integrity')}</small></span>
     <span class="owner">${e(title(f.resolver))}</span>${icon('arrow')}</button>`;
+}
+// A document can serve several sales. Show every Sales order it is linked to.
+const salesFor = ids => report.sales.filter(o=>o.signals.some(id=>ids.includes(id)));
+const salesNames = ids => salesFor(ids).map(o=>o.id);
+function salesCards(ids) {
+  const rows=salesFor(ids);
+  return rows.length ? `<h3>Sales ${rows.length===1?'order':'orders'}</h3><div class="chips">${rows.map(o=>
+    `<button data-act="booking" data-id="${report.sales.indexOf(o)}">${e(o.id)} ${icon('go',13)}</button>`).join('')}</div>` : '';
 }
 const overdue = l => l.active && l.due && l.due < report.today;
 function orderRow(l) {
@@ -152,7 +161,7 @@ function saleNumbers(row) {
 }
 function saleRow(row) {
   return `<button class="orderRow row" data-act="sale" data-id="${report.dispatch.indexOf(row)}">
-    <span class="rowText"><b>${e(row.item)} · ${e(row.id)}</b><small>${e(row.note)}</small></span>
+    <span class="rowText"><b>${e(row.item)} · ${e(row.id)}</b><small>${e([...salesNames([row.id]),row.note].join(' · '))}</small></span>
     <span class="due">${date(row.due,true)}<small>${e(title(row.status))}</small></span>
     ${saleNumbers(row)}${icon('arrow')}</button>`;
 }
@@ -185,14 +194,14 @@ function list() {
   }
   if(view==='orders') {
     rows=report.orders.filter(l=>(!filter || (filter==='active'?l.active:filter==='late'?l.active&&l.due&&l.due<report.today:filter===l.status))
-      && matches(l.po,l.item,l.label,l.vendor,...l.refs)); render=orderRow;
+      && matches(l.po,l.item,l.label,l.vendor,...l.refs,...salesNames(l.refs))); render=orderRow;
   }
   if(view==='dispatch') {
-    rows=report.dispatch.filter(l=>(!filter || filter===l.status) && matches(l.id,l.item,...l.refs)); render=saleRow;
+    rows=report.dispatch.filter(l=>(!filter || filter===l.status) && matches(l.id,l.item,...l.refs,...salesNames([l.id]))); render=saleRow;
   }
   if(view==='returns') {
     rows=report.returns.filter(r=>(!filter || filter===r.kind || filter===r.state) &&
-      matches(r.item, r.kind, ...r.refs, stages[r.state], r.date)); render=returnRow;
+      matches(r.item, r.kind, ...r.refs, ...salesNames(r.refs), stages[r.state], r.date)); render=returnRow;
   }
   if(view==='records') {
     rows=report.records.filter(r=>(!filter || filter===r.type) && (!role || role===r.module) &&
@@ -261,9 +270,24 @@ function inspect(action,id,push=true) {
     html=`<div class="lineCard">${saleNumbers(row)}</div>
       <p>Demand Desk reports <b>${count(row.fulfilled)}</b> fulfilled. Shipping reports departures separately.</p>
       <div class="advice">${e(row.note)}</div>
+      ${salesCards([row.id])}
       ${reminders.map(findingRow).join('')}
       ${report.returns.filter(r=>r.signal===row.id).map(returnRow).join('')}
       <h3>Sale and shipments</h3>${refs(row.refs)}${relatedLines([row.id])}`;
+  } else if(action==='booking') {
+    const o=report.sales[id];
+    const flagged=report.findings.filter(f=>f.refs.some(ref=>o.refs.includes(ref)));
+    heading=o.id; sub='Sales order / '+o.signals.length+(o.signals.length===1?' line':' lines')+' in Demand Desk';
+    html=`<p>Search for <b>${e(o.id)}</b> in Sales to see the customer, price and quote. Lines not yet accepted by Demand Desk are not shown here.</p>
+      ${o.signals.map(signal=>{
+        const row=report.dispatch.find(s=>s.id===signal);
+        return row?`<button class="lineCard" data-act="sale" data-id="${report.dispatch.indexOf(row)}">
+          <b>${e(row.item)} · ${e(row.id)} ${icon('go',15)}</b>${saleNumbers(row)}</button>`:refs([signal]);
+      }).join('')}
+      ${o.shared?'<p class="hint">Some materials below are shared with other demand. Their quantities are not for this order alone.</p>':''}
+      ${flagged.length?'<h3>Findings on linked records</h3>'+flagged.map(findingRow).join(''):''}
+      ${relatedLines(o.signals)}
+      <h3>Linked records</h3>${refs(o.refs)}`;
   } else if(action==='order') {
     const l=report.orders[id];
     heading=l.label; sub=l.po+' / Line '+l.line;
@@ -272,6 +296,7 @@ function inspect(action,id,push=true) {
     <p>Order price <b>${money(l.price)}</b> ${l.unit?'per '+e(l.unit):''}. Purchasing reports <b>${l.received}</b> received on this line.</p>
     ${l.mismatch?'<p class="notice">Item IDs differ. Dock and posted totals withheld.</p>':''}
     <p class="hint">Docked includes damaged units. Posted uses linked, unreversed receipt lines. The purchase order’s received total may include older receipts. A dash means the evidence is unavailable.</p>
+    ${salesCards(l.refs)}
     <h3>Follow the order</h3>${l.refs.map(ref=>{
       const hits=report.records.filter(r=>r.id===ref);
       return hits.length?hits.map(recordRow).join(''):refs([ref]);
@@ -282,7 +307,7 @@ function inspect(action,id,push=true) {
     const v=last(r), linked= [...new Set([v.item,v.vendor,v.purchase_order,v.arrival,v.requisition,...(v.sources??[]),
       v.shipment,...(v.returns??[]),...(v.shipments??[]),
       ...(v.lines??[]).flatMap(l=>[l.mr,l.item,l.purchase_order,l.demand_signal])].filter(Boolean))];
-    html=refs(linked)+relatedLines([r.id])+'<h3>Revision history</h3>'+r.versions.map((v,i)=>`<details ${i===0?'open':''}>
+    html=salesCards([r.id,...(v.sources??[])])+refs(linked)+relatedLines([r.id])+'<h3>Revision history</h3>'+r.versions.map((v,i)=>`<details ${i===0?'open':''}>
       <summary>Revision ${v.rev} · ${e(title(v.values.status))}</summary>
       <div class="fine">${e(v.at)}<br>${e(v.batch)}</div>${valuesTable(v.values)}</details>`).join('');
   } else if(action==='feed') {
@@ -317,7 +342,7 @@ function inspect(action,id,push=true) {
       <p class="hint">Keep business exports private. ${e(report.soleOperator)}.</p>`;
   } else {
     heading='Using Operations'; sub='Quick guide';
-    html=`<p>This is a read-only view of four applications. Fix records in the application that owns them.</p>
+    html=`<p>This is a read-only view of the files shared by Demand Desk, Purchasing, Shipping and Ledger. Fix records in the application that owns them. Search a Sales order number such as SO-1001 to follow an order sent from Sales.</p>
     <h3>1. Start with the queue</h3><p>Open a finding to see what changed, who should review it and what to check next.</p>
     <h3>2. Trace the evidence</h3><p>Choose an order line to compare ordered, docked, posted and billed quantities. Choose a record ID to inspect its revisions.</p>
     <h3>3. Check the source</h3><p>Review coverage before acting. A verified file can still be out of date. Manual receipt links may only be visible in Shipping.</p>
@@ -334,7 +359,7 @@ function inspect(action,id,push=true) {
 }
 
 function download(kind) {
-  const {records,orders,dispatch,returns,...summary}=report;
+  const {records,orders,dispatch,sales,returns,...summary}=report;
   let blob;
   if(kind==='json') blob=new Blob([JSON.stringify(summary,null,2)+'\n'],{type:'application/json'});
   else {
