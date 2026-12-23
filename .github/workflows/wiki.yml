@@ -1,0 +1,41 @@
+name: Publish wiki
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**', 'scripts/docs/wiki.cjs', '.github/workflows/wiki.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: wiki
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Publish the guides
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          export GIT_TERMINAL_PROMPT=0
+          wiki="$RUNNER_TEMP/wiki"
+          # GitHub creates the wiki's repository only when someone saves its first page.
+          if ! error=$(git -c http.extraheader="$auth" clone --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.wiki.git" "$wiki" 2>&1); then
+            case "$error" in
+              *"not found"*|*"Not Found"*) echo "::notice::The wiki is not set up yet. See docs/development.md, Publish the wiki."; exit 0;;
+            esac
+            echo "$error"
+            exit 1
+          fi
+          node scripts/docs/wiki.cjs "$wiki"
+          cd "$wiki"
+          git add -A
+          if git diff --cached --quiet; then echo "The wiki is up to date."; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Update from docs"
+          git -c http.extraheader="$auth" push origin HEAD

@@ -137,6 +137,34 @@ try {
     Assert ($code -ne 0 -and ($message -replace '\s+',' ') -match 'Your desk data is in') "Empty copy replaced a desk with data: $message"
     Assert ((Get-Listener) -eq $server) 'Refused setup still stopped the desk'
     Write-Output 'Empty copy refused, running desk untouched'
+
+    # Uninstalling keeps the records, and setup brings them back.
+    function Get-Kept {
+        $null = Invoke-RestMethod "$url/api/session" -Method Post -Headers @{Origin=$url} -ContentType 'application/json' -Body (
+            @{name='Pat';password='correct horse battery'} | ConvertTo-Json) -SessionVariable signedIn
+        @(Invoke-RestMethod "$url/api/desks" -WebSession $signedIn).id -contains 'kept'
+    }
+    $toastKey = 'HKCU:\Software\Classes\AppUserModelId\ProductionDemandDesk.Monitor'
+    $answer = 'n','' | & (Join-Path $desk 'uninstall.cmd') | Out-String
+    Assert ($answer -match 'Nothing was changed' -and (Get-Listener) -eq $server) "Declining still removed the desk: $answer"
+    $answer = '' | & (Join-Path $desk 'uninstall.cmd') -Yes | Out-String
+    Write-Output $answer
+    Assert (($answer -replace '\s+',' ') -match 'removed from this Windows account') 'Uninstall did not finish'
+    Start-Sleep -Seconds 2
+    Assert (!(Get-Listener)) 'Uninstall left the server running'
+    Assert (!(Get-Scripts 'desktop-monitor.ps1') -and !(Get-Scripts 'desk-tray.ps1')) 'Uninstall left the monitor running'
+    Assert (!(Test-Path -LiteralPath $link) -and !(Test-Path -LiteralPath $menuLink) -and !(Test-Path $toastKey)) 'Uninstall left a shortcut or its notification name'
+    Assert (!(Test-Path -LiteralPath (Join-Path $local 'desktop-monitor.ps1')) -and !(Test-Path -LiteralPath (Join-Path $local 'desk.key'))) 'Uninstall left the monitor files'
+    Assert (Test-Path -LiteralPath (Join-Path $desk 'desk.sqlite')) 'Uninstall removed the records'
+    Assert (@(Get-ChildItem $saved -Filter '*.sqlite').Count) 'Uninstall removed the backups'
+    Invoke-Setup
+    Assert (Get-Kept) 'Setup after an uninstall lost the records'
+    New-Item -ItemType Directory (Join-Path $local 'Exports') -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $local 'Exports\history.csv') 'kept'
+    '' | & (Join-Path $desk 'uninstall.cmd') -Yes -RemoveSettings | Out-Host
+    Assert ((@(Get-ChildItem -LiteralPath $local -Force).Name -join ',') -eq 'Exports') 'Removing settings left files, or deleted an export'
+    Assert (Test-Path -LiteralPath (Join-Path $desk 'desk.sqlite')) 'Removing settings removed the records'
+    Write-Output 'Uninstall kept the records, and setup restored the desk'
 } finally {
     [Environment]::SetEnvironmentVariable('DESK_BACKUP_DIR',$null,'User')
     Get-Scripts 'desktop-monitor.ps1' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }

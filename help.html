@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help · Production Demand Desk</title>
+<link rel="stylesheet" href="desk.css">
+<style>
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+aside{position:sticky;top:20px;align-self:start;max-height:calc(100vh - 40px);overflow:auto}
+aside nav a{color:#183736;text-decoration:none;padding:7px 10px;border-radius:7px;font-weight:600}
+aside nav a:hover,aside nav a:focus-visible{background:#deede4}
+aside nav span{font-size:12px;color:#506862;font-weight:600;padding:12px 10px 2px}
+.intro{background:#103637;color:#fff;border-radius:14px;padding:28px;margin-bottom:22px}
+.intro h1{margin:0 0 8px}.intro p{color:#d6ede2;margin:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.tiles a{background:#fff;border:1px solid #dde4da;border-radius:12px;padding:16px;color:#506862;text-decoration:none}
+.tiles a:hover,.tiles a:focus-visible{border-color:#136452}.tiles strong{display:block;color:#183736;font-size:16px;margin-bottom:3px}
+article h2{font-size:21px}article h3{font-size:15px;margin:20px 0 6px}article li{margin:6px 0;max-width:80ch}article ol,article ul{padding-left:22px}
+article a{color:#12634d}code{background:#eff4ef;border-radius:4px;padding:1px 5px;font-size:.92em;overflow-wrap:anywhere}
+td,th{white-space:normal;text-align:left;vertical-align:top}
+.tip{background:#e6f3eb;border-radius:8px;padding:12px 14px;color:#145846}
+[hidden]{display:none!important}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px}
+@media(max-width:820px){aside{position:static;max-height:none}aside nav span{display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{header,aside{display:none}.layout{display:block;padding:0}article{break-inside:avoid;border:0}}
+</style>
+<header><strong>Production Demand Desk</strong><a href="operations.html">Back to the desk</a><a href="planning.html">Weekly planner</a></header>
+<div class="layout">
+<aside><label>Find in help<input id="find" type="search" placeholder="Such as overtime" autocomplete="off"></label><nav id="topics" aria-label="Help topics"></nav></aside>
+<main>
+<div class="intro"><h1>Help</h1><p>How to plan, buy, build and sell with the desk. This page works without the internet.</p></div>
+<div class="tiles" id="tiles">
+<a href="#start"><strong>Set up your first product</strong>Six steps from an empty desk to a plan.</a>
+<a href="#week"><strong>Run your week</strong>What to do on Monday, during the week and at the end.</a>
+<a href="#trouble"><strong>Fix a problem</strong>What to check when something looks wrong.</a>
+</div>
+<p id="found" role="status"></p>
+
+<article id="start" data-group="Start here"><h2>Set up your first product</h2>
+<p>Choose <strong>Create bicycle example</strong> first if you want to look around with made-up numbers. To plan your own work:</p>
+<ol>
+<li><strong>Create the desk.</strong> Enter the business, the product, its unit and where it is made. Plan further ahead than your longest supplier lead time plus the time to build.</li>
+<li><strong>List the parts.</strong> In Settings, under Bill of materials, add each part with the quantity one product uses, its cost and its lead time in weeks.</li>
+<li><strong>Describe the build.</strong> Under Item policies, set the minutes and weeks it takes, and any safety stock.</li>
+<li><strong>Set your limits.</strong> Under Weekly capacity, set the minutes available each week. In Financials, set the labor cost and purchasing budget.</li>
+<li><strong>Enter what you expect to sell.</strong> Under Product settings, fill in the forecast for each week.</li>
+<li><strong>Count what you have.</strong> In Inventory, post each amount in with the reason Opening balance.</li>
+</ol>
+<p class="tip">Overview shows a plan as soon as there is a forecast or a sale. Type money as you would write it, such as 49.99.</p></article>
+
+<article id="week" data-group="Start here"><h2>Run your week</h2>
+<h3>On Monday</h3>
+<ol><li>Record finished work, receipts and fulfilled sales from last week.</li>
+<li>In Overview, choose <strong>Plan from Week N</strong> if it appears. The desk never moves the week on its own.</li>
+<li>Read the production schedule. Anything late or unscheduled comes with the reason.</li>
+<li>Open Purchasing and place the orders due this week.</li></ol>
+<h3>During the week</h3>
+<ul><li>Book sales as they come in, and mark them fulfilled when the goods leave.</li>
+<li>Receive deliveries, and update an arrival when a supplier changes the date.</li>
+<li>Record each build when it is finished.</li></ul>
+<p>Every saved change runs the plan again.</p></article>
+
+<article id="overview" data-group="In the desk"><h2>Overview</h2>
+<p>The plan on one page. Warnings are at the top, then your products, the production schedule and weekly demand.</p>
+<div class="scroll"><table><tr><th>You see</th><th>It means</th></tr>
+<tr><td>Early</td><td>The desk moved this work forward because its own week is full.</td></tr>
+<tr><td>Late</td><td>The work finishes after its due week. The last column names what is holding it up.</td></tr>
+<tr><td>Unscheduled</td><td>No week in the plan can take this work. It is left out of planned costs.</td></tr>
+<tr><td>Plan, Order</td><td>Plan covers forecast and stock. Order is for a confirmed sale.</td></tr>
+<tr><td>Signal alerts</td><td>Parts you order in much bigger swings than you sell. See <a href="#bullwhip">Bullwhip</a>.</td></tr></table></div></article>
+
+<article id="inventory" data-group="In the desk"><h2>Inventory</h2>
+<ul><li><strong>Record a build</strong> adds finished units and takes their parts out of stock at the same location. If a part is short, nothing is posted. Choose <strong>Use N</strong> to switch to the number your parts can cover.</li>
+<li><strong>Stock movement</strong> is for counts, damage and opening balances. Each one needs a reason.</li>
+<li><strong>Transfer stock</strong> appears once you have a second location. Builds only use parts at the location you choose.</li>
+<li>All locations count as available in the plan.</li></ul></article>
+
+<article id="purchasing" data-group="In the desk"><h2>Purchasing</h2>
+<ol><li>Add your suppliers.</li>
+<li>Under <strong>Purchase proposals</strong>, find the orders with the nearest release week. That is the last week you can order and still have the part in time.</li>
+<li>Choose <strong>Prepare</strong> to fill in the order, check the price and dates, then <strong>Record PO</strong>. The desk does not send anything to the supplier.</li>
+<li>Use <strong>Receive</strong> when goods arrive. A part delivery is fine. <strong>Cancel remainder</strong> closes what is still open.</li></ol>
+<h3>Follow a delivery</h3>
+<p>You can link an order to a DHL tracking number, a private Google Sheet or a CSV file in a shared drive folder. When the date changes, the plan changes. While an order is linked, the desk plans that part with stock and confirmed deliveries only, so a delay is never hidden.</p></article>
+
+<article id="sales" data-group="In the desk"><h2>Sales &amp; POS</h2>
+<ul><li>A sale is demand until you mark it fulfilled. Fulfilling takes finished goods out of stock.</li>
+<li>Use <strong>Change a sale</strong> to cancel open units, record a return or correct a mistake. Every change needs a reason.</li>
+<li>The desk keeps the record only. It does not take payments or refund customers.</li>
+<li>If Shipping &amp; Receiving is connected, a shipment that needs a decision waits here as a card.</li></ul></article>
+
+<article id="bullwhip" data-group="In the desk"><h2>Bullwhip</h2>
+<p>Compares how unevenly you order each part with how unevenly you sell it. At 1× your orders swing as much as your sales. The desk raises an alert at 1.5× unless you change it.</p>
+<p>A high number often means large, rare orders. That can be right for a volume discount, so treat it as a question to ask, not a mistake. Only count weeks that have finished.</p></article>
+
+<article id="financials" data-group="In the desk"><h2>Financials</h2>
+<p>Shows booked sales, standard margin, stock value and what is left of the purchasing budget. The budget covers orders already placed plus every order the plan proposes.</p>
+<p>These are planning estimates. They leave out tax and overhead and post nothing to your accounts.</p></article>
+
+<article id="settings" data-group="In the desk"><h2>Settings</h2>
+<div class="scroll"><table><tr><th>Setting</th><th>Use it to</th></tr>
+<tr><td>Planning calendar</td><td>Set the Monday of Week 1 and your time zone, so weeks have dates.</td></tr>
+<tr><td>Current week</td><td>Choose the first week where new work can start.</td></tr>
+<tr><td>Automatic rescheduling</td><td>Decide which work goes first, and whether the plan may assume new purchases.</td></tr>
+<tr><td>Product settings</td><td>Set each product's forecast, strategy and priority. Priority 1 is highest.</td></tr>
+<tr><td>Item policies</td><td>Set lead times, safety stock, build minutes and costs.</td></tr>
+<tr><td>Weekly capacity</td><td>Set the minutes each work center has.</td></tr>
+<tr><td>Backups</td><td>Back up now, or restore this desk.</td></tr>
+<tr><td>Export files</td><td>Share records with your other apps.</td></tr></table></div></article>
+
+<article id="calendar" data-group="In the desk"><h2>Shift calendar</h2>
+<ul><li><strong>Recurring shifts</strong> replace the weekly minutes for a work center. An earlier end time means the next day.</li>
+<li><strong>Downtime &amp; overtime</strong> changes one shift in one week, for a holiday or a rush.</li>
+<li><strong>Setup &amp; changeover</strong> charges time when a run starts or switches to another item.</li>
+<li><strong>Locked production orders</strong> hold a run in place. The desk plans everything else around it and warns you if parts will not be there.</li></ul></article>
+
+<article id="people" data-group="In the desk"><h2>People &amp; changes</h2>
+<p>Sign-in is off until you create the first account. After that everyone signs in, and each change is saved with a name, the time and the values before and after.</p>
+<div class="scroll"><table><tr><th>Role</th><th>Can do</th></tr><tr><td>Planner</td><td>Change plans, stock, sales, suppliers and purchasing</td></tr>
+<tr><td>Buyer, Receiver</td><td>View only</td></tr><tr><td>Site admin</td><td>Add people, reset passwords, restore backups and connect drives</td></tr></table></div>
+<p><strong>Forgotten password?</strong> Another site admin can reset it. If nobody can, open a terminal in the desk folder on the desk's computer and run <code>node accounts.cjs reset "Name"</code>. It prints a new password.</p></article>
+
+<article id="planner" data-group="In the desk"><h2>Weekly planner</h2>
+<p>A safe copy of your plan for what-if questions. Change demand, stock or lead times and see what happens. Nothing is saved to the desk. Go back to the desk to make a real change.</p></article>
+
+<article id="suite" data-group="Your PC"><h2>Connect your other apps</h2>
+<p>The desk works alone. It can also share records with Sales, Purchasing Manager, Shipping &amp; Receiving and Ledger on the same PC.</p>
+<ol><li>Save <code>DESK_DATA_ROOT</code> as a Windows user variable. Point it at the data folder your other apps use, with its <code>site.json</code>. If the desk already has records, move them first by following the full guide.</li>
+<li>In Settings, set the Monday of Week 1 and match your item IDs with Purchasing Manager.</li>
+<li>Turn on <strong>Export files</strong>. You cannot change which desk shares later.</li>
+<li>In Purchasing, choose <strong>Use Purchasing Manager</strong>.</li>
+<li>For Sales, save the same private value as <code>DESK_POS_TOKEN</code> for both apps, and give Sales this desk's ID.</li></ol>
+<p><a href="https://github.com/bartytime4life/production-demand-desk/blob/main/docs/connect-apps.md">Read the full guide to connecting apps</a></p></article>
+
+<article id="backups" data-group="Your PC"><h2>Backups</h2>
+<p>The desk saves a checked copy when it starts and every hour if something changed. It keeps the newest 24 copies, plus the last copy from each of the 30 most recent days with a backup.</p>
+<ul><li>To go back, open Settings, Backups, choose a copy and select <strong>Restore this desk</strong>. The current version is saved first.</li>
+<li>Copies sit beside the desk unless you choose another place. Keep one on another drive so a broken disk cannot take both. Set <code>DESK_BACKUP_DIR</code> to do that.</li>
+<li>Backups hold business records. Keep them private.</li></ul></article>
+
+<article id="tray" data-group="Your PC"><h2>The Demand Desk icon</h2>
+<p>Look near the clock, or under the hidden icons arrow. Right-click it to open the desk, back up, restart or quit.</p>
+<ul><li><span class="dot" style="background:#049d89"></span><strong>Teal with a check</strong> means all is well.</li>
+<li><span class="dot" style="background:#d98105"></span><strong>Amber</strong> means checks are paused, an alert needs review or a backup failed.</li>
+<li><span class="dot" style="background:#d83d4f"></span><strong>Red</strong> means the desk or a drive connection needs attention.</li></ul></article>
+
+<article id="install" data-group="Your PC"><h2>Install, update or move</h2>
+<ul><li><strong>Install or update:</strong> save open edits, then double-click <code>setup.cmd</code> in the desk folder. Your records stay. You do not need to sign out of Windows.</li>
+<li><strong>Move to another folder:</strong> quit the desk from its icon, move the whole folder, then run <code>setup.cmd</code> in the new place.</li>
+<li><strong>Installed with Business Suite:</strong> updates arrive on their own. Open tabs keep your unsaved entries.</li></ul></article>
+
+<article id="uninstall" data-group="Your PC"><h2>Uninstall</h2>
+<ol><li>Save open edits.</li><li>Double-click <code>uninstall.cmd</code> in the desk folder and answer <strong>y</strong>.</li></ol>
+<p>This stops the desk and removes its shortcuts, icon and background monitor. Your records and backups stay in place. Run <code>setup.cmd</code> to bring everything back.</p>
+<p class="tip">Before you delete the folder, remember that your records are usually inside it. If you use Central Storage Backup, keep the folder. Backups of your other apps stop when it disappears.</p>
+<p><a href="https://github.com/bartytime4life/production-demand-desk/blob/main/docs/uninstall.md">Read the full uninstall guide</a></p></article>
+
+<article id="trouble" data-group="Get unstuck"><h2>Fix a problem</h2>
+<div class="scroll"><table><tr><th>What you see</th><th>What to do</th></tr>
+<tr><td>The page does not open</td><td>Choose Production Demand Desk in the Start menu. It starts the desk if it is not running. If that fails, right-click the icon and choose Open server log.</td></tr>
+<tr><td>"Another program is using port 4387"</td><td>Close that program, then run <code>setup.cmd</code> again.</td></tr>
+<tr><td>"Desk changed. Refresh and retry."</td><td>Someone else saved first. Reload the page, then make your change again.</td></tr>
+<tr><td>"New data available"</td><td>The desk changed while you were typing. Finish or discard your edits, then reload before you save.</td></tr>
+<tr><td>Work is late</td><td>Read the Constraint column. Add overtime, raise the product's priority, bring a delivery forward or promise a later week.</td></tr>
+<tr><td>A part is not proposed for purchase</td><td>Check that Material availability allows proposed purchases, and that the part has no linked open order.</td></tr>
+<tr><td>The plan starts in the past</td><td>Record finished work, then choose Plan from Week N in Overview.</td></tr>
+<tr><td>A build will not post</td><td>A part is short at that location. Transfer stock, receive the delivery or build fewer.</td></tr>
+<tr><td>A backup failed</td><td>Open Settings, Backups to see why. A full disk or a missing folder is common.</td></tr></table></div></article>
+
+<article id="words" data-group="Get unstuck"><h2>Words you will see</h2>
+<div class="scroll"><table>
+<tr><td><strong>Bill of materials</strong></td><td>The parts one product needs, and how many.</td></tr>
+<tr><td><strong>Lead time</strong></td><td>Weeks from placing an order, or starting a build, until you have it.</td></tr>
+<tr><td><strong>Safety stock</strong></td><td>Units you always want left on the shelf.</td></tr>
+<tr><td><strong>Release week</strong></td><td>The week to place an order or start work.</td></tr>
+<tr><td><strong>Horizon</strong></td><td>How many weeks the plan covers.</td></tr>
+<tr><td><strong>Work center</strong></td><td>A place, machine or team with limited minutes.</td></tr>
+<tr><td><strong>MTS</strong></td><td>Make to stock. Builds to the forecast.</td></tr>
+<tr><td><strong>MTO</strong></td><td>Make to order. Builds only what is sold.</td></tr>
+<tr><td><strong>ATO</strong></td><td>Assemble to order. Prepares parts from the forecast and builds when sold.</td></tr>
+<tr><td><strong>ETO</strong></td><td>Engineer to order. Waits for approval before anything is planned.</td></tr>
+<tr><td><strong>DS- and MR- numbers</strong></td><td>Permanent IDs for a demand and for a part requirement. Your other apps use the same numbers.</td></tr></table></div></article>
+<p><a style="color:#12634d" href="https://github.com/bartytime4life/production-demand-desk/tree/main/docs">All guides on GitHub</a></p>
+</main>
+</div>
+<script>
+const topics=[...document.querySelectorAll("article")],nav=document.getElementById("topics"),find=document.getElementById("find");
+let group="";
+for(const topic of topics){
+  if(topic.dataset.group!==group){
+    const label=document.createElement("span");label.textContent=group=topic.dataset.group;nav.append(label);
+  }
+  const link=document.createElement("a");
+  link.href="#"+topic.id;link.textContent=topic.querySelector("h2").textContent;nav.append(link);
+}
+find.oninput=()=>{
+  const words=find.value.toLowerCase().split(/\s+/).filter(Boolean);
+  let count=0;
+  topics.forEach((topic,i)=>{
+    const hit=words.every(w=>topic.textContent.toLowerCase().includes(w));
+    topic.hidden=!hit;nav.querySelectorAll("a")[i].hidden=!hit;count+=hit;
+  });
+  document.getElementById("tiles").hidden=words.length>0;
+  for(const label of nav.querySelectorAll("span"))label.hidden=words.length>0;
+  document.getElementById("found").textContent=words.length?count?count+(count===1?" topic":" topics")+" found":"Nothing found. Try a shorter word.":"";
+};
+// A link to a topic must work even after a search has hidden it.
+addEventListener("hashchange",()=>{
+  if(find.value&&document.querySelector(location.hash||"#start")?.hidden){find.value="";find.oninput();document.querySelector(location.hash).scrollIntoView()}
+});
+</script>
+</html>

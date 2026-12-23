@@ -4,7 +4,7 @@ const {DatabaseSync}=require("node:sqlite");
 const fs=require("node:fs");
 const path=require("node:path");
 const Ops=require("./core/operations.js");
-const assets=["index.html","planning.html","planning.js","profiles.js","operations.html","desk.js","permissions.js","people.js","desk.css","core/operations.js","core/plan.js","core/level.js","core/calendar.js","core/time.js"];
+const assets=["index.html","planning.html","planning.js","profiles.js","operations.html","help.html","desk.js","permissions.js","people.js","desk.css","core/operations.js","core/plan.js","core/level.js","core/calendar.js","core/time.js"];
 
 function start(file,port,token,options={}){
   const db=new DatabaseSync(file);
