@@ -52,7 +52,9 @@ A sale can go out in several shipments. You can't ship more than was sold, so if
 
 **At pickup**, Shipping checks every packed line against the latest shared sale. If the sale has changed or there aren't enough units left, the whole shipment stays packed. Check the order in the desk, then retry or cancel and repack. If the sales files are missing or incomplete, the last readable sales may still appear, but packing and pickup for sales pause. Vendor returns remain separate.
 
-The delivery address is checked too. If it changed in the desk since packing, the shipment stays packed: confirm the destination, cancel and pack it again. An address entered at the dock stays valid while the desk's address is unchanged.
+Orders going to different addresses appear separately under **To ship**, even when the order reference is the same. Changing the customer replaces an automatically filled address. Choosing **Not in this list** clears it. Addresses from the desk and addresses you type stay in place.
+
+If the buyer or destination changes at the desk while the form is open, reload and review the sale before saving. If the address changes after packing, the shipment stays packed. Confirm the destination, cancel and pack it again. An address entered at the dock stays valid while the desk's address is unchanged.
 
 The available quantity includes other packed reservations and counts dispatched units once. A replacement becomes available when the desk counts both the original shipment and its return. If the desk still counts a cancelled return, wait for the corrected sale before shipping again.
 

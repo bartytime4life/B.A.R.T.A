@@ -590,6 +590,7 @@ function saleCard(g) {
           "Ship",
         ),
     ),
+    h("p", { class: "address" }, g.ship_to || "Enter the address when shipping."),
     h(
       "ul",
       { class: "lines" },
@@ -632,9 +633,18 @@ const dateSent = (min) =>
 function sending() {
   const { sale: g, key } = form;
   const { customers } = state.shipping;
+  let autoFilled = false;
   const to = h(
     "textarea",
-    { name: "to", rows: 3, required: true, maxlength: 300 },
+    {
+      name: "to",
+      rows: 3,
+      required: true,
+      maxlength: 300,
+      oninput: () => {
+        autoFilled = false;
+      },
+    },
     g.ship_to ?? "",
   );
   return [
@@ -659,8 +669,11 @@ function sending() {
                   name: "customer",
                   required: true,
                   onchange: (e) => {
+                    // Keep a Desk address or an operator's edit across selections.
+                    if (!autoFilled && to.value.trim()) return;
                     const c = customers.find((c) => c.id === e.target.value);
-                    if (c?.address && !to.value.trim()) to.value = c.address;
+                    to.value = c?.address ?? "";
+                    autoFilled = Boolean(to.value);
                   },
                 },
                 h("option", { value: "" }, "Choose…"),
@@ -708,6 +721,8 @@ function sending() {
           const { id } = await call("shipment", {
             key,
             sale: g.id,
+            previousCustomer: g.customer,
+            previousShipTo: g.ship_to,
             ...(f.customer?.value === "unlisted"
               ? { customer: null, unlisted: true }
               : { customer: f.customer?.value }),

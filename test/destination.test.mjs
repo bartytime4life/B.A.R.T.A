@@ -25,6 +25,7 @@ function launch(t) {
   let n = 0;
   return {
     site,
+    act,
     database: location.database,
     state,
     pack: (ship_to = sale.ship_to, ids = ["DS-0002"]) =>
@@ -104,4 +105,24 @@ test("a refused desk revision cannot authorize pickup using the last good addres
   site.add("demand_signal", "DS-0002", (r) => (r.qty = -1));
   assert.throws(() => send(id), { status: 409 });
   assert.equal(site.published().rows.length, 1);
+});
+
+test("a vendor return can leave without usable desk sales", (t) => {
+  const { act, state, site, send } = launch(t);
+  const { id: arrival } = act("arrival", {
+    key: "vendor-arrival",
+    order: "PO-1001",
+    date: state().today,
+    lines: [{ po_line: 1, qty: 2 }],
+  });
+  const { id } = act("vendorReturn", {
+    key: "vendor-pack",
+    arrival,
+    ship_to: "1 Rim Road",
+    sent: false,
+    lines: [{ line: 1, qty: 1 }],
+  });
+  site.add("demand_signal", "DS-0002", (r) => (r.qty = -1));
+  send(id);
+  assert.equal(state().shipping.shipments[0].status, "shipped");
 });

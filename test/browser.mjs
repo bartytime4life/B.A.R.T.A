@@ -214,6 +214,34 @@ try {
   await paint.getByText("No item ID.", { exact: false }).waitFor();
   assert.equal(await paint.getByRole("button", { name: "Return to vendor" }).count(), 0);
   await fits();
+
+  // An unlisted buyer must never inherit a different customer's address.
+  site.add("demand_signal", "DS-0002", (r) => {
+    r.id = "DS-0003";
+    delete r.customer;
+    delete r.order_reference;
+    delete r.ship_to;
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "To ship" }).click();
+  await page.locator("section", { hasText: "DS-0003" })
+    .getByRole("button", { name: "Ship", exact: true }).click();
+  const buyer = page.locator('select[name="customer"]');
+  const destination = page.getByLabel("Ship to", { exact: true });
+  await buyer.selectOption("CUS-0001");
+  assert.match(await destination.inputValue(), /12 Main St/);
+  await buyer.selectOption("unlisted");
+  assert.equal(await destination.inputValue(), "");
+  await destination.fill("3 Local Pickup Lane");
+  await buyer.selectOption("CUS-0001");
+  await buyer.selectOption("unlisted");
+  assert.equal(await destination.inputValue(), "3 Local Pickup Lane");
+  await fits();
+  await page.getByRole("button", { name: "Save shipment" }).click();
+  await page.locator("#SH-0003").waitFor();
+  const sale = site.published().rows.find((r) => r.id === "SH-0003").record;
+  assert.equal(sale.customer, null);
+  assert.equal(sale.ship_to, "3 Local Pickup Lane");
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByText("Matched AV-0001 to GR-1007").waitFor();
   await fits();

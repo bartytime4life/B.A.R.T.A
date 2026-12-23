@@ -364,15 +364,27 @@ test("a pickup without a carrier field keeps the label's carrier and tracking to
   assert.equal(one(id).tracking, "1ZKEEP123");
 });
 
-test("a changed desk address also stops a new carrier label", (t) => {
-  const { act, pack, site, one } = launch(t);
-  act("carriers", { ups: true, fedex: false });
-  const id = pack();
+test("a changed desk address stops new and edited labels as well as pickup", (t) => {
+  const { site, act, pack, file, one } = launch(t);
+  act("carriers", { ups: true, fedex: true });
+  const first = pack();
+  const second = pack();
+  act("label", { id: first, carrier: "ups", ...to });
+  const original = file("ups", "ToShip.csv");
+  const before = site.published().rows;
   site.add("demand_signal", "DS-0002", (r) => (r.ship_to = "2 New Lane"));
-  assert.throws(() => act("label", { id, carrier: "ups", ...to }), {
-    status: 409,
-    message: /address.*repack/i,
-  });
-  assert.equal(one(id).label, undefined);
-  assert.equal(site.published().rows.length, 1);
+  const changed = { status: 409, message: /address.*repack/i };
+  assert.throws(
+    () => act("label", { id: first, carrier: "ups", ...to, address2: "Dock 3" }),
+    changed,
+  );
+  assert.throws(() => act("label", { id: second, carrier: "fedex", ...to }), changed);
+  assert.throws(() => act("send", { id: first, date: today }), changed);
+  assert.equal(file("ups", "ToShip.csv"), original);
+  assert.doesNotMatch(file("fedex", "ToShip.csv"), /SH-0002/);
+  assert.equal(one(second).label, undefined);
+  assert.equal(one(first).status, "packed");
+  assert.deepEqual(site.published().rows, before);
+  act("label", { id: first, carrier: null });
+  assert.doesNotMatch(file("ups", "ToShip.csv"), /SH-0001/);
 });
