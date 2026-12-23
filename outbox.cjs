@@ -40,7 +40,9 @@ function records(data){
   for(const m of data.requirements??[])if(ids.has(m.item))
     add("material_requirement",m.id,{item:ids.get(m.item),qty:m.qty,need_date:clock.date(m.week),release_date:clock.date(m.release),
       // Empty when only safety stock or a locked production order needs the item.
-      sources:[...new Set((rows.get(JSON.stringify([m.item,m.week]))??[]).flatMap(v=>signals.get(JSON.stringify(v))??[]))].sort(),status:m.status});
+      sources:[...new Set((rows.get(JSON.stringify([m.item,m.week]))??[]).flatMap(v=>signals.get(JSON.stringify(v))??[]))].sort(),status:m.status,
+      // Whose stock and orders were subtracted, so Purchasing Manager does not subtract them twice.
+      stock_from:Ops.linked(data,c.items.find(i=>i.name===m.item))?"purchasing":"desk"});
   return list;
 }
 

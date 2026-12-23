@@ -196,7 +196,7 @@ If a file is missing or was altered, the desk keeps the last figures it could tr
 
 ### Export files for Purchasing Manager and Ledger
 
-The desk can publish its demand and material requirements as files that Purchasing Manager and Ledger read. It is off until you turn it on. Neither program imports the files yet.
+The desk can publish its demand and material requirements as files that Purchasing Manager and Ledger read. It is off until you turn it on. Purchasing Manager lists the open material requirements under **Requisitions**, where they become purchase requests. Ledger does not import the files yet.
 
 1. Set up the [shared data folder](#shared-data-folder) and put a `site.json` in it. Copy [the example](docs/alignment/site.example.json) and change the site, name, currency and time zone. The desk's currency and time zone must match.
 2. In **Settings → Export files**, a site admin selects **Turn on**. One desk can publish for a site, and it cannot be switched later, because two desks would use the same `DS-` and `MR-` numbers.
@@ -209,7 +209,7 @@ After that, saved changes are published within a minute, or right away with **Pu
 | Forecast | `draft` while it is only a forecast, `fulfilled` when sales reach it, or `cancelled` when it is removed or its week passes |
 | Material requirement | `open`, `covered` by stock and purchase orders, or `cancelled` |
 
-Each requirement lists the `DS-` numbers it is for. The list is empty when only safety stock or a locked production order needs the item. Every version names the account that made the change. It says `desk` for changes made without a signed-in person, such as register sales.
+Each requirement says in `stock_from` whose stock and orders were already subtracted: `purchasing` when the desk [uses Purchasing Manager's](#stock-and-orders-from-purchasing-manager), otherwise `desk`. It lists the `DS-` numbers it is for. The list is empty when only safety stock or a locked production order needs the item. Every version names the account that made the change. It says `desk` for changes made without a signed-in person, such as register sales.
 
 Published files are never edited. A correction is a new version of the record in a later file. If a file is deleted, the desk writes it again. If one was changed, or the folder has files this database does not know, the desk stops publishing and says why in **Overview** and **Settings**. Saving in the desk always keeps working. When you copy an older `desk.sqlite` back by hand, also put back the `outbox\desk` folder from the same time.
 
