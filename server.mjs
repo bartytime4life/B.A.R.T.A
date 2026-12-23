@@ -1,3 +1,4 @@
+import watchUpdates from "./suite-restart.cjs";
 import requestStartupBackup from "./central-backup.cjs";
 import http from "node:http";
 import { readFile } from "node:fs/promises";
@@ -134,7 +135,9 @@ export function createServer(store, publicOrigin) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT || 4340);
-  createServer(createStore(place()), process.env.PUBLIC_ORIGIN).listen(
+  const server = createServer(createStore(place()), process.env.PUBLIC_ORIGIN);
+  watchUpdates("Shipping & Receiving")(server);
+  server.listen(
     port,
     "127.0.0.1",
     () => {
