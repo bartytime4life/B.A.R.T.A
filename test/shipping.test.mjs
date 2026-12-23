@@ -371,3 +371,75 @@ test("pickup waits until the desk stops counting a cancelled return", (t) => {
   pickup();
   assert.equal(left(shipping()), 1);
 });
+
+test("a changed buyer or destination stops both packing and immediate shipment", (t) => {
+  const { site, act, shipping } = launch(t);
+  site.add("demand_signal", "DS-0002", (r) => {
+    delete r.customer;
+    delete r.order_reference;
+  });
+  const [sale] = shipping().sales;
+  const openForm = {
+    sale: sale.id,
+    previousCustomer: sale.customer,
+    previousShipTo: sale.ship_to,
+    ship_to: "Dock 4",
+    customer: null,
+    unlisted: true,
+  };
+  const conflict = { status: 409, message: /customer.*address/i };
+  site.add("demand_signal", "DS-0002", (r) => (r.customer = "CUS-0001"));
+  for (const sent of [false, true]) {
+    assert.throws(() => act("shipment", send(1, { ...openForm, sent })), conflict);
+  }
+  for (const choice of [
+    { unlisted: true },
+    { customer: "CUS-0002" },
+    { previousCustomer: null, customer: "CUS-0001" },
+  ]) {
+    assert.throws(() => act("shipment", send(1, { sale: sale.id, ...choice })), conflict);
+  }
+  site.add("demand_signal", "DS-0002", (r) => {
+    delete r.customer;
+    r.ship_to = "2 New Lane";
+  });
+  for (const sent of [false, true]) {
+    assert.throws(() => act("shipment", send(1, { ...openForm, sent })), conflict);
+  }
+  assert.deepEqual(shipping().shipments, []);
+  act("shipment", send(1, { ...openForm, previousShipTo: "2 New Lane" }));
+  const [row] = site.published().rows;
+  assert.equal(row.record.customer, null);
+  assert.equal(row.record.ship_to, "Dock 4");
+  assert.equal(row.record.id, "SH-0001");
+});
+
+test("one order reference with different destinations gets separate shipments", (t) => {
+  const { site, shipping, act } = launch(t);
+  site.add("demand_signal", "DS-0002", (r) => delete r.customer);
+  for (const [id, ship_to] of [
+    ["DS-0003", "2 New Lane"],
+    ["DS-0004", "2 New Lane"],
+    ["DS-0005", null],
+  ]) {
+    site.add("demand_signal", "DS-0002", (r) => Object.assign(r, { id, ship_to }));
+  }
+  const groups = shipping().sales;
+  assert.equal(new Set(groups.map((g) => g.id)).size, 3);
+  const second = groups.find((g) => g.ship_to === "2 New Lane");
+  assert.deepEqual(second.lines.map((l) => l.demand_signal), ["DS-0003", "DS-0004"]);
+  const order = {
+    sale: second.id,
+    ship_to: second.ship_to,
+    unlisted: true,
+    lines: second.lines.map(({ demand_signal }) => ({ demand_signal, qty: 1 })),
+  };
+  assert.throws(
+    () => act("shipment", send(1, {
+      ...order, lines: [{ demand_signal: "DS-0002", qty: 1 }],
+    })),
+    /each line/,
+  );
+  act("shipment", send(1, order));
+  assert.equal(site.published().rows[0].record.ship_to, "2 New Lane");
+});

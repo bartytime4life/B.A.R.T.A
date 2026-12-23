@@ -88,21 +88,25 @@ export function sales(signals, customers, shipments, arrivals = []) {
     const reference = r.order_reference ?? null;
     const customer = r.customer ?? null;
     const id = reference ? JSON.stringify([customer, reference]) : r.id;
-    if (!groups.has(id)) {
-      const known = customers.get(customer);
-      groups.set(id, {
+    // The same reference can cover several stops, especially for new buyers.
+    // Never default a line with no destination to another line's address.
+    const known = customers.get(customer);
+    const destination = r.ship_to?.trim() || known?.address?.trim() || null;
+    if (!groups.has(id)) groups.set(id, new Map());
+    const stops = groups.get(id);
+    if (!stops.has(destination)) {
+      stops.set(destination, {
         id,
         reference,
         customer,
         name: known?.name ?? customer,
-        ship_to: r.ship_to ?? (known?.address || null),
+        ship_to: destination,
         due: r.due_date,
         lines: [],
       });
     }
-    const g = groups.get(id);
+    const g = stops.get(destination);
     if (r.due_date < g.due) g.due = r.due_date;
-    g.ship_to ??= r.ship_to ?? null;
     g.lines.push({
       demand_signal: r.id,
       item: r.item,
@@ -112,7 +116,16 @@ export function sales(signals, customers, shipments, arrivals = []) {
       left,
     });
   }
-  return [...groups.values()].sort(
+  const orders = [];
+  for (const stops of groups.values()) {
+    for (const g of stops.values()) {
+      // Keep the original ID for single stops and keep addresses out of IDs.
+      if (stops.size > 1)
+        g.id = JSON.stringify([g.customer, g.reference, g.lines[0].demand_signal]);
+      orders.push(g);
+    }
+  }
+  return orders.sort(
     (a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id),
   );
 }
@@ -129,6 +142,14 @@ export function shipment(entry, sale, customers) {
   check(
     sale,
     "That sale has nothing left to ship. Reload to see the latest sales.",
+    409,
+  );
+  check(
+    (entry.previousCustomer === undefined || entry.previousCustomer === sale.customer) &&
+      (entry.previousShipTo === undefined || entry.previousShipTo === sale.ship_to) &&
+      (!sale.customer || !entry.customer || entry.customer === sale.customer) &&
+      !(entry.unlisted === true && (sale.customer || entry.customer)),
+    "The customer or delivery address changed. Reload and verify the sale before shipping.",
     409,
   );
   const customer = sale.customer ?? (entry.customer || null);
