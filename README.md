@@ -251,3 +251,9 @@ Each shipment is settled once. If Shipping cancels it, open the row again and ch
 The order keeps its received quantity, so order any replacement again. Record the vendor's credit on its bill in Ledger.
 
 Run `node verify.mjs` for role, workflow, database restart and backup tests. With Chrome installed, `npm ci` and `npm test` also run two-session browser tests on port 4397 using an isolated in-memory database. The optional TEST_DESK environment variable selects a connected checkout for the browser test and requires ports 3000 and 4320 to be free. Lucide and Inter license files are included in assets.
+
+## Central Storage Backup on Windows
+
+After the server starts listening, it asks Windows Task Scheduler to run the **Central Storage Backup** task. The local server requests one backup even when team HTTPS access is enabled.
+
+Updates and fresh checkouts include this integration. Keep the separate Central Storage Backup app installed and the task registered under the server account. On a new PC, run `./Schedule.ps1` in the backup app folder, then confirm the new archive in its control panel. Keep the expected project folder names and data paths. If the task is unavailable, the app continues running. Set `CENTRAL_BACKUP_ON_START=0` to skip the startup request during testing.

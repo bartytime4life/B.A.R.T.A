@@ -1,3 +1,5 @@
+import requestStartupBackup from "./central-backup.cjs";
+import { pathToFileURL } from "node:url";
 import http from "node:http";
 import https from "node:https";
 import { readFileSync } from "node:fs";
@@ -61,6 +63,8 @@ async function serve(req, res) {
   }
 }
 export const server = http.createServer(serve).listen(port, "127.0.0.1", () => {
+  if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+    requestStartupBackup();
   console.log(url);
   if (process.argv.includes("--open"))
     execFile("rundll32.exe", ["url.dll,FileProtocolHandler", url]);
