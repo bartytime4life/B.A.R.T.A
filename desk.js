@@ -1192,8 +1192,10 @@ if(location.hash==="#suppliers")page=pages.indexOf("Purchasing");
 startSession().then(()=>refresh(true)).then(()=>{
   if(online){
     setInterval(()=>{if(!document.hidden&&$("feedHealth"))feedStatus()},15000);
+    let currentStream;
     listen=()=>{
-      const stream=new EventSource("/api/events");
+      currentStream?.close();
+      const stream=currentStream=new EventSource("/api/events");
       stream.addEventListener("shipping",()=>{
         if(page!==0&&page!==3)return;
         if(dirty){notice("Shipping records changed. Finish your edits, then reopen Sales & POS to review them.");return}
@@ -1204,6 +1206,9 @@ startSession().then(()=>refresh(true)).then(()=>{
       // A closed stream means the session ended. The next request asks the person to sign in.
       stream.onerror=()=>{$("connection").textContent="Reconnecting…";if(stream.readyState===2)sync()};
     };
+    window.addEventListener("suite-reconnected",()=>{
+      if(!signedOut()){listen();sync()}
+    });
     listen();
   }else window.addEventListener("storage",sync);
 }).catch(e=>notice(e.message));
