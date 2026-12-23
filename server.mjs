@@ -1,3 +1,4 @@
+import watchUpdates from "./suite-restart.cjs";
 import requestStartupBackup from "./central-backup.cjs";
 import { pathToFileURL } from "node:url";
 import http from "node:http";
@@ -62,7 +63,9 @@ async function serve(req, res) {
     res.end();
   }
 }
-export const server = http.createServer(serve).listen(port, "127.0.0.1", () => {
+const manage = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
+  ? watchUpdates("Purchasing Manager") : (server) => server;
+export const server = manage(http.createServer(serve)).listen(port, "127.0.0.1", () => {
   if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
     requestStartupBackup();
   console.log(url);
@@ -79,14 +82,14 @@ if (process.env.TLS_KEY || process.env.TLS_CERT) {
     throw Error(
       "Set PUBLIC_ORIGIN, TLS_KEY, TLS_CERT and TEAM_IP to enable HTTPS.",
     );
-  https
+  manage(https
     .createServer(
       {
         key: readFileSync(process.env.TLS_KEY),
         cert: readFileSync(process.env.TLS_CERT),
       },
       serve,
-    )
+    ))
     .listen(Number(new URL(origin).port || 443), process.env.TEAM_IP, () =>
       console.log("Team access " + origin),
     );
