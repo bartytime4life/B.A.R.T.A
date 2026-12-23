@@ -39,12 +39,15 @@ function check(kind,r){
   }
   if(kind==="arrival"){
     need(typeof r.arrived_date==="string"&&/^\d{4}-\d\d-\d\d$/.test(r.arrived_date),"the arrival date is not valid");
-    if(r.kind==="customer_return")need(r.purchase_order===null&&/^SH-\d{4,9}$/.test(r.shipment),"the original shipment is missing or invalid");
+    if(r.kind==="customer_return"){
+      need(r.purchase_order===null&&/^SH-\d{4,9}$/.test(r.shipment),"the original shipment is missing or invalid");
+      need(Ops.validReturnLines(r.lines),"use each return and shipment line once, with positive whole line numbers");
+    }
     need(Array.isArray(r.lines)&&r.lines.length,"it has no lines");
     for(const l of r.lines){
       need(object(l)&&shapes.records.arrival_line.every(f=>Object.hasOwn(l,f)),"a line is missing a field");
       need(whole(l.qty)&&l.qty&&whole(l.damaged_qty)&&l.damaged_qty<=l.qty,"a quantity is not a whole number");
-      need(r.kind!=="customer_return"||(sku.test(l.item)&&number.test(l.demand_signal)&&whole(l.po_line)&&l.po_line>0),"a line has no valid item, sale or shipment line number");
+      need(r.kind!=="customer_return"||(sku.test(l.item)&&number.test(l.demand_signal)),"a line has no valid item or sale number");
     }
   }
   if(kind==="vendor")need(text(r.name),"the vendor has no name");

@@ -72,6 +72,28 @@ test("a person decides when the desk can't",()=>{
 const back=(id,qty,damaged=0,more={})=>({id,status:"recorded",kind:"customer_return",purchase_order:null,shipment:"SH-0001",arrived_date:"2027-01-06",
   carrier:null,tracking:null,lines:[{line:1,po_line:1,demand_signal:"DS-0001",item:"BIKE",qty,damaged_qty:damaged,lot:null,serials:[]}],...more});
 const giveBack=(d,arrival,more)=>Ops.change(d,{type:"return",arrival,...more});
+test("a customer return may use each arrival and shipment line only once per record",t=>{
+  const out=ship(sold(),sent("SH-0001",4)),arrival=back("AV-0001",2),[first]=arrival.lines;
+  const count={refund:false,location:"Main"};
+  const repeated={...arrival,lines:[first,{...first,line:2}]};
+  // Both copies fit within the four units shipped. Only two actually came back.
+  assert.throws(()=>giveBack(out,repeated,count),/each.*line once/);
+  assert.deepEqual([out.sales[0].filled,Ops.balance(out,"Bike")],[4,16]);
+  const partial=giveBack(out,arrival,count);
+  assert.equal(giveBack(partial,back("AV-0002",2),count).sales[0].filled,0);
+  const read=record=>{
+    const root=fs.mkdtempSync(path.join(os.tmpdir(),"desk-arrival-"));
+    t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+    publisher(root,"shipping")("arrival",record);
+    return require("./purchasing.cjs").reader(path.join(root,"outbox","shipping"),site,"shipping")().arrival;
+  };
+  assert.throws(()=>read(repeated),/each.*line once/);
+  assert.throws(()=>read({...arrival,lines:[first,{...first,po_line:2}]}),/each.*line once/);
+  for(const field of ["line","po_line"])for(const invalid of [0,-1,1.5,null]){
+    assert.throws(()=>read({...arrival,lines:[{...first,[field]:invalid}]}),/line/);
+  }
+  assert.equal(read({...arrival,lines:[first,{...first,line:2,po_line:3}]}).length,1);
+});
 const manual=(d,qty,more)=>Ops.change(d,{type:"returnSale",source:"Phone",id:"r1",qty,refund:false,location:"Main",reason:"Returned",...more});
 const fill=(d,qty)=>Ops.change(d,{type:"fill",source:"Phone",id:"r1",qty,location:"Main"});
 const cancel=(d,id,qty,more)=>ship(d,sent(id,qty,{status:"cancelled"}),more);
@@ -105,7 +127,7 @@ test("an imported return is limited to the named shipment line, including damage
   const receive=(d,id,more)=>giveBack(d,back(id,2,1,{lines:[line],...more}),{refund:false,location:"Annex"});
   assert.throws(()=>receive(out,"AV-0001",{shipment:"SH-9999"}),/shipment/i);
   assert.throws(()=>receive(out,"AV-0001",{lines:[{...line,po_line:3}]}),/line/);
-  assert.throws(()=>receive(out,"AV-0001",{lines:[line,{...line,line:2}]}),/Only 1/);
+  assert.throws(()=>receive(out,"AV-0001",{lines:[line,{...line,line:2,po_line:1,qty:5}]}),/Only 4/);
   assert.deepEqual([out.sales[0].filled,Ops.balance(out,"Bike","Annex")],[7,0]);
   const d=receive(out,"AV-0001");
   assert.deepEqual([d.sales[0].filled,Ops.balance(d,"Bike","Annex"),...Ops.returnSources(d,d.sales[0]).map(l=>l.qty)],[5,1,4,1]);

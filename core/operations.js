@@ -196,6 +196,12 @@ const Ops = (() => {
   }
   // The ordered quantity is kept for receipt matching. Every total uses this.
   const saleUnits=s=>s.qty-(s.cancelled??0);
+  // One row per original shipment line on a customer return. A different
+  // arrival may return more units from the same line later.
+  function validReturnLines(lines){
+    return Array.isArray(lines)&&lines.length>0&&["line","po_line"].every(key=>
+      lines.every(l=>Number.isSafeInteger(l?.[key])&&l[key]>0)&&new Set(lines.map(l=>l[key])).size===lines.length);
+  }
   // Older desks kept the sale and quantity, but no link from a return to a
   // shipment. Even a matching total can hide a later replacement.
   const unassigned=(s,l)=>l.line==null&&s.changes?.some(e=>e.type==="returnSale"&&e.shipment===undefined);
@@ -550,6 +556,7 @@ const Ops = (() => {
         }
         check(status==="recorded","This return is not valid.");
         if(known)return original;
+        check(validReturnLines(lines),"Use each return and shipment line once, with positive whole line numbers.");
         const ship=d.shipments?.find(v=>v.id===shipment);
         const counted=lines.map(l=>{
           const s=d.sales.find(s=>s.signal===l.demand_signal);
@@ -726,6 +733,6 @@ const Ops = (() => {
     return {input,result,stats,signals,revenue,margin,inventory,committed,outstanding,proposals,labor,overtimeMinutes,
       budgetLeft:c.budget-committed-proposals};
   }
-  return {inbound,linked,recorded,renameItem,removeItem,create,change,upgrade,openDesk,analyze,balance,buildPreview,normalize,resize,supplierDrive,saleUnits,returnSources};
+  return {inbound,linked,recorded,renameItem,removeItem,create,change,upgrade,openDesk,analyze,balance,buildPreview,normalize,resize,supplierDrive,saleUnits,returnSources,validReturnLines};
 })();
 if(typeof module!=="undefined") module.exports=Ops;
