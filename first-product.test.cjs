@@ -39,6 +39,60 @@ test("a build leaves parts kept in Purchasing Manager alone",()=>{
   assert.deepEqual(built.moves.slice(1).map(m=>[m.item,m.qty]),[["Arm",-2],["Lamp",2]]);
 });
 
+test("the build preview lists all shortages at the chosen location without moving stock",()=>{
+  const d=make({type:"location",name:"Annex"},stock("Arm",7),stock("Shade",6),stock("Shade",5,"Annex"),stock("Screw",11));
+  const before=structuredClone(d);
+  const build={type:"build",item:"Lamp",qty:8,location:"Main"};
+  const preview=Ops.buildPreview(d,build);
+  assert.equal(preview.localLimit,6);
+  assert.deepEqual(preview.parts.map(p=>[p.name,p.needed,p.available,p.short,p.elsewhere]),[
+    ["Shade",8,6,2,5],["Arm",8,7,1,0]]);
+  assert.equal(Ops.buildPreview(d,{...build,location:"Annex"}).localLimit,0);
+  assert.equal(Ops.buildPreview(d,{...build,item:"Arm"}).localLimit,2);
+  assert.throws(()=>Ops.buildPreview(d,{...build,location:"Unknown"}),/location/);
+  assert.throws(()=>Ops.buildPreview(d,{...build,qty:1.5}),/integer/);
+  assert.throws(()=>Ops.change(d,{...build,localLimit:8,parts:[]}),/Insufficient stock/);
+  assert.deepEqual(d,before);
+  const made=Ops.change(d,{...build,qty:preview.localLimit});
+  assert.deepEqual(["Lamp","Shade","Arm"].map(i=>Ops.balance(made,i,"Main")),[6,0,1]);
+  assert.equal(Ops.balance(made,"Shade","Annex"),5);
+});
+
+test("only local parts limit a build and incoming orders never count as on hand",()=>{
+  const d=make(stock("Shade",10),stock("Arm",3),{type:"supplier",name:"Store"},
+    {type:"purchase",supplier:"Store",item:"Screw",placed:1,due:2,qty:20,price:5});
+  const build={type:"build",item:"Arm",location:"Main",qty:2};
+  assert.equal(Ops.buildPreview(d,build).localLimit,0);
+  d.config.weekStart="2026-03-02";
+  d.shared={items:{SHADE:{stock:1,orders:[]},SCREW:{stock:0,orders:[]}}};
+  const preview=Ops.buildPreview(d,{...build,item:"Lamp"});
+  assert.equal(preview.localLimit,3);
+  assert.deepEqual(preview.parts.map(p=>[p.shared,p.available,p.short]),[[true,1,1],[false,3,0]]);
+  assert.equal(Ops.buildPreview(d,build).localLimit,null);
+  assert.equal(Ops.balance(Ops.change(d,build),"Arm"),5);
+  const empty=save(make(),Ops.removeItem(make(),"Arm"));
+  const bare=save(empty,Ops.removeItem(empty,"Shade"));
+  const noParts=Ops.buildPreview(bare,{...build,item:"Lamp"});
+  assert.deepEqual([noParts.localLimit,noParts.parts],[null,[]]);
+});
+
+test("engineering holds apply to builds but allow a subassembly used by an active product",()=>{
+  const d=make(stock("Shade",5),stock("Arm",5),stock("Screw",8));
+  const pending={...d.config.products[0],strategy:"ETO",approved:false};
+  const held=save(d,{...d.config,products:[pending]});
+  const build={type:"build",item:"Lamp",location:"Main",qty:1};
+  assert.equal(Ops.buildPreview(held,build).hold,true);
+  for(const item of ["Lamp","Arm"])
+    assert.throws(()=>Ops.change(held,{...build,item,hold:false}),/Engineering approval pending/);
+  assert.deepEqual(held.moves,d.moves);
+  const approved=save(held,{...held.config,products:[{...pending,approved:true}]});
+  assert.equal(Ops.balance(Ops.change(approved,build),"Lamp"),1);
+  const both=save(held,{...held.config,products:[pending,{...pending,name:"Torch",strategy:"MTO"}],
+    items:[...held.config.items,{name:"Torch",center:"Bench",minutes:5,lead:0,parts:{Arm:1}}]});
+  assert.equal(Ops.balance(Ops.change(both,{...build,item:"Arm"}),"Arm"),6);
+  assert.throws(()=>Ops.change(both,build),/Engineering approval pending/);
+});
+
 test("items can be renamed until something is recorded for them",()=>{
   let d=save(make(),Ops.renameItem(Ops.renameItem(make().config,"Lamp","Desk lamp"),"Shade","Glass shade"));
   assert.deepEqual(names(d),["Desk lamp","Arm","Glass shade","Screw"]);

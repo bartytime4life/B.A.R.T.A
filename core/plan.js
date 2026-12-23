@@ -95,18 +95,21 @@ function plan({items,capacity,forecast,orders,strategy,approved,policy={},calend
     // Match fixed completions to demand from that week forward before
     // assigning surplus to older backlog. Never displace an earlier
     // feasible build just because a later order has been frozen.
-    const coverage=new Map();
+    const coverage=new Map(),surplus=new Map();
     if(product&&fixed.has(item.name)){
       let projectedStock=stock,credit=0;
-      const gaps=[];
+      const gaps=[],preparation=[];
       for(let w=1;w<=horizon;w++){
         projectedStock+=(item.receipts?.[w]??0)-(gross.get(w)??0);
         const gap=Math.max(0,(item.safety??0)-projectedStock);
         projectedStock+=gap;
-        credit=count(credit+(fixed.get(item.name).get(w)??0));
+        const locked=fixed.get(item.name).get(w)??0;
+        credit=count(credit+locked);
         const take=Math.min(credit,gap);
         credit-=take;
         coverage.set(w,take);
+        if(product.strategy==="ATO")
+          preparation.push({week:w,available:credit,qty:Math.min(locked,Math.max(0,product.forecast[w-1]-gap))});
         if(take<gap)gaps.push([w,gap-take]);
       }
       for(const [w,gap] of gaps){
@@ -114,6 +117,16 @@ function plan({items,capacity,forecast,orders,strategy,approved,policy={},calend
         const take=Math.min(credit,gap);
         coverage.set(w,coverage.get(w)+take);
         credit-=take;
+      }
+      // Only surplus locks can replace forecast preparation in their finish
+      // week. Work backwards, respecting the balance after every week's
+      // orders and safety so a later lock cannot free units needed earlier.
+      for(const {week,available,qty} of preparation.reverse()){
+        credit=Math.min(credit,available);
+        if(!credit)break;
+        const spare=Math.min(credit,qty);
+        if(spare)surplus.set(week,spare);
+        credit-=spare;
       }
     }
     let projected=stock;
@@ -124,6 +137,8 @@ function plan({items,capacity,forecast,orders,strategy,approved,policy={},calend
       const required=Math.max(0,count(qty+(item.safety??0))-available);
       const covered=coverage.get(week)??0;
       const flexible=required-covered,net=count(flexible+locked);
+      const partsOnly=product?.strategy==="ATO"
+        ?Math.max(0,product.forecast[week-1]-required-(surplus.get(week)??0)):0;
       const release=week-item.lead;
       if(!Number.isSafeInteger(release)) throw Error("Lead time too large");
       const end=projected+inbound+net-qty;
@@ -131,17 +146,16 @@ function plan({items,capacity,forecast,orders,strategy,approved,policy={},calend
       if(product){
         if(product.orders[week-1])cause.add(JSON.stringify([item.name,week,"Order"]));
         if(product.demand[week-1]>product.orders[week-1])cause.add(JSON.stringify([item.name,week,"Plan"]));
-        if(product.strategy==="ATO"&&product.forecast[week-1]>required)cause.add(JSON.stringify([item.name,week,"Parts"]));
+        if(partsOnly)cause.add(JSON.stringify([item.name,week,"Parts"]));
       }
       if(qty || inbound || net || product)
         rows.push({name:item.name,make:!!item.center,week,qty,stock:projected,inbound,net,end,release,locked,flexible,required,
-          ...!item.center&&{demand:[...cause].map(v=>JSON.parse(v))}});
+          ...partsOnly&&{partsOnly},...!item.center&&{demand:[...cause].map(v=>JSON.parse(v))}});
       stock=count(available+required-qty);
       projected=end;
-      // Forecast components only. Confirmed assembly consumes that forecast.
       // A locked run that started before this week has already drawn its parts.
       const consuming=release<currentWeek?net-locked:net;
-      const base=product?.strategy==="ATO"?consuming+Math.max(0,product.forecast[week-1]-required):consuming;
+      const base=consuming+partsOnly;
       for(const [child,n] of Object.entries(item.parts??{})){
         if(!base) continue;
         const bucket=needs.get(child);

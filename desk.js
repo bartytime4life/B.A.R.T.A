@@ -420,25 +420,58 @@ function overview(){
   button(b,"Review weekly plan ↗",()=>{openPlan();location.href="planning.html#desk"});
   button(b,"Review purchasing",()=>go(2));
 }
+function buildForm(made){
+  const a=card("Record a build","Record completed units and issue their parts at the same location. Only stock on hand counts.");
+  const f=form(a,{item:["Built item",made.map(i=>i.name)],location:["Build location",d.locations],qty:["Units built","number",1]},"Record build",v=>save({...v,type:"build"}));
+  f.qty.min=1;f.qty.max=1e9;
+  const submit=f.qty.form.querySelector("button[type=submit]");
+  const preview=node(a,"div","","buildPreview");
+  preview.setAttribute("aria-live","polite");
+  function show(){
+    preview.replaceChildren();
+    submit.disabled=true;
+    const qty=f.qty.valueAsNumber,location=f.location.value;
+    if(!f.qty.validity.valid){
+      node(preview,"p","Enter a whole number of units between 1 and "+n(1e9)+".","warn");
+      return;
+    }
+    let result;
+    try{result=Ops.buildPreview(d,{item:f.item.value,location,qty})}
+    catch(e){node(preview,"p",e.message,"warn");return}
+    const {hold,parts,localLimit}=result;
+    const short=localLimit!==null&&qty>localLimit,external=parts.some(p=>p.shared);
+    submit.disabled=viewOnly()||hold||short;
+    if(hold)node(preview,"p","Engineering approval pending. Review the product in Settings before recording this build.","warn");
+    if(!parts.length){node(preview,"p","This item has no parts.");return}
+    if(localLimit!==null){
+      const summary=node(preview,"div","","buildSummary"+(short?" short":""));
+      node(summary,"strong",location+" · Local parts cover "+n(localLimit)+(localLimit===1?" unit":" units"));
+      if(short&&localLimit&&!hold&&!viewOnly())button(summary,"Use "+n(localLimit),()=>{
+        f.qty.value=localLimit;dirty=true;show();f.qty.focus();
+      });
+    }
+    if(external)node(preview,"p","Check and record usage in Purchasing Manager for its parts. The last reported free stock is shown for reference.","warn");
+    const list=node(preview,"ul");
+    for(const p of parts){
+      const row=node(list,"li");
+      node(row,"strong",p.name);
+      node(row,"span",n(p.needed)+" needed · "+n(p.available)+(p.shared?" free in Purchasing Manager":" on hand"));
+      node(row,"strong",p.short?n(p.short)+" short":p.shared?"Verify there":n(p.available-p.needed)+" left",p.short?"short":"");
+      if(p.short&&p.elsewhere)node(row,"small",n(p.elsewhere)+" at other locations. Transfer stock here before recording the build.");
+    }
+  }
+  f.item.onchange=f.location.onchange=f.qty.oninput=show;
+  show();
+}
 function inventory(){
+  sharedWarning();
   const a=card("Stock by location","All locations contribute to planning. Use Record a build for finished work, and Stock movement for counts and other changes.");
   table(a,["Item","Item ID",...d.locations,"Total","Safety"],x.input.items.map(i=>[i.name,i.id,...d.locations.map(l=>shared(i.name)?"—":Ops.balance(d,i.name,l)),i.stock,i.safety??0]));
   if(c.items.some(i=>shared(i.name)))node(a,"p","A dash means the stock is kept in Purchasing Manager. Its total is what is free to use there.");
   form(a,{name:["Warehouse or location"]},"Add location",v=>save({...v,type:"location"}));
   const fields={item:["Item",c.items.filter(i=>!shared(i.name)).map(i=>i.name)],location:["Location",d.locations],qty:["Units","number",1]};
   const made=c.items.filter(i=>i.center&&c.products.find(p=>p.name===i.name)?.stocked!==false);
-  if(made.length){
-    const a=card("Record a build","Adds the finished units and takes their parts out of stock at the same location. If a part is short, nothing is posted.");
-    const f=form(a,{item:["Built item",made.map(i=>i.name)],location:["Build location",d.locations],qty:["Units built","number",1]},"Record build",v=>save({...v,type:"build"}));
-    f.qty.min=1;
-    const uses=node(a,"p");
-    const show=()=>{
-      const parts=Object.entries(made.find(i=>i.name===f.item.value).parts??{}),there=parts.filter(([k])=>shared(k));
-      uses.textContent=(parts.length?"Uses "+parts.map(([k,q])=>n(q*f.qty.valueAsNumber||0)+" × "+k).join(", ")+".":"This item has no parts.")+
-        (there.length?" Record the use of "+there.map(([k])=>k).join(", ")+" in Purchasing Manager.":"");
-    };
-    f.item.addEventListener("change",show);f.qty.addEventListener("input",show);show();
-  }
+  if(made.length)buildForm(made);
   form(card("Stock movement"),{...fields,direction:["Direction",["in","out"]],reason:["Reason"]},"Post movement",v=>save({...v,type:"adjust"}));
   if(d.locations.length>1)form(card("Transfer stock"),{...fields,to:["Destination",d.locations,d.locations[1]]},"Transfer",v=>save({...v,type:"transfer"}));
   table(card("Movement history"),["Time","Item","Location","Change","Reason"],d.moves.slice().reverse().map(m=>[new Date(m.time).toLocaleString(),m.item,m.location,m.qty,m.reason]));
@@ -1022,7 +1055,7 @@ function settings(){
 }
 function render(){
   d=records.find(r=>r.id===active)?.data;
-  if(d)d=Ops.upgrade(d);
+  if(d)d=online?Ops.upgrade(d):Ops.openDesk(d);
   if(!d)page=-1;
   if(d){
     localStorage.setItem("deskId",active);c=Ops.normalize(d.config);x=Ops.analyze(d);

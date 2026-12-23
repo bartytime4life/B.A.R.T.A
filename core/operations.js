@@ -68,6 +68,10 @@ const Ops = (() => {
     }
     return false;
   }
+  // A shared component can still be made or bought for another approved product.
+  function approvedFor(c,name){
+    return c.products.some(p=>(p.strategy!=="ETO"||p.approved)&&uses(c,p.name,name));
+  }
   // An item with any of these keeps its name and stays on the desk.
   function recorded(d,name){
     return [d.moves,d.purchases,d.sales,d.locks??[]].some(list=>list.some(r=>r.item===name))||
@@ -165,6 +169,16 @@ const Ops = (() => {
     for(const [k,n] of Object.entries(counters??{}))d.counters[k]=Math.max(n,d.counters[k]??0);
     return number(d,analyze(d));
   }
+  // Earlier versions could count both a locked build and its full ATO
+  // forecast. Reconcile stored requirements on open or restore, before
+  // publishing, without changing the revision of a desk already in sync.
+  function openDesk(saved,counters){
+    const d=upgrade(saved,counters);
+    if(d!==saved||!d.locks?.some(l=>d.config.products?.some(p=>
+      p.strategy==="ATO"&&p.name===l.item&&p.forecast[l.finish-1])))return d;
+    const next=number(structuredClone(d),analyze(d));
+    return JSON.stringify(next.requirements)===JSON.stringify(d.requirements)?d:next;
+  }
   // The ordered quantity is kept for receipt matching. Every total uses this.
   const saleUnits=s=>s.qty-(s.cancelled??0);
   // Who a sale is for. Shipping & Receiving groups sales with the same customer and order.
@@ -180,6 +194,31 @@ const Ops = (() => {
   }
   function balance(d,item,location){
     return sum(d.moves.filter(m=>m.item===item&&(!location||m.location===location)).map(m=>m.qty));
+  }
+  // Only stock already at this location can be issued. Purchasing Manager's
+  // balances are advisory because its parts are issued outside the desk.
+  function buildPreview(d,{item:name,location,qty}){
+    const c=normalize(d.config),items=new Map(c.items.map(i=>[i.name,i])),item=items.get(name);
+    check(item?.center,"Choose a made item");
+    check(c.products.find(p=>p.name===name)?.stocked!==false,name+" is not kept in stock.");
+    check(d.locations.includes(location),"Unknown location");
+    num(qty,1);
+    const parts=new Map();
+    for(const [part,per] of Object.entries(item.parts??{})){
+      const shared=linked(d,items.get(part));
+      const needed=num(qty*per,1,shared?Number.MAX_SAFE_INTEGER:1e9);
+      parts.set(part,{name:part,per,needed,shared:!!shared,available:shared?.stock??0,elsewhere:0});
+    }
+    for(const m of d.moves){
+      const p=parts.get(m.item);
+      if(p&&!p.shared)p[m.location===location?"available":"elsewhere"]+=m.qty;
+    }
+    let localLimit=null;
+    for(const p of parts.values()){
+      p.short=Math.max(0,p.needed-p.available);
+      if(!p.shared)localLimit=Math.min(localLimit??Infinity,Math.floor(p.available/p.per));
+    }
+    return {hold:!approvedFor(c,name),localLimit,parts:[...parts.values()]};
   }
   function change(original,a){
     const d=structuredClone(upgrade(original)), c=d.config=normalize(d.config);
@@ -257,12 +296,11 @@ const Ops = (() => {
       }
       // Finished output goes in and its parts come out together, or nothing is posted.
       case "build":{
-        check(item?.center,"Choose a made item");
-        check(c.products.find(p=>p.name===item.name)?.stocked!==false,item.name+" is not kept in stock.");
-        const qty=num(a.qty,1),reason="Built "+qty+" "+item.name;
-        for(const [part,n] of Object.entries(item.parts??{}))
-          if(!linked(d,c.items.find(i=>i.name===part)))move(part,-num(qty*n,1),a.location,reason);
-        move(item.name,qty,a.location,reason);
+        const {hold,parts}=buildPreview(d,a);
+        check(!hold,"Engineering approval pending");
+        const reason="Built "+a.qty+" "+item.name;
+        for(const p of parts)if(!p.shared)move(p.name,-p.needed,a.location,reason);
+        move(item.name,a.qty,a.location,reason);
         break;
       }
       case "supplier": case "supplierAccess":{
@@ -338,7 +376,7 @@ const Ops = (() => {
         own(item.name);
         week(a.placed);
         if(!a.arrival)check(a.placed<=week(a.due),"Delivery cannot precede placement");
-        check(c.products.some(p=>(p.strategy!=="ETO"||p.approved)&&uses(c,p.name,item.name)),"Engineering approval pending");
+        check(approvedFor(c,item.name),"Engineering approval pending");
         d.purchases.push({id:d.purchases.length+1,item:a.item,supplier:a.supplier,placed:a.placed,due:a.due,
           qty:num(a.qty,1),price:num(a.price),received:0,cancelled:false});
         setArrival(d.purchases.at(-1),a,c);
@@ -568,6 +606,6 @@ const Ops = (() => {
     return {input,result,stats,signals,revenue,margin,inventory,committed,outstanding,proposals,labor,overtimeMinutes,
       budgetLeft:c.budget-committed-proposals};
   }
-  return {inbound,linked,recorded,renameItem,removeItem,create,change,upgrade,analyze,balance,normalize,resize,supplierDrive,saleUnits};
+  return {inbound,linked,recorded,renameItem,removeItem,create,change,upgrade,openDesk,analyze,balance,buildPreview,normalize,resize,supplierDrive,saleUnits};
 })();
 if(typeof module!=="undefined") module.exports=Ops;
