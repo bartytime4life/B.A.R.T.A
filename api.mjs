@@ -548,19 +548,29 @@ export async function api(req, res, path) {
         run("DELETE FROM sessions WHERE uid=? AND token<>?", user.id, token);
         msg = "Password changed";
       } else {
-        if (v.type === "requestNeeds") {
+        const link = ["linkArrival", "unlinkArrival"].includes(v.type);
+        const postArrival = v.type === "receive" && v.arrival !== undefined;
+        if (postArrival || link) {
+          check(
+            arrivals && !db.demo,
+            "Shipping & Receiving has shared nothing yet.",
+            409,
+          );
+          arrivals.refresh();
+          check(
+            !arrivals.error(),
+            "Check the files from Shipping & Receiving before posting or changing an arrival link.",
+            409,
+          );
+        }
+        if (link) {
+          msg = arrivals.changeLink(db, user, v);
+        } else if (v.type === "requestNeeds") {
           check(needs && !db.demo, "The Demand Desk has shared nothing yet.");
           needs.refresh();
           msg = requestNeeds(db, user, v, needs.records());
         } else {
-          if (v.type === "receive" && v.arrival !== undefined) {
-            check(
-              arrivals && !db.demo,
-              "Shipping & Receiving has shared nothing yet.",
-            );
-            arrivals.refresh();
-            checkArrival(db, v, arrivals.records());
-          }
+          if (postArrival) checkArrival(db, v, arrivals.records());
           if (
             bills &&
             !db.demo &&
