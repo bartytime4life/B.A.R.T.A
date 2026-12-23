@@ -30,6 +30,7 @@ The sample uses fictional records, ignores real settings and resets when stopped
 | --- | --- |
 | [Sales](https://github.com/bartytime4life/Sales) sends an order to [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | Search for the order in **Order flow**. Switch between its products and review late or partial deliveries. |
 | The planner changes a material need | Give a planner or buyer the follow-up. Trace the requirement to [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) before ordering more. |
+| Purchasing converts a request to an order | Track its draft and review status until issue. After issue, follow outstanding quantities. A published approval count alone cannot confirm that every required reviewer has signed off. |
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) records an arrival, packing or departure | Check the receipt link or remaining quantity with the dock. Workflow uses Operations' calculation so a departure already counted by Desk only counts once. |
 | [Accounting](https://github.com/bartytime4life/Accounting) reports a vendor bill discrepancy | Assign the three-way review. Compare the order, receipt and bill. Customer invoice status stays in Ledger. |
 | [Operations](https://github.com/bartytime4life/Operations) reports a failed feed or incomplete coverage | Open **Connections**. Inspect the failing publisher and refresh. Unknown counts stay unknown. |
@@ -59,6 +60,7 @@ Run `npm run check` for the standalone tests. With trusted sibling checkouts, us
 | `npm run check` | Account access, site binding, revisions, conflict detection, source coverage and CSV parsing. Node 24 with no install. |
 | `python scripts/browser-smoke.py` | Desktop and phone layouts, record tracing, edits, history, filters and CSV downloads. Requires Python Playwright with Chromium, or set `BROWSER_EXE` to Chrome. |
 | `npm run test:operations -- ../Operations` | Two products on one Sales order, returns, bill linkage, unchanged source files and isolation of a damaged feed. |
+| `npm run test:purchasing -- ..` | Purchasing publishes a draft, two separate approvals, an issued order and receipts of four then six units. The delivery task clears once all ten are received. |
 | `npm run test:suite -- ..` | Sales books three kits, Purchasing requests five tubes, Shipping dispatches two kits, Operations calculates one left and Ledger previews two to invoice. Workflow retains the assignment and history after refresh. |
 
 The suite test uses the parent of the six trusted checkouts, Python 3.11+ and Accounting's requirements. The [continuous integration workflow](.github/workflows/checks.yml) lists the tested repository names and pinned revisions. Use the runnable Shipping repository linked above. The test can also use a checkout named `Shipping---Receiving` when it includes the dock application. Tests work in temporary directories with fictional records. No business data belongs in this repository.

@@ -96,4 +96,5 @@ jobs:
           persist-credentials: false
       - run: python -m pip install -r companions/Accounting/requirements.txt
       - run: npm run test:operations -- companions/Operations
+      - run: npm run test:purchasing -- companions
       - run: npm run test:suite -- companions

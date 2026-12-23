@@ -10,6 +10,7 @@
     "demo": "node server.mjs --demo --open",
     "test": "node --test",
     "check": "node --check public/app.js && node --check server.mjs && node --test",
+    "test:purchasing": "node scripts/purchasing-smoke.mjs",
     "test:suite": "node scripts/suite-smoke.mjs",
     "test:operations": "node scripts/operations-smoke.mjs"
   }

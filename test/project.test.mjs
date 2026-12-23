@@ -164,3 +164,33 @@ test('order-line discrepancies retain a task across revisions without combining 
   assert.equal(next[0].id,original[0].id);
   assert.notEqual(next[0].detail,original[0].detail);
 });
+
+test('approval count never implies issue and partial deliveries retain line quantities until receipt', () => {
+  const {add,need,sale,report,result}=fixture();
+  sale();
+  need();
+  const publish=(status,rev,received=0)=>add('purchasing','purchase_order','PO-1234',{
+    status,approvers:rev>1?['private-reviewer']:[],due_date:'2026-12-22',requisition:'PR-1001',
+    lines:[{line:1,item:'TUBE',mr:'MR-1001',qty:5,received_qty:received}]
+  },rev);
+  const handoffs=()=>result().tasks.filter(t=>/^(approval|inbound):/.test(t.id));
+  publish('draft',1);
+  assert.match(handoffs()[0].title,/draft/);
+  publish('pending_approval',2);
+  assert.equal(handoffs()[0].id,'approval:PO-1234');
+  assert.doesNotMatch(JSON.stringify(handoffs()),/private-reviewer/);
+  assert.match(handoffs()[0].detail,/cannot establish final approval/);
+  publish('issued',3);
+  assert.equal(handoffs()[0].id,'inbound:PO-1234');
+  assert.ok(handoffs()[0].refs.includes(so));
+  publish('partially_received',4,2);
+  assert.equal(handoffs()[0].evidence.at(-1).value,'2 of 5 received');
+  add('shipping','arrival','AV-1234',{kind:'purchase',status:'recorded',purchase_order:'PO-1234',
+    arrived_date:'2026-12-22',lines:[{po_line:1,qty:3}]});
+  report.metrics.dock=['AV-1234'];
+  assert.equal(handoffs().length,0);
+  assert.ok(result().tasks.some(t=>t.id==='arrival:AV-1234'));
+  report.metrics.dock=[];
+  publish('received',5,5);
+  assert.equal(handoffs().length,0);
+});
