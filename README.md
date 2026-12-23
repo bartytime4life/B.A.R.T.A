@@ -23,7 +23,8 @@ Open [Operations on this computer](http://127.0.0.1:4350/). Stop it with Ctrl+C.
 5. Search for **SH-8004** in **Outbound**. Open the sale, then the billing reminder. Shipping cancelled a departure. Check the original shipment and any credits in Ledger before shipping or billing again.
 6. Open **Returns**. Search **SH-8005** to compare a two-bike return acknowledged by Desk with one still awaiting review. Open **SH-8006** under vendor returns to trace two racks back to their original order.
 7. Search for **SO-1002** in **Outbound**, **Orders** or the queue. Open DS-2002 and select the Sales order to see both of its lines, the purchases behind them and the findings on linked records.
-8. Open **Checks & feeds** for the inputs and limits behind each check. Export the filtered queue as CSV or all current findings and coverage as JSON. Keep exports private.
+8. In **Orders**, search **PAY-9001**. Open PO-4001 and look under **Correction history** for the voided payment. Select VI-7001 to see the original $672 payment and its replacement, PAY-0001. Only one counts.
+9. Open **Checks & feeds** for the inputs and limits behind each check. Export the filtered queue as CSV or all current findings and coverage as JSON. Keep exports private.
 
 For a second shift, run `npm run preview` and open `dist/Operations-Pickup-Review.html`. Search for **SH-8003** to investigate a sale reduced after packing, then **SH-8006** for a cancelled vendor return. Follow the order to compare the original shipment with the cancellation. Both examples work offline.
 
@@ -65,7 +66,7 @@ flowchart TD
   D[Demand Desk] -->|Sales and requirements| R[Verified outboxes]
   P[Purchasing] -->|Orders and receipts| R
   S[Shipping] -->|Dock and dispatch| R
-  L[Ledger] -->|Linked bills| R
+  L[Ledger] -->|Linked bills and payments| R
   R --> Q[Operations review]
   Q --> A[Trace an order]
   Q --> B[Investigate a finding]

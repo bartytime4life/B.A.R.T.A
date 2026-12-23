@@ -7,10 +7,10 @@ import { writeReplay } from '../scripts/replay.mjs';
 import { readSnapshot } from '../src/reader.mjs';
 import { buildReport } from '../src/report.mjs';
 
-function replay(t) {
+function replay(t, scenario) {
   const root = mkdtempSync(join(tmpdir(), 'operations-replay-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  writeReplay(root);
+  writeReplay(root, scenario);
   return { root, snapshot: readSnapshot(root) };
 }
 
@@ -75,7 +75,53 @@ test('the wheel requirement traces to one order, one posted delivery and one pai
   const history = id => report.records.find(r => r.id === id).versions.map(v => v.values);
   assert.deepEqual(history('WHEEL-29@MAIN/GENERAL').map(v => v.available), [40, 0]);
   assert.deepEqual(history('VI-0001').map(v => [v.status, v.paid]), [['paid', 100000], ['approved', 0]]);
+  assert.deepEqual(line.ledgerRefs, ['VI-0001']);
+  assert.equal(report.checks.find(c => c.code === 'R08').state, 'unavailable');
   assert.deepEqual(report.metrics, { needs: [], orders: [], dock: [], balance: 0 });
+});
+
+test('producer replay keeps payment and bill reversals traceable through replacement and partial payments', t => {
+  const { snapshot } = replay(t, 'payments');
+  assert.ok(Object.values(snapshot.feeds).every(f => f.state === 'verified'));
+  assert.equal(snapshot.events.length, 37);
+  for (const payment of snapshot.events.filter(e => e.type === 'payment')) {
+    assert.ok(snapshot.events.some(b => b.id === payment.record.vendor_invoice && b.at === payment.at));
+  }
+  const stage = (id, rev) => through(snapshot, id, rev);
+  for (const [id, rev, balance, billed] of [
+    ['VI-0001',1,100000,40], ['PAY-0001',1,0,40], ['PAY-0001',2,100000,40],
+    ['VI-0001',4,0,0], ['VI-0002',1,100000,40], ['VI-0002',2,87500,40],
+    ['PAY-0002',1,27500,40], ['PAY-0003',1,0,40]
+  ]) {
+    const r = stage(id,rev);
+    assert.deepEqual([r.metrics.balance, r.orders[0].billed], [balance,billed], id + ' rev ' + rev);
+    assert.ok(!r.findings.some(f => f.code === 'R08'));
+  }
+  const report = review(snapshot);
+  assert.deepEqual(report.orders[0].ledgerRefs, ['VI-0002','PAY-0002','PAY-0003']);
+  assert.deepEqual(report.orders[0].ledgerHistory, ['VI-0001','PAY-0001']);
+  assert.deepEqual(report.records.find(r => r.id === 'PAY-0001').versions.map(v => v.values.status), ['void','recorded']);
+  assert.equal(report.checks.find(c => c.code === 'R14').state, 'unavailable');
+  assert.doesNotMatch(JSON.stringify(report), /"account"|"approved_by"|"proposed_by"|"vendor_number"|Synthetic Test Dock/);
+  for (const { record } of snapshot.events.filter(e => e.type === 'payment')) {
+    assert.ok(!JSON.stringify(report).includes(record.key));
+  }
+});
+
+test('legacy separate publications can leave payment history behind in either direction', t => {
+  const { snapshot } = replay(t, 'payments');
+  // Model pre-#50 updates using the bill revision without its simultaneous payment change.
+  const notice = (id, rev, lag = false) => {
+    const at = snapshot.events.find(e => e.id === id && e.rev === rev).at;
+    const events = snapshot.events.filter(e => !lag || e.type !== 'payment' || e.at !== at);
+    return through({ ...snapshot, events }, id, rev).findings.find(f => f.code === 'R08');
+  };
+  const reversing = notice('VI-0001',3,true), settling = notice('VI-0002',4,true);
+  assert.equal(reversing.severity,'medium');
+  assert.match(reversing.detail,/\$1,000\.00.*\$0\.00 paid/);
+  assert.match(settling.detail,/\$600\.00.*\$875\.00 paid/);
+  assert.equal(notice('PAY-0001',2),undefined);
+  assert.equal(notice('PAY-0003',1),undefined);
 });
 
 test('pending, acknowledged and cancelled dispatches account for the same units exactly once', t => {

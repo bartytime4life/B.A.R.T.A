@@ -34,8 +34,8 @@ function capture(module, scenario, spec) {
 }
 
 export function writeReplay(root, scenario = 'prairie-test') {
-  if (!['prairie-test','returns'].includes(scenario)) throw Error('Unknown replay scenario.');
-  const spec = scenario === 'returns' ? '0.2.3' : '0.2.2';
+  if (!['prairie-test','returns','payments'].includes(scenario)) throw Error('Unknown replay scenario.');
+  const spec = scenario === 'prairie-test' ? '0.2.2' : '0.2.3';
   if (!isAbsolute(root)) throw Error('Use an absolute temporary directory.');
   const folder = lstatSync(root, { throwIfNoEntry: false });
   if (folder && (!folder.isDirectory() || readdirSync(root).length)) {

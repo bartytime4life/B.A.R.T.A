@@ -140,3 +140,32 @@ test('recorded payments follow their bill into the order and Sales trace, and vo
   snapshot.events.find(e => e.id === 'PAY-0001').record.status = 'void';
   for (const list of refs(review(snapshot))) assert.ok(!list.includes('PAY-0001'));
 });
+
+test('a payment links once per line across a shared bill and never moves its balance onto a sale', () => {
+  const snapshot = demoSnapshot();
+  const baseline = review(snapshot);
+  const invoice = snapshot.events.findLast(e => e.id === 'VI-7006').record;
+  const [first] = invoice.lines;
+  first.qty = 4;
+  invoice.lines.push({...first,line:2,qty:2}, {...first,line:3,qty:2,purchase_order:'PO-4001',mr:'MR-1001'});
+  const r = review(snapshot);
+  assert.equal(r.metrics.balance, baseline.metrics.balance);
+  for (const po of ['PO-4001','PO-4006']) {
+    const line = r.orders.find(l => l.po===po);
+    assert.equal(line.refs.filter(id => id==='PAY-0002').length, 1);
+    assert.equal(line.ledgerRefs.filter(id => id==='PAY-0002').length, 1);
+  }
+  for (const order of r.sales.filter(o => ['SO-1001','SO-1002'].includes(o.id))) {
+    assert.equal(order.refs.filter(id => id==='PAY-0002').length, 1);
+    assert.equal(order.amount,undefined);
+  }
+  assert.ok(!r.sales.find(o=>o.id==='SO-1003').refs.includes('PAY-0002'));
+});
+
+test('an item code shaped like a payment ID never creates a vendor payment link', () => {
+  const snapshot = demoSnapshot();
+  snapshot.events.findLast(e => e.id==='PO-4002').record.lines[0].item='PAY-0001';
+  const report = review(snapshot);
+  assert.deepEqual(wheels(report).ledgerRefs,['VI-7002']);
+  assert.ok(!report.sales.find(o=>o.id==='SO-1002').refs.includes('PAY-0001'));
+});

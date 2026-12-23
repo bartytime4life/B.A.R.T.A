@@ -20,7 +20,7 @@ const days = (today, day) => (Date.parse(today) - Date.parse(day)) / 86400000;
 // Remove insignificant trailing zeroes, preserving comparisons within a millisecond.
 const instant = at => at.slice(0, 19) + '.' + at.slice(20, -1).replace(/0+$/, '');
 const sum = rows => rows.reduce((n, line) => n + BigInt(line.qty), 0n);
-const usd = cents => '$' + (BigInt(cents) / 100n).toLocaleString('en-US') + '.' + String(cents % 100).padStart(2, '0');
+const usd = cents => '$' + (BigInt(cents) / 100n).toLocaleString('en-US') + '.' + String(BigInt(cents) % 100n).padStart(2, '0');
 function append(map, id, entry) {
   if (!map.has(id)) map.set(id, []);
   map.get(id).push(entry);
@@ -179,16 +179,32 @@ export function reconcile({ feeds, events, site }, today) {
 
   check('R08', ['payment', 'vendor_invoice'], flag => {
     const groups = new Map();
-    for (const p of paid) append(groups, p.vendor_invoice, p);
+    for (const p of payments) if (['recorded', 'reconciled', 'void'].includes(p.status)) append(groups, p.vendor_invoice, p);
     for (const [id, group] of groups) {
       const b = billMap.get(id);
-      const amount = group.reduce((n, p) => n + BigInt(p.amount), 0n);
-      const reason = !b || !['approved', 'partially_paid', 'paid'].includes(b.status) ? 'no bill in a payable state'
-        : amount > BigInt(b.total) ? 'recorded payments exceed the original total' : '';
-      if (reason) flag('high', 'Check recorded payments', `${id} • ${reason}.`,
-        'Verify approval, matching, and any refunds in Ledger.', id, ...group.map(p => p.id));
+      const active = group.filter(p => p.status !== 'void');
+      const amount = active.reduce((n, p) => n + BigInt(p.amount), 0n);
+      if (active.length) {
+        const reason = !b || !['approved', 'partially_paid', 'paid'].includes(b.status) ? 'no bill in a payable state'
+          : amount > BigInt(b.total) ? 'recorded payments exceed the original total' : '';
+        if (reason) {
+          flag('high', 'Check recorded payments', `${id} • ${reason}.`,
+            'Verify approval, matching, and any refunds in Ledger.', id, ...active.map(p => p.id));
+          continue;
+        }
+      }
+      // Ledger publishes gross allocations, but reduces the bill's paid field by refunds.
+      // Older publishers can also expose the two batches separately during a reversal.
+      if (Number.isSafeInteger(b?.paid) && (amount < BigInt(b.paid) ||
+        (Number.isSafeInteger(b.credited) && amount > BigInt(b.paid) + BigInt(b.credited)))) {
+        flag('medium', 'Refresh bill and payment history',
+          `${id} • Recorded payments total ${usd(amount)}. The bill shows ${usd(b.paid)} paid` +
+            (Number.isSafeInteger(b.credited) ? ` and ${usd(b.credited)} credited.` : '.'),
+          'Refresh after Ledger finishes sharing. Check voids, credits and refunds in Ledger before paying again.',
+          id, ...group.map(p => p.id));
+      }
     }
-  }, 'Current status and gross payments only. Approval history and refunds are not established.');
+  }, 'Compares bills with published payment records. Approval history, complete coverage and refunds are unconfirmed.');
 
   const catalogs = ['vendor', 'item', 'account'].filter(available);
   check('R09', [], catalogs.length ? flag => {
@@ -238,26 +254,30 @@ export function reconcile({ feeds, events, site }, today) {
   check('R12', [], null, 'Ledger does not publish the payables control balance or all unpaid bills.');
   check('R13', [], null, 'Inventory ledger balances and matching valuation dates are not published.');
   const sole = new Set(valid.filter(e => e.record.sole_operator === true || e.record.sole_operator_mode === true).map(e => e.id));
-  // Ledger publishes payments without an approver. Never report that as checked.
-  const approvers = paid.some(p => p.approved_by);
-  const canCompare = approvers && ['payment', 'vendor_invoice', 'purchase_order', 'requisition'].every(available);
-  check('R14', [], sole.size || canCompare ? flag => {
-    for (const id of sole) flag('medium', 'Sole-operator mode observed',
-      `${id} has a revision marked as sole-operator work.`, 'Review the source history and independent approval evidence.', id);
-    if (!canCompare) return;
+  const pairs = [];
+  const approvers = paid.filter(p => typeof p.approved_by === 'string' && p.approved_by.trim());
+  if (['payment', 'vendor_invoice', 'purchase_order', 'requisition'].every(available)) {
     const requestMap = byId(requests);
-    for (const p of paid) {
+    for (const p of approvers) {
       const b = billMap.get(p.vendor_invoice);
       for (const id of new Set(b?.lines.map(l => l.purchase_order).filter(Boolean))) {
         const request = requestMap.get(orderMap.get(id)?.requisition);
-        if (request?.requester && request.requester === p.approved_by) flag('high', 'Requester and approver IDs coincide',
-          `${request.id} and ${p.id} share an actor identifier.`, 'Verify identities across modules and check the approval record.',
-          request.id, id, b.id, p.id);
+        if (typeof request?.requester === 'string' && request.requester.trim()) pairs.push({request, id, b, p});
       }
     }
+  }
+  const canCompare = pairs.length > 0;
+  check('R14', [], sole.size || canCompare ? flag => {
+    for (const id of sole) flag('medium', 'Sole-operator mode observed',
+      `${id} has a revision marked as sole-operator work.`, 'Review the source history and independent approval evidence.', id);
+    for (const {request, id, b, p} of pairs) {
+      if (request.requester === p.approved_by) flag('high', 'Requester and approver IDs coincide',
+        `${request.id} and ${p.id} share an actor identifier.`, 'Verify identities across modules and check the approval record.',
+        request.id, id, b.id, p.id);
+    }
   } : null, canCompare ? 'Identity matches require confirmation. Only explicit sole-operator flags are visible.'
-    : paid.length && !approvers ? 'Published payments do not name an approver. Review payment approval in Ledger.'
-    : 'No complete payment-to-request evidence. Only explicit sole-operator flags can establish use.');
+    : paid.length && !approvers.length ? 'Published payments do not name an approver. Review payment approval in Ledger.'
+    : 'No linked requester and payment approver IDs to compare. Only explicit sole-operator flags can establish use.');
 
   const linked = new Map(), receiptsById = byId(posted);
   for (const r of posted) if (r.arrival) append(linked, r.arrival, r);

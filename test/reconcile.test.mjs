@@ -201,3 +201,23 @@ test('OPS01 uses the latest departure of a currently cancelled sale and never pr
   rejected.feeds.shipping.state = 'invalid';
   assert.deepEqual(reconcile(rejected, today).findings.map(x => x.code), ['R11']);
 });
+
+test('R08 handles net refunds, full credits and latest payment revisions without inferring a duplicate', () => {
+  const p = (status, rev) => row('payment','PAY-0001',{status, amount:4000, vendor_invoice:'VI-0001'},rev);
+  const refund = bill('VI-0001',{status:'paid', paid:3000, credited:1000});
+  assert.deepEqual(codes(refund, p('reconciled',2), p('recorded',1)), []);
+  assert.deepEqual(codes(bill('VI-0001',{status:'paid',paid:0,credited:4000}),p('recorded',1)), []);
+  assert.deepEqual(codes(bill('VI-0001',{paid:0,credited:0}),p('recorded',1),p('void',3),p('reconciled',2)), []);
+  assert.deepEqual(codes(bill('VI-0001',{paid:0,credited:0}),p('proposed',1),p('approved',2)), []);
+  assert.deepEqual(codes(bill('VI-0001',{status:'paid',paid:3000}),p('recorded',1)), []);
+  assert.deepEqual(codes(bill('VI-0001',{paid:1000,credited:100}),p('recorded',1)), ['R08']);
+});
+
+test('R14 needs a linked actor pair for comparison and still reports sole-operator evidence', () => {
+  const status = (...events) => run(...events).checks.find(c=>c.code==='R14').state;
+  const p = approved_by => row('payment','PAY-0001',{status:'recorded', amount:1000, vendor_invoice:'VI-0001', approved_by});
+  assert.equal(status(request(),order(),bill(),p(null)),'unavailable');
+  assert.equal(status(request(),order({requisition:'PR-0002'}),bill(),p('u-1')),'unavailable');
+  assert.equal(status(request(),order(),bill(),p('u-2')),'partial');
+  assert.deepEqual(codes(request(),order({sole_operator_mode:true}),bill(),p(null)), ['R14']);
+});
