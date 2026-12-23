@@ -18,6 +18,10 @@ During updates, edited tabs keep their document and reconnect to the new server.
 
 #### Verify Google Drive uploads
 
+**Sync history** shows ongoing incidents first. Select an incident to see its events in local time, newest first. Use **Older** and **Newer** to browse each table. The first retry may run at the same time as the failed check. Each app gets one retry event per retry cycle, even for multiple pending records. History includes brief failures that clear before a Windows notification. Times reflect observed checks, so elapsed time can include periods when the PC was off. Disconnecting or switching workspaces ends open incidents as **Stopped** on the next check.
+
+Central keeps this PC's history in `%USERPROFILE%\Central Storage Backups\draft-history.sqlite3` outside the install directory. It stores timestamps, app names, status, diagnostic messages, workspace IDs and hashed references for tracking unresolved drafts. It excludes draft contents and credentials. History begins with the first observed failure after installation.
+
 After a failure alert, Central remembers which drafts still need verification across restarts. It sends one **Google Drive draft sync restored** notification once all eight apps are clear and no unmatched online files remain. A blocked recovery notification is retried after the next successful check.
 
 Open **Central Storage Backup > Google Drive draft sync**. Central compares the workspace marker, file sizes and SHA-256 checksums with Google's online metadata using the existing Demand Desk Google Drive connection. The API access is read-only. Central retries transfers through the connected Google Drive desktop folder. Connect Google Drive in Demand Desk under Purchasing if Central reports missing or expired access.

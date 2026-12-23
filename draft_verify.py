@@ -4,11 +4,13 @@ from pathlib import Path
 import hashlib
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import time
 
 import suite_drafts as drafts
+import draft_history
 
 APPS = ("Accounting", "Central Storage Backup", "Operations", "Production Demand Desk",
         "Purchasing Manager", "Sales", "Shipping & Receiving", "Workflow")
@@ -146,6 +148,8 @@ def handle_failures(home, result, previous, groups, matched, files, folder, noti
     result["verified_files"] = {}
     waiting = {}
     due_alerts = set()
+    pending = {}
+    retried = set()
     if result["extra"]:
         groups = {app: dict(rows) for app, rows in groups.items()}
         known = {name for rows in groups.values() for name in rows}
@@ -163,9 +167,11 @@ def handle_failures(home, result, previous, groups, matched, files, folder, noti
             if key in verified:
                 result["verified_files"][key] = verified[key]
             affected.add(app)
+            pending.setdefault(app, set()).add(key)
             prior = old.get(key, {})
             attempt = prior.get("attempts", 0)
             if now >= prior.get("next", 0):
+                retried.add(app)
                 if not result["error"] and entry is not None:
                     # Limit re-writing identical mounted files while Drive is stalled.
                     try:
@@ -208,6 +214,7 @@ def handle_failures(home, result, previous, groups, matched, files, folder, noti
                 result["alert_error"] = "Windows recovery notification unavailable. Central will try again."
             else:
                 result["recovery_pending"] = False
+    return pending, retried
 
 
 def inspect(home, reader=online, *, notify=None, clock=time.time):
@@ -295,8 +302,16 @@ def inspect(home, reader=online, *, notify=None, clock=time.time):
             status = "No local records"
         result["apps"][app] = dict(status=status, active=count, matches=len(confirmed), total=len(rows),
                                     last=last, signature=signature)
-    if notify and cfg.get("folder") and cfg == drafts.read(config):
-        handle_failures(home, result, previous, groups, matched, files, folder, notify, clock())
+    if notify and config.exists() and cfg == drafts.read(config):
+        epoch = int(clock())
+        pending, retried = {}, set()
+        if cfg.get("folder"):
+            pending, retried = handle_failures(home, result, previous, groups, matched, files, folder, notify, epoch)
+        try:
+            verified = {hash_bytes(name.encode()) for rows in matched.values() for name in rows} if not problem else set()
+            draft_history.record(home, cfg.get("space"), epoch, pending, retried, verified, problem)
+        except (sqlite3.Error, OSError, ValueError):
+            result["history_error"] = "Could not save sync history. Check available disk space and file access."
     drafts.put(path, result)
     return result
 

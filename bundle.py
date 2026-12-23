@@ -8,7 +8,7 @@ from live import PROJECTS
 
 ROOT = Path(__file__).resolve().parent
 FILES = ("Install.cmd", "Launch.cmd", "Schedule.ps1", "Ensure-Python.ps1", "Ensure-Node.ps1", "Central.pyw", "live.py", "backup.py",
-         "suite_drafts.py", "draft_verify.py", "Draft-Alert.ps1", "README.md", "integrate.py", "app-backup.mjs", "central-backup.cjs", "central_backup.py")
+         "suite_drafts.py", "draft_verify.py", "draft_history.py", "Draft-Alert.ps1", "README.md", "integrate.py", "app-backup.mjs", "central-backup.cjs", "central_backup.py")
 
 
 def normalized(path):

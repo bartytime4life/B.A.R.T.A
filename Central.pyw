@@ -8,6 +8,7 @@ import time
 from datetime import datetime
 import tkinter as tk
 import draft_verify
+import draft_history
 import suite_drafts
 import msvcrt
 from uuid import UUID, uuid4
@@ -39,6 +40,7 @@ frame = ttk.Frame(tabs, padding=(26, 16))
 drive_page = ttk.Frame(tabs, padding=(26, 18))
 tabs.add(frame, text="Backups")
 tabs.add(drive_page, text="Google Drive draft sync")
+draft_history.add_tab(tabs, HOME, draft_verify.APPS, HOME / draft_verify.REPORT)
 frame.columnconfigure(0, weight=1)
 header = ttk.Frame(frame)
 header.grid(row=0, column=0, sticky="ew")

@@ -2,6 +2,8 @@
 
 ## Draft recovery
 
+Open **Sync history** to review Google Drive draft failures across all eight apps on this PC. Filter by app and select an incident to see individual retries and the recovery time. The duration runs from the first failed check until verification succeeds. An ongoing incident shows elapsed time. History starts with this update and stays in your Windows profile across app updates.
+
 After a Windows failure alert, Central sends one **Google Drive draft sync restored** notification when all eight apps are clear. Apps without drafts need no action. Partial recovery, missing records and unavailable checks cannot trigger the all-clear. Brief delays that resolve before a failure alert stay silent.
 
 Central automatically retries pending drafts and deletions for all eight apps. While the panel is open, retries run about two minutes apart. With it closed, the 15-minute suite update task checks while you are signed into Windows. Scheduled backups also check. If the next check after two retries still fails, Central sends one Windows notification naming the affected apps. Checks continue until recovery. If Windows blocks delivery, check **Settings > System > Notifications > Central Storage Backup**.

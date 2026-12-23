@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 import draft_verify as verify
+import draft_history as history
 import suite_drafts as drafts
 
 
@@ -64,6 +65,42 @@ class Verification(unittest.TestCase):
         self.assertNotIn("Operations", alerts[-1])
         self.monitor(self.listing(), 741, alerts.append)
         self.assertEqual(alerts.count(verify.RECOVERY), 2)
+        incidents = history.read_page(self.home)
+        self.assertEqual(len(incidents), 9)
+        self.assertEqual({row[1] for row in incidents}, set(verify.APPS))
+        self.assertEqual(len(history.read_page(self.home, "Sales")), 2)
+        self.assertTrue(all(row[4] == "Recovered" for row in incidents))
+
+    def test_history_timing_grouping_and_disconnect(self):
+        alerts = []
+        stale = self.listing()
+        self.record()
+        self.record(slot="1-1-1-1")
+        sales = self.listing()
+        self.record("Accounting")
+        for t in (10, 11, 130):
+            self.monitor(stale, t, alerts.append)
+        self.monitor(sales, 150, alerts.append)
+        row, = history.read_page(self.home, "Sales")
+        self.assertEqual(row[2:], (10, 150, "Recovered", 2))
+        self.assertEqual(history.duration(row[3]-row[2]), "2m 20s")
+        self.assertEqual([r[:2] for r in history.read_page(self.home, incident=row[0])],
+                         [(150,"Recovered"), (130,"Retry"), (10,"Retry"), (10,"Failure")])
+        self.assertEqual(history.read_page(self.home, "Accounting")[0][4], "Ongoing")
+        drafts.put(self.home/"draft-sync.json", {})
+        self.monitor([], 175, alerts.append)
+        self.assertEqual(history.read_page(self.home, "Accounting")[0][3:5], (175, "Stopped"))
+        self.assertNotIn(b'"value":"draft"', (self.home/history.FILE).read_bytes())
+
+    def test_history_storage_failure_does_not_block_monitor(self):
+        alerts = []
+        (self.home/history.FILE).mkdir()
+        self.record()
+        for t in (0, 120, 240):
+            self.assertIn("history_error", self.monitor([], t, alerts.append))
+        self.assertEqual(len(alerts), 1)
+        self.monitor(self.listing(), 241, alerts.append)
+        self.assertEqual(alerts[-1], verify.RECOVERY)
 
     def test_recovery_waits_for_other_apps_and_retries_blocked_toast(self):
         alerts = []
@@ -95,6 +132,7 @@ class Verification(unittest.TestCase):
         record.unlink()
         self.monitor(stale, 241, alerts.append)
         self.assertEqual(len(alerts), 1)
+        self.assertEqual(history.read_page(self.home)[0][4], "Ongoing")
         self.monitor(self.listing(), 242, alerts.append)
         self.assertEqual(alerts[1:], [verify.RECOVERY])
 
