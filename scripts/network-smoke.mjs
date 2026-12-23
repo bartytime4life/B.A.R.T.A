@@ -93,6 +93,7 @@ async function verify(root) {
     assert.equal(sales.length, 1);
     const [sale] = sales;
     assert.deepEqual([sale.id, sale.reference], [order.id, order.reference]);
+    assert.deepEqual(sale.stages.requested, { done:1, total:1 });
     assert.deepEqual(sale.stages.shipped, { done:2, total:3 });
     assert.deepEqual(sale.dispatch, { shipped:2, packed:0, remaining:1 });
     for (const id of [need, request, shipment]) assert.ok(sale.documents.some(d => d.id === id), id);

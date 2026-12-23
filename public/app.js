@@ -240,17 +240,23 @@ function paint(root) {
   for (const li of root.querySelectorAll('[data-part]')) li.style.setProperty('--part', li.getAttribute('data-part') + '%');
 }
 const openFor = id => data.tasks.filter(t => open(t) && (t.sales.includes(id) || t.refs.includes(id))).sort(order);
+function saleStatus(s) {
+  if (s.status !== 'confirmed') return badge('good', words(s.status).replace(/^./, c => c.toUpperCase()));
+  if (s.due < data.today) return badge('late', 'Late');
+  const n = openFor(s.id).length;
+  if (n) return badge('soon', plural(n, 'open task'));
+  if (s.dispatch?.remaining == null || Object.values(s.stages).includes(null)) return badge('soon', 'Check data');
+  return badge('good', 'On track');
+}
 function saleRows() {
   const rows = data.sales.filter(s => includes([s.id, s.label, s.item, s.reference, s.customer, ...s.documents.map(d => d.id)].join(' ')))
     .sort((a, b) => Number(a.status !== 'confirmed') - Number(b.status !== 'confirmed'));
   if (!rows.length) return empty(data.sales.length ? 'No matching sales' : 'No sales shared yet',
     data.sales.length ? 'Check the spelling or clear the search.' : 'Turn on Export files in Demand Desk to follow its sales here.');
   return rows.map(s => {
-    const n = openFor(s.id).length;
     return `<article class="sale"><div><h4><button class="link" data-sale="${s.id}">${s.id}</button> ${esc(s.qty)} × ${esc(s.label)}</h4>
       <small>${esc([s.customer, s.reference, 'due ' + date(s.due)].filter(Boolean).join(' · '))}</small></div>${track(s)}
-      <div>${s.status === 'confirmed' ? badge(s.due < data.today ? 'late' : n ? 'soon' : 'good', s.due < data.today ? 'Late' : n ? plural(n, 'open task') : 'On track')
-        : badge('good', words(s.status).replace(/^./, c => c.toUpperCase()))}</div></article>`;
+      <div>${saleStatus(s)}</div></article>`;
   }).join('');
 }
 

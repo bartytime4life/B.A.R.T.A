@@ -10,10 +10,10 @@ import { Board } from '../lib/board.mjs';
 const lead = { login:'lead', role:'manager' }, ann = { login:'ann', role:'member' }, bob = { login:'bob', role:'member' };
 const step = extra => ({ key:'review:PR-0001', source:'step', kind:'review', title:'Review purchase request', detail:'5 × TUBE requested.',
   action:'Approve it.', app:'purchasing', duty:'purchase_approver', due:null, severity:'medium', confirm:false, refs:['PR-0001'], sales:[], waits:[], basis:'5', ...extra });
-function setup(t) {
+function setup(t, now) {
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
-  const accounts = new Accounts(db), board = new Board(db);
+  const accounts = new Accounts(db), board = new Board(db, now);
   for (const { login, role } of [lead, ann, bob, { login:'eve', role:'viewer' }]) {
     db.prepare("INSERT INTO users(login,role,salt,password) VALUES(?,?,'',x'')").run(login, role);
   }
@@ -168,6 +168,28 @@ test('a source returning unchanged preserves a human closure and a changed basis
   sync([step({ basis:'6' })]);
   assert.equal(task().state, 'open');
   assert.equal(task().version, closed.version + 3);
+});
+
+test('after an outage, records confirm a human closure exactly once without replacing the original decision', t => {
+  let now = new Date('2026-12-22T12:00:00Z');
+  const { board, sync, task, act } = setup(t, () => now);
+  sync([step()]);
+  act(ann, 'take');
+  act(ann, 'close', { note:'Rejected in Purchasing' });
+  const closed = task();
+  now = new Date('2026-12-22T13:00:00Z');
+  sync([], false);
+  const history = board.history(closed.id);
+  assert.equal(history[0].event, 'Could not verify the shared records');
+  now = new Date('2026-12-22T14:00:00Z');
+  sync([]);
+  sync([]);
+  assert.deepEqual(task(), { ...closed, state:'done', version:closed.version + 2 });
+  const [confirmation, ...previous] = board.history(closed.id);
+  assert.deepEqual({ ...confirmation }, {
+    at:now.toISOString(), actor:null, event:'Shared records now confirm this step is finished', note:null
+  });
+  assert.deepEqual(previous, history);
 });
 
 test('a repeated finding advances the observation date without invalidating an unchanged decision', t => {

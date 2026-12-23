@@ -128,3 +128,130 @@ test('vendor bill exceptions replace the ordinary balance review, including a ne
   assert.ok(matched.refs.includes('PAY-9001'));
   assert.doesNotMatch(JSON.stringify(matched),/private account/);
 });
+
+function dropStream(s, module, type) {
+  s.feeds[module].types = s.feeds[module].types.filter(t => t !== type);
+  s.events = s.events.filter(e => e.type !== type);
+}
+
+test('damaged dock units require review and never count as intact supply', () => {
+  const s = demoSnapshot();
+  line(s,'AV-5003',{damaged_qty:3});
+  const work = read(s);
+  const chase = find(work,'chase:PO-4003');
+  assert.match(chase.detail,/^3 × FRAME-27.*damage/);
+  assert.doesNotMatch(chase.detail,/still to come/);
+  assert.match(find(work,'receive:AV-5003').detail,/damage to 3 × FRAME-27/);
+  line(s,'AV-5003',{damaged_qty:0});
+  assert.equal(find(read(s),'chase:PO-4003'),undefined);
+});
+
+test('a missing receipt stream cannot credit arrivals twice or finish an overdue balance', () => {
+  const s = demoSnapshot(), original = read(s);
+  dropStream(s,'purchasing','receipt');
+  const work = read(s);
+  for (const [order,qty] of [['PO-4002','12 × WHEEL-29'], ['PO-4003','8 × FRAME-27']]) {
+    const task = find(work,'chase:' + order);
+    assert.ok(task.detail.startsWith(qty));
+    assert.match(task.detail,/coverage is incomplete/);
+    assert.doesNotMatch(task.detail,/still to come/);
+  }
+  assert.equal(work.settled(find(original,'chase:PO-4002')),false);
+  assert.equal(work.settled(find(original,'receive:AV-5003')),false);
+  assert.equal(work.sales.find(d => d.id === 'DS-2003').stages.received,null);
+});
+
+test('a missing receipt link cannot turn a previously counted arrival into new stock', () => {
+  const s = demoSnapshot();
+  s.events = s.events.filter(e => e.id !== 'GR-6002');
+  const work = read(s);
+  assert.match(find(work,'chase:PO-4002').detail,/^12 × WHEEL-29.*coverage is incomplete/);
+  assert.equal(work.sales.find(d => d.id === 'DS-2002').stages.received,null);
+});
+
+test('payments follow the right PO line, omit account data and disappear on reversal', () => {
+  const s = demoSnapshot(), e = current(s,'VI-7006');
+  s.feeds.ledger.types.push('payment');
+  s.events.push({...e,id:'PAY-9001',rev:1,type:'payment',record:{id:'PAY-9001',vendor_invoice:e.id,
+    currency:'USD', amount:15000, status:'recorded', account:'private account'}});
+  const docs = () => read(s).sales.find(d => d.id === 'DS-2003').documents;
+  assert.deepEqual(docs().find(d => d.id === 'PAY-9001'),
+    {id:'PAY-9001',app:'ledger',status:'recorded',what:'Vendor payment'});
+  revise(s,'PAY-9001',{status:'void'});
+  assert.ok(!docs().some(d => d.id === 'PAY-9001'));
+  revise(s,'PAY-9001',{status:'reconciled'});
+  line(s,'VI-7006',{po_line:2});
+  assert.ok(!docs().some(d => ['VI-7006','PAY-9001'].includes(d.id)));
+});
+
+test('a reused requirement number with a different product cannot prove purchasing progress', () => {
+  const s = demoSnapshot();
+  for (const id of ['PR-3003','PO-4003']) line(s,id,{item:'OTHER'});
+  revise(s,'PO-4003',{status:'received'});
+  const work = read(s);
+  const task = find(work,'request:MR-1003');
+  assert.match(task.detail,/FRAME-27.*different item/);
+  const sale = work.sales.find(d => d.id === 'DS-2003');
+  for (const stage of ['requested','ordered','received']) assert.deepEqual(sale.stages[stage], {done:1,total:2});
+  assert.ok(!sale.documents.some(r => ['PR-3003','PO-4003','AV-5003'].includes(r.id)));
+});
+
+test('missing publications leave stages unknown unless every request is already visible', () => {
+  for (const [app,type] of [['desk','material_requirement'],['purchasing','purchase_order']]) {
+    const s = demoSnapshot(), original = read(s);
+    dropStream(s,app,type);
+    const work = read(s);
+    const {stages} = work.sales.find(d => d.id === 'DS-2003');
+    assert.deepEqual(stages.requested, type === 'purchase_order' ? {done:2,total:2} : null);
+    for (const stage of ['ordered','received']) assert.equal(stages[stage],null);
+    assert.equal(work.sales.find(d => d.id === 'DS-2004').stages.requested,null);
+    assert.equal(work.settled(find(original,'request:MR-1004')),false);
+  }
+});
+
+test('a direct cancellation, coverage or new due date settles work despite incomplete related history', () => {
+  for (const [app,type,key,fields] of [
+    ['purchasing','purchase_order','request:MR-1004',{status:'cancelled'}],
+    ['purchasing','requisition','request:MR-1004',{status:'covered'}],
+    ['purchasing','receipt','chase:PO-4002',{due_date:'2027-01-02'}],
+    ['shipping','arrival','chase:PO-4002',{status:'closed_short'}]
+  ]) {
+    const s = demoSnapshot();
+    dropStream(s, app, type);
+    const task = find(read(s), key);
+    revise(s, task.refs[0], fields);
+    const work = read(s);
+    assert.equal(find(work,key),undefined);
+    assert.equal(work.settled(task),true);
+  }
+});
+
+test('a receipt on a conflicting order cannot settle the arrival it names', () => {
+  const s = demoSnapshot(), task = find(read(s),'receive:AV-5003');
+  revise(s,'GR-6002',{arrival:'AV-5003'});
+  const work = read(s);
+  assert.ok(work.steps.some(t => t.kind === 'R16' && t.refs.includes('AV-5003')));
+  assert.equal(work.settled(task),false);
+});
+
+test('closing an order short does not count its missing units as received', () => {
+  const s = demoSnapshot();
+  revise(s,'PO-4002',{status:'closed_short'});
+  const sale = read(s).sales.find(d => d.id === 'DS-2002');
+  assert.deepEqual(sale.stages.ordered,{done:1,total:1});
+  assert.deepEqual(sale.stages.received,{done:0,total:1});
+});
+
+test('rolling back a single record cannot close work while other records remain verified', () => {
+  for (const key of ['invoice:SH-8002','credit:AV-5011','review:PR-3007']) {
+    const s = demoSnapshot(), task = find(read(s),key);
+    const {id,module,type} = current(s,task.refs[0]);
+    s.events = s.events.filter(e => e.id !== id);
+    assert.ok(s.events.some(e => e.type === type));
+    assert.equal(s.feeds[module].state,'verified');
+    const work = read(s);
+    assert.equal(find(work,key),undefined);
+    assert.equal(work.settled(task),false);
+    assert.equal(work.settled({...task,refs:[]}),false);
+  }
+});

@@ -10,6 +10,7 @@
     "demo": "node server.mjs --demo",
     "test": "node --test",
     "check": "node --check server.mjs && node --check public/app.js && node --test",
+    "test:team": "node scripts/team-smoke.mjs",
     "test:layouts": "node scripts/layouts.mjs",
     "test:operations": "node scripts/operations-smoke.mjs",
     "test:dock": "node scripts/dock-smoke.mjs",

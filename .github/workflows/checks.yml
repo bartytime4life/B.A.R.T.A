@@ -33,6 +33,7 @@ jobs:
           node-version: 24
       - run: npm install --no-save --ignore-scripts playwright@1.56.0
       - run: npm run test:layouts
+      - run: npm run test:team
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -62,13 +63,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: bartytime4life/production-demand-desk
-          ref: bc5110dcd5cd61036d3421557c7553457648af80
+          ref: 527af9a4dd5b98f50b1268c23d2d271e20680d8a
           path: companions/production-demand-desk
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: bartytime4life/Sales
-          ref: 94dbd282d66a5d833eed9be41479d204431f003e
+          ref: 6b9dca15a1d7b3100350e14e9a62c6acc88a027e
           path: companions/Sales
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -80,13 +81,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: bartytime4life/Accounting
-          ref: 15122398c001f28ae0b5a2af0d6c1a5b98e6a999
+          ref: d898f6c11b718e4040a62ecec8cc7420282a00de
           path: companions/Accounting
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: bartytime4life/bartytime4life-Shipping---Receiving
-          ref: 5d5ccc94e19ff8e72b198a0b8b9888e1b875ff8c
+          ref: 76e2ea6c225074a6c2118402be077a292ccf2178
           path: companions/bartytime4life-Shipping---Receiving
           persist-credentials: false
       - run: python -m pip install -r companions/Accounting/requirements.txt

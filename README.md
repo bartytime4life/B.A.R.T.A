@@ -31,7 +31,7 @@ Run **Launch.cmd** or `node server.mjs`, open [Workflow](http://127.0.0.1:4370/)
 | [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | Sales, returns it has counted and the parts each sale needs | Plans, finished stock and returns |
 | [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | Requests, orders, receipts and vendor names | Every request, approval, order and receipt |
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | Arrivals and shipments | Packing, dispatch and dock records |
-| [Accounting · Ledger](https://github.com/bartytime4life/Accounting) | Vendor bills for shared orders, and customer names if sharing is on | Bills, invoices, credits and payments |
+| [Accounting · Ledger](https://github.com/bartytime4life/Accounting) | Vendor bills for shared orders, linked recorded payments and optional customer names | Posting bills, invoices, credits and payments |
 | [Operations](https://github.com/bartytime4life/Operations) | A matching saved check or an in-memory check of the latest publications | Scheduled summaries and report files |
 | [Sales](https://github.com/bartytime4life/Sales) | Order references from Demand Desk and an optional order export for pending or interrupted bookings | Quotes, orders and prices |
 
@@ -65,6 +65,9 @@ Workflow uses the [shared contract](docs/alignment/README.md), version 0.2.3, an
 - **Purchasing owns approval.** A published review count cannot establish that all required people have signed off. Verify the decision in Purchasing before issuing an order.
 - **The contract allows** 2 days to post an arrival, 10 days for a vendor bill and 5 days for a customer invoice.
 - **R02, R05 and R15** appear as ordinary follow-up tasks to avoid listing each problem twice.
+- **A damaged shipment needs review.** If eight units arrive and three are damaged, Workflow only counts five against the outstanding delivery. If receipt records disagree with the order, check the Purchasing balance and the dock record before calling the vendor.
+- **Order progress follows the product and order line.** A matching requirement number for another product cannot satisfy a request. A short closure ends the late-delivery reminder. It leaves the unreceived materials out of the received count.
+- **Check data** on a sale means Workflow cannot verify all stages. Open **Connections** and look for missing publications. Each missing or damaged publisher gets its own task under **Problems**.
 
 Workflow does not know about finished stock, work on the shop floor or records an app has not published. "Parts still open" on a shipping task means a linked requirement is not covered yet. Some units may still be ready to go.
 
@@ -92,3 +95,4 @@ For integration checks, place the six trusted repositories in `companions/` usin
 | `npm run test:dock -- companions` | Exercise customer returns, cancelled vendor returns and pickup holds. |
 | `npm run test:suite -- companions` | Book three kits in Sales, request five tubes, ship two kits, check Ledger and retain the last kit’s assignment after refresh. |
 | `npm run test:layouts` | Test task handoffs, filtered CSV, order details and six connections from 320 to 1440 pixels. Install Playwright for development and set `BROWSER_EXE` to Chrome or Chromium. |
+| `npm run test:team` | With the same browser setup, sign in as a manager, a mobile buyer and a read-only viewer. Verify an assignment and note across all three sessions. |
