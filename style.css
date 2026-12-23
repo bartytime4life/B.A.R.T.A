@@ -19,6 +19,9 @@ body {
     Arial,
     sans-serif;
 }
+a {
+  color: var(--green);
+}
 header {
   background: #111e32;
   color: #fff;
@@ -382,9 +385,6 @@ section.card:focus {
 .help h3 {
   font-size: 16px;
   margin: 14px 0 0;
-}
-.help a {
-  color: var(--green);
 }
 /* A long label wraps as one shape instead of two. */
 .help .tag {

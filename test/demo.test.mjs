@@ -1,9 +1,13 @@
 // The sample dock is what people see first, so it has to pass the app's own rules.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { createDemo, password, serve } from "../demo.mjs";
 
 test("the sample dock is accepted whole and shows every stage", () => {
@@ -96,5 +100,43 @@ test("the sample opens signed in, and signing out shows the sign-in page", async
   } finally {
     server.close();
     demo.close();
+  }
+});
+
+test("the spreadsheet example agrees with the sample dock", () => {
+  const demo = createDemo();
+  const out = mkdtempSync(join(tmpdir(), "spreadsheets-"));
+  try {
+    const script = new URL(
+      "../docs/examples/to-spreadsheet.mjs",
+      import.meta.url,
+    );
+    const said = execFileSync(
+      process.execPath,
+      [fileURLToPath(script), demo.root, out],
+      { encoding: "utf8" },
+    );
+    const { arrivals, shipping } = demo.store.state(demo.store.who(demo.token));
+    const lines = (list) => list.flatMap((x) => x.lines);
+    const units = (list) => lines(list).reduce((n, l) => n + l.qty, 0);
+    const left = shipping.shipments.filter((s) =>
+      ["shipped", "delivered"].includes(s.status),
+    );
+    assert.deepEqual(/Total +(\d+) +(\d+)/.exec(said).slice(1).map(Number), [
+      units(arrivals.filter((a) => a.status === "recorded")),
+      units(left),
+    ]);
+    const rows = (name) =>
+      readFileSync(join(out, name), "utf8").trimEnd().split("\r\n");
+    assert.equal(rows("arrivals.csv").length, 1 + lines(arrivals).length);
+    // Addresses have line breaks of their own, so only the ends of rows are counted.
+    assert.equal(
+      rows("shipments.csv").length,
+      1 + lines(shipping.shipments).length,
+    );
+    assert.match(rows("arrivals.csv")[0], /^\uFEFF"Arrival","Date",/);
+  } finally {
+    demo.close();
+    rmSync(out, { recursive: true, force: true });
   }
 });
