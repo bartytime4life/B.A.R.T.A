@@ -1,5 +1,64 @@
 # Shipping & Receiving
 
-Records goods arriving at and leaving the dock, and shares them with [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager), [Accounting](https://github.com/bartytime4life/Accounting) and [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk).
+Records what arrives at the dock and shares it with [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager), [Accounting](https://github.com/bartytime4life/Accounting) and [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk).
 
-There is no app code here yet. Start with the [integration plan](docs/integration-plan.md).
+Receiving works today. Shipping is not built yet. See the [integration plan](docs/integration-plan.md).
+
+## Start
+
+You need [Node.js 24](https://nodejs.org). There is nothing to install.
+
+1. Choose the folder Purchasing Manager already uses as `PURCHASING_DATA_ROOT`. If there isn't one, create a folder on this computer's own disk, outside Dropbox, OneDrive and Google Drive.
+2. Put a `site.json` in it. Copy [the example](docs/alignment/site.example.json), then change the site, name and time zone.
+3. Set `PURCHASING_DATA_ROOT` for Purchasing Manager and `SHIPPING_DATA_ROOT` for this app to that folder. On Windows, run this once for each name, then open a new window:
+
+   ```powershell
+   [Environment]::SetEnvironmentVariable("SHIPPING_DATA_ROOT", "C:\SiteData", "User")
+   ```
+
+4. Restart Purchasing Manager. Run `node server.mjs` here and open <http://127.0.0.1:4340>.
+5. Create the first account. It is an Admin and can add people under **Settings**.
+
+If Purchasing Manager already has records, follow [Moving an existing installation](docs/alignment/data-root.md#moving-an-existing-installation-into-a-data-root) before setting its folder.
+
+## Receive a delivery
+
+1. **Expected** lists the orders issued in Purchasing Manager, with what is still on its way. Choose **Record arrival**.
+2. Enter what arrived. Lots and serial numbers are asked for when Purchasing Manager tracks the item that way. Record each lot as its own arrival.
+3. In Purchasing Manager, open the arrival under **Receiving → Arrivals to post**, choose the bins and record the receipt. This app never changes stock.
+4. The arrival shows as posted here within a minute.
+
+If someone receives the order in Purchasing Manager without choosing the arrival, open **Arrivals** here and choose the receipt it was posted as. Until then, those units count twice and **Expected** shows too few still to come. Versions of Purchasing Manager without **Arrivals to post** always need this step.
+
+To correct an arrival, cancel it with a reason and record it again. If its receipt is undone in Purchasing Manager, the arrival goes back to waiting.
+
+| Role | Can do |
+| --- | --- |
+| Admin | Everything, including people |
+| Receiver | Record, match and cancel arrivals |
+| Viewer | Look only |
+
+## Shared files
+
+Arrivals are published to `outbox/shipping` in the shared folder, in the format of [docs/alignment/outbox.md](docs/alignment/outbox.md). Notes and people's names are not shared. The app only reads `outbox/purchasing`. If a file there is missing or altered, it shows a warning and the records from before that file.
+
+`docs/alignment/` here is version 0.2.1, which adds this app. The same version goes to the other three repositories. It only adds, so nothing they did before changes.
+
+## Settings
+
+| Variable | Use |
+| --- | --- |
+| `SHIPPING_DATA_ROOT` | The shared folder. Needed to see orders and record arrivals |
+| `SHIPPING_DB`, `SHIPPING_BACKUPS` | Put the database file or backups somewhere else |
+| `PORT` | Default 4340 |
+| `PUBLIC_ORIGIN` | The `https://` address of a proxy on this computer, so phones can connect. Create the first account before setting it |
+
+## Backups
+
+A checked copy is saved each day in `snapshots/shipping` in the shared folder, refreshed hourly. The newest 14 days are kept. Run `npm run backup` for an extra copy that is never removed. Copies hold password hashes and business records, so keep them private.
+
+To restore, stop the app, move `shipping/shipping.sqlite` and any `-wal` and `-shm` files beside it out of the way, and put the copy there as `shipping.sqlite`. Restore `outbox/shipping` from the same time. Otherwise the app finds files it doesn't know, stops sharing and says so, and overwrites nothing.
+
+## Tests
+
+`npm test` needs nothing installed. `npm ci` and `npm run test:browser` drive the app in Chrome. The sample files in `test/fixtures` were written by Purchasing Manager's own code and hold made-up records.
