@@ -77,7 +77,7 @@ node scripts/suite-smoke.mjs /path/to/parent-of-checkouts
 
 The first command uses Node's test runner. The optional TLS test uses the OpenSSL CLI. An additional real-adapter test runs if `SALES_TEST_DESK` and `SALES_TEST_PURCHASING` point to the corresponding trusted checkouts. Browser tests use Python Playwright and Chrome via `python scripts/browser-smoke.py`, separately from the app runtime.
 
-The second command needs Node 24, Python 3.11+ with Ledger dependencies and trusted sibling checkouts named `production-demand-desk`, `purchasing-manager`, `Accounting`, `Operations` and `bartytime4life-Shipping---Receiving`. It also recognizes `Shipping---Receiving` if it contains the runnable dock. Override the Python executable with `SALES_SMOKE_PYTHON` if needed.
+The second command needs Node 24, Python 3.11+ with Ledger dependencies and trusted sibling checkouts named `production-demand-desk`, `purchasing-manager`, `Accounting`, `Operations` and `bartytime4life-Shipping---Receiving`. The script also recognizes `Purchasing Manager` for Purchasing and either `Shipping---Receiving` or `Shipping & Receiving` for Shipping. It uses the first folder for each app that contains all required files. Override the Python executable with `SALES_SMOKE_PYTHON` if needed.
 
 The test creates an isolated temporary site. Three kits at $123.45 need six tubes. One in stock leaves a request for five. Shipping dispatches two kits, Operations sees one remaining, and Ledger previews two units to invoice. The test dispatches the last kit and follows a return through acknowledgement and reversal. It removes its test data when finished.
 

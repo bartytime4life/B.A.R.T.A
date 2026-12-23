@@ -19,16 +19,18 @@ const { positionals, values:{ workflow } } = parseArgs({
 });
 assert.ok(positionals.length <= 1, 'Usage: node scripts/suite-smoke.mjs [parent-of-checkouts] [--workflow]');
 const parent = resolve(positionals[0] || join(import.meta.dirname, '../..'));
-const dock = ['bartytime4life-Shipping---Receiving', 'Shipping---Receiving']
-  .find(name => existsSync(join(parent, name, 'store.mjs')));
-const repos = {
-  desk: 'production-demand-desk', purchasing: 'purchasing-manager', ledger: 'Accounting',
-  operations: 'Operations', shipping: dock || 'bartytime4life-Shipping---Receiving'
-};
 const required = {
   desk: ['server.cjs'], purchasing: ['workflow.mjs', 'outbox.mjs', 'needs.mjs'],
   ledger: ['src/app.py','src/shipping.py','src/sharing.py','src/publishing.py'],
   operations: ['src/reader.mjs','src/report.mjs','src/watch.mjs'], shipping: ['store.mjs','snapshot.mjs']
+};
+function checkout(app, ...names) {
+  return names.find(name => required[app].every(file => existsSync(join(parent, name, file)))) ?? names[0];
+}
+const repos = {
+  desk: 'production-demand-desk', ledger: 'Accounting', operations: 'Operations',
+  purchasing: checkout('purchasing', 'purchasing-manager', 'Purchasing Manager'),
+  shipping: checkout('shipping', 'bartytime4life-Shipping---Receiving', 'Shipping---Receiving', 'Shipping & Receiving')
 };
 const missing = Object.keys(repos).flatMap(k => required[k].map(f => join(repos[k], f)))
   .filter(path => !existsSync(join(parent, path)));
