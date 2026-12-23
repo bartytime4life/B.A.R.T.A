@@ -202,8 +202,13 @@ If a file is missing or was altered, the list keeps the last bills it could trus
 
 When Shipping & Receiving publishes to the same shared data folder, **Receiving** lists what reached the dock and has no receipt yet. The app reads `outbox/shipping` every 15 seconds and never writes to it.
 
-1. Open a row. The receipt form starts with the quantities, lots and serial numbers recorded at the dock. Damaged units are left out.
-2. Check the quantities, choose the bins and press **Record receipt**. Stock changes only now.
+1. Open the arrival. **Review receipts** means an existing receipt may already cover this delivery. Check the paperwork and any match in Shipping & Receiving. A match made there may be visible only there.
+2. If the goods are already in the records, a Receiver or Admin can select the matching receipt and choose **Link receipt**, even on a fully received order. Purchasing shares the arrival number on a new revision of that receipt. Its original date, receiver and stock movements stay the same.
+3. For new goods, choose **Receive a separate delivery** if a possible match was shown. Check the quantities, lots, serials and bins. The suggested quantity excludes damaged units. Confirm that this is a different delivery and choose **Record receipt** to add stock.
+
+Purchasing suggests active, unlinked receipts on the same order dated on or after the arrival. The item and quantity kept must agree on each order line. For example, three wheels with one damaged can match a receipt for two. Lot numbers must agree and any serials kept must be among those that arrived. If the trace records cannot distinguish two lines for the same tracked SKU, check the order manually. Never receive goods again just to clear a row.
+
+To correct a link added later, open the order, choose **Unlink** beside the receipt and enter a reason. This leaves the receipt and stock intact. Activity records the link and its removal. **Undo** reverses a delivery and removes stock. If the shared files fail validation, the last list remains visible and posting or linking from it pauses until the files are usable again.
 
 An arrival can be posted once. Its number is shared on the receipt, so Shipping & Receiving marks it posted. Undoing the receipt puts the arrival back on the list. To correct an arrival, cancel it there and record it again. Deliveries can still be received without one.
 

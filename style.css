@@ -666,6 +666,37 @@ dialog {
   width: min(680px, 95vw);
   max-height: 90vh;
 }
+.dock-review,
+.receipt-choice {
+  display: block;
+  padding: 14px 16px;
+  border-radius: 10px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.dock-review {
+  background: #edf7f5;
+  color: #164f49;
+}
+.dock-review div + div {
+  margin-top: 8px;
+}
+.receipt-choice {
+  border: 1px solid #cdd7e0;
+}
+.receipt-choice:has(input) {
+  cursor: pointer;
+}
+.receipt-choice:has(input:checked) {
+  border-color: var(--green);
+  background: #f2fbf9;
+}
+.receipt-choice input {
+  accent-color: var(--green);
+}
+.receipt-choice + .receipt-choice {
+  margin-top: 8px;
+}
 .count-summary {
   display: flex;
   gap: 16px;

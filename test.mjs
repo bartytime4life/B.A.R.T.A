@@ -1,6 +1,8 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { test } from "node:test";
+import { setup as arrivalWorkspace } from "./arrival-test-server.mjs";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { calculate, exportActions } from "./desk/planning.mjs";
@@ -68,6 +70,47 @@ async function post(p, x) {
 const state = (p) => p.evaluate(async () => (await fetch("/api/state")).json());
 const pass = randomUUID();
 try {
+  await test("review a dock arrival and correct a link on mobile", async (t) => {
+    const { base, po, change, password } = await arrivalWorkspace(t);
+    const first = await change({
+      type: "receive",
+      id: po,
+      data: { q0: 2, lot0: "L1", serials0: "S1, S2" },
+    });
+    const receipt = first.db.receipts[0].id;
+    const p = watch(await browser.newPage());
+    t.after(() => p.close());
+    await p.goto(base + "/#Receiving");
+    await fill(p, "login", "pat");
+    await fill(p, "password", password);
+    await click(p, "Sign in");
+    await wait(p, "Review receipts");
+    await click(p, "AV-0001");
+    await p.getByText(/3 arrived · 1 damaged · 2 to receive/).waitFor();
+    await click(p, "Receive a separate delivery");
+    const confirm = p.getByRole("checkbox");
+    assert.ok(await confirm.evaluate((x) => x.validity.valueMissing));
+    await click(p, "Record receipt");
+    assert.equal((await state(p)).revision, first.revision);
+    await p.locator("dialog").getByRole("button", { name: "Close" }).click();
+    await p.setViewportSize({ width: 390, height: 844 });
+    await click(p, "AV-0001");
+    const choice = p.getByRole("radio", { name: new RegExp(receipt) });
+    assert.equal(await choice.isChecked(), false);
+    assert.ok(
+      await p.locator("dialog").evaluate((d) => d.scrollWidth <= d.clientWidth),
+    );
+    await choice.check();
+    await click(p, "Link receipt");
+    await click(p, "Unlink AV-0001");
+    await fill(p, "reason", "Wrong match");
+    await click(p, "Remove link");
+    await wait(p, "Review receipts");
+    const current = await state(p);
+    assert.equal(current.revision, first.revision + 2);
+    assert.deepEqual(current.db.receipts, first.db.receipts);
+    assert.deepEqual(current.db.inventory, first.db.inventory);
+  });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 960 },
   });

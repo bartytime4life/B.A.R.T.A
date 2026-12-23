@@ -154,6 +154,8 @@ function accept(state) {
 }
 // The records a command edits, without calculated stock figures.
 function edited(command, { db, users }) {
+  if (command.receipt)
+    return JSON.stringify(db.receipts.find((r) => r.id === command.receipt));
   if (command.type === "policy") return JSON.stringify(db.policy);
   if (command.type === "settings")
     return JSON.stringify([db.company, db.currency]);
@@ -633,9 +635,11 @@ function atDock() {
                     )
                     .join(", "),
                 ),
-                esc(
-                  a.problem || (can("Receiver") ? "Post receipt" : "Waiting"),
-                ),
+                error
+                  ? "Check shared files"
+                  : a.matches.length
+                    ? badge("Review receipts")
+                    : esc(a.problem || (can("Receiver") ? "Post receipt" : "Waiting")),
               ],
               () => arrivalDetail(a),
             ),
@@ -645,8 +649,78 @@ function atDock() {
     "</section>"
   );
 }
+// Shipping may have matched the delivery locally. A quantity match alone
+// isn't permission to link records or to put the goods into stock again.
+function reviewReceipts(o, a) {
+  const receiver = can("Receiver");
+  const title = "Review " + a.id;
+  const dock =
+    '<div class="wide dock-review"><strong>' +
+    esc(o.id + " · " + o.supplier) +
+    "</strong><div>" +
+    esc([date(a.date), a.carrier, a.tracking].filter(Boolean).join(" · ")) +
+    "</div>" +
+    a.lines
+      .map((l) =>
+        "<div><b>" + esc(l.name) + "</b> · " +
+        esc([
+          l.qty + " arrived",
+          l.damaged && l.damaged + " damaged",
+          l.qty - l.damaged + " to receive",
+          l.lot && "Lot " + l.lot,
+          l.serials.join(", "),
+        ].filter(Boolean).join(" · ")) +
+        "</div>",
+      )
+      .join("") +
+    "</div>";
+  const choices = a.matches.map((id) => {
+    const r = db.receipts.find((r) => r.id === id);
+    const serials = db.inventory.flatMap((x) =>
+      x.lots.filter((l) => l.source.receipt === id && l.serial).map((l) => l.serial),
+    );
+    return (
+      '<label class="wide tick receipt-choice">' +
+      (receiver
+        ? '<input type="radio" name="receipt" required value="' + esc(id) + '">'
+        : "") +
+      "<span><strong>" + esc(id) + " · " + date(r.date) + "</strong><br>" +
+      esc(r.items) +
+      (serials.length ? "<br>Serials kept · " + esc(serials.join(", ")) : "") +
+      "</span></label>"
+    );
+  }).join("");
+  if (!receiver)
+    return show(
+      title,
+      dock + "<p>A Receiver or Admin can link a matching receipt.</p>" +
+        choices + btn("View " + o.id, () => detail(o)),
+    );
+  form(
+    title,
+    dock +
+      '<p class="wide">These receipts cover the same quantities. Check the dock paperwork and any match in Shipping &amp; Receiving. Choose a receipt only if it covers this delivery. Linking leaves stock unchanged.</p>' +
+      choices,
+    "Link receipt",
+    ({ receipt }) =>
+      change({ type: "linkArrival", id: o.id, arrival: a.id, receipt }, true),
+    '<div class="controls">' +
+      btn("View " + o.id, () => detail(o)) +
+      (a.problem
+        ? ""
+        : btn("Receive a separate delivery", () => receive(o, a))) +
+      "</div>",
+  );
+}
 function arrivalDetail(a) {
   const o = db.orders.find((o) => o.id === a.po);
+  if (arrivals.error)
+    return show(
+      a.id,
+      "<p>The dock list may be out of date. Check the shared files before posting or linking a delivery.</p>" +
+        (o ? btn("View " + o.id, () => detail(o)) : ""),
+    );
+  if (a.matches.length) return reviewReceipts(o, a);
   if (o && !a.problem && can("Receiver")) return receive(o, a);
   show(
     a.id,
@@ -3467,6 +3541,10 @@ function detail(o) {
             date(r.date) +
             " · " +
             esc(r.items) +
+            (r.arrival ? " · " + esc(r.arrival) : "") +
+            (r.linkedAfterPosting && !r.undone && can("Receiver")
+              ? " " + btn("Unlink " + r.arrival, () => unlinkArrival(r), "", "link")
+              : "") +
             (r.undone
               ? "<br>Undone · " +
                 esc(r.undone.name) +
@@ -3482,6 +3560,19 @@ function detail(o) {
       tool("printer", "Print / PDF", () => window.print()) +
       tools +
       "</div>",
+  );
+}
+function unlinkArrival(r) {
+  form(
+    "Unlink " + r.arrival + " from " + r.id,
+    '<p class="wide">Use this to correct a mistaken match. The receipt and stock stay in place. If the arrival is still active, it will appear in Receiving again.</p>' +
+      field("Reason", "reason", "", "text", 'required maxlength="250"'),
+    "Remove link",
+    (data) =>
+      change(
+        { type: "unlinkArrival", id: r.po, arrival: r.arrival, receipt: r.id, data },
+        true,
+      ),
   );
 }
 async function undoReceipt(r) {
@@ -3571,6 +3662,11 @@ function receive(o, a = null) {
   form(
     "Receive against " + o.id,
     (note ? '<p class="wide">' + esc(note) + "</p>" : "") +
+      (a?.matches.length
+        ? '<label class="wide tick receipt-choice"><input type="checkbox" required> This delivery is separate from ' +
+          esc(a.matches.join(", ")) +
+          ". Add these units to stock.</label>"
+        : "") +
       o.lines
         .map((l, i) => {
           const remain = +(l.qty - l.received).toFixed(3);
@@ -3609,7 +3705,7 @@ function receive(o, a = null) {
           type: "receive",
           id: o.id,
           data: v,
-          ...(a ? { arrival: a.id } : {}),
+          ...(a ? { arrival: a.id, reviewedReceipts: a.matches } : {}),
         },
         true,
       );

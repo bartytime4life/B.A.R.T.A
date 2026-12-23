@@ -100,7 +100,11 @@ export function reader(dir, site, kind = requirement) {
     const file = join(dir, name);
     const stat = statSync(file, { throwIfNoEntry: false });
     need(stat, "it is missing");
-    const mark = [sha256, stat.size, stat.mtimeMs].join();
+    // A corrected manifest can change the expected size or count while
+    // the batch itself stays untouched. Revalidate either kind of change.
+    const mark = JSON.stringify([
+      sha256, bytes, records, stat.size, stat.mtimeMs, stat.ctimeMs,
+    ]);
     if (seen.get(name)?.mark === mark) return seen.get(name).list;
     const body = readFileSync(file);
     need(

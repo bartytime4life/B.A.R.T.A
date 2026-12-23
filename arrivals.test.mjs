@@ -1,33 +1,12 @@
 // What reached the dock is read from files made by Shipping & Receiving
 // (fixtures/shipping), and an arrival must never be posted twice.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import {
-  appendFileSync,
-  cpSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { createServer } from "node:net";
-import { tmpdir } from "node:os";
+import { appendFileSync, cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { arrivalReader, checkArrival, waiting } from "./arrivals.mjs";
+import { fixture, setup, site } from "./arrival-test-server.mjs";
 
-const site = JSON.parse(
-  readFileSync(new URL("./docs/alignment/site.example.json", import.meta.url)),
-);
-const fixture = fileURLToPath(new URL("./fixtures/shipping", import.meta.url));
-const folder = (t) => {
-  const root = mkdtempSync(join(tmpdir(), "pm-arrivals-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  return root;
-};
 const shop = () => ({
   receipts: [],
   orders: [
@@ -94,116 +73,91 @@ test("a cancelled arrival or one for another order is refused", () => {
     assert.throws(() => post(id, arrival), /posted or cancelled/);
 });
 
+test("matches require the right date and quantities on every order line", () => {
+  const db = shop();
+  const [arrival] = arrivalReader(fixture, site)();
+  Object.assign(arrival.lines[0], { lot: null, serials: [] });
+  db.orders[0].lines.push({ item: "Packaging", qty: 1, received: 0 });
+  const receipt = {
+    id: "GR-0001",
+    po: arrival.purchase_order,
+    date: arrival.arrived_date,
+    lines: [{ sku: "WHEEL-26", qty: 2 }, { qty: 0 }],
+  };
+  db.receipts.push(receipt, { ...receipt, id: "GR-0002" });
+  const candidates = () => waiting(db, [arrival])[0].matches;
+  const post = { type: "receive", id: receipt.po, arrival: arrival.id };
+  assert.deepEqual(candidates(), ["GR-0001", "GR-0002"]);
+  const reviewed = { ...post, reviewedReceipts: candidates().reverse() };
+  checkArrival(db, reviewed, [arrival]);
+  db.receipts.pop();
+  assert.throws(() => checkArrival(db, reviewed, [arrival]), /Review/);
+  assert.deepEqual(candidates(), [receipt.id]);
+  const original = structuredClone(receipt);
+  for (const change of [
+    { date: "2026-12-21" },
+    { date: "invalid" },
+    { po: "PO-9999" },
+    { arrival: "AV-1111" },
+    { undone: {} },
+    { lines: undefined },
+    { lines: [{ sku: "WHEEL-26", qty: 1 }, { qty: 1 }] },
+    { lines: [{ sku: "OTHER", qty: 2 }, { qty: 0 }] },
+    { lines: [{ sku: "WHEEL-26", qty: 3 }, { qty: 0 }] },
+  ]) {
+    db.receipts = [{ ...original, ...change }];
+    assert.deepEqual(candidates(), []);
+    assert.throws(() => checkArrival(db, reviewed, [arrival]), /Review/);
+  }
+});
+
+test("a tracked match uses original trace records even after consumption", () => {
+  const db = shop();
+  const [arrival] = arrivalReader(fixture, site)();
+  const sku = "WHEEL-26";
+  const receipt = "GR-0001";
+  db.receipts.push({
+    id: receipt, po: arrival.purchase_order, date: arrival.arrived_date,
+    lines: [{ sku, qty: 2 }],
+  });
+  const lots = ["s3", "S1"].map((serial) => ({
+    lot: "l1", serial, bins: {}, source: { receipt },
+  }));
+  db.inventory = [{ id: sku, tracking: "Lot + serial", lots }];
+  const candidates = () => waiting(db, [arrival])[0].matches;
+  assert.deepEqual(candidates(), [receipt]);
+  lots[0].lot = "L2";
+  assert.deepEqual(candidates(), []);
+  lots[0].lot = "L1";
+  arrival.lines[0].serials.push("S1");
+  assert.deepEqual(candidates(), []);
+  arrival.lines[0].serials.pop();
+  db.orders[0].lines.push({ ...db.orders[0].lines[0] });
+  db.receipts[0].lines.push({ sku, qty: 2 });
+  arrival.lines.push({ ...arrival.lines[0], po_line: 2 });
+  assert.deepEqual(candidates(), []);
+});
+
 test("the server posts an arrival once, with its number on the receipt", async (t) => {
-  const root = folder(t),
-    dir = join(root, "outbox", "shipping");
-  writeFileSync(join(root, "site.json"), JSON.stringify(site));
-  cpSync(fixture, dir, { recursive: true });
-  const probe = createServer().listen(0, "127.0.0.1");
-  await once(probe, "listening");
-  const { port } = probe.address();
-  probe.close();
-  const base = "http://127.0.0.1:" + port;
-  const server = spawn(process.execPath, ["server.mjs"], {
-    cwd: new URL(".", import.meta.url),
-    env: {
-      ...process.env,
-      ...{ PORT: port, PURCHASING_DB: "", PURCHASING_BACKUPS: "" },
-      ...{ PUBLIC_ORIGIN: "", PURCHASING_DATA_ROOT: root },
-    },
-    stdio: "ignore",
-  });
-  t.after(() => server.kill("SIGKILL"));
-  let cookie, state;
-  async function call(path, body, status = 200) {
-    const r = await fetch(base + "/api/" + path, {
-      method: body ? "POST" : "GET",
-      headers: {
-        ...{ Origin: base, "Content-Type": "application/json" },
-        ...(cookie ? { Cookie: cookie } : {}),
-      },
-      body: body && JSON.stringify(body),
-    });
-    cookie = r.headers.get("set-cookie")?.split(";")[0] ?? cookie;
-    const data = await r.json();
-    assert.equal(r.status, status, data.error);
-    return data;
-  }
-  async function change(c, status = 200) {
-    const body = { ...c, revision: state.revision, uid: state.user.id };
-    const next = await call("change", body, status);
-    if (status === 200) state = next;
-    return next;
-  }
-  for (let n = 0; ; n++)
-    try {
-      await call("session");
-      break;
-    } catch (e) {
-      if (n > 100) throw e;
-      await new Promise((r) => setTimeout(r, 50));
-    }
-  state = await call("setup", {
-    ...{ login: "pat", name: "Pat", mode: "blank", solo: true },
-    password: "a long test password",
-  });
-  await change({
-    type: "inventory",
-    data: {
-      ...{ id: "WHEEL-26", name: "26 inch wheel", supplier: "Example Rim Co." },
-      ...{ unit: "ea", safety: 0, point: 0, target: 50, multiple: 1, lead: 7 },
-      ...{ price: 25, auto: false, onHand: 0, tracking: "Lot + serial" },
-    },
-  });
-  await change({
-    ...{ type: "document", kind: "PO", place: true },
-    data: {
-      ...{ supplier: "Example Rim Co.", category: "Parts", requester: "Pat" },
-      due: "2027-01-10",
-      lines: [
-        ...[
-          {
-            sku: "WHEEL-26",
-            item: "26 inch wheel",
-            unit: "ea",
-            qty: 80,
-            price: 25,
-          },
-        ],
-      ],
-    },
-  });
-  const po = state.db.orders[0].id;
-  assert.equal(po, "PO-1001");
-  assert.deepEqual(
-    state.arrivals.rows.map((a) => a.id),
-    ["AV-0001", "AV-0003"],
-  );
+  const { call, change, po, dir, published } = await setup(t);
   const post = {
     ...{ type: "receive", id: po, arrival: "AV-0001" },
     data: { q0: 2, lot0: "L1", serials0: "S1, S2" },
   };
   await change({ ...post, arrival: "AV-0002" }, 409);
-  await change(post);
+  let state = await change(post);
   assert.deepEqual(
     state.arrivals.rows.map((a) => a.id),
     ["AV-0003"],
   );
   assert.equal(state.db.inventory[0].onHand, 2);
+  await change({
+    type: "unlinkArrival", id: po, arrival: post.arrival,
+    receipt: state.db.receipts[0].id, data: { reason: "Incorrect match" },
+  }, 409);
   await change({ ...post, data: { q0: 1, lot0: "L1", serials0: "S9" } }, 409);
   assert.equal((await call("state")).db.inventory[0].onHand, 2);
-  const receipts = () => {
-    const out = join(root, "outbox", "purchasing");
-    return readdirSync(out)
-      .filter((n) => n.includes(".receipt."))
-      .sort()
-      .flatMap((n) =>
-        readFileSync(join(out, n), "utf8")
-          .trimEnd()
-          .split("\n")
-          .map((l) => JSON.parse(l).record),
-      );
-  };
+  const receipts = () => published().map((e) => e.record);
   assert.deepEqual(
     receipts().map((r) => [r.arrival, r.status]),
     [["AV-0001", "posted"]],
@@ -214,7 +168,7 @@ test("the server posts an arrival once, with its number on the receipt", async (
     data: { q0: 1, lot0: "L2", serials0: "S8" },
   });
   assert.ok(!("arrival" in receipts().at(-1)));
-  await change({
+  state = await change({
     ...{ type: "undoReceipt", id: receipts()[0].id },
     data: { reason: "Wrong count" },
   });
@@ -223,9 +177,163 @@ test("the server posts an arrival once, with its number on the receipt", async (
   // A damaged file keeps the last arrivals and says why.
   const before = state.feedVersion;
   appendFileSync(join(dir, "shipping.arrival.000003.jsonl"), "x");
-  await change({ ...post, arrival: "AV-0002" }, 409);
+  await change(post, 409);
   assert.notEqual((await call("revision")).feedVersion, before);
   state = await call("state");
   assert.match(state.arrivals.error, /contents changed after it was written/);
   assert.equal(state.arrivals.rows.length, 2);
+});
+
+test("a receiver can link a delivery on a fully received order without changing stock", async (t) => {
+  const { change, signIn, password, po, published } = await setup(t, 2);
+  for (const role of ["Viewer", "Receiver"])
+    await change({ type: "invite", name: role, login: role, role, password });
+
+  // Three wheels arrived. The original receipt left out the damaged one.
+  const original = await change({
+    type: "receive",
+    id: po,
+    data: { q0: 2, lot0: "L1", serials0: "S1, S2" },
+  });
+  const receipt = original.db.receipts[0].id;
+  const arrival = "AV-0001";
+  const link = { type: "linkArrival", id: po, arrival, receipt };
+  assert.equal(original.db.orders[0].status, "Received");
+  assert.deepEqual(
+    original.arrivals.rows.map((a) => [a.id, a.matches]),
+    [
+      [arrival, [receipt]],
+      ["AV-0003", []], // Same order and quantity but different serials.
+    ],
+  );
+  await change({ ...link, arrival: "AV-0002" }, 409);
+  await change({ ...link, arrival: "AV-0003" }, 409);
+  await change({ ...link, id: "PO-1002" }, 409);
+  await signIn("viewer");
+  await change(link, 403);
+  const before = await signIn("receiver");
+  assert.equal(before.revision, original.revision);
+  const linked = await change(link);
+  assert.equal(linked.revision, before.revision + 1);
+  const [event] = linked.db.history;
+  assert.match(event.by, /Receiver/);
+  assert.ok(event.event.includes(receipt) && event.event.includes(arrival));
+  assert.deepEqual(linked.db, {
+    ...before.db,
+    receipts: [{ ...before.db.receipts[0], arrival, linkedAfterPosting: true }],
+    history: [event, ...before.db.history],
+  });
+  assert.deepEqual(linked.arrivals.rows.map((a) => a.id), ["AV-0003"]);
+  await change(link, 409);
+  const files = published();
+  assert.deepEqual(
+    files.map((e) => [e.id, e.rev, e.record.arrival, e.record.status]),
+    [
+      [receipt, 1, undefined, "posted"],
+      [receipt, 2, arrival, "posted"],
+    ],
+  );
+  assert.equal(files[1].record.received_by, files[0].record.received_by);
+  assert.equal(files[1].by, "u-" + before.user.id);
+
+  const undone = await change({
+    type: "undoReceipt",
+    id: receipt,
+    data: { reason: "Incorrect delivery" },
+  });
+  assert.equal(undone.db.inventory[0].onHand, 0);
+  assert.equal(undone.arrivals.rows[0].id, arrival);
+  assert.deepEqual(undone.arrivals.rows[0].matches, []);
+  await change(link, 409);
+});
+
+test("a mistaken link can be removed with a reason without undoing the delivery", async (t) => {
+  const { change, po, published } = await setup(t);
+  const first = await change({
+    type: "receive", id: po,
+    data: { q0: 2, lot0: "L1", serials0: "S1, S3" },
+  });
+  const receipt = first.db.receipts[0].id;
+  const link = { type: "linkArrival", id: po, arrival: "AV-0001", receipt };
+  await change(link);
+  const remove = { ...link, type: "unlinkArrival", data: { reason: "Wrong truck" } };
+  await change({ ...remove, arrival: "AV-0003" }, 409);
+  await change({ ...remove, data: { reason: "  " } }, 400);
+  const corrected = await change(remove);
+  assert.match(corrected.db.history[0].event, /Wrong truck/);
+  assert.deepEqual(corrected.arrivals, first.arrivals);
+  assert.deepEqual(corrected.db.receipts, first.db.receipts);
+  assert.deepEqual(corrected.db.inventory, first.db.inventory);
+  assert.deepEqual(corrected.db.movements, first.db.movements);
+  assert.deepEqual(published().map((e) => [e.rev, e.record.arrival]), [
+    [1, undefined], [2, link.arrival], [3, undefined],
+  ]);
+  await change(remove, 409);
+});
+
+test("a manifest change revalidates cached arrivals before linking", async (t) => {
+  const { call, change, po, dir } = await setup(t);
+  const first = await change({
+    type: "receive",
+    id: po,
+    data: { q0: 2, lot0: "L1", serials0: "S1, S2" },
+  });
+  const link = {
+    type: "linkArrival",
+    id: po,
+    arrival: "AV-0001",
+    receipt: first.db.receipts[0].id,
+  };
+  const file = join(dir, "manifest.json");
+  const original = readFileSync(file, "utf8");
+  for (const field of ["records", "bytes"]) {
+    const manifest = JSON.parse(original);
+    manifest.files[0][field]++;
+    writeFileSync(file, JSON.stringify(manifest));
+    await change(link, 409);
+    const paused = await call("state");
+    assert.match(paused.arrivals.error, /was refused/);
+    assert.equal(paused.revision, first.revision);
+    assert.deepEqual(paused.arrivals.rows, first.arrivals.rows);
+  }
+  writeFileSync(file, original);
+  const linked = await change(link);
+  assert.equal(linked.arrivals.error, null);
+  assert.equal(linked.db.receipts[0].arrival, link.arrival);
+});
+
+test("a separate delivery requires review of the matching receipts and a valid feed", async (t) => {
+  const { call, change, po, dir } = await setup(t);
+  const first = await change({
+    type: "receive",
+    id: po,
+    data: { q0: 2, lot0: "L1", serials0: "S1, S2" },
+  });
+  const receipt = first.db.receipts[0].id;
+  const arrival = "AV-0001";
+  const post = {
+    type: "receive",
+    id: po,
+    arrival,
+    data: { q0: 1, lot0: "L1", serials0: "S3" },
+  };
+  await change(post, 409);
+  await change({ ...post, reviewedReceipts: ["GR-0000"] }, 409);
+  const reviewed = { ...post, reviewedReceipts: [receipt] };
+
+  // Even a cached match must not authorize a write after the feed breaks.
+  const file = "shipping.arrival.000001.jsonl";
+  appendFileSync(join(dir, file), "x");
+  await change({ type: "linkArrival", id: po, arrival, receipt }, 409);
+  await change(reviewed, 409);
+  const paused = await call("state");
+  assert.ok(paused.arrivals.error);
+  assert.equal(paused.revision, first.revision);
+  assert.deepEqual(paused.db, first.db);
+  cpSync(join(fixture, file), join(dir, file));
+  const separate = await change(reviewed);
+  assert.equal(separate.db.inventory[0].onHand, 3);
+  assert.equal(separate.db.receipts.length, 2);
+  assert.equal(separate.db.receipts[0].arrival, arrival);
+  assert.deepEqual(separate.db.receipts[1], first.db.receipts[0]);
 });
