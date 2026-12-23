@@ -225,7 +225,7 @@ export function seed() {
   }));
   return db;
 }
-export function parseCSV(input) {
+export function csvRows(input) {
   const rows = [],
     row = [];
   let field = "",
@@ -249,6 +249,10 @@ export function parseCSV(input) {
   }
   if (quoted) throw Error("Unclosed quote");
   if (field || row.length) rows.push([...row, field]);
+  return rows;
+}
+export function parseCSV(input) {
+  const rows = csvRows(input);
   if (
     rows.shift()?.join(",").trim() !==
     "Material,Supplier,Need week,Release by,Short units,Proposed units,Suggested action,Buyer decision"

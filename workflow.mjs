@@ -32,6 +32,7 @@ import {
   removeItem,
   availability,
 } from "./inventory.mjs";
+import { lists, readList } from "./intake.mjs";
 import { traceHold } from "./trace.mjs";
 import { countAction } from "./counts.mjs";
 export const roles = [
@@ -756,6 +757,38 @@ export function apply(db, user, c) {
       if (s) Object.assign(s, data);
       else db.suppliers.push(data);
       return name + " saved";
+    }
+    case "importList": {
+      check(Object.hasOwn(lists, c.kind), "Choose what to import.");
+      const suppliers = c.kind === "suppliers";
+      if (suppliers) buyer();
+      else allow("Buyer", "Planner");
+      let list;
+      try {
+        list = readList(c.kind, c.csv, db);
+      } catch (e) {
+        check(false, e.message);
+      }
+      check(!list.problems.length, list.problems[0]);
+      check(list.add.length, "This file has nothing new to add.");
+      for (const { row, data } of list.add)
+        try {
+          apply(db, user, {
+            type: suppliers ? "vendor" : "inventory",
+            data,
+          });
+        } catch (e) {
+          e.message = "Row " + row + ": " + e.message;
+          throw e;
+        }
+      return (
+        "Imported " +
+        lists[c.kind].title +
+        " · " +
+        list.add.length +
+        " added" +
+        (list.known ? " · " + list.known + " already here" : "")
+      );
     }
     case "contract": {
       buyer();

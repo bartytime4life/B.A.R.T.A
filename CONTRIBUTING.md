@@ -17,6 +17,7 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 | desk/ | Bundled Demand Desk client and planning logic |
 | connect-desk.mjs | Installs the optional connector into a separate checkout |
 | assets/ | Offline font, icons and ZXing barcode decoder with their licenses |
+| intake.mjs, intake.test.mjs | Suppliers and items loaded from a spreadsheet |
 | snapshot.mjs, backup.mjs | Checked database snapshots, daily and on demand |
 | dataroot.mjs, dataroot.test.mjs | Shared data folder: placement, synced-folder refusal and `site.json` checks |
 | outbox.mjs, outbox.test.mjs | Supplier numbers, and the files shared with Ledger and Production Demand Desk |

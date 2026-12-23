@@ -585,6 +585,7 @@ export async function api(req, res, path) {
             "placeOrder",
             "requestNeeds",
             "csv",
+            "importList",
             "clearPlan",
             "inventory",
             "removeItem",
