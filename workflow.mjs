@@ -719,6 +719,7 @@ export function apply(db, user, c) {
       check(n > 0, "Enter a quantity");
       db.receipts.unshift({
         id: receipt,
+        ...(c.arrival ? { arrival: c.arrival } : {}),
         po: o.id,
         by: user.id,
         date: day(),
@@ -732,7 +733,7 @@ export function apply(db, user, c) {
       o.status = o.lines.every((l) => l.received === l.qty)
         ? "Received"
         : "Partial";
-      return o.id + " · " + o.status;
+      return o.id + " · " + o.status + (c.arrival ? " · " + c.arrival : "");
     }
     case "vendor": {
       buyer();

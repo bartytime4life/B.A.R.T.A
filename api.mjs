@@ -19,6 +19,7 @@ import {
 import { dailyBackup, database, outboxPlace } from "./snapshot.mjs";
 import { createOutbox, numberSuppliers } from "./outbox.mjs";
 import { requestNeeds, watchNeeds } from "./needs.mjs";
+import { checkArrival, watchArrivals } from "./arrivals.mjs";
 const sql = new DatabaseSync(database);
 sql.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT NOT NULL,login TEXT UNIQUE NOT NULL,role TEXT NOT NULL,hash TEXT NOT NULL,active INTEGER DEFAULT 1);
@@ -124,7 +125,16 @@ let shared =
 // What the Production Demand Desk says it needs. It is read, never stored here.
 const needs =
   outboxPlace?.site && watchNeeds(outboxPlace.desk, outboxPlace.site);
-if (needs) setInterval(needs.refresh, 15000).unref();
+// What reached the dock, from Shipping & Receiving. Also only read.
+const arrivals =
+  outboxPlace?.site && watchArrivals(outboxPlace.shipping, outboxPlace.site);
+// Changes whenever either app shares something new.
+const feedVersion = () => (needs ? needs.version() + arrivals.version() : 0);
+if (needs)
+  setInterval(() => {
+    needs.refresh();
+    arrivals.refresh();
+  }, 15000).unref();
 let held = [];
 let staged = false;
 function shareFailed(err) {
@@ -332,7 +342,8 @@ function snapshot(user, desk = false) {
     user,
     db,
     needs: needs && !db.demo ? needs.view(db) : null,
-    needsVersion: needs ? needs.version() : 0,
+    arrivals: arrivals && !db.demo ? arrivals.view(db) : null,
+    feedVersion: feedVersion(),
     roles,
     backup: user.role === "Admin" ? backup : null,
     shared: user.role === "Admin" ? shared : null,
@@ -454,7 +465,7 @@ export async function api(req, res, path) {
       return send(200, {
         revision: exists.revision,
         uid: user.id,
-        needsVersion: needs ? needs.version() : 0,
+        feedVersion: feedVersion(),
         ...(user.role === "Admin" && !desk ? { backup, shared } : {}),
       });
     if (!post && ["/api/state", "/api/desk/state"].includes(path))
@@ -533,8 +544,18 @@ export async function api(req, res, path) {
         if (v.type === "requestNeeds") {
           check(needs && !db.demo, "The Demand Desk has shared nothing yet.");
           needs.refresh();
-          msg = requestNeeds(db, user, v, needs.requirements());
-        } else msg = apply(db, user, v);
+          msg = requestNeeds(db, user, v, needs.records());
+        } else {
+          if (v.type === "receive" && v.arrival !== undefined) {
+            check(
+              arrivals && !db.demo,
+              "Shipping & Receiving has shared nothing yet.",
+            );
+            arrivals.refresh();
+            checkArrival(db, v, arrivals.records());
+          }
+          msg = apply(db, user, v);
+        }
         if (
           [
             "plan",

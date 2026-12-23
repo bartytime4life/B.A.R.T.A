@@ -361,7 +361,7 @@ test("the server shows new needs, requests them and shares the link", async (t) 
   await change({ type: "requestNeeds", ids: ["MR-0002"] }, 409);
   const now = await call("revision");
   assert.equal(now.revision, state.revision);
-  assert.notEqual(now.needsVersion, state.needsVersion);
+  assert.notEqual(now.feedVersion, state.feedVersion);
   state = await call("state");
   assert.match(state.needs.error, /contents changed after it was written/);
   assert.equal(state.needs.rows.length, 6);

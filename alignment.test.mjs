@@ -1,5 +1,5 @@
 // The shared alignment spec in docs/alignment must match its checksums, so the
-// copies in the three repositories stay identical.
+// copies in the four repositories stay identical.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";

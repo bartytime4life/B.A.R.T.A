@@ -21,8 +21,9 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 | dataroot.mjs, dataroot.test.mjs | Shared data folder: placement, synced-folder refusal and `site.json` checks |
 | outbox.mjs, outbox.test.mjs | Supplier numbers, and the files shared with Ledger and Production Demand Desk |
 | needs.mjs, needs.test.mjs | What production needs, read from the Production Demand Desk and turned into requests |
-| fixtures/desk | Files written by the desk's own code, for the tests. Do not edit them by hand |
-| docs/alignment/, alignment.test.mjs | Shared contract with Ledger and Production Demand Desk, identical in all three repositories, and its check |
+| arrivals.mjs, arrivals.test.mjs | What reached the dock, read from Shipping & Receiving and posted as receipts |
+| fixtures/desk, fixtures/shipping | Files written by those apps' own code, for the tests. Do not edit them by hand |
+| docs/alignment/, alignment.test.mjs | Shared contract with Ledger, Production Demand Desk and Shipping & Receiving, identical in all four repositories, and its check |
 
 ## Change and test
 
