@@ -363,3 +363,16 @@ test("a pickup without a carrier field keeps the label's carrier and tracking to
   assert.equal(one(id).carrier, "UPS");
   assert.equal(one(id).tracking, "1ZKEEP123");
 });
+
+test("a changed desk address also stops a new carrier label", (t) => {
+  const { act, pack, site, one } = launch(t);
+  act("carriers", { ups: true, fedex: false });
+  const id = pack();
+  site.add("demand_signal", "DS-0002", (r) => (r.ship_to = "2 New Lane"));
+  assert.throws(() => act("label", { id, carrier: "ups", ...to }), {
+    status: 409,
+    message: /address.*repack/i,
+  });
+  assert.equal(one(id).label, undefined);
+  assert.equal(site.published().rows.length, 1);
+});

@@ -52,6 +52,8 @@ A sale can go out in several shipments. You can't ship more than was sold, so if
 
 **At pickup**, Shipping checks every packed line against the latest shared sale. If the sale has changed or there aren't enough units left, the whole shipment stays packed. Check the order in the desk, then retry or cancel and repack. If the sales files are missing or incomplete, the last readable sales may still appear, but packing and pickup for sales pause. Vendor returns remain separate.
 
+The delivery address is checked too. If it changed in the desk since packing, the shipment stays packed: confirm the destination, cancel and pack it again. An address entered at the dock stays valid while the desk's address is unchanged.
+
 The available quantity includes other packed reservations and counts dispatched units once. A replacement becomes available when the desk counts both the original shipment and its return. If the desk still counts a cancelled return, wait for the corrected sale before shipping again.
 
 To correct a shipment, cancel it with a reason. The desk puts the units back in stock. If it was invoiced, void that invoice in Accounting. A delivered shipment can't be cancelled.
