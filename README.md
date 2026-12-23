@@ -2,6 +2,8 @@
 
 ## Draft recovery
 
+The **Google Drive draft sync** tab shows all eight apps, their active draft counts, current verification results and the last verified sync for each. Central uses Demand Desk's existing read-only Google Drive metadata connection. If it needs authorization, connect Google Drive in Demand Desk under Purchasing. Choose **Check now** to refresh the results immediately. The backup ZIP destination settings stay independent.
+
 Open **Central Storage Backup > Draft recovery** to connect your private Google Drive for desktop folder or switch back to local drafts. Sign in to the same app and workspace on another browser to resume supported drafts. For separate PCs, use the same Google Drive account and wait for the folder to sync. Drafts do not copy the underlying business databases, accounts or sign-in sessions. Keep the folder private. Anyone with access can read the files. Full ZIP uploads have separate settings.
 
 **Already installed?** Run the [current Windows installer](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe) once per PC and Windows account to enable [automatic updates for all eight apps](suite/README.md#automatic-updates). Updates are checked at sign-in and every 15 minutes.

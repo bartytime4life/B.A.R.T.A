@@ -371,6 +371,13 @@ def run():
             save(status, state)
             state["copies"] = secondary(output, load(HOME / "cloud.json"), paths)
             save(status, state)
+            if HOME == suite_drafts.HOME and (HOME / "draft-sync.json").exists():
+                try:
+                    import draft_verify
+                    draft_verify.check(due=True)
+                except (OSError, ValueError, ImportError, KeyError):
+                    # A cloud status issue must not invalidate a verified local archive.
+                    pass
             print(output)
             return int(any(v.startswith("Failed") for v in state["copies"].values()))
         except Exception as exc:

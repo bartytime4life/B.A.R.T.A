@@ -34,7 +34,7 @@ class Online(unittest.TestCase):
         drafts.connect(drive, other)
         user = ["Sales", "user", "sales", "site"]
         slot = "1-2-3-4"
-        entry = {"items": [{"value": "unposted"}], "time": 1000}
+        entry = {"items": [{"value": "unposted"}], "time": 1000, "app": "Sales"}
         drafts.exchange(user, {"slot": slot, "entry": entry}, self.store)
         package, info = live.archive(self.paths, self.store, False)
         self.assertEqual(info["drafts"], 1)

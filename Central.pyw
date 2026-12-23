@@ -4,7 +4,10 @@ import re
 import json
 import subprocess
 import sys
+import time
+from datetime import datetime
 import tkinter as tk
+import draft_verify
 import suite_drafts
 import msvcrt
 from uuid import UUID, uuid4
@@ -15,10 +18,11 @@ from live import HOME, BASE, PROVIDERS, discover, load, save, separate
 HOME.mkdir(mode=0o700, exist_ok=True)
 root = tk.Tk()
 root.title("Central Storage Backup")
-root.geometry("840x660")
-root.minsize(760, 630)
+root.geometry("920x720")
+root.minsize(820, 680)
 root.configure(bg="#f4f6f8")
 root.columnconfigure(0, weight=1)
+root.rowconfigure(0, weight=1)
 style = ttk.Style()
 style.theme_use("clam")
 style.configure(".", font=("Segoe UI", 10), background="#f4f6f8", foreground="#192d3b")
@@ -28,8 +32,13 @@ style.map("Primary.TButton", background=[("active", "#005146")])
 style.configure("Title.TLabel", font=("Segoe UI Semibold", 20))
 style.configure("Head.TLabel", font=("Segoe UI Semibold", 12))
 style.configure("Small.TLabel", font=("Segoe UI", 9), foreground="#405968")
-frame = ttk.Frame(root, padding=(26, 18))
-frame.grid(sticky="nsew")
+style.configure("TNotebook.Tab", padding=(18, 8))
+tabs = ttk.Notebook(root)
+tabs.grid(sticky="nsew")
+frame = ttk.Frame(tabs, padding=(26, 16))
+drive_page = ttk.Frame(tabs, padding=(26, 18))
+tabs.add(frame, text="Backups")
+tabs.add(drive_page, text="Google Drive draft sync")
 frame.columnconfigure(0, weight=1)
 header = ttk.Frame(frame)
 header.grid(row=0, column=0, sticky="ew")
@@ -99,6 +108,8 @@ draft_path = HOME / f"panel-{draft_id.hex}.json"
 
 def checkpoint():
     if form_values() == saved_values:
+        if not draft_path.exists():
+            return
         draft_path.unlink(missing_ok=True)
         suite_drafts.panel(HOME, draft_id, {})
         return
@@ -161,6 +172,7 @@ def refresh():
         lines.append("Projects: " + ", ".join(state["projects"]))
     details.set("\n".join(lines))
     copies.set("\n".join(f"{p}   {v}" for p, v in state.get("copies", {}).items()) or "No secondary copies in the last verified run.")
+    show_verification()
     root.after(2500, refresh)
 
 
@@ -275,6 +287,98 @@ ttk.Button(frame, text="Draft recovery", command=manage_drafts).grid(row=10, sti
 ttk.Button(frame, text="Save destinations", style="Primary.TButton", command=apply).grid(row=10, sticky="e", pady=12)
 ttk.Label(frame, textvariable=copies, wraplength=710, style="Small.TLabel").grid(row=11, sticky="w")
 ttk.Label(frame, text="Check each provider's sync status for upload confirmation.", style="Small.TLabel").grid(row=12, sticky="w", pady=6)
+verification = None
+last_started = 0
+verification_failed = False
+sync_title = tk.StringVar()
+sync_info = tk.StringVar()
+
+
+def local_time(value):
+    return datetime.fromisoformat(value).astimezone().strftime("%Y-%m-%d   %H:%M:%S") if value else "—"
+
+
+def verify_drive():
+    global verification, last_started
+    if verification is not None:
+        return
+    last_started = time.monotonic()
+    verification = subprocess.Popen([sys.executable, "-E", "-s", str(Path(__file__).with_name("draft_verify.py"))],
+                                    creationflags=subprocess.CREATE_NO_WINDOW)
+    check_button.configure(state="disabled")
+    sync_title.set("Checking Google Drive…")
+
+
+def show_verification():
+    global verification, verification_failed
+    if verification is not None and verification.poll() is not None:
+        verification_failed = bool(verification.returncode)
+        verification = None
+        check_button.configure(state="normal")
+    report = load(HOME / draft_verify.REPORT)
+    apps = report.get("apps", {})
+    error = report.get("error")
+    if verification_failed:
+        error = "Could not finish verification. Check Google Drive and try again."
+    config = load(HOME / "draft-sync.json")
+    if config.get("space") and report.get("space") != config["space"]:
+        error = "Drive connection changed. Run a new check."
+        apps = {}
+    elif not config.get("folder"):
+        error = "Draft sync is off. Connect Google Drive in Draft recovery."
+    names = list(draft_verify.APPS) + (["Unassigned"] if "Unassigned" in apps else [])
+    for key in table.get_children():
+        if key not in names:
+            table.delete(key)
+    pending = 0
+    for name in names:
+        row = apps.get(name, {})
+        pending += row.get("status") == "Pending"
+        label = "Not checked" if error else row.get("status", "Waiting")
+        values = (name, row.get("active","—"), label, local_time(row.get("last")))
+        if not table.exists(name):
+            table.insert("", "end", iid=name)
+        table.item(name, values=values, tags=(label,))
+    if verification is None:
+        count = sum(r["active"] for r in apps.values())
+        headline = "Verification unavailable" if error else (
+            f"{pending} awaiting verification" if pending else
+            "Review unmatched drafts" if report.get("extra") or "Unassigned" in apps else
+            "Active drafts verified   " + str(count) if count else "No active drafts")
+        sync_title.set(headline)
+    sync_info.set("Last check   " + local_time(report.get("checked")) + "   ·   Local time\n" +
+                  (error or (f"{report['extra']} online files have no local match. Wait for Drive to finish syncing."
+                             if report.get("extra") else "Checks run every five minutes while Central is open.")))
+    folder = HOME / "Drafts"
+    changed = folder.is_dir() and (not report.get("checked") or
+        folder.stat().st_mtime > datetime.fromisoformat(report["checked"]).timestamp())
+    if verification is None and (not last_started or time.monotonic() - last_started >= (30 if changed else 300)):
+        verify_drive()
+
+
+drive_page.columnconfigure(0, weight=1)
+ttk.Label(drive_page, text="Google Drive draft sync", style="Title.TLabel").grid(row=0, column=0, sticky="w")
+check_button = ttk.Button(drive_page, text="Check now", style="Primary.TButton", command=verify_drive)
+check_button.grid(row=0, column=1, sticky="e")
+ttk.Label(drive_page, textvariable=sync_title, style="Head.TLabel").grid(row=1, column=0, sticky="w", pady=(14,4))
+ttk.Label(drive_page, textvariable=sync_info, wraplength=720).grid(row=2, column=0, columnspan=2, sticky="w")
+style.configure("Draft.Treeview", rowheight=33, font=("Segoe UI", 10))
+table = ttk.Treeview(drive_page, columns=("app","count","state","time"), show="headings",
+                     height=9, style="Draft.Treeview", selectmode="none")
+for col, title, width in zip(table["columns"], ("App","Active drafts","Sync status","Last verified sync"),
+                             (220,108,163,196)):
+    table.heading(col, text=title, anchor="w")
+    table.column(col, width=width, anchor="w")
+for tag in ("Cleared", "Verified"):
+    table.tag_configure(tag, foreground="#00685e", background="#e6f4f1")
+for tag in ("Pending", "Not checked"):
+    table.tag_configure(tag, foreground="#884509", background="#fff3df")
+table.grid(row=3, column=0, columnspan=2, sticky="ew", pady=16)
+ttk.Label(drive_page, text="Results reflect the last check. The time shows when Central first verified the latest "
+          "successful set online. A dash means no successful sync has been recorded. Cleared means Drive confirmed "
+          "all removals.", style="Small.TLabel", wraplength=720).grid(row=4, column=0, columnspan=2, sticky="w")
+ttk.Button(drive_page, text="Draft recovery", command=manage_drafts).grid(row=5, column=0, sticky="w", pady=10)
+
 saved_values = form_values()
 remote_draft = suite_drafts.panel(HOME, draft_id)
 if remote_draft and remote_draft["time"] >= (draft_path.stat().st_mtime_ns // 1000000 if draft_path.exists() else 0):

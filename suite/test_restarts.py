@@ -112,11 +112,16 @@ setTimeout(()=>process.exit(2),60000).unref();
                                        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
             try:
                 wait(lambda: len(starts()) == 1)
+                if not entry.endswith('.pyw'):
+                    # Process startup precedes socket binding, especially for online Accounting.
+                    wait(lambda: get('/_suite/00000000-0000-0000-0000-000000000000/idle', True) == 'restarted')
                 if '--disk' in sys.argv and not entry.endswith('.pyw'):
                     node = BASE.parent/'Purchasing Manager/node_modules/playwright'
                     subprocess.run(['node', Path(__file__).with_name('test_disk.cjs'), node, base, app],
                                    cwd=root, check=True, timeout=48)
-                    assert drafts.records(drive/drafts.FOLDER/'records')
+                    rows = drafts.records(drive/drafts.FOLDER/'records')
+                    assert rows and {r["app"] for r in rows.values()} == {
+                        "Production Demand Desk" if app == "Production-demand-desk" else app}
                     return
                 if '--browser' in sys.argv:
                     node = BASE.parent/'Purchasing Manager/node_modules/playwright'
@@ -129,10 +134,11 @@ setTimeout(()=>process.exit(2),60000).unref();
                     wait(lambda: any("unfinished" in p.read_text()
                                      for p in (home/'Central Storage Backups').glob('panel-*.json')))
                     if '--disk' in sys.argv:
+                        wait(lambda: any(v.get("app") == "Central Storage Backup" and
+                                         v.get("destinations", {}).get("Dropbox") == [True, "unfinished"]
+                                         for v in drafts.records(drive/drafts.FOLDER/'records').values()))
                         process.kill()  # Only the disposable, hidden test panel.
                         process.wait(timeout=5)
-                        wait(lambda: any(v.get("destinations", {}).get("Dropbox") == [True, "unfinished"]
-                                         for v in drafts.records(drive/drafts.FOLDER/'records').values()))
                         (home/'Central Storage Backups').rename(home/'Old profile')
                         drafts.connect(drive, home/'Central Storage Backups')
                         process = subprocess.Popen([exe, entry], cwd=root, env=env, stdout=log, stderr=log)
@@ -143,7 +149,6 @@ setTimeout(()=>process.exit(2),60000).unref();
                          [[True, "unfinished"], [False, ""], False, True])
                 else:
                     page = '/login' if entry == 'src/online.py' else '/'
-                    wait(lambda: bool(get('/_suite/00000000-0000-0000-0000-000000000000/idle', True)))
                     def register():
                         prefix = re.search(r'(/_suite/[a-f0-9-]+/)client.js', get(page))[1]
                         assert 'document.currentScript' in get(prefix+'client.js')

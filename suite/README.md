@@ -16,6 +16,16 @@ During updates, edited tabs keep their document and reconnect to the new server.
 
 ### Recovering drafts
 
+#### Verify Google Drive uploads
+
+Open **Central Storage Backup > Google Drive draft sync**. Central compares the workspace marker, file sizes and SHA-256 checksums with Google's online metadata using the existing Demand Desk Google Drive connection. The check is read-only and does not download draft contents from the API. Connect Google Drive in Demand Desk under Purchasing if Central reports missing or expired access.
+
+Checks run when the panel opens, every five minutes while it is open, and sooner after local changes. **Check now** starts an immediate check. The automatic update task checks every 15 minutes while signed in, including when the panel is closed. Scheduled backups also request verification. Overlapping checks are skipped.
+
+**Last verified sync** is the local time when Central first confirmed the latest successful set for that app. Rechecking identical files leaves the time unchanged. **Pending** means at least one draft or removal has yet to match. **Cleared** means all saved removal markers match. **Not checked** preserves earlier successful times when verification is unavailable. **No drafts yet** has no timestamp. A legacy draft may appear under **Unassigned** until its app opens the original workspace. Only changes received by Central are visible here. An edit still held in an offline browser needs to reach its app server first.
+
+#### Restore drafts
+
 Changes to supported controls save locally in the browser, then back up automatically to **Central Storage Backups/Drafts** on the app host. The next verified ZIP includes these files under **data/drafts**. Previously saved browser drafts join Central when the updated app first opens in that profile. Reopen the same app and workspace in another browser and sign in normally. The latest available draft opens without a prompt. Web Locks separate active tabs in the same browser. Saving or discarding can clear the draft across devices. No draft is posted automatically.
 
 For separate Windows hosts, open **Central Storage Backup > Draft recovery > Connect Google Drive** and select your private **My Drive** folder. Central creates **Business Suite Drafts**. On another PC, sign into Google Drive for desktop with the same account, let it finish syncing, then open Central and the apps. Central looks for one existing workspace marker on a standard Windows Google Drive mount. For other layouts, connect the same parent manually. **Use local drafts only** stops future mirroring on that host and leaves existing copies in place. This setting is independent of secondary ZIP copies.

@@ -360,6 +360,14 @@ def main():
         except Exception as error:
             lines, failed = [f'Update deferred: {error}'], True
         atomic(directory / 'status.txt', ('\n'.join([time.ctime(), *lines]) + '\n').encode('utf8'))
+        # Keep checking while the panel is closed, including on unchanged releases.
+        try:
+            central = Path(read(directory / 'installed.json')['apps'][CENTRAL]['root'])
+            script = central / 'draft_verify.py'
+            if script.is_file() and not (directory / 'pending.json').exists():
+                run([sys.executable, '-E', '-s', str(script), '--if-due'], central, 110)
+        except (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError):
+            pass  # Never turn a Drive outage into an application update failure.
         return int(failed)
 
 
