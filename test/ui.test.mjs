@@ -24,17 +24,27 @@ function screen(data = buildReport(demoSnapshot(),{demo:true})) {
   doc.querySelectorAll=()=>[];
   doc.getElementById=el;
   doc.createElement=()=>({click(){}});
-  const window={operationsDemo:data,addEventListener:doc.addEventListener,scrollTo(){}};
+  const draftOwners=[];
+  const window={operationsDemo:data,addEventListener:doc.addEventListener,scrollTo(){},
+    suiteDrafts:{start(owner){draftOwners.push([...owner]);},discard(){}}};
   const URL={createObjectURL(blob){downloads.push(blob);return 'blob:demo';},revokeObjectURL(){}};
   const history={pushState(_s,_t,hash){location.hash=hash;}};
   runInNewContext(source,{document:doc,location,window,history,URL,Blob,setTimeout(){}});
   return {
-    data,downloads,el,
+    data,downloads,el,draftOwners,
     route(name){location.hash='#'+name;listeners.hashchange();},
     click(act,id=''){listeners.click({target:{closest:s=>s==='[data-act]'?{dataset:{act,id}}:null}});},
     input(id,value){listeners[id==='query'?'input':'change']({target:{id,value}});}
   };
 }
+
+test('draft storage uses the report site identifier even when operator status is identical',()=>{
+  const report=buildReport(demoSnapshot());
+  for (const site of ['north','south']) {
+    const {draftOwners}=screen({...report,site:{...report.site,site}});
+    assert.deepEqual(draftOwners,[['Operations',report.soleOperator,site]]);
+  }
+});
 
 test('queue filters, finding, linked order and record revision navigation',()=>{
   const {data,el,input,click}=screen();

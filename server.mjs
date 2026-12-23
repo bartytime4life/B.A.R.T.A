@@ -42,10 +42,17 @@ export function serverFor(getReport) {
   });
 }
 
-export function selectRoot(values, env) {
+export function selectRoot(values, env, settingsFile) {
   if (values.demo && values.root !== undefined) throw Error('Choose either --demo or --root.');
   if (values.demo) return null;
-  const root = values.root ?? env.OPERATIONS_DATA_ROOT;
+  let root = values.root ?? env.OPERATIONS_DATA_ROOT;
+  if (root === undefined && settingsFile) {
+    try {
+      root = readFileSync(settingsFile, 'utf8').trim();
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
   if (root !== undefined && !root.trim()) throw Error('Empty data root. Use --demo for sample data.');
   return root ?? null;
 }
@@ -57,7 +64,7 @@ async function main() {
     demo: { type: 'boolean' }, open: { type: 'boolean' }, report: { type: 'boolean' },
     root: { type: 'string' }, port: { type: 'string' }, watch: { type: 'boolean' }
   }});
-  const root = selectRoot(values, process.env);
+  const root = selectRoot(values, process.env, new URL('./operations-root.txt', import.meta.url));
   if (!root && values.watch) throw Error('Choose a real data root before using --watch.');
   if (!root && values.report && !values.demo) throw Error('Use --demo or configure an Operations data root.');
   const port = Number(values.port ?? process.env.OPERATIONS_PORT ?? 4350);
