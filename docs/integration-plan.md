@@ -1,6 +1,6 @@
 # Integration plan: Shipping & Receiving with its sister apps
 
-Status: 22 December 2026. The approach is agreed. Steps 0 to 3 are built and in review as pull requests. Steps 4 and 5 are not started.
+Status: 22 December 2026. The approach is agreed. Steps 0 to 3 are merged. Step 4 is built and in review as pull requests. Step 5 is not started.
 
 Written from the code of the three sister apps, listed under [Sources](#sources). The app here is new, written in Node like Purchasing Manager.
 
@@ -66,7 +66,7 @@ An arrival number can be posted once. Purchasing refuses a second receipt for it
 4. The desk raises the sale's fulfilled quantity and reduces finished stock.
 5. Ledger offers a draft customer invoice for the shipped units. A person checks and posts it.
 
-**One stock reduction per line.** The shipment line names the app that holds the item's stock. The desk handles finished goods. Purchasing handles purchased items, for example spare parts or vendor returns. The other app ignores that line.
+**One stock reduction per line.** The shipment line names the app that holds the item's stock. The desk handles finished goods. Purchasing handles purchased items, for example vendor returns. The other app ignores that line. The desk sells only finished goods, so every line in step 4 says `desk`, and Purchasing starts reading shipments with vendor returns in step 5.
 
 ### Freight and returns
 
@@ -74,7 +74,9 @@ An arrival number can be posted once. Purchasing refuses a second receipt for it
 - **Customer returns:** Shipping records an arrival of kind `customer_return` that names the shipment. The desk records the return. Ledger issues any credit.
 - **Vendor returns:** Shipping records a shipment of kind `vendor_return`. Purchasing removes the stock.
 
-## Contract changes (version 0.2.1)
+## Contract changes (versions 0.2.1 and 0.2.2)
+
+Version 0.2.1 added the table below. Version 0.2.2 made Ledger a reader of `demand_signal`, for prices, and added the optional fields from `description` on.
 
 | File | Addition |
 | --- | --- |
@@ -94,7 +96,8 @@ An arrival number can be posted once. Purchasing refuses a second receipt for it
 | `shipment` | `kind`, `customer`, `vendor`, `ship_to`, `shipped_date`, `carrier`, `tracking`, `lines` |
 | `shipment_line` | `line`, `demand_signal`, `item`, `qty`, `stock_module` |
 | `customer` | `name`, `address`, `terms_days` |
-| `demand_signal`, optional | `customer`, `price`, `currency`, `ship_to`, `order_reference` |
+| `demand_signal`, optional | `customer`, `price`, `currency`, `ship_to`, `order_reference`, `description`, `fulfilled_qty`, `shipments` |
+| `shipment_line`, optional | `description` |
 | `receipt`, optional | `arrival` |
 
 Two details to keep:
@@ -111,15 +114,23 @@ Each step is its own set of pull requests and leaves every app working if the ne
 | Step | Repositories | Work | Done when |
 | --- | --- | --- | --- |
 | 0. Starting point (done) | Shipping | Start the app in Node | It runs and has tests |
-| 1. Contract (in review) | All four | Publish 0.2.1 with new checksums. One pull request in each repository | The `set` checksum matches in all four, and Ledger and the desk still read Purchasing files |
+| 1. Contract (done) | All four | Publish 0.2.1 with new checksums. One pull request in each repository | The `set` checksum matches in all four, and Ledger and the desk still read Purchasing files |
 | 2. Foundation (done) | Shipping | Shared folder setting, `site.json` checks, outbox writer and reader | It passes `data-root.cases.json`, and refuses altered, missing and out-of-order files |
-| 3. Receiving (in review) | Shipping, Purchasing | Arrival screen. Purchasing reads arrivals and posts receipts from them | A partial delivery reaches stock once, and Ledger shows it ready to bill |
-| 4. Outbound | Desk, Shipping, Ledger, Purchasing | Customer numbers, sale details, shipment screen, shipment readers, draft invoices | One sale ships in two parts, stock falls once for each, and two correct invoices are drafted |
+| 3. Receiving (done) | Shipping, Purchasing | Arrival screen. Purchasing reads arrivals and posts receipts from them | A partial delivery reaches stock once, and Ledger shows it ready to bill |
+| 4. Outbound (in review) | Desk, Shipping, Ledger. Purchasing takes the contract only | Customer numbers, sale details, shipment screen, shipment readers, draft invoices | One sale ships in two parts, stock falls once for each, and two correct invoices are drafted |
 | 5. Checks and returns | All four | Returns, plus the checks below | Each check finds a planted error |
 
 Receiving comes first. Purchasing already publishes everything Shipping needs for it, while outbound needs changes in all four apps.
 
-Within step 4, the order is: Ledger publishes customers, the desk adds sale details, Shipping publishes shipments, then the desk, Purchasing and Ledger read them.
+Within step 4, the order is: Ledger publishes customers, the desk adds sale details, Shipping publishes shipments, then the desk and Ledger read them.
+
+How the open points of step 4 were settled:
+
+- `fulfilled_qty` and `shipments` in a sale say what the desk already counted, so Shipping never offers the same units twice.
+- The desk takes stock from the one location that holds enough. If several do, or none, a person chooses.
+- Shipping more than was sold is refused. The sale is changed in the desk first.
+- Cancelling a shipment that left is a correction. The desk puts the units back, and Ledger says which invoice to void.
+- Sharing customers is a separate choice in Ledger, because it puts names and addresses in the shared folder.
 
 New checks for step 5, using the next free numbers in `reconciliation.json`:
 
@@ -148,7 +159,7 @@ A receipt that carries an `arrival` number is matched without help. One posted w
 | --- | --- |
 | The same delivery is entered in Shipping and in Purchasing's Receiving screen | Purchasing warns when an open arrival exists for that order |
 | Goods arrive for an order Purchasing can't share, such as one with a fractional quantity | Receive it in Purchasing directly, as today |
-| A sale has no customer | Shipping holds it until someone picks one. Register sales already fulfilled never appear |
+| A sale has no customer | Shipping asks for one when Ledger shares its customers. Otherwise it ships without one. Register sales already fulfilled never appear |
 | An older database is restored | Restore that app's outbox folder from the same time, as Purchasing already requires |
 | Cost of goods sold is not posted on shipment | Out of scope here. Agree the method with the accountant before automating it |
 

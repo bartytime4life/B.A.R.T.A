@@ -1,4 +1,5 @@
-// Drives the app in Chrome: first account, recording an arrival, matching its receipt.
+// Drives the app in Chrome: first account, recording an arrival, matching its receipt,
+// then shipping part of a sale.
 // Set SHOTS to a folder to keep screenshots.
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -75,6 +76,25 @@ try {
   await shot("arrivals");
   await page.getByRole("button", { name: "Posted as GR-1007" }).click();
   await page.getByText("Posted as GR-1007").waitFor();
+
+  await page.getByRole("button", { name: "To ship" }).click();
+  await page.getByText("Corner Bike Shop · PO 7781").waitFor();
+  await fits();
+  await page.getByRole("button", { name: "Ship", exact: true }).click();
+  await page.getByLabel("Quantity to ship").fill("4");
+  await page.getByLabel("Packed, but not picked up yet").check();
+  await fits();
+  await shot("ship");
+  await page.getByRole("button", { name: "Save shipment" }).click();
+  await page.getByText("Packed, waiting for pickup").waitFor();
+  await page.getByText("Mark as shipped").first().click();
+  await page.getByLabel("Tracking number").fill("1Z999");
+  await page.getByRole("button", { name: "Mark as shipped" }).click();
+  await page.getByText("Not taken out of stock").waitFor();
+  await page.getByRole("button", { name: "Mark as delivered" }).click();
+  await page.getByText("Delivered", { exact: true }).waitFor();
+  await fits();
+  await shot("shipments");
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByText("Matched AV-0001 to GR-1007").waitFor();
   await fits();

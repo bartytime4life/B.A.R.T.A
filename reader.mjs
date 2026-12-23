@@ -1,5 +1,5 @@
-// Reads the files Purchasing Manager shares, as described in docs/alignment/outbox.md.
-// Nothing here writes to its folder. A file that breaks a rule is refused whole, with any
+// Reads the files the other apps share, as described in docs/alignment/outbox.md.
+// Nothing here writes to their folders. A file that breaks a rule is refused whole, with any
 // later file of the same type, because a change could be missing between them.
 import { hash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -17,8 +17,14 @@ const statuses = spec("statuses").records;
 const ids = spec("ids");
 const number = new RegExp(ids.pattern);
 const sku = new RegExp(ids.other_formats.item.pattern);
-const kinds = ["vendor", "item", "purchase_order", "receipt"];
-const fileName = /^purchasing\.([a-z]+(?:_[a-z]+)*)\.(\d{6})\.jsonl$/;
+const sources = {
+  purchasing: {
+    name: "Purchasing Manager",
+    kinds: ["vendor", "item", "purchase_order", "receipt"],
+  },
+  desk: { name: "Production Demand Desk", kinds: ["demand_signal"] },
+  ledger: { name: "Accounting", kinds: ["customer"] },
+};
 // A file is listed moments after it is written, so only an old one is a problem.
 const unlistedAfter = 600000;
 
@@ -84,9 +90,44 @@ function check(kind, r) {
     need(day(r.received_date), "the received date is not valid");
     lines(r.lines, shapes.records.receipt_line);
   }
+  if (kind === "demand_signal") {
+    need(["sale", "forecast"].includes(r.kind), "its kind is not known");
+    need(sku.test(r.item), "an item ID is not valid");
+    need(day(r.due_date), "the due date is not valid");
+    need(
+      whole(r.qty) && whole(r.fulfilled_qty ?? 0),
+      "a quantity is not a whole number",
+    );
+    need(
+      (r.customer ?? null) === null || number.test(r.customer),
+      "the customer's number is not valid",
+    );
+    need(
+      [r.ship_to, r.order_reference, r.description].every(
+        (v) => (v ?? null) === null || text(v),
+      ),
+      "its address, reference or description is not valid",
+    );
+    need(
+      r.shipments === undefined ||
+        (Array.isArray(r.shipments) && r.shipments.every((s) => text(s))),
+      "its shipments are not valid",
+    );
+  }
+  if (kind === "customer") {
+    need(text(r.name), "the customer has no name");
+    need(
+      typeof r.address === "string" && r.address.length <= 500,
+      "the address is not valid",
+    );
+  }
 }
 
-export function createReader(folder, site) {
+export function createReader(folder, site, module = "purchasing") {
+  const { name: app, kinds } = sources[module];
+  const fileName = RegExp(
+    `^${module}\\.([a-z]+(?:_[a-z]+)*)\\.(\\d{6})\\.jsonl$`,
+  );
   let seen = new Map();
 
   function manifest() {
@@ -97,7 +138,7 @@ export function createReader(folder, site) {
       object(data) && Array.isArray(data.files),
       "it is not a list of files",
     );
-    need(data.module === "purchasing", "it belongs to another module");
+    need(data.module === module, "it belongs to another module");
     need(data.site === site, "it belongs to another site");
     // A later 0.2.x only adds. Anything else could mean something different.
     need(
@@ -135,7 +176,7 @@ export function createReader(folder, site) {
         const v = JSON.parse(line);
         need(object(v), "a line is not a record");
         need(
-          v.site === site && v.module === "purchasing" && v.type === kind,
+          v.site === site && v.module === module && v.type === kind,
           "a line belongs somewhere else",
         );
         need(
@@ -180,8 +221,8 @@ export function createReader(folder, site) {
     } catch (e) {
       problems.push(
         e.code === "ENOENT"
-          ? "Purchasing Manager hasn't shared any files yet."
-          : `manifest.json was refused: ${why(e)}.`,
+          ? `${app} hasn't shared any files yet.`
+          : `${app}'s manifest.json was refused: ${why(e)}.`,
       );
       return result();
     }

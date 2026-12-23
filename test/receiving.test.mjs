@@ -80,7 +80,7 @@ test("an arrival is recorded, published and matched to its receipt", async (t) =
   const { rows, manifest, dir } = site.published();
   assert.equal(rows.length, 1);
   assert.equal(rows[0].module, "shipping");
-  assert.equal(rows[0].spec, "0.2.1");
+  assert.equal(rows[0].spec, "0.2.2");
   assert.deepEqual(rows[0].record.lines, [
     {
       line: 1,

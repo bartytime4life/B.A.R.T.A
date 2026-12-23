@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { createReader } from "../purchasing.mjs";
+import { createReader } from "../reader.mjs";
 import { makeSite } from "./site.mjs";
 
 function open(t) {

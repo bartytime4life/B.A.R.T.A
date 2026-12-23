@@ -9,7 +9,7 @@ import {
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createOutbox } from "./outbox.mjs";
-import { createReader } from "./purchasing.mjs";
+import { createReader } from "./reader.mjs";
 import {
   Problem,
   arrival,
@@ -19,9 +19,16 @@ import {
   posting,
   progress,
 } from "./receiving.mjs";
+import { carriage, sales, shipment, shippedOn } from "./shipping.mjs";
 import { dailyBackup } from "./snapshot.mjs";
 
-export const roles = ["Admin", "Receiver", "Viewer"];
+export const roles = [
+  "Admin",
+  "Receiver and shipper",
+  "Receiver",
+  "Shipper",
+  "Viewer",
+];
 const lasts = 8 * 3600000;
 const digest = (s) => createHash("sha256").update(s).digest("hex");
 const derive = (password, salt) =>
@@ -54,14 +61,18 @@ export function createStore({ database, backups, root, site }) {
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT NOT NULL,login TEXT UNIQUE NOT NULL,role TEXT NOT NULL,hash TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER NOT NULL,expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS arrival(n INTEGER PRIMARY KEY AUTOINCREMENT,key TEXT UNIQUE NOT NULL,data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS shipment(n INTEGER PRIMARY KEY AUTOINCREMENT,key TEXT UNIQUE NOT NULL,data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,name TEXT NOT NULL,event TEXT NOT NULL,at TEXT NOT NULL);`);
   const all = (s, ...p) => sql.prepare(s).all(...p);
   const get = (s, ...p) => sql.prepare(s).get(...p);
   const run = (s, ...p) => sql.prepare(s).run(...p);
   const outbox =
     site && createOutbox(sql, join(root, "outbox", "shipping"), site.site);
-  const read =
-    site && createReader(join(root, "outbox", "purchasing"), site.site);
+  const reader = (module) =>
+    site && createReader(join(root, "outbox", module), site.site, module);
+  const read = reader("purchasing");
+  const readDesk = reader("desk");
+  const readLedger = reader("ledger");
   const setup = !root
     ? "Set SHIPPING_DATA_ROOT to the folder Purchasing Manager uses, then restart."
     : !site
@@ -96,10 +107,12 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       event,
       new Date().toISOString(),
     );
-  const arrivals = () =>
-    all("SELECT data FROM arrival ORDER BY n DESC").map((r) =>
+  const listed = (table) =>
+    all(`SELECT data FROM ${table} ORDER BY n DESC`).map((r) =>
       JSON.parse(r.data),
     );
+  const arrivals = () => listed("arrival");
+  const shipments = () => listed("shipment");
   const shared = () =>
     read?.() ?? {
       problems: [],
@@ -109,7 +122,38 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       receipt: new Map(),
     };
 
+  // The desk says what was sold, and Accounting says to whom.
+  function demand() {
+    const desk = readDesk?.() ?? { problems: [], demand_signal: new Map() };
+    const ledger = readLedger?.() ?? { problems: [], customer: new Map() };
+    return {
+      problems: [...desk.problems, ...ledger.problems],
+      signals: desk.demand_signal,
+      customers: ledger.customer,
+    };
+  }
+
   // Only the fields other apps need. Notes and people's names stay here.
+  function publishShipment(user, s) {
+    outbox?.stage(
+      "shipment",
+      [
+        {
+          id: s.id,
+          status: s.status,
+          kind: s.kind,
+          customer: s.customer,
+          vendor: s.vendor,
+          ship_to: s.ship_to,
+          shipped_date: s.shipped_date,
+          carrier: s.carrier,
+          tracking: s.tracking,
+          lines: s.lines,
+        },
+      ],
+      "u-" + user.id,
+    );
+  }
   function publish(user, list) {
     outbox?.stage(
       "arrival",
@@ -150,19 +194,36 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
 
   const receiver = (user) =>
     check(
-      ["Admin", "Receiver"].includes(user.role),
+      ["Admin", "Receiver and shipper", "Receiver"].includes(user.role),
       "Only a Receiver or Admin can do this.",
+      403,
+    );
+  const shipper = (user) =>
+    check(
+      ["Admin", "Receiver and shipper", "Shipper"].includes(user.role),
+      "Only a Shipper or Admin can do this.",
       403,
     );
   const admin = (user) =>
     check(user.role === "Admin", "Only an Admin can do this.", 403);
-  const find = (id) => {
+  const look = (table, id) => {
     const row = get(
-      "SELECT n,data FROM arrival WHERE json_extract(data,'$.id')=?",
+      `SELECT n,data FROM ${table} WHERE json_extract(data,'$.id')=?`,
       String(id),
     );
-    check(row, "That arrival no longer exists.", 404);
+    check(row, `That ${table} no longer exists.`, 404);
     return { n: row.n, a: JSON.parse(row.data) };
+  };
+  const find = (id) => look("arrival", id);
+  const ship = (s, n) =>
+    run("UPDATE shipment SET data=? WHERE n=?", JSON.stringify(s), n);
+  const because = (v) => {
+    const reason = String(v.reason ?? "").trim();
+    check(
+      reason && reason.length <= 250,
+      "Give a reason, up to 250 characters.",
+    );
+    return reason;
   };
   const store = (n, a) =>
     run("UPDATE arrival SET data=? WHERE n=?", JSON.stringify(a), n);
@@ -239,11 +300,7 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
         "This arrival is posted. Undo its receipt in Purchasing Manager first.",
         409,
       );
-      const reason = String(v.reason ?? "").trim();
-      check(
-        reason && reason.length <= 250,
-        "Give a reason, up to 250 characters.",
-      );
+      const reason = because(v);
       Object.assign(a, { status: "cancelled", reason, receipt: null });
       store(n, a);
       publish(user, [a]);
@@ -270,6 +327,81 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
           ? `Matched ${a.id} to ${v.receipt}`
           : `Removed the receipt from ${a.id}`,
       );
+    },
+    shipment(user, v) {
+      shipper(user);
+      check(!setup, setup);
+      check(
+        typeof v.key === "string" && /^[\w-]{8,64}$/.test(v.key),
+        "Reload the page and try again.",
+      );
+      check(typeof v.sent === "boolean", "Choose packed or shipped.");
+      const saved = get("SELECT data FROM shipment WHERE key=?", v.key);
+      if (saved) return { id: JSON.parse(saved.data).id };
+      const { signals, customers } = demand();
+      const sale = sales(signals, customers, shipments()).find(
+        (g) => g.id === v.sale,
+      );
+      const s = shipment(v, sale, customers);
+      if (v.sent) s.shipped_date = shippedOn(v.date, today());
+      const n = Number(
+        run("INSERT INTO shipment(key,data) VALUES(?,'{}')", v.key)
+          .lastInsertRowid,
+      );
+      const id = "SH-" + String(n).padStart(4, "0");
+      const full = {
+        id,
+        status: v.sent ? "shipped" : "packed",
+        ...s,
+        name: customers.get(s.customer)?.name ?? s.customer,
+        reference: sale.reference,
+        by: user.name,
+        at: new Date().toISOString(),
+      };
+      ship(full, n);
+      publishShipment(user, full);
+      log(user, `${v.sent ? "Shipped" : "Packed"} ${id}`);
+      return { id };
+    },
+    send(user, v) {
+      shipper(user);
+      const { n, a: s } = look("shipment", v.id);
+      check(s.status === "packed", "This shipment is no longer waiting.", 409);
+      Object.assign(s, {
+        status: "shipped",
+        shipped_date: shippedOn(v.date, today()),
+        ...carriage(v),
+      });
+      ship(s, n);
+      publishShipment(user, s);
+      log(user, `Shipped ${s.id}`);
+    },
+    delivered(user, v) {
+      shipper(user);
+      const { n, a: s } = look("shipment", v.id);
+      check(
+        s.status === "shipped",
+        "Only a shipped one can be delivered.",
+        409,
+      );
+      s.status = "delivered";
+      ship(s, n);
+      publishShipment(user, s);
+      log(user, `${s.id} was delivered`);
+    },
+    // Also corrects one marked shipped by mistake. The desk puts its units back.
+    unship(user, v) {
+      shipper(user);
+      const { n, a: s } = look("shipment", v.id);
+      check(
+        ["packed", "shipped"].includes(s.status),
+        "This shipment was delivered or is already cancelled.",
+        409,
+      );
+      Object.assign(s, { status: "cancelled", reason: because(v) });
+      ship(s, n);
+      publishShipment(user, s);
+      log(user, `Cancelled ${s.id}: ${s.reason}`);
     },
     person(user, v) {
       admin(user);
@@ -319,6 +451,8 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
   function state(user) {
     const from = shared();
     const list = arrivals();
+    const out = shipments();
+    const { problems, signals, customers } = demand();
     return {
       user,
       setup,
@@ -326,6 +460,21 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       today: today(),
       roles,
       problems: from.problems,
+      // Shown only with outgoing goods, because receiving works without these files.
+      shipping: {
+        problems,
+        sales: sales(signals, customers, out),
+        customers: [...customers.values()]
+          .filter((c) => c.status === "active")
+          .map(({ id, name, address }) => ({ id, name, address }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+        shipments: out.map((s) => ({
+          ...s,
+          counted: s.lines.every((l) =>
+            signals.get(l.demand_signal)?.shipments?.includes(s.id),
+          ),
+        })),
+      },
       sharing,
       orders: orders(from, list),
       arrivals: list.map((a) => {

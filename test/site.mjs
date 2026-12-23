@@ -1,4 +1,4 @@
-// A throwaway shared folder holding files that Purchasing Manager's own code wrote.
+// A throwaway shared folder holding files that the other apps' own code wrote.
 import { hash } from "node:crypto";
 import {
   cpSync,
@@ -16,19 +16,22 @@ const here = (path) => new URL(path, import.meta.url);
 export function makeSite() {
   const root = mkdtempSync(join(tmpdir(), "shipping-"));
   const inbox = join(root, "outbox", "purchasing");
-  mkdirSync(inbox, { recursive: true });
-  cpSync(here("fixtures/purchasing"), inbox, { recursive: true });
+  mkdirSync(join(root, "outbox"));
+  cpSync(here("fixtures"), join(root, "outbox"), { recursive: true });
   cpSync(here("../docs/alignment/site.example.json"), join(root, "site.json"));
-  // Adds a batch the way Purchasing Manager would.
+  // Adds a batch the way Purchasing Manager, the desk or Ledger would.
   function add(type, id, change) {
-    const file = join(inbox, "manifest.json");
+    const module =
+      { demand_signal: "desk", customer: "ledger" }[type] ?? "purchasing";
+    const folder = join(root, "outbox", module);
+    const file = join(folder, "manifest.json");
     const manifest = JSON.parse(readFileSync(file, "utf8"));
     const mine = manifest.files.filter((f) =>
-      f.name.startsWith(`purchasing.${type}.`),
+      f.name.startsWith(`${module}.${type}.`),
     );
     const last = mine
       .flatMap((f) =>
-        readFileSync(join(inbox, f.name), "utf8")
+        readFileSync(join(folder, f.name), "utf8")
           .trimEnd()
           .split("\n")
           .map((l) => JSON.parse(l)),
@@ -38,8 +41,8 @@ export function makeSite() {
     change(next.record, next);
     next.id = next.record.id;
     const body = JSON.stringify(next) + "\n";
-    const name = `purchasing.${type}.${String(mine.length + 1).padStart(6, "0")}.jsonl`;
-    writeFileSync(join(inbox, name), body);
+    const name = `${module}.${type}.${String(mine.length + 1).padStart(6, "0")}.jsonl`;
+    writeFileSync(join(folder, name), body);
     manifest.files.push({
       name,
       bytes: Buffer.byteLength(body),
