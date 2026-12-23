@@ -14,12 +14,13 @@ const config={name:"People",unit:"unit",profile:"manufacture",stocked:true,curre
   items:[{name:"Kit",lead:0,minutes:10,center:"Shop",parts:{}}]};
 const sale=id=>({type:"sale",source:"Shop",id,item:"Kit",qty:1,week:2,price:100});
 const secret="correct horse battery";
-async function open(t,options={},file=":memory:"){
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),"desk-people-"));
+async function open(t,options={},name){
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"desk-people-")),file=name?path.join(root,name):":memory:";
   const keyFile=path.join(root,"desk.key");
   const server=start(file,0,"pos-token",{keyFile,backups:path.join(root,"backups"),env:{DESK_DELIVERY_TOKEN:"feed-token"},...options});
   await once(server,"listening");
-  t.after(()=>{server.closeAllConnections();server.close();fs.rmSync(root,{recursive:true,force:true})});
+  // The database closes with the server. Windows cannot delete it before then.
+  t.after(async()=>{server.closeAllConnections();server.close();await once(server,"close");fs.rmSync(root,{recursive:true,force:true})});
   const origin="http://127.0.0.1:"+server.address().port;
   const person=()=>{
     let cookie="";
@@ -31,7 +32,7 @@ async function open(t,options={},file=":memory:"){
       return {status:r.status,body:await r.json()};
     };
   };
-  return {origin,person,key:()=>fs.readFileSync(keyFile,"utf8")};
+  return {origin,person,file,key:()=>fs.readFileSync(keyFile,"utf8")};
 }
 
 test("roles are the shared ones",()=>{
@@ -145,9 +146,7 @@ test("the record shows only what changed",()=>{
   assert.deepEqual(plain(difference({f:[0,1]},{f:[0,2]})),[{f:[0,1]},{f:[0,2]}]);
 });
 test("a forgotten password can be reset on the desk's computer",async t=>{
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),"desk-reset-")),file=path.join(root,"desk.sqlite");
-  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
-  const {person}=await open(t,{},file),pat=person(),env={...process.env,DESK_DB:file};
+  const {person,file}=await open(t,{},"desk.sqlite"),pat=person(),env={...process.env,DESK_DB:file};
   await pat("accounts",{command:"create",name:"Pat",password:secret});
   const run=(...args)=>execFileSync(process.execPath,["accounts.cjs",...args],{cwd:__dirname,env,encoding:"utf8",stdio:"pipe"});
   assert.throws(()=>run("reset","Nobody"),/Accounts: Pat/);
