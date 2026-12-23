@@ -25,10 +25,10 @@ If Purchasing Manager already has records, follow [Moving an existing installati
 
 1. **Expected** lists the orders issued in Purchasing Manager, with what is still on its way. Choose **Record arrival**.
 2. Enter what arrived. Lots and serial numbers are asked for when Purchasing Manager tracks the item that way. Record each lot as its own arrival.
-3. Post the receipt under **Receiving** in Purchasing Manager, as before. This app never changes stock.
-4. Under **Arrivals**, choose the receipt it was posted as. Do this soon after posting. Until then, those units count twice and **Expected** shows too few still to come.
+3. In Purchasing Manager, open the arrival under **Receiving → Arrivals to post**, choose the bins and record the receipt. This app never changes stock.
+4. The arrival shows as posted here within a minute.
 
-Purchasing Manager doesn't read arrivals yet, so steps 3 and 4 are by hand for now.
+If someone receives the order in Purchasing Manager without choosing the arrival, open **Arrivals** here and choose the receipt it was posted as. Until then, those units count twice and **Expected** shows too few still to come. Versions of Purchasing Manager without **Arrivals to post** always need this step.
 
 To correct an arrival, cancel it with a reason and record it again. If its receipt is undone in Purchasing Manager, the arrival goes back to waiting.
 
@@ -42,7 +42,7 @@ To correct an arrival, cancel it with a reason and record it again. If its recei
 
 Arrivals are published to `outbox/shipping` in the shared folder, in the format of [docs/alignment/outbox.md](docs/alignment/outbox.md). Notes and people's names are not shared. The app only reads `outbox/purchasing`. If a file there is missing or altered, it shows a warning and the records from before that file.
 
-`docs/alignment/` here is version 0.2.1, a proposal that adds this app. The other three repositories still hold 0.2.0. It only adds, so nothing they do today changes.
+`docs/alignment/` here is version 0.2.1, which adds this app. The same version goes to the other three repositories. It only adds, so nothing they did before changes.
 
 ## Settings
 

@@ -368,7 +368,7 @@ function arrivals() {
     h(
       "p",
       { class: "muted" },
-      "Post each one under Receiving in Purchasing Manager. Then choose its receipt here.",
+      "Post each one from Arrivals to post, under Receiving in Purchasing Manager. If it was received there another way, choose its receipt here.",
     ),
     state.arrivals.length
       ? state.arrivals.map(arrivalCard)

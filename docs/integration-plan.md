@@ -1,6 +1,6 @@
 # Integration plan: Shipping & Receiving with its sister apps
 
-Status: 22 December 2026. The approach is agreed. Steps 0 and 2 are built here, and step 3 is built on the Shipping side. The other three apps are unchanged.
+Status: 22 December 2026. The approach is agreed. Steps 0 to 3 are built and in review as pull requests. Steps 4 and 5 are not started.
 
 Written from the code of the three sister apps, listed under [Sources](#sources). The app here is new, written in Node like Purchasing Manager.
 
@@ -20,7 +20,7 @@ Apps exchange append-only files in one shared folder. No app opens another's dat
 
 | App | Shares | Reads | Missing for shipping |
 | --- | --- | --- | --- |
-| Purchasing Manager | Vendors, items, stock by bin, requisitions, purchase orders, receipts | Nothing | A reader for arrivals and shipments |
+| Purchasing Manager | Vendors, items, stock by bin, requisitions, purchase orders, receipts | Desk material requirements | A reader for arrivals and shipments |
 | Production Demand Desk | Sales and forecasts (`DS-`), material requirements (`MR-`) | Purchasing items, stock and orders | Customer, price and ship-to on a sale. A reader for shipments |
 | Accounting (Ledger) | Nothing | Purchasing vendors and orders, to enter bills | A writer. Permanent customer numbers. A link from an invoice to a shipment |
 
@@ -111,9 +111,9 @@ Each step is its own set of pull requests and leaves every app working if the ne
 | Step | Repositories | Work | Done when |
 | --- | --- | --- | --- |
 | 0. Starting point (done) | Shipping | Start the app in Node | It runs and has tests |
-| 1. Contract | All four | Publish 0.2.1 with new checksums. The proposed copy is in `docs/alignment/` here. The other three still hold 0.2.0 | The `set` checksum matches in all four, and Ledger and the desk still read Purchasing files |
+| 1. Contract (in review) | All four | Publish 0.2.1 with new checksums. One pull request in each repository | The `set` checksum matches in all four, and Ledger and the desk still read Purchasing files |
 | 2. Foundation (done) | Shipping | Shared folder setting, `site.json` checks, outbox writer and reader | It passes `data-root.cases.json`, and refuses altered, missing and out-of-order files |
-| 3. Receiving (Shipping side done) | Shipping, Purchasing | Arrival screen. Purchasing reads arrivals and posts receipts from them | A partial delivery reaches stock once, and Ledger shows it ready to bill |
+| 3. Receiving (in review) | Shipping, Purchasing | Arrival screen. Purchasing reads arrivals and posts receipts from them | A partial delivery reaches stock once, and Ledger shows it ready to bill |
 | 4. Outbound | Desk, Shipping, Ledger, Purchasing | Customer numbers, sale details, shipment screen, shipment readers, draft invoices | One sale ships in two parts, stock falls once for each, and two correct invoices are drafted |
 | 5. Checks and returns | All four | Returns, plus the checks below | Each check finds a planted error |
 
@@ -140,7 +140,7 @@ New checks for step 5, using the next free numbers in `reconciliation.json`:
 - Use port 4340. Purchasing uses 4320, the desk 4387 and Ledger 8766.
 - Never post stock, an invoice or a payment.
 
-Until Purchasing reads arrivals, a receiver posts the receipt there by hand and then matches it to the arrival here. A receipt that carries an `arrival` number is matched without help.
+A receipt that carries an `arrival` number is matched without help. One posted without it can be matched by hand.
 
 ## Risks
 
