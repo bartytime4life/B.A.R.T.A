@@ -7,10 +7,10 @@
 Double-click `setup.cmd` in this folder. Use it for the first install, for every update and after moving the desk. You do not need to sign out of Windows.
 
 1. If the folder is a Git checkout on `main`, setup downloads the latest version. Otherwise it installs the version already in the folder. To update a folder without Git, copy the new files over the old ones and run setup. Keep `desk.sqlite`, `backups` and `feeds`.
-2. Setup finds Node.js 24 or newer or installs a private copy for the monitor.
+2. Setup finds Node.js 24 or newer or installs a private copy for the monitor. For optional Google Drive and OneDrive checks, setup reuses DESK_RCLONE or the local rclone install. If absent, it downloads and verifies rclone 1.76.1 for this Windows account. Drive sign-in stays manual. If offline, retry Install.cmd later to enable drive checks.
 3. It stops the running desk, installs the background monitor, starts the server and opens Operations. Save open edits first. On a first install, choose **Create desk** there.
 
-The first start creates `desk.sqlite` and later starts back it up. If your desk data is in the previously installed folder and the new folder has none, setup stops without changing anything. To install without downloading, run `setup.cmd -NoUpdate`.
+The first start creates `desk.sqlite` and later starts back it up. If your desk data is in the previously installed folder and the new folder has none, setup stops without changing anything. To skip the Git update, run `setup.cmd -NoUpdate`.
 
 Setup and **Restart desk** start the server again without anything you set only in a terminal. Save settings such as `DESK_POS_TOKEN` and `DESK_BACKUP_DIR` as Windows user variables instead: search Start for **Edit environment variables for your account**, add them under **User variables**, then choose **Restart desk**.
 

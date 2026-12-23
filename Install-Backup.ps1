@@ -2,6 +2,7 @@
 param([switch]$StartBackup)
 $ErrorActionPreference = 'Stop'
 if ($env:CENTRAL_BACKUP_ON_START -eq '0' -or $env:CI -eq 'true') { return }
+if (!$StartBackup) { & (Join-Path $PSScriptRoot 'Ensure-Dependencies.ps1') }
 $app = 'Production-demand-desk'
 $hash = '322f499d352f3cc326addd16495cec13390ffab56ca27e861930a29cca7df2e5'
 $taskName = 'Central Storage Backup'

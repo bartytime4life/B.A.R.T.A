@@ -64,7 +64,8 @@ function googlePermissions(env){
   const home=path.join(env.LOCALAPPDATA||"","ProductionDemandDesk");
   const config=path.join(home,"desk-google-drive.conf");
   const credentials=path.join(home,"google-desktop.json");
-  const exe=env.DESK_RCLONE||path.join(home,"rclone-v1.76.1-windows-amd64","rclone.exe");
+  const arch=(process.env.PROCESSOR_ARCHITEW6432||process.env.PROCESSOR_ARCHITECTURE||"").toLowerCase()==="arm64"?"arm64":"amd64";
+  const exe=env.DESK_RCLONE||path.join(home,"rclone-v1.76.1-windows-"+arch,"rclone.exe");
   const mount=env.DESK_GOOGLE_MY_DRIVE||"G:/My Drive";
   const directory=env.DESK_GOOGLE_DRIVE_DIR;
   const remote="deskgoogle:";

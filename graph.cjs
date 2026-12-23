@@ -30,7 +30,8 @@ function loginLink(message){
 
 function graph(env){
   const home=path.join(env.LOCALAPPDATA||"","ProductionDemandDesk");
-  const exe=env.DESK_RCLONE||path.join(home,"rclone-v1.76.1-windows-amd64","rclone.exe");
+  const arch=(process.env.PROCESSOR_ARCHITEW6432||process.env.PROCESSOR_ARCHITECTURE||"").toLowerCase()==="arm64"?"arm64":"amd64";
+  const exe=env.DESK_RCLONE||path.join(home,"rclone-v1.76.1-windows-"+arch,"rclone.exe");
   const config=path.join(home,"private-onedrive.conf");
   let page="",account="",child,identity="";
   const remote="desk:";
