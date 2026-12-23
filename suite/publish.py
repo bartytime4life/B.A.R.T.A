@@ -3,6 +3,7 @@ import hashlib
 import os
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 from build import APPS, BASE, build
@@ -38,11 +39,12 @@ def main():
     marker = f'<!-- suite-revisions {key} -->'
     releases = json.loads(output('gh', 'api', f'repos/{CENTRAL}/releases?per_page=10'))
     latest = next((r for r in releases if not r['draft'] and not r['prerelease']), None)
-    files = {'BusinessSuiteSetup.exe', 'SHA256SUMS.txt', 'versions.json'}
+    files = {'BusinessSuiteSetup.exe', 'BusinessSuiteUpdate.zip', 'SHA256SUMS.txt', 'versions.json'}
     if (latest and marker in (latest['body'] or '') and
             files <= {a['name'] for a in latest['assets'] if a['state'] == 'uploaded'}):
         print('All eight revisions are already published.', latest['html_url'])
         return
+    subprocess.run([sys.executable, 'suite/test_updater.py'], check=True)
     for app in APPS[1:]:
         path = BASE.parent / app
         path.mkdir()
@@ -54,6 +56,7 @@ def main():
     dist = BASE / 'dist'
     exe = dist / 'BusinessSuiteSetup.exe'
     build(exe)
+    package = dist / 'BusinessSuiteUpdate.zip'
     # CI guard exits after the executable verifies and extracts its payload.
     check = subprocess.run([exe, '/quiet'], capture_output=True, timeout=60,
                            env=dict(os.environ, CI='true'))
@@ -63,7 +66,7 @@ def main():
     manifest.write_text(json.dumps(commits, indent=2) + '\n', encoding='utf8')
     sums = dist / 'SHA256SUMS.txt'
     sums.write_text(''.join(f'{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}\n'
-                            for f in (exe, manifest)), encoding='ascii')
+                            for f in (exe, manifest, package)), encoding='ascii')
     if revisions() != commits:
         print('A source changed during the build. The next check will build the newer revisions.')
         return
@@ -71,12 +74,12 @@ def main():
     notes.write_text(
         'Download **BusinessSuiteSetup.exe** below and run it on Windows. Internet access is needed '
         'for missing dependencies. This build is unsigned. Open **Start > Business Suite** after setup. '
-        'Existing application folders are preserved.\n\n### Included versions\n\n' +
+        'Automatic updates are enabled for this Windows account. The ZIP is for the updater only.\n\n### Included versions\n\n' +
         ''.join(f'- {app} [{sha[:10]}](https://github.com/{OWNER}/{REPOS[app]}/commit/{sha})\n'
                 for app, sha in commits.items()) + '\n' + marker + '\n', encoding='utf8')
     number = os.environ['GITHUB_RUN_NUMBER']
     tag = f"suite-{number}-{os.environ['GITHUB_RUN_ATTEMPT']}-{key[:10]}"
-    subprocess.run(['gh', 'release', 'create', tag, exe, sums, manifest, '--repo', CENTRAL,
+    subprocess.run(['gh', 'release', 'create', tag, exe, sums, manifest, package, '--repo', CENTRAL,
                     '--target', commits[APPS[0]], '--latest', '--title', f'Business Suite for Windows · Build {number}',
                     '--notes-file', notes], check=True)
 

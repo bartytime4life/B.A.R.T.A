@@ -1,6 +1,8 @@
 """Build one Windows executable from committed release trees, never working folders."""
 import hashlib
 import io
+import json
+import shutil
 import os
 from pathlib import Path
 import subprocess
@@ -13,10 +15,12 @@ APPS = ('Central-storage-backup', 'Operations', 'Sales', 'Purchasing Manager',
         'Accounting', 'Shipping & Receiving', 'Workflow', 'Production-demand-desk')
 
 
-def release(folder):
+def release(folder, revisions=None):
     def git(*args):
         return subprocess.check_output(['git', '-C', str(folder), *args])
     ref = git('rev-parse', 'HEAD' if folder == BASE else 'origin/main').decode().strip()
+    if revisions is not None:
+        revisions[APPS[0] if folder == BASE else folder.name] = ref
     print(folder.name, ref)
     with ZipFile(io.BytesIO(git('archive', '--format=zip', ref))) as archive:
         for file in archive.infolist():
@@ -38,12 +42,15 @@ def build(output, transform=lambda name, data: data):
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         payload = work / 'suite.zip'
+        revisions = {}
         with ZipFile(payload, 'w', ZIP_DEFLATED) as archive:
             for app in APPS:
-                for name, data in release(BASE if app == APPS[0] else BASE.parent / app):
+                for name, data in release(BASE if app == APPS[0] else BASE.parent / app, revisions):
                     archive.writestr(name, transform(name, data))
-            for name in ('Install-Suite.ps1', 'Open-Desk.ps1'):
+            archive.writestr('versions.json', json.dumps(revisions, sort_keys=True))
+            for name in ('Install-Suite.ps1', 'Open-Desk.ps1', 'Register-Updates.ps1', 'updater.py', 'legacy.json'):
                 archive.writestr(name, transform(name, (HERE / name).read_bytes()))
+        shutil.copyfile(payload, output.parent / 'BusinessSuiteUpdate.zip')
         digest = hashlib.sha256(payload.read_bytes()).hexdigest().upper()
         source = (HERE / 'Setup.cs').read_text(encoding='utf8').replace('@SHA256@', digest)
         (work / 'Setup.cs').write_text(source, encoding='utf8')

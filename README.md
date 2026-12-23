@@ -1,5 +1,7 @@
 # Business Central Storage Backup
 
+**Already installed?** Run the [current Windows installer](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe) once per PC and Windows account to enable [automatic updates for all eight apps](suite/README.md#automatic-updates). Updates are checked at sign-in and every 15 minutes.
+
 **[Download BusinessSuiteSetup.exe for Windows](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe)** to install Central Storage Backup and all seven business apps. Run it while online, then open **Start > Business Suite**. The installer is unsigned. It preserves existing app folders. See the [setup guide](suite/README.md) and [release checksums and versions](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest).
 
 Back up any of the seven business apps on one Windows PC while they are running. The control panel shows the last verified local archive and optional Dropbox, Google Drive and OneDrive copies.

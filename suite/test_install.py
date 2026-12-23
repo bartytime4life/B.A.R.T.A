@@ -24,6 +24,11 @@ def main():
         if name == 'Install-Suite.ps1':
             assert b"([Environment]::GetFolderPath('Programs'))" in data
             data = data.replace(b"([Environment]::GetFolderPath('Programs'))", b"$env:SUITE_MENU")
+        if name == 'Register-Updates.ps1':
+            old = b"'Business Suite Updates - ' + $user.User.Value"
+            assert old in data
+            data = data.replace(old, ("'" + task + " Updates'").encode())
+            data = data.replace(b'AddMinutes(2)', b'AddMinutes(90)')
         return data
 
     with tempfile.TemporaryDirectory(prefix='Suite Test ') as tmp:
@@ -51,6 +56,11 @@ def main():
             subprocess.run([exe, '/quiet'], env=dict(env, PIP_NO_INDEX='1'), check=True, timeout=300)
             assert marker.read_text() == 'Keep this'
             assert (root / 'Operations/server.mjs').stat().st_mtime_ns == stamp
+            assert (root / 'Updates/installed.json').exists()
+            subprocess.run(['powershell.exe', '-NoProfile', '-Command',
+                            f"$t=Get-ScheduledTask -TaskName '{task} Updates' -ErrorAction Stop; "
+                            "if ($t.Triggers.Count -ne 2 -or $t.Actions.Arguments -notmatch 'updater.py') { exit 1 }"],
+                           check=True)
             assert len(list((menu / 'Business Suite').glob('*.lnk'))) == 8
             (root / 'Operations/Launch.cmd').rename(root / 'Operations/renamed.cmd')
             refused = subprocess.run([exe, '/quiet'], env=env, capture_output=True, timeout=30)
@@ -59,7 +69,7 @@ def main():
             print('Fresh install, rerun and incomplete-folder protection passed.')
         finally:
             subprocess.run(['powershell.exe', '-NoProfile', '-Command',
-                            f"Get-ScheduledTask -TaskName '{task}' -ErrorAction SilentlyContinue | "
+                            f"Get-ScheduledTask -TaskName '{task}*' -ErrorAction SilentlyContinue | "
                             "Unregister-ScheduledTask -Confirm:$false"], check=True)
 
 

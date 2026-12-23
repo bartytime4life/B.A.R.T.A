@@ -129,6 +129,7 @@ try {
             }
         }
     } else { Write-Host 'Open Production Demand Desk from Start to initialize its monitor.' }
+    & (Join-Path $PSScriptRoot 'Register-Updates.ps1') -Root $root -Paths $paths -Python $task.Actions[0].Execute
     Write-Host 'All eight apps are ready. Open Start > Business Suite.'
     Write-Host "Next backup: $((Get-ScheduledTaskInfo -TaskName $taskName -TaskPath '\').NextRunTime)"
 } finally {
