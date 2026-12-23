@@ -582,7 +582,11 @@ try {
   await fill(p, "days", "56");
   await click(p, "Run simulation");
   await wait(p, "Outage simulation");
-  await wait(p, "2 linked products");
+  await p
+    .locator("dialog .stats > div")
+    .filter({ hasText: "Linked products" })
+    .getByText("2", { exact: true })
+    .waitFor();
   assert.equal((await state(p)).db.network.events.length, 0);
   await p.keyboard.press("Escape");
   await desk.waitForFunction(() =>
