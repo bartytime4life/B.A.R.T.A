@@ -117,6 +117,15 @@ test('R08 and R14 compare recorded payments only, separate partial payments from
   assert.deepEqual(codes(order({ sole_operator_mode: true })), ['R14']);
 });
 
+test('R14 is unavailable, not passed, when payments name no approver', () => {
+  const pay = row('payment', 'PAY-0001', { status: 'recorded', amount: 2000, approved_by: null, vendor_invoice: 'VI-0001' });
+  const result = run(bill(), order(), request(), pay);
+  const state = code => result.checks.find(c => c.code === code);
+  assert.equal(state('R08').state, 'partial');
+  assert.equal(state('R14').state, 'unavailable');
+  assert.match(state('R14').note, /do not name an approver/);
+});
+
 test('R09–R10 require the applicable catalog and compare units by item ID', () => {
   const item = row('item', 'A', { base_unit: 'each', status: 'active' });
   assert.deepEqual(codes(item, order()), []);

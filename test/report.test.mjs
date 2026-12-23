@@ -132,3 +132,11 @@ test('alignment files and the complete set match the shared LF-normalized checks
   }).join('');
   assert.equal(hash('sha256', set), manifest.set);
 });
+
+test('recorded payments follow their bill into the order and Sales trace, and void payments do not', () => {
+  const snapshot = demoSnapshot();
+  const refs = report => [report.orders.find(o => o.po === 'PO-4001').refs, report.sales.find(o => o.id === 'SO-1001').refs];
+  for (const list of refs(review(snapshot))) assert.ok(list.includes('PAY-0001') && !list.includes('PAY-0002'));
+  snapshot.events.find(e => e.id === 'PAY-0001').record.status = 'void';
+  for (const list of refs(review(snapshot))) assert.ok(!list.includes('PAY-0001'));
+});

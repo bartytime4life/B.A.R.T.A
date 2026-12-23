@@ -305,7 +305,8 @@ function inspect(action,id,push=true) {
   } else if(action==='record') {
     const r=report.records[id];
     heading=r.id; sub=labels[r.module]+' / '+title(r.type);
-    const v=last(r), linked= [...new Set([v.item,v.vendor,v.purchase_order,v.arrival,v.requisition,...(v.sources??[]),
+    const v=last(r), linked= [...new Set([v.item,v.vendor,v.purchase_order,v.arrival,v.requisition,v.vendor_invoice,
+      ...report.records.filter(p=>p.type==='payment' && last(p).vendor_invoice===r.id).map(p=>p.id),...(v.sources??[]),
       v.shipment,...(v.returns??[]),...(v.shipments??[]),
       ...(v.lines??[]).flatMap(l=>[l.mr,l.item,l.purchase_order,l.demand_signal])].filter(Boolean))];
     html=salesCards([r.id,...(v.sources??[])])+refs(linked)+relatedLines([r.id])+'<h3>Revision history</h3>'+r.versions.map((v,i)=>`<details ${i===0?'open':''}>

@@ -217,3 +217,13 @@ test('stock and pickup reminders remain reachable from a changed order and sale'
   assert.match(drawer.innerHTML,/exceeds current demand by 1/);
   assert.match(drawer.innerHTML,/SH-8003/);
 });
+
+test('a bill opens its payment and the payment opens its bill',()=>{
+  const {data,el,click}=screen();
+  const index=id=>data.records.findIndex(r=>r.id===id);
+  click('record',index('VI-7001'));
+  assert.match(el('drawer').innerHTML,new RegExp(`data-id="${index('PAY-0001')}">PAY-0001`));
+  click('record',index('PAY-0001'));
+  assert.match(el('drawer').innerHTML,new RegExp(`data-id="${index('VI-7001')}">VI-7001`));
+  assert.match(el('drawer').innerHTML,/\$672\.00/);
+});
