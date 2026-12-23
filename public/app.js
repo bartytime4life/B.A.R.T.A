@@ -130,10 +130,44 @@ async function start() {
   if (!session.user) return auth(session.setup);
   await refresh();
 }
+
+function startDrafts() {
+  const owner = data.user.login;
+  window.suiteDrafts?.start(['Sales', owner, data.user.role, data.site?.id], {
+    active: () => data?.user.login === owner,
+    root: () => drawer.open ? drawer : null,
+    context() {
+      const kind = $('#quote', drawer) ? 'quote' : '';
+      if (!kind) return null;
+      return {kind, id:active?.id, version:active?.version,
+        count:drawer.querySelectorAll('.line-block').length};
+    },
+    open(d) {
+      if (!canWrite() || drawer.open || parked?.owner === owner) return false;
+      if (d.kind !== 'quote' || !Number.isInteger(d.count) || d.count < 0 || d.count > 50) return false;
+      const record = data.orders.find(o => o.id === d.id);
+      if (d.id && (!record || record.version !== d.version)) return false;
+      editor(record || null);
+      $('#lines').innerHTML = Array.from({length:d.count}, () => lineRow()).join('');
+      return true;
+    },
+    after() {
+      editing = true;
+      $('input[name=customer]',drawer).readOnly = !!$('select[name=customerId]',drawer)?.value;
+      totals();
+    }
+  });
+}
+if (window.suiteDrafts) new MutationObserver(() => {
+  if (data && !drawer.open && !parked) window.suiteDrafts.discard();
+}).observe(drawer, {attributes:true,attributeFilter:['open']});
+
 async function refresh(force=false) {
   data = await api(force?'refresh':'state');
   render();
+  startDrafts();
 }
+
 function render() {
   const { user, site, demo } = data;
   const manager = user.role === 'manager';
@@ -467,6 +501,7 @@ function csv() {
 }
 async function mutate(payload) {
   const reply=await api('orders',payload);
+  window.suiteDrafts?.discard();
   editing=false;
   page='orders';
   query='';
@@ -525,9 +560,9 @@ async function execute(target) {
       if ($('#lines').children.length>=50) throw Error('Use up to 50 lines.');
       $('#lines').insertAdjacentHTML('beforeend',lineRow());
       $('#lines .line-block:last-child input').focus();
-      editing=true; totals(); return;
-    case 'remove': target.closest('.line-block').remove(); editing=true; totals(); return;
-    case 'logout': await api('logout',{}); data=null; page='orders'; query=''; filter='all'; return auth(false);
+      editing=true; totals(); window.suiteDrafts?.save(); return;
+    case 'remove': target.closest('.line-block').remove(); editing=true; totals(); window.suiteDrafts?.save(); return;
+    case 'logout': window.suiteDrafts?.stop(); await api('logout',{}); data=null; page='orders'; query=''; filter='all'; return auth(false);
     case 'addMember': return accountForm(true);
     case 'password': return accountForm(false);
     case 'confirm': case 'cancel': case 'revise': case 'send': {
