@@ -48,7 +48,18 @@ Look for the **Demand Desk** cloud near the clock or under the hidden icons arro
 
 From this folder run `node server.cjs` with Node 24. Open [the local operations desk](http://127.0.0.1:4387/). Stop it with Ctrl+C. The server binds to loopback and needs no packages. Use the numeric address shown in the terminal. Set PORT before startup to change the port.
 
-Choose **Create bicycle example** for a worked case or **Create desk** for a blank ledger with one of the ten business profiles. Use Settings before posting transactions. Each desk supports multiple products across 1–520 relative weeks. Inventory, supplier records, incoming orders, purchasing budget and work centers are shared inside a desk. Other desks stay independent. Existing single-product data opens automatically and saves in the new format on the next successful edit.
+Choose **Create bicycle example** for a worked case or **Create desk** to start with your own product, using one of the ten business profiles. See [Set up your first product](#set-up-your-first-product). Each desk supports multiple products across 1–520 relative weeks. Inventory, supplier records, incoming orders, purchasing budget and work centers are shared inside a desk. Other desks stay independent. Existing single-product data opens automatically and saves in the new format on the next successful edit.
+
+### Set up your first product
+
+1. Under **Start a business desk**, enter the business, the product, its unit and where it is made. Choose enough planning weeks to cover your longest supplier lead time plus the build. Twelve is the default.
+2. In **Settings → Bill of materials**, add each purchased part with the quantity one product uses, its cost and its lead time in weeks.
+3. In **Item policies**, set the minutes and weeks it takes to build the product, and any safety stock. An item can be renamed or removed here until it has stock, orders or sales. After that it stays, so its history keeps its name.
+4. In **Weekly capacity**, set the minutes your work center has each week. In **Financials**, set the hourly labor cost and the purchasing budget.
+5. In **Product settings**, enter the units you expect to sell each week.
+6. In **Inventory**, count what you have and post each amount in with the reason `Opening balance`.
+
+Type money as you would write it, such as `49.99`. The smallest amount is 0.01, so for a part that costs less, use a pack as the unit. Desk configuration and the register connection still use whole hundredths, where 4999 means 49.99.
 
 ### Plan a product family
 
@@ -130,7 +141,7 @@ Changes to demand, stock, orders or settings regenerate the plan. This does not 
 ### Desk controls
 
 1. **Settings** sets weekly forecasts, strategy, engineering approval, lead times, safety quantities, minutes and capacity. Advanced JSON supports extra BOM levels, cost rates and changing the finished output. Reference components by name. The starter input is illustrative. Set stocked to false for services completed without inventory. Production and distribution templates start with stock tracking. Change the template values to match the business.
-2. **Inventory** records opening balances, issues, completions and transfers. All locations count as available. Post production inputs and finished output separately. No automatic material consumption occurs.
+2. **Inventory** records opening balances, issues, completions and transfers. All locations count as available. **Record a build** adds finished units and takes their parts out of stock at the same location in one step. If a part is short, nothing is posted. It does not take out parts kept in Purchasing Manager, so record their use there. Unlock a locked production order once its output is recorded. Fulfilling a sale never uses up parts.
 3. **Purchasing** lets you register suppliers and prepare internal orders from MRP recommendations. Review the price, placement and arrival weeks, especially overdue suggestions. Only the remaining open quantity counts as inbound. Receiving posts stock immediately. Closing an order preserves prior receipts. No vendor message is sent.
 4. **Sales & POS** records gross sales. Fulfill partially or fully to consume remaining demand and, for stocked outputs, finished goods at a specific location. For an immediate retail sale, record fulfillment as well. Use **Change a sale** to cancel open units, record a return or correct a mistake. See [Changing a sale](#changing-a-sale). The adapter accepts new bookings only. Automatic checkout deductions are outside this version.
 5. **Overview** recalculates after changes. **Weekly planner** opens a simulation snapshot of the current desk. Return to Operations to change the saved plan.
@@ -239,7 +250,7 @@ The outer ID selects the desk. The item must match a product name. Use a distinc
 
 **Bullwhip** converts sales of each product to component quantities using its full BOM, then sums those quantities by week. The ratio divides variance of net PO quantities in placement weeks by variance of that combined demand. Cancelled quantities are excluded. Set the last observed week to exclude future weeks. If sales are constant, the ratio is undefined and changing orders trigger review. This short diagnostic cannot distinguish batching, lead times or seasonal effects.
 
-**Financials** values inventory and booked units at current standard material costs plus processing minutes at the configured hourly rate. The purchase budget subtracts received and open PO amounts at PO prices and new purchase proposals at standard cost. Labor appears separately. Unit fulfillment is fulfilled quantity divided by booked quantity. Capacity uses only center-weeks with load. Monetary inputs are integer hundredths, so 25000 means 250.00. Calculations are planning estimates, exclude tax and overhead, and do not post accounting entries.
+**Financials** values inventory and booked units at current standard material costs plus processing minutes at the configured hourly rate. The purchase budget subtracts received and open PO amounts at PO prices and new purchase proposals at standard cost. Labor appears separately. Unit fulfillment is fulfilled quantity divided by booked quantity. Capacity uses only center-weeks with load. Calculations are planning estimates, exclude tax and overhead, and do not post accounting entries.
 
 ### Storage and tests
 

@@ -68,6 +68,27 @@ const Ops = (() => {
     }
     return false;
   }
+  // An item with any of these keeps its name and stays on the desk.
+  function recorded(d,name){
+    return [d.moves,d.purchases,d.sales,d.locks??[]].some(list=>list.some(r=>r.item===name))||
+      !!linked(d,d.config.items.find(i=>i.name===name));
+  }
+  function renameItem(c,from,to){
+    const name=v=>v===from?to:v;
+    return {...c,products:c.products.map(p=>({...p,name:name(p.name)})),
+      items:c.items.map(i=>({...i,name:name(i.name),...i.parts&&{parts:Object.fromEntries(Object.entries(i.parts).map(([k,n])=>[name(k),n]))}})),
+      ...c.calendars&&{calendars:c.calendars.map(v=>v.transitions?{...v,transitions:v.transitions.map(t=>({...t,from:name(t.from),to:name(t.to)}))}:v)}};
+  }
+  // Removing a product also removes the parts that only it used.
+  function removeItem(d,gone){
+    const c=d.config,products=c.products.filter(p=>p.name!==gone);
+    check(products.length,"Keep at least one product. Rename this one, or add its replacement first.");
+    const items=c.items.filter(i=>i.name!==gone).map(i=>i.parts?{...i,parts:Object.fromEntries(Object.entries(i.parts).filter(([k])=>k!==gone))}:i);
+    const kept=items.filter(i=>products.some(p=>uses({items},p.name,i.name))),names=new Set(kept.map(i=>i.name));
+    for(const i of c.items)check(names.has(i.name)||!recorded(d,i.name),i.name+" has stock, orders or sales recorded, so it stays on the desk.");
+    return {...c,products,items:kept,
+      ...c.calendars&&{calendars:c.calendars.map(v=>v.transitions?{...v,transitions:v.transitions.filter(t=>names.has(t.from)&&names.has(t.to))}:v)}};
+  }
   const sum = xs => xs.reduce((a,b)=>a+b,0);
   function check(ok,msg){ if(!ok) throw Error(msg); }
   function num(n,min=0,max=1e9){
@@ -168,7 +189,7 @@ const Ops = (() => {
       name+" is kept in Purchasing Manager. Record its stock and orders there.");
     function move(name,qty,location,reason){
       check(d.locations.includes(location),"Unknown location");
-      check(balance(d,name,location)+qty>=0,"Insufficient stock here");
+      check(balance(d,name,location)+qty>=0,"Insufficient stock of "+name+" at "+location+". It has "+balance(d,name,location)+".");
       d.moves.push({item:name,qty,location,reason,time:new Date().toISOString()});
     }
     switch(a.type){
@@ -190,9 +211,10 @@ const Ops = (() => {
         check(!c.weekStart||next.weekStart,"Keep the Week 1 Monday. Shared dates depend on it.");
         for(const i of next.items)i.id??=c.items.find(j=>j.name===i.name)?.id;
         if(d.sales.length||d.moves.length||d.purchases.length||d.shared){
+          const used=name=>recorded(d,name);
           check(c.currency===next.currency&&
-            c.items.every(i=>next.items.some(j=>i.name===j.name&&!!i.center===!!j.center))&&
-            c.products.every(p=>next.products.some(q=>p.name===q.name&&p.unit===q.unit&&p.stocked===q.stocked)),
+            c.items.every(i=>!used(i.name)||next.items.some(j=>i.name===j.name&&!!i.center===!!j.center))&&
+            c.products.every(p=>!used(p.name)||next.products.some(q=>p.name===q.name&&p.unit===q.unit&&p.stocked===q.stocked)),
             "Preserve recorded products, items, units, fulfillment type and currency.");
         }
         if(next.horizon<c.horizon)resize(c,next.horizon);
@@ -231,6 +253,16 @@ const Ops = (() => {
           check(["in","out"].includes(a.direction),"Select in or out");
           move(a.item,a.direction==="in"?qty:-qty,a.location,label(a.reason));
         }
+        break;
+      }
+      // Finished output goes in and its parts come out together, or nothing is posted.
+      case "build":{
+        check(item?.center,"Choose a made item");
+        check(c.products.find(p=>p.name===item.name)?.stocked!==false,item.name+" is not kept in stock.");
+        const qty=num(a.qty,1),reason="Built "+qty+" "+item.name;
+        for(const [part,n] of Object.entries(item.parts??{}))
+          if(!linked(d,c.items.find(i=>i.name===part)))move(part,-num(qty*n,1),a.location,reason);
+        move(item.name,qty,a.location,reason);
         break;
       }
       case "supplier": case "supplierAccess":{
@@ -536,6 +568,6 @@ const Ops = (() => {
     return {input,result,stats,signals,revenue,margin,inventory,committed,outstanding,proposals,labor,overtimeMinutes,
       budgetLeft:c.budget-committed-proposals};
   }
-  return {inbound,linked,create,change,upgrade,analyze,balance,normalize,resize,supplierDrive,saleUnits};
+  return {inbound,linked,recorded,renameItem,removeItem,create,change,upgrade,analyze,balance,normalize,resize,supplierDrive,saleUnits};
 })();
 if(typeof module!=="undefined") module.exports=Ops;
