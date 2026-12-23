@@ -1,0 +1,204 @@
+import { createServer } from 'node:http';
+import { createServer as createTLS } from 'node:https';
+import { readFileSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { spawn } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+import { Accounts } from './lib/accounts.mjs';
+import { Board } from './lib/board.mjs';
+import { configuration } from './lib/config.mjs';
+import { demoSnapshot } from './lib/demo.mjs';
+import { Problem, requireThat } from './lib/problem.mjs';
+import { readSite, readSnapshot } from './lib/reader.mjs';
+import { digestOf, readReport, siteDate } from './lib/report.mjs';
+import { duties, kinds, readWork } from './lib/steps.mjs';
+
+const files = new Map([['/', ['index.html','text/html']], ['/style.css',['style.css','text/css']],
+  ['/app.js',['app.js','text/javascript']], ['/mark.svg',['mark.svg','image/svg+xml']]]);
+const headers = {
+  'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'no-referrer',
+  'Cross-Origin-Resource-Policy':'same-origin', 'X-Frame-Options':'DENY',
+  'Content-Security-Policy':"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+};
+
+async function body(req) {
+  requireThat(req.headers['content-type']?.split(';')[0] === 'application/json', 'JSON required.', 415);
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    requireThat(size <= 64 * 1024, 'Request too large.', 413);
+    chunks.push(chunk);
+  }
+  let value;
+  try { value = JSON.parse(Buffer.concat(chunks).toString()); } catch { throw new Problem('Invalid JSON.'); }
+  requireThat(value && typeof value === 'object' && !Array.isArray(value), 'Expected a JSON object.');
+  return value;
+}
+
+// Billing steps need a person to confirm them. On a site with years of history,
+// only ask about goods that moved shortly before Workflow was first used.
+const lookback = 30;
+const demoTeam = [['alex','manager',['buyer','receiver']], ['jordan','member',['payables_clerk']],
+  ['casey','member',['shipper','planner']], ['riley','member',['purchase_approver','payment_approver']]];
+
+export function buildServer(config) {
+  const { demo, origin, home, root } = config;
+  const site = demo ? demoSnapshot().site : root ? readSite(root) : null;
+  if (home) mkdirSync(home, { recursive:true, mode:0o700 });
+  const db = new DatabaseSync(home ? join(home, 'workflow.sqlite') : ':memory:');
+  let board, accounts, since;
+  try {
+    // One Workflow process owns this file, so two copies cannot both follow
+    // the records or keep a disabled account signed in.
+    db.exec(`PRAGMA locking_mode=EXCLUSIVE; BEGIN EXCLUSIVE;
+      CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY,value TEXT NOT NULL); COMMIT;`);
+    accounts = new Accounts(db);
+    if (origin && accounts.empty()) throw Error('Start locally without WORKFLOW_ORIGIN and create the first manager first.');
+    const setting = key => db.prepare('SELECT value FROM settings WHERE key=?').get(key)?.value;
+    const pinned = setting('site');
+    if (pinned && pinned !== site?.site) throw Error('Restore the original WORKFLOW_DATA_ROOT for this Workflow database.');
+    if (site && !pinned) {
+      const today = demo ? '2026-12-22' : siteDate(site.time_zone);
+      const start = new Date(Date.parse(today) - lookback * 86400000).toISOString().slice(0,10);
+      const put = db.prepare('INSERT INTO settings VALUES(?,?)');
+      put.run('site', site.site);
+      put.run('since', start);
+    }
+    since = setting('since');
+    board = new Board(db);
+    if (demo) for (const [login, role, list] of demoTeam) {
+      db.prepare("INSERT INTO users(login,role,salt,password,duties) VALUES(?,?,'',x'',?)").run(login, role, JSON.stringify(list));
+    }
+  } catch (error) { db.close(); throw error; }
+
+  // Read every feed, then bring the task list up to date with it.
+  let cache, cachedAt = 0;
+  function records(fresh = false) {
+    if (!site) return { site:null, today:siteDate('UTC'), feeds:{}, sales:[] };
+    if (cache && (demo || (!fresh && Date.now() - cachedAt < 5000))) return cache;
+    cache = null;
+    let snapshot, found;
+    try {
+      snapshot = demo ? demoSnapshot() : readSnapshot(root);
+      found = demo ? { state:'sample', issue:null, report:JSON.parse(readFileSync(new URL('./lib/demo-report.json', import.meta.url))) }
+        : readReport(root, snapshot.site);
+    } catch (error) {
+      console.error('Shared folder could not be read:', error.message);
+      throw new Problem('Check the shared site folder and site.json.', 503);
+    }
+    requireThat(snapshot.site.site === site.site, 'The shared site changed. Restore the original site.', 503);
+    const today = demo ? '2026-12-22' : siteDate(snapshot.site.time_zone);
+    const { report } = found;
+    const work = readWork(snapshot, report, { today, since });
+    board.sync(work);
+    const { name, time_zone } = snapshot.site;
+    const feeds = Object.fromEntries(Object.entries(snapshot.feeds).map(([m, f]) =>
+      [m, { state:demo ? 'sample' : f.state, records:f.records, latestAt:f.latestAt, issue:f.issues[0] ?? null, types:f.types }]));
+    feeds.operations = { state:found.state, records:report?.findings.length ?? 0, latestAt:report?.today ?? null, issue:found.issue, types:[],
+      // Say so when the other apps have published since Operations last looked.
+      stale:!!report && !demo && report.digest !== digestOf(site.site, report.today, snapshot) };
+    cache = { site:{ site:site.site, name, time_zone }, today, feeds, sales:work.sales };
+    cachedAt = Date.now();
+    return cache;
+  }
+  const cookieName = origin ? '__Host-workflow' : 'workflow_local';
+  const cookie = id => cookieName + '=' + id + '; HttpOnly; SameSite=Strict; Path=/' +
+    (origin ? '; Secure' : '') + (id ? '' : '; Max-Age=0');
+
+  async function handle(req,res) {
+    const expected = origin || 'http://127.0.0.1:' + req.socket.localPort;
+    const send = (value, status = 200, type = 'application/json') => {
+      res.writeHead(status, { ...headers, 'Content-Type':type + '; charset=utf-8' });
+      res.end(type === 'application/json' ? JSON.stringify(value) : value);
+    };
+    try {
+      requireThat(req.headers.host === new URL(expected).host && (!req.headers.origin || req.headers.origin === expected) &&
+        req.headers['sec-fetch-site'] !== 'cross-site', 'Open the configured Workflow address.', 403);
+      const route = req.url;
+      const post = req.method === 'POST';
+      requireThat(post || req.method === 'GET', 'Unsupported method.', 405);
+      if (post) requireThat(req.headers.origin === expected, 'Use the Workflow page for changes.', 403);
+      if (!post && files.has(route)) {
+        const [file,type] = files.get(route);
+        return send(readFileSync(new URL('./public/' + file, import.meta.url)), 200, type);
+      }
+      const input = post ? await body(req) : null;
+      const key = (req.headers.cookie || '').split(/; */).find(s => s.startsWith(cookieName + '='))?.slice(cookieName.length+1);
+      const user = demo ? { login:'alex', role:'manager', duties:accounts.list().find(u => u.login === 'alex').duties } : accounts.current(key);
+      if (!post && route === '/api/session') return send({ demo:!!demo, setup:!demo && accounts.empty(), user });
+      if (!demo && post && (route === '/api/setup' || route === '/api/login')) {
+        const setup = route === '/api/setup';
+        if (setup) requireThat(!origin && accounts.empty(), 'Setup is available on the host only, before first sign-in.', 403);
+        const next = setup ? await accounts.create({ ...input, duties:Object.keys(duties) },true) : await accounts.verify(input);
+        accounts.sessions.delete(key);
+        res.setHeader('Set-Cookie', cookie(accounts.session(next)));
+        return send({ user:next });
+      }
+      if (post && route === '/api/logout') {
+        accounts.sessions.delete(key);
+        res.setHeader('Set-Cookie',cookie(''));
+        return send({ ok:true });
+      }
+      requireThat(user, 'Sign in again.', 401);
+      if (!post && ['/api/state','/api/refresh'].includes(route)) {
+        const data = records(route === '/api/refresh');
+        const team = accounts.list();
+        return send({ ...data, user, demo:!!demo, links:config.links, duties, since:since ?? null,
+          pages:Object.fromEntries(Object.entries(kinds).map(([k, { page }]) => [k, page ?? null])), tasks:board.list(),
+          people:team.filter(u => u.active && u.role !== 'viewer').map(({ login, duties }) => ({ login, duties })),
+          team:user.role === 'manager' ? team : [] });
+      }
+      if (!post && /^\/api\/history\/\d{1,15}$/.test(route)) return send(board.history(Number(route.split('/').pop())));
+      if (post && route === '/api/password' && !demo) {
+        await accounts.password(input, user);
+        res.setHeader('Set-Cookie', cookie(''));
+        return send({ ok:true });
+      }
+      if (post && route === '/api/team' && !demo) {
+        requireThat(user.role === 'manager', 'Manager access required.', 403);
+        if (input.action === 'toggle') {
+          accounts.toggle(input, user);
+          if (!input.active) board.releaseAll(input.login.toLowerCase(), user.login);
+        } else if (input.action === 'duties') accounts.setDuties(input);
+        else await accounts.create(input);
+        return send({ ok:true });
+      }
+      if (post && route === '/api/tasks') {
+        requireThat(user.role !== 'viewer', 'Read-only access.', 403);
+        const task = input.action === 'create' ? board.create(input, user) : board.change(input, user, accounts);
+        return send({ id:task.id, version:task.version, state:task.state });
+      }
+      throw new Problem('Not found.', 404);
+    } catch (error) {
+      if (error instanceof Problem) return send({ error:error.message }, error.status);
+      console.error('Workflow request failed:', error.code ?? error.name);
+      return send({ error:'Workflow could not complete the request. Refresh and check the server.' }, 500);
+    }
+  }
+  const server = config.tls ? createTLS(config.tls,handle) : createServer(handle);
+  // Follow the records while nobody is looking, so the history has true times.
+  const follow = root && setInterval(() => {
+    try { records(true); } catch (error) { console.error('Could not follow the shared records:', error.message); }
+  }, 5 * 60_000).unref();
+  server.once('close', () => { clearInterval(follow); db.close(); });
+  return server;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.umask(0o077);
+  const { values } = parseArgs({ options:{ demo:{type:'boolean'},open:{type:'boolean'} } });
+  const config = configuration(process.env, values.demo);
+  const url = config.origin || 'http://127.0.0.1:' + config.port;
+  const server = buildServer(config);
+  server.listen(config.port, config.host, () => {
+    console.log(config.demo ? 'Workflow demo · resets when stopped' : 'Workflow', url);
+    if (values.open) {
+      const launch = { win32:['rundll32.exe','url.dll,FileProtocolHandler'], darwin:['open'] }[process.platform] ?? ['xdg-open'];
+      spawn(launch[0], [...launch.slice(1),url], { stdio:'ignore' }).on('error',()=>console.log('Open',url)).unref();
+    }
+  });
+  for (const signal of ['SIGTERM','SIGINT']) process.once(signal, () => server.close());
+}

@@ -1,0 +1,310 @@
+{
+  "schema": "operations.report/1",
+  "demo": true,
+  "today": "2026-12-22",
+  "site": {
+    "site": "smoky-hill-demo",
+    "name": "Smoky Hill Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "spec": "0.2.3"
+  },
+  "soleOperator": "Sole-operator status unverified",
+  "feeds": {
+    "desk": {
+      "state": "verified",
+      "batches": 14,
+      "records": 13,
+      "latestAt": "2026-12-22T15:00:00.000Z",
+      "issues": [],
+      "types": [
+        "demand_signal",
+        "material_requirement"
+      ]
+    },
+    "purchasing": {
+      "state": "verified",
+      "batches": 20,
+      "records": 33,
+      "latestAt": "2026-12-21T17:00:00.000Z",
+      "issues": [],
+      "types": [
+        "item",
+        "purchase_order",
+        "receipt",
+        "requisition",
+        "stock_balance",
+        "vendor"
+      ]
+    },
+    "ledger": {
+      "state": "verified",
+      "batches": 4,
+      "records": 3,
+      "latestAt": "2026-12-22T19:00:00.000Z",
+      "issues": [],
+      "types": [
+        "vendor_invoice"
+      ]
+    },
+    "shipping": {
+      "state": "verified",
+      "batches": 10,
+      "records": 13,
+      "latestAt": "2026-12-22T16:00:00.000Z",
+      "issues": [],
+      "types": [
+        "arrival",
+        "shipment"
+      ]
+    }
+  },
+  "metrics": {
+    "needs": [
+      "MR-1002",
+      "MR-1003",
+      "MR-1004",
+      "MR-1007",
+      "MR-1008"
+    ],
+    "orders": [
+      "PO-4002",
+      "PO-4003",
+      "PO-4008"
+    ],
+    "dock": [
+      "AV-5003"
+    ],
+    "balance": 427800
+  },
+  "checks": [
+    {
+      "code": "R01",
+      "title": "Purchase order line with no material requirement and no not-for-production mark",
+      "resolver": "buyer",
+      "state": "checked",
+      "note": "Checked against the latest published records."
+    },
+    {
+      "code": "R02",
+      "title": "Material requirement open past its release date with no requisition",
+      "resolver": "buyer",
+      "state": "checked",
+      "note": "Checked against the latest published records."
+    },
+    {
+      "code": "R03",
+      "title": "Requirement quantity changed after it was ordered",
+      "resolver": "planner",
+      "state": "partial",
+      "note": "Only changes with a published quantity at order time and a subsequent revision are comparable."
+    },
+    {
+      "code": "R04",
+      "title": "Receipt quantity different from the order line when the order is closed",
+      "resolver": "receiver",
+      "state": "partial",
+      "note": "Uses the order’s cumulative received quantity. Older receipts may lack published lines."
+    },
+    {
+      "code": "R05",
+      "title": "Receipt older than the allowed days with no vendor invoice",
+      "resolver": "payables_clerk",
+      "state": "partial",
+      "note": "Ledger shares order-linked bills only. Receipt coverage is by order line."
+    },
+    {
+      "code": "R06",
+      "title": "Vendor invoice with no purchase order",
+      "resolver": "payables_clerk",
+      "state": "partial",
+      "note": "Only published bills are visible. Unlinked charges on a linked bill are allowed."
+    },
+    {
+      "code": "R07",
+      "title": "Invoiced quantity or price outside tolerance of order and receipt",
+      "resolver": "payables_clerk",
+      "state": "partial",
+      "note": "Compares cumulative billed units to ordered and received units. Partial billing is allowed. Unit price must exceed both 1% and $5 variance to flag."
+    },
+    {
+      "code": "R08",
+      "title": "Payment without an approved, matched vendor invoice, or an invoice paid twice",
+      "resolver": "payment_approver",
+      "state": "unavailable",
+      "note": "Needs verified payment data."
+    },
+    {
+      "code": "R09",
+      "title": "Vendor, item or account ID unknown or inactive in its owning module",
+      "resolver": "site_admin",
+      "state": "partial",
+      "note": "Reference checks use published catalogs only • vendor, item."
+    },
+    {
+      "code": "R10",
+      "title": "Same record ID with different content in two modules, or a currency or unit mismatch",
+      "resolver": "site_admin",
+      "state": "partial",
+      "note": "Only visible identifiers, currencies and explicitly supplied item units are comparable."
+    },
+    {
+      "code": "R11",
+      "title": "Outbox batch missing, out of sequence, altered, or failing its checksum",
+      "resolver": "site_admin",
+      "state": "checked",
+      "note": "Checked against the latest published records."
+    },
+    {
+      "code": "R12",
+      "title": "Accounts payable control account different from the sum of unpaid vendor invoices",
+      "resolver": "payables_clerk",
+      "state": "unavailable",
+      "note": "Ledger does not publish the payables control balance or all unpaid bills."
+    },
+    {
+      "code": "R13",
+      "title": "Stock value in purchasing different from the inventory account in Ledger",
+      "resolver": "payables_clerk",
+      "state": "unavailable",
+      "note": "Inventory ledger balances and matching valuation dates are not published."
+    },
+    {
+      "code": "R14",
+      "title": "Requester of a purchase also approved its payment, or sole-operator mode was on",
+      "resolver": "site_admin",
+      "state": "unavailable",
+      "note": "No complete payment-to-request evidence. Only explicit sole-operator flags can establish use."
+    },
+    {
+      "code": "R15",
+      "title": "Arrival older than the allowed days with no receipt",
+      "resolver": "receiver",
+      "state": "partial",
+      "note": "Manual matches may be local to Shipping. Review existing receipts before posting."
+    },
+    {
+      "code": "R16",
+      "title": "Receipt quantity different from its arrival",
+      "resolver": "receiver",
+      "state": "checked",
+      "note": "Checked against the latest published records."
+    },
+    {
+      "code": "R17",
+      "title": "Shipment older than the allowed days with no customer invoice",
+      "resolver": "payables_clerk",
+      "state": "unavailable",
+      "note": "Customer invoices are private to Ledger. Review unbilled shipments and credits in Ledger."
+    },
+    {
+      "code": "R18",
+      "title": "More units shipped than the demand signal asked for",
+      "resolver": "shipper",
+      "state": "partial",
+      "note": "Subtracts only matched returns counted by Desk. Sales with conflicting return links are withheld."
+    },
+    {
+      "code": "OPS01",
+      "title": "Sale shipment cancelled after dispatch",
+      "resolver": "payables_clerk",
+      "state": "partial",
+      "note": "Uses published shipment revisions only. This reminder remains after a billing correction because Ledger does not share customer invoices or credits."
+    },
+    {
+      "code": "OPS02",
+      "title": "Return conflicts with the original movement or sale",
+      "resolver": "receiver",
+      "state": "partial",
+      "note": "Uses published lines and Desk acknowledgments. Inspect stock and credit decisions in the owning apps."
+    },
+    {
+      "code": "OPS03",
+      "title": "Customer return cancelled after it was recorded",
+      "resolver": "payables_clerk",
+      "state": "partial",
+      "note": "A cancellation in Shipping does not establish whether a customer credit was issued or reversed in Ledger."
+    }
+  ],
+  "findings": [
+    {
+      "code": "OPS01",
+      "severity": "high",
+      "title": "Check billing for a cancelled shipment",
+      "detail": "SH-8004 was marked shipped for 3 × RIVER-27, then cancelled. Customer invoice status is unknown.",
+      "action": "Look up the shipment in Ledger. Check for an invoice and any credit or reversal before rebilling or shipping again.",
+      "refs": [
+        "SH-8004",
+        "DS-2003"
+      ],
+      "resolver": "payables_clerk",
+      "key": "aeecbfcc0230ca97526c20cd9d8088c589d421387c37a7cd0439fdf1740035fe"
+    },
+    {
+      "code": "R02",
+      "severity": "high",
+      "title": "Release date passed",
+      "detail": "MR-1004 had a release date of 2026-12-14 for 36 of BRAKE-H. No active requisition links to it.",
+      "action": "Check supply in Demand Desk and review a request in Purchasing.",
+      "refs": [
+        "MR-1004",
+        "BRAKE-H"
+      ],
+      "resolver": "buyer",
+      "key": "0f990e86cd2efd63a54cc8509ba522ba86ab0a5fc2d6e3c15f5f5c157a53dca0"
+    },
+    {
+      "code": "R07",
+      "severity": "high",
+      "title": "Bill needs a three-way review",
+      "detail": "PO-4002 line 1 • 42 billed, 48 ordered, 36 received, unit price $98.00 vs $87.00 ordered.",
+      "action": "Check delivery timing, credits and approved prices in Ledger and Purchasing.",
+      "refs": [
+        "PO-4002",
+        "VI-7002"
+      ],
+      "resolver": "payables_clerk",
+      "key": "68d11a86dd01dbc65a11ea3572c97cc0b1fe3956d013fc167c978d8687dfa966"
+    },
+    {
+      "code": "R03",
+      "severity": "medium",
+      "title": "Requirement changed after ordering",
+      "detail": "MR-1002 changed from 48 to 60 after PO-4002 was ordered.",
+      "action": "Compare open commitments with the revised plan before ordering more.",
+      "refs": [
+        "MR-1002",
+        "PO-4002"
+      ],
+      "resolver": "planner",
+      "key": "e4c9f21fb04bce4b77218b2f4779fca3b3a01f5f08c19ef628b514a36087f601"
+    },
+    {
+      "code": "R05",
+      "severity": "medium",
+      "title": "Receipt awaits a bill",
+      "detail": "GR-6005 is 13 days old. No active bill links to PO-4005 line 1.",
+      "action": "Look for an unlinked bill in Ledger before entering a new one.",
+      "refs": [
+        "GR-6005",
+        "PO-4005"
+      ],
+      "resolver": "payables_clerk",
+      "key": "5a69d44b8398b5ca86215dce6fee6b41a5fc30ddab22e458a6aa42bd022ac512"
+    },
+    {
+      "code": "R15",
+      "severity": "medium",
+      "title": "Arrival lacks a published receipt link",
+      "detail": "AV-5003 arrived 4 days ago with no linked posted receipt.",
+      "action": "Look for an existing receipt before posting the arrival in Purchasing.",
+      "refs": [
+        "AV-5003",
+        "PO-4003"
+      ],
+      "resolver": "receiver",
+      "key": "50482ee8d85875303b1574cff4a55323ebbec5fef2abcb218749f04c92de2a18"
+    }
+  ],
+  "digest": "c8bffe883bd64ae61d2265e1fd62755dfc684952f30cae8d73c2b7a71a9e3e4e"
+}

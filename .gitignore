@@ -18,3 +18,6 @@ test-results/
 __pycache__/
 .DS_Store
 Thumbs.db
+dist/
+*.log
+*.pfx
