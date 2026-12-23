@@ -1,0 +1,95 @@
+[
+ {
+  "id": "SO-1008",
+  "customer": "Flint Hills Outfitters",
+  "stage": "sent",
+  "total": 920000,
+  "units": 10,
+  "item": "Trail 29",
+  "balance": {
+   "dispatched": 4,
+   "counted": 4,
+   "packed": 0,
+   "applied": 0,
+   "unconfirmed": 0,
+   "remaining": 6
+  }
+ },
+ {
+  "id": "SO-1007",
+  "customer": "Riverbend Bikes",
+  "stage": "quote",
+  "total": 387000,
+  "units": 6,
+  "item": "City commuter",
+  "balance": null
+ },
+ {
+  "id": "SO-1006",
+  "customer": "Summit Trail Co.",
+  "stage": "confirmed",
+  "total": 298000,
+  "units": 2,
+  "item": "Cargo bike",
+  "balance": null
+ },
+ {
+  "id": "SO-1005",
+  "customer": "Wheatland Rentals",
+  "stage": "quote",
+  "total": 460000,
+  "units": 5,
+  "item": "Trail 29",
+  "balance": null
+ },
+ {
+  "id": "SO-1004",
+  "customer": "Blue Stem Supply",
+  "stage": "sent",
+  "total": 774000,
+  "units": 12,
+  "item": "City commuter",
+  "balance": {
+   "dispatched": 2,
+   "counted": 2,
+   "packed": 0,
+   "applied": 1,
+   "unconfirmed": 0,
+   "remaining": 11
+  }
+ },
+ {
+  "id": "SO-1003",
+  "customer": "Riverbend Bikes",
+  "stage": "confirmed",
+  "total": 632000,
+  "units": 8,
+  "item": "Roadster",
+  "balance": null
+ },
+ {
+  "id": "SO-1002",
+  "customer": "Cedar Creek Cycles",
+  "stage": "quote",
+  "total": 258000,
+  "units": 4,
+  "item": "City commuter",
+  "balance": null
+ },
+ {
+  "id": "SO-1001",
+  "customer": "Tallgrass Tours",
+  "stage": "sent",
+  "total": 736000,
+  "units": 8,
+  "item": "Trail 29",
+  "balance": {
+   "dispatched": 8,
+   "counted": 8,
+   "packed": 0,
+   "applied": 0,
+   "unconfirmed": 0,
+   "remaining": 0
+  }
+ }
+]
