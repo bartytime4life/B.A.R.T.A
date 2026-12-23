@@ -751,11 +751,29 @@ function saleChanges(open){
     node(a,"strong","Return fulfilled units");
     node(a,"p","Stocked products go back to the location you choose. Post a stock movement out for damaged units.");
     const list=names(filled),outcomes=["Refunded","Still owed to customer"];
-    form(a,{sale:["Sale to return",list],qty:["Units returned","number",1],outcome:["Outcome",outcomes],
+    let sources;
+    const pick=form(a,{sale:["Sale to return",list],from:["Fulfillment source",[]],qty:["Units returned","number",1],outcome:["Outcome",outcomes],
       ...(filled.some(s=>c.products.find(p=>p.name===s.item).stocked)?{location:["Return to",d.locations]}:{}),reason:["Return reason"]},"Record return",v=>{
-      const s=filled[list.indexOf(v.sale)];
-      save({type:"returnSale",source:s.source,id:s.id,qty:v.qty,refund:v.outcome===outcomes[0],location:v.location,reason:v.reason});
+      const s=filled[list.indexOf(v.sale)],{shipment,line}=sources[v.from];
+      save({type:"returnSale",source:s.source,id:s.id,shipment,line,qty:v.qty,refund:v.outcome===outcomes[0],location:v.location,reason:v.reason});
     });
+    const hint=node(a,"p");
+    pick.qty.min=1;
+    pick.from.onchange=()=>pick.qty.max=sources[pick.from.value]?.qty??"";
+    pick.sale.onchange=()=>{
+      sources=Ops.returnSources(d,filled[list.indexOf(pick.sale.value)]);
+      pick.from.replaceChildren();
+      if(sources.length>1)pick.from.add(new Option("Choose a source",""));
+      sources.forEach(({shipment,line,qty,review},i)=>{
+        const name=shipment?(shipment+(line?" · line "+line:"")):review?"Earlier fulfillment":"Manual fulfillment";
+        pick.from.add(new Option(name+" · "+n(qty)+(qty===1?" unit":" units"),i));
+      });
+      hint.textContent=sources.some(v=>v.review)?"Check earlier returns against your records before adjusting this sale.":
+        sources.length>1?"For goods from different shipments, record one return per source.":"";
+      pick.qty.value=1;
+      pick.from.onchange();
+    };
+    pick.sale.onchange();
   }
   node(a,"strong","Correct a mistake");
   const all=d.sales.slice().reverse(),list=names(all);
@@ -775,7 +793,8 @@ function saleChanges(open){
       const show=v=>k==="price"?cash(v):k==="week"?"W"+v:typeof v==="number"?n(v):v;
       return ({item:"Product",week:"Week",qty:"Units",price:"Price"})[k]+" "+show(e.before[k])+" → "+show(e.after[k]);
     }).join(", ");
-  if(history.length)table(card("Sale changes"),["Time","Sale","Change","Reason"],history.map(e=>[new Date(e.time).toLocaleString(),e.sale,describe(e),e.reason]));
+  if(history.length)table(card("Sale changes"),["Time","Sale","Change","Reason"],history.map(e=>[new Date(e.time).toLocaleString(),e.sale,
+    describe(e)+(e.shipment?" · "+e.shipment+(e.line?" · line "+e.line:""):""),e.reason]));
 }
 let shipping={customers:[],waiting:[],problems:[]};
 const buyerLabel=v=>v.id+" · "+v.name;
@@ -819,9 +838,15 @@ function shipmentCards(){
   for(const v of shipping.waiting){
     if(v.kind==="return"){returnCard(v);continue}
     const names=v.lines.map(l=>n(l.qty)+" × "+(d.sales.find(s=>s.signal===l.signal)?.item??l.item)+" ("+l.signal+")");
-    const a=card("Shipment "+v.id+" is not counted yet",v.reason);
+    const a=card(v.cancelled?"Cancelled shipment "+v.id:"Shipment "+v.id+" is not counted yet",v.reason);
     node(a,"p","Shipped "+v.date+" · "+names.join(", "));
     if(viewOnly())continue;
+    if(v.cancelled){
+      if(v.review)button(a,"Corrected by hand",()=>{
+        if(confirm("Have you reconciled "+v.id+"? Closing it leaves stock and fulfilled units unchanged."))save({type:"shipment",shipment:v.id,recorded:true,cancelled:true});
+      });
+      continue;
+    }
     if(d.locations.length>1)form(a,{location:["Taken from",d.locations]},"Count shipment",f=>save({type:"shipment",shipment:v.id,location:f.location}));
     button(a,"Already recorded here",()=>{
       if(confirm("Close "+v.id+" without changing stock or fulfilled units? Use this when someone already recorded these units with Fulfill."))save({type:"shipment",shipment:v.id,recorded:true});
@@ -831,7 +856,7 @@ function shipmentCards(){
 function returnCard(v){
   const items=v.lines.map(l=>({...l,name:d.sales.find(s=>s.signal===l.signal)?.item??l.item}));
   const a=card((v.cancelled?"Cancelled return ":"Customer return ")+v.id,v.reason);
-  node(a,"p","Returned "+v.date+" · "+items.map(l=>n(l.qty)+" × "+l.name+(l.damaged?", "+n(l.damaged)+" damaged":"")+" ("+l.signal+")").join(", "));
+  node(a,"p","Returned "+v.date+" · "+v.shipment+" · "+items.map(l=>"line "+l.line+" · "+n(l.qty)+" × "+l.name+(l.damaged?", "+n(l.damaged)+" damaged":"")+" ("+l.signal+")").join(", "));
   if(viewOnly())return;
   if(!v.cancelled){
     const outcomes=["Refunded","Still owed to customer"];

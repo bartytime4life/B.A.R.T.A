@@ -17,7 +17,7 @@ function startShipping({root,desk,write,every=15000,paused=()=>false}){
       return last;
     }
   }
-  const returning=v=>({type:"return",arrival:{id:v.id,status:v.status,lines:v.lines}});
+  const returning=v=>({type:"return",arrival:{id:v.id,status:v.status,shipment:v.shipment,lines:v.lines}});
   function refresh(){
     if(paused())return;
     const before=problems.join();
@@ -33,8 +33,8 @@ function startShipping({root,desk,write,every=15000,paused=()=>false}){
       for(const arrival of returns.sort((a,b)=>a.id.localeCompare(b.id))){
         const current=desk(),known=!!current.data.returns?.some(r=>r.id===arrival.id),cancelled=arrival.status==="cancelled";
         if(known!==cancelled)continue;
-        const wait=reason=>waiting.push({id:arrival.id,kind:"return",cancelled,date:arrival.arrived_date,reason,
-          lines:arrival.lines.map(l=>({signal:l.demand_signal,item:l.item,qty:l.qty,damaged:l.damaged_qty}))});
+        const wait=reason=>waiting.push({id:arrival.id,kind:"return",shipment:arrival.shipment,cancelled,date:arrival.arrived_date,reason,
+          lines:arrival.lines.map(l=>({signal:l.demand_signal,item:l.item,qty:l.qty,damaged:l.damaged_qty,line:l.po_line}))});
         if(!cancelled){wait("Say whether the customer is refunded or still owed these units.");continue}
         const action=returning(arrival);
         let next;
@@ -51,7 +51,9 @@ function startShipping({root,desk,write,every=15000,paused=()=>false}){
         let next;
         try{next=Ops.change(current.data,action)}
         catch(e){
-          waiting.push({id:shipment.id,date:shipment.shipped_date,reason:e.message,
+          const cancelled=shipment.status==="cancelled";
+          const pending=cancelled&&current.data.returns?.some(r=>r.shipment===shipment.id&&r.lines.some(l=>l.qty));
+          waiting.push({id:shipment.id,date:shipment.shipped_date,reason:e.message,cancelled,review:cancelled&&!pending,
             lines:shipment.lines.map(l=>({signal:l.demand_signal,item:l.item,qty:l.qty}))});
           continue;
         }
@@ -64,10 +66,13 @@ function startShipping({root,desk,write,every=15000,paused=()=>false}){
   function returned(id,{arrival,refund,location,recorded}){
     const found=returns.find(v=>v.id===arrival);
     if(!found||desk()?.id!==id)throw Error("That return is no longer waiting. Refresh and retry.");
-    return {...returning(found),refund,location,recorded:recorded===true};
+    const source=shipments.find(v=>v.id===found.shipment&&v.kind==="sale");
+    if(found.status==="recorded"&&recorded!==true&&(!source||!left(source)))throw Error("Check the original shipment before counting this return.");
+    return {...returning(found),original:source?.lines,refund,location,recorded:recorded===true};
   }
-  function action(id,{shipment,location,recorded}){
-    const found=shipments.find(v=>v.id===shipment&&left(v));
+  function action(id,{shipment,location,recorded,cancelled}){
+    const correction=cancelled===true&&recorded===true&&waiting.some(v=>v.id===shipment&&v.review);
+    const found=shipments.find(v=>v.id===shipment&&v.kind==="sale"&&(correction?v.status==="cancelled":!cancelled&&left(v)));
     if(!found||desk()?.id!==id)throw Error("That shipment is no longer waiting. Refresh and retry.");
     return {type:"shipment",shipment:{id:found.id,status:found.status,lines:found.lines},location,recorded:recorded===true};
   }

@@ -162,7 +162,7 @@ Changes to demand, stock, orders or settings regenerate the plan. This does not 
 Each change needs a reason and appears under **Sale changes**. Demand, purchasing proposals, revenue and margin recalculate immediately. No payment is refunded and nothing is sent to a register.
 
 - **Cancel open units** removes units that have not been fulfilled. Fulfilled units stay on the sale.
-- **Return fulfilled units** reverses a fulfillment and, for stocked products, puts the units back at the chosen location. Choose **Refunded** to take them off the sale, or **Still owed to customer** to reopen them as demand, for example when a fulfillment was posted by mistake. The units count as usable stock, so post a stock movement out for damaged ones.
+- **Return fulfilled units** reverses a fulfillment and puts stocked products back at the chosen location. If the sale went out in several batches, choose the shipment and line under **Fulfillment source**, or **Manual fulfillment** for units recorded separately with **Fulfill**. Each choice shows how many units are still out. Record one return per source. Choose **Refunded** to take the units off the sale or **Still owed to customer** to reopen them as demand. A manual return adds all units to usable stock, so post a stock movement out for damaged ones.
 - **Correct a mistake** changes the product, week, units or price. Units cannot go below the fulfilled quantity. Return fulfilled units before changing the product.
 
 A register can safely resend the original receipt after a change. It is still recognized as a duplicate and does not undo the change.
@@ -247,9 +247,13 @@ If a batch was damaged, move that file outside the export folder for review and 
 
 If more than one location holds enough, or none does, the desk counts nothing and asks in **Sales & POS** where the goods were taken from. Choose **Already recorded here** if someone used **Fulfill** for the same units. For sales that ship this way, leave **Fulfill** alone.
 
-Cancelling a shipment there puts its units back where they came from.
+Cancelling a shipment puts only its outstanding units back where they came from. For example, if four bikes came back and six more went out on a second shipment, cancelling the first shipment leaves six fulfilled. A shipment marked **Already recorded here** leaves stock and fulfillment unchanged when cancelled.
 
-When a customer sends goods back, Shipping & Receiving records them and **Sales & POS** here shows a **Customer return** card. Choose whether the units are refunded or still owed, and where the good ones go. Units still owed are open on the sale again, so they can be shipped again. Damaged units stay out of stock. Choose **Already recorded here** if someone used **Return fulfilled units** for the same goods. If the return is cancelled there, the desk undoes it, unless replacements already left.
+When a customer sends goods back, **Sales & POS** shows a **Customer return** card with the original shipment and line. Check these against the goods, choose whether the units are refunded or still owed, and select where the good ones go. All returned units count against that line, including damaged units. Only good units go back into stock. Units still owed can ship again. Choose **Already recorded here** if someone used **Return fulfilled units** for the same goods.
+
+If Shipping & Receiving cancels both a return and its shipment, the desk tries to undo the return first. If replacements have already left or the returned stock is unavailable, both changes wait. Check the sale, movement history and physical stock before correcting the return. Use **Corrected by hand** only after reconciling the figures. It closes that record without moving stock. The desk then retries the shipment cancellation.
+
+Older desks may have returns without shipment numbers. When the desk cannot tell which units came back, the cancelled shipment stays in **Sales & POS** for review. Compare **Sale changes** with the original shipping records. Use **Earlier fulfillment** to return only the units that still need correcting, then close the cancelled shipment with **Corrected by hand**.
 
 ### POS connector
 
