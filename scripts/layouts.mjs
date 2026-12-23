@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { serverFor } from '../server.mjs';
 import { writeDemo } from '../src/demo.mjs';
@@ -30,6 +31,7 @@ const profiles = [[1440,900], [1024,768], [768,1024], [390,844], [320,640]];
 let browser;
 
 async function exercise(width, height) {
+  const before = failures.length;
   const phone = width <= 430;
   const page = await browser.newPage({
     viewport:{width,height}, isMobile:phone, hasTouch:phone, reducedMotion:'reduce'
@@ -44,8 +46,8 @@ async function exercise(width, height) {
   const shot = async name => {
     // Full-page capture distorts a fixed-height modal when the page is scrolled.
     const fullPage = !await drawer.isVisible();
-    await page.screenshot({path:join(shots, width+'-'+name+'.png'), fullPage,
-      style:'* { -webkit-tap-highlight-color: transparent !important }'});
+    if (phone) await delay(250); // Allow Chrome's native tap highlight to fade.
+    await page.screenshot({path:join(shots, width+'-'+name+'.png'), fullPage});
   };
   const click = async target => phone ? target.tap() : target.click();
   const button = (name, container=page) => container.getByRole('button',{name});
@@ -77,16 +79,19 @@ async function exercise(width, height) {
     if(issues.length) problem(stage+' '+issues.join(', '));
     if(width===1440 || width===390 || issues.length || ['overview','outbound-detail','reversal'].includes(stage)) await shot(stage);
   }
-  const go = async (name,heading) => {
+  const go = async (name,heading,prefix='') => {
     await click(page.getByRole('link',{name,exact:true}));
     await page.getByRole('heading',{name:heading,exact:true}).waitFor();
-    await fit(name.toLowerCase().replaceAll(' ','-'));
+    await fit(prefix+name.toLowerCase().replaceAll(' ','-'));
   };
   try {
     await page.goto(url);
     await page.getByRole('heading',{name:'Shift overview'}).waitFor();
     assert.equal(await page.locator('.finding').count(),6);
     await fit('overview');
+    await click(button('How to use Operations'));
+    await drawer.getByText('Using Operations').waitFor();
+    await close();
     await page.getByLabel('All priorities').selectOption('high');
     await page.getByLabel('Search queue').fill('VI-7002');
     assert.equal(await page.locator('.finding').count(),1);
@@ -143,7 +148,8 @@ async function exercise(width, height) {
     await page.getByRole('heading',{name:'Shift overview'}).waitFor();
     assert.equal(await page.locator('.feeds .verified').count(),4);
     assert.equal(await page.locator('.balance strong').innerText(),'$0.00');
-    await click(button('Refresh'));
+    await Promise.all([page.waitForResponse(response=>response.url()===replayUrl+'/api/report'), click(button('Refresh'))]);
+    await page.locator('#status').waitFor({state:'hidden'});
     await click(button(/Check billing for a cancelled shipment/));
     await drawer.getByText(/6 × BIKE/).waitFor();
     await fit('reversal');
@@ -151,19 +157,19 @@ async function exercise(width, height) {
     await drawer.getByText('Revision 2 · Cancelled').waitFor();
     await drawer.getByText('Revision 1 · Shipped').waitFor();
     await close();
-    await go('Outbound','Outbound sales');
+    await go('Outbound','Outbound sales','replay-');
     await page.getByLabel('Search dispatch').fill('SH-0002');
     await click(button(/DS-0001/));
     assert.equal(await drawer.locator('.numbers span').filter({hasText:'Remaining'}).locator('b').innerText(),'6');
     await drawer.getByText('Check billing for a cancelled shipment').waitFor();
     await fit('reopened-sale');
     await close();
-    await go('Orders','Order tracker');
+    await go('Orders','Order tracker','replay-');
     await click(button(/PO-1002/));
     assert.deepEqual(await drawer.locator('.numbers b').allTextContents(),['40','40','40','40']);
     for(const id of ['DS-0002','MR-0001','AV-0001','GR-1003','VI-0001']) await button(new RegExp(id),drawer).waitFor();
     await fit('producer-trace');
-    console.log(width+'x'+height+': navigation, filters, exports, offline demo and four-source outbox replay passed.');
+    if (before===failures.length) console.log(width+'x'+height+': navigation, filters, exports, offline demo and four-source outbox replay passed.');
   } catch (error) {
     problem(error.stack);
     await shot('failure');
