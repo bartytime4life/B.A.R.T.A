@@ -27,6 +27,7 @@ let backup = null,
   arrivals = null,
   returns = null,
   bills = null,
+  apps = null,
   feedVersion,
   period = 30,
   filter = "",
@@ -147,7 +148,7 @@ async function api(path, body) {
 function accept(state) {
   if (revision > state.revision) return;
   ({ user, revision, users, roles, db, backup, shared } = state);
-  ({ needs, arrivals, returns, bills, feedVersion } = state);
+  ({ needs, arrivals, returns, bills, apps, feedVersion } = state);
   stale = false;
   document.body.classList.remove("locked");
   render();
@@ -217,7 +218,7 @@ async function save(command) {
           ),
         );
       ({ user, revision, users, roles, db, backup, shared } = latest);
-      ({ needs, arrivals, returns, bills, feedVersion } = latest);
+      ({ needs, arrivals, returns, bills, apps, feedVersion } = latest);
       behind = true;
     }
   }
@@ -855,6 +856,14 @@ function returnDetail(s) {
       }),
   );
 }
+// The sales and forecasts a production requirement comes from.
+const reasonsFor = (mr) => needs?.reasons[mr] || [];
+const reasonNames = (mr) =>
+  [
+    ...new Set(
+      reasonsFor(mr).map((s) => s.order || (s.forecast ? "Forecast" : s.id)),
+    ),
+  ].join(", ");
 // Material requirements shared by the Production Demand Desk.
 function production() {
   if (!needs) return "";
@@ -890,7 +899,11 @@ function production() {
       ? '<p class="danger">The Demand Desk\'s files could not be used: ' +
         esc(error) +
         " The list below may be out of date.</p>"
-      : "") +
+      : needs.salesError
+        ? '<p class="danger">The sales behind these needs may be missing or out of date: ' +
+          esc(needs.salesError) +
+          "</p>"
+        : "") +
     (unaware.length
       ? "<p>The desk is not counting this app's stock and orders for " +
         esc(unaware.join(", ")) +
@@ -901,6 +914,7 @@ function production() {
           [
             "Requirement",
             "Item",
+            "For",
             "Needed by",
             "Order by",
             "Needed",
@@ -913,6 +927,7 @@ function production() {
               [
                 esc(r.id),
                 esc(r.item),
+                esc(reasonNames(r.id) || "—"),
                 date(r.need),
                 r.left && r.release < day()
                   ? '<span class="danger">' + date(r.release) + "</span>"
@@ -962,6 +977,25 @@ function needDetail(r) {
         ? ""
         : "<br>No inventory item has this ID. Add it in Inventory, or correct the item ID in the desk under Settings → Item policies.") +
       "</p>" +
+      (reasonsFor(r.id).length
+        ? "<h3>Needed for</h3>" +
+          reasonsFor(r.id)
+            .map(
+              (s) =>
+                "<p>" +
+                esc(
+                  [
+                    s.order || (s.forecast ? "Forecast" : "Sale"),
+                    s.id,
+                    s.item + " × " + s.qty,
+                  ].join(" · "),
+                ) +
+                " · due " +
+                date(s.due) +
+                "</p>",
+            )
+            .join("")
+        : "") +
       r.documents
         .map((id) =>
           btn("View " + id, () =>
@@ -1925,6 +1959,9 @@ function stockForm(x) {
         "Manual",
         "Automatic",
       ]) +
+      '<label class="wide tick"><input type="checkbox" name="nonProduction" ' +
+      (x?.nonProduction ? "checked" : "") +
+      "> Not used in production. New order lines for this item start with that mark.</label>" +
       '<p class="wide">Automatic mode submits a requisition for approval when stock reaches the reorder point or the base forecast predicts a shortage. Existing requests and orders block repeats.</p>',
     "Save item",
     (v) => {
@@ -1932,6 +1969,7 @@ function stockForm(x) {
         ...v,
         site: v.site === "All warehouses" ? "" : v.site,
         auto: v.mode === "Automatic",
+        nonProduction: Object.hasOwn(v, "nonProduction"),
       };
       for (const k of [
         "price",
@@ -3169,6 +3207,37 @@ function form(title, body, label, submit, other = "", second = "") {
     submit(values, e.target, e.submitter?.value === "second");
   };
 }
+const stocked = (sku) => db.inventory.find((x) => x.id === sku);
+// Lines that name no production requirement, for the buyer to mark.
+function productionUse(o) {
+  form(
+    "Production use · " + o.id,
+    '<p class="wide">Tick what production does not use, such as office supplies. Operations asks about order lines that have neither a production requirement nor this mark. Approvals and amounts do not change.</p>' +
+      o.lines
+        .map((l, i) =>
+          l.mr
+            ? '<p class="wide">' + esc(l.item + " · " + l.mr) + "</p>"
+            : '<label class="wide tick"><input type="checkbox" name="n' +
+              i +
+              '" ' +
+              (l.nonProduction ? "checked" : "") +
+              "> " +
+              esc(l.item) +
+              "</label>",
+        )
+        .join(""),
+    "Save",
+    (v) =>
+      change(
+        {
+          type: "productionUse",
+          id: o.id,
+          lines: o.lines.map((l, i) => Object.hasOwn(v, "n" + i)),
+        },
+        true,
+      ),
+  );
+}
 function editor(kind, source = {}, edit = false) {
   const po = kind === "PO",
     lines = source.lines || [{ qty: 1, unit: "ea" }];
@@ -3206,7 +3275,15 @@ function editor(kind, source = {}, edit = false) {
     amount("Unit cost", "price", l.price) +
     '<button type="button" class="bare remove" aria-label="Remove line">' +
     icon("x") +
-    "</button></div>";
+    "</button>" +
+    (apps
+      ? '<label class="wide tick" ' +
+        (l.mr ? "hidden" : "") +
+        '><input type="checkbox" name="nonProduction" ' +
+        ((l.nonProduction ?? stocked(l.sku)?.nonProduction) ? "checked" : "") +
+        "> Not for production</label>"
+      : "") +
+    "</div>";
   form(
     (edit ? "Edit " : "New ") + (po ? "purchase order" : "requisition"),
     supplierInput(source.supplier, po) +
@@ -3241,6 +3318,7 @@ function editor(kind, source = {}, edit = false) {
           received: 0,
           sku: div.querySelector("[name=sku]")?.value,
           mr: div.dataset.mr || null,
+          nonProduction: div.querySelector("[name=nonProduction]")?.checked,
           bin: div.querySelector("[name=destination]")?.value,
         };
       });
@@ -3302,6 +3380,11 @@ function editor(kind, source = {}, edit = false) {
     const r = e.target.closest(".line");
     // Another item no longer answers the same production requirement.
     r.dataset.mr = "";
+    const other = r.querySelector("[name=nonProduction]");
+    if (other) {
+      other.parentElement.hidden = false;
+      other.checked = !!x?.nonProduction;
+    }
     r.querySelector(".destination").hidden = !x;
     if (!x) return;
     r.querySelector("[name=destination]").value = x.defaultBin;
@@ -3439,6 +3522,14 @@ function detail(o) {
         (data) => change({ type: "withdraw", id: o.id, data }, true),
       ),
     );
+  if (
+    po &&
+    apps &&
+    can("Buyer") &&
+    !["Rejected", "Cancelled"].includes(s) &&
+    o.lines.some((l) => !l.mr)
+  )
+    tools += btn("Production use", () => productionUse(o));
   const source = db.requests.find((x) => po && x.id === o.request);
   if (source) tools += btn(source.id, () => detail(source));
   const linked = db.orders.find((x) => x.id === o.link);
@@ -3475,7 +3566,16 @@ function detail(o) {
         o.lines.map((l) =>
           row([
             esc((l.sku ? l.sku + " · " : "") + l.item) +
-              (l.bin ? "<br><small>" + esc(l.bin) + "</small>" : ""),
+              (l.bin ? "<br><small>" + esc(l.bin) + "</small>" : "") +
+              (l.mr
+                ? '<br><small class="internal">' +
+                  esc(
+                    [l.mr, reasonNames(l.mr)].filter(Boolean).join(" · for "),
+                  ) +
+                  "</small>"
+                : l.nonProduction
+                  ? '<br><small class="internal">Not for production</small>'
+                  : ""),
             esc(l.qty) +
               (l.ordered ? "<br><small>of " + esc(l.ordered) + "</small>" : ""),
             esc(l.unit),
@@ -4139,6 +4239,37 @@ function policyForm() {
       }),
   );
 }
+// The other apps of this site. Some only read this app's files.
+function otherApps() {
+  if (!apps) return "";
+  const state = (a) =>
+    a.error
+      ? '<span class="danger">' + esc(a.error) + "</span>"
+      : !a.reads
+        ? "Reads what this app shares"
+        : a.shared
+          ? "Its shared files are read here"
+          : "Has shared nothing yet";
+  return (
+    '<section class="card table"><div class="split"><h2>Other apps</h2></div>' +
+    table([
+      ["App", "Shared files"],
+      apps.map((a) =>
+        row([
+          a.url
+            ? '<a class="link" target="_blank" rel="noopener" href="' +
+              esc(a.url) +
+              '">' +
+              esc(a.name) +
+              "</a>"
+            : esc(a.name),
+          state(a),
+        ]),
+      ),
+    ]) +
+    "</section>"
+  );
+}
 function settingsBody() {
   const members = can()
     ? '<section class="card table"><div class="split"><h2>Team members</h2>' +
@@ -4213,6 +4344,7 @@ function settingsBody() {
       ? "Maximum per order " + money(db.policy.maximum)
       : "No order maximum") +
     "</div></section>" +
+    otherApps() +
     members
   );
 }

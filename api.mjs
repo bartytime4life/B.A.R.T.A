@@ -22,6 +22,7 @@ import { requestNeeds, watchNeeds } from "./needs.mjs";
 import { checkArrival, watchArrivals } from "./arrivals.mjs";
 import { settleReturn, watchReturns } from "./returns.mjs";
 import { checkBills, watchBills } from "./bills.mjs";
+import { addresses, siblings } from "./apps.mjs";
 const sql = new DatabaseSync(database);
 sql.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT NOT NULL,login TEXT UNIQUE NOT NULL,role TEXT NOT NULL,hash TEXT NOT NULL,active INTEGER DEFAULT 1);
@@ -136,6 +137,7 @@ const returns =
 // The vendor bills Ledger keeps for this app's orders. Also only read.
 const bills =
   outboxPlace?.site && watchBills(outboxPlace.ledger, outboxPlace.site);
+const links = addresses(process.env);
 // Changes whenever another app shares something new.
 const feedVersion = () =>
   needs
@@ -358,6 +360,14 @@ function snapshot(user, desk = false) {
     arrivals: arrivals && !db.demo ? arrivals.view(db) : null,
     returns: returns && !db.demo ? returns.view(db) : null,
     bills: bills && !db.demo ? bills.view(db) : null,
+    apps:
+      needs && !db.demo
+        ? siblings(links, {
+            desk: [needs, needs.demand],
+            shipping: [arrivals, returns],
+            ledger: [bills],
+          })
+        : null,
     feedVersion: feedVersion(),
     roles,
     backup: user.role === "Admin" ? backup : null,

@@ -19,7 +19,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { outstanding, reader, requestNeeds } from "./needs.mjs";
+import {
+  outstanding,
+  reader,
+  reasons,
+  requestNeeds,
+  watchNeeds,
+} from "./needs.mjs";
 import { apply, initial, reconcile } from "./workflow.mjs";
 
 const site = JSON.parse(
@@ -134,6 +140,45 @@ test("files made by the Production Demand Desk are read", () => {
   );
 });
 
+test("each need names the sales behind it, without the customer's details", (t) => {
+  const dir = join(folder(t), "desk");
+  cpSync(fixture, dir, { recursive: true });
+  const feed = watchNeeds(dir, site);
+  const { reasons: found, salesError } = feed.view(initial("blank"));
+  assert.equal(salesError, null);
+  assert.deepEqual(found["MR-0004"], [
+    {
+      ...{ id: "DS-0002", forecast: false, order: null, item: "BIKE" },
+      ...{ qty: 70, due: "2027-02-08" },
+    },
+  ]);
+  const sale = {
+    ...{ id: "DS-0009", kind: "sale", item: "KIT", description: "Kit" },
+    ...{ qty: 3, due_date: "2027-01-10", order_reference: "SO-1001" },
+    ...{ customer: "CUS-0001", price: 12345, ship_to: "1 Test Lane" },
+  };
+  const need = mr("MR-0001", 5, "2027-01-04", {
+    sources: ["DS-0009", "DS-0010"],
+  });
+  assert.deepEqual(reasons([need], [sale]), {
+    "MR-0001": [
+      {
+        ...{ id: "DS-0009", forecast: false, order: "SO-1001", item: "Kit" },
+        ...{ qty: 3, due: "2027-01-10" },
+      },
+    ],
+  });
+  // A damaged sales file is reported, and the needs can still be requested.
+  const before = feed.version();
+  appendFileSync(join(dir, "desk.demand_signal.000002.jsonl"), "x");
+  feed.refresh();
+  const later = feed.view(initial("blank"));
+  assert.notEqual(feed.version(), before);
+  assert.equal(later.error, null);
+  assert.match(later.salesError, /demand_signal\.000002.*contents changed/);
+  assert.equal(later.rows.length, 6);
+});
+
 test("the newest version counts and files that break a rule are refused", (t) => {
   let dir;
   const fresh = () => publisher((dir = join(folder(t), "desk")));
@@ -164,6 +209,7 @@ test("the newest version counts and files that break a rule are refused", (t) =>
   bad(/MR-0001: its quantity/, { qty: 1.5 });
   bad(/MR-0001: a date/, { need_date: "2027-02-30" });
   bad(/MR-0001: its item ID/, { item: "wheel 26" });
+  bad(/MR-0001: its sources/, { sources: "DS-0001" });
   bad(/MR-0001: a required field/, { sources: undefined });
   bad(/no valid number/, {}, { line: { id: "MR-1" } });
   put = fresh();

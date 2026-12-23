@@ -411,6 +411,22 @@ export function apply(db, user, c) {
         const mr = v.lines[i].mr === undefined ? source?.mr : v.lines[i].mr;
         if (l.sku && mr) l.mr = mr;
       });
+      // A line bought for production names its requirement. Any other line can
+      // be marked, so Operations does not ask which requirement is missing.
+      lines.forEach((l, i) => {
+        const chosen = v.lines[i].nonProduction;
+        check([undefined, true, false].includes(chosen));
+        const source = (prior || parent)?.lines.find((a) =>
+          l.sku ? a.sku === l.sku : !a.sku && a.item === l.item,
+        );
+        if (
+          !l.mr &&
+          (chosen ??
+            source?.nonProduction ??
+            (l.sku && stock(db, l.sku).nonProduction))
+        )
+          l.nonProduction = true;
+      });
       for (const existing of (prior || parent)?.lines || []) {
         if (existing.sku)
           check(
@@ -473,6 +489,31 @@ export function apply(db, user, c) {
     }
     case "placeOrder":
       return place(doc());
+    // Only describes the lines, so it is allowed after approval and issue.
+    case "productionUse": {
+      buyer();
+      const o = doc();
+      check(
+        Array.isArray(c.lines) &&
+          c.lines.length === o.lines.length &&
+          c.lines.every((n) => typeof n === "boolean"),
+        "Choose the lines that are not for production.",
+      );
+      check(
+        o.lines.every((l, i) => !l.mr || !c.lines[i]),
+        "A line with a production requirement is for production.",
+      );
+      o.lines.forEach((l, i) => {
+        if (c.lines[i]) l.nonProduction = true;
+        else delete l.nonProduction;
+      });
+      const marked = c.lines.flatMap((n, i) => (n ? [i + 1] : []));
+      return (
+        o.id +
+        " · Not for production: " +
+        (marked.length ? "line " + marked.join(", ") : "no lines")
+      );
+    }
     case "transition": {
       const o = doc(),
         s = o.status,

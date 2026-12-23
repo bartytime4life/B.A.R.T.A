@@ -46,6 +46,10 @@ function valid(r) {
   need(whole(r.qty), "its quantity is not a whole number");
   need(date(r.need_date) && date(r.release_date), "a date is not valid");
   need(
+    Array.isArray(r.sources) && r.sources.every((s) => typeof s === "string"),
+    "its sources are not valid",
+  );
+  need(
     Number.isFinite(Date.parse(r.updated_at)),
     "the time of its last change is not valid",
   );
@@ -57,6 +61,54 @@ const requirement = {
   id: /^MR-\d{4,9}$/,
   valid,
 };
+
+const signals = spec("statuses").records.demand_signal;
+const words = (v) =>
+  (v ?? null) === null || (typeof v === "string" && v.length <= 500);
+function validSignal(r) {
+  need(
+    [...common, ...required.demand_signal].every((f) => Object.hasOwn(r, f)),
+    "a required field is missing",
+  );
+  need(signals.includes(r.status), "its status is not one of the shared ones");
+  need(
+    typeof r.kind === "string" && words(r.item) && whole(r.qty),
+    "its kind, item or quantity is not valid",
+  );
+  need(date(r.due_date), "its date is not valid");
+  need(
+    words(r.order_reference) && words(r.description),
+    "its order or description is not valid",
+  );
+}
+const signal = {
+  module: "desk",
+  type: "demand_signal",
+  id: /^DS-\d{4,9}$/,
+  valid: validSignal,
+};
+
+// The sales and forecasts behind each requirement. The customer, price and
+// address in those files are not needed for purchasing, so they stay there.
+export function reasons(requirements, demand) {
+  const byId = new Map(demand.map((d) => [d.id, d]));
+  return Object.fromEntries(
+    requirements.map((r) => [
+      r.id,
+      r.sources
+        .map((id) => byId.get(id))
+        .filter(Boolean)
+        .map((d) => ({
+          id: d.id,
+          forecast: d.kind === "forecast",
+          order: d.order_reference ?? null,
+          item: d.description || d.item,
+          qty: d.qty,
+          due: d.due_date,
+        })),
+    ]),
+  );
+}
 
 // Returns a function that gives the newest version of every record of one kind, or
 // null when nothing has been shared. It throws the reason when a file is refused.
@@ -337,11 +389,24 @@ export function watch(read, name) {
 }
 export function watchNeeds(dir, site) {
   const feed = watch(reader(dir, site), "Production Demand Desk");
+  const demand = watch(reader(dir, site, signal), "Demand Desk sales");
   return {
     ...feed,
+    refresh() {
+      feed.refresh();
+      demand.refresh();
+    },
+    version: () => feed.version() + demand.version(),
+    demand,
     view: (db) =>
       feed.shared()
-        ? { error: feed.error(), rows: outstanding(db, feed.records()) }
+        ? {
+            error: feed.error(),
+            // Needs can still be requested without knowing the sale behind them.
+            salesError: demand.error(),
+            rows: outstanding(db, feed.records()),
+            reasons: reasons(feed.records(), demand.records()),
+          }
         : null,
   };
 }
