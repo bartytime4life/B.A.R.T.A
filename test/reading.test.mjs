@@ -82,3 +82,15 @@ test("no files yet is not an error", (t) => {
     "Purchasing Manager hasn't shared any files yet.",
   ]);
 });
+
+test("item IDs stay strings even when a number would pass the SKU pattern", (t) => {
+  const a = open(t);
+  a.add("purchase_order", "PO-1005", (r) => (r.lines[0].item = 123));
+  const purchasing = a.read();
+  assert.match(purchasing.problems[0], /item ID/);
+  assert.equal(purchasing.purchase_order.get("PO-1005").lines[0].item, null);
+  a.add("demand_signal", "DS-0002", (r) => (r.item = 123));
+  const desk = createReader(join(a.root, "outbox", "desk"), "prairie-test", "desk")();
+  assert.match(desk.problems[0], /item ID/);
+  assert.equal(desk.complete.has("demand_signal"), false);
+});

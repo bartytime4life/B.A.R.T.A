@@ -235,3 +235,90 @@ test("reads files with other columns, quotes and a byte order mark", () => {
   assert.equal(joined([]), null);
   assert.ok(joined(Array(9).fill("1Z999AA10123456784")).length <= 100);
 });
+
+test("carrier handoff checks the current sale and a shipper can always withdraw it", (t) => {
+  const { site, act, pack, file, label, one } = launch(t);
+  act("carriers", { ups: true, fedex: true });
+  const id = pack();
+  const request = () => act("label", { id, carrier: "ups", ...to });
+  const change = (qty) => site.add("demand_signal", "DS-0002", (r) => (r.qty = qty));
+  change(0);
+  assert.throws(request, { status: 409 });
+  assert.doesNotMatch(file("ups", "ToShip.csv"), /SH-0001/);
+  change(1);
+  request();
+  label("ups", [id, "1ZTEST123", "N"]);
+  change(0);
+  assert.throws(request, { status: 409 });
+  assert.throws(() => act("send", { id, date: today }), { status: 409 });
+  assert.equal(one(id).status, "packed");
+  assert.equal(one(id).tracking, "1ZTEST123");
+  act("label", { id, carrier: null });
+  assert.doesNotMatch(file("ups", "ToShip.csv"), /SH-0001/);
+});
+
+test("a typed tracking number at packing survives carrier imports and voids", (t) => {
+  const { act, pack, label, one } = launch(t);
+  act("carriers", { ups: false, fedex: true });
+  const id = pack({ carrier: "FedEx", tracking: "MANUAL123" });
+  act("label", { id, carrier: "fedex", ...to });
+  label("fedex", [id, "794600000001", ""]);
+  assert.equal(one(id).tracking, "MANUAL123");
+  label("fedex", [id, "794600000001", "Y"]);
+  assert.equal(one(id).tracking, "MANUAL123");
+});
+
+test("a pickup form cannot restore a label voided or replaced during pickup", (t) => {
+  const { act, pack, label, one, folder } = launch(t);
+  act("carriers", { ups: true, fedex: false });
+  const id = pack();
+  act("label", { id, carrier: "ups", ...to });
+  label("ups", [id, "1ZOLD123", "N"]);
+  const send = (tracking) =>
+    act("send", { id, date: today, carrier: "UPS", tracking, previousTracking: tracking });
+  appendFileSync(join(folder("ups"), "Shipped.csv"), id + ",1ZOLD123,Y\r\n");
+  assert.throws(() => send("1ZOLD123"), { status: 409 });
+  assert.equal(one(id).tracking, null);
+  label("ups", [id, "1ZNEW123", "N"]);
+  assert.throws(() => send("1ZOLD123"), { status: 409 });
+  assert.equal(one(id).status, "packed");
+  send("1ZNEW123");
+  assert.equal(one(id).tracking, "1ZNEW123");
+  assert.equal(one(id).status, "shipped");
+});
+
+test("withdrawing an imported UPS label doesn't carry its number to FedEx", (t) => {
+  const { site, act, pack, label, one } = launch(t);
+  act("carriers", { ups: true, fedex: true });
+  const id = pack();
+  act("label", { id, carrier: "ups", ...to });
+  label("ups", [id, "1ZTEST123", "N"]);
+  act("label", { id, carrier: null });
+  assert.equal(one(id).tracking, null);
+  assert.equal(site.published().rows.at(-1).record.tracking, null);
+  act("label", { id, carrier: "fedex", ...to });
+  label("fedex", [id, "794600000002", ""]);
+  assert.throws(
+    () => act("send", { id, date: today, carrier: "UPS", previousCarrier: "UPS" }),
+    { status: 409 },
+  );
+  assert.equal(one(id).tracking, "794600000002");
+  assert.equal(one(id).status, "packed");
+});
+
+test("vendor labels and pickup still work when the sales file is refused", (t) => {
+  const { site, act, one } = launch(t);
+  act("carriers", { ups: false, fedex: true });
+  const { id: arrival } = act("arrival", {
+    key: "carrier-arrival", order: "PO-1001", date: today,
+    lines: [{ po_line: 1, qty: 1 }],
+  });
+  site.add("demand_signal", "DS-0002", (r) => (r.qty = -1));
+  const { id } = act("vendorReturn", {
+    key: "carrier-return", arrival, sent: false,
+    ship_to: "1 Rim Road", lines: [{ line: 1, qty: 1 }],
+  });
+  act("label", { id, carrier: "fedex", ...to });
+  act("send", { id, date: today, carrier: "FedEx", tracking: "794600000003" });
+  assert.equal(one(id).status, "shipped");
+});

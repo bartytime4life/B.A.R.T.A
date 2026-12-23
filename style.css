@@ -238,6 +238,18 @@ legend {
 .address {
   white-space: pre-line;
 }
-.path {
+.path,
+.check {
   overflow-wrap: anywhere;
+}
+.check.review {
+  border-left: 4px solid #d08a1d;
+}
+.check p,
+.check details {
+  margin: 12px 0 8px;
+}
+section.card:focus {
+  outline: 3px solid var(--green);
+  outline-offset: 2px;
 }

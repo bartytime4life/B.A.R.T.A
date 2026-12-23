@@ -206,7 +206,14 @@ export function createExchange(folder) {
       writeFileSync(out + ".partial", text, "latin1");
       renameSync(out + ".partial", out);
     },
-    changed: () => mark() !== seen,
+    changed() {
+      try {
+        return mark() !== seen;
+      } catch {
+        // Let the exchange report and retry an inaccessible folder.
+        return true;
+      }
+    },
     read() {
       const now = mark();
       const text = readFileSync(back, "latin1");

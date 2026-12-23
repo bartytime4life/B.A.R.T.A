@@ -32,26 +32,56 @@ export function past(date, today, message) {
 }
 const sum = (list, f) => list.reduce((n, x) => n + f(x), 0);
 
-// An arrival is posted once a receipt in Purchasing Manager is matched to it. If that
-// receipt is reversed there, the arrival waits again.
-export function progress(arrival, receipts) {
-  if (arrival.status === "cancelled") return "cancelled";
-  return posting(arrival, receipts) ? "posted" : "waiting";
+// Index the posted receipts once per read. A receipt naming an arrival
+// takes precedence over a manual link. Reversals no longer count.
+export function receiptLinks(arrivals, receipts) {
+  const links = new Map();
+  function link(id, receipt) {
+    if (!links.has(id)) links.set(id, []);
+    links.get(id).push(receipt);
+  }
+  for (const r of receipts.values())
+    if (r.status === "posted" && r.arrival) link(r.arrival, r);
+  for (const a of arrivals) {
+    const r = receipts.get(a.receipt);
+    if (r?.status === "posted" && !r.arrival) link(a.id, r);
+  }
+  return links;
 }
-// The receipt that names this arrival, or the one a person matched.
-export function posting(arrival, receipts) {
-  return [...receipts.values()].find(
-    (r) =>
-      r.status === "posted" &&
-      (r.arrival ? r.arrival === arrival.id : r.id === arrival.receipt),
-  )?.id;
+
+export function progress(arrival, links) {
+  if (arrival.status === "cancelled") return "cancelled";
+  if (arrival.kind === "customer_return") return "waiting";
+  return links.has(arrival.id) ? "posted" : "waiting";
+}
+
+// Match quantities by order, line and item. Purchasing can split one line
+// across bins. Damaged units are part of the quantity that reached the dock.
+export function differences(arrival, receipts, tolerance = 0) {
+  const totals = new Map();
+  function add(record, side) {
+    for (const { po_line, item, qty, damaged_qty } of record.lines) {
+      const order = record.purchase_order;
+      const key = JSON.stringify([order, po_line, item]);
+      if (!totals.has(key))
+        totals.set(key, { order, po_line, item, arrived: 0n, damaged: 0n, posted: 0n });
+      const row = totals.get(key);
+      row[side] += BigInt(qty);
+      if (side === "arrived") row.damaged += BigInt(damaged_qty ?? 0);
+    }
+  }
+  add(arrival, "arrived");
+  for (const receipt of receipts) add(receipt, "posted");
+  const margin = BigInt(tolerance);
+  return [...totals.values()].filter(
+    ({ arrived, damaged, posted }) =>
+      posted < arrived - damaged - margin || posted > arrived + margin,
+  );
 }
 
 // Orders with their vendor and item names, and what is still on its way.
-export function orders(shared, arrivals) {
-  const waiting = arrivals.filter(
-    (a) => progress(a, shared.receipt) === "waiting",
-  );
+export function orders(shared, arrivals, links = receiptLinks(arrivals, shared.receipt)) {
+  const waiting = arrivals.filter((a) => progress(a, links) === "waiting");
   return [...shared.purchase_order.values()]
     .filter((o) => open.includes(o.status))
     .map((o) => ({
@@ -174,8 +204,7 @@ export function arrival(entry, order, today, arrivals) {
   };
 }
 
-// Receipts in Purchasing Manager that could be the posting of this arrival. A person
-// chooses, because receipts there don't carry the arrival number yet.
+// Receipts posted without an arrival number need a person to choose the match.
 export function matches(a, receipts, arrivals) {
   const taken = new Set(
     arrivals
@@ -194,12 +223,7 @@ export function matches(a, receipts, arrivals) {
     .map((r) => ({
       id: r.id,
       date: r.received_date,
-      same:
-        a.lines.every(
-          (l) =>
-            sum(r.lines, (x) => (x.po_line === l.po_line ? x.qty : 0)) ===
-            l.qty,
-        ) && sum(r.lines, (x) => x.qty) === sum(a.lines, (x) => x.qty),
+      same: differences(a, [r]).length === 0,
     }))
     .sort((x, y) => y.same - x.same || x.id.localeCompare(y.id));
 }

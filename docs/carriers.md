@@ -62,7 +62,9 @@ You need UPS WorldShip or FedEx Ship Manager installed on the same Windows compu
 
 For several packages, the shipment lists every tracking number that fits in 100 characters. A label voided in the carrier's program is removed here. A tracking number you type yourself is never replaced.
 
-If the shipment is cancelled here, also void its label in the carrier's program.
+Shipping checks the sale when you send or change the address and again at pickup. If the sale changes after you send it, the old address may still be in the carrier's file. Choose **Don't use** on the shipment to withdraw the address. You can do this even when the desk is offline.
+
+Withdrawing a shipment removes the imported tracking number here. Void any unused label in the carrier's program too, including after a cancellation. If the carrier or label changed while you had the pickup form open, reload and verify the number before marking the package shipped.
 
 ## If something is wrong
 
