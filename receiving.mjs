@@ -114,6 +114,35 @@ export function orders(shared, arrivals, links = receiptLinks(arrivals, shared.r
     .sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id));
 }
 
+// A serial identifies one unit of an item, even across separate order lines.
+// Check only the incoming serials against history, so an older duplicate
+// doesn't prevent unrelated deliveries from being recorded.
+export function duplicateSerial(lines, arrivals = []) {
+  const key = (s) => s.trim().replace(/\s+/g, " ").toUpperCase();
+  const incoming = new Map();
+  for (const { item, serials } of lines) {
+    if (!serials?.length) continue;
+    const seen = incoming.get(item) ?? new Set();
+    if (item) incoming.set(item, seen);
+    for (const serial of serials) {
+      const code = key(serial);
+      if (seen.has(code)) return serial;
+      seen.add(code);
+    }
+  }
+  if (!incoming.size) return null;
+  for (const a of arrivals) {
+    if (a.status !== "recorded") continue;
+    for (const { item, serials } of a.lines) {
+      const seen = incoming.get(item);
+      if (!seen) continue;
+      for (const serial of serials ?? [])
+        if (seen.has(key(serial))) return serial;
+    }
+  }
+  return null;
+}
+
 // Turns what the receiver entered into an arrival, or refuses it with what to put right.
 export function arrival(entry, order, today, arrivals) {
   check(
@@ -158,20 +187,6 @@ export function arrival(entry, order, today, arrivals) {
         serials.length === v.qty && serials.every(Boolean),
         `Enter one serial number for each unit of ${l.name}: ${count(v.qty)} needed, ${count(serials.length)} entered.`,
       );
-      const taken = new Set(
-        arrivals
-          .filter((a) => a.status === "recorded")
-          .flatMap((a) => a.lines)
-          .filter((x) => l.item && x.item === l.item)
-          .flatMap((x) => x.serials.map((s) => s.toUpperCase())),
-      );
-      for (const s of serials) {
-        check(
-          !taken.has(s.toUpperCase()),
-          `Serial ${s} is entered twice or is already on another arrival.`,
-        );
-        taken.add(s.toUpperCase());
-      }
     }
     if (v.qty > l.left)
       over.push(
@@ -188,6 +203,11 @@ export function arrival(entry, order, today, arrivals) {
     });
   }
   check(lines.length, "Enter the quantity that arrived on at least one line.");
+  const repeated = duplicateSerial(lines, arrivals);
+  check(
+    repeated === null,
+    `Serial ${repeated} is entered twice or is already on another arrival.`,
+  );
   check(
     !over.length || entry.over === true,
     `More arrived than expected. ${over.join(". ")}. Check the count, then tick “More arrived than expected” to record it.`,

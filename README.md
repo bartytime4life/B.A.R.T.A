@@ -66,7 +66,8 @@ To correct a return, cancel its arrival with a reason. The desk undoes it.
 ## Return goods to a vendor
 
 1. Under **Arrivals**, open the one the goods came in on and choose **Return to vendor**. Enter the address, the quantities or serial numbers, and save.
-2. In Purchasing Manager, **Receiving → Vendor returns** takes the units out of stock. Damaged units left out of the receipt were never in stock, so enter 0 for those.
+2. Use the day the goods left, on or after their arrival. For a packed return, enter the date at pickup. Check any repeated serial numbers on the original arrival before sending a return. Each serial can identify only one unit of the same item, even across separate order lines.
+3. In Purchasing Manager, match the arrival to its receipt before deducting stock. Under **Receiving → Vendor returns**, enter only the quantity that went into stock. If three went back and two were never stocked, enter **1**. Enter **0** for a line where none were stocked.
 
 Only lines with an item ID appear in the return form. Other lines can still be received. Handle their returns and any goods received without an arrival here directly in Purchasing Manager. The order keeps its received quantity, so order any replacement again.
 

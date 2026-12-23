@@ -608,11 +608,12 @@ const carriage = (s = {}) => [
     value: s.tracking ?? "",
   }),
 ];
-const dateSent = () =>
+const dateSent = (arrival) =>
   field("Date shipped", "date", {
     type: "date",
     required: true,
     value: state.today,
+    min: arrival?.arrived_date,
     max: state.today,
   });
 function sending() {
@@ -917,7 +918,10 @@ function shipmentCard(s) {
               "details",
               {},
               h("summary", {}, "Mark as shipped"),
-              ask("Mark as shipped", [dateSent(), carriage(s)], async (f) => {
+              ask("Mark as shipped", [
+                dateSent(back ? state.arrivals.find((a) => a.id === s.arrival) : undefined),
+                carriage(s),
+              ], async (f) => {
                 await call("send", {
                   id: s.id,
                   date: f.date.value,
@@ -1124,7 +1128,7 @@ function sendingBack() {
                   }),
             ),
           ),
-          h("div", { class: "fields" }, dateSent(), carriage()),
+          h("div", { class: "fields" }, dateSent(a), carriage()),
           field("Note", "note", { maxlength: 500 }),
           h(
             "label",

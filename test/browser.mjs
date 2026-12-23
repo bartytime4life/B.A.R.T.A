@@ -56,6 +56,7 @@ try {
 
   await page.getByLabel("Find an order").fill("PO-1001");
   await page.getByRole("button", { name: "Record arrival" }).click();
+  const arrivalDate = await page.getByLabel("Date arrived").inputValue();
   await page.getByLabel("Carrier").fill("UPS");
   const wheels = page.getByRole("group", { name: "26 inch wheel" });
   await wheels.getByLabel("Quantity arrived").fill("31");
@@ -158,6 +159,7 @@ try {
   await page.getByRole("button", { name: "Save return" }).click();
   await page.getByText("Waiting for Production Demand Desk").waitFor();
   await page.getByRole("button", { name: "Return to vendor" }).click();
+  assert.equal(await page.getByLabel("Date shipped").getAttribute("min"), arrivalDate);
   await page.getByLabel("Ship to").fill("1 Rim Road");
   await page.getByLabel("Quantity to return").fill("3");
   await fits();

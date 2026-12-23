@@ -22,6 +22,7 @@ import {
   Problem,
   arrival,
   check,
+  duplicateSerial,
   matches,
   orders,
   receiptLinks,
@@ -373,6 +374,28 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     return { checks: items, checkNotes: notes };
   }
 
+  // Check both new returns and packs saved before the arrival checks existed.
+  function checkReturn(s, date) {
+    if (s.kind !== "vendor_return") return;
+    const { a } = find(s.arrival);
+    check(
+      a.kind === "purchase" && a.status === "recorded",
+      "Check the original purchase arrival before returning these goods.",
+      409,
+    );
+    check(
+      !date || date >= a.arrived_date,
+      "Goods can't go back to the vendor before they arrived on " + a.arrived_date + ".",
+    );
+    const items = new Set(s.lines.map((l) => l.item));
+    const repeated = duplicateSerial(a.lines.filter((l) => items.has(l.item)));
+    check(
+      repeated === null,
+      "Check repeated serial " + repeated + " on " + a.id + " before returning this item.",
+      409,
+    );
+  }
+
   // Saves goods that leave now, or are packed and waiting.
   function outgoing(user, v, build) {
     shipper(user);
@@ -385,6 +408,7 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
         by: user.name,
       },
       save(n, full) {
+        checkReturn(full, full.shipped_date);
         ship(full, n);
         publishShipment(user, full);
         log(user, `${v.sent ? "Shipped" : "Packed"} ${full.id}`);
@@ -393,7 +417,7 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
   }
 
   // Check the same reservation before handing off the address and at pickup.
-  function checkPacked(s) {
+  function checkPacked(s, date) {
     check(
       s.lines.every((l) => isSku(l.item)),
       "A packed line has no valid item ID. Check the shipment before pickup.",
@@ -401,6 +425,7 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     );
     if (s.kind === "sale")
       checkPickup(s, currentSales().signals, shipments(), arrivals());
+    else checkReturn(s, date);
   }
 
   const actions = {
@@ -552,7 +577,8 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       shipper(user);
       const { n, a: s } = look("shipment", v.id);
       check(s.status === "packed", "This shipment is no longer waiting.", 409);
-      checkPacked(s);
+      const date = shippedOn(v.date, today());
+      checkPacked(s, date);
       check(
         (v.previousCarrier === undefined || v.previousCarrier === s.carrier) &&
           (v.previousTracking == null || v.previousTracking === s.tracking),
@@ -562,7 +588,7 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       const { tracking } = s;
       Object.assign(s, {
         status: "shipped",
-        shipped_date: shippedOn(v.date, today()),
+        shipped_date: date,
         ...carriage(v),
       });
       // The label may have been printed while this form was open.
