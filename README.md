@@ -60,6 +60,7 @@ Workflow uses the [shared contract](docs/alignment/README.md), version 0.2.3, an
 
 - **Customer billing and credit reviews require confirmation.** Ledger does not share customer invoices or credits, so Workflow cannot see them. It lists them only for goods that moved from 30 days before you first connected it.
 - **A quiet list does not hide a broken feed.** When an app's files are missing or damaged, its tasks stay open and are marked **Cannot be checked now**.
+- **Mark a task blocked** when it is waiting on something, and say what. It stays open under **Blocked** until someone clears it or the work is finished.
 - **Closing a task by hand needs a reason.** It changes nothing in the other apps. The task comes back if the facts behind it change.
 - **Purchasing owns approval.** A published review count cannot establish that all required people have signed off. Verify the decision in Purchasing before issuing an order.
 - **The contract allows** 2 days to post an arrival, 10 days for a vendor bill and 5 days for a customer invoice.
@@ -72,7 +73,7 @@ Workflow does not know about finished stock, work on the shop floor or records a
 | Access | Can do |
 | --- | --- |
 | Read only | See tasks, sales and notes |
-| Member | Take tasks, add tasks and notes, and hand over, release or close their own |
+| Member | Take tasks, add tasks and notes, and hand over, block, release or close their own |
 | Manager | Everything a member can, for anyone's tasks, plus accounts and duties |
 
 Duties decide what appears under **My work**. They use the contract's role names but grant nothing in the other apps, and each app keeps its own sign-in and approval rules. Everyone signed in can see all tasks, vendor and customer names, and quantities.

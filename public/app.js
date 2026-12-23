@@ -149,6 +149,7 @@ function row(t) {
   return `<li class="task" data-task="${t.id}"><div>
     <h4><button data-task="${t.id}">${esc(t.title)}</button></h4><p>${prose(t.detail)}</p>
     <div class="meta">${dueBadge(t)}${t.refs[0] ? badge('id', t.refs[0]) : ''}${badge('plain', data.duties[t.duty])}
+      ${open(t) && t.blocked ? badge('late', 'Blocked') : ''}
       ${open(t) && t.waits.length ? badge('soon', 'Parts still open · ' + t.waits.join(', ')) : ''}
       ${open(t) && !t.listed ? badge('late', 'Cannot be checked now') : ''}</div></div>
     <div class="side"><span class="who">${esc(t.assignee ? t.assignee === data.user.login ? 'You' : t.assignee : open(t) ? 'Nobody yet' : '')}</span>
@@ -176,7 +177,7 @@ function mine() {
 }
 
 const filters = { open:['All open', open], late:['Late', late], soon:['Due in 7 days', soon], free:['Nobody yet', t => open(t) && !t.assignee],
-  check:['Problems', t => open(t) && (t.source === 'finding' || ['publication','coverage'].includes(t.kind))], unavailable:['Unavailable', t=>open(t)&&!t.listed], finished:['Finished', t => !open(t)] };
+  blocked:['Blocked', t => open(t) && t.blocked], check:['Problems', t => open(t) && (t.source === 'finding' || ['publication','coverage'].includes(t.kind))], unavailable:['Unavailable', t=>open(t)&&!t.listed], finished:['Finished', t => !open(t)] };
 function all() {
   return `<section class="card panel"><div class="between toolbar">
     <div class="filters" aria-label="Task filters">${Object.entries(filters).map(([id, [label, test]]) =>
@@ -200,9 +201,9 @@ function exportTasks() {
     const text = /^[\s\uFEFF]*[=+@-]/.test(raw) ? "'" + raw : raw;
     return '"' + text.replaceAll('"','""') + '"';
   };
-  const rows = [['Task','Department','Duty','Owner','Due','Status','References'],
+  const rows = [['Task','Department','Duty','Owner','Due','Status','References','Blocked because'],
     ...matchingTasks().map(t => [t.title,apps[t.app] ?? 'Manual',data.duties[t.duty],t.assignee,t.due,
-      open(t) && !t.listed ? 'unavailable' : t.state,t.refs.join(' ')])];
+      open(t) && !t.listed ? 'unavailable' : t.blocked ? 'blocked' : t.state,t.refs.join(' '),t.blocked])];
   const body = rows.map(r=>r.map(quote).join(',')).join('\r\n') + '\r\n';
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob(['\uFEFF',body],{type:'text/csv;charset=utf-8'}));
@@ -307,6 +308,7 @@ async function detail(id) {
     <div class="row wrap">${dueBadge(t)}${t.severity === 'high' ? badge('late', 'High priority') : ''}${badge('plain', data.duties[t.duty])}<small>Task ${t.id}</small></div>
     <p>${prose(t.detail) || 'No description.'}</p>
     ${t.action && t.listed ? `<div class="message">${icon('arrow')}<div>${esc(t.action)}</div></div>` : ''}
+    ${t.blocked && open(t) ? `<div class="message warn"><div><b>Blocked.</b> ${esc(t.blocked)}</div></div>` : ''}
     ${t.waits.length && open(t) ? `<div class="message warn">Parts for this sale are still open: ${esc(t.waits.join(', '))}.</div>` : ''}
     ${open(t) && !t.listed ? '<div class="message warn">The records behind this task are missing or damaged right now. Check the source app before you act.</div>' : ''}
     ${t.app ? link(t.app, 'Open ' + apps[t.app], data.pages[t.kind]) : ''}
@@ -317,13 +319,15 @@ async function detail(id) {
     ${act && (manager || own) ? `<form id="assign" class="segment row"><label class="grow">Hand over to<select name="assignee" required><option value="">Choose a person</option>
       ${data.people.filter(p => p.login !== t.assignee).map(p => `<option value="${esc(p.login)}">${esc(p.login)}${p.duties.includes(t.duty) ? ' · ' + data.duties[t.duty] : ''}</option>`).join('')}</select></label>
       <button class="button">Hand over</button></form>` : ''}
-    ${canWrite() ? `<form id="note" class="segment stack"><label>${act && (manager || own) ? t.confirm ? 'Note, or how it was done' : 'Note, or reason for closing' : 'Note'}<textarea name="note" rows="2" maxlength="1200" required></textarea></label>
+    ${canWrite() ? `<form id="note" class="segment stack"><label>${act && (manager || own) ? t.confirm ? 'Note, why it is blocked, or how it was done' : 'Note, or why it is blocked or closed' : 'Note'}<textarea name="note" rows="2" maxlength="1200" required></textarea></label>
       <div class="row wrap"><button class="button">Add note</button>
+      ${act && !t.blocked && (manager || own) ? '<button class="button" name="block" value="1">Mark blocked</button>' : ''}
       ${act && t.listed && (manager || own) ? `<button class="button ${t.confirm ? 'primary' : 'ghost danger'}" name="close" value="1">${t.confirm ? 'Mark done' : 'Close anyway'}</button>` : ''}</div>
       ${act && !t.confirm ? `<small>This task finishes by itself once ${esc(t.source === 'finding' ? 'a new Operations check no longer finds the problem' : apps[t.app] + ' publishes the change')}. Closing it here changes nothing in the other apps.</small>` : ''}</form>` : ''}
     <section class="stack segment"><h3>Activity</h3><ul class="history" id="history"></ul></section>`,
   canWrite() ? [act && !own && (!t.assignee || manager) ? button('take', 'Take this task', 'primary') : '',
     act && t.assignee && (own || manager) ? button('release', 'Release') : '',
+    act && t.blocked && (own || manager) ? button('unblock', 'No longer blocked') : '',
     t.state === 'closed' ? button('reopen', 'Reopen') : ''].join('') : '');
   const rows = await api('history/' + t.id);
   if (active === t && $('#history')) $('#history').innerHTML = rows.map(h =>
@@ -414,6 +418,7 @@ async function execute(target) {
     case 'password': return accountForm('password');
     case 'take': return change(active, { action:'take' }, 'This task is yours');
     case 'release': return change(active, { action:'release' }, 'Task released');
+    case 'unblock': return change(active, { action:'unblock' }, 'Task unblocked');
     case 'reopen': return change(active, { action:'reopen' }, 'Task reopened');
   }
 }
@@ -444,8 +449,8 @@ document.addEventListener('submit', e => {
   guarded(async () => {
     if (form.id === 'assign') return change(active, { action:'assign', assignee:input.assignee }, 'Handed to ' + input.assignee);
     if (form.id === 'note') {
-      const closing = e.submitter?.name === 'close';
-      return change(active, { action:closing ? 'close' : 'note', note:input.note }, closing ? 'Task closed' : 'Note added');
+      const action = ['close','block'].includes(e.submitter?.name) ? e.submitter.name : 'note';
+      return change(active, { action, note:input.note }, { close:'Task closed', block:'Marked blocked', note:'Note added' }[action]);
     }
     if (form.id === 'create') await api('tasks', { ...input, urgent:!!input.urgent, action:'create' });
     else if (['team','duties'].includes(form.id)) await api('team', { ...input, duties:values.getAll('duties'), action:form.id === 'duties' ? 'duties' : 'create' });

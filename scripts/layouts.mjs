@@ -58,7 +58,7 @@ async function exercise(width, height) {
     const [download] = await Promise.all([page.waitForEvent('download'), click('export')]);
     assert.equal(download.suggestedFilename(), 'Sample-Workflow-2026-12-22.csv');
     const csv = readFileSync(await download.path(), 'utf8').replace(/^\uFEFF/, '');
-    assert.equal(csv.split(/\r?\n/)[0].replaceAll('"', ''), 'Task,Department,Duty,Owner,Due,Status,References');
+    assert.equal(csv.split(/\r?\n/)[0].replaceAll('"', ''), 'Task,Department,Duty,Owner,Due,Status,References,Blocked because');
     assert.match(csv, /SH-8005/);
     assert.doesNotMatch(csv, /Called the vendor|Request parts/);
     await page.getByRole('button', { name:'Verify customer billing' }).click();
@@ -68,6 +68,20 @@ async function exercise(width, height) {
     await page.getByRole('button', { name:'Mark done' }).click();
     await page.getByText('Marked done').first().waitFor();
     await click('close');
+    // Block a task, find it again and export the reason as text, not a formula.
+    await page.locator('#search').fill('');
+    await page.getByRole('button', { name:'Chase late delivery' }).click();
+    await click('take');
+    await page.locator('#history', { hasText:'Took this task' }).waitFor();
+    await page.locator('#note textarea').fill('=1+1 waiting on the vendor');
+    await page.getByRole('button', { name:'Mark blocked' }).click();
+    await page.locator('#history', { hasText:'Marked blocked' }).waitFor();
+    await capture('blocked');
+    await click('close');
+    await page.locator('[data-filter="blocked"]').click();
+    assert.equal(await page.locator('.task').count(), 1);
+    const [blocked] = await Promise.all([page.waitForEvent('download'), click('export')]);
+    assert.match(readFileSync(await blocked.path(), 'utf8'), /"blocked","[^"]*PO-4002[^"]*","'=1\+1 waiting on the vendor"\r\n$/);
     await click('new');
     await page.locator('[name=title]').fill('Count finished bikes');
     await page.locator('[name=duty]').selectOption('shipper');
