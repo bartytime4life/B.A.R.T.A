@@ -815,7 +815,7 @@ function optionalBuyer(f){
     if(!f.shipTo.value||f.shipTo.value===filled)f.shipTo.value=filled=address;
   });
 }
-// Reads once per visit. The page is drawn again only when something here changed.
+// Refresh on a visit or when the server reports a change to the review queue.
 function shippingStatus(){
   if(!online)return;
   api("/api/shipping").then(r=>r.json()).then(found=>{
@@ -848,6 +848,7 @@ function shipmentCards(){
       continue;
     }
     if(d.locations.length>1)form(a,{location:["Taken from",d.locations]},"Count shipment",f=>save({type:"shipment",shipment:v.id,location:f.location}));
+    else button(a,"Count shipment",()=>save({type:"shipment",shipment:v.id}));
     button(a,"Already recorded here",()=>{
       if(confirm("Close "+v.id+" without changing stock or fulfilled units? Use this when someone already recorded these units with Fulfill."))save({type:"shipment",shipment:v.id,recorded:true});
     });
@@ -866,7 +867,8 @@ function returnCard(v){
       f=>save({type:"return",arrival:v.id,refund:f.outcome===outcomes[0],location:f.location}));
   }
   button(a,v.cancelled?"Corrected by hand":"Already recorded here",()=>{
-    if(confirm("Close "+v.id+" without changing stock or fulfilled units?"))save({type:"return",arrival:v.id,recorded:true});
+    if(confirm(v.cancelled?"Close "+v.id+" without changing stock or fulfilled units?":
+      "Match "+v.id+" to a manual return on "+v.shipment+"? Stock and fulfilled units will stay the same."))save({type:"return",arrival:v.id,recorded:true});
   });
 }
 function sales(){
@@ -1125,6 +1127,12 @@ startSession().then(()=>refresh(true)).then(()=>{
     setInterval(()=>{if(!document.hidden&&$("feedHealth"))feedStatus()},15000);
     listen=()=>{
       const stream=new EventSource("/api/events");
+      stream.addEventListener("shipping",()=>{
+        if(page!==0&&page!==3)return;
+        if(dirty){notice("Shipping records changed. Finish your edits, then reopen Sales & POS to review them.");return}
+        if(page===3)shippingStatus();
+        else render();
+      });
       stream.onmessage=()=>{$("connection").textContent="Live · Local server";sync();feedStatus();window.refreshPermissions?.()};
       // A closed stream means the session ended. The next request asks the person to sign in.
       stream.onerror=()=>{$("connection").textContent="Reconnecting…";if(stream.readyState===2)sync()};

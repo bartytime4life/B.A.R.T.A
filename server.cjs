@@ -75,6 +75,7 @@ function start(file,port,token,options={}){
     notify();
   }});
   const shipping=require("./shipping.cjs").startShipping({root:options.dataRoot,every:options.shippingEvery,paused,
+    onReviewChange(){for(const c of clients)c.write("event: shipping\ndata: review\n\n")},
     desk:()=>state().find(r=>r.id===outbox.desk()),write(row,action,data){
       accounts.transaction(()=>{
         if(!db.prepare("UPDATE desk SET data=?,version=version+1 WHERE id=? AND version=?")

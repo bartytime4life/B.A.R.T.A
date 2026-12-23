@@ -245,11 +245,15 @@ If a batch was damaged, move that file outside the export folder for review and 
 2. The sale shows in Shipping & Receiving within a minute. A sale can leave in several shipments.
 3. When a shipment leaves, the desk counts its units as fulfilled and takes them out of stock, once. **People & changes** lists this under Shipping & Receiving.
 
-If more than one location holds enough, or none does, the desk counts nothing and asks in **Sales & POS** where the goods were taken from. Choose **Already recorded here** if someone used **Fulfill** for the same units. For sales that ship this way, leave **Fulfill** alone.
+If several locations have enough stock, no location has enough, or someone used **Fulfill** separately on the sale, the shipment waits for review in **Sales & POS**. Review cards appear while the page is open. If you are editing a form, finish your edits and reopen **Sales & POS** when the notice appears.
+
+- Choose **Count shipment** for additional goods that left. This records the fulfillment and takes stocked goods from inventory.
+- Choose **Already recorded here** only when someone used **Fulfill** for those same goods. Each line must have enough manual units on that sale and product. The desk links them once and leaves stock unchanged. A partial match keeps the whole shipment waiting.
+- If an earlier confirmation matched zero units, the desk withholds that shipment number from the affected sale's next export until you reconcile it. Check the movement history before choosing either action. Already matched lines stay counted.
 
 Cancelling a shipment puts only its outstanding units back where they came from. For example, if four bikes came back and six more went out on a second shipment, cancelling the first shipment leaves six fulfilled. A shipment marked **Already recorded here** leaves stock and fulfillment unchanged when cancelled.
 
-When a customer sends goods back, **Sales & POS** shows a **Customer return** card with the original shipment and line. Check these against the goods, choose whether the units are refunded or still owed, and select where the good ones go. All returned units count against that line, including damaged units. Only good units go back into stock. Units still owed can ship again. Choose **Already recorded here** if someone used **Return fulfilled units** for the same goods.
+When a customer sends goods back, **Sales & POS** shows a **Customer return** card with the original shipment and line. Check these against the goods, choose whether the units are refunded or still owed, and select where the good ones go. All returned units count against that line, including damaged units. Only good units go back into stock. Units still owed can ship again. Choose **Already recorded here** if someone used **Return fulfilled units** for the same goods. It checks that the original shipment line has enough manually returned units that have not already been matched.
 
 If Shipping & Receiving cancels both a return and its shipment, the desk tries to undo the return first. If replacements have already left or the returned stock is unavailable, both changes wait. Check the sale, movement history and physical stock before correcting the return. Use **Corrected by hand** only after reconciling the figures. It closes that record without moving stock. The desk then retries the shipment cancellation.
 
@@ -316,6 +320,7 @@ Use Node 24. No package installation is needed for the default tests. GitHub Act
 Additional checks run on demand.
 
 - `npm run test:browser` uses Playwright and installed Chrome against an in-memory server. GitHub Actions runs it on Linux.
+- `npm run test:shipping -- "../Shipping---Receiving"` runs both apps against temporary databases and shared files. Supply the path to a trusted local checkout that includes [customer returns](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/pull/3). It verifies the remaining quantity to ship, manual confirmations, damaged goods and cancellation, then removes its test folder.
 - `npm run test:google-drive` stages a [live Google Drive test](feeds/README.md#google-drive-options) with a separate OneDrive supplier in each profile. It waits for two changes from Drive web.
 - `npm run test:onedrive` requires a Windows checkout inside a syncing OneDrive folder with Files On-Demand. It creates a temporary `desk-onedrive-*` folder, writes synthetic supplier updates, marks the files online-only and verifies retrieval and replanning. It removes its fixtures on completion. This checks this PC's sync path. It does not test a second device or supplier access.
 

@@ -28,7 +28,8 @@ function records(data){
       customer:s.customer??null,price:s.price,currency:c.currency,ship_to:s.shipTo??null,order_reference:s.orderReference??null,
       description:s.item,fulfilled_qty:s.filled,
       // Shipments that fulfilled_qty already counts, so Shipping & Receiving does not count them twice.
-      shipments:(data.shipments??[]).filter(v=>v.lines.some(l=>l.signal===s.signal)).map(v=>v.id),
+      shipments:(data.shipments??[]).filter(v=>v.lines.some(l=>l.signal===s.signal)&&
+        !v.lines.some(l=>l.signal===s.signal&&Ops.unverified(l))).map(v=>v.id),
       // Customer returns that fulfilled_qty no longer counts.
       returns:(data.returns??[]).filter(v=>v.lines.some(l=>l.signal===s.signal)).map(v=>v.id)});
     if(units>s.filled)cause(s.signal,s.item,s.week,"Order");
