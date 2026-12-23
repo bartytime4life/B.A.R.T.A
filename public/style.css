@@ -132,6 +132,12 @@ article h2 {font-size:25px;margin:6px 0 17px;letter-spacing:-.75px}
 article h3 {font-size:17px;margin:25px 0 12px}
 article h4 {margin:18px 0 6px}
 article p {margin:12px 0;line-height:1.65}
+.guideStatus {padding:14px 16px;background:#e6f6f2;border-left:4px solid var(--teal);border-radius:6px}
+.guide {border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.guide summary {padding:15px 0;cursor:pointer;color:var(--navy);font-weight:650}
+.guide summary::marker,.guideLink {color:var(--teal)}
+.guide p {margin:0 0 16px}
+.guideLink {font-weight:600;text-decoration:underline;text-underline-offset:3px}
 article .row,article .feedRow {padding:15px 1px;gap:10px}
 article .finding {flex-wrap:wrap}
 article .owner {display:none}

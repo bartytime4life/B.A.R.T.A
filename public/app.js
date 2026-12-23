@@ -364,11 +364,21 @@ function inspect(action,id,push=true) {
       <p class="hint">Keep business exports private. ${e(report.soleOperator)}.</p>`;
   } else {
     heading='Using Operations'; sub='Quick guide';
-    html=`<p>This is a read-only view of the files shared by Demand Desk, Purchasing, Shipping and Ledger. Fix records in the application that owns them. Search a Sales order number such as SO-1001 to follow an order sent from Sales.</p>
-    <h3>1. Start with the queue</h3><p>Open a finding to see what changed, who should review it and what to check next.</p>
-    <h3>2. Trace the evidence</h3><p>Choose an order line to compare ordered, docked, posted and billed quantities. Choose a record ID to inspect its revisions.</p>
-    <h3>3. Check the source</h3><p>Review coverage before acting. A verified file can still be out of date. Manual receipt links may only be visible in Shipping.</p>
-    <h3>Connect your site</h3><p>With Node.js 24 installed, set <code>OPERATIONS_DATA_ROOT</code> to the same local folder as the four apps, then restart Operations. See the repository guide for setup and source availability.</p>`;
+    const sources=Object.keys(report.feeds);
+    const verified=sources.filter(m=>report.feeds[m].state==='verified').length;
+    html=`<p class="guideStatus"><b>${report.demo?'Sample data':e(report.site.name)}</b><br>${verified} of ${sources.length} feeds verified. Check the latest changes before acting.</p>
+    <p>Operations compares published records. Make corrections in the app that owns the record, republish and select <b>Refresh</b>.</p>
+    <details class="guide" open><summary>${report.demo?'Try the sample order':'Start a shift review'}</summary>
+    <p>${report.demo?'In Overview, open <b>Bill needs a three-way review</b>. Select PO-4002. Compare 36 wheels received with 42 billed, then check the $87 order price against the $98 bill.':'Open <b>Checks &amp; feeds</b> first. Then filter Overview by role or priority. Open a finding, follow the order line and select a record ID to inspect its revisions.'}</p></details>
+    <details class="guide"><summary>Why is a number missing?</summary>
+    <p>A dash means the evidence is insufficient. A zero is a measured quantity. <b>No feed</b> means no manifest was found. For <b>Rejected</b>, open the feed and ask its owner to republish. Never edit a manifest by hand.</p></details>
+    <details class="guide"><summary>Trace a sale or return</summary>
+    <p>Search Outbound for a Sales order number${report.demo?' such as SO-1002':''}. Open a sale for its shipments. In Returns, check whether Desk acknowledged the return. Confirm any replacement or credit with its owner.</p></details>
+    <details class="guide"><summary>Share a review</summary>
+    <p>Use Overview filters before exporting the queue as CSV. The JSON review includes all findings and check coverage. Keep both files private.</p></details>
+    <details class="guide"><summary>Connect a local site</summary>
+    <p>Use the existing folder containing <code>site.json</code> and <code>outbox</code>. Set <code>OPERATIONS_DATA_ROOT</code> or put its absolute path in <code>operations-root.txt</code> beside the server. Restart without <code>--demo</code>.</p></details>
+    <p><a class="guideLink" href="https://github.com/bartytime4life/Operations/wiki" target="_blank" rel="noopener noreferrer">Open the field guide on GitHub ↗</a></p>`;
   }
   if(push && current) previous.push(current);
   current=[action,id];

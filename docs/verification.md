@@ -1,5 +1,7 @@
 # Four-app verification
 
+[Field guide](guide/Home.md) · [Project history](guide/Project-history.md) · [Repeat the demo](guide/Client-demo.md) · [Maintain these checks](maintaining.md)
+
 On December 22, 2026, the four source applications ran against a temporary site with fictional customers, stock and documents. Operations read the published files via its local report endpoint after each step. No production files or external payment services were used.
 
 | Application and tested commit | Interface exercised |

@@ -1,99 +1,87 @@
 # Operations
 
-A shift lead can start with a shortage or disputed bill and follow it back to the sale, material requirement, order and delivery. Operations reads the four apps’ published files on one computer. The team makes corrections and approvals in the app that owns each record.
+[![Operations · A fictional order for 48 wheels with 36 received and 42 billed](docs/images/operations.svg)](docs/guide/Client-demo.md)
 
-**Node.js 24+** · **No package installation** · **Windows and Linux** · **Local use**
+**A local review dashboard for production, purchasing, shipping and accounts payable.** Follow a sale to the parts it needs, the order that bought them, the delivery at the dock and the vendor bill in Ledger. Open a finding to see the evidence and who should check it.
 
-## Try the sample
+**[Client brief · PDF](docs/Operations-brief.pdf)** &nbsp; · &nbsp; **[Five-minute demo](docs/guide/Client-demo.md)** &nbsp; · &nbsp; **[Field guide](https://github.com/bartytime4life/Operations/wiki)** &nbsp; · &nbsp; **[Windows suite](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest)**
 
-[Download the source ZIP](https://github.com/bartytime4life/Operations/archive/refs/heads/main.zip), extract it, and double-click **Launch.cmd** on Windows. Or open a terminal in the extracted folder and run the following command.
+[![Operations checks](https://github.com/bartytime4life/Operations/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/bartytime4life/Operations/actions/workflows/test.yml) &nbsp; Node.js 24+ &nbsp; · &nbsp; Windows & Linux &nbsp; · &nbsp; Read-only review of business records
+
+## Try one order
+
+[Download the ZIP](https://github.com/bartytime4life/Operations/archive/refs/heads/main.zip), extract it and run this command from the project folder. The demo uses fictional data and needs no package installation, accounts or connected apps.
 
 ```sh
 node server.mjs --demo
 ```
 
-Open [Operations on this computer](http://127.0.0.1:4350/). Stop it with Ctrl+C. Without a configured root the dashboard opens the same clearly labeled sample. To create a portable demo that needs no server, run `npm run preview` and open `dist/Operations-Demo.html`. It always uses fictional records.
+Open [Operations on this computer](http://127.0.0.1:4350/). Look for **Sample data**. Stop the server with Ctrl+C. For a portable demonstration, run `npm run preview` and open `dist/Operations-Demo.html` or `dist/Operations-Pickup-Review.html` offline.
 
-### A two-minute review
+### A bill can come in under budget and still need review
 
-1. In **Overview**, select **Bill needs a three-way review**. For PO-4002, Purchasing ordered 48 wheels at $87. The dock recorded 36. Purchasing posted 36. Ledger shows 42 billed at $98. Check the six units and the price before deciding what to do.
-2. Open the order line, then **MR-1002**. Its history shows that the planner revised the need from 48 to 60 after ordering. The extra need and the bill discrepancy are separate questions.
-3. Open **Dock arrivals**. AV-5003 has no published receipt link. Check for an existing receipt in Shipping and Purchasing before recording another.
-4. In **Outbound**, open **DS-2002**. Of 30 units sold, 10 have shipped and 2 are packed. Demand Desk already counts 6 of those 10. That leaves 18 to pack.
-5. Search for **SH-8004** in **Outbound**. Open the sale, then the billing reminder. Shipping cancelled a departure. Check the original shipment and any credits in Ledger before shipping or billing again.
-6. Open **Returns**. Search **SH-8005** to compare a two-bike return acknowledged by Desk with one still awaiting review. Open **SH-8006** under vendor returns to trace two racks back to their original order.
-7. Search for **SO-1002** in **Outbound**, **Orders** or the queue. Open DS-2002 and select the Sales order to see both of its lines, the purchases behind them and the findings on linked records.
-8. In **Orders**, search **PAY-9001**. Open PO-4001 and look under **Correction history** for the voided payment. Select VI-7001 to see the original $672 payment and its replacement, PAY-0001. Only one counts.
-9. Open **Checks & feeds** for the inputs and limits behind each check. Export the filtered queue as CSV or all current findings and coverage as JSON. Keep exports private.
+Open **Bill needs a three-way review**. The sample bill totals **$4,116**, which is $60 less than the full order. Compare the quantities and prices separately and two questions emerge.
 
-For a second shift, run `npm run preview` and open `dist/Operations-Pickup-Review.html`. Search for **SH-8003** to investigate a sale reduced after packing, then **SH-8006** for a cancelled vendor return. Follow the order to compare the original shipment with the cancellation. Both examples work offline.
+| Evidence for PO-4002 | What the team sees | Who checks next |
+| --- | --- | --- |
+| Order and receipt | 48 ordered, 36 delivered and posted, 42 billed | Receiving checks for six more wheels |
+| Agreed and billed prices | $87 ordered, $98 billed per wheel | Purchasing checks for an approved change |
+| Revised need | The plan increased from 48 to 60 after ordering | Planning checks the extra requirement |
 
-## Connect an existing site
+Payables can now ask for the missing evidence before deciding what to do in Ledger. Operations never approves a payment or changes a source record.
 
-Use the local folder that already contains `site.json` and `outbox`. Point Operations there without moving any app databases. Never put the site data in this repository.
+<details open>
+<summary><strong>Explore the sample dashboard</strong> · Six findings across four feeds</summary>
 
-To configure only this installation, save the absolute site folder path as a single line in `operations-root.txt` beside `server.mjs`. Git ignores that file. This setting applies to the launcher and reports without changing other apps or Central's backup settings. Back up the site separately until it is part of Central's shared site backup. An explicit `--root` takes priority over `OPERATIONS_DATA_ROOT`, which takes priority over the file. Use `--demo` for sample data.
+![Smoky Hill Cycles sample dashboard with priority and role filters, inbound progress, returns and source counts](docs/images/overview.png)
 
-```powershell
-# Windows PowerShell — substitute the actual existing folder.
-$env:OPERATIONS_DATA_ROOT = 'C:\SiteData'
-node server.mjs
-```
+</details>
+
+### See what is still waiting at the dock
+
+![Fictional outbound order with 10 shipped, 2 packed and 18 remaining](docs/images/dispatch.svg)
+
+Search **Outbound** for `SO-1002`. Select `DS-2002` and follow its shipments. When a sale changes after packing, Operations can withhold an unsafe estimate. [Follow the complete shift](docs/guide/Review-a-shift.md) or [see how quantities and balances work](docs/guide/Metrics-and-reports.md).
+
+## Connect the business suite
+
+Four apps publish to a shared local folder. Operations verifies the manifests and batches, compares linked records and presents a review queue. Corrections stay with the source apps. A verified feed can be empty or out of date. Check the latest records before acting.
+
+[![How four publishers feed the local review, exports and optional summaries](docs/images/suite.svg)](docs/guide/Connect-the-suite.md)
+
+| Publisher | Shared root setting | Evidence |
+| --- | --- | --- |
+| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | `DESK_DATA_ROOT` | Sales, material requirements, fulfillment and return decisions |
+| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | `PURCHASING_DATA_ROOT` | Suppliers, items, stock, orders and receipts |
+| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | `SHIPPING_DATA_ROOT` | Arrivals, departures and supported return links |
+| [Online Ledger](https://github.com/bartytime4life/Accounting) | `LEDGER_DATA_ROOT` | Order-linked vendor bills, payments and corrections |
+
+[Sales](https://github.com/bartytime4life/Sales) sends confirmed lines through Desk. [Workflow](https://github.com/bartytime4life/Workflow) can turn saved findings into tasks. [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) protects installations and supports optional draft recovery.
+
+**Already have a site?** Put its absolute folder path on one line in `operations-root.txt` beside `server.mjs`. Start with `node server.mjs` or **Launch.cmd** on Windows. Explicit `--root` wins over `OPERATIONS_DATA_ROOT`, then the local path file. Without a setting, the dashboard shows a sample. Keep `site.json`, `outbox` and all business files outside the repo.
+
+> [!IMPORTANT]
+> Run on a trusted workstation. Operations has no sign-in and listens on loopback. A normal Windows launch can configure and request Central backups. Explicit `--demo` skips that request. Keep exports private. Never put a live database in a synchronized folder.
+
+## Guides and support
+
+| Get started | Run a shift | Manage the installation |
+| --- | --- | --- |
+| [Install and launch](docs/guide/Install-and-launch.md) | [Review a shift](docs/guide/Review-a-shift.md) | [Backups and drafts](docs/guide/Backups-and-drafts.md) |
+| [Connect all four feeds](docs/guide/Connect-the-suite.md) | [Read and export reports](docs/guide/Metrics-and-reports.md) | [Move or uninstall](docs/guide/Move-or-uninstall.md) |
+| [Pilot plan](docs/guide/Client-demo.md) | [Checks and limitations](docs/operating-guide.md) | [Troubleshoot](docs/guide/Troubleshooting.md) |
+
+Use the **?** in the dashboard for help without leaving the review. The [local field guide](docs/guide/Home.md) is included with the source.
+
+## Engineering and verification
 
 ```sh
-# Linux — substitute the actual existing folder.
-node server.mjs --root /srv/site-data
+npm test
+npm ci --ignore-scripts
+npm run preview
+npm run test:browser
 ```
 
-Select **Refresh** after a source app publishes. Operations rejects an invalid configured folder instead of falling back to the sample. For first-time setup, use the [site example](docs/alignment/site.example.json) and follow [the connection guide](docs/operating-guide.md) before changing any producer settings.
+The Node suite uses synthetic outboxes. Chrome checks desktop, tablet and touch layouts at five widths. `npm run guide` refreshes the screenshots, data graphics and PDF. `npm run wiki` validates links and builds the wiki without publishing it. See [documentation maintenance](docs/maintaining.md).
 
-| App | Shared folder setting | Records to expect |
-| --- | --- | --- |
-| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | `DESK_DATA_ROOT` | Sales, forecasts, net material requirements and acknowledged returns |
-| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | `PURCHASING_DATA_ROOT` | Vendors, items, stock by bin, requests, purchase orders, receipts |
-| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | `SHIPPING_DATA_ROOT` | Arrivals and shipments. Customer and vendor returns require a producer that publishes the 0.2.3 return links. |
-| [Ledger / Accounting](https://github.com/bartytime4life/Accounting) | `LEDGER_DATA_ROOT` | Order-linked vendor bills, their payment status and each recorded payment. Customer sharing is optional on supporting versions. |
-
-### Work with Sales
-
-[Sales](https://github.com/bartytime4life/Sales) has no outbox. It sends each confirmed order line to Demand Desk, and Desk publishes the line with the Sales order number. Operations reads that number, so searching for `SO-1001` finds the sale, its shipments, the purchases behind it and any findings on them. Order references typed in Desk or sent by another POS are not shown. In return, Sales shows the finding count from the latest summary in `reconcile`. Run Operations with `--watch` to keep it current. To set up all six apps, follow [the Sales companion guide](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md).
-
-### Work with Workflow
-
-[Workflow](https://github.com/bartytime4life/Workflow) turns the shared records into a task list for the team. It reads the summary Operations saves in `reconcile` and lists the findings as tasks. It also bundles a copy of the Operations reader and quantity rules, so after a change under `src` or `docs/alignment`, update that copy and run Workflow's tests.
-
-```mermaid
-flowchart TD
-  S0[Sales] -->|Confirmed order lines| D
-  D[Demand Desk] -->|Sales and requirements| R[Verified outboxes]
-  P[Purchasing] -->|Orders and receipts| R
-  S[Shipping] -->|Dock and dispatch| R
-  L[Ledger] -->|Linked bills and payments| R
-  R --> Q[Operations review]
-  Q --> A[Trace an order]
-  Q --> B[Investigate a finding]
-  Q --> C[Export a report]
-  Q -->|Saved summary| S0
-  Q -->|Saved summary| W[Workflow]
-```
-
-## Reports and tests
-
-| Command | Result |
-| --- | --- |
-| `npm test` | Node tests including a replay of the four apps’ synthetic outboxes, no network or live site required |
-| `npm run test:browser` | Chrome checks at five screen sizes after `npm ci --ignore-scripts` and `npm run preview`. Requires local Google Chrome. |
-| `node server.mjs --demo --report` | Print the sample report as JSON |
-| `node server.mjs --report --root /srv/site-data` | Print a detailed local snapshot including operational record history |
-| `node server.mjs --watch --root /srv/site-data` | Serve the dashboard and save a summary after 02:00 site time while running |
-| `node server.mjs --watch --report --root /srv/site-data` | Save a summary now and print the detailed report |
-
-The default server is loopback-only. It has no sign-in, so use it on a trusted workstation. Anyone with local access may be able to read the review. The server never edits stock, orders, shipments, approvals or books. Only `--watch` writes summaries to the site's `reconcile` folder.
-
-[Four-app verification](docs/verification.md) · [Operating guide and rule coverage](docs/operating-guide.md) · [Shared file contract](docs/alignment/README.md) · [Reconciliation definitions](docs/alignment/reconciliation.json)
-
-## Central Storage Backup on Windows
-
-After the server starts listening, it asks Windows Task Scheduler to run the **Central Storage Backup** task. Normal server startup requests a backup, including the sample fallback. Explicit --demo and report-only runs skip this step.
-
-Windows setup includes an offline copy of [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup). Run **Install.cmd** to set up backups. Windows setup reuses Node.js 24+ with SQLite and Python 3.13+ with Tk and SQLite. On x64 and ARM64, setup downloads missing runtimes from Nodejs.org and Python.org, verifies their checksums and installs private copies for this account. Downloads require internet access. Existing installations and the system PATH stay unchanged. To run npm without a system installation, use **powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Ensure-Node.ps1 npm --version** and replace **--version** with your npm arguments. Direct npm installs also run setup. The first app installs the backup panel in a sibling folder and registers the daily 9 AM task for the signed-in account. Subsequent installs reuse it. Existing schedules and cloud settings are preserved. Open **Launch.cmd** in the backup folder to check the last archive. If setup fails, correct the reported issue and rerun Install.cmd. Set `CENTRAL_BACKUP_ON_START=0` to skip automatic setup and backup requests during testing.
+[Project history](docs/guide/Project-history.md) · [Four-app and six-app exercises](docs/verification.md) · [File contract](docs/alignment/README.md) · [Reconciliation rules](docs/alignment/reconciliation.json)

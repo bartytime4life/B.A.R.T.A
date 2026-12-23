@@ -91,6 +91,11 @@ async function exercise(width, height) {
     await fit('overview');
     await click(button('How to use Operations'));
     await drawer.getByText('Using Operations').waitFor();
+    await drawer.getByText('Why is a number missing?').click();
+    await drawer.getByText('A dash means', {exact:false}).waitFor();
+    await drawer.getByText('Connect a local site').click();
+    await drawer.getByText('operations-root.txt',{exact:true}).waitFor();
+    await fit('help');
     await close();
     await page.getByLabel('All priorities').selectOption('high');
     await page.getByLabel('Search queue').fill('VI-7002');
