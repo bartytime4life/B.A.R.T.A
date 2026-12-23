@@ -232,8 +232,7 @@ const path=require("node:path");
     await booking.getByLabel("Units",{exact:true}).fill("90000");
     await booking.getByLabel(/^Unit price/).fill("100");
     await booking.getByRole("button",{name:"Book sale"}).click();
-    // Saving the sale refreshes the shared customer list. A reload before
-    // the save finishes can cancel the request and leave the list empty.
+    // Saving also makes the server read Ledger's customers. Reloading sooner can cancel the save.
     await page.getByRole("cell",{name:"ship-1",exact:true}).waitFor();
     await page.reload();
     await click("Sales & POS");
