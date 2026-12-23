@@ -108,6 +108,7 @@ function start(file,port,token,options={}){
     if(req.headers.host!==host || (req.headers.origin && req.headers.origin!=="http://"+host)) return reply(403,"Local access only");
     const route=req.url.split("?")[0];
     const person=accounts.identify(req);
+    if(route==="/api/suite-drafts")return require("./suite-drafts.cjs")(req,res,"Desk",person);
     const tray=trayPaths.includes(route)?accounts.local(req):null;
     const actor=tray??person;
     const can=role=>!!person?.roles.includes(role);
