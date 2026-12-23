@@ -194,7 +194,7 @@ The desk plans production. Each of the other apps does its own part, and they sh
 | [Sales](https://github.com/bartytime4life/Sales) | Confirmed orders, through the [register connection](#orders-from-sales) | Which `DS-` number each line has, and how much is fulfilled |
 | [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | [Stock, open orders, costs and vendor names](#stock-and-orders-from-purchasing-manager) for purchased parts | Material requirements to buy |
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | [Shipments and returns](#shipments-from-shipping--receiving) | Sales to ship, with customer and address |
-| [Ledger](https://github.com/bartytime4life/Accounting) | The customer list | Agreed prices, for invoices |
+| [Ledger](https://github.com/bartytime4life/Accounting) | The customer list and a [purchasing budget](#budget-from-ledger) | Agreed prices, for invoices |
 | [Operations](https://github.com/bartytime4life/Operations) | Nothing. It only checks the shared files | Sales and requirements to compare with the other apps |
 
 To connect them, set up the desk in this order. Sales has [a guide to the other apps' settings](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md).
@@ -306,6 +306,14 @@ The outer ID selects the desk. The item must match a product name. Use a distinc
 **Bullwhip** converts sales of each product to component quantities using its full BOM, then sums those quantities by week. The ratio divides variance of net PO quantities in placement weeks by variance of that combined demand. Cancelled quantities are excluded. Set the last observed week to exclude future weeks. If sales are constant, the ratio is undefined and changing orders trigger review. This short diagnostic cannot distinguish batching, lead times or seasonal effects.
 
 **Financials** values inventory and booked units at current standard material costs plus processing minutes at the configured hourly rate. The purchase budget subtracts received and open PO amounts at PO prices and new purchase proposals at standard cost. Labor appears separately. Unit fulfillment is fulfilled quantity divided by booked quantity. Capacity uses only center-weeks with load. Calculations are planning estimates, exclude tax and overhead, and do not post accounting entries.
+
+### Budget from Ledger
+
+If [Ledger](https://github.com/bartytime4life/Accounting) shares budgets in the same [shared data folder](#shared-data-folder), choose one under **Financials → Purchasing budget → Use Ledger's budget**. The amount then follows Ledger within 15 seconds and can't be changed in the desk. In Ledger, tick **Share with Production Demand Desk and the other apps** on the budget first.
+
+- Choose the budget for the account your parts are billed to. Each budget can be used by one desk.
+- The desk compares it with everything it counts from Week 1 on, and says so when the budget starts later than that. When the period ends, choose the next budget.
+- If Ledger stops sharing the budget or its files can't be read, the desk keeps the last amount and says so in Overview and Financials. **Stop using Ledger's budget** keeps the amount and lets you change it here.
 
 ### Storage and tests
 

@@ -25,9 +25,15 @@ const reason=e=>e instanceof Refused?e.message:"it could not be read";
 // Refuse a record this version of the desk could misread.
 function check(kind,r){
   need([...shapes.common,...shapes.records[kind]].every(f=>Object.hasOwn(r,f)),"a required field is missing");
-  // Stock balances have no status list of their own. They use the item's.
-  need(statuses[kind==="stock_balance"?"item":kind].includes(r.status),"its status is not one of the shared ones");
+  // Stock balances and budgets have no status list of their own. They use the item's.
+  need(statuses[["stock_balance","budget"].includes(kind)?"item":kind].includes(r.status),"its status is not one of the shared ones");
   if(kind==="customer")need(text(r.name)&&typeof r.address==="string"&&r.address.length<=500,"the customer has no name or address");
+  if(kind==="budget"){
+    need(typeof r.account==="string"&&RegExp(ids.other_formats.account.pattern).test(r.account),"its account is not valid");
+    need([r.period_start,r.period_end].every(v=>typeof v==="string"&&/^\d{4}-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v)))&&
+      r.period_start<=r.period_end,"its period is not valid");
+    need(whole(r.amount),"its amount is not valid");
+  }
   if(kind==="shipment"){
     need(Array.isArray(r.lines)&&r.lines.length,"it has no lines");
     for(const l of r.lines){
@@ -68,8 +74,8 @@ function check(kind,r){
 }
 
 // Returns a function giving the newest version of every record, or throwing the reason it cannot.
-function reader(folder,site,source="purchasing"){
-  const {name:app,kinds}=sources[source];
+function reader(folder,site,source="purchasing",kinds=sources[source].kinds){
+  const {name:app}=sources[source];
   const fileName=RegExp("^"+source+"\\.([a-z]+(?:_[a-z]+)*)\\.(\\d{6})\\.jsonl$");
   let seen=new Map();
   function manifest(){
