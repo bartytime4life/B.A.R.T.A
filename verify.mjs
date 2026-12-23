@@ -2012,6 +2012,13 @@ if (!process.argv[2]) {
     const request = pr({ ...r, login: "fab.manager" }, "FAB", 80);
     const summary = () => budgetReport(store).balances[0];
     assert.equal(summary().free, 2000);
+    const dropped = structuredClone(store);
+    run(dropped, r, {
+      type: "withdraw",
+      id: request,
+      data: { reason: "No longer needed" },
+    });
+    assert.equal(budgetReport(dropped).balances[0].free, 10000);
     assert.throws(() => pr(a, "WH", 21), /Department/);
     const transition = (u, id, status) =>
       save(u, "transition", {}, id, { status });
