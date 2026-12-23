@@ -72,7 +72,10 @@ async function run(root, sql) {
     const receipts = events.filter(e => e.type === 'receipt' && e.record.purchase_order === id);
     assert.equal(receipts.reduce((n, e) => n + e.record.lines[0].qty, 0), received);
 
-    const { feeds, tasks } = read();
+    const { feeds, tasks, outcomes } = read();
+    if (handoff === 'approval') assert.equal(outcomes.has('approval:' + id), false);
+    if (internal === 'Issued') assert.match(outcomes.get('approval:' + id), /as issued/);
+    if (internal === 'Received') assert.match(outcomes.get('inbound:' + id), /as received/);
     assert.equal(feeds.purchasing.state, 'verified');
     const matches = tasks.filter(t => t.id === 'approval:' + id || t.id === 'inbound:' + id);
     assert.deepEqual(matches.map(t => t.id), handoff ? [handoff + ':' + id] : [], internal);

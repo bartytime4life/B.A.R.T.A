@@ -186,11 +186,48 @@ test('approval count never implies issue and partial deliveries retain line quan
   publish('partially_received',4,2);
   assert.equal(handoffs()[0].evidence.at(-1).value,'2 of 5 received');
   add('shipping','arrival','AV-1234',{kind:'purchase',status:'recorded',purchase_order:'PO-1234',
-    arrived_date:'2026-12-22',lines:[{po_line:1,qty:3}]});
+    arrived_date:'2026-12-22',lines:[{po_line:1,item:'TUBE',qty:3}]});
   report.metrics.dock=['AV-1234'];
   assert.equal(handoffs().length,0);
   assert.ok(result().tasks.some(t=>t.id==='arrival:AV-1234'));
   report.metrics.dock=[];
   publish('received',5,5);
   assert.equal(handoffs().length,0);
+});
+
+test('only matching, undamaged, unposted dock quantities cover an outstanding PO line', () => {
+  const {add,report,result}=fixture();
+  add('purchasing','purchase_order','PO-1000',{status:'issued',due_date:'2026-12-23',
+    lines:[{line:1,item:'TUBE',qty:10,received_qty:0}]});
+  function arrive(id, qty, item='TUBE', damaged_qty=0, rev=1) {
+    add('shipping','arrival',id,{kind:'purchase',status:'recorded',purchase_order:'PO-1000',
+      arrived_date:'2026-12-22',lines:[{po_line:1,item,qty,damaged_qty}]},rev);
+    report.metrics.dock.push(id);
+  }
+  const inbound=()=>result().tasks.some(t=>t.id==='inbound:PO-1000');
+  arrive('AV-2000',4);
+  assert.ok(inbound());
+  arrive('AV-2001',6,'OTHER');
+  assert.ok(inbound());
+  arrive('AV-2001',6,'TUBE',1,2);
+  assert.ok(inbound());
+  arrive('AV-2001',6,'TUBE',0,3);
+  assert.equal(inbound(),false);
+  report.feeds.purchasing.types=['purchase_order'];
+  assert.ok(inbound());
+  assert.ok(result().tasks.some(t=>t.id==='coverage:receipt'));
+});
+
+test('explicit source outcomes require verified evidence for the same document', () => {
+  const {add,report,result}=fixture();
+  add('purchasing','requisition','PR-5001',{status:'converted',lines:[]});
+  add('shipping','arrival','AV-5001',{status:'recorded',kind:'purchase',purchase_order:'PO-5001',lines:[]});
+  add('purchasing','receipt','GR-5001',{status:'posted',arrival:'AV-5001',purchase_order:'PO-5002',lines:[]});
+  assert.equal(result().outcomes.has('arrival:AV-5001'),false);
+  add('purchasing','receipt','GR-5001',{status:'posted',arrival:'AV-5001',purchase_order:'PO-5001',lines:[]},2);
+  const {outcomes}=result();
+  assert.match(outcomes.get('arrival:AV-5001'),/GR-5001/);
+  assert.match(outcomes.get('request:PR-5001'),/converted/);
+  report.feeds.purchasing.state='invalid';
+  assert.equal(result().outcomes.size,0);
 });

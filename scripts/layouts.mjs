@@ -2,14 +2,16 @@
 // widths. Needs Playwright and Chrome: npm install --no-save playwright
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { buildServer } from '../server.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const out = new URL('../dist/layouts/', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1');
+const out = fileURLToPath(new URL('../dist/layouts/', import.meta.url));
 mkdirSync(out, { recursive:true });
-const browser = await chromium.launch(process.env.CI ? { channel:'chrome' } : {});
+const browser = await chromium.launch(process.env.BROWSER_EXE ? { executablePath:process.env.BROWSER_EXE }
+  : process.env.CI ? { channel:'chrome' } : {});
 
 async function exercise(width, height) {
   const server = buildServer({ demo:true, links:{ purchasing:'http://127.0.0.1:4320' } });
@@ -53,7 +55,13 @@ async function exercise(width, height) {
     await view('all');
     await capture('all');
     await page.locator('#search').fill('SH-8005');
-    await page.getByRole('button', { name:'Invoice shipped goods' }).click();
+    const [download] = await Promise.all([page.waitForEvent('download'), click('export')]);
+    assert.equal(download.suggestedFilename(), 'Sample-Workflow-2026-12-22.csv');
+    const csv = readFileSync(await download.path(), 'utf8').replace(/^\uFEFF/, '');
+    assert.equal(csv.split(/\r?\n/)[0].replaceAll('"', ''), 'Task,Department,Duty,Owner,Due,Status,References');
+    assert.match(csv, /SH-8005/);
+    assert.doesNotMatch(csv, /Called the vendor|Request parts/);
+    await page.getByRole('button', { name:'Verify customer billing' }).click();
     await click('take');
     await page.locator('#history', { hasText:'Took this task' }).waitFor();
     await page.locator('#note textarea').fill('Invoice posted.');
@@ -76,10 +84,12 @@ async function exercise(width, height) {
     await capture('sale');
     await click('close');
     await view('connections');
+    assert.equal(await page.locator('.connect .info-card').count(), 6);
+    await page.locator('.connect .info-card h3').filter({ hasText:'Sales' }).waitFor();
     await capture('connections');
     assert.deepEqual(errors, []);
   } finally { await page.close(); server.close(); server.closeAllConnections(); }
 }
-try { for (const [w, h] of [[1440,900],[1024,768],[768,1024],[390,844]]) await exercise(w, h); }
+try { for (const [w, h] of [[1440,900],[1024,768],[768,1024],[390,844],[320,740]]) await exercise(w, h); }
 finally { await browser.close(); }
 console.log('Layouts passed. Screenshots are in dist/layouts.');

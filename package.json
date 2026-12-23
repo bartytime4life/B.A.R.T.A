@@ -9,6 +9,12 @@
     "start": "node server.mjs",
     "demo": "node server.mjs --demo",
     "test": "node --test",
-    "check": "node --check server.mjs && node --check public/app.js && node --test"
+    "check": "node --check server.mjs && node --check public/app.js && node --test",
+    "test:layouts": "node scripts/layouts.mjs",
+    "test:operations": "node scripts/operations-smoke.mjs",
+    "test:dock": "node scripts/dock-smoke.mjs",
+    "test:purchasing": "node scripts/purchasing-smoke.mjs",
+    "test:purchase-cycle": "node scripts/suite-smoke.mjs",
+    "test:suite": "node scripts/network-smoke.mjs"
   }
 }

@@ -264,3 +264,15 @@ input[type=checkbox] { width:17px; height:17px; flex:none; accent-color:var(--ac
   .track li { font-size:11px }
   .tools select { flex:1; font-size:16px }
 }
+
+.export-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 18px; border-bottom:1px solid var(--line) }
+.counts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px }
+.counts div { padding:10px 12px; border-radius:10px; background:var(--page); overflow-wrap:anywhere }
+.counts b { display:block; font-size:18px; letter-spacing:-.025em }
+.badge.linked,.badge.exported { background:#e5f5ea; color:#126348 }
+.filters { flex-wrap:wrap }
+@media (max-width:420px) {
+  .counts div { padding:8px }
+  .counts b { font-size:14px }
+  .counts small { font-size:12px }
+}
