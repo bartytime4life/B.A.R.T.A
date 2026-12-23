@@ -11,9 +11,11 @@ const args = live
   : ["test.cjs", ...readdirSync(root).filter(name =>
       name.endsWith(".test.cjs") && name !== "browser.test.cjs")];
 
-// A failed cleanup can leave a server running. Forced exit reports it instead of waiting forever.
+// Let Windows finish closing async handles. Forcing exit can crash libuv after a passing test.
+// Bound stalled runs while allowing the live Drive test to wait for remote edits.
 // Never inherit a live or remote test request in the default suite.
-const result = spawnSync(process.execPath, ["--test", "--test-force-exit", ...args], {
+const result = spawnSync(process.execPath, ["--test", ...args], {
+  timeout: (live ? 45 : 5) * 60_000,
   cwd: root, stdio: "inherit",
   env: {...process.env, DESK_TEST_ONEDRIVE: live && !google ? "1" : "",
     DESK_TEST_GOOGLE_DRIVE: google ? (process.env.DESK_TEST_GOOGLE_DRIVE || "G:/My Drive") : ""}
