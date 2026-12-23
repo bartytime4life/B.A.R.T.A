@@ -5,6 +5,7 @@
   "type": "commonjs",
   "engines": { "node": ">=24" },
   "scripts": {
+    "postinstall": "node install-backup.cjs",
     "start": "node server.cjs",
     "test": "node scripts/check.cjs",
     "test:monitor": "powershell.exe -NoProfile -File ./desktop-monitor.test.ps1",
