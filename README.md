@@ -1,4 +1,27 @@
+<p align="center">
+  <a href="docs/tour.md"><img width="100%" src="docs/banner.png" alt="Compliance &amp; Safety. Who owns the next inspection? Desktop and phone views with fictional records."></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/bartytime4life/compliance-safety/actions/workflows/check.yml"><img src="https://github.com/bartytime4life/compliance-safety/actions/workflows/check.yml/badge.svg?branch=main" alt="Compliance &amp; Safety checks on main"></a>
+  <a href="docs/demo.html"><img src="https://img.shields.io/badge/interactive_demo-offline-07685c" alt="Offline interactive demo"></a>
+  <a href="docs/brief.pdf"><img src="https://img.shields.io/badge/customer_brief-PDF-225675" alt="Printable customer brief"></a>
+  <a href="#try-it"><img src="https://img.shields.io/badge/Node.js-24%2B-24654b" alt="Node.js 24 or newer for the full app"></a>
+</p>
+
+<p align="center">
+  <b><a href="docs/tour.md">Take the tour</a></b> ·
+  <b><a href="docs/demo.html">Interactive example</a></b> ·
+  <b><a href="docs/brief.pdf">One-page PDF</a></b> ·
+  <b><a href="#try-it">Run the sample app</a></b> ·
+  <b><a href="docs/compact.png">Phone view</a></b>
+</p>
+
 # Compliance & Safety
+
+**When is the next review due?** Follow an overdue inspection through a progress note, closure and its next due date.
+
+[Try the offline example](docs/demo.html). Choose **Download raw file** on GitHub and open the saved HTML in your browser. It uses fictional records and needs no account or installation.
 
 A local register for incidents, near misses, hazards, inspections and ongoing obligations. See who owns each follow-up, what is overdue and what evidence closed the record.
 
