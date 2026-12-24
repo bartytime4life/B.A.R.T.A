@@ -54,7 +54,7 @@ The old repository has to send them, because that is the only place they look. S
 
 1. Set the variable `SUITE_RELEASES` to `on` under **Settings > Secrets and variables > Actions > Variables**. Then run **Suite release** from the Actions tab and publish the draft it makes. The first one needs every app's checks to have passed. No PC looks here yet.
 2. Install that release on a test PC with its own `BusinessSuiteSetup.ps1`. Open every app and make a backup.
-3. Business-Central-storage-Backup already has the new address in the two lines below, so every draft there from Build 52 on moves the PCs. **Don't publish one before steps 1 and 2 are done.** Then publish the newest one to send it to every PC. Each PC then looks here from its next check on.
+3. In Business-Central-storage-Backup, put the new address in the two lines below by reverting its [pull request 24](https://github.com/bartytime4life/Business-Central-storage-Backup/pull/24). Merge that only now, after steps 1 and 2, and publish the first draft built after it. That sends it to every PC, and each PC then looks here from its next check on. **Don't publish Build 55 there.** It has the new address too early.
 
    | File | New line |
    | --- | --- |
