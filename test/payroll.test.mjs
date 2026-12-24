@@ -189,6 +189,8 @@ test('files for ADP, Paychex, Gusto and the accounting programs',()=>{
   assert.deepEqual(qb[0],['Journal No.','Journal Date','Account Name','Journal/Description','Debits','Credits'])
   assert.equal(qb.slice(1).reduce((n,r)=>n+cents(r[4])-cents(r[5]),0),0)
   assert.equal(file('xero').rows.slice(1).reduce((n,r)=>n+cents(r[5]),0),0)
+  // Ledger reads exactly these columns.
+  assert.deepEqual(file('ledger').rows[0],['Date','Description','Account code','Account','Line','Debit','Credit'])
   assert.equal(file('ledger').rows.slice(1).reduce((n,r)=>n+cents(r[5])-cents(r[6]),0),0)
   assert.equal(file('payments').rows.length,3)
   assert.match(exportYear(store.read().reports.people['2027'],'2027').text,/Box 12 TT/)
