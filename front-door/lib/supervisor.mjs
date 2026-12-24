@@ -10,15 +10,15 @@ import { probe } from './probe.mjs';
 export class Refused extends Error {}
 
 const keep = 4000; // Characters of output remembered for each app.
-const suiteSettings = /^(SALES|DESK|PURCHASING|SHIPPING|OPERATIONS|WORKFLOW|LEDGER|CMMS|SAFETY|TRAINING|PAYROLL|SUPPLIER|ACCOUNTING|TLS|TEAM|QBO|XERO|MAINSPRING)_|^(PORT|DEMO_PORT|PUBLIC_ORIGIN)$/i;
+const suiteSettings = /^(SALES|DESK|PURCHASING|SHIPPING|OPERATIONS|WORKFLOW|LEDGER|CMMS|SAFETY|TRAINING|PAYROLL|PORTAL|WF|SUITE|CENTRAL|DB|SUPPLIER|ACCOUNTING|TLS|TEAM|QBO|XERO|MAINSPRING)_|^(PORT|DEMO_PORT|PUBLIC_ORIGIN)$/i;
 
 export class Supervisor {
   #apps = new Map();
   #scratch = null;
 
-  constructor({ demo = false, env = process.env, apps = catalog, parents = places(env, demo), startLimit = 60_000, stopLimit = 8000 } = {}) {
-    Object.assign(this, { demo, env, parents, startLimit, stopLimit, closing: false });
-    for (const app of apps) this.#apps.set(app.id, { app, child: null, output: '', failure: null, stopping: null });
+  constructor({ demo = false, env = process.env, apps = catalog, parents = places(env, demo), startLimit = 60_000, stopLimit = 8000, retry = 2000 } = {}) {
+    Object.assign(this, { demo, env, parents, startLimit, stopLimit, retry, closing: false });
+    for (const app of apps) this.#apps.set(app.id, { app, child: null, opened: false, output: '', failure: null, stopping: null });
   }
 
   #get(id) {
@@ -67,6 +67,7 @@ export class Supervisor {
     let there = await probe(plan.port, app.title);
     // An app with a public address may answer only under that name, so its title can't be read here.
     if (there === 'other' && plan.elsewhere) there = 'app';
+    if (there === 'app' && child && entry.child === child) entry.opened = true;
     if (there === 'app') return { ...row, state: 'running', url: plan.url, ours: Boolean(entry.child) };
     if (entry.child && entry.child === child) return { ...row, state: 'starting' };
     if (there === 'other') return { ...row, state: 'blocked', reason: `Another program is using port ${plan.port}. Close it, then try again.` };
@@ -113,6 +114,7 @@ export class Supervisor {
     const program = app.runtime === 'python' ? python(folder, this.env) : process.execPath;
     entry.output = '';
     entry.failure = null;
+    entry.opened = false;
     const child = spawn(program, plan.args, {
       cwd: folder, env: this.#settings(app, plan), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -121,8 +123,16 @@ export class Supervisor {
     for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', remember);
     const timer = setTimeout(async () => {
       if (entry.child !== child || entry.stopping) return;
-      if (await probe(plan.port, app.title) !== 'free' || entry.child !== child) return;
-      entry.failure = 'It didn’t open in time, so Mainspring stopped it.';
+      let there = await probe(plan.port, app.title);
+      // A busy app can miss one answer, so ask a few more times before stopping it.
+      for (let tries = 4; there === 'other' && !plan.elsewhere && !entry.opened && tries; tries--) {
+        await new Promise(done => setTimeout(done, this.retry));
+        there = await probe(plan.port, app.title);
+      }
+      if (there === 'app' || (there === 'other' && (plan.elsewhere || entry.opened))) return;
+      if (entry.child !== child || entry.stopping) return;
+      entry.failure = there === 'free' ? 'It didn’t open in time, so Mainspring stopped it.'
+        : 'It opened but didn’t show its page in time, so Mainspring stopped it.';
       this.#end(entry);
     }, this.startLimit);
     timer.unref();
@@ -134,7 +144,8 @@ export class Supervisor {
     };
     child.on('error', error => gone(`It couldn’t be started: ${error.message}`));
     // An app that restarts itself after an update exits cleanly and comes back on the same port.
-    child.on('exit', code => gone(code ? `It stopped with an error (code ${code}).` : null));
+    child.on('exit', (code, signal) => gone(code ? `It stopped with an error (code ${code}).`
+      : signal ? `Something outside Mainspring stopped it (${signal}).` : null));
   }
 
   #end(entry) {

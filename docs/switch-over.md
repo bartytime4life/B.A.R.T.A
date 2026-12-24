@@ -101,4 +101,4 @@ Tell anyone who already runs a Ledger server, because an archived repository can
 ## Not included
 
 - **Maintenance-** is an earlier version of Maintenance. The installer uses Maintenance. Its open [pull request 3](https://github.com/bartytime4life/Maintenance-/pull/3) adds GoDaddy hosting, which Maintenance doesn't have.
-- **Payroll** and **Employee-portal** are in `apps/`, but the installer, updater, daily backup and demo kit don't know them yet, so they aren't part of a release.
+- **Payroll** and **Employee-portal** are in `apps/`, but the installer, updater and demo kit don't know them yet, so they aren't part of a release. The daily backup includes Payroll's records, with names and wages, and is not encrypted. It doesn't include the Employee Portal, which makes its own daily backup.
