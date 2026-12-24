@@ -3,6 +3,11 @@
 </p>
 
 <p align="center">
+  <strong><a href="https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
+  11 interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
+</p>
+
+<p align="center">
   <a href="https://github.com/bartytime4life/Sales/actions/workflows/checks.yml"><img alt="Sales checks" src="https://github.com/bartytime4life/Sales/actions/workflows/checks.yml/badge.svg?branch=main"></a>
   <img alt="Node.js 24 or newer" src="https://img.shields.io/badge/Node.js-24%2B-126855">
   <img alt="No runtime packages" src="https://img.shields.io/badge/runtime_packages-none-126855">
