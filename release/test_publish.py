@@ -238,10 +238,12 @@ class Package(unittest.TestCase):
         text = p.notes(self.versions, 'suite-1-1-0123456789')
         self.assertIn(p.marker(self.versions), text)
         self.assertIn(f"/tree/{self.versions['Sales']}/apps/Sales)", text)
-        self.assertNotIn('### Changed', text)
-        text = p.notes(self.versions, 'suite-1-1-0123456789', {**self.versions, 'Sales': OLD['Sales']})
-        self.assertEqual(text.count('/commits/'), 1)
-        self.assertIn(f"/commits/{self.versions['Sales']}/apps/Sales)", text)
+        self.assertNotIn('### New or changed', text)
+        others = {app: version for app, version in self.versions.items() if app != 'Sales'}
+        for published in ({**others, 'Sales': OLD['Sales']}, others):
+            text = p.notes(self.versions, 'suite-1-1-0123456789', published)
+            self.assertEqual(text.count('/commits/'), 1)
+            self.assertIn(f"/commits/{self.versions['Sales']}/apps/Sales)", text)
 
 
 if __name__ == '__main__':
