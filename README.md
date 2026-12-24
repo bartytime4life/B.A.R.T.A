@@ -3,6 +3,12 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/actions/workflows/ci.yml"><img src="https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/actions/workflows/ci.yml/badge.svg?branch=main" alt="Automated checks on main"></a>
+  <a href="docs/dock-count.html"><img src="https://img.shields.io/badge/interactive_demo-offline-07685c" alt="Offline interactive sample"></a>
+  <a href="docs/brief.pdf"><img src="https://img.shields.io/badge/customer_brief-PDF-225675" alt="Printable customer brief"></a>
+</p>
+
+<p align="center">
   <a href="docs/tour.md"><b>Tour</b></a> &nbsp;·&nbsp;
   <a href="#try-it-in-two-minutes"><b>Try it</b></a> &nbsp;·&nbsp;
   <a href="docs/install.md"><b>Install</b></a> &nbsp;·&nbsp;
@@ -14,15 +20,14 @@
   <a href="https://bartaaisolutions.com/#contact"><b>Contact</b></a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/actions/workflows/ci.yml"><img src="https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/actions/workflows/ci.yml/badge.svg?branch=main" alt="Test results for the main branch"></a>
-</p>
-
 # Shipping & Receiving
 
 **A dock app for small makers and distributors.** It shows what your vendors still owe you, records what reaches the door, and gets every order out with a tracking number. Purchasing, sales and accounting see it without anyone typing it twice.
 
 It runs on a Windows PC you own and keeps its records there. There is no cloud account to open, and it keeps working when the internet doesn't.
+
+<p><b><a href="docs/dock-count.html">Count a delivery</a></b> · <a href="docs/brief.pdf">Printable brief (PDF)</a><br>
+Inspect 60 tires and see how a damage report changes the usable count. Choose <b>Download raw file</b> on GitHub, then open the saved HTML in your browser. The sample works offline.</p>
 
 ## See it work
 
