@@ -14,9 +14,9 @@ A company intranet that you set up by clicking. It comes with **59 kinds of sect
 
 **Without installing anything:** download [docs/demo.html](docs/demo.html) (choose **Download raw file**) and open it. Pick another person at the top to see the portal through their eyes.
 
-**The real app with the same sample:** install [Node.js 24](https://nodejs.org/) or newer, then run **Demo.cmd** on Windows, or `node server.mjs --demo` anywhere. Open <http://127.0.0.1:4421>. Everything resets when it stops.
+**The real app with the same sample:** install [Node.js 24](https://nodejs.org/) or newer, then run **Demo.cmd** on Windows, or `node server.mjs --demo` anywhere. Open <http://127.0.0.1:4431>. Everything resets when it stops.
 
-**Your own portal:** run **Launch.cmd** or `node server.mjs`, open <http://127.0.0.1:4420> and choose what kind of workplace you have. [Install](docs/install.md) covers phones and other computers.
+**Your own portal:** run **Launch.cmd** or `node server.mjs`, open <http://127.0.0.1:4430> and choose what kind of workplace you have. [Install](docs/install.md) covers phones and other computers.
 
 ## What makes it different
 
