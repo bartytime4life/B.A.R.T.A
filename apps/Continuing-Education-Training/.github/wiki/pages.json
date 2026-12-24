@@ -1,0 +1,17 @@
+{
+  "repo": "bartytime4life/Continuing-Education-Training",
+  "pages": {
+    "docs/README.md": "Help",
+    "docs/tour.md": "Tour",
+    "docs/install.md": "Install",
+    "docs/user-guide.md": "User-Guide",
+    "docs/how-it-works.md": "How-It-Works",
+    "docs/suite.md": "The-Business-Suite",
+    "docs/backup.md": "Backups-and-Recovery",
+    "docs/settings.md": "Settings",
+    "docs/security.md": "Security-and-Privacy",
+    "docs/troubleshooting.md": "Troubleshooting",
+    "docs/uninstall.md": "Uninstall",
+    "docs/development.md": "Development"
+  }
+}

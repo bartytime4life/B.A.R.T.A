@@ -1,0 +1,15 @@
+{
+  "name": "continuing-education-training",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "postinstall": "node install-backup.cjs",
+    "start": "node server.mjs",
+    "demo": "node server.mjs --demo",
+    "test": "node --test"
+  }
+}

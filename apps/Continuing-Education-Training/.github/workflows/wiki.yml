@@ -1,0 +1,42 @@
+name: Publish wiki
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**', '.github/wiki/**', '.github/workflows/wiki.yml']
+  workflow_dispatch:
+concurrency: wiki
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: node .github/wiki/build.mjs "$RUNNER_TEMP/pages"
+      - name: Send the pages to the wiki
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config --global credential.helper '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
+          # GitHub creates a wiki only when a person saves its first page.
+          if ! answer=$(git clone --depth 1 "https://github.com/$GITHUB_REPOSITORY.wiki.git" "$RUNNER_TEMP/wiki" 2>&1); then
+            echo "$answer"
+            case "$answer" in
+              *'not found'*) echo "::notice::This repository has no wiki yet. Save a first page on its Wiki tab, then run this again."; exit 0 ;;
+              *) exit 1 ;;
+            esac
+          fi
+          cp "$RUNNER_TEMP"/pages/*.md "$RUNNER_TEMP/wiki/"
+          cd "$RUNNER_TEMP/wiki"
+          git add --all
+          if git diff --cached --quiet; then echo 'The wiki is already current.'; exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --quiet -m "Update from ${GITHUB_SHA::7}"
+          git push

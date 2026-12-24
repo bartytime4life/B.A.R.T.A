@@ -1,0 +1,35 @@
+name: Training checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: Training
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: bartytime4life/Workflow
+          ref: a3e65b4fbd1d9b6a86d523b314053adcc1d29b21
+          path: Workflow
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - run: node .github/wiki/build.mjs "${{ runner.temp }}/wiki"
+        working-directory: Training
+      - run: node --check public/app.js
+        working-directory: Training
+      - run: node --test
+        working-directory: Training
+      - run: python test/central.py
+        working-directory: Training
