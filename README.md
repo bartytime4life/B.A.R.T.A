@@ -88,7 +88,7 @@ Use **Related reference** for a Maintenance equipment tag or work order, Trainin
 
 ### Business Suite installation and backup
 
-Run the [Windows suite installer](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe) once to add the Start menu shortcut and enroll in updates. If Central is already installed, let it update first. For a standalone copy run **Install.cmd**. An older Central installation without Safety support needs updating before registration.
+Download the [Windows suite setup script](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1), right-click it and choose **Run with PowerShell**. Do this once to add the Start menu shortcut and enroll in updates. If Central is already installed, let it update first. For a standalone copy run **Install.cmd**. An older Central installation without Safety support needs updating before registration.
 
 On Windows a normal start requests a Central Storage Backup in addition to scheduled backups. Demo mode skips registration and backup. Set CENTRAL_BACKUP_ON_START=0 to disable startup requests, including during recovery tests. Scheduled tasks run independently. Central archives include the injury log and any sensitive notes, and copy them to configured sync destinations. Check those destinations before entering real data.
 
