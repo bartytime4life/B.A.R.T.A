@@ -18,6 +18,7 @@ import { seed } from './lib/demo.mjs';
 const files = new Map([['/', ['index.html','text/html']], ['/style.css',['style.css','text/css']],
   ['/insights.js',['insights.js','text/javascript']], ['/help.js',['help.js','text/javascript']],
   ['/orders-csv.js',['orders-csv.js','text/javascript']],
+  ['/qwen.js',['qwen.js','text/javascript']], ['/qwen.css',['qwen.css','text/css']],
   ['/app.js',['app.js','text/javascript']], ['/mark.svg',['mark.svg','image/svg+xml']]]);
 const guideFiles = {
   'Quick-Reference':'quick-help','User-Guide':'user-guide',Troubleshooting:'troubleshooting',
@@ -131,6 +132,7 @@ export function buildServer(config) {
         return send({ ok:true });
       }
       requireThat(user, 'Sign in again.', 401);
+      if (post && route === '/api/qwen') return (await import('./local-qwen.cjs')).default(req,res,input);
       if (!post && route === '/api/guides') return send(localGuides());
       if (post && !demo && route === '/api/suite-drafts')
         return (await import('./suite-drafts.cjs')).default(req,res,'Sales',user,input);
