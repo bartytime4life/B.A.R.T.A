@@ -2,13 +2,17 @@
 
 [Download the latest Windows installer](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe) or [view the release and checksums](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest).
 
-The [release workflow](https://github.com/bartytime4life/Business-Central-storage-Backup/actions/workflows/windows-suite.yml) runs on Central Storage main pushes and checks all nine main branches every ten minutes. GitHub can delay scheduled runs. A manual **Run workflow** checks for changes immediately. Unchanged versions reuse the existing download. Each release includes versions.json and SHA256SUMS.txt.
+The [release workflow](https://github.com/bartytime4life/Business-Central-storage-Backup/actions/workflows/windows-suite.yml) runs on Central Storage main pushes and checks all ten main branches every ten minutes. GitHub can delay scheduled runs. A manual **Run workflow** checks for changes immediately. Unchanged versions reuse the existing download. Each release includes versions.json and SHA256SUMS.txt.
+
+## Continuing Education & Training
+
+Update Central, then run the installer once for the Training shortcut and enrollment. Restart Training after updates. The update ZIP includes version lists for eight, nine and ten apps so older updaters can upgrade without enrolling new apps automatically. The installer and public versions.json always contain the full list.
 
 ## Compliance & Safety
 
 Run the current installer once to add Compliance & Safety to Start and enroll it for updates. Existing updaters continue servicing previously enrolled apps. Let the automatic updater bring Central current before rerunning setup. For standalone installations update Central first. Restart Safety after program updates. Saved records are protected by Central. Unsaved Safety forms do not participate in Drive draft sync.
 
-The public versions.json and installer list all apps. BusinessSuiteUpdate.zip carries the full list as suite-versions.json and a bootstrap versions.json for the original eight-app updater. The tag suffix identifies the bootstrap manifest. The release marker tracks every revision and GitHub's asset digest covers the complete update.
+The public versions.json and installer list all apps. BusinessSuiteUpdate.zip carries the full list as suite-versions-v2.json, a nine-app suite-versions.json and a bootstrap versions.json for the original eight-app updater. The tag suffix identifies the bootstrap manifest. The release marker tracks every revision and GitHub's asset digest covers the complete update.
 
 ## Automatic updates
 
@@ -66,7 +70,7 @@ New installations use **%LOCALAPPDATA%\Programs\Business Suite**. Setup reuses t
 
 ## Build and test
 
-On Windows with Git, Python and the .NET Framework compiler, place the eight companion repositories alongside Central Storage with the folder names in build.py. Fetch each companion's origin/main and review the revisions. Run these commands from Central Storage.
+On Windows with Git, Python and the .NET Framework compiler, place the nine companion repositories alongside Central Storage with the folder names in build.py. Fetch each companion's origin/main and review the revisions. Run these commands from Central Storage.
 
 ~~~powershell
 python suite/build.py
@@ -76,7 +80,7 @@ python suite/test_restarts.py --browser
 python suite/test_restarts.py --disk
 ~~~
 
-The build uses committed Central Storage HEAD, the local suite scripts and each companion's origin/main. It prints the commit IDs and the executable's SHA-256 digest. The resulting **dist/BusinessSuiteSetup.exe** contains source from all nine public repositories. No Git history or local working data is packaged.
+The build uses committed Central Storage HEAD, the local suite scripts and each companion's origin/main. It prints the commit IDs and the executable's SHA-256 digest. The resulting **dist/BusinessSuiteSetup.exe** contains source from all ten public repositories. No Git history or local working data is packaged.
 
 The integration test builds a separate executable with a temporary task name and shortcut directory, uses an isolated profile, installs twice and checks incomplete-folder handling. The optional fresh-runtimes flag forces real verified runtime downloads. Omitting it tests reuse of installed runtimes.
 

@@ -37,6 +37,8 @@ def validate_maintenance(db):
             "Invalid Maintenance record")
 
 
+TRAINING_DB = "training/training.sqlite"
+TRAINING_TABLES = {"people", "courses", "assignments", "records", "revision"}
 SAFETY = "safety/safety.sqlite"
 
 
@@ -107,6 +109,10 @@ def sources(env):
         result[MAINTENANCE] = maintenance
     if env.get("WORKFLOW_SALES_CSV"):
         result["inputs/sales.csv"] = absolute(env["WORKFLOW_SALES_CSV"])
+    if env.get("TRAINING_HOME"):
+        training = absolute(env["TRAINING_HOME"]) / "training.sqlite"
+        require(not training.is_relative_to(root), "Keep Training outside the shared site")
+        result[TRAINING_DB] = training
     safety = safety_source(Path.home(), env) if env.get("SAFETY_HOME") else None
     if safety:
         require(not safety.is_relative_to(root), "Keep Safety outside the shared site")
@@ -166,6 +172,8 @@ def inspect_db(path, tables, site, mode):
         db.execute("PRAGMA trusted_schema=OFF")
         names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         require(tables <= names, f"Wrong schema at {path}, missing {tables - names}")
+        if tables == TRAINING_TABLES:
+            require(not db.execute("PRAGMA foreign_key_check").fetchone(), "Broken training references")
         if tables == {"desk"}:
             validate_maintenance(db)
         if "register" in tables:
@@ -200,6 +208,8 @@ def check(mapping, entries, mode, *, partial=False):
         require(locate("site/outbox").is_dir(), "Missing outbox")
     if MAINTENANCE in entries:
         inspect_db(locate(MAINTENANCE), {"desk"}, site, mode)
+    if TRAINING_DB in entries:
+        inspect_db(locate(TRAINING_DB), TRAINING_TABLES, site, mode)
     if SAFETY in entries:
         inspect_db(locate(SAFETY), {"register"}, site, mode)
     for name, tables in DATABASES.items():

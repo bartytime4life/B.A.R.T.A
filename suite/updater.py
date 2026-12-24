@@ -17,6 +17,7 @@ REPOS = {
     'Central-storage-backup': 'Business-Central-storage-Backup',
     'Operations': 'Operations', 'Sales': 'Sales', 'Purchasing Manager': 'purchasing-manager',
     'Accounting': 'Accounting', 'Shipping & Receiving': 'bartytime4life-Shipping---Receiving',
+    'Continuing Education & Training': 'Continuing-Education-Training',
     'Compliance & Safety': 'compliance-safety',
     'Workflow': 'Workflow', 'Production-demand-desk': 'production-demand-desk',
 }
@@ -247,8 +248,10 @@ def latest():
 
 def update(directory, state, archive, tag, backup):
     bootstrap = json.loads(archive.read('versions.json'))
-    versions = json.loads(archive.read('suite-versions.json')) if 'suite-versions.json' in archive.namelist() else bootstrap
-    require(bootstrap == versions or bootstrap == {k:v for k,v in versions.items() if k != 'Compliance & Safety'},
+    prior = json.loads(archive.read('suite-versions.json'))
+    versions = json.loads(archive.read('suite-versions-v2.json'))
+    require(prior == {k:v for k,v in versions.items() if k != 'Continuing Education & Training'}
+            and bootstrap == {k:v for k,v in prior.items() if k != 'Compliance & Safety'},
             'Inconsistent bootstrap manifest')
     require(set(versions) == set(REPOS) and all(re.fullmatch('[a-f0-9]{40}', v) for v in versions.values())
             and digest(json.dumps(bootstrap, sort_keys=True).encode())[:10] == tag.split('-')[-1],
@@ -268,7 +271,7 @@ def update(directory, state, archive, tag, backup):
                 raise
             backed_up = True
     for app in REPOS:
-        if app == 'Compliance & Safety' and app not in state['apps']:
+        if app in ('Compliance & Safety', 'Continuing Education & Training') and app not in state['apps']:
             messages.append(f'{app}: run the latest installer once to add this app.')
             continue
         entry = state['apps'][app]

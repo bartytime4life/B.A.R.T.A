@@ -4,9 +4,9 @@ $root = Join-Path $env:LOCALAPPDATA 'Programs\Business Suite'
 $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Business Suite'
 $store = Join-Path $env:USERPROFILE 'Central Storage Backups'
 $taskName = 'Central Storage Backup'
-$apps = @('Operations','Sales','Purchasing Manager','Accounting','Shipping & Receiving','Workflow','Production-demand-desk','Compliance & Safety')
+$apps = @('Operations','Sales','Purchasing Manager','Accounting','Shipping & Receiving','Workflow','Production-demand-desk','Compliance & Safety','Continuing Education & Training')
 $central = 'Central-storage-backup'
-$repos = @{'Compliance & Safety'='compliance-safety'; 'Purchasing Manager'='purchasing-manager'; 'Shipping & Receiving'='bartytime4life-Shipping---Receiving'}
+$repos = @{'Continuing Education & Training'='Continuing-Education-Training'; 'Compliance & Safety'='compliance-safety'; 'Purchasing Manager'='purchasing-manager'; 'Shipping & Receiving'='bartytime4life-Shipping---Receiving'}
 $shell = Join-Path $PSHOME 'powershell.exe'
 $desk = Join-Path $env:LOCALAPPDATA 'ProductionDemandDesk\monitor-config.json'
 

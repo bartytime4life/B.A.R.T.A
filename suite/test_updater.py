@@ -60,13 +60,14 @@ class Updates(unittest.TestCase):
 
     def package(self, legacy=False):
         versions = {app: 'a' * 40 for app in u.REPOS}
-        encoded = json.dumps({k:v for k,v in versions.items() if k != "Compliance & Safety"}, sort_keys=True).encode()
+        encoded = json.dumps({k:v for k,v in versions.items() if k not in ("Compliance & Safety", "Continuing Education & Training")}, sort_keys=True).encode()
         tag = 'suite-3-1-' + u.digest(encoded)[:10]
         state = dict(release=0, apps={})
         buf = io.BytesIO()
         with ZipFile(buf, 'w') as z:
             z.writestr('versions.json', encoded)
-            z.writestr('suite-versions.json', json.dumps(versions))
+            z.writestr('suite-versions.json', json.dumps({k:v for k,v in versions.items() if k != 'Continuing Education & Training'}))
+            z.writestr('suite-versions-v2.json', json.dumps(versions))
             z.writestr('updater.py', 'pass')
             z.writestr('Open-Desk.ps1', 'test')
             for app in u.REPOS:
@@ -81,6 +82,7 @@ class Updates(unittest.TestCase):
                 (root / 'desk.sqlite').write_bytes(b'original')
         if legacy:
             del state['apps']['Compliance & Safety']
+            del state['apps']['Continuing Education & Training']
         u.save(self.directory / 'installed.json', state)
         blob = buf.getvalue()
         return (3, tag, 'example', u.digest(blob)), blob
@@ -91,6 +93,7 @@ class Updates(unittest.TestCase):
             lines, failed = u.check(self.directory)
         self.assertFalse(failed)
         self.assertTrue(any('latest installer' in line for line in lines))
+        self.assertFalse((self.base / 'Continuing Education & Training/Install.cmd').exists())
         self.assertFalse((self.base / 'Compliance & Safety/Install.cmd').exists())
         self.assertTrue((self.base / 'Sales/Install.cmd').exists())
 

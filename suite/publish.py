@@ -11,7 +11,7 @@ from build import APPS, BASE, build, legacy_versions
 OWNER = 'bartytime4life'
 REPOS = dict(zip(APPS, (
     'Business-Central-storage-Backup', 'Operations', 'Sales', 'purchasing-manager',
-    'Accounting', 'bartytime4life-Shipping---Receiving', 'Workflow', 'production-demand-desk', 'compliance-safety'
+    'Accounting', 'bartytime4life-Shipping---Receiving', 'Workflow', 'production-demand-desk', 'compliance-safety', 'Continuing-Education-Training'
 ), strict=True))
 CENTRAL = f'{OWNER}/{REPOS[APPS[0]]}'
 

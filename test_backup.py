@@ -37,6 +37,18 @@ class Recovery(unittest.TestCase):
             db.executescript(sql)
             return db.execute("SELECT count(*) FROM sessions").fetchone()[0] if not sql else None
 
+    def test_training_offline(self):
+        home = self.base / "training-profile"
+        home.mkdir()
+        self.env["TRAINING_HOME"] = str(home)
+        with closing(sqlite3.connect(home / "training.sqlite")) as db:
+            for table in backup.TRAINING_TABLES:
+                db.execute(f"CREATE TABLE {table}(id)")
+            db.commit()
+        target = self.base / "recovered"
+        backup.restore(backup.backup(self.store, self.env), target)
+        self.assertEqual((target / backup.TRAINING_DB).read_bytes(), (home / "training.sqlite").read_bytes())
+
     def test_maintenance_offline(self):
         home = self.base / "plant"
         home.mkdir()
