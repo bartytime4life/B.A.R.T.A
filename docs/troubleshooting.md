@@ -123,7 +123,7 @@ If **Refresh** does not clear it:
 | Message | What to do |
 | --- | --- |
 | `… is not digitally signed` or `running scripts is disabled` | The ZIP was not unblocked. Delete the extracted folder, right-click the ZIP, choose **Properties**, tick **Unblock** and extract it again. A company policy can also block scripts. Ask your administrator |
-| Windows protected your PC | The installer is not code-signed. [Check your download](install.md#install-the-whole-suite-on-windows), then choose **More info** and **Run anyway** |
+| Windows protected your PC | The setup files are not code-signed. [Check your download](install.md#install-the-whole-suite-on-windows), then choose **More info** and **Run anyway** |
 | `Automatic Node.js setup requires x64 or ARM64 Windows.` | This PC is 32-bit. Install Node.js 24 yourself, or use another PC |
 | `Node.js download checksum mismatch. Nothing was installed.` | The download was cut short or changed on the way. Check the connection or proxy and run **Install.cmd** again |
 | `Another … is busy` or `still busy` | Another setup is running. Wait for it, then run **Install.cmd** again |

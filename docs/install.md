@@ -79,14 +79,14 @@ On Linux, nothing is added beyond the folder you extracted.
 ## Install the whole suite on Windows
 
 1. Stay online, and sign in as the account that will run the apps.
-2. Download [BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe).
+2. Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1).
 3. The file is not code-signed, so Windows may show a warning. To check your download, compare it with `SHA256SUMS.txt` on the [release page](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest). This PowerShell command prints the value for your copy:
 
    ```powershell
-   Get-FileHash "$HOME\Downloads\BusinessSuiteSetup.exe" -Algorithm SHA256
+   Get-FileHash "$HOME\Downloads\BusinessSuiteSetup.ps1" -Algorithm SHA256
    ```
 
-4. Run it. It installs Operations, the apps it works with, Maintenance, Compliance & Safety, and Continuing Education & Training. It also sets up daily backups and turns on automatic updates.
+4. Right-click it and choose **Run with PowerShell**. It installs Operations, the apps it works with, Maintenance, Compliance & Safety, and Continuing Education & Training. It also sets up daily backups and turns on automatic updates.
 5. Open **Start > Business Suite > Operations**. You see the sample until you [connect your site](connect.md).
 
 If setup stops, read the last message, fix that item and run it again. It reuses what is already there and does not overwrite an existing app folder. [What the messages mean](troubleshooting.md#setup-on-windows)
