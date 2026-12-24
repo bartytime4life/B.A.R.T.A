@@ -10,7 +10,7 @@ Open **Start > Business Suite > Central Storage Backup**. The message is at the 
 | Message | Why, and what to do |
 | --- | --- |
 | **Previously protected projects missing** | An app's folder moved or is gone. Put it back. If you removed it on purpose, [tell the backup](uninstall.md#remove-one-app-completely) |
-| **Previously protected databases missing** | An app's records moved or are gone. Find out why before you do anything else |
+| **Previously protected databases missing** | An app's records moved or are gone. Find out why before you do anything else. If every name listed is in a `backups` folder and has a date in it, nothing is lost: older versions of Central miss old copies that the apps have cleared out. Rename `status.json` in `Central Storage Backups` to `status-old.json` and back up again, then the next update brings the fix. After a reinstall, put back the records of every app |
 | **Missing … at …** | A setting or registration names a file that isn't there. Start the app once if it is new. Otherwise put the folder back |
 | **Missing site/…** or **Missing sales/sales.sqlite** | From an older Central, or with `CENTRAL_OPERATIONS_SITE` set: an app that shares the folder has no data yet. Open that app and back up again. After the next [update](updates.md), an app you have never opened no longer stops the backup |
 | **Wrong or unbound site at …** | That app's records belong to another shared folder. Check its `_DATA_ROOT` setting |
