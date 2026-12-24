@@ -1602,7 +1602,7 @@ function spendChart(days) {
   return now.length || then.length
     ? chart.columns(list, {
         title: "Spend over the last " + days + " days",
-        names: then.length && [["This period"], ["Period before", "was"]],
+        names: then.length ? [["This period"], ["Period before", "was"]] : [],
         format: rounded,
         short: brief,
       })

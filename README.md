@@ -28,7 +28,9 @@ Purchasing Manager gives those teams a common order number. Follow it from an ap
 
 [Download the offline walkthrough](docs/Tour.html) using GitHub’s **Download raw file** button. Open it in a browser to explore the chart and change a delivery quantity. No account or server is required for the walkthrough.
 
-For the actual app, use a fresh checkout with Node.js 24 and Git. These PowerShell settings apply to the current terminal and keep the demonstration in memory.
+**To see the app at work,** [download it](https://github.com/bartytime4life/purchasing-manager/archive/refs/heads/main.zip), extract the ZIP and open **Demo.cmd** (`npm run demo` on a Mac or on Linux, with Node.js 24). A sample company with a year of invented purchasing opens at [127.0.0.1:4321](http://127.0.0.1:4321/). Choose one of its nine people and look from their desk. It runs beside the real app, never reads its records and starts afresh every time.
+
+To try your own entries instead, use a fresh checkout with Node.js 24 and Git. These PowerShell settings apply to the current terminal and keep the demonstration in memory.
 
 ```powershell
 git clone https://github.com/bartytime4life/purchasing-manager.git

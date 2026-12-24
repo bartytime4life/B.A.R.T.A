@@ -116,6 +116,25 @@ try {
     assert.deepEqual(current.db.receipts, first.db.receipts);
     assert.deepEqual(current.db.inventory, first.db.inventory);
   });
+  await test("show a first month with nothing before it", async (t) => {
+    const { base, password } = await arrivalWorkspace(t);
+    const p = watch(await browser.newPage());
+    t.after(() => p.close());
+    // The day the workspace above is set to.
+    await p.clock.setFixedTime("2026-12-23T12:00Z");
+    await p.goto(base);
+    await fill(p, "login", "pat");
+    await fill(p, "password", password);
+    await click(p, "Sign in");
+    await p
+      .getByRole("group", { name: "Spend over the last 30 days" })
+      .waitFor();
+    await wait(p, "Nothing in the period before");
+    assert.equal(
+      await p.getByText("Period before", { exact: true }).count(),
+      0,
+    );
+  });
   await test("mark an order that production does not use", async (t) => {
     const { base, po, password } = await arrivalWorkspace(t);
     const p = watch(await browser.newPage());
