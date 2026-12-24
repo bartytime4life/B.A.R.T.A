@@ -63,7 +63,7 @@ function installMap() {
     ['layers', 'warn', 'Shared by all the apps', [['Backup app', '…\\Central-storage-backup'], ['Daily backup task', 'Central Storage Backup'],
       ['Update task', 'Business Suite Updates'], ['Private Node.js and Python', 'Under %LOCALAPPDATA%']]],
     ['lock', 'good', 'Your business records', [['Shared site folder', 'site.json, outbox, reconcile'], ['Each app’s database', 'Often inside its app folder'],
-      ['Sales and Workflow data', '…\\.barta-sales, …\\.workflow'], ['Backups', '…\\Central Storage Backups']]]
+      ['Sales and Workflow data', '…\\.sales, …\\.workflow'], ['Backups', '…\\Central Storage Backups']]]
   ];
   return { name: 'install-map', html: head('What setup puts on your PC, and what it’s for', 'Setup works in your own Windows account and needs no administrator', false) +
     `<div class="places">${groups.map(([sign, tone, title, items]) => `<div class="place"><h3><span class="dot ${tone}">${icon(sign, 16)}</span>${title}</h3>${
