@@ -143,7 +143,7 @@ This is young software, so here is what has been checked and what hasn't.
 
 | What | How far it's been checked |
 | --- | --- |
-| The app's own rules | About 80 automated tests, plus a browser test at desktop and phone sizes, on every change |
+| The app's own rules | About 80 automated tests, plus browser checks at phone, tablet and desktop sizes on every pull request and push to main |
 | All seven apps together | One made-up order followed from quote to invoice through the real apps, on Linux, on December 23, 2026 |
 | The Windows installer | Builds, unpacks and checks itself. We haven't yet tested a full install, an automatic update or an uninstall on a Windows PC |
 | UPS WorldShip and FedEx Ship Manager | Tested with sample files, not with the real programs yet |
@@ -162,6 +162,8 @@ npm run demo           # the sample dock, on http://127.0.0.1:4341
 npm test               # about 80 tests, nothing to install
 npm ci && npm run test:browser    # drives the app in Chrome
 ```
+
+GitHub Actions runs the dock workflows and checks all six screens at 12 sizes in Chrome, Edge, Firefox and WebKit. To repeat one browser's full run locally, use `npm run test:browser -- firefox`. Choose `chrome`, `msedge`, `firefox` or `webkit`. Use an installed Chrome or Edge, or run `npx playwright install firefox webkit` for the Playwright builds. Phone and tablet checks use simulated touch input. WebKit provides engine coverage for Safari, but testing on Apple devices is separate.
 
 | Read | For |
 | --- | --- |
