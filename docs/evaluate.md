@@ -94,6 +94,7 @@ Agree beforehand how to count cancelled and resubmitted ones. We don't promise a
 - The screens are in English. The connected suite works in US dollars. On its own, the app offers 15 currencies and handles orders in others at the rate you enter.
 - It doesn't email orders. You send them yourself, or the supplier sees them in the [portal](help/supplier-portal.md).
 - Stock is counted in whole units.
+- Text on the app's own pages has the contrast that the accessibility guideline WCAG asks for at level AA, and the charts can be read with the keyboard. The app as a whole has not had an accessibility audit.
 - There is no two-step sign-in, and it has not had an outside security audit. [Security and privacy](help/security.md) lists what is protected and how.
 - The installer isn't signed yet, so Windows asks before it runs. There is no uninstall button yet either, so removing it takes about ten minutes by hand.
 

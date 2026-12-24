@@ -58,9 +58,9 @@
 body {
   --side: 232px;
   --ink: #182438;
-  --muted: #677589;
+  --muted: #637185;
   --line: #e3e8ef;
-  --green: #078877;
+  --green: #067d6e;
   margin: 0;
   background: #f6f8fb;
   color: var(--ink);
@@ -300,7 +300,7 @@ header {
   height: 36px;
   padding: 0 10px;
   gap: 9px;
-  color: #778498;
+  color: #637185;
 }
 kbd {
   margin-left: auto;
@@ -452,20 +452,20 @@ h3 {
 }
 .teal,
 .green {
-  color: #058574;
+  color: #057b6b;
   background: #dcf6f1;
 }
 .blue {
   background: #e7f0ff;
-  color: #306ed4;
+  color: #2b68ce;
 }
 .orange {
   background: #fff2d9;
-  color: #b66505;
+  color: #a65c05;
 }
 .red {
   background: #ffebea;
-  color: #d54942;
+  color: #c9342d;
 }
 .purple {
   background: #f1ecff;
@@ -596,7 +596,7 @@ h3 {
 }
 .columns small {
   font-size: 11px;
-  color: #6b7a8f;
+  color: #637185;
   white-space: nowrap;
 }
 .column {
@@ -1049,7 +1049,7 @@ dialog .stats {
   margin: 4px 0 22px;
   padding: 0;
   font-size: 12px;
-  color: #76859a;
+  color: #637185;
 }
 .steps li {
   position: relative;
@@ -1189,7 +1189,7 @@ td {
   border-top: 1px solid #ebeff3;
 }
 th {
-  color: #66758a;
+  color: #637185;
   background: #f8fafc;
   font-size: 12px;
   font-weight: 550;
@@ -1571,7 +1571,7 @@ dialog h2 {
 }
 .guideList h6 {
   margin: 20px 10px 6px;
-  color: #66758a;
+  color: #637185;
 }
 .guideList a {
   display: block;
@@ -1594,7 +1594,7 @@ dialog h2 {
 }
 .onPage h6 {
   margin: 2px 0 8px 16px;
-  color: #66758a;
+  color: #637185;
 }
 .onPage a {
   display: block;
@@ -1750,7 +1750,7 @@ dialog h2 {
 .callout {
   margin: 0 0 20px;
   padding: 13px 18px 14px;
-  border-left: 3px solid #306ed4;
+  border-left: 3px solid #2b68ce;
   border-radius: 0 11px 11px 0;
   background: #eef4ff;
   font-size: 14.5px;
@@ -2233,7 +2233,7 @@ dialog:has(.guide) {
   margin-right: 5px;
 }
 #network.offline {
-  color: #b66505;
+  color: #a65c05;
 }
 .scanfield {
   display: flex;
