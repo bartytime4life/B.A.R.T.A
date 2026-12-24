@@ -102,10 +102,12 @@ export function layoutProblems({ width, height }) {
     const rect = el.getBoundingClientRect();
     if (!rect.width || !rect.height) continue;
     const label = el.innerText || el.name || el.tagName;
+    // A field ends where its label ends, and everything ends inside the window.
+    const end = el.closest("label")?.getBoundingClientRect().right ?? width;
     // Allow fractional pixel rounding at edges and on wrapped labels.
     if (
       rect.left < -1 ||
-      rect.right > width + 1 ||
+      rect.right > Math.min(end, width) + 1 ||
       (el.matches("button") && el.scrollWidth > el.clientWidth + 2)
     )
       problems.push("Clipped: " + label);
