@@ -28,7 +28,7 @@ If two people share the work, let the preparer enter pay and tax changes. An own
 4. **Submit for approval.** The amounts are now frozen.
 5. Someone else opens the payroll, reads **Changed since the last approved payroll**, compares each change with the signed letter or form, and chooses **Approve**. It can't be anyone who helped prepare this payroll, or who entered a pay rate, tax details or a deduction that it uses for the first time.
 6. Pay people through your bank, by check or through your service. Then choose **Mark as paid** and enter the check numbers or bank reference.
-7. Download the journal file and enter it in your accounting program.
+7. Download the journal file and enter it in your accounting program. In Ledger, choose **Journal**, **New entry**, **Fill in from Payroll**.
 8. **Taxes** lists what is due and when. Pay on the agency's site, then record the confirmation number.
 
 ## When a service pays

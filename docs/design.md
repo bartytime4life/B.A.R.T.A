@@ -8,7 +8,7 @@ Thirteen repositories were read.
 
 | App | What it means for Payroll |
 | --- | --- |
-| [Accounting (Ledger)](https://github.com/bartytime4life/Accounting) | It deliberately has no payroll and says to post the totals each payday. Its starter chart already has Checking 1000, Payroll liabilities 2300, Wages 6500, Payroll taxes 6550 and Travel 6600. Payroll uses those by default |
+| [Accounting (Ledger)](https://github.com/bartytime4life/Accounting) | It deliberately works out no pay. It reads Payroll's journal file for each payday, and somebody checks and posts the entry. Its starter chart already has Checking 1000, Payroll liabilities 2300, Wages 6500, Payroll taxes 6550 and Travel 6600. Payroll uses those by default |
 | [Workflow](https://github.com/bartytime4life/workflow) | It takes tasks from other apps and drops repeats. Payroll uses it for approval and tax reminders |
 | [Compliance & Safety](https://github.com/bartytime4life/compliance-safety) and [Training](https://github.com/bartytime4life/Continuing-Education-Training) | The closest models: accounts, roles, history, a sample mode, and Workflow tasks without private details. Payroll adapts Training's page style, accounts and launcher |
 | [Maintenance](https://github.com/bartytime4life/Maintenance) and the older [Maintenance-](https://github.com/bartytime4life/Maintenance-) | Labor is a dollar amount on a job, not hours by employee, so it can't feed payroll |
@@ -67,5 +67,4 @@ The tax tables were read from the IRS files, compared with a second published co
 
 1. Run it beside a real payroll for two paydays and compare.
 2. Let employees enter hours in Employee Portal and send the hours file.
-3. Let Ledger import the payroll journal as a draft for someone else to post.
-4. Try each service's file in a test account.
+3. Try each service's file in a test account.
