@@ -16,7 +16,7 @@ Thirteen repositories were read.
 | [Purchasing](https://github.com/bartytime4life/purchasing-manager) | The model for separating the person who asks from the person who approves |
 | [Sales](https://github.com/bartytime4life/Sales), [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving), [Operations](https://github.com/bartytime4life/Operations) | No employee pay or hours |
 | [Employee Portal](https://github.com/bartytime4life/employee-portal) | Empty when this was written. It is the natural place for employees to enter hours |
-| [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) | It has a fixed list of apps. Payroll needs to be added there |
+| [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) | It had a fixed list of apps without Payroll. Its daily backup now includes Payroll's records, but it does not install or update the app |
 
 The gap is clear: **no app records hours, and no app works out pay.** Payroll therefore owns pay, tax details and payroll runs, and accepts hours from outside.
 
@@ -64,7 +64,7 @@ The tax tables were read from the IRS files, compared with a second published co
 ## Next, in order of value
 
 1. Run it beside a real payroll for two paydays and compare.
-2. Add Payroll to Central Storage Backup.
+2. Let the suite installer install and update Payroll.
 3. Let employees enter hours in Employee Portal and send the hours file.
 4. Let Ledger import the payroll journal as a draft for someone else to post.
 5. Try each service's file in a test account.
