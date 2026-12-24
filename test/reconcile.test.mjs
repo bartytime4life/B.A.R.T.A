@@ -17,6 +17,21 @@ function snapshot(events) {
   return { feeds, events, site: { currency: 'USD' } };
 }
 const run = (...events) => reconcile(snapshot(events), today);
+
+test('dated controls require explicit invoice status and linked approvers and expire after the site day', () => {
+  const shipped = (id, date) => row('shipment', id, { kind: 'sale', status: 'shipped', shipped_date: date, lines: [] });
+  const data = snapshot([request(), order(), bill(), row('payment', 'PAY-0001',
+    { status: 'recorded', vendor_invoice: 'VI-0001', amount: 1000, approved_by: null }),
+    shipped('SH-0001', '2026-12-16'), shipped('SH-0002', '2026-12-17'), shipped('SH-0003', '2026-12-01')]);
+  const controls = { asOf: today, inventory: { ledger: 2, source: 1 }, payables: { ledger: 3, source: 3 },
+    invoiced: { 'SH-0001': false, 'SH-0002': false }, approvers: { 'PAY-0001': 'u-1' } };
+  const result = reconcile({ ...data, controls }, today);
+  const covered = ['R12', 'R13', 'R14', 'R17'];
+  assert.deepEqual(result.findings.filter(f => covered.includes(f.code)).map(f => f.code), ['R13', 'R14', 'R17']);
+  assert.equal(result.checks.find(c => c.code === 'R17').state, 'partial');
+  assert.ok(reconcile({ ...data, controls }, '2026-12-23').checks.filter(c => covered.includes(c.code))
+    .every(c => c.state === 'unavailable'));
+});
 const codes = (...events) => run(...events).findings.map(f => f.code);
 const line = { line: 1, item: 'A', qty: 10, received_qty: 8, price: 1000, mr: 'MR-0001' };
 const order = (values = {}, rev = 1, day) => row('purchase_order', 'PO-0001', {

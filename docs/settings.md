@@ -59,6 +59,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Ensure-Node.ps1 
 | --- | --- |
 | `OPERATIONS_DATA_ROOT` | The site folder. On Windows it also tells Central Storage Backup to include that folder |
 | `OPERATIONS_PORT` | The port, when `--port` is not given |
+| `OPERATIONS_DRIVE_INTAKE` | Optional absolute path to a private Drive export. Overrides operations-drive.txt. Ignored with --demo or explicit --root |
 | `CENTRAL_BACKUP_ON_START` | Set it to `0` to skip the backup setup and the backup request, for example on a test PC |
 
 Windows user variables take effect in windows you open afterwards, so close and start Operations again. `CI=true` also skips the backup steps. Test services set that by themselves.
@@ -75,6 +76,7 @@ The backup app has [one setting of its own](backups.md#if-you-do-not-use-sales-o
 | `Demo.cmd` | Starts the sample |
 | `Install.cmd` | Sets up or repairs the backup on Windows |
 | `operations-root.txt` | The site folder for this installation. You create it. Updates leave it alone |
+| `operations-drive.txt` | Optional local path to the [Drive intake](connect.md#check-a-google-drive-export) |
 
 **In the shared site folder**
 
@@ -120,7 +122,7 @@ For [scripts that run `--report`](reports.md#use-a-report-in-a-script):
 | --- | --- |
 | `0` | The report was made. It can still hold items and missing feeds, so read it |
 | `1` | A setting is wrong or the site folder could not be used |
-| `2` | The report was made, but at least one app's files were rejected |
+| `2` | The report was made, but an app's files were rejected or configured Drive intake fell back to local feeds |
 
 ## What the page can request
 

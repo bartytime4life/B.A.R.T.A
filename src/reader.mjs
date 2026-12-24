@@ -1,6 +1,7 @@
 // Read only site.json and complete, manifested outbox batches. A damaged feed
 // contributes no events. Independent modules can still be inspected.
 import { hash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import {
   closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readFileSync, realpathSync,
 } from 'node:fs';
@@ -309,6 +310,69 @@ function readModule(root, site, module) {
 
 export function readSnapshot(root) {
   const { site, path } = openSite(root);
+  return readFeeds(path, site);
+}
+
+// A portable export contains only outboxes. The local installation supplies
+// the trusted site identity. Never use a synced folder as a live data root.
+export function readExport(root, folder) {
+  const site = readSite(root);
+  check(isAbsolute(folder) && stat(folder)?.isDirectory(), 'Choose an existing absolute export folder, not a link.');
+  const snapshot = readFeeds(folder, site);
+  const incomplete = Object.entries(snapshot.feeds)
+    .filter(([, f]) => f.state !== 'verified' || !f.records)
+    .map(([name, f]) => name + ' (' + (f.state === 'verified' ? 'empty' : f.state) + ')');
+  check(!incomplete.length, 'Export incomplete: ' + incomplete.join(', '));
+  const exportId = hash('sha256', JSON.stringify(snapshot.events));
+  const path = join(folder, 'controls.json');
+  if (!stat(path)) return { ...snapshot, exportId };
+  const c = parse(decode(readFile(path)));
+  check(object(c) && c.site === site.site && c.currency === site.currency &&
+    c.exportId === exportId && validDate(c.asOf), 'Control evidence does not match this export.');
+  for (const field of ['payables', 'inventory']) {
+    if (!Object.hasOwn(c, field)) continue;
+    const pair = c[field];
+    check(object(pair) && Number.isSafeInteger(pair.ledger) && Number.isSafeInteger(pair.source),
+      'Control totals must be integer minor units.');
+  }
+  const ids = type => new Set(snapshot.events.filter(e => e.type === type).map(e => e.id));
+  for (const [field, type, acceptable] of [
+    ['approvers', 'payment', v => text(v) && v === v.trim()],
+    ['invoiced', 'shipment', v => typeof v === 'boolean'],
+  ]) {
+    if (!Object.hasOwn(c, field)) continue;
+    const known = ids(type);
+    check(object(c[field]) && Object.entries(c[field]).every(([id, value]) => known.has(id) && acceptable(value)),
+      'Unknown record or invalid control evidence.');
+  }
+  for (const e of snapshot.events) {
+    if (e.type === 'payment' && e.record.approved_by && c.approvers?.[e.id]) {
+      check(e.record.approved_by === c.approvers[e.id], 'Approval evidence conflicts with Ledger.');
+    }
+  }
+  return { ...snapshot, exportId, controls: c };
+}
+
+// Select one complete snapshot. A synced copy must never supersede newer
+// local revisions, hide local verification failures or combine two histories.
+export function readProduction(root, folder) {
+  const local = readSnapshot(root);
+  if (!folder) return local;
+  try {
+    check(!Object.values(local.feeds).some(f => f.state === 'invalid'), 'Local feed failed verification.');
+    const remote = readExport(root, folder);
+    check(isDeepStrictEqual(local.site, remote.site), 'Local site changed during refresh.');
+    const key = e => JSON.stringify([e.module, e.type, e.id, e.rev]);
+    const revisions = new Map(remote.events.map(e => [key(e), e]));
+    check(local.events.every(e => isDeepStrictEqual(e, revisions.get(key(e)))),
+      'Drive is behind or conflicts with local records.');
+    return { ...remote, drive: { active: true, message: 'Reading all four feeds from Google Drive.' } };
+  } catch (error) {
+    return { ...local, drive: { active: false, message: 'Using local feeds. ' + reason(error) } };
+  }
+}
+
+function readFeeds(path, site) {
   const feeds = {};
   const events = [];
   for (const module of ownership.modules) {

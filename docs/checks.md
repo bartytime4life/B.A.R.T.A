@@ -129,6 +129,10 @@ Filter the queue by role to see only your own part.
 
 The role is a suggestion. Operations does not know who your staff are and assigns nothing.
 
+## Additional evidence
+
+The coverage counts above describe the standard outboxes. A [dated financial export](connect.md#optional-financial-evidence) can also support R12, R13, R14 and R17. Missing evidence never means a shipment was unbilled or a payment was approved. R14 remains partial because identity matches need confirmation.
+
 ## When an item goes away
 
 An item leaves the list by itself once the records agree. There is no dismiss button.

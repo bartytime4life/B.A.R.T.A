@@ -47,6 +47,7 @@ function hero() {
     <h1>${views[view]}</h1></div><div class="actions">
     ${offline?'':`<button class="btn" data-act="refresh">${icon('refresh')}Refresh</button>`}
     <button class="btn primary" data-act="export">${icon('download')}Export review</button></div></div>
+    ${report.drive ? `<a class="notice" href="#checks">${e(report.drive.message)} ${icon('arrow')}</a>` : ''}
     ${issue.length ? `<a class="notice" href="#checks">Limited coverage · ${issue.map(m=>labels[m]+' — '+modeLabel[feeds[m].state]).join(' / ')}. Review feeds ${icon('arrow')}</a>` : ''}`;
 }
 function metrics() {
@@ -336,7 +337,7 @@ function inspect(action,id,push=true) {
     const f=report.feeds[id];
     heading=labels[id]; sub='Source feed';
     html=`${badge(f.state,modeLabel[f.state])}<p>${f.state==='missing'?'No manifest found. Confirm that the source is configured to export to this site.':
-      f.state==='invalid'?e(f.issues.join(' ')):'Verified batches and revisions for this site. The latest record time does not establish how recently the source app ran.'}</p>
+      f.state==='invalid'?e(f.issues.join(' ')):!f.records?'The manifest is valid but contains no records. Check the source app and the Drive intake before relying on this review.':'Verified batches and revisions for this site. The latest record time does not establish how recently the source app ran.'}</p>
       <code>outbox/${e(id)}/manifest.json</code>${f.state==='verified'?`<dl><dt>Batches</dt><dd>${f.batches}</dd>
       <dt>Current records</dt><dd>${f.records}</dd><dt>Latest change</dt><dd>${e(f.latestAt||'—')}</dd></dl>
       <h3>Published record types</h3>${f.types.map(t=>`<button class="feedRow" data-act="browse" data-id="${e(t)}">${e(title(t))} ${icon('arrow')}</button>`).join('')||empty('No batches published yet.')}`:''}
@@ -432,20 +433,27 @@ function navigate(target,selection='') {
   window.scrollTo(0,0);
 }
 let loading=false;
-async function refresh() {
+async function refresh(background=false) {
   if(loading) return;
   loading=true;
-  $('status').textContent='Reading outboxes…';
+  if(!background) $('status').textContent='Reading outboxes…';
   try {
     if(offline) report=window.operationsDemo;
     else {
       const response=await fetch('/api/report',{cache:'no-store'});
       if(!response.ok) throw Error('Unavailable');
-      report=await response.json();
+      const next=await response.json();
+      if(background && ($('drawer').open || document.activeElement?.matches('input,select,textarea'))) return;
+      if(background && report?.digest===next.digest) {
+        $('status').textContent='';
+        return;
+      }
+      report=next;
     }
     $('drawer').close();
     $('status').textContent='';
-    page=0; filter=query=role=''; render();
+    if(!background) {page=0; filter=query=role='';}
+    render();
     window.suiteDrafts?.start(['Operations',report.soleOperator,report.site.site], {
       active:()=>!!report, root:()=>$('page'),
       context:()=>({view,query:$('query')?.value || '',filter:$('filter')?.value || '',role:$('role')?.value || ''}),
@@ -458,6 +466,10 @@ async function refresh() {
       }, after:list
     });
   } catch {
+    if(background && report) {
+      $('status').textContent='Refresh failed · Showing previous report';
+      return;
+    }
     $('drawer').close();
     report=null;
     $('page').innerHTML='<div class="notice">Report unavailable. Check the terminal and the data folder. <button class="btn" data-act="refresh">Retry</button></div>';
@@ -497,3 +509,6 @@ document.addEventListener('click',ev=>{
 });
 window.addEventListener('hashchange',()=>navigate(location.hash.slice(1)||'overview'));
 refresh();
+if(!offline) setInterval(()=>{
+  if(report?.drive && !document.hidden && !$('drawer').open) refresh(true);
+}, 60000);

@@ -6,6 +6,7 @@ node_modules/
 *.partial
 site.json
 /operations-root.txt
+/operations-drive.txt
 outbox/
 reconcile/
 exports/
