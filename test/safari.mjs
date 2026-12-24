@@ -1,5 +1,6 @@
-// Real desktop Safari on macOS. The Playwright WebKit job runs separately.
+// Apple's SafariDriver on macOS and Xcode simulators, separate from Playwright.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { test } from "node:test";
 import { Builder, By, until } from "selenium-webdriver";
@@ -9,7 +10,41 @@ import { createStore } from "../store.mjs";
 import { makeSite } from "./site.mjs";
 import { layoutProblems } from "./screens.mjs";
 
-test("Native Safari dock", async (t) => {
+const device = process.argv[2] ?? "macOS";
+assert.ok(["macOS", "iPhone", "iPad"].includes(device));
+const mobile = device !== "macOS";
+
+function bootSimulator(t) {
+  const simctl = (...args) =>
+    execFileSync("xcrun", ["simctl", ...args], {
+      encoding: "utf8",
+      timeout: 300000,
+    });
+  const { devices } = JSON.parse(
+    simctl("list", "devices", "available", "--json"),
+  );
+  // Use the newest installed iOS runtime with a matching device.
+  const runtime = Object.keys(devices)
+    .filter((key) => key.includes(".iOS-"))
+    .sort((a, b) => b.localeCompare(a, "en", { numeric: true }))
+    .find((key) => devices[key].some((d) => d.name.startsWith(device)));
+  assert.ok(runtime, "Xcode has no available " + device + " simulator");
+  const { name, udid, state } = devices[runtime].find((d) =>
+    d.name.startsWith(device),
+  );
+  console.log("Simulator", name, runtime, udid);
+  if (state !== "Booted") {
+    simctl("boot", udid);
+    t.after(() => simctl("shutdown", udid));
+  }
+  simctl("bootstatus", udid);
+  return udid;
+}
+
+test("Native Safari dock on " + device, async (t) => {
+  assert.equal(process.platform, "darwin");
+  const builder = new Builder().forBrowser("safari");
+  let udid;
   const site = makeSite();
   const store = createStore(place(site.env));
   const server = createServer(store).listen(0, "127.0.0.1");
@@ -25,16 +60,39 @@ test("Native Safari dock", async (t) => {
     }
   });
   await once(server, "listening");
-  driver = await new Builder().forBrowser("safari").build();
+  if (mobile) {
+    udid = bootSimulator(t);
+    builder.withCapabilities({
+      browserName: "safari",
+      platformName: "iOS",
+      "safari:useSimulator": true,
+      "safari:deviceType": device,
+      "safari:deviceUDID": udid,
+    });
+  }
+  driver = await builder.build();
   const caps = await driver.getCapabilities();
   assert.equal(caps.getBrowserName().toLowerCase(), "safari");
-  assert.equal(process.platform, "darwin");
+  if (mobile) {
+    assert.match(caps.getPlatform(), /^(iOS|iPadOS)$/i);
+    if (caps.has("safari:deviceUDID"))
+      assert.equal(
+        caps.get("safari:deviceUDID").toUpperCase(),
+        udid.toUpperCase(),
+      );
+  }
   const url = "http://127.0.0.1:" + server.address().port;
   await driver.get(url);
   const viewport = await driver.executeScript(
     "return {width: innerWidth, height: innerHeight}",
   );
   console.log("Safari", caps.getBrowserVersion(), caps.getPlatform(), viewport);
+  if (mobile) {
+    assert.equal(viewport.width <= 600, device === "iPhone");
+    assert.ok(
+      await driver.executeScript("return navigator.maxTouchPoints > 0"),
+    );
+  }
 
   async function find(locator) {
     const element = await driver.wait(until.elementLocated(locator), 10000);
@@ -61,6 +119,9 @@ test("Native Safari dock", async (t) => {
       10000,
       "Missing text: " + text,
     );
+    // Mobile Safari's toolbars change the available height while scrolling.
+    if (mobile)
+      viewport.height = await driver.executeScript("return innerHeight");
     assert.deepEqual(
       await driver.executeScript(layoutProblems, viewport),
       [],

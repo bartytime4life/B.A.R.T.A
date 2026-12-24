@@ -44,9 +44,13 @@ jobs:
       - run: npm run test:browser -- ${{ matrix.browser }}
 
   safari:
-    name: Native Safari (macOS)
+    name: Native Safari (${{ matrix.device }})
     runs-on: macos-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [macOS, iPhone, iPad]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -58,4 +62,4 @@ jobs:
       - run: npm ci
       - name: Enable Apple's Safari WebDriver
         run: sudo /usr/bin/safaridriver --enable
-      - run: npm run test:safari
+      - run: npm run test:safari -- ${{ matrix.device }}
