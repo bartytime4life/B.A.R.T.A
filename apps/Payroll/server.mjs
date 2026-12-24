@@ -9,7 +9,9 @@ import {Accounts} from './lib/accounts.mjs'
 import {Problem,need} from './lib/problem.mjs'
 import {exportRun,exportYear} from './lib/exports.mjs'
 import {configuration,send as remind} from './lib/workflow.mjs'
-import {dataHome} from './lib/home.mjs'
+import {dataHome,inSuite} from './lib/home.mjs'
+import watchUpdates from './suite-restart.cjs'
+import requestStartupBackup from './central-backup.cjs'
 
 const types={html:'text/html',js:'text/javascript',css:'text/css'}
 const assets=new Map(['index.html','app.js','domain.js','style.css'].map(file=>[file==='index.html'?'/':'/'+file,
@@ -111,8 +113,11 @@ if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
   if(demo) seed(store)
   const origin=demo?undefined:process.env.PAYROLL_ORIGIN
   const server=serve(store,demo,{origin,config:demo?null:configuration(process.env)})
+  if(!demo) watchUpdates('Payroll')(server)
   server.once('close',()=>store.close())
   server.listen(Number(process.env.PAYROLL_PORT || (demo?4421:4420)),'127.0.0.1',()=>{
+    // On its own, Payroll never sets up unencrypted daily copies of wages without being asked.
+    if(!demo && inSuite(import.meta.dirname)) requestStartupBackup()
     const url=origin || 'http://127.0.0.1:'+server.address().port
     console.log(demo?'Sample data, gone when you close this window':home,url)
     if(process.platform==='win32' && process.argv.includes('--open')) spawn('explorer.exe',[url],{windowsHide:true}).unref()

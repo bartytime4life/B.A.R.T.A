@@ -10,6 +10,7 @@ Payroll holds names, wages and tax details. Never put real records, exports or p
 - **History:** each change and export is recorded with the person and time.
 - **Requests from other sites** are refused, and a strict content policy blocks outside scripts.
 - **Workflow** gets a payroll number and a due date, nothing else.
+- **No drafts:** unsaved forms are never stored in the browser or sent to the suite's draft folder.
 - **Not encrypted by the app:** the database, exports and backups. Use disk encryption and delete exports you no longer need.
 
 Report a problem privately through the repository's **Security** tab if reporting is turned on there. Do not include real payroll records.
