@@ -72,7 +72,7 @@ These are your business records. Many must be kept for years, so ask your accoun
 | Folder | What's in it |
 | --- | --- |
 | Your shared folder, such as `C:\SiteData` | Orders, stock, arrivals, shipments, sales to ship and the books |
-| `%USERPROFILE%\.barta-sales` | Quotes and orders from Sales |
+| `%USERPROFILE%\.sales`, or an older folder ending in `-sales` | Quotes and orders from Sales |
 | `%USERPROFILE%\.workflow` | Tasks and notes from Workflow |
 
 To read them again one day, install the suite and point it at the same folder. What this app shared is also [readable without the app](your-data.md).

@@ -157,7 +157,7 @@ Paste any of these into the address bar of File Explorer.
 The installer doesn't move records. You do that by copying three folders while nothing is running.
 
 1. On the old PC, choose **Back up now** in Central Storage Backup. Then close every app, and quit the Production Demand Desk from its icon near the clock.
-2. Copy the whole shared folder to a private drive. Copy `.barta-sales` and `.workflow` from your user folder too, if you use Sales and Workflow.
+2. Copy the whole shared folder to a private drive. Copy `.sales` and `.workflow` from your user folder too, if you use Sales and Workflow. An older Sales folder has a longer name that ends in `-sales`.
 3. On the new PC, [run the installer](#1-run-the-installer), but don't open the apps yet.
 4. Put the folders in place: the shared folder on the PC's own disk, the other two in your user folder. Set the [folder settings](#3-tell-the-apps-where-it-is), and any others you had added, such as the token between Sales and the desk.
 5. Open the apps, sign in with your usual logins, and check that the latest arrival and shipment are there.

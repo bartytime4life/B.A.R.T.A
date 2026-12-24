@@ -79,7 +79,7 @@ It makes a new folder and changes nothing else.
 | `data\projects` | The program folder of each app |
 | `data\drafts` | Forms that weren't saved yet |
 
-To replace a lost PC, [install the suite](install.md) on the new one. Before you open the apps, copy `data\site` to where the shared folder goes, and `data\sales` and `data\workflow` to `.barta-sales` and `.workflow` in your user folder. Then follow [Move to another PC](install.md#move-to-another-pc) from step 4.
+To replace a lost PC, [install the suite](install.md) on the new one. Before you open the apps, copy `data\site` to where the shared folder goes, and `data\sales` and `data\workflow` to `.sales` and `.workflow` in your user folder. Then follow [Move to another PC](install.md#move-to-another-pc) from step 4.
 
 ## If a backup fails
 

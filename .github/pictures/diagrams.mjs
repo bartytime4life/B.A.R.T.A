@@ -495,7 +495,7 @@ const onYourPc = () => {
       ],
     )}
     </div>
-    <p class="note">Sales and Workflow keep their own records in your user folder, in <code>.barta-sales</code> and <code>.workflow</code>.</p>`;
+    <p class="note">Sales and Workflow keep their own records in your user folder, in <code>.sales</code> and <code>.workflow</code>.</p>`;
 };
 
 const uninstall = () => {
