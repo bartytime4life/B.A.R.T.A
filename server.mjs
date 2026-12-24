@@ -8,6 +8,8 @@ import { place } from "./snapshot.mjs";
 import { createStore } from "./store.mjs";
 
 const files = {
+  "/qwen.js": ["qwen.js", "text/javascript"],
+  "/qwen.css": ["qwen.css", "text/css"],
   "/": ["index.html", "text/html"],
   "/help": ["help.html", "text/html"],
   "/app.mjs": ["app.mjs", "text/javascript"],
@@ -114,6 +116,7 @@ export function createServer(store, publicOrigin) {
       }
       const user = store.who(token);
       check(user, "Sign in to continue.", 401);
+      if (path === "/api/qwen") return (await import('./local-qwen.cjs')).default(req,res,v);
       if (path === "/api/sign-out") {
         store.signOut(token);
         cookie("", 0);
