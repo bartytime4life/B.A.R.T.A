@@ -5,6 +5,8 @@ on:
   pull_request:
 permissions:
   contents: read
+env:
+  CENTRAL_BACKUP_ON_START: "0"
 jobs:
   test:
     runs-on: ubuntu-latest
