@@ -87,6 +87,10 @@ function account(){
     <div class="actions">${btn('password','Change password','outline')}${btn('logout','Sign out','outline')}</div>
     <h3>Workflow</h3>${w.enabled?`<p>${esc(w.duty)} · ${w.pending} pending · ${esc(w.issue || (w.last?'Last connected '+new Date(w.last).toLocaleString():'Connecting…'))}</p>
     <div class="actions"><a href="${esc(w.url)}" target="_blank" rel="noreferrer">Open Workflow ↗</a>${team.length?btn('sync','Sync now','outline'):''}</div>`:'<p>Manual handoffs. Configure the WF settings on the server for automatic delivery.</p>'}
+    ${team.length && w.enabled?`<div class="integration">
+      ${btn('integration-check','Run integration test','outline')}
+      <p id="check-result" role="status">Tests assignment, retry, completion and renewal using temporary records on both servers. The test removes them automatically.</p>
+    </div>`:''}
     ${data.backup?'<h3>Central Storage Backup</h3><p>'+esc(data.backup)+'</p>':''}
     <h3>Business Suite</h3><div class="actions">${Object.entries(data.links).filter(([name])=>name!=='Workflow'||!w.enabled)
       .map(([name,url])=>`<a target="_blank" rel="noreferrer" href="${esc(url)}">${name} ↗</a>`).join('')}</div>
@@ -183,6 +187,22 @@ document.addEventListener('click',async e=>{
   if(action==='account'){
     try{await request();render();if(data.user) account()}
     catch{$('#notice').textContent='Could not refresh the account. Reload and try again.'}
+    return
+  }
+  if(action==='integration-check'){
+    const button=e.target.closest('button')
+    const result=$('#check-result')
+    button.disabled=true
+    result.textContent='Checking the connected Workflow server…'
+    try {
+      const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action})})
+      const report=await response.json()
+      if(!response.ok) throw Error(report.error)
+      if(!report.cleaned) throw Error('Cleanup could not be confirmed.')
+      result.textContent=`Passed. Test task #${report.initial} stayed open on retry and closed on completion. Training credited ${report.hours} hours and linked renewal #${report.next} for ${fmt(report.renewal,true)}. Test records removed.`
+    }catch(err){result.textContent=err.message}
+    finally{button.disabled=false}
     return
   }
   if(['sync','toggle','logout'].includes(action)){

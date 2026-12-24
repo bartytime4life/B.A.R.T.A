@@ -11,11 +11,65 @@ export function configuration(env) {
   return {url,login:login.toLowerCase(),password,site,duty}
 }
 
+// A check uses a dedicated login for its whole lifetime. Its task URLs never
+// resolve to production routes, even if the remote server is an older build.
+export function workflowClient({url,site,login,password,duty},testing=false) {
+  let cookie=''
+  const prefix=testing?'training-test/':''
+  async function api(path,body){
+    const response=await fetch(url+'/api/'+path,{method:body?'POST':'GET',redirect:'error',
+      headers:{Origin:url,'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},
+      body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(8000)})
+    if(path==='training-test/open' && response.status===404) throw Error('Workflow update required')
+    if(!response.ok) throw Error('Workflow '+path+' returned '+response.status)
+    if(path==='login') cookie=response.headers.get('set-cookie')?.split(';')[0]
+    return response.json()
+  }
+  async function connect(){
+    if(!cookie) await api('login',{login,password})
+    if(!cookie) throw Error('Workflow login failed')
+  }
+  async function state(){
+    const result=await api(prefix+'state')
+    if((testing && result.isolated!==true) || result.demo || result.site?.site!==site ||
+       result.user?.login!==login || !['manager','member'].includes(result.user.role) ||
+       !Object.hasOwn(result.duties,duty)) throw Error('Workflow site, account or duty mismatch')
+    return result
+  }
+  async function logout(){
+    if(cookie) await api('logout',{}).catch(()=>{})
+    cookie=''
+  }
+  return {
+    connect,state,logout,
+    task:body=>api(prefix+'tasks',body),
+    async openTest(){
+      if(!testing) throw Error('Test client required')
+      await connect()
+      const result=await api('training-test/open',{site})
+      if(result.isolated!==true) throw Error('Workflow update required')
+    },
+    async closeTest(){
+      try {
+        if(testing && cookie && !(await api('training-test/close',{})).cleaned)
+          throw Error('Cleanup unconfirmed')
+      } finally {await logout()}
+    }
+  }
+}
+
+// Shared by ordinary saves and the manager check. Normal saves need not wait.
+export function saveTraining(store,bridge,input,actor){
+  store.write(input,actor)
+  return bridge.sync()
+}
+
 // The current assignment is the source of truth. Reconcile even after a crash
 // between a business transaction and the first delivery attempt.
-export function workflow(db,config) {
+export function workflow(db,config,testClient) {
   if(!config) return {sync:async()=>{},summary:()=>({enabled:false})}
-  const {url,site,login,password,duty}=config
+  const {url,site,login,duty}=config
+  const client=testClient ?? workflowClient(config)
   db.exec(`
     CREATE TABLE IF NOT EXISTS wf_target(id INTEGER PRIMARY KEY,site TEXT,login TEXT,origin TEXT);
     CREATE TABLE IF NOT EXISTS handoffs(
@@ -26,7 +80,7 @@ export function workflow(db,config) {
   const target=db.prepare('SELECT * FROM wf_target').get()
   if(target.site!==site || target.login!==login || target.origin!==url)
     throw Error('Restore the original Workflow site, origin and account for this database.')
-  let running,issue='',last='',cookie=''
+  let running,issue='',last=''
   function plan(){
     const today=localDay()
     const insert=db.prepare('INSERT OR IGNORE INTO handoffs(assignment,cycle,request,payload) VALUES(?,?,?,?)')
@@ -42,30 +96,19 @@ export function workflow(db,config) {
   }
   const pending=()=>db.prepare(`SELECT h.*, a.passed FROM handoffs h JOIN assignments a ON a.id=h.assignment
     WHERE finished=0 AND (task IS NULL OR cycle<>coalesce(a.passed,'')) ORDER BY h.rowid`).all()
-  async function api(path,body){
-    const response=await fetch(url+'/api/'+path,{method:body?'POST':'GET',redirect:'error',
-      headers:{Origin:url,'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},
-      body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(8000)})
-    if(!response.ok) throw Error('Workflow '+path+' returned '+response.status)
-    if(path==='login') cookie=response.headers.get('set-cookie')?.split(';')[0]
-    return response.json()
-  }
   async function deliver(){
     plan()
     const jobs=pending()
     if(!jobs.length && last && !issue) return
     try {
-      if(!cookie) await api('login',{login,password})
-      const state=await api('state')
-      if(!cookie || state.demo || state.site?.site!==site || state.user?.login!==login ||
-         !['manager','member'].includes(state.user.role) || !Object.hasOwn(state.duties,duty))
-        throw Error('Workflow site, account or duty mismatch')
+      await client.connect()
+      const state=await client.state()
       issue=''
       for(const job of jobs){
         try {
           // Workflow keys create requests by service login and request UUID.
           // Replaying also obtains the current version before a guarded close.
-          let task=await api('tasks',JSON.parse(job.payload))
+          let task=await client.task(JSON.parse(job.payload))
           if(!Number.isSafeInteger(task.id) || (job.task && job.task!==task.id))
             throw Error('Workflow task identity changed')
           db.prepare('UPDATE handoffs SET task=? WHERE request=?').run(task.id,job.request)
@@ -73,8 +116,8 @@ export function workflow(db,config) {
             if(task.state==='open'){
               const previous=state.tasks.find(t=>t.id===task.id)
               if(state.user.role==='member' && previous?.assignee!==login)
-                task=await api('tasks',{action:'take',id:task.id,version:task.version})
-              task=await api('tasks',{action:'close',id:task.id,version:task.version,note:'Assessment passed in Training on '+job.passed})
+                task=await client.task({action:'take',id:task.id,version:task.version})
+              task=await client.task({action:'close',id:task.id,version:task.version,note:'Assessment passed in Training on '+job.passed})
             }
             if(task.state!=='closed') throw Error('Workflow closure pending')
             db.prepare('UPDATE handoffs SET finished=1 WHERE request=?').run(job.request)
@@ -86,8 +129,7 @@ export function workflow(db,config) {
       }
       last=new Date().toISOString()
     } finally {
-      if(cookie) await api('logout',{}).catch(()=>{})
-      cookie=''
+      if(!testClient) await client.logout()
     }
   }
   // A write during delivery may start a new cycle after plan() took its snapshot.

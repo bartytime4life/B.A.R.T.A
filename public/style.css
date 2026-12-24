@@ -133,3 +133,7 @@ article{display:block}
 #drafts textarea{width:100%}
 #drafts [hidden]{display:none}
 @media print{#drafts{display:none!important}}
+
+.integration{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#eef5f1;padding:14px;border-radius:10px}
+.integration p{flex:1 1 240px;font-size:14px}
+.integration button{background:white}

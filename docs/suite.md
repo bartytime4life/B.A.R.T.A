@@ -19,6 +19,16 @@ Before enabling delivery, review outstanding assignments. The database pins the 
 2. A retry leaves the task open. Passing closes the linked task. A member account takes unassigned tasks before closing them. If a colleague owns one, ask them to close or release it. A Workflow manager can close tasks assigned to others. Manually closing a Workflow task never grants credit.
 3. Training reconciles on startup, after changes and every minute while running. Stable request IDs make redelivery safe after a lost response. **Account → Sync now** lets managers retry. Check pending counts, last connection and errors there. Workflow task numbers update automatically on the assignment list and learner transcript. A completed cycle’s number disappears while its renewal is being delivered. Workflow reads can trigger the board’s normal shared-site reconciliation.
 
+## Run the integration test
+
+With Workflow connected, sign in as a Training manager and select **Account → Run integration test**. It is available outside the demo. One check runs at a time. Read the result under the button.
+
+Training creates a temporary learner, a two-hour course and a 30-day renewal using the configured Workflow site, service login and duty. The check verifies that one task opens, a retry earns zero hours and keeps the task open, a pass closes it, and a second task becomes the current renewal with the correct due date. Rechecking delivery must leave exactly those two tasks.
+
+The test uses the regular assignment, handoff and task rules with two private, in-memory databases. Task numbers in the result belong only to that run. They can repeat. Nothing appears in the team queue, transcripts, drafts or backups. The check closes both databases on completion or failure. Workflow automatically expires an abandoned board after two minutes. If cleanup cannot be confirmed, wait two minutes and try again. No manual deletion or server restart is needed.
+
+Install [Workflow with test support](https://github.com/bartytime4life/Workflow/commit/a3e65b4fbd1d9b6a86d523b314053adcc1d29b21) before updating Training. Earlier Workflow versions still handle normal handoffs. If the check reports an update is required, finish the Workflow update and try again. No migration is needed. To roll back, restore the earlier Training program first. No business database restore is necessary.
+
 ## Central Storage Backup
 
 Windows startup registers the app and requests a scheduled backup. An existing Central installation must support Training. Setup reports an older version without replacing it. Use the same Windows account and TRAINING_HOME for installation and launch. Central remembers custom locations in training-home.json. Look under **Account** for the latest local status. In Central, verify that the archive contains data/training/training.sqlite. The stopped-site backup tool includes Training when TRAINING_HOME is explicitly set.

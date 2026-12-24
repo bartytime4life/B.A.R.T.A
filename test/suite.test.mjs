@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {once} from 'node:events'
 import {randomUUID} from 'node:crypto'
 import {mkdtempSync,writeFileSync,rmSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
@@ -37,6 +38,7 @@ test('manager setup, team permissions, activity, password change and revocation'
   assert.deepEqual(await (await fetch(url+'/session')).json(),{user:null})
   const write={action:'person',name:'Example',role:'Buyer',goal:2,version:0}
   await member(write,401)
+  await member({action:'integration-check'},401)
   const first={action:'setup',login:'Alex',password}
   const state=await manager(first)
   assert.equal(state.user.role,'manager')
@@ -45,8 +47,11 @@ test('manager setup, team permissions, activity, password change and revocation'
   for(const role of ['viewer','member']) await manager({action:'invite',login:role,password,role})
   await viewer({action:'login',login:'viewer',password})
   await viewer(write,403)
+  await viewer({action:'integration-check'},403)
+  await manager({action:'integration-check'},409)
   await member({action:'login',login:'member',password})
   await member({action:'invite',login:'new',password,role:'manager'},403)
+  await member({action:'integration-check'},403)
   await member(write)
   assert.equal(store.db.prepare('SELECT actor FROM activity').get().actor,'member')
   assert.equal((await viewer()).people.length,1)
@@ -134,4 +139,55 @@ test('suite links use the local defaults only on the host',()=>{
   assert.deepEqual(suiteLinks({TRAINING_SALES_URL:'https://sales.example'},'https://training.example'),{Sales:'https://sales.example'})
   assert.throws(()=>suiteLinks({TRAINING_DESK_URL:'http://example.org'}))
   assert.match(backupStatus(undefined),/No backup/)
+})
+
+test('manager test runs twice and cleans up after a failed delivery on the same servers',{skip:!existsSync(sibling)},async t=>{
+  const {buildServer}=await import(sibling)
+  const root=mkdtempSync(join(tmpdir(),'training-check-'))
+  writeFileSync(join(root,'site.json'),JSON.stringify({spec:'0.2.0',site:'check',name:'Check',currency:'USD',time_zone:'UTC',level:1,suite:null,
+    dropbox:{intake:false,exports:false,backup:false,bridge:false}}))
+  const wf=buildServer({root,links:{}})
+  const url=await listen(t,wf)
+  const api=client(url),password=randomUUID()
+  await api({login:'admin',password},200,'/setup')
+  await api({login:'training',role:'member',password},200,'/team')
+  const ordinary={action:'create',title:'Training #1 · [TEST] Dock orientation',request:randomUUID(),duty:'site_admin'}
+  await api(ordinary,200,'/tasks')
+  const tasks=async()=> (await api(undefined,200,'/state')).tasks.filter(t=>t.source==='manual')
+  const original=await tasks()
+  const store=openStore()
+  const config={url,site:'check',login:'training',password,duty:'site_admin'}
+  const server=serve(store,false,{config})
+  const manager=client(await listen(t,server))
+  await manager({action:'setup',login:'manager',password})
+  const before=store.read()
+  const check={action:'integration-check'}
+  let closes=0, fail=false
+  wf.prependListener('request',req=>{
+    if(req.url==='/api/training-test/close') closes++
+    if(fail && req.url==='/api/training-test/tasks') req.url='/api/training-test/unavailable'
+  })
+  const started=once(wf,'request')
+  const run=manager(check)
+  await started
+  assert.equal(server.suiteBusy(),true)
+  await manager(check,409)
+  const first=await run
+  assert.deepEqual(first,{initial:1,next:2,renewal:shift(before.today,30),hours:2,cleaned:true})
+  assert.equal(closes,1)
+  fail=true
+  await manager(check,502)
+  assert.equal(closes,2)
+  fail=false
+  assert.deepEqual(await manager(check),first)
+  assert.equal(closes,3)
+  assert.equal(server.suiteBusy(),false)
+  assert.deepEqual(store.read(),before)
+  assert.equal(store.db.prepare('SELECT count(*) AS n FROM activity').get().n,0)
+  assert.equal(store.db.prepare('SELECT count(*) AS n FROM handoffs').get().n,0)
+  assert.deepEqual(await tasks(),original)
+  assert.ok(server.listening && wf.listening)
+  store.close()
+  rmSync(join(root,'site.json'))
+  rmSync(root,{recursive:true})
 })

@@ -10,7 +10,8 @@ import {seed} from './demo.mjs'
 import {backupStatus,suiteLinks} from './suite.mjs'
 import {Accounts} from './accounts.mjs'
 import {Problem,requireThat} from './problem.mjs'
-import {workflow,configuration} from './workflow.mjs'
+import {checkIntegration} from './integration-check.mjs'
+import {workflow,configuration,saveTraining} from './workflow.mjs'
 import watchUpdates from './suite-restart.cjs'
 import drafts from './suite-drafts.cjs'
 import requestStartupBackup from './central-backup.cjs'
@@ -24,6 +25,7 @@ export function serve(store,demo,{origin,config,home,links={}}={}) {
   if(origin && (new URL(origin).origin!==origin || !origin.startsWith('https://') || accounts.empty()))
     throw Error('Create the first manager locally, then set TRAINING_ORIGIN to a private HTTPS origin.')
   const bridge=workflow(store.db,demo?null:config)
+  let checking=false
   const server=createServer(async(req,res)=>{
     const expected=origin || 'http://127.0.0.1:'+req.socket.localPort
     const host=new URL(expected).host
@@ -84,6 +86,16 @@ export function serve(store,demo,{origin,config,home,links={}}={}) {
         if(x) return send(401,{error:'Sign in again.'})
         return send(200,{user:null,setup:accounts.empty()})
       }
+      if(x?.action==='integration-check'){
+        requireThat(!demo && user.role==='manager','Manager access required.',403)
+        requireThat(!checking,'An integration test is already running.',409)
+        checking=true
+        try {
+          const result=await checkIntegration(config)
+          requireThat(accounts.current(key),'Sign in again.',401)
+          return send(200,{...result,cleaned:true})
+        } finally {checking=false}
+      }
       if(x && !['login','setup'].includes(x.action)){
         if(!demo && x.action==='password'){
           await accounts.password(x,user)
@@ -98,8 +110,7 @@ export function serve(store,demo,{origin,config,home,links={}}={}) {
           requireThat(accounts.current(key),'Sign in again.',401)
         }else{
           requireThat(user.role!=='viewer','Read-only access.',403)
-          store.write(x,user.login)
-          void bridge.sync()
+          void saveTraining(store,bridge,x,user.login)
         }
       }
       send(200,{...store.read(),demo,user,workspace:demo?undefined:store.workspace,workflow:bridge.summary(),
@@ -118,7 +129,7 @@ export function serve(store,demo,{origin,config,home,links={}}={}) {
     const timer=setInterval(()=>void bridge.sync(),60000).unref()
     server.once('close',()=>clearInterval(timer))
   })
-  server.suiteBusy=()=>bridge.busy?.() || false
+  server.suiteBusy=()=>checking || bridge.busy?.() || false
   return server
 }
 

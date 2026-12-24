@@ -63,6 +63,10 @@ See the [connection and recovery guide](docs/suite.md) for automatic assignment 
 - **Dates** — The server uses its local calendar. Refresh after midnight or after changes in another tab. Overdue means before today. Due soon includes today through day 30. Assigned means an initial deadline is farther away. Current means a pass with no renewal or a renewal beyond day 30.
 - **Credits** — Passing adds the recorded hours to the assessment calendar year. A renewal is calculated in calendar days from that pass. Zero days means one-time training. A retry leaves the prior deadline and any previous pass in place. The app does not determine legal eligibility, revoke qualifications or grant accreditation.
 
+## Check the Workflow connection
+
+As a manager, choose **Account → Run integration test**. Training checks assignment, retry, completion, credit and renewal against the connected Workflow server. Each run uses temporary records and cleans them up automatically without restarting either app. See the [test guide](docs/suite.md#run-the-integration-test) for upgrade order and troubleshooting.
+
 ## Development
 
 Run `node --test` with Node 24 or later. The cross-app test uses a sibling Workflow checkout when present. CI supplies that checkout. Run `python test/central.py` with Python 3.14 to round-trip the bundled Central archive. The tests use disposable SQLite stores and a temporary loopback port. The server serves only the files listed in server.mjs. The data model and write transactions live in store.mjs. The browser and tests share the date, status, credit and export functions in public/domain.js.
