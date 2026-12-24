@@ -10,6 +10,8 @@
 - When a new year's tables come out, add the year in `lib/tax.mjs`. Never let one year's tables answer for another.
 - Use made-up people and a temporary `PAYROLL_HOME` in tests. This repository is public.
 - Escape everything that goes into HTML, and use the `csv` helper for exports.
+- `CentralStorage.zip`, `Install.cmd`, `Install-Backup.ps1`, `Ensure-*.ps1` and `central-backup.cjs` come from `python bundle.py Payroll <folder>` in Business-Central-storage-Backup. `suite-restart.cjs` and `restart-client.js` are copies from its `companion` folder. Change them there.
+- `disk-drafts.js` is empty on purpose. Don't replace it with the suite's copy, which stores unsaved forms.
 - Keep `docs/limits.md` and `docs/compatibility.md` true. Say what was not tested.
 
 Run `node --check public/app.js` and `node --test`. To include the real Workflow app, set `WORKFLOW_SOURCE` to a checkout of it.
