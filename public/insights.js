@@ -44,7 +44,7 @@ export function lineProgress(signal) {
   return b?meter([[signal.fulfilledQty,'#16765e'],[b.unconfirmed,'#4696ba'],[b.packed,'#ecae4c']],signal.qty):'';
 }
 
-function ring(portion,total) {
+export function ring(portion,total) {
   const pct=total?100*portion/total:0;
   return `<span class="ring">
     <svg viewBox="0 0 90 90" aria-hidden="true"><circle cx="45" cy="45" r="37"/>
@@ -82,7 +82,7 @@ export function calendar(model,{money,date},group='measure') {
         <label><input type="radio" name="${group}" value="count"><span>Orders</span></label></div></div>
       <p>Open bookings due through ${date(new Date(model.today+6*day).toISOString().slice(0,10))}, including overdue orders</p>
       <div class="calendar">${schedule.map(({rows,label},i)=>`<button data-day="${i}" ${rows.length?'':'disabled'}
-        aria-pressed="false" aria-label="${label}, ${rows.length} orders, ${money(sum(rows))}" title="${rows.length} orders · ${money(sum(rows))}">
+        aria-pressed="false" aria-label="${label}, ${rows.length} ${rows.length===1?'order':'orders'}, ${money(sum(rows))}" title="${rows.length} ${rows.length===1?'order':'orders'} · ${money(sum(rows))}">
         <b class="by-value">${rows.length?compact.format(sum(rows)/100):'—'}</b><b class="by-count">${rows.length}</b>
         ${bar(sum(rows)/max,'by-value')}${bar(rows.length/countMax,'by-count')}
         ${label}</button>`).join('')}</div>`;

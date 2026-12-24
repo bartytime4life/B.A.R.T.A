@@ -1,11 +1,11 @@
-import {calendar, summarize, siteDay, lineProgress} from './insights.js';
+import {calendar, summarize, siteDay, lineProgress, ring} from './insights.js';
 
 const chapters = [
   ['The customer call','Flint Hills Outfitters','Where are our ten bikes?','Review the quote'],
-  ['The quote','Sales','From a quote to a commitment','See the order book'],
+  ['The quote','Sales','From a quote to a commitment','Open calendar'],
   ['The calendar','Insights','Which day needs attention?','Follow the parts'],
   ['The wheel sets','Demand Desk & Purchasing','Are the parts here yet?','Check dispatch'],
-  ['The shipment','Shipping & Receiving','Do four plus four make eight?','Investigate a return'],
+  ['The shipment','Shipping & Receiving','How many bikes are still due?','Compare a return'],
   ['The return','Blue Stem Supply','What if a bike comes back?','Meet the suite'],
   ['The suite','Eight connected apps','Who does what next?','Answer the customer'],
   ['Your answer','Back to Flint Hills','What would you tell the buyer?','Explore Insights']
@@ -69,8 +69,8 @@ export async function present(data,ui,start,onExit){
   const apps=[
     ['Sales','orders',order.id,'Sales keeps the original quote, customer PO, booking and activity history. Use Copy reference to give colleagues the full order reference.'],
     ['Demand Desk','send',signal.id,'Production accepted the order line and calculated net material needs. Confirm the build schedule with the planner.'],
-    ['Purchasing','stock',material.documents.at(-1)?.id,'The buyer issued a supplier order. Check the receipt before assuming the wheel sets are on hand.'],
-    ['Shipping','shipping',shipment.id,'The dock recorded the carrier and tracking number. Check this shipment before scheduling another dispatch.'],
+    ['Purchasing','stock',material.documents.at(-1)?.id,'Purchasing ordered two wheel sets. Ask for a receipt or an expected delivery date before confirming the build.'],
+    ['Shipping','shipping',shipment.id,`Give Flint Hills the tracking number ${esc(shipment.tracking)} for the four bikes shipped with ${esc(shipment.carrier)}.`],
     ['Accounting','orders','Invoice review',`Ledger can match the ${balance.dispatched} shipped bikes to their unit price for review. That’s ${money(balance.dispatched*line.price)} before tax and freight. Sales never posts an invoice or a payment.`],
     ['Operations','operations','Reconciliation','Operations compares published records and flags discrepancies. Check its findings before promising a delivery when records disagree.'],
     ['Workflow','connections','Order progress','Paste the full Sales reference into Order progress after Desk publishes. Find the purchasing and shipping tasks associated with the order.'],
@@ -89,81 +89,86 @@ export async function present(data,ui,start,onExit){
   const intro=()=>`${prompt(`“Four arrived. Can we count on the rest by ${date(order.dueDate)}?”`)}
     <div class="t-paper">${landscape}
       ${facts(['Sales order',order.id],['Product',esc(line.item)],['Booked',original])}</div>
-    <p>Take the sales desk at Prairie Cycle Works. Follow one order from the first quote to the dock, then give the buyer an answer you can stand behind.</p>
+    <p>You’re taking a call at Prairie Cycle Works. Trace the order from quote to shipment and decide what you can promise Flint Hills.</p>
     <div class="t-note">${icon('info')}<span>About 3 minutes · Fictional records. Nothing is saved or sent.</span></div>`;
 
-  const quote=()=>`${prompt('The buyer accepted your price. Replay the two decisions that move this order into production.')}
+  const quote=()=>`${prompt('Flint Hills accepted the quote. Replay how Sales booked the order and sent it to production.')}
     <div class="t-paper t-pad">
       <div class="between wrap"><b>${buyer}</b><span class="badge ${['quote','confirmed','sent'][booking]}">${['Quote','Confirmed','Sent to Desk'][booking]}</span></div>
       <small>Customer PO ${esc(order.po)} · Due ${date(order.dueDate)}</small>
       <div class="t-line"><span>${esc(line.item)}<small>${bikes} bikes × ${money(line.price)}</small></span><strong>${original}</strong></div>
       <div class="t-track">${['Quote','Confirmed','Sent to Desk'].map((s,i)=>`<span class="${i<=booking?'done':''}">${s}</span>`).join('')}</div>
-      <div class="t-response" aria-live="polite">${[
-        'A quote is still a proposal. Confirm it to include its value in bookings.',
-        'Booked in Sales. Now release the order line to Demand Desk using its original reference.',
-        `Demand Desk accepted the line as ${esc(signal.id)}. In a connected workspace, retrying the same line keeps its identity.`
+      <div class="t-response" id="tour-booking">${[
+        'Confirm the quote to include it in booked sales. This simulation leaves the original order unchanged.',
+        'Booked. Send the order to Demand Desk so production can plan the build.',
+        `Production can now track all ten bikes under ${esc(signal.id)}. Use this reference to follow the parts order.`
       ][booking]}</div>
-      <button class="button primary" data-book>${['Confirm sample order','Simulate Send to Desk','Replay handoff'][booking]} ${icon(booking===2?'refresh':'arrow')}</button>
-    </div>${jump(order.id,'Inspect the saved order')}`;
-
-  const schedule=()=>`${prompt(`Switch between order counts and dollars. Select <b>${slot<0?'the due day':model.schedule[slot].label}</b> to find the ${original} booking.`)}
-    <div class="t-paper t-pad week report">${calendar(model,ui,'tour-measure')}
-      <div class="t-day" aria-live="polite">Pick a bar to see the orders behind it.</div>
     </div>
-    <p>Sales has ${money(model.value)} booked. The ring in Insights measures the share of booked dollars sent to production. Shipping progress is counted separately.</p>
-    ${jump('insights','Explore full Insights')}`;
+    ${booking===2?`<div class="between wrap">${jump(order.id,'Inspect the saved order')}<button class="t-link" data-book>Replay handoff ${icon('refresh')}</button></div>`:''}`;
 
-  const supply=()=>`${prompt('Production needs two wheel sets. Follow the records below, then decide what the supplier order proves.')}
+  const sentValue=model.sent.reduce((total,o)=>total+o.total,0);
+  const schedule=()=>`${prompt(`Select <b>${model.schedule[slot]?.label??'the due day'}</b> to find Flint Hills. Compare order counts with dollar values.`)}
+    <div class="t-paper t-pad week report">${calendar(model,ui,'tour-measure')}
+      <div class="t-day" aria-live="polite">Select a bar to see its orders.</div>
+    </div>
+    <div class="t-booked">${ring(sentValue,model.value)}<div>
+      <b>${money(model.value)} booked</b>
+      <span>${money(sentValue)} sent to production. Shipping is tracked separately.</span>
+      ${jump('insights','Explore full Insights')}
+    </div></div>`;
+
+  const supply=()=>`${prompt('Production needs two more wheel sets for this build. What does “issued” on the supplier order tell you?')}
     <div class="t-paper t-pad t-trace">
       ${[[signal.id,'Production Demand Desk',`${bikes} × ${esc(line.item)}`],[material.id,'Material requirement',`${material.qty} × ${esc(material.item)}`],
         ...material.documents.map(d=>[d.id,d.id.startsWith('PO-')?'Supplier order':'Purchase request',esc(d.status)])]
         .map(([id,label,status])=>`<div><b>${esc(id)}</b><span>${label}</span><strong>${status}</strong></div>`).join('')}
     </div>
-    ${choices(['The wheels arrived','The buyer placed an order'],1,'Exactly. Ask Purchasing about receipt and production about timing.','Look at “issued”. A receipt would be separate evidence. Try the other answer.')}`;
+    ${choices(['The wheels arrived','Purchasing ordered the wheels'],1,'Correct. Purchasing placed the order. Check that the wheels arrived before promising a build date.','A receipt would confirm delivery. We only have an issued order. Try again.')}`;
 
-  const dispatch=()=>`${prompt('The dock dispatched four bikes. Production counted four fulfilled. How many bikes do we still owe Flint Hills?')}
+  const dispatch=()=>`${prompt('Shipping recorded four bikes and Demand Desk counted four. How many of the original ten do we still owe Flint Hills?')}
     <div class="t-paper t-pad">
-      <div class="between wrap"><b>${esc(shipment.id)} · ${esc(shipment.carrier)}</b><span class="badge shipped">${esc(shipment.tracking)}</span></div>
+      <div class="between wrap"><b>${esc(shipment.id)} · ${esc(shipment.carrier)}</b><span class="badge shipped">Tracking ${esc(shipment.tracking)}</span></div>
       <div class="t-units" aria-hidden="true">${Array.from({length:bikes},(_,i)=>`<span class="${i<balance.dispatched?'loaded':''}">${icon('stock')}</span>`).join('')}</div>
       ${facts(['Ordered',bikes],['Dispatched',balance.dispatched],['Counted by Desk',balance.counted])}
     </div>
-    ${choices(['2 bikes','6 bikes','10 bikes'],1,'Six remain. The dock and Desk both describe the same four bikes.','Match the shipment to the Desk count. Those four bikes should only count once.')}`;
+    ${choices(['2 bikes','6 bikes','10 bikes'],1,'Six remain. Shipping and Demand Desk recorded the same four bikes.','Match the shipment to the Desk count. Those four bikes should only count once.')}`;
 
-  const returns=()=>`${prompt('Another customer, Blue Stem Supply, returned a damaged bike. Compare the shipment before and after Desk acknowledged the return.')}
+  const returns=()=>`${prompt('Blue Stem ordered 12 bikes and returned one damaged bike. Switch views to see how the balance changes.')}
     <div class="t-paper t-pad">
       <div class="between wrap"><b>${other.id} · ${esc(other.customer)}</b><small>${esc(arrival.id)} · ${esc(arrival.shipment)}</small></div>
       <div class="t-switch">${['Before return','After return'].map((label,i)=>`<button data-return="${i}" aria-pressed="${afterReturn===!!i}">${label}</button>`).join('')}</div>
       <div aria-live="polite">${returnBar()}</div>
     </div>
-    <p>Check the customer’s preference and any credit in Accounting before replacing goods. A return alone doesn’t authorize a refund.</p>
+    <p>Before sending a replacement, ask what Blue Stem wants and check Accounting for a credit.</p>
     ${jump(other.id,'Inspect the return in Sales')}`;
   function returnBar(){
     const net=returned.fulfilledQty+(afterReturn?0:arrival.qty);
-    return `${lineProgress({...returned,fulfilledQty:net})}
+    return `<div class="t-segments" aria-hidden="true">${Array.from({length:returned.qty},(_,i)=>`<span class="${i<net?'kept':i<returned.balance.dispatched?'returned':''}"></span>`).join('')}</div>
       ${facts(['Shipped',returned.balance.dispatched],['Fulfilled',net],['Remaining',returned.balance.remaining-(afterReturn?0:arrival.qty)])}
-      <small>${afterReturn?'Desk already deducted the damaged bike. Count the return once.':'Both bikes counted toward the twelve ordered.'}</small>`;
+      <small>${afterReturn?'The striped bike came back. One of 12 bikes still counts as delivered.':'Both bikes counted toward the twelve ordered.'}</small>`;
   }
 
-  const suite=()=>`${prompt('Choose an app to see its role in this sale. In a connected workspace, each team owns its part of the record.')}
+  const suite=()=>`${prompt('Back to Flint Hills. Choose an app to see what your team can check before calling back.')}
     <div class="t-apps">${apps.map(([name,symbol],i)=>`<button data-partner="${i}" aria-pressed="${partner===i}">${icon(symbol)}${name}</button>`).join('')}</div>
     <div class="t-paper t-pad t-partner" aria-live="polite"><small>${apps[partner][0]}</small><h3>${esc(apps[partner][2])}</h3><p>${apps[partner][3]}</p></div>
     <small>These are sample handoffs. No external service is contacted.</small>`;
 
-  const finish=()=>`${prompt('Flint Hills is waiting on the phone. Pick the answer supported by the records.')}
+  const finish=()=>`${prompt(`“Can we count on the rest by ${date(order.dueDate)}?” Choose your reply.`)}
     <div class="t-paper t-pad">
-      <div class="between wrap"><b>${order.id} · ${buyer}</b><small>${esc(signal.id)} / ${esc(shipment.id)}</small></div>
+      <div class="between wrap"><b>${order.id} · ${buyer}</b><small>${esc(shipment.carrier)} · Tracking ${esc(shipment.tracking)}</small></div>
       ${lineProgress(signal)}
       <div class="between"><strong>${balance.dispatched} shipped</strong><strong>${balance.remaining} remaining</strong></div>
     </div>
-    ${choices(['All six will arrive on the due date.','Four shipped. I’ll verify parts and timing for the other six.'],1,
-      'That’s the answer. You can share the tracking number now and follow up with the buyer once production confirms the date.',
-      'The order has a due date, but the wheels have no confirmed receipt here. Try a response that leaves room to verify timing.')}
+    ${choices(['The wheels are on order, so all six will arrive on time.','Four shipped. I’ll check on the wheels and confirm a date for the other six.'],1,
+      'Call complete. Ask Purchasing about the wheels, then confirm the build date with production before calling Flint Hills back.',
+      'The due date is the customer’s request. We still need a parts receipt and a build date. Try again.')}
     <div class="between wrap">${jump('guide','Read the customer call guide')}<button class="t-link" data-reset>Replay tour ${icon('refresh')}</button></div>`;
 
   const views=[intro,quote,schedule,supply,dispatch,returns,suite,finish];
   const last=views.length-1;
   function show(){
     const [,section,heading,next]=chapters[step];
+    const action=step===1 && booking<2;
     const picker=`<select aria-label="Jump to chapter">${chapters.map(([title],i)=>`<option value="${i}" ${i===step?'selected':''}>${i+1}. ${title}</option>`).join('')}</select>`;
     dialog.innerHTML=`<div class="t-side">
         <div class="brand"><img src="/mark.svg" alt="">Sales</div>
@@ -188,15 +193,33 @@ export async function present(data,ui,start,onExit){
         <div class="t-foot">
           <button data-back ${!step?'disabled':''}>Back</button>
           ${picker}
-          <button data-next class="button primary">${next} ${icon('arrow')}</button>
+          <button ${step===1?'aria-describedby="tour-booking"':''} ${action?'data-book':'data-next'} class="button primary">${action?['Confirm sample order','Send to Demand Desk'][booking]:next} ${icon('arrow')}</button>
         </div>
       </div>`;
     if(step===2){
       dialog.querySelector(`input[value="${measure}"]`).checked=true;
-      if(day!==undefined) dialog.querySelector(`[data-day="${day}"]`)?.click();
+      if(slot>=0) dialog.querySelector(`[data-day="${slot}"]`).classList.add('t-target');
+      if(day!==undefined) selectDay(day);
     }
     if(!dialog.open) dialog.showModal();
     dialog.querySelector('#tour-heading').focus({preventScroll:true});
+  }
+
+  // Reveal supporting details only when the result stays in view as well.
+  function reveal(result,extra,anchor=result){
+    const available=dialog.querySelector('.t-scroll').clientHeight;
+    const fits=extra && extra.getBoundingClientRect().bottom-anchor.getBoundingClientRect().top+28<=available;
+    (fits?extra:result).scrollIntoView({block:'nearest'});
+  }
+
+  function selectDay(index){
+    day=index;
+    for(const bar of dialog.querySelectorAll('[data-day]'))bar.setAttribute('aria-pressed',String(Number(bar.dataset.day)===day));
+    const rows=model.schedule[day].rows;
+    const detail=dialog.querySelector('.t-day');
+    detail.innerHTML=rows.map(o=>`<div class="between wrap"><b>${esc(o.customer)} · ${esc(o.id)}</b><strong>${money(o.total)}</strong></div>`).join('')+
+      (rows.includes(order)?jump(order.id,'Open Flint Hills in Sales'):'<small>Try the outlined bar to find Flint Hills.</small>');
+    return detail;
   }
 
   function leave(action){
@@ -222,7 +245,8 @@ export async function present(data,ui,start,onExit){
     if(event.altKey||event.ctrlKey||event.metaKey||event.target.matches('select,input'))return;
     if(['ArrowLeft','ArrowRight'].includes(event.key)){
       event.preventDefault();
-      move(step+(event.key==='ArrowRight'?1:-1));
+      const target=step+(event.key==='ArrowRight'?1:-1);
+      if(target>=0 && target<=last) move(target);
     }
   });
   dialog.addEventListener('click',event=>{
@@ -244,23 +268,35 @@ export async function present(data,ui,start,onExit){
       return move(0);
     }
     if('day' in d){
-      for(const bar of dialog.querySelectorAll('[data-day]'))bar.setAttribute('aria-pressed',String(bar===btn));
-      day=Number(d.day);
-      const rows=model.schedule[day].rows;
-      dialog.querySelector('.t-day').innerHTML=rows.map(o=>`<div class="between wrap"><b>${esc(o.customer)} · ${esc(o.id)}</b><strong>${money(o.total)}</strong></div>`).join('')+
-        (rows.includes(order)?jump(order.id,'Open Flint Hills in Sales'):'<small>Try the day named above to find Flint Hills.</small>');
+      const detail=selectDay(Number(d.day));
+      reveal(detail,day===slot && dialog.querySelector('.t-booked'),btn);
       return;
     }
-    // Replace only the interactive example. Keep the scroll position and keyboard focus.
+    if('book' in d){
+      booking=(booking+1)%3;
+      show();
+      dialog.querySelector('.t-foot .primary').focus({preventScroll:true});
+      dialog.querySelector('.t-response').scrollIntoView({block:'nearest'});
+      return;
+    }
+    // Keep the status region mounted so feedback is announced.
     let key;
     if('answer' in d){answers.set(step,Number(d.answer));key='answer';}
-    if('book' in d){booking=(booking+1)%3;key='book';}
     if('partner' in d){partner=Number(d.partner);key='partner';}
     if('return' in d){afterReturn=!!Number(d.return);key='return';}
     if(!key)return;
-    dialog.querySelector('.t-content').innerHTML=views[step]();
-    dialog.querySelector(`[data-${key}="${d[key]}"]`).focus({preventScroll:true});
-    dialog.querySelector('.t-feedback,.t-partner,.t-response,.t-switch + div')?.scrollIntoView({block:'nearest'});
+    const example=document.createElement('template');
+    example.innerHTML=views[step]();
+    for(const choice of dialog.querySelectorAll(`[data-${key}]`)){
+      const updated=example.content.querySelector(`[data-${key}="${choice.dataset[key]}"]`);
+      choice.className=updated.className;
+      choice.setAttribute('aria-pressed',updated.getAttribute('aria-pressed'));
+    }
+    const selector='.t-feedback,.t-partner,.t-switch + div';
+    const result=dialog.querySelector(selector);
+    result.innerHTML=example.content.querySelector(selector).innerHTML;
+    const links=dialog.querySelector('[data-reset]')?.parentElement;
+    reveal(result,links);
   });
   show();
 }
