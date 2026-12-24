@@ -65,6 +65,7 @@ Stop with Ctrl+C. The sample forgets everything and can't send tasks.
 | --- | --- |
 | **The whole suite on Windows** | Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1), right-click it and choose **Run with PowerShell**, then open **Start > Business Suite > Maintenance**. It includes daily backups and automatic updates. |
 | **Only Maintenance on Windows** | Extract the ZIP to a permanent folder and run **Install.cmd**, then **Launch.cmd**. |
+| **Your team over the internet** | [Put it on GoDaddy](docs/godaddy.md). |
 | **Linux or macOS** | Set `CMMS_USERS` and run `node server.mjs`. |
 
 The [installation guide](docs/install.md) has each step, including the first sign-in, phones and moving to another computer. The installer isn't signed, so Windows may warn you first.

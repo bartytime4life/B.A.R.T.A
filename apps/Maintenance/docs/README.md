@@ -8,6 +8,7 @@ Find what you need by what you are trying to do.
 | Put it on a computer and sign in | [Install](install.md) |
 | Record a repair, a reading or a delivery | [User guide](user-guide.md) |
 | Understand the numbers and dates it shows | [How it works](how-it-works.md) |
+| Open it over the internet | [Put it on GoDaddy](godaddy.md) |
 | Send a task to another team | [The Business Suite](suite.md) |
 | Make a copy, or get an old one back | [Backups and recovery](backup.md) |
 | Know who can see what | [Security and privacy](security.md) |

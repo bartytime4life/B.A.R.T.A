@@ -2,7 +2,7 @@
 
 ![Browsers connect to one server, which keeps one database. Workflow, local AI and Central Storage Backup are optional.](images/how-it-works.png)
 
-One Node.js program serves the pages and keeps the records. There is no build step, no package to download and no outside service.
+One Node.js program serves the pages and keeps the records. There is no build step, no package to download and no outside service. Only [a copy on a web host](godaddy.md) needs a package, for its MySQL database.
 
 ## Where things are
 

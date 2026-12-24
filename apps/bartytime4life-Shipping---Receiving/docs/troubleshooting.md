@@ -2,6 +2,7 @@
 
 Find the words you see on the screen, and what to do about them.
 
+- [The suite's setup](#the-suites-setup)
 - [Connect the apps](#connect-the-apps)
 - [It won't start](#it-wont-start)
 - [Signing in](#signing-in)
@@ -16,6 +17,23 @@ Find the words you see on the screen, and what to do about them.
 
 > [!TIP]
 > Red messages on a form mean that nothing was saved and nothing you typed is lost. Put right what it says and save again.
+
+## The suite's setup
+
+This is about **BusinessSuiteSetup.ps1**, the [first step of the install guide](install.md#1-run-the-installer). When it stops, the reason is just above the words **Setup incomplete**. Put that right and run it again. It keeps the apps that are already in, and never replaces a folder that may hold your records.
+
+| It says, or does | Do this |
+| --- | --- |
+| It opens in Notepad | That's what a double-click does. Right-click the file and choose **Run with PowerShell**. On Windows 11 that can be under **Show more options** |
+| **The download is damaged** | Run it again |
+| **Backup setup is disabled in this environment** | `CENTRAL_BACKUP_ON_START` is set to `0`, and the suite needs its backup. Press **Start**, type **environment**, open **Edit environment variables for your account** and delete it |
+| **Incomplete installation at …** | That app's folder lacks some of its files. Put the folder back from a [backup](backup-and-restore.md), or move it aside if it holds no records |
+| **Registered folder missing at …** | An app was there before and is gone. Put its folder back. If you took it off on purpose, [tell the backup](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/uninstall.md#remove-one-app-completely) first |
+| **Multiple folders found for …** | There are two copies of that app side by side. Move one somewhere else |
+| **The existing backup task is disabled or belongs to a different installation** | Turn on **Central Storage Backup** in Task Scheduler, and use the Windows account that first installed the suite |
+| **The existing automatic update task is disabled** | [Turn updates back on](updates.md#choose-your-own-moment) |
+
+The backup's own guide has [a few more](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/troubleshooting.md#the-installer).
 
 ## Connect the apps
 

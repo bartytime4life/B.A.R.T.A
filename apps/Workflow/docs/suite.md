@@ -94,7 +94,7 @@ C:\SiteData
 
 ### Tasks from other apps
 
-Three apps keep their records to themselves. They sign in to Workflow with an account of their own and add a task when there is something to do.
+Three apps do not use the shared folder. They sign in to Workflow with an account of their own and add a task when there is something to do.
 
 | App | Task in Workflow | Who sees it first | How it ends | Port |
 | --- | --- | --- | --- | ---: |
@@ -103,6 +103,8 @@ Three apps keep their records to themselves. They sign in to Workflow with an ac
 | Continuing Education & Training | `Training #1 · Lift truck evaluation`, with its due date. It comes by itself, and again before each renewal | **Site admin**, or another duty you choose | By itself, when the learner passes | 4400 |
 
 A task from Maintenance carries the details of the work order, such as the machine, the note and the cost so far. A training task names the learner only by number, and a safety task names nobody. [Let other apps send tasks](setup.md#let-other-apps-send-tasks) has the steps.
+
+Maintenance can also ask Training whether the person on a work order is qualified, and warn if not. Workflow has no part in that. [Check training](https://github.com/bartytime4life/Maintenance/blob/main/docs/suite.md#check-training) in the Maintenance guide has the steps.
 
 ### Links between the apps
 

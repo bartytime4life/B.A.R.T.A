@@ -55,9 +55,29 @@ export async function checkScreens(t, browser, options) {
         [],
         name + " " + state,
       );
+      assert.ok(await page.evaluate(clearOfQwen), name + " " + state);
     }
   }
   assert.deepEqual(errors, []);
+}
+
+// The Ask Qwen button floats over the page. At the end of a page everything has to be above it,
+// and so does a long message on a phone.
+function clearOfQwen() {
+  const box = (el) => el.getBoundingClientRect();
+  const toast = document.getElementById("toast");
+  toast.textContent = "A message that needs more than one line. ".repeat(3);
+  scrollTo(0, document.documentElement.scrollHeight);
+  const button = box(
+    document.querySelector("suite-qwen").shadowRoot.querySelector(".launch"),
+  );
+  const parts = [...document.querySelectorAll("main > *")].map(box);
+  const message = box(toast);
+  toast.textContent = "";
+  return (
+    parts.every((part) => part.bottom <= button.top) &&
+    (message.bottom <= button.top || message.right <= button.left)
+  );
 }
 
 export function layoutProblems({ width, height }) {

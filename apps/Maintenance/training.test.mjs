@@ -111,7 +111,6 @@ test('a real Training server, read with a viewer account',{skip:!source},async t
   await write({action:'assign',person:1,course:1,due:today});
 
   const dir=mkdtempSync(join(tmpdir(),'maint-train-'));
-  t.after(()=>rmSync(dir,{recursive:true,force:true}));
   const env={CMMS_HOME:dir,CMMS_USERS:JSON.stringify({pat:password}),CMMS_TRAINING_URL:url,
     CMMS_TRAINING_LOGIN:'maintenance',CMMS_TRAINING_PASSWORD:password};
   const reader=training(env,0);
@@ -127,6 +126,8 @@ test('a real Training server, read with a viewer account',{skip:!source},async t
 
   // The whole path through Maintenance, including a lost Training session.
   const plant=build(env),base=await start(plant,t);
+  // Hooks run in order. Windows can't remove the folder until the server has closed its database.
+  t.after(()=>rmSync(dir,{recursive:true,force:true,maxRetries:3}));
   const signIn=await fetch(base+'/login',{method:'POST',headers:{origin:base,'content-type':'application/json'},body:JSON.stringify({user:'pat',password})});
   const headers={origin:base,cookie:signIn.headers.get('set-cookie').split(';')[0],'content-type':'application/json'};
   const state=async()=>(await fetch(base+'/state',{headers})).json();

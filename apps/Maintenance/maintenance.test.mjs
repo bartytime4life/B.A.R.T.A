@@ -132,3 +132,13 @@ test('demo routes render with escaped work titles and no outbound task sending',
   }
   assert.doesNotMatch(nodes.main.innerHTML,/Send to Workflow/);
 });
+test('every file the page asks for is served',async t=>{
+  const server=build({},true);
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>server.close());
+  const base='http://127.0.0.1:'+server.address().port;
+  const page=await (await fetch(base+'/')).text();
+  const files=[...page.matchAll(/(?:src|href)="(\/[^"]+)"/g)].map(m=>m[1]);
+  assert.ok(files.includes('/qwen.js'));
+  for(const file of [...files,'/qwen.css']) assert.equal((await fetch(base+file)).status,200,file);
+});
