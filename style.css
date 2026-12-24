@@ -30,6 +30,7 @@ button:hover,.button:hover{background:#08534f}button:disabled{opacity:.55}
 header button{margin-left:12px;background:#264451;font-size:13px}
 form{grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));align-items:end;margin-top:14px}
 label{font-size:13px;font-weight:600}input,select,textarea{color:#173441;width:100%;display:block;margin-top:4px;font-size:16px;font-weight:400}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}.check input{width:20px;min-height:20px;margin:0}
 textarea,.wide{grid-column:1/-1}summary{cursor:pointer;font-weight:700}img{width:165px}
 .map{background:#14313e;border-radius:10px;display:block;width:100%;margin-top:14px}
 .map text{font:bold 18px monospace;fill:white}.map a:hover rect{stroke:white;stroke-width:3px}

@@ -37,6 +37,18 @@
 | **Workflow rejected tasks.** | The account may only view. It must be able to create tasks |
 | **Unconfirmed task. Retry the same handoff.** | Send the same draft again. It won't make a second task |
 
+## Training
+
+These appear on an order under **Qualifications**. Work orders keep working.
+
+| Message | What to do |
+| --- | --- |
+| **Not checked. Training isn't connected.** | Set [all three settings](suite.md#check-training) and restart |
+| **Training refused the sign-in.** | Check the name and password of the Training account, and that it is active |
+| **Training didn't answer as expected.** | Start Training, and check the address in `CMMS_TRAINING_URL` |
+| **Choose it again on the equipment page.** | The course came from another Training database. Save the machine's qualifications again |
+| **No learner with this name in Training** | Pick the technician from the suggestions, or add the person in Training |
+
 ## Backups
 
 Open Central Storage Backup to see its message.

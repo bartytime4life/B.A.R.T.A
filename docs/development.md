@@ -17,6 +17,7 @@ There is nothing to install. On Windows, `npm install` sets up the backup app, s
 | `model.mjs` | The rules: orders, stock, service dates, the vibration estimate, the sample |
 | `server.mjs` | Sign-in, requests and the database |
 | `bridge.mjs` | Workflow handoffs and local AI |
+| `training.mjs` | The training check |
 | `report.mjs`, `backup.mjs`, `build.mjs` | CSV export, extra copies, a ZIP of the app |
 | `index.html`, `app.js`, `style.css` | The pages |
 | `qr.cjs` | The bundled QR code library |
@@ -31,6 +32,7 @@ These come from Central Storage Backup, so change them there: `suite-*.cjs`, `re
 | --- | --- |
 | `npm test` | The rules, sign-in, address checks, conflicting changes, export and copies. Local AI uses a pretend answer |
 | The same, with `WORKFLOW_SOURCE` set to a Workflow checkout | A real Workflow server with a made-up site: six feeds, repeated sends and a wrong site |
+| The same, with `TRAINING_SOURCE` set to a Training checkout | A real Training server: passes, ended assignments, a refused sign-in and a stopped server |
 | `python test_central.py` | A real backup and restore with Central's bundled code. Needs Python 3.13 |
 | `node .github/wiki/build.mjs` | Every link, heading and picture in the guides |
 

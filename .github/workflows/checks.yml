@@ -23,6 +23,12 @@ jobs:
           ref: c1b6a3abc4b225e143bc83c00f5b3c49c5880077
           path: Workflow
           persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: bartytime4life/Continuing-Education-Training
+          ref: de0cdf0b85c5a51b4c2e77be60b38e354b9c2a30
+          path: Training
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -34,4 +40,5 @@ jobs:
       - run: npm test
         env:
           WORKFLOW_SOURCE: ${{ github.workspace }}/Workflow
+          TRAINING_SOURCE: ${{ github.workspace }}/Training
       - run: python test_central.py

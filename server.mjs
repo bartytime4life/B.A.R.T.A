@@ -10,6 +10,7 @@ import {randomBytes,timingSafeEqual,createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {apply,check,empty,sample,tick,forecast} from './model.mjs';
 import {workflow,prepare,assist} from './bridge.mjs';
+import {training,checks,sampleTraining} from './training.mjs';
 import {ordersCSV} from './report.mjs';
 import QRCode from './qr.cjs';
 
@@ -52,6 +53,7 @@ export function build(env,demo=false) {
     if(s.workflow && s.workflow!==identity) {db.close();throw Error('Restore this database’s Workflow site and login.');}
     if(!s.workflow) {s.workflow=identity;save(s,rev);}
   }
+  const learners=demo?sampleTraining(day()):training(env);
   const sessions=new Map(), sending=new Set();
   let attempts=0,windowEnd=0;
   const cookie=origin?'__Host-cmms':'cmms_local';
@@ -108,7 +110,13 @@ export function build(env,demo=false) {
         tick(s,today);
         const changed=s.jobs.length!==n;
         if(changed) save(s,rev);
-        return send({...s,assets:s.assets.map(a=>({...a,predicted:forecast(a)})),rev:rev+Number(changed),today,actor,demo,ai:!!env.CMMS_MODEL,wf:!demo && !!env.WF_URL});
+        const data=await learners?.read();
+        const needs=new Map(s.assets.map(a=>[a.id,a.needs||[]]));
+        return send({...s,assets:s.assets.map(a=>({...a,predicted:forecast(a)})),
+          jobs:s.jobs.map(j=>!j.done && needs.get(j.asset).length?{...j,checks:checks(j,needs.get(j.asset),data,today)}:j),
+          training:data && {issue:data.issue,source:data.source,courses:data.courses?.filter(c=>!c.archived),
+            people:data.people?.filter(p=>!p.archived).map(p=>p.name)},
+          rev:rev+Number(changed),today,actor,demo,ai:!!env.CMMS_MODEL,wf:!demo && !!env.WF_URL});
       }
       if(!post && route.startsWith('/qr/') && s.assets.some(a=>a.id===route.slice(4)))
         return send(label(base+'/#asset/'+route.slice(4)),200,'image/svg+xml');
@@ -117,6 +125,18 @@ export function build(env,demo=false) {
       if(post && route==='/change') {
         check(Object.keys(p).every(k=>!['password','user'].includes(k)));
         check(p.rev===rev,'Records changed. Refresh before trying again.');
+        if(p.action==='needs') {
+          // Titles come from Training, so the browser only sends course numbers.
+          check(Array.isArray(p.courses));
+          const data=p.courses.length?await learners?.read():{courses:[]};
+          check(data?.courses,data?.issue||'Training isn’t connected.');
+          p.needs=[...new Set(p.courses)].map(id=>{
+            const course=data.courses.find(c=>c.id===id && !c.archived);
+            check(course,'Choose courses that are active in Training.');
+            return {id,name:course.name,source:data.source};
+          });
+          delete p.courses;
+        }
         if(p.action==='prepare') {
           prepare(s,p,actor);
         } else if(p.action==='send' && !demo) {

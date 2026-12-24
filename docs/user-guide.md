@@ -14,6 +14,8 @@
 
 Choose **+ Work order**, or open a machine and use **New work order**. Pick the machine, describe the task, and set a priority, a technician and a due date.
 
+If the machine [needs a qualification](suite.md#check-training), the order warns with **Check training** when that technician doesn't hold it. You can still save and do the work.
+
 Some orders arrive by themselves:
 
 - **PM** when a service date is seven days away or less.

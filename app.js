@@ -22,13 +22,16 @@ const assetName=id=>s.assets.find(a=>a.id===id)?.name;
 const priorities=['Urgent','High','Normal'];
 const priorityField=value=>pick('priority','Priority',priorities.map(x=>[x,x]),value||'Normal');
 const rank=j=>priorities.indexOf(j.priority||'Normal');
+const unqualified=j=>(j.checks||[]).filter(c=>c.ok===false);
+const techField=(label,value)=>field('tech',label,'text',value,'list="people" maxlength="100"')+
+  `<datalist id="people">${(s.training?.people||[]).map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
 function jobs(list) {
   return list.slice().sort((a,b)=>rank(a)-rank(b)||a.due.localeCompare(b.due)).map(j=>
-    row((rank(j)<2?tag(j.priority,true)+' ':'')+link('job/'+j.id,j.title),[j.id,j.asset,assetName(j.asset),j.tech,j.kind].join(' · '),
+    row((rank(j)<2?tag(j.priority,true)+' ':'')+(unqualified(j).length?tag('Check training',true)+' ':'')+link('job/'+j.id,j.title),[j.id,j.asset,assetName(j.asset),j.tech,j.kind].join(' · '),
     `<span>${tag(j.status,!j.done && j.due<s.today)}<small>${j.done?usd(cost(j)):'Due '+j.due}</small></span>`)).join('');
 }
 const newJob=id=>form('job',pick('asset','Asset',s.assets.map(a=>[a.id,a.name]),id)+
-  field('title','Task')+priorityField()+field('tech','Technician','text','Unassigned')+field('due','Due','date',s.today),'Create order');
+  field('title','Task')+priorityField()+techField('Technician','Unassigned')+field('due','Due','date',s.today),'Create order');
 function floor() {
   return `<svg class="map" viewBox="0 0 600 350" aria-label="Asset locations">
   <defs><pattern id="tile" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="#264952"/></pattern></defs>
@@ -57,10 +60,22 @@ function assets() {
     `<div class="split space">${box('Floor plan',floor())}${box('Equipment list',s.assets.map(a=>
       row(link('asset/'+a.id,a.name),a.id+' · '+a.zone+' · PM '+a.next)).join(''))}</div>`;
 }
+function qualifications(a) {
+  const needs=a.needs||[],t=s.training;
+  if(!t && !needs.length) return '';
+  const chosen=c=>needs.some(n=>n.id===c.id && n.source===t.source);
+  const edit=t?.courses?fold('Change qualifications',t.courses.length?form('needs',hidden('asset',a.id)+
+      '<div class="wide">'+t.courses.map(c=>`<label class="check"><input type="checkbox" name="courses" value="${c.id}" ${chosen(c)?'checked':''}>${esc(c.name)}</label>`).join('')+'</div>',
+      'Save qualifications'):'<small>Add courses in Training first.</small>')
+    :`<small>${esc(t?.issue||'Training isn’t connected.')}</small>`+(needs.length?form('needs',hidden('asset',a.id),'Remove all qualifications'):'');
+  return box('Qualifications needed',(needs.map(n=>row(esc(n.name),'')).join('')||
+    '<small>None chosen. Work on this machine isn’t checked against Training.</small>')+edit);
+}
 function equipment(a) {
   const key=hidden('asset',a.id);
   return heading(a.name,a.id+' / '+a.zone,link('assets','All equipment'))+
     `<div class="split"><div>${box('Service plan',row(esc(a.plan),'Every '+a.interval+' days',tag(a.next))+fold('Move equipment',form('move',key+coords(a),'Save location')))}
+    ${qualifications(a)}
     ${box('Vibration · mm/s',row('Site limit '+a.limit,'Estimate uses the last three rising daily observations.',tag(a.predicted?'Review by '+a.predicted:'No projection',!!a.predicted))+
       a.readings.slice(-5).map(r=>row(r.day,'',tag(r.value,r.value>=a.limit))).join('')+
       form('reading',key+field('day','Reading date','date',s.today)+num('value','Whole mm/s'),'Record'))}
@@ -73,14 +88,17 @@ function order(j) {
   const key=hidden('job',j.id);
   return heading(j.title,j.id+' / '+j.kind+' / Due '+j.due,link('asset/'+j.asset,assetName(j.asset)))+
     `<div class="split"><div>${box(j.status,j.done?row(esc(j.note),j.tech+' · '+j.done+' · '+j.minutes+' min down · '+j.ref):
-      form('update',key+priorityField(j.priority)+field('tech','Assigned to','text',j.tech)+pick('status','Status',['Open','In progress','Waiting','Complete'].map(x=>[x,x]),j.status)+
+      form('update',key+priorityField(j.priority)+techField('Assigned to',j.tech)+pick('status','Status',['Open','In progress','Waiting','Complete'].map(x=>[x,x]),j.status)+
       field('ref','Suite record ID','text',j.ref,'optional')+
       '<small class="wide">To complete, record the repair, downtime and labor cost.</small>'+
       field('note','Repair notes','text',j.note,'optional maxlength="800"')+num('minutes','Downtime (minutes)',j.minutes)+num('labor','Labor (USD cents)',j.labor),'Save order'))}
     ${box('Parts and labor',j.used.map(u=>row(esc(u.part),'Qty '+u.qty,usd(u.qty*u.price))).join('')+
       row('Labor','',usd(j.labor))+row('<strong>Total</strong>','',usd(cost(j)))+
       (j.done?'':s.parts.length?form('issue',key+pick('part','Part',s.parts.map(b=>[b.id,b.name+' · '+b.qty]))+num('qty','Quantity',1,1),'Issue part'):link('parts','Add stock')))}</div>
-    <div>${box('Workflow handoff',form('prepare',key+pick('app','Send review to',Object.entries(apps)),'Prepare draft')+link('suite','Review drafts and related records'))}
+    <div>${j.checks?box('Qualifications',j.checks.map(c=>row(esc(c.name),c.text,
+      tag(c.ok?'Qualified':c.ok===false?'Check training':'Not checked',!c.ok))).join('')+
+      '<small>From Training, by name. A warning doesn’t stop the job.</small>'):''}
+    ${box('Workflow handoff',form('prepare',key+pick('app','Send review to',Object.entries(apps)),'Prepare draft')+link('suite','Review drafts and related records'))}
     ${box('Linked records',suite?records(j.ref,j.id):link('suite','Refresh Workflow to see records'))}</div></div>`;
 }
 function inventory() {
@@ -179,6 +197,7 @@ document.onsubmit=async e=>{
   e.preventDefault();message();
   const f=e.target,action=f.dataset.action,p=Object.fromEntries(new FormData(f));
   for(const el of f.querySelectorAll('[type=number]')) p[el.name]=el.valueAsNumber;
+  if(action==='needs') p.courses=[...f.querySelectorAll('[name=courses]:checked')].map(x=>Number(x.value));
   const submit=e.submitter||f.querySelector('button');submit.disabled=true;
   try {
     if(action==='update' && p.status==='Complete' && !p.note.trim()) throw Error('Add repair notes to complete the order.');
@@ -195,7 +214,10 @@ document.onsubmit=async e=>{
       if(action==='job') location.hash='orders';
     }
     await load();
-    if(action!=='login') message(action==='send'?'Task sent. Refresh Workflow for current status.':'Saved.');
+    const saved=action==='job'?s?.jobs.findLast(j=>j.kind==='Repair'):action==='update'?s?.jobs.find(j=>j.id===p.job):null;
+    const concerns=saved?unqualified(saved):[];
+    if(action!=='login') message(action==='send'?'Task sent. Refresh Workflow for current status.':
+      concerns.length?'Saved. Check training for '+saved.tech+': '+concerns.map(c=>c.name+' ('+c.text+')').join(', ')+'.':'Saved.');
   } catch(err){message(err.message);}
   finally {submit.disabled=false;}
 };

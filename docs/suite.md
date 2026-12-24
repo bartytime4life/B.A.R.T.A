@@ -2,7 +2,7 @@
 
 ![Maintenance writes a draft, Workflow turns it into a task, and one of six roles reviews it](images/suite-handoffs.png)
 
-Maintenance works alone. With [Workflow](https://github.com/bartytime4life/Workflow) it can also show what the other apps know and give their teams a task. It has no direct link to the other apps.
+Maintenance works alone. With [Workflow](https://github.com/bartytime4life/Workflow) it can also show what the other apps know and give their teams a task. It can also [check a technician's training](#check-training). It has no other direct links.
 
 ## What passes between them
 
@@ -10,6 +10,7 @@ Maintenance works alone. With [Workflow](https://github.com/bartytime4life/Workf
 | --- | --- | --- |
 | Workflow → Maintenance | The state of six apps, open tasks, and orders with their documents | When someone chooses **Refresh Workflow** |
 | Maintenance → Workflow | One task: a title, the details you read in the draft, and who prepared it | When someone chooses **Send to Workflow** |
+| Training → Maintenance | Names, courses, passes and renewal dates | When someone opens or refreshes a page, at most every 30 seconds |
 | Central Storage Backup ← Maintenance | A daily copy of the database and program folder | Each day at 9 AM, and when the app starts |
 
 Maintenance keeps its own records. It adds nothing to the suite's shared folder and doesn't open another app's database.
@@ -18,7 +19,7 @@ Maintenance keeps its own records. It adds nothing to the suite's shared folder 
 
 It places no orders, posts no receipts or journal entries, changes no production plan and sends no payments. Its spare parts are separate from the stock in Purchasing Manager. Closing a task in Workflow doesn't close the work order, and the other way round.
 
-[Compliance & Safety](https://github.com/bartytime4life/compliance-safety) and [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training) are part of the suite but have no link here. Assigning a technician doesn't check their training.
+[Compliance & Safety](https://github.com/bartytime4life/compliance-safety) is part of the suite but has no link here.
 
 ## Connect Workflow
 
@@ -36,6 +37,27 @@ It places no orders, posts no receipts or journal entries, changes no production
 
 > [!IMPORTANT]
 > Check the site and login before the first start. The database remembers this pair, so that a retried task is recognized. Another pair later stops the app from starting.
+
+## Check training
+
+Maintenance can warn when the person on a work order isn't qualified in [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training). It only reads, and **it never stops a job**.
+
+1. In Training, a manager opens **Account > Add account** and makes an account just for Maintenance, with the role **viewer**.
+2. Give Maintenance these settings, then restart it.
+
+   | Setting | Value |
+   | --- | --- |
+   | `CMMS_TRAINING_URL` | `http://127.0.0.1:4400` on the same computer, or Training's exact HTTPS address |
+   | `CMMS_TRAINING_LOGIN` and `CMMS_TRAINING_PASSWORD` | The account from step 1 |
+
+3. Open a machine under **Equipment**. In **Qualifications needed**, choose **Change qualifications**, tick the courses and save. Every open order on that machine is now checked, including the ones that open by themselves.
+
+An order says **Check training** when the technician has no pass, the pass has expired, or it expires before the job is due. **Not checked** means that nobody can tell, for example because Training is closed. Finished orders aren't checked.
+
+> [!IMPORTANT]
+> The two apps match people **by name**. Pick the technician from the suggestions, so the name is the same as in Training. A name that Training doesn't have, or has twice, gets a warning.
+
+Everyone who signs in to Maintenance can see these results. Assessment evidence, credit hours and the reasons for ended assignments aren't shown or kept here.
 
 ## Send a task
 

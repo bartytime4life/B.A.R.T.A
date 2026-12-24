@@ -73,11 +73,14 @@ export function apply(s,p,actor,today) {
       break;
     case 'move':
       check(a); Object.assign(a,point(),{zone:str(p.zone)}); break;
+    case 'needs':
+      check(a && Array.isArray(p.needs) && p.needs.length<=20,'Choose up to 20 qualifications.');
+      a.needs=p.needs.map(({id,name,source})=>({id:num(id,1),name:str(name),source}));break;
     case 'reading':
       check(a && p.day<=today && p.day>(a.readings.at(-1)?.day||''),'Use a later reading date through today.');
       a.readings.push({day:date(p.day),value:num(p.value)});break;
     case 'job':
-      check(a);job(s,a,'Repair',date(p.due),str(p.title),str(p.tech,48),p.priority);break;
+      check(a);job(s,a,'Repair',date(p.due),str(p.title),str(p.tech,100),p.priority);break;
     case 'part':
       check(!s.parts.some(x=>x.id===id()),'Part already exists.');
       s.parts.push({id:id(),name:str(p.name),qty:num(p.qty),min:num(p.min),price:num(p.price,0,10000000)});break;
@@ -92,7 +95,7 @@ export function apply(s,p,actor,today) {
       b.qty-=p.qty;j.used.push({part:b.id,qty:p.qty,price:b.price});break;
     case 'update':
       check(j && !j.done && ['Open','In progress','Waiting','Complete'].includes(p.status));
-      Object.assign(j,{priority:priority(p.priority??j.priority),tech:str(p.tech,48),status:p.status,ref:str(p.ref,60,true)});
+      Object.assign(j,{priority:priority(p.priority??j.priority),tech:str(p.tech,100),status:p.status,ref:str(p.ref,60,true)});
       if(p.note!==undefined) j.note=str(p.note,800,true);
       if(p.labor!==undefined) j.labor=num(p.labor,0,100000000);
       if(p.minutes!==undefined) j.minutes=num(p.minutes);
@@ -119,6 +122,7 @@ export function sample(day) {
     ['HP-01','Hydraulic press','Forming',18,26,-2],['CV-02','Transfer conveyor','Assembly',52,53,18],
     ['AC-03','Air compressor','Utilities',81,24,3],['ML-04','Vertical mill','Machining',20,78,26]
   ]) add({action:'asset',id,name,zone,x,y,plan:'Scheduled inspection',interval:30,next:plus(day,n),limit:10});
+  for(const asset of ['HP-01','ML-04']) add({action:'needs',asset,needs:[{id:1,name:'Equipment isolation'}]});
   [3,5,7].forEach((value,i)=>add({action:'reading',asset:'CV-02',day:plus(day,i-2),value}));
   add({action:'job',asset:'ML-04',title:'Investigate coolant leak',due:day,tech:'Jordan',priority:'High'});
   add({action:'part',id:'BR-6205',name:'Sealed bearing',price:1850,min:4,qty:3});

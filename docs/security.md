@@ -20,7 +20,7 @@ Maintenance is for one plant and a small team who trust each other.
 ## What you should do
 
 - Run it under its own Windows or Linux account. **Launch.cmd** lets anyone who can use that account choose a new password and open the records.
-- Keep `CMMS_USERS` and `WF_PASSWORD` out of files you share.
+- Keep `CMMS_USERS`, `WF_PASSWORD` and `CMMS_TRAINING_PASSWORD` out of files you share.
 - Protect backups and CSV exports like the records themselves. Neither is encrypted.
 - To remove someone's access, change `CMMS_USERS` and restart.
 - Keep it off the public internet.
@@ -33,4 +33,4 @@ The answer is only text. It never changes a record and can be wrong. A qualified
 
 ## Not a safety system
 
-It doesn't control machines, issue permits, verify lockout or check qualifications.
+It doesn't control machines, issue permits or verify lockout. The [training warning](suite.md#check-training) repeats what Training says and doesn't authorize anyone. Check the person's qualifications yourself.

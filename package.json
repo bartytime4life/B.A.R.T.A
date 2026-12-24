@@ -7,6 +7,6 @@
     "demo":"node server.mjs --demo",
     "backup":"node backup.mjs",
     "build":"node build.mjs",
-    "test":"node --test maintenance.test.mjs workflow.test.mjs"
+    "test":"node --test maintenance.test.mjs workflow.test.mjs training.test.mjs"
   }
 }

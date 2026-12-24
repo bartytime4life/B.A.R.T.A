@@ -41,6 +41,7 @@ Maintenance keeps those answers in one place for one plant: the machines, the wo
 | When is this machine due? | Its **service plan** repeats every so many days, and opens a work order a week ahead. |
 | Is this vibration getting worse? | Three rising readings give an estimated date for reaching your limit, and open a review. |
 | Do we have the part? | **Parts** goes down when you issue one to a job, and warns at the minimum. |
+| Is this technician trained for it? | [Connect Training](docs/suite.md#check-training) and an order warns when the person assigned isn't qualified. |
 | Who else needs to know? | [Send a task through Workflow](docs/suite.md) to purchasing, shipping, planning, sales, accounting or operations. |
 
 ![Sample plant shift overview with the overdue press inspection and low stock count](docs/workspace.png)
@@ -86,7 +87,7 @@ Maintenance works alone. In the [Business Suite](docs/suite.md) it can also hand
 ## Know before you rely on it
 
 - **One plant, a small trusted team.** Everyone who signs in can see and change everything.
-- **Maintenance records only.** It doesn't check qualifications, authorize work or replace your lockout and safety procedures.
+- **Not an authorization.** A [training warning](docs/suite.md#check-training) is a reminder and never stops a job. The app doesn't authorize work or replace your lockout and safety procedures.
 - **The trend is a straight line**, not a failure prediction. A qualified person sets the limits.
 - **Tested** on Windows and Linux by [the checks on every change](https://github.com/bartytime4life/Maintenance/actions/workflows/checks.yml). [What they cover](docs/development.md#what-the-checks-cover).
 

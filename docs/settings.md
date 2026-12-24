@@ -11,6 +11,7 @@ Set these as environment variables for the account that runs the app, then resta
 | `CMMS_ORIGIN` | None | The exact HTTPS address people use, without a slash at the end. [Set it up](install.md#use-it-from-phones-and-other-computers) |
 | `CMMS_MODEL` | None, so off | The name of an Ollama model already on this computer, such as `qwen3:8b`. [What it sends](security.md#local-ai) |
 | `WF_URL`, `WF_SITE`, `WF_LOGIN`, `WF_PASSWORD` | None | [The connection to Workflow](suite.md#connect-workflow) |
+| `CMMS_TRAINING_URL`, `CMMS_TRAINING_LOGIN`, `CMMS_TRAINING_PASSWORD` | None, so off | [The training check](suite.md#check-training). Set all three |
 | `CENTRAL_BACKUP_ON_START` | On | `0` stops the backup request at each start, and backup setup. The daily backup continues. It applies to every suite app under the account |
 
 ## Move the data folder
