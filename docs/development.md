@@ -28,7 +28,9 @@ Additional checks run on demand.
 - `npm run test:browser` uses Playwright and installed Chrome against an in-memory server. GitHub Actions runs it on Linux.
 - `npm run test:shipping -- "../Shipping---Receiving"` runs both apps against temporary databases and shared files. Supply the path to a trusted local checkout that includes [customer returns](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/pull/3). It verifies the remaining quantity to ship, manual confirmations, damaged goods and cancellation, then removes its test folder.
 - `npm run test:google-drive` stages a [live Google Drive test](../feeds/README.md#google-drive-options) with a separate OneDrive supplier in each profile. It waits for two changes from Drive web.
-- `npm run test:onedrive` requires a Windows checkout inside a syncing OneDrive folder with Files On-Demand. It creates a temporary `desk-onedrive-*` folder, writes synthetic supplier updates, marks the files online-only and verifies retrieval and replanning. It removes its fixtures on completion. This checks this PC's sync path. It does not test a second device or supplier access.
+- `npm run test:onedrive` requires Windows and OneDrive Files On-Demand. It creates a temporary `desk-onedrive-*` folder, writes synthetic supplier updates, marks the files online-only and verifies retrieval and replanning. It removes its fixtures on completion. This checks this PC's sync path. It does not test a second device or supplier access.
+
+Both live tests use the Windows `OneDrive` folder for OneDrive fixtures. Set `DESK_TEST_ONEDRIVE_ROOT` to choose another synced folder. If neither variable is set, run from a checkout inside OneDrive. The standard suite uses temporary local folders.
 
 ## Change the guides
 

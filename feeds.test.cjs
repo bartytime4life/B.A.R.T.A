@@ -71,8 +71,10 @@ test("automatic desk provisioning and five-second shipment updates move producti
   const remote=!!google||process.env.DESK_TEST_ONEDRIVE==="remote";
   const cloud=!google&&process.env.DESK_TEST_ONEDRIVE==="1";
   const mixed=!!google||(!cloud&&!remote);
-  const directory=await fs.mkdtemp(path.join(google||(mixed?os.tmpdir():__dirname),mixed?"desk-sync-":"desk-onedrive-"));
-  const one=mixed?await fs.mkdtemp(path.join(google?__dirname:os.tmpdir(),"desk-onedrive-")):directory;
+  // A checkout outside OneDrive cannot exercise Files On-Demand.
+  const oneRoot=cloud||remote ? process.env.DESK_TEST_ONEDRIVE_ROOT||process.env.OneDrive||__dirname : os.tmpdir();
+  const directory=await fs.mkdtemp(path.join(google||oneRoot,mixed?"desk-sync-":"desk-onedrive-"));
+  const one=mixed?await fs.mkdtemp(path.join(oneRoot,"desk-onedrive-")):directory;
   const profiles=require("./profiles.js");
   const ids=[...profiles.map(p=>p.id),"control"];
   const paths=[];

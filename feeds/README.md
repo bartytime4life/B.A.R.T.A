@@ -81,7 +81,7 @@ The tool requests delegated Files.ReadWrite, checks folder contents and existing
 
 For a live remote publication test, use `DESK_TEST_ONEDRIVE=remote` with the same test command below. Wait until the temporary directory printed by the test appears online with three folders, each containing 11 desks. Use only that temporary directory. In OneDrive online rename `suppliers` to `original` and `late` to `suppliers`. After the terminal reports the delayed schedules, rename `suppliers` to `processed` and `early` to `suppliers`. The server watches the local sync directory. The test checks ten profiles, a control desk and a second supplier with the same reference. It cleans up the temporary files at the end. This verifies remote publication by the owner. Editor grant and removal tests require a separate authorized account.
 
-On Windows with OneDrive Files On-Demand active, run the following from this synced project. It creates disposable folders, uses an in-memory database and marks only its synthetic shipment CSV online-only before each poll. A pass verifies retrieval and schedule changes. An independent supplier sign-in and edit is a separate access test.
+On Windows with OneDrive Files On-Demand active, run the following from the project. Both live tests put OneDrive fixtures in `DESK_TEST_ONEDRIVE_ROOT` if set, then fall back to the Windows `OneDrive` folder or the checkout if neither variable is set. Use a synced folder. The OneDrive test creates disposable folders, uses an in-memory database and marks only its synthetic shipment CSV online-only before each poll. A pass verifies retrieval and schedule changes. An independent supplier sign-in and edit is a separate access test.
 
 ```powershell
 $env:DESK_TEST_ONEDRIVE="1"
