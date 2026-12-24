@@ -97,7 +97,11 @@ export function buildServer(config) {
     const today = demo ? '2026-12-22' : siteDate(snapshot.site.time_zone);
     const { report } = found;
     const current = buildReport(snapshot,{demo});
-    const stale = !!report && !demo && report.digest !== digestOf(site.site,report.today,snapshot);
+    // Drive status and dated controls affect the report but aren't part of the four outboxes.
+    const stale = !!report && !demo && (
+      (report.sourceDigest ?? report.digest) !== digestOf(site.site,report.today,snapshot) ||
+      (report.controlsAsOf != null && (report.controlsAsOf !== today || report.today !== today))
+    );
     // Use saved Operations findings only for matching inputs. A missing or
     // outdated summary can be recomputed locally without writing to the site.
     const checkedReport = found.state === 'invalid' ? null : stale || !report ? current : report;
