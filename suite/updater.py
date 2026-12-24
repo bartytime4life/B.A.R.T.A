@@ -214,8 +214,12 @@ def git_plan(app, root, revision):
         return None
     require(not git('status', '--porcelain', '--untracked-files=no'), 'Local edits preserved')
     git('fetch', '--no-tags', url + '.git', 'main')
-    require(git('rev-parse', 'FETCH_HEAD') == revision, 'Waiting for the next published build')
-    require(git('merge-base', head, revision) == head, 'Divergent commits preserved')
+    # A release can be older than main while newer commits wait for their tests.
+    require(git('merge-base', revision, 'FETCH_HEAD') == revision, 'Release is not on main')
+    common = git('merge-base', head, revision)
+    if common == revision:
+        return None
+    require(common == head, 'Divergent commits preserved')
     paths = git('diff', '--no-renames', '--name-only', '-z', head, revision).strip('\0').split('\0')
     for name in filter(None, paths):
         require(not protected(name), f'Protected file in Git changes: {name}')

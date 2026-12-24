@@ -1,5 +1,6 @@
 import io
 import json
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -188,6 +189,56 @@ class Updates(unittest.TestCase):
             self.assertTrue(u.check(self.directory)[1])
             self.assertEqual(self.code.read_bytes(), b'old')
             self.assertFalse((self.directory / 'updater.py').exists())
+
+
+class Checkouts(unittest.TestCase):
+    """A Git checkout must accept a release that is older than main."""
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(dir=Path.cwd())
+        self.addCleanup(temp.cleanup)
+        self.origin = Path(temp.name).resolve() / 'origin'
+        self.checkout = self.origin.with_name('Sales')
+        self.origin.mkdir()
+        self.git(self.origin, 'init', '-q', '-b', 'main')
+        self.first, self.second, self.third = (self.commit(text) for text in ('first', 'second', 'third'))
+        self.git(self.origin, 'clone', '-q', str(self.origin), str(self.checkout))
+        self.url = f'https://github.com/{u.OWNER}/Sales.git'
+        self.git(self.checkout, 'remote', 'set-url', 'origin', self.url)
+
+    def git(self, folder, *args):
+        return subprocess.check_output(['git', '-C', str(folder), '-c', 'user.name=Test', '-c',
+                                        'user.email=test@example.com', *args], text=True).strip()
+
+    def commit(self, text):
+        (self.origin / 'server.mjs').write_text(text)
+        self.git(self.origin, 'add', '.')
+        self.git(self.origin, 'commit', '-qm', text)
+        return self.git(self.origin, 'rev-parse', 'HEAD')
+
+    def update(self, installed, release):
+        self.git(self.checkout, 'reset', '-q', '--hard', installed)
+        real = u.run
+
+        def local(args, root):
+            return real([str(self.origin) if arg == self.url else arg for arg in args], root)
+        with patch.object(u, 'run', local):
+            advance = u.git_plan('Sales', self.checkout, release)
+            if advance:
+                advance()
+        return self.git(self.checkout, 'rev-parse', 'HEAD')
+
+    def test_moves_to_the_release_and_no_further(self):
+        self.assertEqual(self.update(self.first, self.second), self.second)
+
+    def test_newer_checkout_is_left_alone(self):
+        self.assertEqual(self.update(self.third, self.second), self.third)
+
+    def test_release_outside_main_is_refused(self):
+        self.git(self.origin, 'checkout', '-qb', 'other', self.first)
+        other = self.commit('other')
+        self.git(self.checkout, 'fetch', '-q', str(self.origin), 'other')
+        with self.assertRaisesRegex(ValueError, 'not on main'):
+            self.update(self.first, other)
 
 
 if __name__ == '__main__':
