@@ -81,7 +81,7 @@ Stop with Ctrl+C. The sample forgets everything, and never contacts Workflow.
 
 | You want | Do this |
 | --- | --- |
-| **The whole suite on Windows** | Run [BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe), then open **Start > Business Suite > Continuing Education & Training**. It includes daily backups and automatic updates. |
+| **The whole suite on Windows** | Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1), right-click it and choose **Run with PowerShell**, then open **Start > Business Suite > Continuing Education & Training**. It includes daily backups and automatic updates. |
 | **Only Training on Windows** | Extract the ZIP to a permanent folder and run **Install.cmd**, then **Launch.cmd**. |
 | **Linux or macOS** | Run `node server.mjs` and open [http://127.0.0.1:4400/](http://127.0.0.1:4400/). |
 
