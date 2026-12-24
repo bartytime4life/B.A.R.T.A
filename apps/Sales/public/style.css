@@ -102,7 +102,7 @@ main { width:100%; min-width:0; max-width:1550px; margin:0 auto; padding:36px cl
 .tools .icon { min-height:39px }
 table { border-collapse:collapse; width:100%; text-align:left; font-size:13px }
 th,td { border-block:1px solid #e7ede9; padding:15px 16px; overflow-wrap:anywhere }
-th { padding-block:11px; background:#f7f9f7; color:#657972; letter-spacing:.055em; font-size:10.5px; white-space:nowrap }
+th { padding-block:11px; background:#f7f9f7; color:var(--dim); letter-spacing:.055em; font-size:10.5px; white-space:nowrap }
 th:first-child,td:first-child { padding-left:24px }
 th:last-child,td:last-child { padding-right:24px }
 td strong { font-size:14px; font-weight:620 }
