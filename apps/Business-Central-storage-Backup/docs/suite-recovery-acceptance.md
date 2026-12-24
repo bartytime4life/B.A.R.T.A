@@ -17,6 +17,7 @@ Central is the infrastructure product; eleven departmental applications have sep
 | Compliance & Safety | safety/safety.sqlite; known closed record and notes |
 | Continuing Education & Training | training/training.sqlite; known transcript and renewal |
 | Payroll | payroll/payroll.sqlite; known approved payroll and its history |
+| Product Support | support/support.sqlite; known case with its messages, and a registered serial number |
 | Central Storage & Backup | Archive verification, installation manifest, configuration and recovery receipts |
 
 ## Evidence gates

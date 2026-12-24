@@ -43,7 +43,7 @@ An app whose checks here fail, or don't finish within 20 minutes, keeps its last
 while the repository variable `SUITE_RELEASES` is `on`. PCs never see a draft until you publish it. Before the switch, all of these should be true:
 
 - Every check on `main` is green, including Suite release.
-  Shipping's Safari jobs need GitHub's Macs, which are often busy. If those jobs were cancelled, re-run them. The first release waits for them.
+  Shipping's Safari jobs need GitHub's Macs, which are often busy. If those jobs were cancelled, re-run them. The first release waits for them, so check this before step 3.
 - `node tools/sync.mjs --check` finds no differences, and nobody is still changing the old repositories.
 
 Try the package yourself with `python release/publish.py`. It writes to `dist/` and publishes nothing.
@@ -54,7 +54,7 @@ The old repository has to send them, because that is the only place they look. S
 
 1. Set the variable `SUITE_RELEASES` to `on` under **Settings > Secrets and variables > Actions > Variables**. Then run **Suite release** from the Actions tab and publish the draft it makes. The first one needs every app's checks to have passed. No PC looks here yet.
 2. Install that release on a test PC with its own `BusinessSuiteSetup.ps1`. Open every app and make a backup.
-3. In Business-Central-storage-Backup, put the new address in the two lines below by reverting its [pull request 24](https://github.com/bartytime4life/Business-Central-storage-Backup/pull/24). Merge that only now, after steps 1 and 2, and publish the first draft built after it. That sends it to every PC, and each PC then looks here from its next check on. **Don't publish Build 55 there.** It has the new address too early.
+3. In Business-Central-storage-Backup, put the new address in the two lines below by reverting its [pull request 24](https://github.com/bartytime4life/Business-Central-storage-Backup/pull/24). Merge that only now, after steps 1 and 2, and publish the first draft built after it. That sends it to every PC, and each PC then looks here from its next check on. The revert stays unopened until then, so that it can't be merged early.
 
    | File | New line |
    | --- | --- |
@@ -62,7 +62,7 @@ The old repository has to send them, because that is the only place they look. S
    | `suite/BusinessSuiteSetup.ps1` | `$project = 'bartytime4life/B.A.R.T.A'` |
 
 4. When that release is out, disable **Windows suite installer** in the old repository's Actions tab, so nothing replaces it.
-5. Run **Suite release** here once more, with **Make a draft even if no app changed** ticked, and publish the draft. The updater refuses a release made before the last one it installed, so PCs wait for this one.
+5. Run **Suite release** here once more, with **Make a draft even if no app changed** ticked, and publish the draft. The updater refuses a release made before the last one it installed, so PCs wait for this one. GitHub numbers a release when its draft is made, so use a new run, not a draft that was already waiting.
 6. On a PC that had the earlier version, read `Updates\status.txt` in the Business Suite folder. It should list every app as current, under a release from here. Open apps restart once, when their pages are idle.
 
 **To go back** before step 3, set the variable to `off`. PCs never left the old repository, except the test PC.
@@ -79,11 +79,12 @@ archived first, they keep getting the last old version, and nothing says so.
 
 | Copy | How it updates today | Before archiving |
 | --- | --- | --- |
-| Ledger on a Windows server | Someone downloads the Accounting ZIP again and runs setup from it | Change `docs/server-windows.md` to download this repository and run setup from `apps/Accounting` |
-| Ledger on a Linux server | `git pull` in a clone of Accounting | Change `docs/server.md`. The owner clones this repository, copies `deploy/.env` into `apps/Accounting/deploy` and starts Ledger from there |
+| Ledger on a Windows server | Someone downloads the Accounting ZIP again and runs setup from it | Follow [Move a Ledger server](move-ledger-server.md#windows), and change `docs/server-windows.md` to match |
+| Ledger on a Linux server | `git pull` in a clone of Accounting | Follow [Move a Ledger server](move-ledger-server.md#linux), and change `docs/server.md` to match |
 | One app from a ZIP or a clone | Each app's README and install guide link to its own repository | Change those links with the ones in step 5 |
 
-Rehearse both server moves with made-up books and a fresh backup first. Neither has been tried from this repository.
+The Linux move was tried with made-up books. On Windows, only installing and updating from here was. Make a fresh backup first.
+Change the guides after step 3, when `apps/` here is the real copy. Until then they would clash with the next sync.
 Tell anyone who already runs a Ledger server, because an archived repository can't tell them.
 
 ## 5. Retire the old repositories

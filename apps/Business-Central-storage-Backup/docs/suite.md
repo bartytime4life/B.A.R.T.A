@@ -49,5 +49,6 @@ You don't have to open them all at once. An app has no database until its first 
 - **Compliance & Safety.** The register can hold sensitive notes about people. Check [who can read your copies](security.md). It has no sign-in, so keep it on one PC.
 - **Continuing Education & Training.** Backups contain transcripts and scrambled passwords. Central remembers the folder in `training-home.json`. Review that file before you move the data.
 - **Payroll.** Backups contain names, wages and tax details, and are not encrypted. That includes every second copy, so check [who can read them](security.md) first. If you set `PAYROLL_HOME`, make it a Windows user variable. It keeps no drafts.
+- **Product Support.** The suite doesn't install or update it yet, so it isn't in the table above. If you run your own copy, its records in `Business Suite Data\Support` are in the daily backup. The program isn't. Backups contain customer contact details and messages, and are not encrypted. If you set `SUPPORT_HOME`, make it a Windows user variable.
 
 **Next:** [install](install.md) or [remove an app](uninstall.md).
