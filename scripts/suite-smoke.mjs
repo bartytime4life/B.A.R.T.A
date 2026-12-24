@@ -17,13 +17,13 @@ const folder = (...names) => {
   if (!name) throw Error('Missing checkout ' + names[0] + ' in ' + parent);
   return join(parent, name);
 };
-const purchasing = folder('purchasing-manager'), operations = folder('Operations', 'operations');
+const purchasing = folder('purchasing-manager', 'Purchasing Manager'), operations = folder('Operations', 'operations');
 const load = (dir, file) => import(pathToFileURL(join(dir, file)));
 const text = path => readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
 
 // operations-smoke compares all bundled reader modules with the pinned
 // checkout. Here, verify the four producers share the same alignment set.
-const shipping = folder('bartytime4life-Shipping---Receiving', 'Shipping---Receiving');
+const shipping = folder('bartytime4life-Shipping---Receiving', 'Shipping---Receiving', 'Shipping & Receiving');
 const set = dir => JSON.parse(text(join(dir, 'docs/alignment/CHECKSUMS.json'))).set;
 for (const dir of [purchasing, operations, shipping, folder('Accounting', 'accounting'), folder('production-demand-desk')]) {
   assert.equal(set(dir), set(join(import.meta.dirname, '..')), 'Contract differs in ' + dir);

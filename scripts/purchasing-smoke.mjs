@@ -1,7 +1,7 @@
 // Opt in with trusted Purchasing Manager and Operations checkouts.
 // Only Purchasing writes outboxes. Workflow receives the temporary site path.
 import assert from 'node:assert/strict';
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -10,7 +10,8 @@ import { sourceFor } from '../lib/source.mjs';
 
 const parent = resolve(process.argv[2] ?? join(import.meta.dirname, '../..'));
 const operations = join(parent, 'Operations');
-const purchasing = file => import(pathToFileURL(join(parent, 'purchasing-manager', file)));
+const purchasingFolder = existsSync(join(parent, 'purchasing-manager', 'workflow.mjs')) ? 'purchasing-manager' : 'Purchasing Manager';
+const purchasing = file => import(pathToFileURL(join(parent, purchasingFolder, file)));
 const { initial, apply, reconcile } = await purchasing('workflow.mjs');
 const { createOutbox, numberSuppliers } = await purchasing('outbox.mjs');
 const { day } = await purchasing('model.mjs');

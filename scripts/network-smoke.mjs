@@ -16,8 +16,9 @@ import { buildReport } from '../src/report.mjs';
 
 const parent = resolve(process.argv[2] ?? join(import.meta.dirname, '../..'));
 const operations = join(parent, 'Operations');
+const purchasingFolder = existsSync(join(parent, 'purchasing-manager', 'workflow.mjs')) ? 'purchasing-manager' : 'Purchasing Manager';
 const sales = join(parent, 'Sales', 'scripts', 'suite-smoke.mjs');
-const dock = ['bartytime4life-Shipping---Receiving', 'Shipping---Receiving']
+const dock = ['bartytime4life-Shipping---Receiving', 'Shipping---Receiving', 'Shipping & Receiving']
   .find(name => existsSync(join(parent, name, 'store.mjs')));
 if (!dock) throw Error('A runnable Shipping checkout with store.mjs is required.');
 if (!existsSync(sales)) throw Error('Expected Sales/scripts/suite-smoke.mjs in the checkout folder.');
@@ -27,7 +28,7 @@ if (!existsSync(sales)) throw Error('Expected Sales/scripts/suite-smoke.mjs in t
 // inputs at the moment Operations saves its report. All producers, the reader,
 // the report builder and the report writer are the original implementations.
 function runCompanions(work) {
-  for (const name of ['Accounting', 'production-demand-desk', 'purchasing-manager', dock]) {
+  for (const name of ['Accounting', 'production-demand-desk', purchasingFolder, dock]) {
     const target = join(parent, name);
     if (!existsSync(target)) throw Error('Missing checkout: ' + name);
     symlinkSync(target, join(work, name), process.platform === 'win32' ? 'junction' : 'dir');

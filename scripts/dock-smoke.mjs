@@ -10,7 +10,7 @@ import { readSnapshot } from '../src/reader.mjs';
 import { buildReport } from '../src/report.mjs';
 
 const parent = resolve(process.argv[2] ?? join(import.meta.dirname, '../..'));
-const dock = ['bartytime4life-Shipping---Receiving', 'Shipping---Receiving']
+const dock = ['bartytime4life-Shipping---Receiving', 'Shipping---Receiving', 'Shipping & Receiving']
   .find(name => existsSync(join(parent, name, 'test/site.mjs')));
 if (!dock) throw Error('Use the runnable Shipping checkout with its test/site.mjs helper.');
 const load = path => import(pathToFileURL(join(parent, dock, path)));
