@@ -19,6 +19,7 @@ in [suite.json](suite.json).
 - [Accounting](apps/Accounting/README.md)
 - [Operations](apps/Operations/README.md)
 - [Workflow](apps/Workflow/README.md)
+- [Employee-portal](apps/Employee-portal/README.md)
 - [Maintenance](apps/Maintenance/README.md)
 - [compliance-safety](apps/compliance-safety/README.md)
 - [Continuing-Education-Training](apps/Continuing-Education-Training/README.md)
