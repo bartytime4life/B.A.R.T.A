@@ -1,15 +1,36 @@
 # Business Suite connections
 
-Training owns learner IDs, course definitions, assignments, assessment history and credit totals. The examples below describe manual coordination. This release does not read or write another application’s database.
+Training owns learner IDs, course definitions, assignments, assessment history and credit totals. Account opens the other Business Suite apps. Each app retains its own permissions and records. Local links use the suite defaults. For a private HTTPS deployment set TRAINING_SALES_URL, TRAINING_OPERATIONS_URL, TRAINING_PURCHASING_URL, TRAINING_LEDGER_URL, TRAINING_SHIPPING_URL, TRAINING_DESK_URL, TRAINING_SAFETY_URL, TRAINING_MAINTENANCE_URL or TRAINING_WORKFLOW_URL as needed. Use HTTPS origins without paths. Loopback links are omitted in proxy mode.
+
+## Automatic Workflow handoffs
+
+Set up a [Workflow site](https://github.com/bartytime4life/Workflow/blob/main/docs/setup.md). Create a dedicated Workflow member. Configure the following environment settings in the Training process and restart. Keep credentials outside the source tree, scripts, archives and shared folders. Do not point a test or restored copy at production.
+
+| Setting | Value |
+| --- | --- |
+| WF_URL | Exact origin such as http://127.0.0.1:4370 or a trusted private HTTPS origin without a trailing slash |
+| WF_SITE | The site identifier in Workflow’s site.json |
+| WF_LOGIN and WF_PASSWORD | Dedicated Workflow account credentials supplied to the server |
+| WF_DUTY | Optional Workflow duty key. The default is site_admin. Other examples include planner, buyer and receiver. |
+
+Before enabling delivery, review outstanding assignments. The database pins the configured origin, login and site on first configuration. Use the same values after a restart or recovery. Password rotation is supported. Remove all WF settings to pause delivery. The demo never connects.
+
+1. Training queues initial assignments immediately, including existing incomplete assignments at first connection. Renewals enter the queue 30 days before their due date. Delivery includes assignment and learner IDs, course title, due date and urgency at creation. Names, hours, certificate references and instructor fields are omitted.
+2. A retry leaves the task open. Passing closes the linked task. A member account takes unassigned tasks before closing them. If a colleague owns one, ask them to close or release it. A Workflow manager can close tasks assigned to others. Manually closing a Workflow task never grants credit.
+3. Training reconciles on startup, after changes and every minute while running. Stable request IDs make redelivery safe after a lost response. **Account → Sync now** lets managers retry. Check pending counts, last connection and errors there. Refresh Assignments to see Workflow numbers. Workflow reads can trigger the board’s normal shared-site reconciliation.
+
+## Central Storage Backup
+
+Windows startup registers the app and requests a scheduled backup. An existing Central installation must support Training. Setup reports an older version without replacing it. Use the same Windows account and TRAINING_HOME for installation and launch. Central remembers custom locations in training-home.json. Look under **Account** for the latest local status. In Central, verify that the archive contains data/training/training.sqlite. The stopped-site backup tool includes Training when TRAINING_HOME is explicitly set.
+
+Restore into a separate private directory. Stop Training, set CENTRAL_BACKUP_ON_START=0, remove all WF settings, set TRAINING_HOME to the recovered training folder and start a separate instance on an unused port. Verify sign-in, transcripts, due dates and matching Workflow history before any replacement. Keep the original database and archive. Coordinate restores with Workflow so an older copy does not reissue completed work. Archives include account hashes, evidence references and task history. Review existing cloud-copy destinations before enabling Central. Sign-in sessions stay in memory.
+
+## Other business records
 
 | Project | How to work together |
 | --- | --- |
-| [Workflow](https://github.com/bartytime4life/Workflow) | In an assignment, select Record and prepare a task. Copy the title and details into a manual task, choose a responsible duty and enter the due date. Closing that task does not award credit. |
-| [Maintenance](https://github.com/bartytime4life/Maintenance-/tree/main/plant) | Keep equipment and work orders in Maintenance. Reference the relevant assessment document in Training. |
-| [Compliance & Safety](https://github.com/bartytime4life/compliance-safety) | The [company concept](https://github.com/bartytime4life/Barta-AI-Solutions/blob/main/website-source/docs/COMPLIANCE-AND-SAFETY.md) calls for orientation, contractor companies, assessments and renewals. Share a filtered history export only with authorized reviewers. |
+| [Maintenance](https://github.com/bartytime4life/Maintenance) | Keep equipment and work orders in Maintenance. Reference the relevant assessment document in Training. |
+| [Compliance & Safety](https://github.com/bartytime4life/compliance-safety) | Keep incident reporting and inspections in Safety. Share a filtered history export only with authorized reviewers. |
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) and [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | Review dock orientation, lift truck evaluations and shift training before scheduling work. |
 | [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) and [Accounting](https://github.com/bartytime4life/Accounting) | Track buyer and controller education here. Keep supplier approvals, expenses and financial evidence in their original systems. |
 | [Sales](https://github.com/bartytime4life/Sales) and [Operations](https://github.com/bartytime4life/Operations) | Assign handover training to staff without copying client or order data into the register. |
-| [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) | Training uses its own data folder. Central backup registration and suite installer inclusion are pending. Use the stopped-server backup procedure in the README. |
-
-The repository named Maintenance was empty at review time. The industrial application is under Maintenance-.

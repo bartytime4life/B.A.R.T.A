@@ -26,6 +26,8 @@ export function openStore(path=':memory:') {
   const db=new DatabaseSync(path)
   db.exec(`
     PRAGMA foreign_keys=ON;
+    PRAGMA busy_timeout=3000;
+    CREATE TABLE IF NOT EXISTS activity(version INTEGER PRIMARY KEY,actor TEXT,action TEXT,entity INTEGER,at TEXT);
     CREATE TABLE IF NOT EXISTS people(id INTEGER PRIMARY KEY, name TEXT, role TEXT, company TEXT, goal REAL);
     CREATE TABLE IF NOT EXISTS courses(id INTEGER PRIMARY KEY, name TEXT COLLATE NOCASE UNIQUE, days INTEGER, hours REAL);
     CREATE TABLE IF NOT EXISTS assignments(id INTEGER PRIMARY KEY, person INTEGER REFERENCES people,
@@ -74,11 +76,13 @@ export function openStore(path=':memory:') {
       default: throw new Invalid('Unknown operation.')
     }
   }
-  function write(x) {
+  function write(x,actor='local') {
     db.exec('BEGIN IMMEDIATE')
     try {
       check(x.version===version(),'Records changed. Refresh before saving.')
-      apply(x)
+      const result=apply(x)
+      db.prepare("INSERT INTO activity VALUES(?,?,?,?,?)").run(x.version+1,actor,x.action,
+        result?.lastInsertRowid ?? x.assignment,new Date().toISOString())
       db.exec('UPDATE revision SET value=value+1; COMMIT')
     } catch(e) {
       db.exec('ROLLBACK')
@@ -87,5 +91,5 @@ export function openStore(path=':memory:') {
       throw e
     }
   }
-  return {read,write,close:()=>db.close()}
+  return {db,read,write,close:()=>db.close()}
 }

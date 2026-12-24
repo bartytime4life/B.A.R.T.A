@@ -10,8 +10,24 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          path: Training
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: bartytime4life/Workflow
+          ref: 36b9f1e34fc3c09aae56e8e52526836a83ee4193
+          path: Workflow
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 24
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
       - run: node --check public/app.js
+        working-directory: Training
       - run: node --test
+        working-directory: Training
+      - run: python test/central.py
+        working-directory: Training

@@ -1,0 +1,122 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {mkdtempSync,writeFileSync,rmSync,existsSync} from 'node:fs'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+import {suiteLinks,backupStatus} from '../suite.mjs'
+import {openStore} from '../store.mjs'
+import {serve} from '../server.mjs'
+import {configuration,workflow} from '../workflow.mjs'
+import {localDay,shift} from '../public/domain.js'
+
+async function listen(t,server){
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+  t.after(()=>new Promise(resolve=>server.close(resolve)))
+  return 'http://127.0.0.1:'+server.address().port
+}
+function client(origin){
+  let cookie=''
+  return async function call(data,status=200,path=''){
+    const res=await fetch(origin+'/api'+path,{method:data?'POST':'GET',headers:{origin,'content-type':'application/json',cookie},body:JSON.stringify(data)})
+    const json=await res.json()
+    assert.equal(res.status,status,json.error)
+    if(res.headers.has('set-cookie')){
+      assert.match(res.headers.get('set-cookie'),/HttpOnly; SameSite=Strict/)
+      cookie=res.headers.get('set-cookie').split(';')[0]
+    }
+    return json
+  }
+}
+test('manager setup, team permissions, activity, password change and revocation',async t=>{
+  const store=openStore()
+  const url=await listen(t,serve(store,false))
+  const manager=client(url),viewer=client(url),member=client(url)
+  const password=randomUUID()
+  assert.deepEqual(await manager(),{user:null,setup:true})
+  const write={action:'person',name:'Example',role:'Buyer',goal:2,version:0}
+  await member(write,401)
+  const first={action:'setup',login:'Alex',password}
+  const state=await manager(first)
+  assert.equal(state.user.role,'manager')
+  assert.deepEqual(Object.keys(state.team[0]),['login','role','active'])
+  await viewer(first,409)
+  for(const role of ['viewer','member']) await manager({action:'invite',login:role,password,role})
+  await viewer({action:'login',login:'viewer',password})
+  await viewer(write,403)
+  await member({action:'login',login:'member',password})
+  await member({action:'invite',login:'new',password,role:'manager'},403)
+  await member(write)
+  assert.equal(store.db.prepare('SELECT actor FROM activity').get().actor,'member')
+  assert.equal((await viewer()).people.length,1)
+  await manager({action:'toggle',login:'viewer',active:false})
+  assert.deepEqual(await viewer(),{user:null,setup:false})
+  await manager({action:'toggle',login:'alex',active:false},400)
+  const next=randomUUID()
+  await member({action:'password',current:password,password:next})
+  assert.equal((await member()).user,null)
+  await member({action:'login',login:'member',password},401)
+  await member({action:'login',login:'member',password:next})
+  await member({action:'logout'})
+  assert.equal((await member()).user,null)
+})
+test('reject incomplete or insecure Workflow settings and pin destination',()=>{
+  assert.equal(configuration({}),null)
+  assert.throws(()=>configuration({WF_SITE:'test'}))
+  assert.throws(()=>configuration({WF_SITE:'test',WF_LOGIN:'aa',WF_PASSWORD:'test',WF_URL:'http://example.org'}))
+  const store=openStore()
+  const config={url:'http://127.0.0.1:4370',site:'test',login:'training'}
+  workflow(store.db,config)
+  assert.throws(()=>workflow(store.db,{...config,site:'other'}))
+  store.close()
+})
+
+const sibling=new URL('../../Workflow/server.mjs',import.meta.url)
+test('real Workflow contract: disposition, retry, renewal and replay after restart',{skip:!existsSync(sibling)},async t=>{
+  const {buildServer}=await import(sibling)
+  const root=mkdtempSync(join(tmpdir(),'training-workflow-'))
+  writeFileSync(join(root,'site.json'),JSON.stringify({spec:'0.2.0',site:'test',name:'Test',currency:'USD',time_zone:'UTC',level:1,suite:null,
+    dropbox:{intake:false,exports:false,backup:false,bridge:false}}))
+  const url=await listen(t,buildServer({root,links:{}}))
+  const api=client(url),password=randomUUID()
+  await api({login:'admin',password},200,'/setup')
+  await api({login:'training',role:'member',password},200,'/team')
+  const tasks=async()=> (await api(undefined,200,'/state')).tasks.filter(t=>t.source==='manual')
+  const store=openStore()
+  const config={url,site:'test',login:'training',password,duty:'site_admin'}
+  const today=localDay()
+  store.write({action:'person',name:'Confidential',role:'Tech',goal:10,version:0})
+  store.write({action:'course',name:'Orientation',days:30,hours:2,version:1})
+  store.write({action:'assign',course:1,person:1,due:shift(today,-1),version:2})
+  const bridge=workflow(store.db,config)
+  await bridge.sync()
+  assert.equal(bridge.summary().issue,'')
+  const [task]=await tasks()
+  assert.equal(task.severity,'high')
+  assert.ok(!JSON.stringify(task).includes('Confidential'))
+  store.db.exec('UPDATE handoffs SET task=NULL')
+  const retry=workflow(store.db,config)
+  await retry.sync()
+  assert.equal((await tasks()).length,1)
+  const assessment={action:'record',day:today,assignment:1,hours:2,instructor:'Jo',evidence:'private'}
+  store.write({...assessment,version:3,outcome:'Needs retry'})
+  await retry.sync()
+  assert.equal((await tasks())[0].state,'open')
+  store.write({...assessment,version:4,outcome:'Passed'})
+  await retry.sync()
+  assert.equal(retry.summary().issue,'')
+  const result=await tasks()
+  assert.equal(result.length,2)
+  assert.equal(result.find(t=>t.id===task.id).state,'closed')
+  assert.equal(result.find(t=>t.state==='open').due,shift(today,30))
+  store.close()
+  rmSync(join(root,'site.json'))
+  rmSync(root,{recursive:true})
+})
+
+test('suite links use the local defaults only on the host',()=>{
+  assert.equal(suiteLinks({}).Sales,'http://127.0.0.1:4360')
+  assert.deepEqual(suiteLinks({TRAINING_SALES_URL:'https://sales.example'},'https://training.example'),{Sales:'https://sales.example'})
+  assert.throws(()=>suiteLinks({TRAINING_DESK_URL:'http://example.org'}))
+  assert.match(backupStatus(undefined),/No backup/)
+})

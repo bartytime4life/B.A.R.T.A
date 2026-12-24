@@ -19,7 +19,7 @@ const paths={
   plus:'M12 5v14M5 12h14',export:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5'
 }
 const icon=k=>`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`
-const btn=(action,label,cls='')=>`<button type="button" class="${cls}" data-action="${action}">${label}</button>`
+const btn=(action,label,cls='')=>data?.user?.role==='viewer' && ['record','assign','person','course'].includes(action.split(':')[0])?'':`<button type="button" class="${cls}" data-action="${action}">${label}</button>`
 const name=p=>`<span class="identity"><i>${esc(p.name.split(/\s+/).slice(0,2).map(s=>s[0]).join(''))}</i><span>${esc(p.name)}<small>${esc(p.role)} · #${p.id}</small></span></span>`
 const table=(heads,rows,empty='No matching records.')=>rows.length?`<div class="scroll"><table><thead><tr>${heads.map(h=>'<th>'+h+'</th>').join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map((cell,index)=>'<td data-label="'+heads[index]+'">'+cell+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`:`<p class="empty">${empty}</p>`
 const states=['Overdue','Due soon','Assigned','Current']
@@ -39,7 +39,7 @@ function rows(){
 function assignments(list){
   return table(['Learner','Course','Due date','Status','Action'],list.map(a=>[
     btn('profile:'+a.person,name(person(a.person)),'plain'),esc(course(a.course).name)+'<small>'+(a.passed?'Renewal':'Initial training')+'</small>',
-    fmt(a.due),badge(a),btn('record:'+a.id,'Record','outline')
+    fmt(a.due),badge(a)+(data.workflow.tasks?.find(t=>t.assignment===a.id)?'<small>Workflow #'+data.workflow.tasks.find(t=>t.assignment===a.id).task+'</small>':''),btn('record:'+a.id,'Record','outline')
   ]),!data.people.length?'Add a person and a course to start assigning training.':page==='Overview'?'No deadlines in the next 30 days or earlier.':'No assignments in this view.')
 }
 function history(list){
@@ -63,9 +63,47 @@ function overview(){
   <section class="panel"><header><h2>Recent assessments</h2>${btn('History','History →','link')}</header>
   ${data.records.slice(0,4).map(r=>`<div class="line"><span>${esc(course(r.course).name)}<small>${esc(person(r.person).name)} · ${fmt(r.day)}</small></span>${r.outcome==='Passed'?r.hours+' h':r.outcome}</div>`).join('')||'<p class="empty">No assessments yet.</p>'}</section></div>`
 }
+function credentials(action){
+  const login=action==='login'
+  const username='<label>Username<input autocomplete="username" name="login" required maxlength="48"></label>'
+  const current='<label>Current password<input type="password" name="current" autocomplete="current-password" required></label>'
+  const roles='<label>Role<select name="role"><option>viewer</option><option>member</option><option>manager</option></select></label>'
+  return `<form><input type="hidden" name="action" value="${action}">
+    ${action==='password'?current:username}
+    <label>${login?'Password':'New password'}<input type="password" name="password" autocomplete="${login?'current':'new'}-password" minlength="12" maxlength="256" required></label>
+    ${action==='invite'?roles+'<small>Members edit all records. Managers also control access.</small>':''}
+    ${login?'':'<small>Use 12–256 characters.</small>'}
+    <div role="alert"></div><button class="primary">${login?'Sign in':'Save'}</button></form>`
+}
+function account(){
+  const {user,team,workflow:w}=data
+  dialog.classList.add('wide')
+  show('Account &amp; suite',`<div class="account"><p>${esc(user.login)} · ${user.role}</p>
+    <div class="actions">${btn('password','Change password','outline')}${btn('logout','Sign out','outline')}</div>
+    <h3>Workflow</h3>${w.enabled?`<p>${esc(w.duty)} · ${w.pending} pending · ${esc(w.issue || (w.last?'Last connected '+new Date(w.last).toLocaleString():'Connecting…'))}</p>
+    <div class="actions"><a href="${esc(w.url)}" target="_blank" rel="noreferrer">Open Workflow ↗</a>${team.length?btn('sync','Sync now','outline'):''}</div>`:'<p>Manual handoffs. Configure the WF settings on the server for automatic delivery.</p>'}
+    ${data.backup?'<h3>Central Storage Backup</h3><p>'+esc(data.backup)+'</p>':''}
+    <h3>Business Suite</h3><div class="actions">${Object.entries(data.links).filter(([name])=>name!=='Workflow'||!w.enabled)
+      .map(([name,url])=>`<a target="_blank" rel="noreferrer" href="${esc(url)}">${name} ↗</a>`).join('')}</div>
+    ${team.length?`<header><h3>Training users</h3>${btn('invite','Add account','primary')}</header>
+    ${table(['Username','Role','Access',''],team.map(u=>[esc(u.login),u.role,u.active?'Active':'Disabled',
+      u.login===user.login?'You':btn('toggle:'+u.login,u.active?'Disable':'Enable','outline')]))}`:''}
+    <div role="alert"></div></div>`)
+}
 function render(){
+  if(!data.user){
+    dialog.close()
+    dialog.innerHTML=''
+    $('nav').innerHTML=''
+    $('#mode').textContent='Private workspace'
+    $('main').innerHTML=`<section class="panel signin"><div class="eyebrow">Continuing education &amp; training</div>
+      <h1>${data.setup?'Create first manager':'Sign in'}</h1><p>Use your Training account.</p>
+      ${credentials(data.setup?'setup':'login')}</section>`
+    return
+  }
   $('nav').innerHTML=Object.keys(paths).slice(0,5).map(k=>btn(k,icon(k)+k,k===page?'active':'')).join('')
-  $('#mode').textContent=data.demo?'Sample data · resets on exit':'Local workspace'
+  $('#mode').textContent=data.demo?'Sample data · resets on exit':'Signed in as '+data.user.login
+  if(!data.demo) $('nav').innerHTML+=btn('account','Account')
   const primary=!data.people.length||page==='People'?['person','Add person']:!data.courses.length||page==='Courses'?['course','Add course']:['assign','Assign training']
   $('main').innerHTML=`<header><div><div class="eyebrow">Continuing education &amp; training</div><h1>${page}</h1><small>${fmt(data.today,true)}</small></div>
   <div class="actions">${page==='Overview'?'':btn('export',icon('export')+'CSV','outline')}${btn(primary[0],icon('plus')+primary[1],'primary')}</div></header>
@@ -99,7 +137,7 @@ function form(action,id){
     <label>Result<select name="outcome"><option>Passed</option><option>Needs retry</option></select></label>
     ${hours(c.hours)}${field('Instructor or provider','instructor')}${field('Certificate ID or evidence reference','evidence')}
     <small>Retries earn no hours and keep the existing deadline. Saved assessments are permanent.</small>
-    ${btn('draft:'+id,'Prepare Workflow task','outline')}`
+    ${data.workflow.enabled?'<small>Workflow handoffs are automatic.</small>':btn('draft:'+id,'Prepare Workflow task','outline')}`
   }
   show(title,`<form><input type="hidden" name="action" value="${action}">${html}<div role="alert"></div><button class="primary">Save</button></form>`)
 }
@@ -117,10 +155,29 @@ function download(){
   a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
-document.addEventListener('click',e=>{
+document.addEventListener('click',async e=>{
   const command=e.target.closest('[data-action]')?.dataset.action
   if(!command) return
   const [action,key]=command.split(':'),id=Number(key)
+  if(action==='account'){
+    try{await request();render();if(data.user) account()}
+    catch{$('#notice').textContent='Could not refresh the account. Reload and try again.'}
+    return
+  }
+  if(['sync','toggle','logout'].includes(action)){
+    e.target.disabled=true
+    try{
+      await request({action,login:key,active:key?!data.team.find(u=>u.login===key).active:undefined})
+      render()
+      if(data.user) account()
+    }catch(err){if(dialog.open) dialog.querySelector('[role=alert]').textContent=err.message}
+    finally{e.target.disabled=false}
+    return
+  }
+  if(action==='invite'||action==='password'){
+    dialog.classList.remove('wide')
+    return show(action==='invite'?'Add account':'Change password',credentials(action))
+  }
   if(action==='close') return dialog.close()
   if(action==='export') return download()
   if(action==='print'){
@@ -155,7 +212,7 @@ document.addEventListener('click',e=>{
   window.scrollTo(0,0)
 })
 document.addEventListener('input',e=>{
-  if(e.target.matches('main input')) query=e.target.value
+  if(e.target.matches('main input[type=search]')) query=e.target.value
   else if(e.target.matches('main select')) filter=e.target.value
   else if(e.target.name==='outcome') {
     $('input[name=hours]').disabled=e.target.value!=='Passed'
@@ -166,10 +223,13 @@ document.addEventListener('input',e=>{
 async function request(payload){
   const response=await fetch('/api',payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{})
   const result=await response.json()
-  if(!response.ok) throw Error(result.error)
+  if(!response.ok){
+    if(response.status===401 && data?.user){data={user:null};render()}
+    throw Error(result.error)
+  }
   data=result
 }
-dialog.addEventListener('submit',async e=>{
+document.addEventListener('submit',async e=>{
   e.preventDefault()
   const form=e.target
   const save=form.querySelector('.primary')
@@ -178,14 +238,23 @@ dialog.addEventListener('submit',async e=>{
     const payload=Object.fromEntries(new FormData(form))
     await request({...payload,version:data.version})
     dialog.close()
-    page={assign:'Assignments',person:'People',course:'Courses',record:'History'}[payload.action]
+    page={assign:'Assignments',person:'People',course:'Courses',record:'History'}[payload.action]||'Overview'
     query=filter=''
     render()
+    if(payload.action==='invite') account()
     $('#notice').textContent='Saved'
     clearTimeout(timer)
     timer=setTimeout(()=>$('#notice').textContent='',2400)
   }catch(err){
-    form.querySelector('[role=alert]').textContent=err.message
+    if(form.isConnected) form.querySelector('[role=alert]').textContent=err.message
   }finally{save.disabled=false}
 })
 try{await request();render()}catch(e){$('main').textContent='Unable to load records. Check the server and reload.'}
+
+setInterval(async()=>{
+  if(!data?.user || data.demo) return
+  try{
+    const session=await (await fetch('/session')).json()
+    if(session.user?.login!==data.user.login) location.reload()
+  }catch{ /* Retry when the local server returns. */ }
+},30000)

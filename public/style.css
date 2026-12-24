@@ -118,3 +118,11 @@ body:has(article)>:not(article){display:none!important}
 body:has(article),html:has(article){overflow:visible!important;height:auto!important;background:white}
 article{display:block}
 }
+.signin{max-width:420px;margin:9vh auto;padding:32px}
+.signin p{margin:10px 0 22px;color:var(--muted)}
+.account{display:grid;gap:14px}
+.account .actions{flex-wrap:wrap}
+.account a{color:var(--green)}
+.account h3{margin:12px 0 0}
+#mode{overflow-wrap:anywhere}
+@media(max-width:800px){nav{flex-wrap:wrap}#mode{max-width:45%;top:16px}nav button{justify-content:end}}

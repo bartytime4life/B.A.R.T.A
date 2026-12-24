@@ -1,19 +1,37 @@
 import {createServer} from 'node:http'
 import {readFileSync,mkdirSync} from 'node:fs'
-import {join} from 'node:path'
+import {join,isAbsolute} from 'node:path'
 import {homedir} from 'node:os'
 import {spawn} from 'node:child_process'
 import {pathToFileURL} from 'node:url'
 import {openStore, Invalid} from './store.mjs'
 import {seed} from './demo.mjs'
 
+import {backupStatus,suiteLinks} from './suite.mjs'
+import {Accounts} from './accounts.mjs'
+import {Problem,requireThat} from './problem.mjs'
+import {workflow,configuration} from './workflow.mjs'
+import requestStartupBackup from './central-backup.cjs'
+
 const assets=new Map(['index.html','app.js','domain.js','style.css'].map(file=>[
   file==='index.html'?'/':'/'+file,
   [readFileSync(new URL('./public/'+file,import.meta.url)),file.endsWith('js')?'text/javascript':file.endsWith('css')?'text/css':'text/html']
 ]))
-export function serve(store,demo) {
-  return createServer(async(req,res)=>{
-    const host='127.0.0.1:'+req.socket.localPort
+export function serve(store,demo,{origin,config,home,links={}}={}) {
+  const accounts=new Accounts(store.db)
+  if(origin && (new URL(origin).origin!==origin || !origin.startsWith('https://') || accounts.empty()))
+    throw Error('Create the first manager locally, then set TRAINING_ORIGIN to a private HTTPS origin.')
+  const bridge=workflow(store.db,demo?null:config)
+  const server=createServer(async(req,res)=>{
+    const expected=origin || 'http://127.0.0.1:'+req.socket.localPort
+    const host=new URL(expected).host
+    const cookieName=origin?'__Host-training':'training_'+req.socket.localPort
+    const key=req.headers.cookie?.split(/; */).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1)
+    function session(user){
+      accounts.sessions.delete(key)
+      res.setHeader('Set-Cookie',cookieName+'='+(user?accounts.session(user):'')+
+        '; HttpOnly; SameSite=Strict; Path=/; Max-Age='+(user?28800:0)+(origin?'; Secure':''))
+    }
     function send(status,data,type='application/json') {
       res.writeHead(status,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store',
         'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"})
@@ -22,9 +40,13 @@ export function serve(store,demo) {
     try {
       if(req.headers.host!==host) return send(403,{error:'Use the local address.'})
       if(req.method==='GET' && assets.has(req.url)) return send(200,...assets.get(req.url))
+      if(req.headers['sec-fetch-site']==='cross-site' || (req.headers.origin && req.headers.origin!==expected))
+        return send(403,{error:'Use the Training page.'})
+      if(req.url==='/session' && req.method==='GET') return send(200,{user:accounts.current(key)})
       if(req.url!=='/api' || !['GET','POST'].includes(req.method)) return send(404,{error:'Unknown route.'})
+      let x
       if(req.method==='POST') {
-        if(req.headers.origin!=='http://'+host || req.headers['content-type']!=='application/json')
+        if(req.headers.origin!==expected || req.headers['content-type']!=='application/json')
           return send(403,{error:'Use the Training page.'})
         let raw=''
         req.setEncoding('utf8')
@@ -32,28 +54,76 @@ export function serve(store,demo) {
           raw+=chunk
           if(raw.length>16000) return send(413,{error:'Request too large.'})
         }
-        store.write(JSON.parse(raw)??{})
+        x=JSON.parse(raw)??{}
+        requireThat(typeof x.action==='string','Choose an action.')
       }
-      send(200,{...store.read(),demo})
+      let user=demo?{login:'demo',role:'member'}:accounts.current(key)
+      if(!demo && x){
+        if(x.action==='logout'){
+          session(null)
+          return send(200,{user:null})
+        }
+        if(x.action==='setup' || x.action==='login'){
+          if(x.action==='setup') requireThat(!origin && accounts.empty(),'Setup already finished.',409)
+          user=x.action==='setup'?await accounts.create(x,true):await accounts.verify(x)
+          session(user)
+        }
+      }
+      if(!user){
+        if(x) return send(401,{error:'Sign in again.'})
+        return send(200,{user:null,setup:accounts.empty()})
+      }
+      if(x && !['login','setup'].includes(x.action)){
+        if(!demo && x.action==='password'){
+          await accounts.password(x,user)
+          session(null)
+          return send(200,{user:null})
+        }
+        if(!demo && ['invite','toggle','sync'].includes(x.action)){
+          requireThat(user.role==='manager','Manager access required.',403)
+          if(x.action==='invite') await accounts.create({...x,managerKey:key})
+          if(x.action==='toggle') accounts.toggle(x,user)
+          if(x.action==='sync') await bridge.sync()
+          requireThat(accounts.current(key),'Sign in again.',401)
+        }else{
+          requireThat(user.role!=='viewer','Read-only access.',403)
+          store.write(x,user.login)
+          void bridge.sync()
+        }
+      }
+      send(200,{...store.read(),demo,user,workflow:bridge.summary(),
+        links:demo?{}:links,backup:user.role==='manager'?backupStatus(home):null,
+        team:user.role==='manager'?accounts.list():[]})
     } catch(e) {
+      if(e instanceof Problem) return send(e.status,{error:e.message})
       if(e instanceof Invalid) return send(400,{error:e.message})
       if(e instanceof SyntaxError) return send(400,{error:'Invalid request.'})
       console.error(e.code)
       send(500,{error:'Could not access training records. Refresh and check storage.'})
     }
   })
+  if(!demo && config) server.once('listening',()=>{
+    void bridge.sync()
+    const timer=setInterval(()=>void bridge.sync(),60000).unref()
+    server.once('close',()=>clearInterval(timer))
+  })
+  return server
 }
 
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
   const demo=process.argv.includes('--demo')
   const home=process.env.TRAINING_HOME || join(homedir(),'Business Suite Data','Training')
+  process.umask(0o077)
+  if(!demo && !isAbsolute(home)) throw Error('Use an absolute TRAINING_HOME.')
   if(!demo) mkdirSync(home,{recursive:true,mode:0o700})
   const store=openStore(demo?':memory:':join(home,'training.sqlite'))
   if(demo) seed(store)
   const port=Number(process.env.TRAINING_PORT || (demo?4401:4400))
-  const server=serve(store,demo)
+  const origin=demo?null:process.env.TRAINING_ORIGIN
+  const server=serve(store,demo,{origin,home,links:demo?{}:suiteLinks(process.env,origin),config:demo?null:configuration(process.env)})
   server.listen(port,'127.0.0.1',()=>{
-    const url='http://127.0.0.1:'+server.address().port
+    if(!demo) requestStartupBackup()
+    const url=origin || 'http://127.0.0.1:'+server.address().port
     console.log(demo?'Sample data • resets on exit':home,url)
     if(process.platform==='win32' && process.argv.includes('--open'))
       spawn('explorer.exe',[url],{windowsHide:true}).unref()
