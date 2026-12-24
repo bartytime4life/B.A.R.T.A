@@ -388,7 +388,10 @@ for tag in ("Cleared", "Verified"):
     table.tag_configure(tag, foreground="#00685e", background="#e6f4f1")
 for tag in ("Pending", "Not checked"):
     table.tag_configure(tag, foreground="#884509", background="#fff3df")
-table.grid(row=3, column=0, columnspan=2, sticky="ew", pady=16)
+table.grid(row=3, column=0, columnspan=2, sticky="ew", padx=(0,18), pady=16)
+draft_scroll = ttk.Scrollbar(drive_page, orient="vertical", command=table.yview)
+draft_scroll.grid(row=3, column=1, sticky="nse", pady=16)
+table.configure(yscrollcommand=draft_scroll.set)
 ttk.Label(drive_page, text="Results reflect the last check. The time shows when Central first verified the latest "
           "successful set online. A dash means no successful sync has been recorded. Cleared means Drive confirmed "
           "all removals.", style="Small.TLabel", wraplength=720).grid(row=4, column=0, columnspan=2, sticky="w")

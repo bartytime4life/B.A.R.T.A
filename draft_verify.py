@@ -12,7 +12,8 @@ import time
 import suite_drafts as drafts
 import draft_history
 
-APPS = ("Accounting", "Central Storage Backup", "Maintenance", "Operations", "Production Demand Desk",
+APPS = ("Accounting", "Central Storage Backup", "Compliance & Safety",
+        "Continuing Education & Training", "Maintenance", "Operations", "Production Demand Desk",
         "Purchasing Manager", "Sales", "Shipping & Receiving", "Workflow")
 REPORT = "draft-verification.json"
 RETRY_INTERVAL = 120

@@ -10,11 +10,11 @@ Run the current installer once to add **Start > Business Suite > Maintenance** a
 
 ## Continuing Education & Training
 
-Update Central, then run the installer once for the Training shortcut and enrollment. Restart Training after updates. The update ZIP includes version lists for eight, nine, ten and eleven components so older updaters can upgrade without enrolling new apps automatically. The installer and public versions.json always contain the full list.
+Update Central, then run the installer once for the Training shortcut and enrollment. Launch the restart-enabled version once. Training then restarts after enrolled updates. Sign back in with the same account and role on the same database to recover drafts. The update ZIP includes version lists for eight, nine, ten and eleven components so older updaters can upgrade without enrolling new apps automatically. The installer and public versions.json always contain the full list.
 
 ## Compliance & Safety
 
-Run the current installer once to add Compliance & Safety to Start and enroll it for updates. Existing updaters continue servicing previously enrolled apps. Let the automatic updater bring Central current before rerunning setup. For standalone installations update Central first. Restart Safety after program updates. Saved records are protected by Central. Unsaved Safety forms do not participate in Drive draft sync.
+Run the current installer once to add Compliance & Safety to Start and enroll it for updates. Existing updaters continue servicing previously enrolled apps. Let the automatic updater bring Central current before rerunning setup. For standalone installations update Central first. Launch the restart-enabled version once. Safety then restarts after enrolled updates. Drafts belong to the shared Safety register. Use the Central Draft recovery settings to connect a private Google Drive folder.
 
 The public versions.json and installer list all apps. BusinessSuiteUpdate.zip carries the full list as suite-versions-v3.json, a ten-component suite-versions-v2.json, a nine-app suite-versions.json and a bootstrap versions.json for the original eight-app updater. The tag suffix identifies the bootstrap manifest. The release marker tracks every revision and GitHub's asset digest covers the complete update.
 

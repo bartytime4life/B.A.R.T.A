@@ -4,7 +4,10 @@ const {chromium} = require(playwright);
 const assert = require('node:assert/strict');
 const profile = require('node:path').resolve('chrome-test');
 const value = 'Draft ' + app;
+const safety = app==='Compliance & Safety', training = app==='Continuing Education & Training';
 const selector = {
+  'Compliance & Safety':'#new [name=title]',
+  'Continuing Education & Training':'dialog form[data-draft=person] [name=name]',
   'Sales':'#quote [name=customer]', 'Workflow':'#create [name=title]',
   'Purchasing Manager':'dialog [name=project]', 'Shipping & Receiving':'input[type=search]',
   'Operations':'#query', 'Production-demand-desk':'input[aria-label="Business name"]',
@@ -21,6 +24,16 @@ async function launch(folder=profile) {
   await page.goto(url);
 }
 async function signIn(name='draftuser') {
+  if (training) {
+    await page.locator('main input[name=login],nav button').first().waitFor();
+    if (await page.locator('main input[name=login]').isVisible()) {
+      await page.fill('main input[name=login]',name);
+      await page.fill('main input[type=password]','Disposable example 123!');
+      await page.click('main form button');
+      await page.locator('nav button').first().waitFor();
+    }
+    return;
+  }
   if (app==='Maintenance') {
     const user = page.locator('input[name=user]');
     await page.locator('input[name=user],nav a').first().waitFor();
@@ -48,6 +61,10 @@ async function signIn(name='draftuser') {
 async function verify() {
   await signIn();
   await page.waitForFunction(([s,v])=>document.querySelector(s)?.value===v,[selector,value]);
+  if (safety) {
+    assert.ok(await page.locator('#repeat').isVisible());
+    assert.equal(await page.inputValue('#repeat select'),'30');
+  }
   if (app==='Sales') assert.equal(await page.locator('[name=item]').nth(1).inputValue(),'Second item');
   if (app==='Workflow') assert.ok(await page.locator('[name=urgent]').isChecked());
   if (app==='Accounting') assert.equal(await page.locator('#lines .line').count(),3);
@@ -56,6 +73,22 @@ async function verify() {
   try {
     await launch();
     await signIn();
+    if (training) {
+      await page.click('[data-action=account]');
+      await page.click('[data-action=invite]');
+      await page.fill('dialog [name=login]','seconduser');
+      await page.fill('dialog [type=password]','Disposable example 123!');
+      await page.selectOption('dialog [name=role]','member');
+      await page.click('dialog form button.primary');
+      await page.locator('dialog [data-action=invite]').waitFor();
+      await page.click('dialog [data-action=close]');
+      await page.click('[data-action=person]');
+    }
+    if (safety) {
+      await page.click('#add');
+      await page.selectOption('#new [name=kind]','Inspection');
+      await page.selectOption('#new [name=repeat]','30');
+    }
     if (app==='Maintenance') {
       await page.locator('nav a[href="#assets"]').click();
       await page.locator('summary').first().click();
@@ -100,12 +133,14 @@ async function verify() {
       assert.equal(await page.locator(selector).count(),0,'Different account saw the first draft');
       await context.close();
     }
-    if (app==='Maintenance') {
+    if (training || app==='Maintenance') {
       await launch(profile+'-other');
       await signIn('seconduser');
       await page.waitForTimeout(450);
       assert.equal(await page.locator('#drafts option').count(),1);
       await context.close();
+    }
+    if (training || safety || app==='Maintenance') {
       // Remove the disposable host cache from discovery to force Drive recovery.
       const fs = require('node:fs'), path = require('node:path');
       const local = path.resolve('..','Central Storage Backups','Drafts');
@@ -113,6 +148,30 @@ async function verify() {
     }
     await launch(profile+'-fresh');
     await verify();
+    if (training || safety) {
+      await page.click(safety?'#dismiss':'dialog [data-action=close]');
+      // Advance the register in another request before reopening this edit.
+      assert.equal(await page.evaluate(async safety=>{
+        const {version,today}=await (await fetch('/api')).json();
+        const change=safety?{action:'create',kind:'Inspection',priority:'High',area:'Dock',
+          owner:'Jo',title:'Other inspection',description:'Other',repeat:7,occurred:today,due:today}
+          :{action:'person',name:'Other',role:'Tech',goal:2};
+        return (await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({...change,version})})).status;
+      },safety),200);
+      await page.reload();
+      await signIn();
+      await page.locator('#drafts textarea').waitFor();
+      assert.ok((await page.locator('#drafts textarea').inputValue()).includes(value));
+      assert.equal(await page.locator(selector).count(),0);
+      page.once('dialog', d=>d.accept());
+      await page.click('#drafts button');
+      await page.reload();
+      await signIn();
+      await page.locator('#drafts option').first().waitFor({state:'attached'});
+      assert.equal(await page.locator('#drafts option').count(),1);
+      assert.equal(await page.locator(selector).count(),0);
+    }
     if (app==='Maintenance') {
       const other = await context.newPage();
       await other.goto(url);

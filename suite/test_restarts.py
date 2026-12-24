@@ -13,9 +13,7 @@ import time
 from urllib.request import Request, urlopen
 
 from build import BASE
-from updater import ORIGINAL
-
-APPS = ORIGINAL + ('Maintenance',)
+from build import APPS
 
 
 def wait(predicate, seconds=18):
@@ -47,12 +45,16 @@ def exercise(case):
         with socket.socket() as sock:
             sock.bind(('127.0.0.1', 0))
             port = sock.getsockname()[1]
-        env = {k: v for k, v in os.environ.items() if not k.startswith(('CMMS_', 'WF_', 'DESK_', 'LEDGER_', 'OPERATIONS_', 'WORKFLOW_', 'PURCHASING_', 'SALES_', 'SHIPPING_', 'TLS_'))
+        env = {k: v for k, v in os.environ.items() if not k.startswith(('SAFETY_', 'TRAINING_', 'CMMS_', 'WF_', 'DESK_', 'LEDGER_', 'OPERATIONS_', 'WORKFLOW_', 'PURCHASING_', 'SALES_', 'SHIPPING_', 'TLS_'))
                and k not in ('PUBLIC_ORIGIN', 'TEAM_IP')}
         env.update(LOCALAPPDATA=tmp, USERPROFILE=tmp, CENTRAL_BACKUP_ON_START='0', PORT=str(port),
                    SALES_PORT=str(port), WORKFLOW_PORT=str(port), OPERATIONS_PORT=str(port),
                    SALES_HOME=str(home/'sales-test'), WORKFLOW_HOME=str(home/'workflow-test'),
                    DESK_GOOGLE_DRIVE_DIR=str(home/'drive'), DESK_FEED_DIR=str(home/'feeds'))
+        if app == 'Compliance & Safety':
+            env.update(SAFETY_PORT=str(port), SAFETY_HOME=str(home/'register'))
+        if app == 'Continuing Education & Training':
+            env.update(TRAINING_PORT=str(port), TRAINING_HOME=str(home/'school'))
         if app == 'Maintenance':
             env.update(CMMS_PORT=str(port), CMMS_HOME=str(home/'plant'),
                        CMMS_USERS=json.dumps(dict.fromkeys(['draftuser','seconduser'],'Disposable example 123!')))
@@ -192,7 +194,7 @@ if __name__ == '__main__':
         cases = [case for case in cases if case[1] != 'src/online.py' and
                  (not os.environ.get('DRAFT_TEST') or case[0] in os.environ['DRAFT_TEST'].split(','))]
     if os.environ.get('RESTART_TEST'):
-        cases = [case for case in cases if case[0] == os.environ['RESTART_TEST']]
+        cases = [case for case in cases if case[0] in os.environ['RESTART_TEST'].split(',')]
         assert cases, 'No matching restart cases'
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         list(pool.map(exercise, cases))
