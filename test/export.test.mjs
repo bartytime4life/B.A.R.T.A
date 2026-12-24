@@ -62,6 +62,8 @@ test('automatic intake rechecks the export, rejects mismatched controls and neve
   const now = new Date('2026-12-22T17:00:00Z');
   writeFileSync(path, JSON.stringify(controls));
   const report = buildReport(readProduction(root, folder), { now });
+  assert.equal(report.sourceDigest, buildReport(readSnapshot(root), { now }).digest);
+  assert.equal(report.sourceDigest, buildReport(initial, { now }).sourceDigest);
   assert.ok(report.findings.some(f => f.code === 'R12'));
   assert.notEqual(report.digest, buildReport(initial, { now }).digest);
   for (const bad of [{ exportId: 'old' }, { currency: 'EUR' }, { invoiced: { unknown: false } },

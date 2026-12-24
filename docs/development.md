@@ -2,6 +2,23 @@
 
 Operations is plain JavaScript on Node.js 24. It has no runtime packages and no build step.
 
+## Northline test company
+
+Run this optional integration exercise on a workstation with trusted sibling checkouts named Sales, Production-demand-desk, Purchasing Manager, Shipping & Receiving, Accounting and Workflow. Use Node 24 and the Accounting Python environment. Update Workflow to a version that understands `sourceDigest` first. Set `TEST_COMPANY_WORKFLOW` to select a separate Workflow checkout.
+
+```powershell
+$env:TEST_COMPANY_PYTHON = (Resolve-Path '../Accounting/.venv/Scripts/python.exe').Path
+node scripts/northline.mjs --create
+```
+
+The script creates a fresh `Northline-TEST-*` directory under your home folder. Use `--trial` for a fresh folder under the system temporary directory instead. Neither mode opens an existing company, changes the production launch settings or uploads files. Use the printed path to inspect your run. The temporary test accounts have randomly generated passwords that are discarded. The result is a reviewable test snapshot, with no persistent app servers or provisioned human logins.
+
+Open **Northline.html** locally to inspect the order, both departures, purchases and payment. The 12 racks sell for $4,188. The shop receives 30 rails, uses 24 and retains $111 of stock. The $555 bill is half paid. The script records a synthetic approval separately and uses the books for the invoice flags and control balances. It checks that a one-cent change in memory raises R12. The clean scenario has no exceptions, although some rules have limited coverage. Workflow retains review reminders for both private invoices and the remaining payment.
+
+The `site` subfolder holds the four publishing databases, outboxes and Operations summary. The Sales and Workflow databases sit alongside it. The `export` subfolder holds only the validated outboxes and dated test controls. For a sync test, copy only that subfolder's contents into a new private test folder on Drive. Never use a production intake. Point **only the test process** at `site` and the new folder. Verify all files online and rerun the report on the same site day. Create a fresh exercise to obtain current evidence on another day. Delete only the run's own folders when retiring it.
+
+The optional `sourceDigest` fingerprints the site, report date, four feeds and events for readers such as Workflow. The full report digest still covers the additional controls and Drive status. For fulfilled sales the review can also show purchasing links from an earlier revision of a cancelled requirement. Those links are labeled as historical and do not change planning quantities.
+
 > [!CAUTION]
 > **Merging to `main` publishes to users.** The suite's release job watches `main` and offers changes to installed Windows PCs, without waiting for the tests. Work on a branch and merge only when the checks pass.
 

@@ -302,6 +302,7 @@ function inspect(action,id,push=true) {
           <b>${e(row.item)} · ${e(row.id)} ${icon('go',15)}</b>${saleNumbers(row)}</button>`:refs([signal]);
       }).join('')}
       ${o.shared?'<p class="hint">Some materials below are shared with other demand. Their quantities are not for this order alone.</p>':''}
+      ${o.historical?.length?`<p class="hint">Earlier plans linked this order to ${e(o.historical.join(', '))}. Those requirements are now cancelled.</p>`:''}
       ${flagged.length?'<h3>Findings on linked records</h3>'+flagged.map(findingRow).join(''):''}
       ${relatedLines(o.signals)}
       <h3>Linked records</h3>${refs(o.refs)}`;
