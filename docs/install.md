@@ -50,7 +50,7 @@ The demo creates no database and requests no backup. On Windows it may still dow
    Get-FileHash "$HOME\Downloads\BusinessSuiteSetup.exe" -Algorithm SHA256
    ```
 
-4. Run it. It installs all eight apps, sets up daily backups and turns on automatic updates.
+4. Run it. It installs Sales, the apps it works with, Maintenance, Compliance & Safety, and Continuing Education & Training. It also sets up daily backups and turns on automatic updates.
 5. Open **Start > Business Suite > Sales**, then [create the first manager](#create-the-first-manager).
 
 If setup stops, read the last message, fix that item and run it again. It reuses what is already installed and does not overwrite existing app folders.

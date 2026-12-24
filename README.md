@@ -82,7 +82,7 @@ The [product tour](docs/tour.md) walks through each screen with pictures.
 
 | You want | Do this |
 | --- | --- |
-| **The whole suite on Windows** | Run [BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe). It installs all eight apps, daily backups and automatic updates. |
+| **The whole suite on Windows** | Run [BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe). It installs all the suite apps, daily backups and automatic updates. |
 | **Only Sales on Windows** | Extract the [Sales ZIP](https://github.com/bartytime4life/Sales/archive/refs/heads/main.zip) to a permanent folder and double-click **Launch.cmd**. |
 | **Sales on Linux** | Extract or clone it and run `node server.mjs`. |
 

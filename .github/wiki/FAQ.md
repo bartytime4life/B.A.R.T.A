@@ -2,7 +2,7 @@
 
 ## Choosing Sales
 
-**Do I need all eight apps?**
+**Do I need all the apps?**
 No. Sales writes quotes and books orders by itself. [Add others](../../docs/suite.md#who-does-what) when you need them.
 
 **Is it a cloud service?**
