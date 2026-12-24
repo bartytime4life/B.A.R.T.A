@@ -44,6 +44,10 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 | desk/ | Bundled Demand Desk client and planning logic |
 | connect-desk.mjs | Installs the optional connector into a separate checkout |
 | assets/ | Offline font, icons and ZXing barcode decoder with their licenses |
+| assets/help.mjs, help.test.mjs | The help inside the app: the list of guides, their Markdown and the search. The test also follows every link in all documents |
+| docs/ | The guides (help), the exact rules (reference), the page for decision makers, the design and the pictures |
+| scripts/ | Makes the pictures, the drawings, the film, the brief and the wiki |
+| start.test.mjs | Opening the app while it already runs, or while another program has its port |
 | intake.mjs, intake.test.mjs | Suppliers and items loaded from a spreadsheet |
 | snapshot.mjs, backup.mjs | Checked database snapshots, daily and on demand |
 | dataroot.mjs, dataroot.test.mjs | Shared data folder: placement, synced-folder refusal and `site.json` checks |
@@ -67,11 +71,14 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 
 Run `npm run backup` from the live installation before updating it. Keep a protected copy outside the repository. Stop the app, update the source, retain the database and environment settings, then restart and verify the workflow with test accounts. Never commit a production database, exports, private keys or real user data.
 
-## Maintain the help center
+## Change the documents
 
-Edit the public overview in [README.md](README.md), detailed procedures in [REFERENCE.md](REFERENCE.md) and task guides in [docs/guide](docs/guide/Home.md). Keep live Ledger behavior separate from the finance demo. Use fictional data and a temporary workspace for screenshots. Do not change shared alignment fixtures to illustrate a guide.
+The files in docs/help and docs/reference are the only copy of the guides. The app shows them under **Help**, and the wiki is made from them. They use plain Markdown: headings, lists, tables, notes and pictures, but no HTML. Write for someone who has never seen the app, and check every step in it.
 
-1. Run `node docs/build-tour.mjs` to rebuild the offline walkthrough and demand chart from the template, demo CSV and artwork. If the CSV changes, check the narrative totals and date labels in the Markdown and template too.
-2. Run `node docs/guides.mjs` to check file links and heading anchors. Open the HTML locally, try 0, 24 and 40 units, and inspect the narrow layout. Commit the sources and generated files together.
-3. After pushing the source revision, run `node docs/guides.mjs ../wiki-preview` with a new folder name. This writes Markdown for the GitHub wiki with images and reference links pinned to that commit. It does not publish anything.
-4. Fetch the latest wiki checkout, compare its pages to the export, preserve independent edits and review the diff before publishing. Confirm the sidebar, graphics and next-page links on GitHub.
+1. A new guide needs a row in [docs/README.md](docs/README.md), which is also the menu of the wiki, and a line in assets/help.mjs, which is the menu in the app. Its first heading is its title in both.
+2. Run `node --test help.test.mjs`. It follows every link, heading and picture, and checks that the app and the wiki can show each guide.
+3. When a screen has changed, take its picture again with `node scripts/pictures.mjs` and the picture's name. Without a name it takes all of them and prints the one-page brief. `node scripts/film.mjs` films the purchase on the front page. Both use the sample company, never real records, and need Chrome and ffmpeg. The drawings are in scripts/drawings.mjs.
+4. `node docs/build-tour.mjs` puts the offline walkthrough and the demand chart together from the template, the sample CSV and the artwork. If the CSV changes, check the totals and dates in the template too.
+5. After a merge, .github/workflows/wiki.yml publishes the guides to the wiki. It replaces the pages it made, so change those here. A page that someone writes in the wiki by hand stays. To look at the pages first, run `node scripts/wiki.mjs` with the name of a new folder.
+
+The suite's updater copies these files to people's PCs. Windows can't tell `Install.md` from `install.md`, so never add a name that differs from another one only in capitals. The short pages in docs/guide keep links from the other apps working.

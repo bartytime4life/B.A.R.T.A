@@ -360,7 +360,7 @@ CREATE TABLE IF NOT EXISTS outbox_file(type TEXT,seq INTEGER,site TEXT NOT NULL,
     mkdirSync(dir, { recursive: true });
     const stranger = (name) => {
       throw Error(
-        `${join(dir, name)} was not written from this database, which may have been restored from an older backup. Nothing was overwritten. See "Shared files" in README.md.`,
+        `${join(dir, name)} was not written from this database, which may have been restored from an older backup. Nothing was overwritten. See "Shared files in detail" in Help.`,
       );
     };
     if (full) {

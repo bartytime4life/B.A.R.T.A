@@ -1,12 +1,14 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { spawn } from "node:child_process";
 import { test } from "node:test";
-import { setup as arrivalWorkspace } from "./arrival-test-server.mjs";
+import { freePort, setup as arrivalWorkspace } from "./arrival-test-server.mjs";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { calculate, exportActions } from "./desk/planning.mjs";
 import { parseCSV, blank, merge, day, invoiceStatus } from "./model.mjs";
+import { guides } from "./assets/help.mjs";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 const list = calculate(JSON.parse(readFileSync("desk/demo.json"))).actions;
 const db = blank();
@@ -82,6 +84,54 @@ async function post(p, x) {
   return { status: () => status };
 }
 const state = (p) => p.evaluate(async () => (await fetch("/api/state")).json());
+// The texts on the screen with less contrast than the accessibility guideline WCAG asks
+// for at level AA. That is 4.5 to 1, or 3 to 1 for large text.
+const faint = (p) =>
+  p.evaluate(() => {
+    const rgba = (color) => {
+      const [r, g, b, a = 1] = color.match(/[\d.]+/g).map(Number);
+      return [r, g, b, a];
+    };
+    const over = (color, under) =>
+      under.map((v, i) => color[i] * color[3] + v * (1 - color[3]));
+    const light = (color) => {
+      const [r, g, b] = color.map((v) =>
+        v <= 10.31475 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4,
+      );
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const found = new Set();
+    const texts = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT,
+    );
+    while (texts.nextNode()) {
+      const text = texts.currentNode.data.trim(),
+        e = texts.currentNode.parentElement;
+      const seen = { opacityProperty: true, visibilityProperty: true };
+      if (!text || !e.checkVisibility(seen) || e.closest("svg, :disabled"))
+        continue;
+      const layers = [];
+      let picture = false;
+      for (let n = e; n; n = n.parentElement) {
+        const { backgroundColor, backgroundImage } = getComputedStyle(n);
+        picture ||= backgroundImage !== "none";
+        layers.unshift(rgba(backgroundColor));
+        if (layers[0][3] === 1) break;
+      }
+      // What lies behind a text on a gradient can't be told from its styles.
+      if (picture) continue;
+      const back = layers.reduce((under, c) => over(c, under), [255, 255, 255]);
+      const { color, fontSize, fontWeight } = getComputedStyle(e);
+      const [low, high] = [light(back), light(over(rgba(color), back))].sort(
+        (a, b) => a - b,
+      );
+      const large = parseFloat(fontSize) >= (fontWeight >= 700 ? 18.66 : 24);
+      if ((high + 0.05) / (low + 0.05) < (large ? 3 : 4.5))
+        found.add(`${text}: ${color} on ${back.map(Math.round)}`);
+    }
+    return [...found];
+  });
 const pass = randomUUID();
 try {
   await test("review a dock arrival and correct a link on mobile", async (t) => {
@@ -249,6 +299,153 @@ try {
     const settled = await state(p);
     assert.equal(settled.db.inventory[0].onHand, 9);
     assert.deepEqual(settled.db.receipts, received.db.receipts);
+  });
+  await test("find a guide and read it, even when one is slow or missing", async (t) => {
+    const { base, change, password } = await arrivalWorkspace(t);
+    await change({
+      ...{ type: "invite", role: "Supplier", supplier: "Example Rim Co." },
+      ...{ name: "Rim desk", login: "rims", password },
+    });
+    const p = watch(await browser.newPage());
+    t.after(() => p.close());
+    await p.setViewportSize({ width: 1600, height: 800 });
+    await p.goto(base + "/#Receiving");
+    await fill(p, "login", "pat");
+    await fill(p, "password", password);
+    await click(p, "Sign in");
+    const heading = (name) => p.getByRole("heading", { name, exact: true });
+    // Waits until a heading of the guide is on the screen, or has left it.
+    const seen = (name, there = true) =>
+      p.waitForFunction(
+        ([name, there]) => {
+          const all = [...document.querySelectorAll(".guide :is(h1, h2, h3)")];
+          const h = all.find((h) => h.textContent === name);
+          const top = h?.getBoundingClientRect().top;
+          return h && (top >= 0 && top < innerHeight) === there;
+        },
+        [name, there],
+      );
+    const open = (id) => p.evaluate((id) => (location.hash = "Help/" + id), id);
+
+    // A page leads to the part of a guide that explains it.
+    await click(p, "Help with this page");
+    await seen("Book in a delivery");
+    // The same link works again after scrolling away.
+    const part = p
+      .getByRole("navigation", { name: "On this page" })
+      .getByRole("link", { name: "Inspect goods", exact: true });
+    for (let n = 0; n < 2; n++) {
+      await part.click();
+      await seen("Inspect goods");
+      await p.evaluate(() => scrollTo(0, 0));
+      await seen("Inspect goods", false);
+    }
+
+    // A slow guide does not replace the one that was asked for after it.
+    let send;
+    const held = new Promise((ok) => (send = ok));
+    await p.route("**/docs/help/install.md", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await open("uninstall");
+    await heading("Uninstall").waitFor();
+    const slow = p.waitForRequest("**/docs/help/install.md");
+    await open("install");
+    await slow;
+    await open("uninstall");
+    const arrived = p.waitForResponse("**/docs/help/install.md");
+    send();
+    await (await arrived).finished();
+    await p.waitForTimeout(200);
+    assert.ok(await heading("Uninstall").isVisible());
+
+    // Search says what is wrong, and works again once every guide can be read.
+    let missing = true;
+    await p.route("**/docs/help/glossary.md", (route) =>
+      missing ? route.abort() : route.continue(),
+    );
+    const search = p.getByRole("searchbox", { name: "Search the guides" });
+    await search.fill("restore");
+    await p.getByText(/The guides could not be read/).waitFor();
+    await open("glossary");
+    const back = p.getByRole("link", { name: "All guides", exact: true });
+    await back.waitFor();
+    missing = false;
+    await back.click();
+    await search.fill("restore a backup");
+    const best = p.locator(".found").first();
+    const name = await best.locator("strong").innerText();
+    await best.click();
+    await seen(name);
+
+    // No guide is wider than a phone.
+    await p.setViewportSize({ width: 390, height: 844 });
+    for (const guide of guides) {
+      await open(guide.id);
+      await p.locator("article h1", { hasText: guide.title }).waitFor();
+      assert.ok(
+        await p.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        guide.title + " is wider than a phone",
+      );
+    }
+
+    // A supplier gets one short guide, without ways into the others.
+    await p.context().clearCookies();
+    await p.goto(base);
+    await p.reload();
+    await fill(p, "login", "rims");
+    await fill(p, "password", password);
+    await click(p, "Sign in");
+    await click(p, "Help");
+    await heading("Help for suppliers").waitFor();
+    assert.equal(await p.locator("dialog .guide a").count(), 0);
+  });
+  await test("show every page in colors that are easy to read", async (t) => {
+    // The sample company has something on every page, in every state.
+    const port = await freePort();
+    const base = "http://127.0.0.1:" + port;
+    const sample = spawn(process.execPath, ["demo.mjs"], {
+      env: { ...process.env, DEMO_PORT: port },
+      stdio: "ignore",
+    });
+    t.after(() => sample.kill());
+    for (let n = 0; !(await fetch(base).catch(() => {})); n++) {
+      assert.ok(n < 300, "the sample company did not open");
+      await new Promise((ok) => setTimeout(ok, 100));
+    }
+    for (const login of ["avery", "riley"]) {
+      const p = watch(await browser.newPage());
+      t.after(() => p.close());
+      await p.goto(base);
+      await p.locator("main h1").waitFor();
+      assert.deepEqual(await faint(p), [], "the first page");
+      await p.evaluate(
+        (login) =>
+          fetch("/api/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ login, password: "sample-company" }),
+          }),
+        login,
+      );
+      await p.reload();
+      await p.locator("#network").waitFor();
+      assert.deepEqual(await faint(p), [], login);
+      const pages = await p
+        .locator("aside button[title]")
+        .evaluateAll((all) => all.map((b) => b.title));
+      // A supplier has one page and no menu.
+      assert.ok(login === "avery" || pages.length > 20);
+      for (const page of pages) {
+        await p.evaluate((page) => (location.hash = page), page);
+        await p.locator(`aside .active[title="${page}"]`).waitFor();
+        if (page === "Help") await p.locator(".guideCards").first().waitFor();
+        assert.deepEqual(await faint(p), [], page);
+      }
+    }
   });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 960 },

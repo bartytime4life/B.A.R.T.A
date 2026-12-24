@@ -25,6 +25,7 @@ import { modelNetwork, emptyNetwork } from "./assets/cascade.mjs";
 import { calculate, shift } from "./desk/planning.mjs";
 import { lists, readList, template } from "./intake.mjs";
 import * as chart from "./assets/charts.mjs";
+import * as help from "./assets/help.mjs";
 const $ = (s) => document.querySelector(s),
   modal = $("dialog"),
   key = "purchasing-v1";
@@ -587,6 +588,7 @@ const nav = {
   Budgets: "wallet",
   Reports: "chart-column",
   Activity: "history",
+  Help: "circle-question-mark",
   Settings: "settings",
 };
 const labels = {
@@ -881,6 +883,34 @@ function alerts() {
       : []),
   ];
 }
+// What has to be paid in each of the next eight weeks, with anything late in the first.
+function dueByWeek(unpaid, left) {
+  if (unpaid.length < 3) return "";
+  const list = Array.from({ length: 8 }, (_, i) => {
+    const from = day(7 * i),
+      to = day(7 * i + 6);
+    const due = unpaid.filter((b) => b.due <= to && (!i || b.due >= from));
+    const late = i ? [] : due.filter((b) => b.due < from);
+    const owed = (bills) => bills.reduce((n, b) => n + left(b), 0);
+    return {
+      name: soon(from) + " – " + soon(to),
+      label: soon(from),
+      value: owed(due),
+      note: due.length + (due.length === 1 ? " bill" : " bills"),
+      ...(late.length && { part: owed(late) }),
+    };
+  });
+  return (
+    '<div class="dues"><h3>To pay, by the week it is due</h3>' +
+    chart.columns(list, {
+      title: "Unpaid bills by the week they are due",
+      names: list[0].part ? [["To pay"], ["Already late", "hot"]] : [],
+      format: rounded,
+      short: brief,
+    }) +
+    "</div>"
+  );
+}
 // Vendor bills and payments are recorded in Ledger, and shown here.
 function ledgerBills() {
   const rows = bills?.rows ?? [];
@@ -917,6 +947,7 @@ function ledgerBills() {
               "On " + rows.length + " bills for orders here",
             ],
           ]) +
+          dueByWeek(unpaid, left) +
           shortlist(
             "bills",
             [
@@ -1409,6 +1440,223 @@ function needDetail(r) {
         : ""),
   );
 }
+// The guides come from this computer, each read once.
+const guideText = new Map();
+async function readGuide(guide) {
+  if (!guideText.has(guide.id)) {
+    const r = await fetch("/docs/" + guide.file).catch(() => {});
+    if (!r?.ok)
+      throw Error(
+        "The guides could not be read. Check that Purchasing Manager is still running, then try again.",
+      );
+    guideText.set(guide.id, await r.text());
+  }
+  return guideText.get(guide.id);
+}
+function openHelp(path = "") {
+  modal.close();
+  location.hash = "Help" + (path && "/" + path);
+}
+const guideLinks = (current) =>
+  '<nav class="guideList" aria-label="All guides">' +
+  [...new Set(help.guides.map((g) => g.group))]
+    .map(
+      (group) =>
+        "<h6>" +
+        group +
+        "</h6>" +
+        help.guides
+          .filter((g) => g.group === group)
+          .map(
+            (g) =>
+              `<a href="#Help/${g.id}"${g === current ? ' aria-current="page"' : ""}>${esc(g.title)}</a>`,
+          )
+          .join(""),
+    )
+    .join("") +
+  "</nav>";
+const helpSearch = (hint) =>
+  `<label class="helpSearch">${icon("search")}<input id="helpSearch" type="search" placeholder="${esc(hint)}" aria-label="Search the guides" autocomplete="off"></label>`;
+function helpHome() {
+  return (
+    '<div class="helpHero"><h1>How can we help?</h1><p>Every guide is on this computer, so all of it works without the internet.</p>' +
+    helpSearch("Search the guides, such as “second approval” or “restore”") +
+    '</div><div id="helpFound" aria-live="polite"></div><div class="helpBody">' +
+    [...new Set(help.guides.map((g) => g.group))]
+      .map(
+        (group) =>
+          '<h2 class="helpGroup">' +
+          group +
+          '</h2><div class="guideCards">' +
+          help.guides
+            .filter((g) => g.group === group)
+            .map(
+              (g) =>
+                `<a class="card" href="#Help/${g.id}"><span class="tile teal">${icon(g.icon)}</span><span><strong>${esc(g.title)}</strong><small>${esc(g.about)}</small></span></a>`,
+            )
+            .join("") +
+          "</div>",
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function helpGuide(guide, text) {
+  const at = help.guides.indexOf(guide),
+    before = help.guides[at - 1],
+    after = help.guides[at + 1];
+  const parts = help.sections(text).filter((s) => s.level === 2);
+  const turn = (g, label, cls) =>
+    g
+      ? `<a class="${cls}" href="#Help/${g.id}"><small>${label}</small>${esc(g.title)}</a>`
+      : "<span></span>";
+  return (
+    '<div class="helpColumns"><div class="helpSide">' +
+    helpSearch("Search the guides") +
+    guideLinks(guide) +
+    '</div><div><div id="helpFound" aria-live="polite"></div><article class="guide helpBody" tabindex="-1"><p class="trail"><a href="#Help">Help</a>' +
+    icon("chevron-right") +
+    guide.group +
+    "</p>" +
+    help.markdown(text, help.addresses(guide)) +
+    '<footer class="turn">' +
+    turn(before, "Before this", "back") +
+    turn(after, "Next", "next") +
+    "</footer></article></div>" +
+    (parts.length > 1
+      ? '<nav class="onPage" aria-label="On this page"><h6>On this page</h6>' +
+        parts
+          .map(
+            (s) => `<a href="#Help/${guide.id}/${s.slug}">${esc(s.title)}</a>`,
+          )
+          .join("") +
+        "</nav>"
+      : "<span></span>") +
+    "</div>"
+  );
+}
+// Help is made of plain links, so it can stay as it is while other people's
+// changes redraw the rest of the screen.
+let reading;
+async function helpPage([id = "", part = ""]) {
+  const main = $("main"),
+    guide = help.guides.find((g) => g.id === id),
+    at = [guide?.id || "", part].join("/");
+  icons();
+  reading = at;
+  if (main.firstElementChild?.dataset.help === at) return;
+  let html,
+    done = at;
+  try {
+    html = guide ? helpGuide(guide, await readGuide(guide)) : helpHome();
+  } catch (e) {
+    html = `<p class="empty">${esc(e.message)}</p><p class="empty"><a href="#Help">All guides</a></p>`;
+    // With no name on it, the page is read again the next time it is asked for.
+    done = "";
+  }
+  // The person may have moved on while the guide was read.
+  if (page !== "Help" || reading !== at) return;
+  document.title =
+    (guide ? guide.title + " · Help" : "Help") + " · Purchasing Manager";
+  main.innerHTML = `<div class="help" data-help="${esc(done)}">${html}</div>`;
+  icons();
+  if (guide) followReading(main);
+  scrollToPart(part);
+  main.querySelector("article")?.focus({ preventScroll: true });
+}
+function scrollToPart(part) {
+  const heading = part && document.getElementById("help-" + part);
+  if (heading) heading.scrollIntoView();
+  else scrollTo(0, 0);
+}
+// Marks the part being read in "On this page".
+function followReading(main) {
+  const links = [...main.querySelectorAll(".onPage a")];
+  const heads = links.map((a) =>
+    document.getElementById("help-" + a.hash.split("/").pop()),
+  );
+  const mark = () => {
+    if (!main.contains(heads[0])) return removeEventListener("scroll", mark);
+    const now = heads.findLastIndex((h) => h.getBoundingClientRect().top < 150);
+    links.forEach((a, i) => a.classList.toggle("now", i === Math.max(now, 0)));
+  };
+  if (!links.length) return;
+  addEventListener("scroll", mark, { passive: true });
+  mark();
+}
+let library;
+const readLibrary = () =>
+  (library ||= Promise.all(
+    help.guides.map(async (guide) => ({
+      guide,
+      parts: help.sections(await readGuide(guide)),
+    })),
+  ).catch((e) => {
+    library = null;
+    throw e;
+  }));
+async function searchHelp(query) {
+  let found, trouble;
+  try {
+    found = help.find(query, await readLibrary());
+  } catch (e) {
+    trouble = e.message;
+  }
+  if ($("#helpSearch")?.value !== query) return;
+  const words = new RegExp(
+    "(" + (help.terms(query).join("|") || "$^") + ")",
+    "giu",
+  );
+  // Every other piece of the split is a word that was looked for.
+  const marked = (text) =>
+    text
+      .split(words)
+      .map((s, i) => (i % 2 ? "<mark>" + esc(s) + "</mark>" : esc(s)))
+      .join("");
+  $(".help").classList.toggle("searching", !!query.trim());
+  $("#helpFound").innerHTML = !query.trim()
+    ? ""
+    : trouble
+      ? '<p class="empty">' + esc(trouble) + "</p>"
+      : found.length
+        ? found
+            .map(
+              ({ guide, part, snippet }) =>
+                `<a class="found" href="#Help/${guide.id}${part.level > 1 ? "/" + part.slug : ""}"><small>${esc(guide.title)}</small><strong>${marked(part.title)}</strong><span>${marked(snippet)}</span></a>`,
+            )
+            .join("")
+        : '<p class="empty">Nothing found for “' +
+          esc(query) +
+          "”. Try fewer or simpler words.</p>";
+}
+document.addEventListener("input", (e) => {
+  if (e.target.id === "helpSearch") searchHelp(e.target.value);
+});
+// The browser does nothing with a link to the address it is already at. Someone who
+// has scrolled away still wants to go back to that heading.
+document.addEventListener("click", (e) => {
+  const link = e.target.closest?.(".help a");
+  if (link?.hash && link.hash === location.hash)
+    scrollToPart(link.hash.split("/")[2]);
+});
+// Suppliers see their own short guide.
+async function supplierHelp() {
+  const guide = help.guides.find((g) => g.id === "for-suppliers");
+  try {
+    const text = await readGuide(guide);
+    show(
+      "Help for suppliers",
+      '<div class="guide">' +
+        help.markdown(text.replace(/^# .+\n/, ""), {
+          ...help.addresses(guide),
+          link: () => null,
+        }) +
+        "</div>",
+    );
+  } catch (e) {
+    toast(e.message);
+  }
+}
 // Says that this is the sample, and lets a visitor look from another desk.
 function sampleTag() {
   return tour
@@ -1477,7 +1725,7 @@ function render() {
   behind = false;
   actions = [];
   if (user.role === "Supplier") return renderSupplier();
-  let p = decodeURIComponent(location.hash.slice(1));
+  const [p, ...path] = decodeURIComponent(location.hash.slice(1)).split("/");
   page =
     Object.hasOwn(nav, p) &&
     (p !== "Control tower" || db.tower) &&
@@ -1503,7 +1751,7 @@ function render() {
             Requisitions: "<h6>Procurement</h6>",
             Receiving: "<h6>Operations</h6>",
             Reports: "<h6>Insights</h6>",
-            Settings: '</nav><div class="foot">',
+            Help: '</nav><div class="foot">',
           })[k] || "") +
           '<button title="' +
           k +
@@ -1550,7 +1798,13 @@ function render() {
     act(search) +
     ">" +
     icon("search") +
-    '<span>Search anything...</span><kbd>Ctrl K</kbd></button><div class="bell">' +
+    '<span>Search anything...</span><kbd>Ctrl K</kbd></button>' +
+    (page === "Help"
+      ? ""
+      : tool("circle-question-mark", "Help with this page", () =>
+          openHelp(help.topics[page]),
+        )) +
+    '<div class="bell">' +
     tool("bell", "Notifications", () => show("Needs attention", attention())) +
     (alerts().some((a) => a[2]) ? "<em></em>" : "") +
     '</div><span id="network">Live</span><button class="avatar" title="' +
@@ -1576,6 +1830,7 @@ function render() {
   else if (page === "Control tower") towerDashboard();
   else if (page === "Overview") dashboard();
   else if (page === "Reports") reports();
+  else if (page === "Help") return helpPage(path);
   else listing();
   icons();
 }
@@ -1733,7 +1988,13 @@ function dashboard() {
       "",
     ),
     ...["Draft", "Pending approval", "Approved", "Issued", "In transit"].map(
-      (s) => stage(s, at(db.orders, s), "Purchase orders", s),
+      (s) =>
+        stage(
+          s.replace("Pending", "In"),
+          at(db.orders, s),
+          "Purchase orders",
+          s,
+        ),
     ),
     stage(
       "Partly received",
@@ -2554,7 +2815,18 @@ function valuationOverview() {
       ["FIFO", valueAmount(fifo)],
       ["FIFO less average", valueAmount(fifo - average)],
     ]) +
-    "<p>All warehouses, including held and expired stock. Choose a SKU to review cost layers and movement values. Zero-cost units can understate both totals. Physical picking follows each item’s rotation rule.</p>"
+    "<p>All warehouses, including held and expired stock. Choose a SKU to review cost layers and movement values. Zero-cost units can understate both totals. Physical picking follows each item’s rotation rule.</p>" +
+    (items.filter((x) => x.cost.average > 0).length > 2
+      ? '<section class="card"><div class="split"><h2>Where the money is</h2><small>Weighted average</small></div>' +
+        chart.ranked(
+          items.map((x) => ({
+            name: x.id + " · " + x.name,
+            value: x.cost.average / 100,
+          })),
+          { format: rounded, limit: 10 },
+        ) +
+        "</section>"
+      : "")
   );
 }
 function valuationRows() {
@@ -2848,6 +3120,32 @@ function movement(x, path = x.defaultBin, trace = "") {
     refreshTrace();
   }
 }
+// What was on the shelf at the end of each of the last thirteen weeks. The movements
+// come with the newest first. An item that is new here has nothing to show yet.
+function stockByWeek(x, moves) {
+  if (!moves.length || Date.parse(moves.at(-1).time) > Date.now() - 12096e5)
+    return "";
+  const list = Array.from({ length: 13 }, (_, i) => {
+    const on = day(7 * (i - 12)),
+      end = Date.parse(on + "T23:59:59");
+    return {
+      name: soon(on),
+      label: soon(on),
+      value: moves.find((m) => Date.parse(m.time) <= end)?.balance ?? 0,
+      ...(x.point && { before: x.point }),
+    };
+  });
+  return (
+    "<h3>On hand, week by week</h3>" +
+    chart.columns(list, {
+      title: "On hand at the end of each week",
+      names: x.point ? [["On hand"], ["Reorder point now", "was"]] : [],
+      format: (n) => n + " " + x.unit,
+      short: String,
+      whole: true,
+    })
+  );
+}
 function stockDetail(x, path = x.defaultBin) {
   const s = x.summary,
     doc = [...db.orders, ...db.requests].find((o) => o.id === s.waiting);
@@ -2883,15 +3181,34 @@ function stockDetail(x, path = x.defaultBin) {
     '<div class="split">' +
       supplier(x.supplier) +
       badge(x.auto ? "Automatic" : "Manual") +
-      "</div><p>On hand " +
-      x.onHand +
-      " " +
-      esc(x.unit) +
-      "<br>Available for production " +
-      x.available +
-      " · " +
-      esc(x.site || "All warehouses") +
-      " · Elsewhere " +
+      "</div>" +
+      chart.stats([
+        ["On hand", x.onHand + " " + esc(x.unit)],
+        [
+          "Available for production",
+          x.available,
+          x.site || "In all warehouses",
+        ],
+        ["On order", s.incoming],
+        [
+          "Inventory position",
+          s.position,
+          "Reorder at " + x.point + " · Target " + x.target,
+        ],
+      ]) +
+      '<div class="wideLevel">' +
+      chart.key([
+        ["On hand"],
+        ["On order", "coming"],
+        ["Reorder point", "mark"],
+      ]) +
+      chart.level({
+        used: x.onHand,
+        coming: s.incoming,
+        top: Math.max(x.target, 1),
+        mark: x.point,
+      }) +
+      "</div><p>Elsewhere " +
       x.elsewhere +
       " · On hold " +
       (x.held + x.blocked) +
@@ -2900,21 +3217,13 @@ function stockDetail(x, path = x.defaultBin) {
           x.expired +
           " · Unidentified " +
           x.pending +
-          "<br>" +
+          " · " +
           esc(x.tracking) +
           " · " +
           esc(x.rotation)
         : "") +
-      " · On order " +
-      s.incoming +
       " · Other scheduled receipts " +
       s.external +
-      "<br>Inventory position " +
-      s.position +
-      " · Reorder at " +
-      x.point +
-      " · Target " +
-      x.target +
       "<br>Safety stock " +
       x.safety +
       " · Order multiple " +
@@ -2996,7 +3305,9 @@ function stockDetail(x, path = x.defaultBin) {
             "plus",
             "primary",
           )) +
-      "</div><h3>Bin balances</h3>" +
+      "</div>" +
+      stockByWeek(x, moves) +
+      "<h3>Bin balances</h3>" +
       table([
         ["Bin", "On hand", "Incoming", "Planning"],
         binList()
@@ -4601,19 +4912,23 @@ function records(p) {
           "Supplier",
           "Agreement",
           "Ceiling",
+          "Used",
           "Remaining",
           "Expires",
           "Status",
         ],
         db.contracts.map((c) => {
-          const s = c.summary.status;
+          const { status: s, used, reserved } = c.summary;
+          const ceiling = Math.round(c.value * 100);
           return row(
             [
               esc(c.id),
               supplier(c.supplier),
               esc(c.name),
-              money(c.value),
-              valueAmount(c.summary.remaining),
+              near(c.value),
+              chart.share(used + reserved, ceiling) +
+                chart.level({ used, coming: reserved, top: ceiling }),
+              near(c.summary.remaining / 100),
               date(c.due),
               badge(s),
             ],
@@ -4956,7 +5271,16 @@ function search() {
     "Traceability",
     "Contracts",
     "Demand",
-  ].flatMap((p) => records(p)[1].map((r) => ({ ...r, p })));
+  ]
+    .flatMap((p) => records(p)[1].map((r) => ({ ...r, p })))
+    .concat(
+      help.guides.map((g) => ({
+        p: "Help",
+        data: [g.title],
+        extra: g.about,
+        fn: () => openHelp(g.id),
+      })),
+    );
   const update = () => {
     $("#results").innerHTML =
       all
@@ -4978,6 +5302,9 @@ function search() {
     icons();
   };
   $("#global").oninput = update;
+  $("#global").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") $("#results button")?.click();
+  });
   update();
 }
 document.addEventListener("keydown", (e) => {
@@ -5580,7 +5907,10 @@ function detail(o) {
               (o.fx
                 ? "<br>" + money(l.vendorCents / 100, 2, o.fx.currency)
                 : ""),
-            esc(l.received),
+            esc(l.received) +
+              (po && ["Issued", "In transit", "Partial", "Received"].includes(s)
+                ? chart.level({ used: l.received, top: l.qty })
+                : ""),
             money(l.price * l.qty),
           ]),
         ),
@@ -6717,6 +7047,26 @@ function towerExecutive() {
       },
     ],
   ];
+  // By the month a delivery was due, for up to a year. A month without any is left out.
+  const months = new Map();
+  for (const o of cards.flatMap((c) => c.orders).sort((a, b) => a.due.localeCompare(b.due))) {
+    if (!["On time", "Late", "Overdue"].includes(o.outcome)) continue;
+    const key = o.due.slice(0, 7);
+    const month = months.get(key) ?? { all: 0, good: 0 };
+    month.all++;
+    if (o.outcome === "On time") month.good++;
+    months.set(key, month);
+  }
+  const delivered = [...months].slice(-12).map(([key, { all, good }]) => {
+    const name = (options) =>
+      new Date(key + "-15T12:00").toLocaleDateString("en-US", options);
+    return {
+      name: name({ month: "long", year: "numeric" }),
+      label: name({ month: "short" }),
+      value: Math.round((100 * good) / all),
+      note: good + " of " + all + " on time",
+    };
+  });
   const history = [
     [
       "Date",
@@ -6786,6 +7136,32 @@ function towerExecutive() {
       .join("") +
     "</div>" +
     '<p class="towerStamp">Exposure uses outstanding line value on flagged open orders. Delivery performance covers all dated completions and open overdue orders. The reporting window applies to case activity and daily history.</p>' +
+    '<div class="towerCharts"><section class="card trend"><h2>Open cases by day</h2>' +
+    chart.columns(
+      daily
+        .filter((d) => d.date >= start)
+        .map((d) => ({
+          name: date(d.date),
+          label: soon(d.date),
+          value: d.active,
+          part: d.critical,
+        })),
+      {
+        title: "Open cases by day",
+        names: [["Open"], ["Critical", "hot"]],
+        whole: true,
+      },
+    ) +
+    '</section><section class="card trend"><h2>Deliveries on time</h2>' +
+    (delivered.length
+      ? '<div class="key">By the month they were due</div>' +
+        chart.columns(delivered, {
+          title: "Deliveries on time by the month they were due",
+          format: (n) => n + "%",
+          full: 100,
+        })
+      : "<p>Nothing has been due yet.</p>") +
+    "</section></div>" +
     '<section class="card towerList"><div class="split"><h2>Supplier exposure</h2>' +
     btn(
       "Export suppliers",
@@ -7721,7 +8097,8 @@ function towerDashboard() {
           ">" +
           esc(k) +
           '<span><i style="width:' +
-          (100 * n) / bars[0][1] +
+          // A single case never looks like a full load.
+          (100 * n) / Math.max(5, bars[0][1]) +
           '%"></i></span><strong>' +
           n +
           "</strong></button>",
@@ -9313,6 +9690,7 @@ function renderSupplier() {
     esc(db.company) +
     sampleTag() +
     '<span id="network">Live</span>' +
+    btn("Help", supplierHelp, "circle-question-mark") +
     btn("Sign out", logout, "log-out");
   const billed = (o) => o.invoice || portalBill(o);
   const invoices = booksHere() || db.orders.some(billed);
@@ -10791,7 +11169,7 @@ function connectorsScreen() {
               );
             })
             .join("")
-        : "<p>No destination configured. See README for QuickBooks Online, Xero, SQLite and HTTPS server configuration. Journal CSV is available in General ledger.</p>"),
+        : "<p>No destination configured. The server settings for QuickBooks Online, Xero, SQLite and HTTPS are in Help, under Budgets and money in detail. Journal CSV is available in General ledger.</p>"),
   );
 }
 function ledgerScreen(period = "All months") {

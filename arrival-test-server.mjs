@@ -24,6 +24,14 @@ export const fixture = fileURLToPath(
   new URL("./fixtures/shipping", import.meta.url),
 );
 
+export async function freePort() {
+  const probe = createServer().listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const { port } = probe.address();
+  probe.close();
+  return port;
+}
+
 export async function setup(t, qty = 80, { returns = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), "pm-arrivals-")),
     dir = join(root, "outbox", "shipping");
@@ -40,10 +48,7 @@ export async function setup(t, qty = 80, { returns = false } = {}) {
     ? new URL("./fixtures/returns", import.meta.url)
     : fixture;
   cpSync(source, dir, { recursive: true });
-  const probe = createServer().listen(0, "127.0.0.1");
-  await once(probe, "listening");
-  const { port } = probe.address();
-  probe.close();
+  const port = await freePort();
   const base = "http://127.0.0.1:" + port;
   // Record the receipts a day after the dock dates, regardless of the host clock.
   const start = `
