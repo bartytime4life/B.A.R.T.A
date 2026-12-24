@@ -217,8 +217,8 @@ def notes(versions, tag, published={}):
     included = ''.join(f'- {app} [{version[:10]}](https://github.com/{PROJECT}/tree/{version}/{folder(app)})\n'
                        for app, version in versions.items())
     changed = ''.join(f'- [{app}](https://github.com/{PROJECT}/commits/{version}/{folder(app)})\n'
-                      for app, version in versions.items() if published.get(app, version) != version)
-    changed = f'### Changed since the last release\n\n{changed}\n' if changed else ''
+                      for app, version in versions.items() if published.get(app) != version)
+    changed = f'### New or changed since the last release\n\n{changed}\n' if published and changed else ''
     return (f'**[Download the customer demo kit (ZIP)]({kit})**. Extract the ZIP and open **Start here.html** for '
             f'{len(APPS)} offline demos, screenshots and printable briefs. No installation required.\n\n'
             f'To install, download **{SETUP}** below, right-click it and choose **Run with PowerShell**. It downloads '
