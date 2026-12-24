@@ -1,0 +1,30 @@
+# Local financial records and generated outputs
+/data/*
+!/data/.gitkeep
+/reports/
+/exports/
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.qfx
+*.qbo
+*.ofx
+
+# Local configuration
+.env
+.env.*
+!.env.example
+/deploy/connections.env
+settings.env
+*.log
+
+# Operating system metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
