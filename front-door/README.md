@@ -2,7 +2,7 @@
 
 **One front door to the Business Suite.** Start, open and stop every app from a single page, and see at a glance what is running.
 
-![Mainspring's home page with nine of ten sample apps running](docs/home.png)
+![Mainspring's home page with ten of eleven sample apps running](docs/home.png)
 
 *Sample data.*
 
@@ -30,7 +30,7 @@ With sample data, Accounting needs Python set up once: run `Demo.cmd` in `apps/A
 | [Sales](../apps/Sales/README.md) | [Workflow](../apps/Workflow/README.md) | [Maintenance](../apps/Maintenance/README.md) |
 | [Production Demand Desk](../apps/production-demand-desk/README.md) | [Operations](../apps/Operations/README.md) | [Compliance & Safety](../apps/compliance-safety/README.md) |
 | [Purchasing Manager](../apps/purchasing-manager/README.md) | | [Continuing Education & Training](../apps/Continuing-Education-Training/README.md) |
-| [Shipping & Receiving](../apps/bartytime4life-Shipping---Receiving/README.md) | | |
+| [Shipping & Receiving](../apps/bartytime4life-Shipping---Receiving/README.md) | | [Payroll](../apps/Payroll/README.md) |
 | [Accounting](../apps/Accounting/README.md) | | |
 
 Each app keeps its own records and still works alone. The front door stores nothing.
@@ -43,6 +43,7 @@ Each app keeps its own records and still works alone. The front door stores noth
   - Maintenance asks for a user name and password at startup. Open it with its own `Launch.cmd`, or set `CMMS_USERS`.
   - Operations needs the [shared folder](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/suite.md#apps-that-share-a-folder). The foot of the page says whether your apps share one.
   - Accounting needs its `Launch.cmd` run once to set up Python.
+  - Payroll isn't part of Business Suite setup yet. Put its folder beside this repository, or use `MAINSPRING_APPS`.
   - Demand Desk is left to its own tray icon if you installed that.
 - **It answers only on this computer.** There is no sign-in, so anyone using this computer while Mainspring is open can start and stop apps. Each app keeps its own sign-in.
 
