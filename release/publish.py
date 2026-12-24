@@ -42,6 +42,7 @@ CHECKS = {
     'Shipping & Receiving': ('shipping-ci.yml',), 'Workflow': ('workflow-checks.yml',),
     'Production-demand-desk': ('desk-ci.yml',), 'Compliance & Safety': ('safety-check.yml',),
     'Continuing Education & Training': ('training-checks.yml',), 'Maintenance': ('maintenance-checks.yml',),
+    'Payroll': ('payroll-checks.yml',),
 }
 # The address of the releases, as written in the old repository and as it has to be here.
 ADDRESS = {
