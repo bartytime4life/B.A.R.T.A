@@ -57,7 +57,7 @@ One program, one database file and no packages. There is less to update and less
 
 ## If you used the first queue
 
-It kept its records in a folder named `.barta-workflow` in your user folder. Today’s Workflow uses `.workflow` and does not import the old one. It refuses to open files of a different kind, so nothing gets overwritten by accident.
+It kept its records in a hidden folder in your user folder, with a name ending in `-workflow`. Today’s Workflow uses `.workflow` and does not import the old one. It refuses to open files of a different kind, so nothing gets overwritten by accident.
 
 Keep the old folder if you may need its notes. It holds a standard SQLite file. Everything that came from the other apps appears in the new list by itself.
 
