@@ -50,7 +50,7 @@ Checks run when the panel opens, every five minutes while it is open, and sooner
 
 #### Restore drafts
 
-Changes to supported controls save locally in the browser, then back up automatically to **Central Storage Backups/Drafts** on the app host. The next verified ZIP includes these files under **data/drafts**. Previously saved browser drafts join Central when the updated app first opens in that profile. Reopen the same app and workspace in another browser and sign in normally. The latest available draft opens without a prompt. Web Locks separate active tabs in the same browser. Saving or discarding can clear the draft across devices. No draft is posted automatically.
+Standalone servers support local drafts before enrollment or Google Drive setup. Only enrolled servers restart automatically. Changes to supported controls save locally in the browser, then back up automatically to **Central Storage Backups/Drafts** on the app host. The next verified ZIP includes these files under **data/drafts**. Previously saved browser drafts join Central when the updated app first opens in that profile. Reopen the same app and workspace in another browser and sign in normally. The latest available draft opens without a prompt. Web Locks separate active tabs in the same browser. Saving or discarding can clear the draft across devices. No draft is posted automatically.
 
 For separate Windows hosts, open **Central Storage Backup > Draft recovery > Connect Google Drive** and select your private **My Drive** folder. Central creates **Business Suite Drafts**. On another PC, sign into Google Drive for desktop with the same account, let it finish syncing, then open Central and the apps. Central looks for one existing workspace marker on a standard Windows Google Drive mount. For other layouts, connect the same parent manually. **Use local drafts only** stops future mirroring on that host and leaves existing copies in place. This setting is independent of secondary ZIP copies.
 
@@ -82,10 +82,11 @@ python suite/test_install.py --fresh-runtimes
 python suite/test_restarts.py
 python suite/test_restarts.py --browser
 python suite/test_restarts.py --disk
+python suite/test_restarts.py --disk --standalone
 ~~~
 
 The build uses committed Central Storage HEAD, the local suite scripts and each companion's origin/main. It prints the commit IDs and the executable's SHA-256 digest. The resulting **dist/BusinessSuiteSetup.exe** contains source from all eleven public repositories. No Git history or local working data is packaged.
 
 The integration test builds a separate executable with a temporary task name and shortcut directory, uses an isolated profile, installs twice and checks incomplete-folder handling. The optional fresh-runtimes flag forces real verified runtime downloads. Omitting it tests reuse of installed runtimes.
 
-The restart tests use temporary profiles, temporary ports and the enrolled Accounting virtual environment. The browser test uses Chrome and Purchasing Manager's Playwright development dependency.
+The restart tests use temporary profiles, temporary ports and the enrolled Accounting virtual environment. The disk tests remove the host cache before recovery in a fresh browser. The standalone run starts without enrollment or Drive, then connects a simulated Drive folder. The browser test uses Chrome and Purchasing Manager's Playwright development dependency.

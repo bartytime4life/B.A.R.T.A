@@ -1,8 +1,14 @@
 // Only launched by test_restarts.py in a disposable copy with an empty profile.
 const [, , playwright, url, app] = process.argv;
 const {chromium} = require(playwright);
+const onlineLedger = process.argv[5] === 'src/online.py';
+let company;
 const assert = require('node:assert/strict');
 const profile = require('node:path').resolve('chrome-test');
+const fs = require('node:fs'), path = require('node:path');
+const home = path.resolve('..','Central Storage Backups');
+const local = path.join(home,'Drafts');
+const offline = path.join(home,'offline.json');
 const value = 'Draft ' + app;
 const safety = app==='Compliance & Safety', training = app==='Continuing Education & Training';
 const selector = {
@@ -21,7 +27,24 @@ async function launch(folder=profile) {
   page.setDefaultTimeout(5500);
   page.on('pageerror', e=>console.error(app,e.message));
   page.on('response', r=>{if(r.url().endsWith('/api/suite-drafts')&&!r.ok())console.error(app,'draft status',r.status())});
-  await page.goto(url);
+  if (onlineLedger) {
+    await page.goto(url+'/login');
+    company = await page.evaluate(async existing=>{
+      async function post(route,data) {
+        const reply = await fetch(route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+        if (!reply.ok) throw Error(route+' returned '+reply.status);
+        return reply.json();
+      }
+      const actor={email:'draft@example.com',password:'Disposable example 123!'};
+      if (existing) {
+        await post('/auth/login',actor);
+        return existing;
+      }
+      await post('/auth/signup',{...actor,name:'Draft tester'});
+      return post('/companies',{name:'Draft company',kind:'sole',sells:'both'});
+    },company);
+    await page.goto(url+'/c/'+company+'/');
+  } else await page.goto(url);
 }
 async function signIn(name='draftuser') {
   if (training) {
@@ -122,6 +145,10 @@ async function verify() {
     await page.reload();
     await verify();
     await context.close();
+    if (fs.existsSync(offline)) {
+      assert.ok(fs.readdirSync(local).some(f=>f.endsWith('.json')), 'Missing local draft before Drive setup');
+      fs.renameSync(offline,path.join(home,'draft-sync.json'));
+    }
     await launch();
     await verify();
     await context.close();
@@ -140,12 +167,8 @@ async function verify() {
       assert.equal(await page.locator('#drafts option').count(),1);
       await context.close();
     }
-    if (training || safety || app==='Maintenance') {
-      // Remove the disposable host cache from discovery to force Drive recovery.
-      const fs = require('node:fs'), path = require('node:path');
-      const local = path.resolve('..','Central Storage Backups','Drafts');
-      fs.renameSync(local,local+'-saved');
-    }
+    // Every app must recover from Drive without either browser or host copies.
+    fs.renameSync(local,local+'-saved');
     await launch(profile+'-fresh');
     await verify();
     if (training || safety) {
@@ -222,7 +245,7 @@ async function verify() {
       await page.waitForFunction(()=>document.querySelector('#billForm [name=party]')?.value==='Sample Customer');
       assert.equal(await page.locator('.docItem').count(),2);
     }
-    console.log('PASS',app,'refresh, relaunch and recovery into a fresh Chrome profile');
+    console.log('PASS',onlineLedger?'Accounting online':app,'refresh, relaunch and recovery into a fresh Chrome profile');
   } catch (error) {
     console.log(app,await page.locator('body').innerText().then(t=>t.slice(0,260)).catch(()=>''),error.message);
     process.exitCode=1;
