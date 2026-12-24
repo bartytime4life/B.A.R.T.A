@@ -51,7 +51,7 @@ jobs:
   publish:
     needs: package
     if: >-
-      vars.SUITE_RELEASES == 'on' && github.repository == 'bartytime4life/Mainspring' &&
+      vars.SUITE_RELEASES == 'on' && github.repository == 'bartytime4life/B.A.R.T.A' &&
       github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: windows-2025
     timeout-minutes: 40
