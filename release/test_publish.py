@@ -97,7 +97,7 @@ class Off(unittest.TestCase):
     def test_publishing_needs_the_switch_and_main(self):
         right = dict(GITHUB_REPOSITORY=p.PROJECT, GITHUB_REF='refs/heads/main', SUITE_RELEASES='on')
         for name, value in (('SUITE_RELEASES', ''), ('SUITE_RELEASES', 'off'), ('GITHUB_REF', 'refs/heads/other'),
-                            ('GITHUB_REPOSITORY', 'someone/Mainspring')):
+                            ('GITHUB_REPOSITORY', 'someone/B.A.R.T.A')):
             with self.subTest(name=name, value=value), patch.dict(os.environ, {**right, name: value}), \
                     patch.object(p, 'output') as asked, patch.object(p.subprocess, 'run') as started:
                 with self.assertRaises(SystemExit):
@@ -154,7 +154,7 @@ class Package(unittest.TestCase):
     def test_apps_match_this_commit(self):
         with ZipFile(io.BytesIO(self.data)) as archive:
             self.assertEqual(json.loads(archive.read('suite-versions-v3.json')), self.versions)
-            self.assertIn(b"PROJECT = OWNER + '/Mainspring'", archive.read('updater.py'))
+            self.assertIn(b"PROJECT = OWNER + '/B.A.R.T.A'", archive.read('updater.py'))
             names = archive.namelist()
         self.assertEqual({name.split('/')[0] for name in names if '/' in name}, set(p.APPS))
         self.assertFalse([name for name in names if name.split('/')[1:2] in (['suite'], ['.github'])])
@@ -183,7 +183,7 @@ class Package(unittest.TestCase):
             self.assertEqual({app: entry['version'] for app, entry in state['apps'].items()}, self.versions)
             self.assertTrue(all(': current ' in line for line in messages), messages)
             self.assertEqual(len(backups), 1)
-            self.assertIn(b"PROJECT = OWNER + '/Mainspring'", (updates / 'updater.py').read_bytes())
+            self.assertIn(b"PROJECT = OWNER + '/B.A.R.T.A'", (updates / 'updater.py').read_bytes())
 
     def test_notes_and_marker(self):
         text = p.notes(self.versions, 'suite-1-1-0123456789')

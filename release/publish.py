@@ -27,7 +27,7 @@ from updater import OWNER, REPOS
 
 APPS = tuple(REPOS)
 CENTRAL = APPS[0]
-PROJECT = OWNER + '/Mainspring'
+PROJECT = OWNER + '/B.A.R.T.A'
 DIST = ROOT / 'dist'
 SETUP = 'BusinessSuiteSetup.ps1'
 PACKAGE = 'BusinessSuiteUpdate.zip'
@@ -42,8 +42,8 @@ CHECKS = {
 }
 # The address of the releases, as written in the old repository and as it has to be here.
 ADDRESS = {
-    'updater.py': ("PROJECT = OWNER + '/' + REPOS[CENTRAL]", "PROJECT = OWNER + '/Mainspring'"),
-    SETUP: ("$project = 'bartytime4life/Business-Central-storage-Backup'", "$project = 'bartytime4life/Mainspring'"),
+    'updater.py': ("PROJECT = OWNER + '/' + REPOS[CENTRAL]", "PROJECT = OWNER + '/B.A.R.T.A'"),
+    SETUP: ("$project = 'bartytime4life/Business-Central-storage-Backup'", "$project = 'bartytime4life/B.A.R.T.A'"),
 }
 WAIT = 20 * 60
 POLL = 60

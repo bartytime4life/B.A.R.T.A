@@ -57,8 +57,8 @@ The old repository has to send them, because that is the only place they look. S
 
    | File | New line |
    | --- | --- |
-   | `suite/updater.py` | `PROJECT = OWNER + '/Mainspring'` |
-   | `suite/BusinessSuiteSetup.ps1` | `$project = 'bartytime4life/Mainspring'` |
+   | `suite/updater.py` | `PROJECT = OWNER + '/B.A.R.T.A'` |
+   | `suite/BusinessSuiteSetup.ps1` | `$project = 'bartytime4life/B.A.R.T.A'` |
 
 4. When that release is out, disable **Windows suite installer** in the old repository's Actions tab, so nothing replaces it.
 5. Run **Suite release** here once more, with **Publish even if no app changed** ticked. The updater refuses a release made before the last one it installed, so PCs wait for this one.
