@@ -88,7 +88,7 @@ function updateCycle() {
     ['backup', 'Back up', 'Saves and tests a full backup of every app'], ['copy', 'Replace', 'Swaps program files only, never your data or settings'],
     ['power', 'Restart', 'Waits for idle pages, then reloads the app']];
   const stops = [['Backup fails', 'Nothing is changed'], ['You edited a program file', 'That app waits, your edit stays'], ['Power is lost midway', 'The old files are put back']];
-  return { name: 'update-cycle', html: head('Updates arrive on their own, after a backup', 'One Windows task looks after all eight apps', false) +
+  return { name: 'update-cycle', html: head('Updates arrive on their own, after a backup', 'One Windows task looks after all the suite apps', false) +
     `<div class="cycle">${steps.map(([sign, title, text]) => `<div><span class="badge brand">${icon(sign, 20)}</span><b>${title}</b><p>${text}</p></div>`).join('')}</div>
     <div class="stops">${stops.map(([when, then]) => `<div><b>${when}</b><span>${icon('arrow', 17)}${then}</span></div>`).join('')}</div>` };
 }

@@ -10,7 +10,7 @@ The words used in Operations and in these guides.
 | **Batch** | One file of record changes from one app. |
 | **Bill** | A vendor's invoice to you, kept in Ledger. Numbered `VI-`. |
 | **Billed** | Units on active vendor bills for one order line. |
-| **Business Suite** | The eight apps that install together, Operations included. |
+| **Business Suite** | The apps that install together, Operations included. |
 | **Central Storage Backup** | The suite app that installs the backup task, makes the daily archive and handles updates. |
 | **Check** | One comparison between apps, with a code such as `R07`. There are [23](checks.md). |
 | **Checked** | The state of a check that had everything it needs. |

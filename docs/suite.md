@@ -1,6 +1,6 @@
 # The Business Suite
 
-Operations is one of eight apps. Each does one job and keeps its own records. Operations is the one that compares them.
+Operations is one of eight apps that work together. Each does one job and keeps its own records. Operations is the one that compares them. The suite installer also adds Maintenance, Compliance & Safety, and Continuing Education & Training, which Operations doesn't read.
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/suite-map-dark.png">
@@ -81,7 +81,7 @@ It carries its own copy of the Operations reader and rules. After a change under
 
 On Windows, this app does the housekeeping for all the others:
 
-- **It installs them.** One setup file puts all eight apps on the PC.
+- **It installs them.** One setup file puts all the suite apps on the PC.
 - **It updates them.** A Windows task checks at sign-in and every 15 minutes, and backs everything up first.
 - **It backs them up.** Once a day at 9 AM, and each time an app starts. [What is in the backup, and how to test it](backups.md)
 

@@ -69,7 +69,11 @@ The line that starts with `site =` should name your shared folder. If there is n
 
 ### If you do not use Sales or Workflow
 
-The suite installer puts all eight apps on the PC. Once a shared folder is set, the backup expects each of them to have its data, and fails with a message such as `Missing sales/sales.sqlite`. Either open each app once, or tell the backup that this PC uses only the four apps that share records:
+The suite installer puts all the suite apps on the PC. An app you never open doesn't stop the backup. It is listed under **No data in the shared folder yet**.
+
+Before December 24, 2026, the backup app failed instead, with a message such as `Missing sales/sales.sqlite`. Updates wait for a good backup, so that version can't replace itself. Open the app it names once, choose **Back up now**, and let the [suite update](install.md#updates).
+
+If you want the backup to fail whenever one of the four apps that share records has no data, turn on the stricter check:
 
 ```powershell
 [Environment]::SetEnvironmentVariable('CENTRAL_OPERATIONS_SITE', '1', 'User')
@@ -77,7 +81,7 @@ The suite installer puts all eight apps on the PC. Once a shared folder is set, 
 
 Close Central Storage Backup, open it again and choose **Back up now**. Demand Desk, Purchasing, Shipping & Receiving and Ledger must still have their data. If Sales or Workflow is in use after all, it is backed up and checked as before.
 
-This setting is new in the backup app since December 23, 2026. If the same message comes back, let the [suite update](install.md#updates) first. The backup app that comes inside a single app's ZIP does not have the setting yet.
+The backup app that comes inside a single app's ZIP can be older, and may not have this setting or the newer behavior yet.
 
 ## Practice a restore
 

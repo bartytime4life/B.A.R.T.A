@@ -117,7 +117,7 @@ A page's address follows its title in `scripts/wiki.mjs`. Keep the titles steady
 
 ## What reaches a client's PC
 
-The installer and the updates carry every file on `main`, guides and pictures included, so the guides also work from an installed copy. One update holds all eight apps and must stay under 64 MB. A test keeps the pictures here below 6 MB in total.
+The installer and the updates carry every file on `main`, guides and pictures included, so the guides also work from an installed copy. One update holds all the suite apps and must stay under 64 MB. A test keeps the pictures here below 6 MB in total.
 
 The release job refuses some file types, such as databases, keys, logs and `.env` files. The updater never touches folders with names such as `data`, `exports`, `reports` or `settings`, so do not put program files in them.
 

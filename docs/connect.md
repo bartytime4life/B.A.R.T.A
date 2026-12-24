@@ -46,7 +46,7 @@ Already have a shared folder that the other apps use? Go straight to [step 3](#3
 
 Each app has its own setting for the folder.
 
-**With the whole suite on Windows,** set them all together in PowerShell, using your folder. Then restart the PC, so nothing keeps running with the old settings, and open each app once.
+**With the whole suite on Windows,** set them all together in PowerShell, using your folder. Then restart the PC, so nothing keeps running with the old settings, and open the apps you use.
 
 ```powershell
 foreach ($app in 'PURCHASING','DESK','SHIPPING','LEDGER','SALES','WORKFLOW','OPERATIONS') {
@@ -55,7 +55,7 @@ foreach ($app in 'PURCHASING','DESK','SHIPPING','LEDGER','SALES','WORKFLOW','OPE
 ```
 
 > [!IMPORTANT]
-> Do this for every app you installed, even one you do not use yet. Once a shared folder is set, the daily backup expects each installed app to have its data for this site. Until then it fails with a message such as `Missing workflow/workflow.sqlite`, and automatic updates wait for a good backup. When you have opened each app once, choose **Back up now** in Central Storage Backup and look for **Local backup verified**. [Not using Sales or Workflow?](backups.md#if-you-do-not-use-sales-or-workflow)
+> Do this for every app you installed, even one you do not use yet, so they all agree on the folder. Then choose **Back up now** in Central Storage Backup and look for **Local backup verified**. An app you have not opened is listed as having no data yet. If the backup fails with a message such as `Missing workflow/workflow.sqlite`, [your backup app is an older one](backups.md#if-you-do-not-use-sales-or-workflow).
 
 **With only some of the apps installed,** set just those, one at a time:
 

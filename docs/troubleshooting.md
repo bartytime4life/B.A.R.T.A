@@ -142,7 +142,7 @@ Open **Launch.cmd** in the backup folder, or **Start > Business Suite > Central 
 | Message | What to do |
 | --- | --- |
 | **Local backup verified** | All good. The date is beside it |
-| `Failed: Missing workflow/workflow.sqlite`, or another app's database | A shared folder is set, and that app has not been opened with it yet. [Set the folder for every app](connect.md#2-point-each-app-at-it), open each one once and choose **Back up now**. [Not using Sales or Workflow?](backups.md#if-you-do-not-use-sales-or-workflow) |
+| `Failed: Missing workflow/workflow.sqlite`, or another app's database | An older backup app stops when an installed app has not been opened with the shared folder yet. [Set the folder for every app](connect.md#2-point-each-app-at-it), open the one it names and choose **Back up now**. [What changed](backups.md#if-you-do-not-use-sales-or-workflow) |
 | `Failed: Configured site roots disagree` | Two `_DATA_ROOT` variables name different folders. [Give every app the same one](connect.md#2-point-each-app-at-it) |
 | `Failed: Configured site.json is missing` | The folder in a `_DATA_ROOT` variable has no `site.json`. It was moved, or the path has a typing slip |
 | `Failed: Multiple folders for …` | Two copies of that app sit side by side. Keep the one you use and move the other elsewhere |
