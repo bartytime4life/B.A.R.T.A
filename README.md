@@ -43,6 +43,10 @@ It runs on one Windows or Linux computer that you control. Your team uses it fro
 
 ## See your order book at a glance
 
+<p align="center"><img src="docs/images/insights.png" alt="Sales Insights shows booked value, a delivery calendar, customer rankings and the remaining units on each sent order." width="860"></p>
+
+Switch the calendar from dollars to order counts, select a due day or expand a customer to open the orders behind the numbers. [Explore Insights](docs/user-guide.md#read-insights) or [search the in-app guides](docs/user-guide.md#get-help-inside-sales).
+
 <p align="center"><img src="docs/images/order-book.png" alt="Demo order book. $33,600 is booked: $24,300 sent to Desk across three orders and $9,300 confirmed across two. $11,050 is in three open quotes. Riverbend Bikes is the largest customer at $10,190." width="860"></p>
 
 And know what is still owed to each customer, including after a return:

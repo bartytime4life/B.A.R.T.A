@@ -10,6 +10,18 @@ Three figures answer the first questions of the morning: how much is booked, how
 
 Search works on the words people actually have in front of them. Type a customer name, their PO number, a tracking number or a shipment number and the order appears.
 
+## Decide which customers to call
+
+<img src="images/insights.png" alt="Insights showing open deliveries, original bookings by customer and remaining quantities" width="860">
+
+Open **Insights**. Compare scheduled dollars with the number of orders, then pick a day to see which orders are due. Expand Flint Hills Outfitters to open its $9,200 order. Four bikes have shipped and six are still due. The ring above measures value sent to production, so use the delivery bars to answer shipping questions.
+
+## Find the next step
+
+<img src="images/help-center.png" alt="Searching the local Help center for an order that will not send" width="860">
+
+Open **Help center** and enter part of a message. Local instructions appear beside your workspace. You can also [browse the illustrated guides](user-guide.md#get-help-inside-sales).
+
 ## Write a quote while the customer is on the phone
 
 <img src="images/new-quote.png" alt="New quote form for Summit Trail Co. with six Trail 29 bikes at $920 each, $5,520 in total" width="860">

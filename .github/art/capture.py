@@ -79,11 +79,16 @@ def screens(browser, url):
     page.get_by_text("Demand & shipping", exact=True).evaluate("e => e.closest('dialog').scrollTop = e.offsetTop - 110")
     save(drawer.screenshot(), "customer-return.png")
     close(page)
-    for view, name in (("customers", "customers"), ("stock", "inventory"), ("connections", "connections")):
+    for view, name in (("insights", "insights"), ("customers", "customers"), ("stock", "inventory"), ("connections", "connections")):
         page.locator(f'[data-page="{view}"]').click()
         page.wait_for_selector(f'[data-page="{view}"].active')
         save(page.screenshot(full_page=True), f"{name}.png")
     page.locator('[data-page="orders"]').click()
+    page.locator('[data-action="help"]:visible').click()
+    page.locator('#guide-query').fill('order will not send')
+    page.locator('.guide details:visible summary').first.click()
+    save(page.screenshot(), "help-center.png")
+    close(page)
     page.locator('[data-action="new"]').first.click()
     fill_quote(page)
     save(page.screenshot(), "new-quote.png")
@@ -135,10 +140,12 @@ def walkthrough(browser, url):
     page.goto(url)
     page.wait_for_selector("table.orders")
     frames = []
-    font = ImageFont.truetype("/usr/share/fonts/opentype/inter/Inter-SemiBold.otf", 21)
-    small = ImageFont.truetype("/usr/share/fonts/opentype/inter/Inter-Medium.otf", 15)
+    fonts = Path("/usr/share/fonts/opentype/inter")
+    font = ImageFont.truetype(str(fonts / "Inter-SemiBold.otf") if fonts.exists() else "segoeuib.ttf", 21)
+    small = ImageFont.truetype(str(fonts / "Inter-Medium.otf") if fonts.exists() else "segoeui.ttf", 15)
 
     def frame(step, text, ms=2300):
+        page.evaluate("Promise.all(document.getAnimations().map(a => a.finished))")
         page.mouse.move(0, 0)
         page.locator("#notice").evaluate("e => e.hidden = true")
         shot = Image.open(io.BytesIO(page.screenshot())).convert("RGB")

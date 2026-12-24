@@ -6,7 +6,7 @@ A buyer calls about ten trail bikes. The dock says four shipped. Production also
 
 <img src="images/order-review.png" width="780" alt="Prairie Cycle Works sample book. Five bookings worth $33,600, three quotes worth $11,050 and 17 bikes still due across the three sent orders.">
 
-The brief and interactive review illustrate the fictional Prairie Cycle Works demo. Save the HTML file with GitHub’s download control or use **Save link as** on the wiki. Open the saved file locally in a browser. Choose an order number to see the next question for that customer. The file works offline and never connects to a business database. The live app shows the underlying figures in lists and order details.
+The brief and interactive review illustrate the fictional Prairie Cycle Works demo. Save the HTML file with GitHub’s download control or use **Save link as** on the wiki. Open the saved file locally in a browser. Choose an order number to see the next question for that customer. The file works offline and never connects to a business database. Open **Insights** in Sales to explore your own orders, delivery calendar and customer totals.
 
 ## Run the customer call
 

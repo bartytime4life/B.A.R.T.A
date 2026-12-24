@@ -6,6 +6,9 @@
 
 ## I use Sales
 
+- [Explore the delivery calendar and customer bookings](user-guide.md#read-insights)
+- [Search Help center inside the app](user-guide.md#get-help-inside-sales)
+
 - [Write a quote](user-guide.md#write-a-quote)
 - [Turn a quote into an order](user-guide.md#confirm-the-order)
 - [Change or cancel an order](user-guide.md#change-or-cancel-an-order)

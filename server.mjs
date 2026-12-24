@@ -16,8 +16,25 @@ import { readFeeds, readSite } from './lib/feeds.mjs';
 import { seed } from './lib/demo.mjs';
 
 const files = new Map([['/', ['index.html','text/html']], ['/style.css',['style.css','text/css']],
+  ['/insights.js',['insights.js','text/javascript']], ['/help.js',['help.js','text/javascript']],
   ['/orders-csv.js',['orders-csv.js','text/javascript']],
   ['/app.js',['app.js','text/javascript']], ['/mark.svg',['mark.svg','image/svg+xml']]]);
+const guideFiles = {
+  'Quick-Reference':'quick-help','User-Guide':'user-guide',Troubleshooting:'troubleshooting',
+  'Order-Review':'order-review',Installation:'install','Connect-the-Apps':'companions',
+  'Backup-and-Restore':'backup',Uninstall:'uninstall',Settings:'configuration',
+  'Security-and-Privacy':'security','Pilot-Checklist':'pilot'
+};
+let guides;
+function localGuides() {
+  if (guides) return guides;
+  const result = {};
+  for (const [id,file] of Object.entries(guideFiles)) {
+    try { result[id] = readFileSync(new URL('./docs/'+file+'.md', import.meta.url),'utf8'); }
+    catch (error) { if (error.code !== 'ENOENT') throw error; }
+  }
+  return guides = result;
+}
 const headers = {
   'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'no-referrer',
   'Cross-Origin-Resource-Policy':'same-origin', 'X-Frame-Options':'DENY',
@@ -110,6 +127,7 @@ export function buildServer(config) {
         return send({ ok:true });
       }
       requireThat(user, 'Sign in again.', 401);
+      if (!post && route === '/api/guides') return send(localGuides());
       if (post && !demo && route === '/api/suite-drafts')
         return (await import('./suite-drafts.cjs')).default(req,res,'Sales',user,input);
       if (!post && ['/api/state','/api/refresh'].includes(route)) {
