@@ -4,7 +4,7 @@ You need [Node.js 24](https://nodejs.org/) or newer. On Windows, **Launch.cmd** 
 
 1. Get [the ZIP](https://github.com/bartytime4life/employee-portal/archive/refs/heads/main.zip) and extract it to a permanent folder.
 2. Run **Launch.cmd**, or `node server.mjs`.
-3. Open <http://127.0.0.1:4420>. Enter the company, your name and a password, and choose a template.
+3. Open <http://127.0.0.1:4430>. Enter the company, your name and a password, and choose a template.
 4. Make a second administrator under **Setup, People**. Only an administrator can help somebody who forgot a password, so one is not enough.
 
 The portal runs as long as its window is open. To start it with Windows, put a shortcut to Launch.cmd in the Startup folder (`shell:startup`).
@@ -16,7 +16,7 @@ The portal answers only on its own computer. To let others in, put a private HTT
 ```text
 portal.example.internal {
     tls internal
-    reverse_proxy 127.0.0.1:4420
+    reverse_proxy 127.0.0.1:4430
 }
 ```
 
@@ -37,7 +37,7 @@ Environment variables for the account that runs the portal. Restart after a chan
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `PORTAL_HOME` | `Business Suite Data/Portal` in your user folder | Where records live. A full path on a local disk, not in Dropbox, OneDrive or Google Drive |
-| `PORTAL_PORT` | `4420`, sample `4421` | The local port |
+| `PORTAL_PORT` | `4430`, sample `4431` | The local port |
 | `PORTAL_ORIGIN` | None | The HTTPS address people use |
 
 ## Backups
