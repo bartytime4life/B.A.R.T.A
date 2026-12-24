@@ -9,8 +9,12 @@ env:
   CENTRAL_BACKUP_ON_START: "0"
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,6 +26,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: node .github/wiki/build.mjs "$RUNNER_TEMP/wiki"
+        if: runner.os == 'Linux'
 
   browser:
     name: Browser (${{ matrix.browser }})
