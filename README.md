@@ -3,6 +3,11 @@
 </p>
 
 <p align="center">
+  <strong><a href="https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
+  11 interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
+</p>
+
+<p align="center">
   <a href="https://github.com/bartytime4life/Business-Central-storage-Backup/actions/workflows/windows-suite.yml"><img src="https://github.com/bartytime4life/Business-Central-storage-Backup/actions/workflows/windows-suite.yml/badge.svg?branch=main" alt="Windows suite installer build status"></a>
   <a href="https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest"><img src="https://img.shields.io/github/v/release/bartytime4life/Business-Central-storage-Backup?label=release&amp;color=07685c" alt="Latest release"></a>
   <a href="#daily-live-backups-on-windows"><img src="https://img.shields.io/badge/schedule-daily%20at%209%20AM-126855" alt="Default daily backup at 9 AM"></a>

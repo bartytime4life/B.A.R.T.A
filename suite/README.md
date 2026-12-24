@@ -4,6 +4,12 @@
 
 The [release workflow](https://github.com/bartytime4life/Business-Central-storage-Backup/actions/workflows/windows-suite.yml) runs on Central Storage main pushes and checks all eleven main branches every ten minutes. GitHub can delay scheduled runs. A manual **Run workflow** checks for changes immediately. Unchanged versions reuse the existing download. Each release includes versions.json and SHA256SUMS.txt.
 
+## Customer demo kit
+
+[Download BusinessSuiteDemoKit.zip](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip), extract the entire ZIP and open **Start here.html** in a browser. All eleven examples work offline. BusinessSuiteUpdate.zip is the separate update package.
+
+The publisher reads the HTML demos, screenshots and PDF briefs from the commits listed in versions.json. If an asset moves, update the paths in `suite/demo_kit.py` and the matching links in `suite/demo-index.html`. The release checksum file covers both ZIPs.
+
 ## Maintenance
 
 Run the current installer once to add **Start > Business Suite > Maintenance** and enroll it for updates. Let Central update first if your installation predates Maintenance support. Keep the same CMMS_HOME when reusing an existing installation. Start Maintenance once, then confirm `maintenance/desk.sqlite` in the next verified backup. Once the restart-enabled version has been launched, Maintenance restarts after enrolled updates. Sign back in as the same user on the same plant to recover unsaved forms. Use the Drafts list to select another edit or review a stale record. Connect Google Drive in Central to mirror drafts.
