@@ -9,6 +9,37 @@ from zipfile import ZipFile
 import updater as u
 
 
+class DownloadTests(unittest.TestCase):
+    def test_windows_missing_issuer_uses_bounded_native_https(self):
+        error = u.SSLCertVerificationError('missing issuer')
+        error.verify_code = 20
+        url = 'https://api.github.com/repos/example/releases/latest'
+
+        def native(args, *unused):
+            self.assertEqual(args[-1], url)
+            self.assertEqual(args[args.index('--proto') + 1], '=https')
+            self.assertNotIn('--insecure', args)
+            Path(args[-2]).write_bytes(b'fixture')
+
+        with patch.object(u.sys, 'platform', 'win32'), patch.dict(u.os.environ, SystemRoot='C:/Windows'), \
+                patch.object(Path, 'is_file', return_value=True), patch.object(u, 'run', side_effect=native), \
+                patch.object(u, 'urlopen', side_effect=u.URLError(error)):
+            self.assertEqual(u.download(url, 7), b'fixture')
+            with self.assertRaisesRegex(ValueError, 'size limit'):
+                u.download(url, 6)
+            with self.assertRaises(u.URLError):
+                u.download('https://example.org/', 7)
+
+    def test_other_errors_do_not_retry(self):
+        error = u.SSLCertVerificationError('hostname mismatch')
+        error.verify_code = 62
+        with patch.object(u.sys, 'platform', 'win32'), patch.object(u, 'run') as native, \
+                patch.object(u, 'urlopen', side_effect=u.URLError(error)):
+            with self.assertRaises(u.URLError):
+                u.download('https://github.com/', 7)
+            native.assert_not_called()
+
+
 class Updates(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(dir=Path.cwd())

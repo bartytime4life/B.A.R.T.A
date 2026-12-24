@@ -10,6 +10,8 @@ import subprocess
 import sys
 import tempfile
 import time
+from ssl import SSLCertVerificationError
+from urllib.error import URLError
 from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
@@ -230,9 +232,30 @@ def git_plan(app, root, revision):
 
 def download(url, limit):
     request = Request(url, headers={'User-Agent': 'BusinessSuiteUpdater/1'})
-    with urlopen(request, timeout=60) as response:
-        require(response.url.startswith('https://'), 'Insecure update redirect')
-        data = response.read(limit + 1)
+    try:
+        response = urlopen(request, timeout=60)
+    except URLError as error:
+        # Python may lack an issuer on a fresh Windows installation. The
+        # system curl uses Windows chain validation, including on redirects.
+        reason = error.reason
+        if (sys.platform != 'win32' or not isinstance(reason, SSLCertVerificationError)
+                or getattr(reason, 'verify_code', None) not in (2, 20, 21)
+                or request.type != 'https' or request.host not in ('api.github.com', 'github.com')):
+            raise
+        curl = Path(os.environ['SystemRoot']) / 'System32' / 'curl.exe'
+        if not curl.is_file():
+            raise
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp) / 'release.bin'
+            run([str(curl), '-q', '--silent', '--fail', '--location', '--proto', '=https',
+                 '--max-time', '60', '--max-filesize', str(limit), '--output', str(dest), url],
+                HERE, 65)
+            with dest.open('rb') as stream:
+                data = stream.read(limit + 1)
+    else:
+        with response:
+            require(response.url.startswith('https://'), 'Insecure update redirect')
+            data = response.read(limit + 1)
     require(len(data) <= limit, 'Update exceeds size limit')
     return data
 
