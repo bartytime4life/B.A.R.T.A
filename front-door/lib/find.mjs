@@ -3,7 +3,8 @@ import { existsSync } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
 
 export function places(env = process.env, demo = false, repository = resolve(import.meta.dirname, '..', '..')) {
-  if (env.MAINSPRING_APPS) return env.MAINSPRING_APPS.split(delimiter).filter(Boolean).map(folder => resolve(folder));
+  const chosen = setting('APPS', env);
+  if (chosen) return chosen.split(delimiter).filter(Boolean).map(folder => resolve(folder));
   const installed = env.LOCALAPPDATA ? [join(env.LOCALAPPDATA, 'Programs', 'Business Suite')] : [];
   // Some apps keep records in their program folder, and apps/ gets rebuilt. So it is only used for sample data.
   return demo ? [join(repository, 'apps'), ...installed] : [...installed, resolve(repository, '..')];
@@ -21,6 +22,10 @@ export function find(app, parents) {
 
 // Accounting keeps its packages in its own Python environment.
 export function python(folder, env = process.env) {
-  if (env.MAINSPRING_PYTHON) return env.MAINSPRING_PYTHON;
-  return [join(folder, '.venv', 'Scripts', 'python.exe'), join(folder, '.venv', 'bin', 'python')].find(existsSync) ?? null;
+  return setting('PYTHON', env) ?? [join(folder, '.venv', 'Scripts', 'python.exe'), join(folder, '.venv', 'bin', 'python')].find(existsSync) ?? null;
+}
+
+// B.A.R.T.A used to be called Mainspring. Settings made then still work.
+export function setting(name, env = process.env) {
+  return env['BARTA_' + name] || env['MAINSPRING_' + name] || undefined;
 }

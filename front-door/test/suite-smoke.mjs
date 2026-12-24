@@ -1,5 +1,5 @@
 // Starts every app in apps/ with sample data, checks each page, then stops them all.
-// Set MAINSPRING_PYTHON to a Python that has Accounting's requirements.
+// Set BARTA_PYTHON to a Python that has Accounting's requirements.
 import assert from 'node:assert/strict';
 import { Supervisor } from '../lib/supervisor.mjs';
 

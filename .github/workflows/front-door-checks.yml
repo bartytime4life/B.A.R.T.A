@@ -49,4 +49,4 @@ jobs:
       - run: pip install -r apps/Accounting/requirements.txt
       - name: Start and stop every app with sample data
         working-directory: front-door
-        run: MAINSPRING_PYTHON="$(command -v python)" npm run test:suite
+        run: BARTA_PYTHON="$(command -v python)" npm run test:suite

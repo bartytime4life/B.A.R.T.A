@@ -1,6 +1,6 @@
-# Mainspring
+# B.A.R.T.A
 
-**B.A.R.T.A**: Business Automation, Reporting & Transformation Architecture
+Business Automation, Reporting & Transformation Architecture
 
 Every Business Suite app in one repository.
 
