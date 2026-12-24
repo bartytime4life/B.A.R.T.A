@@ -23,8 +23,8 @@ There are three ways in. Pick one.
 
 ### 1. Run the installer
 
-1. Download [BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe) and double-click it.
-2. If Windows says **Windows protected your PC**, choose **More info**, then **Run anyway**. It says so because the installer isn't signed.
+1. Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1). Then right-click it and choose **Run with PowerShell**.
+2. Windows may ask before running it, because the script isn't signed. It's short, so you can read it in Notepad first.
 3. Wait for **All suite apps are ready**, then press **Enter**. It fetches Node.js and Python from their own sites if the PC doesn't have them, and leaves any copies you already have alone.
 
 It installs for your Windows account and keeps app folders that are already there.
@@ -38,7 +38,7 @@ It installs for your Windows account and keeps app folders that are already ther
 Open PowerShell and run this, then compare the result with `SHA256SUMS.txt` on the [release page](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest).
 
 ```powershell
-Get-FileHash "$HOME\Downloads\BusinessSuiteSetup.exe"
+Get-FileHash "$HOME\Downloads\BusinessSuiteSetup.ps1"
 ```
 
 </details>
