@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 import suite_drafts
+import central_state
 
 from backup import MAINTENANCE, maintenance_source, validate_maintenance
 from backup import TRAINING_DB, TRAINING_TABLES
@@ -308,6 +309,7 @@ def capture(paths, target, frozen):
 def validate(data, info):
     actual = inventory(tree(data))
     require(info["format"] == "central-live-1" and actual == info["entries"], "Archive checksum mismatch")
+    central_state.validate(data, info, actual)
     projects = info.get("projects", list(CORE_PROJECTS))
     require(projects and projects == [name for name in PROJECTS if (data / "projects" / name).is_dir()],
             "Missing or unexpected project folders")
@@ -373,7 +375,8 @@ def unpack(archive, target):
     return info
 
 
-def archive(paths, store, frozen, previous=(), previous_projects=(), *, operations_site=False):
+def archive(paths, store, frozen, previous=(), previous_projects=(), *, operations_site=False,
+            central_previous=None):
     projects = [name for name in PROJECTS if "projects/" + name in paths]
     lost = set(previous_projects) - set(projects)
     require(not lost, f"Previously protected projects missing: {sorted(lost)}")
@@ -389,14 +392,22 @@ def archive(paths, store, frozen, previous=(), previous_projects=(), *, operatio
                 databases = capture(snapshot, data, True)
         else:
             databases = capture(paths, data, False)
+        draft_count, draft_status = suite_drafts.snapshot(store, data)
+        if central_previous is not None:
+            protected = central_state.snapshot(store, data, paths, copy_db, central_previous)
+            if (data / central_state.HISTORY).is_file():
+                databases.append(central_state.HISTORY)
         missing = set(previous) - set(databases)
         require(not missing, f"Previously protected databases missing: {sorted(missing)}")
-        draft_count, draft_status = suite_drafts.snapshot(store, data)
+        if central_previous is not None:
+            central_state.baseline(data, projects, databases, protected)
         entries = inventory(tree(data))
         empty = [app for app in projects if not any(k.startswith("projects/" + app + "/") for k in entries)]
         info = dict(format="central-live-1", utc=stamp, mode="VSS" if frozen else "SQLite online",
                     entries=entries, databases=databases, empty=empty, projects=projects,
                     drafts=draft_count, draft_status=draft_status)
+        if central_previous is not None:
+            info["central_files"] = protected
         if operations_site:
             info["operations_site"] = True
         package = stage / "archive.zip"
@@ -448,8 +459,10 @@ def run():
             elevated = bool(ctypes.windll.shell32.IsUserAnAdmin())
             prior = state.get("projects", CORE_PROJECTS if state.get("last") else ())
             output, info = archive(paths, HOME, elevated, state.get("databases", []), prior,
+                                   central_previous=state.get("central_files", []),
                                    operations_site=os.environ.get("CENTRAL_OPERATIONS_SITE") == "1")
             state.update(last=str(output), databases=info["databases"], empty=info["empty"],
+                         central_files=info["central_files"],
                          drafts=info["drafts"], draft_status=info["draft_status"],
                          projects=info["projects"], mode=info["mode"], result="Local backup verified", copies={})
             save(status, state)

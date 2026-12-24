@@ -172,6 +172,10 @@ def refresh():
         lines.append("Empty project folders: " + ", ".join(state["empty"]))
     if state.get("projects"):
         lines.append("Projects: " + ", ".join(state["projects"]))
+    if "central_files" in state:
+        tasks = sum(name.startswith("tasks/") for name in state["central_files"])
+        history = "included" if "central/config/draft-history.sqlite3" in state.get("databases", []) else "not created"
+        lines.append(f"Central settings and registration included | {tasks} tasks | Draft history {history}")
     details.set("\n".join(lines))
     copies.set("\n".join(f"{p}   {v}" for p, v in state.get("copies", {}).items()) or "No secondary copies in the last verified run.")
     show_verification()

@@ -173,6 +173,44 @@ $python = Resolve-CentralPython
 
 Recovery requires a new directory. Check manifest.json and data/projects, plus data/site, data/sales, data/workflow, data/overrides and data/inputs when present. Reinstall dependencies. Reconnect any explicitly overridden paths to the corresponding recovered files. Test in isolation. Stop writers only for an actual switch to replacement data. Never overwrite an open live database. Preserve the old installation until the checks below pass.
 
+## Recover Central itself
+
+New Windows live backups include **data/central**. Use **python live.py restore** with an absolute ZIP path and a new, private destination. Restore verifies the archive and stages files without redirecting apps, overwriting live settings, starting jobs or enabling sync. Older ZIPs still restore their original contents. The integrated-site offline tool is separate.
+
+| Inside data/central | Recovery purpose |
+| --- | --- |
+| program | Central runtime, installer, recovery scripts and this guide |
+| config | App registrations, data homes, cloud destinations when configured, panel settings, draft workspace, verification report and draft-history.sqlite3 when present |
+| config/status.json | Protected project, database and registration inventory for the next run. Old success and archive paths are cleared. |
+| registration.json | Original locations, protected sources and relevant environment paths for review |
+| updates and suite | Suite enrollment, installed updater and Demand Desk launcher |
+| monitor and startup | Monitor registration and the suite's startup and Sales sync scripts, when installed |
+| tasks | XML for Central Storage Backup, the current user's Business Suite Updates and Business Suite startup and Sales sync jobs, when registered |
+
+The live backup uses SQLite's online backup API for history and verifies the database and event links. A missing previously protected task, registration or history database stops publication. Check the reported missing item before changing any configuration. Unposted draft records remain in **data/drafts**. The recovery set excludes old ZIPs, staging folders, locks, unrelated jobs, temporary login tests, private sign-in exports, service tokens and encryption keys. Treat the ZIP as confidential. Configured secondary destinations receive the same contents.
+
+### Test or restore Windows tasks
+
+Use a trusted installed copy of Central-Tasks.ps1 and a verified archive. Run from Central in Windows PowerShell, under the original Windows account. Replace the example directory with the staged restore location.
+
+~~~powershell
+$tasks = 'C:\RecoveryTrial\data\central\tasks'
+.\Central-Tasks.ps1 -Mode Test -Directory $tasks
+~~~
+
+Test registers uniquely named disabled copies without firing registration triggers. It checks settings, actions and triggers through Task Scheduler, then removes only the test copies. This does not launch the apps.
+
+For actual recovery, close Central and the suite, pause updates and sync, and keep the old folders separate. Use registration.json as a map. Copy each recovered group to the corresponding **empty** original folder. Restore the business databases and drafts separately. Check every path, including site settings, private homes and cloud destinations, before reconnecting any provider. Keep only one active installation with the restored draft history identity. Reauthorize external accounts separately. Run **python live.py check** and verify the listed sources.
+
+For the same account and original paths, run the following only after reviewing the XML and restoring all dependencies.
+
+~~~powershell
+.\Central-Tasks.ps1 -Mode RestoreDisabled -Directory $tasks
+~~~
+
+Existing jobs are preserved. Missing jobs are created disabled. Review them in Task Scheduler before enabling the ones you need. Run a fresh backup and test recovery before resuming normal use. On a new Windows account or changed installation path, use the current suite installer for backup and update jobs, remap registration paths, and recreate any custom startup integration for the new account. The XML is specific to the original user and paths.
+
+
 ## Legacy offline recovery sets
 
 The following commands apply only to the original backup.py directory format. They are independent of the daily ZIP schedule.
