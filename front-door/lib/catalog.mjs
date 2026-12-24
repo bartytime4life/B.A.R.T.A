@@ -99,10 +99,16 @@ export const catalog = [
     live: { args: ['server.mjs'], port: 4420 }, sample: { args: ['server.mjs', '--demo'], port: 4421 },
     portSetting: 'PAYROLL_PORT', originSetting: 'PAYROLL_ORIGIN',
   },
+  {
+    id: 'portal', group: 'plant', name: 'Employee Portal', about: 'News, forms and questions for the whole team',
+    folders: ['Employee Portal', 'Employee-portal'], entry: 'server.mjs', title: /^Employee portal$/,
+    live: { args: ['server.mjs'], port: 4430 }, sample: { args: ['server.mjs', '--demo'], port: 4431 },
+    portSetting: 'PORTAL_PORT', originSetting: 'PORTAL_ORIGIN',
+  },
 ];
 
 const repositories = {
   desk: 'production-demand-desk', purchasing: 'purchasing-manager', shipping: 'bartytime4life-Shipping---Receiving',
-  safety: 'compliance-safety', training: 'Continuing-Education-Training',
+  portal: 'Employee-portal', safety: 'compliance-safety', training: 'Continuing-Education-Training',
 };
 export const repository = app => github + (repositories[app.id] ?? app.name);

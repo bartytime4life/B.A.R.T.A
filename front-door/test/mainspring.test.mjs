@@ -69,7 +69,8 @@ test('an app starts, is recognised and stops', async () => {
 
 test('a sample never sees the settings for real records', async () => {
   const app = await pretend(good.replace("'<title>", "JSON.stringify(process.env) + '<title>"));
-  const env = { ...process.env, SALES_DATA_ROOT: '/real', DESK_DB: '/real', PAYROLL_HOME: '/real', PUBLIC_ORIGIN: 'https://real.example', PORT: '1' };
+  const env = { ...process.env, SALES_DATA_ROOT: '/real', DESK_DB: '/real', PAYROLL_HOME: '/real',
+    PORTAL_HOME: '/real', WF_URL: '/real', SUITE_HOME: '/real', CENTRAL_HOME: '/real', DB_HOST: '/real', PUBLIC_ORIGIN: 'https://real.example', PORT: '1' };
   const supervisor = new Supervisor({ demo: true, env, apps: [app], parents: [work] });
   await supervisor.start(app.id);
   await until(async () => (await state(supervisor, app.id)).state === 'running');
@@ -99,6 +100,32 @@ test('an app that never opens is stopped', async () => {
   assert.equal((await state(supervisor, app.id)).state, 'starting');
   const row = await until(async () => { const row = await state(supervisor, app.id); return row.state === 'failed' && row; });
   assert.match(row.reason, /in time/);
+  await supervisor.close();
+});
+
+test('an app that opens without its page is stopped, but not one that was open before', async () => {
+  const server = body => `import { createServer } from 'node:http';
+    createServer((q, s) => { ${body} }).listen(process.env.PORT, '127.0.0.1');`;
+  const broken = await pretend(server("s.statusCode = 500; s.end('Error');"));
+  const busy = await pretend(server("s.end(globalThis.seen ? 'Busy' : '<title>Pretend</title>'); globalThis.seen = true;"));
+  const supervisor = new Supervisor({ apps: [broken, busy], parents: [work], startLimit: 1500, retry: 20 });
+  await supervisor.start(broken.id);
+  const row = await until(async () => { const row = await state(supervisor, broken.id); return row.state === 'failed' && row; });
+  assert.match(row.reason, /didn’t show its page/);
+  assert.equal(await probe(broken.live.port, broken.title), 'free');
+  await supervisor.start(busy.id);
+  await until(async () => (await state(supervisor, busy.id)).state === 'running');
+  await new Promise(done => setTimeout(done, 2000));
+  assert.equal(await probe(busy.live.port, busy.title), 'other');
+  await supervisor.close();
+});
+
+test('an app stopped from outside says so', { skip: process.platform === 'win32' && 'Windows has no signals' }, async () => {
+  const app = await pretend('process.kill(process.pid, "SIGKILL");');
+  const supervisor = new Supervisor({ apps: [app], parents: [work] });
+  await supervisor.start(app.id);
+  const row = await until(async () => { const row = await state(supervisor, app.id); return row.state === 'failed' && row; });
+  assert.match(row.reason, /outside Mainspring.*SIGKILL/);
   await supervisor.close();
 });
 
