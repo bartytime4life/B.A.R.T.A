@@ -1,0 +1,17 @@
+node_modules/
+.env*
+*.sqlite*
+*.db*
+*.jsonl
+*.partial
+site.json
+/operations-root.txt
+/operations-drive.txt
+outbox/
+reconcile/
+exports/
+reports/
+snapshots/
+coverage/
+dist/
+.DS_Store
