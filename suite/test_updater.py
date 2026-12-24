@@ -9,6 +9,37 @@ from zipfile import ZipFile
 import updater as u
 
 
+class DownloadTests(unittest.TestCase):
+    def test_windows_missing_issuer_uses_bounded_native_https(self):
+        error = u.SSLCertVerificationError('missing issuer')
+        error.verify_code = 20
+        url = 'https://api.github.com/repos/example/releases/latest'
+
+        def native(args, *unused):
+            self.assertEqual(args[-1], url)
+            self.assertEqual(args[args.index('--proto') + 1], '=https')
+            self.assertNotIn('--insecure', args)
+            Path(args[-2]).write_bytes(b'fixture')
+
+        with patch.object(u.sys, 'platform', 'win32'), patch.dict(u.os.environ, SystemRoot='C:/Windows'), \
+                patch.object(Path, 'is_file', return_value=True), patch.object(u, 'run', side_effect=native), \
+                patch.object(u, 'urlopen', side_effect=u.URLError(error)):
+            self.assertEqual(u.download(url, 7), b'fixture')
+            with self.assertRaisesRegex(ValueError, 'size limit'):
+                u.download(url, 6)
+            with self.assertRaises(u.URLError):
+                u.download('https://example.org/', 7)
+
+    def test_other_errors_do_not_retry(self):
+        error = u.SSLCertVerificationError('hostname mismatch')
+        error.verify_code = 62
+        with patch.object(u.sys, 'platform', 'win32'), patch.object(u, 'run') as native, \
+                patch.object(u, 'urlopen', side_effect=u.URLError(error)):
+            with self.assertRaises(u.URLError):
+                u.download('https://github.com/', 7)
+            native.assert_not_called()
+
+
 class Updates(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(dir=Path.cwd())
@@ -58,14 +89,17 @@ class Updates(unittest.TestCase):
             with self.assertRaises(ValueError):
                 u.target(self.root, name)
 
-    def package(self):
+    def package(self, legacy=False):
         versions = {app: 'a' * 40 for app in u.REPOS}
-        encoded = json.dumps(versions, sort_keys=True).encode()
+        encoded = json.dumps({k:v for k,v in versions.items() if k in u.ORIGINAL}, sort_keys=True).encode()
         tag = 'suite-3-1-' + u.digest(encoded)[:10]
         state = dict(release=0, apps={})
         buf = io.BytesIO()
         with ZipFile(buf, 'w') as z:
             z.writestr('versions.json', encoded)
+            z.writestr('suite-versions.json', json.dumps({k: versions[k] for k in u.SAFETY}))
+            z.writestr('suite-versions-v2.json', json.dumps({k: versions[k] for k in u.TRAINING}))
+            z.writestr('suite-versions-v3.json', json.dumps(versions))
             z.writestr('updater.py', 'pass')
             z.writestr('Open-Desk.ps1', 'test')
             for app in u.REPOS:
@@ -78,9 +112,58 @@ class Updates(unittest.TestCase):
                 z.writestr(app + '/data/settings.json', b'fake')
                 z.writestr(app + '/desk.sqlite', b'fake')
                 (root / 'desk.sqlite').write_bytes(b'original')
+        if legacy:
+            del state['apps']['Maintenance']
+        if legacy in ('original', 'safety'):
+            del state['apps']['Continuing Education & Training']
+        if legacy == 'original':
+            del state['apps']['Compliance & Safety']
         u.save(self.directory / 'installed.json', state)
         blob = buf.getvalue()
         return (3, tag, 'example', u.digest(blob)), blob
+
+    def test_inconsistent_manifests(self):
+        meta, blob = self.package()
+        state = u.read(self.directory / 'installed.json')
+        for manifest in ('versions.json', 'suite-versions.json', 'suite-versions-v2.json', 'suite-versions-v3.json'):
+            with ZipFile(io.BytesIO(blob)) as source:
+                data = {name: source.read(name) for name in source.namelist()}
+            revisions = json.loads(data[manifest])
+            del revisions['Sales']
+            data[manifest] = json.dumps(revisions)
+            package = io.BytesIO()
+            with ZipFile(package, 'w') as output:
+                for name, value in data.items():
+                    output.writestr(name, value)
+            with ZipFile(package) as archive, self.assertRaisesRegex(ValueError, 'manifest'):
+                u.update(self.directory, state, archive, meta[1], lambda: self.fail('unexpected backup'))
+
+    def test_pre_safety_enrollment(self):
+        meta, blob = self.package(legacy='original')
+        with patch.object(u, 'latest', return_value=meta), patch.object(u, 'download', return_value=blob), patch.object(u, 'run'):
+            lines, failed = u.check(self.directory)
+        self.assertFalse(failed)
+        self.assertTrue(any('latest installer' in line for line in lines))
+        self.assertFalse((self.base / 'Continuing Education & Training/Install.cmd').exists())
+        self.assertFalse((self.base / 'Compliance & Safety/Install.cmd').exists())
+        self.assertTrue((self.base / 'Sales/Install.cmd').exists())
+
+    def test_pre_maintenance_enrollment(self):
+        meta, blob = self.package(legacy='training')
+        with patch.object(u, 'latest', return_value=meta), patch.object(u, 'download', return_value=blob), patch.object(u, 'run'):
+            lines, failed = u.check(self.directory)
+        self.assertFalse(failed)
+        self.assertTrue(any('Maintenance: run the latest installer' in line for line in lines))
+        self.assertFalse((self.base / 'Maintenance/Install.cmd').exists())
+        self.assertTrue((self.base / 'Compliance & Safety/Install.cmd').exists())
+
+    def test_pre_training_enrollment(self):
+        meta, blob = self.package(legacy='safety')
+        with patch.object(u, 'latest', return_value=meta), patch.object(u, 'download', return_value=blob), patch.object(u, 'run'):
+            lines, failed = u.check(self.directory)
+        self.assertFalse(failed)
+        self.assertFalse((self.base / 'Continuing Education & Training/Install.cmd').exists())
+        self.assertTrue((self.base / 'Compliance & Safety/Install.cmd').exists())
 
     def test_all_apps_then_no_op(self):
         meta, blob = self.package()

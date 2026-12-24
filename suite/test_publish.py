@@ -17,6 +17,9 @@ def run(name='tests.yml', conclusion='success', **values):
 
 
 class Verdict(unittest.TestCase):
+    def test_every_app_names_its_tests(self):
+        self.assertEqual(set(p.CHECKS), set(p.APPS[1:]))
+
     def check(self, expected, *runs):
         with patch.object(p, 'output', return_value=json.dumps({'workflow_runs': runs})):
             self.assertEqual(p.verdict(APP, NEW[APP]), expected)
@@ -29,6 +32,11 @@ class Verdict(unittest.TestCase):
             self.check('failed', run(conclusion=conclusion))
         self.check('failed', run(), run('windows.yml', 'failure'))
         self.check('failed', run(conclusion=None), run('windows.yml', 'failure'))
+
+    def test_documentation_does_not_count(self):
+        self.check('passed', run(), run('wiki.yml', 'failure'))
+        self.check('passed', run(), run('wiki.yml', None))
+        self.check('pending', run('wiki.yml'))
 
     def test_unfinished_or_missing(self):
         self.check('pending')
@@ -96,7 +104,7 @@ class Tested(unittest.TestCase):
 class Main(unittest.TestCase):
     def test_unchanged_versions_use_the_latest_release(self):
         key = p.hashlib.sha256(json.dumps(NEW, sort_keys=True).encode()).hexdigest()
-        names = ('BusinessSuiteSetup.exe', 'BusinessSuiteUpdate.zip', 'SHA256SUMS.txt', 'versions.json')
+        names = (p.demo_kit.NAME, 'BusinessSuiteSetup.exe', 'BusinessSuiteUpdate.zip', 'SHA256SUMS.txt', 'versions.json')
         release = {'tag_name': 'suite-15-1-x', 'html_url': '', 'body': f'<!-- suite-revisions {key} -->',
                    'assets': [{'name': name, 'state': 'uploaded'} for name in names]}
         def output(*args):

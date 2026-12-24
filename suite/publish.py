@@ -7,18 +7,18 @@ import sys
 import time
 from pathlib import Path
 
-from build import APPS, BASE, build
+import demo_kit
+from build import APPS, BASE, build, legacy_versions
+from updater import OWNER, REPOS
 
-OWNER = 'bartytime4life'
-REPOS = dict(zip(APPS, (
-    'Business-Central-storage-Backup', 'Operations', 'Sales', 'purchasing-manager',
-    'Accounting', 'bartytime4life-Shipping---Receiving', 'Workflow', 'production-demand-desk'
-), strict=True))
 CENTRAL = f'{OWNER}/{REPOS[APPS[0]]}'
 # These must have passed on the exact commit. Any other workflow that ran on it must not have failed.
-CHECKS = dict(zip(APPS[1:], (
-    'test.yml', 'checks.yml', 'ci.yml', 'tests.yml', 'ci.yml', 'checks.yml', 'ci.yml'
-), strict=True))
+CHECKS = {
+    'Operations': 'test.yml', 'Sales': 'checks.yml', 'Purchasing Manager': 'ci.yml', 'Accounting': 'tests.yml',
+    'Shipping & Receiving': 'ci.yml', 'Workflow': 'checks.yml', 'Production-demand-desk': 'ci.yml',
+    'Compliance & Safety': 'check.yml', 'Continuing Education & Training': 'checks.yml', 'Maintenance': 'checks.yml',
+}
+IGNORED = {'wiki.yml'}  # Publishes documentation, not app code.
 WAIT = 20 * 60  # Companion tests usually take 5 to 20 minutes.
 POLL = 60
 
@@ -44,7 +44,7 @@ def verdict(app, sha):
         if (run['head_sha'] == sha and run['head_branch'] == 'main' and
                 run['event'] in ('push', 'workflow_dispatch')):
             name = run['path'].split('@')[0].rsplit('/', 1)[-1]
-            if name not in latest or run['id'] > latest[name]['id']:
+            if name not in IGNORED and (name not in latest or run['id'] > latest[name]['id']):
                 latest[name] = run
     for name, run in latest.items():
         accepted = {'success'} if name == CHECKS[app] else {'success', 'neutral', 'skipped'}
@@ -89,7 +89,7 @@ def main():
     if os.environ.get('GITHUB_REPOSITORY') != CENTRAL or os.environ.get('GITHUB_REF') != 'refs/heads/main':
         raise SystemExit('Run from the Central Storage main branch on GitHub Actions.')
     head = output('git', 'rev-parse', 'HEAD')
-    # The releases list is not in publication order. This endpoint is what PCs read.
+    # The releases list is not always in publication order. This endpoint is what PCs read.
     latest = json.loads(output('gh', 'api', f'repos/{CENTRAL}/releases/latest'))
     published = json.loads(output('gh', 'release', 'download', latest['tag_name'], '--repo', CENTRAL,
                                   '--pattern', 'versions.json', '--output', '-'))
@@ -99,12 +99,13 @@ def main():
         return
     key = hashlib.sha256(json.dumps(commits, sort_keys=True).encode()).hexdigest()
     marker = f'<!-- suite-revisions {key} -->'
-    files = {'BusinessSuiteSetup.exe', 'BusinessSuiteUpdate.zip', 'SHA256SUMS.txt', 'versions.json'}
+    files = {demo_kit.NAME, 'BusinessSuiteSetup.exe', 'BusinessSuiteUpdate.zip', 'SHA256SUMS.txt', 'versions.json'}
     if (marker in (latest['body'] or '') and
             files <= {a['name'] for a in latest['assets'] if a['state'] == 'uploaded'}):
-        print('All eight revisions are already published.', latest['html_url'])
+        print('All suite revisions are already published.', latest['html_url'])
         return
     subprocess.run([sys.executable, 'suite/test_updater.py'], check=True)
+    subprocess.run([sys.executable, 'suite/test_demo_kit.py'], check=True)
     for app in APPS[1:]:
         path = BASE.parent / app
         path.mkdir()
@@ -117,6 +118,10 @@ def main():
     exe = dist / 'BusinessSuiteSetup.exe'
     build(exe)
     package = dist / 'BusinessSuiteUpdate.zip'
+    kit = dist / demo_kit.NAME
+    folders = {app: BASE.parent / app for app in APPS[1:]}
+    folders[APPS[0]] = BASE
+    demo_kit.build_kit(kit, commits, folders)
     # CI guard exits after the executable verifies and extracts its payload.
     check = subprocess.run([exe, '/quiet'], capture_output=True, timeout=60,
                            env=dict(os.environ, CI='true'))
@@ -126,20 +131,25 @@ def main():
     manifest.write_text(json.dumps(commits, indent=2) + '\n', encoding='utf8')
     sums = dist / 'SHA256SUMS.txt'
     sums.write_text(''.join(f'{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}\n'
-                            for f in (exe, manifest, package)), encoding='ascii')
+                            for f in (exe, manifest, package, kit)), encoding='ascii')
     if revisions()[APPS[0]] != head:
         print('A newer Central Storage push superseded this run.')
         return
+    number = os.environ['GITHUB_RUN_NUMBER']
+    bootstrap = hashlib.sha256(json.dumps(legacy_versions(commits), sort_keys=True).encode()).hexdigest()
+    tag = f"suite-{number}-{os.environ['GITHUB_RUN_ATTEMPT']}-{bootstrap[:10]}"
     notes = dist / 'notes.md'
     notes.write_text(
+        f'**[Download the customer demo kit (ZIP)](https://github.com/{CENTRAL}/releases/download/{tag}/{demo_kit.NAME})** '
+        '— Extract the ZIP and open **Start here.html** for 11 offline demos, screenshots and printable briefs. '
+        'No installation required.\n\n'
         'Download **BusinessSuiteSetup.exe** below and run it on Windows. Internet access is needed '
         'for missing dependencies. This build is unsigned. Open **Start > Business Suite** after setup. '
-        'Automatic updates are enabled for this Windows account. The ZIP is for the updater only.\n\n### Included versions\n\n' +
+        'Run this installer once to add Maintenance to an existing suite. '
+        'Automatic updates are enabled for this Windows account. BusinessSuiteUpdate.zip is for the updater only.\n\n### Included versions\n\n' +
         ''.join(f'- {app} [{sha[:10]}](https://github.com/{OWNER}/{REPOS[app]}/commit/{sha})\n'
                 for app, sha in commits.items()) + '\n' + marker + '\n', encoding='utf8')
-    number = os.environ['GITHUB_RUN_NUMBER']
-    tag = f"suite-{number}-{os.environ['GITHUB_RUN_ATTEMPT']}-{key[:10]}"
-    subprocess.run(['gh', 'release', 'create', tag, exe, sums, manifest, package, '--repo', CENTRAL,
+    subprocess.run(['gh', 'release', 'create', tag, exe, sums, manifest, package, kit, '--repo', CENTRAL,
                     '--target', commits[APPS[0]], '--latest', '--title', f'Business Suite for Windows · Build {number}',
                     '--notes-file', notes], check=True)
 

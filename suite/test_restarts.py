@@ -12,7 +12,8 @@ import tempfile
 import time
 from urllib.request import Request, urlopen
 
-from build import APPS, BASE
+from build import BASE
+from build import APPS
 
 
 def wait(predicate, seconds=18):
@@ -44,17 +45,26 @@ def exercise(case):
         with socket.socket() as sock:
             sock.bind(('127.0.0.1', 0))
             port = sock.getsockname()[1]
-        env = {k: v for k, v in os.environ.items() if not k.startswith(('DESK_', 'LEDGER_', 'OPERATIONS_', 'WORKFLOW_', 'PURCHASING_', 'SALES_', 'SHIPPING_', 'TLS_'))
+        env = {k: v for k, v in os.environ.items() if not k.startswith(('SAFETY_', 'TRAINING_', 'CMMS_', 'WF_', 'DESK_', 'LEDGER_', 'OPERATIONS_', 'WORKFLOW_', 'PURCHASING_', 'SALES_', 'SHIPPING_', 'TLS_'))
                and k not in ('PUBLIC_ORIGIN', 'TEAM_IP')}
         env.update(LOCALAPPDATA=tmp, USERPROFILE=tmp, CENTRAL_BACKUP_ON_START='0', PORT=str(port),
                    SALES_PORT=str(port), WORKFLOW_PORT=str(port), OPERATIONS_PORT=str(port),
                    SALES_HOME=str(home/'sales-test'), WORKFLOW_HOME=str(home/'workflow-test'),
                    DESK_GOOGLE_DRIVE_DIR=str(home/'drive'), DESK_FEED_DIR=str(home/'feeds'))
+        if app == 'Compliance & Safety':
+            env.update(SAFETY_PORT=str(port), SAFETY_HOME=str(home/'register'))
+        if app == 'Continuing Education & Training':
+            env.update(TRAINING_PORT=str(port), TRAINING_HOME=str(home/'school'))
+        if app == 'Maintenance':
+            env.update(CMMS_PORT=str(port), CMMS_HOME=str(home/'plant'),
+                       CMMS_USERS=json.dumps(dict.fromkeys(['draftuser','seconduser'],'Disposable example 123!')))
         control = home / 'Programs/Business Suite/Updates/installed.json'
         control.parent.mkdir(parents=True)
         def version(letter):
             control.write_text(json.dumps({'apps': {app: {'root': str(root), 'version': letter * 40}}}))
-        version('a')
+        standalone = '--standalone' in sys.argv
+        if not standalone:
+            version('a')
         if '--disk' in sys.argv:
             import importlib.util
             spec = importlib.util.spec_from_file_location("suite_drafts", BASE/'suite_drafts.py')
@@ -62,7 +72,13 @@ def exercise(case):
             spec.loader.exec_module(drafts)
             drive = home/'Mock Drive'
             drive.mkdir()
-            drafts.connect(drive, home/'Central Storage Backups')
+            profile = home/'Central Storage Backups'
+            drafts.connect(drive, profile)
+            if standalone:
+                (profile/'draft-sync.json').rename(profile/'offline.json')
+        if entry.endswith('.pyw'):
+            # The real shortcut can pass the full Business Suite path to Python.
+            entry = str(root / entry)
         script = root / entry
         code = script.read_text(encoding='utf8')
         if python:
@@ -112,12 +128,14 @@ setTimeout(()=>process.exit(2),60000).unref();
                                        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
             try:
                 wait(lambda: len(starts()) == 1)
-                if not entry.endswith('.pyw'):
+                if standalone:
+                    wait(lambda: get('/_suite/00000000-0000-0000-0000-000000000000/idle', True) == 'running')
+                elif not entry.endswith('.pyw'):
                     # Process startup precedes socket binding, especially for online Accounting.
                     wait(lambda: get('/_suite/00000000-0000-0000-0000-000000000000/idle', True) == 'restarted')
                 if '--disk' in sys.argv and not entry.endswith('.pyw'):
                     node = BASE.parent/'Purchasing Manager/node_modules/playwright'
-                    subprocess.run(['node', Path(__file__).with_name('test_disk.cjs'), node, base, app],
+                    subprocess.run(['node', Path(__file__).with_name('test_disk.cjs'), node, base, app, entry],
                                    cwd=root, check=True, timeout=48)
                     rows = drafts.records(drive/drafts.FOLDER/'records')
                     assert rows and {r["app"] for r in rows.values()} == {
@@ -157,6 +175,14 @@ setTimeout(()=>process.exit(2),60000).unref();
                     assert tab('editing') == 'running'
                     version('b')
                     wait(lambda: other('idle') == 'waiting')
+                    # A withdrawn version must not leave prepared pages locked.
+                    assert tab('idle') == 'prepare'
+                    version('a')
+                    wait(lambda: tab('idle') == 'running')
+                    assert len(starts()) == 1
+                    assert tab('editing') == 'running'
+                    version('c')
+                    wait(lambda: other('idle') == 'waiting')
                     time.sleep(2.3)
                     assert len(starts()) == 1
                     assert tab('idle') == 'prepare'
@@ -180,10 +206,16 @@ if __name__ == '__main__':
     cases = [(app, {APPS[0]:'Central.pyw', 'Accounting':'src/app.py',
                     'Production-demand-desk':'server.cjs'}.get(app,'server.mjs')) for app in APPS]
     cases.append(('Accounting','src/online.py'))
+    if '--standalone' in sys.argv:
+        assert '--disk' in sys.argv, 'Use --standalone with --disk'
+        cases = [case for case in cases if not case[1].endswith('.pyw')]
     if '--browser' in sys.argv:
         cases = [case for case in cases if not case[1].endswith('.pyw')]
     if '--disk' in sys.argv:
-        cases = [case for case in cases if case[1] != 'src/online.py' and
-                 (not os.environ.get('DRAFT_TEST') or case[0] in os.environ['DRAFT_TEST'].split(','))]
+        cases = [case for case in cases if not os.environ.get('DRAFT_TEST') or
+                 case[0] in os.environ['DRAFT_TEST'].split(',')]
+    if os.environ.get('RESTART_TEST'):
+        cases = [case for case in cases if case[0] in os.environ['RESTART_TEST'].split(',')]
+        assert cases, 'No matching restart cases'
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         list(pool.map(exercise, cases))

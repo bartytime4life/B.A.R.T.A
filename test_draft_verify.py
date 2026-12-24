@@ -1,5 +1,7 @@
 import tempfile
 import unittest
+from unittest.mock import patch
+from uuid import UUID
 from pathlib import Path
 import draft_verify as verify
 import draft_history as history
@@ -29,6 +31,16 @@ class Verification(unittest.TestCase):
     def monitor(self, listing, seconds, notify):
         return verify.inspect(self.home, lambda: listing, clock=lambda: seconds, notify=notify)
 
+    def test_panel_rapid_edits_and_revert(self):
+        slot = UUID(int=0)
+        with patch.object(drafts.time, "time_ns", return_value=100_000_000):
+            drafts.panel(self.home, slot, {"Dropbox": [True, "first"]})
+            drafts.panel(self.home, slot, {"Dropbox": [True, "second"]})
+            self.assertEqual(drafts.panel(self.home, slot)["destinations"]["Dropbox"][1], "second")
+            drafts.panel(self.home, slot, {})
+        self.assertTrue(drafts.panel(self.home, slot)["deleted"])
+        self.assertTrue(next(iter(drafts.records(self.root/"records").values()))["deleted"])
+
     def test_grouped_retries_recovery_and_new_outage(self):
         stale = self.listing()
         alerts = []
@@ -38,8 +50,8 @@ class Verification(unittest.TestCase):
             path.unlink()
         for t in (0, 1, 119, 120, 239):
             report = self.monitor(stale, t, alerts.append)
-            self.assertEqual(len(report["retry"]), 8)
-            self.assertEqual(sum(item["Path"].startswith("records/") for item in self.listing()), 8)
+            self.assertEqual(len(report["retry"]), len(verify.APPS))
+            self.assertEqual(sum(item["Path"].startswith("records/") for item in self.listing()), len(verify.APPS))
             self.assertFalse(alerts)
         for t in (240, 360, 480):
             self.record(stamp=t)
@@ -66,7 +78,7 @@ class Verification(unittest.TestCase):
         self.monitor(self.listing(), 741, alerts.append)
         self.assertEqual(alerts.count(verify.RECOVERY), 2)
         incidents = history.read_page(self.home)
-        self.assertEqual(len(incidents), 9)
+        self.assertEqual(len(incidents), len(verify.APPS)+1)
         self.assertEqual({row[1] for row in incidents}, set(verify.APPS))
         self.assertEqual(len(history.read_page(self.home, "Sales")), 2)
         self.assertTrue(all(row[4] == "Recovered" for row in incidents))
@@ -115,8 +127,8 @@ class Verification(unittest.TestCase):
             sync(home)
         for home in (self.home, other):
             self.assertIn("verified", sync(home))
-            self.assertEqual(len(history.read_page(home, combined=True)), 16)
-            self.assertEqual(len(history.read_page(home, combined=True, computer="This PC")), 8)
+            self.assertEqual(len(history.read_page(home, combined=True)), 2*len(verify.APPS))
+            self.assertEqual(len(history.read_page(home, combined=True, computer="This PC")), len(verify.APPS))
             self.assertEqual(len(history.computers(home)), 3)
         history.record(self.home, space, 150, {}, set(), set(pending), "")
         self.assertEqual(history.read_page(other, "Sales", combined=True)[1][4], "Ongoing")
@@ -125,14 +137,14 @@ class Verification(unittest.TestCase):
         sync(other)
         remote = history.computers(other)[-1]
         rows = history.read_page(other, combined=True, computer=remote)
-        self.assertEqual(len(rows), 8)
+        self.assertEqual(len(rows), len(verify.APPS))
         for row in rows:
             self.assertEqual(row[2:6], (100,150,"Recovered",1))
             self.assertEqual([r[1] for r in history.read_page(other, incident=row[0])],
                              ["Recovered","Retry","Failure"])
         self.assertEqual(len(list((self.root/"history").glob("*.json"))), 2)
         drafts.put(other/"draft-sync.json", {})
-        self.assertEqual(len(history.read_page(other, combined=True)), 8)
+        self.assertEqual(len(history.read_page(other, combined=True)), len(verify.APPS))
         self.assertEqual(history.read_page(other, incident=rows[0][0]), [])
 
     def test_history_catchup_and_corruption(self):
@@ -251,7 +263,7 @@ class Verification(unittest.TestCase):
 
     def test_all_apps_and_no_history(self):
         empty = self.check()["apps"]
-        self.assertEqual(len(empty),8)
+        self.assertEqual(len(empty),len(verify.APPS))
         for app in verify.APPS:
             self.assertIsNone(empty[app]["last"])
             self.assertEqual(empty[app]["status"], "No drafts yet")

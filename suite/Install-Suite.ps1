@@ -4,9 +4,9 @@ $root = Join-Path $env:LOCALAPPDATA 'Programs\Business Suite'
 $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Business Suite'
 $store = Join-Path $env:USERPROFILE 'Central Storage Backups'
 $taskName = 'Central Storage Backup'
-$apps = @('Operations','Sales','Purchasing Manager','Accounting','Shipping & Receiving','Workflow','Production-demand-desk')
+$apps = @('Operations','Sales','Purchasing Manager','Accounting','Shipping & Receiving','Workflow','Production-demand-desk','Compliance & Safety','Continuing Education & Training','Maintenance')
 $central = 'Central-storage-backup'
-$repos = @{'Purchasing Manager'='purchasing-manager'; 'Shipping & Receiving'='bartytime4life-Shipping---Receiving'}
+$repos = @{'Continuing Education & Training'='Continuing-Education-Training'; 'Compliance & Safety'='compliance-safety'; 'Purchasing Manager'='purchasing-manager'; 'Shipping & Receiving'='bartytime4life-Shipping---Receiving'}
 $shell = Join-Path $PSHOME 'powershell.exe'
 $desk = Join-Path $env:LOCALAPPDATA 'ProductionDemandDesk\monitor-config.json'
 
@@ -28,6 +28,9 @@ function Test-SuiteFolder($name, $path) {
         if ($name -eq 'Production-demand-desk') { $required += 'server.cjs','install-monitor.ps1','Ensure-Dependencies.ps1' }
         elseif ($name -eq 'Accounting') { $required += 'src\app.py','requirements.txt','Launch.cmd','Ensure-Dependencies.ps1' }
         else { $required += 'server.mjs','Launch.cmd' }
+        if ($name -eq 'Maintenance') {
+            $required += 'CentralStorage.zip','central-backup.cjs','index.html','model.mjs','report.mjs','bridge.mjs','qr.cjs','app.js','style.css'
+        }
     }
     foreach ($file in $required) {
         if (![IO.File]::Exists((Join-Path $path $file))) {
@@ -103,7 +106,7 @@ try {
     $count = 0
     foreach ($name in $paths.Keys) {
         $count++
-        Write-Host "[$count/8] Checking $name and its dependencies..."
+        Write-Host "[$count/$($paths.Count)] Checking $name and its dependencies..."
         & (Join-Path $paths[$name] 'Install.cmd') /quiet
         if ($LASTEXITCODE) { throw "Setup failed for $name. Files already installed will be reused." }
     }
@@ -135,7 +138,7 @@ try {
         }
     } else { Write-Host 'Open Production Demand Desk from Start to initialize its monitor.' }
     & (Join-Path $PSScriptRoot 'Register-Updates.ps1') -Root $root -Paths $paths -Python $task.Actions[0].Execute
-    Write-Host 'All eight apps are ready. Open Start > Business Suite.'
+    Write-Host 'All suite apps are ready. Open Start > Business Suite.'
     Write-Host "Next backup: $((Get-ScheduledTaskInfo -TaskName $taskName -TaskPath '\').NextRunTime)"
 } finally {
     if ($held) { $mutex.ReleaseMutex() }

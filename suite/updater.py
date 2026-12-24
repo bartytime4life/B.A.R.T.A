@@ -10,6 +10,8 @@ import subprocess
 import sys
 import tempfile
 import time
+from ssl import SSLCertVerificationError
+from urllib.error import URLError
 from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
@@ -18,7 +20,13 @@ REPOS = {
     'Operations': 'Operations', 'Sales': 'Sales', 'Purchasing Manager': 'purchasing-manager',
     'Accounting': 'Accounting', 'Shipping & Receiving': 'bartytime4life-Shipping---Receiving',
     'Workflow': 'Workflow', 'Production-demand-desk': 'production-demand-desk',
+    'Compliance & Safety': 'compliance-safety', 'Continuing Education & Training': 'Continuing-Education-Training',
+    'Maintenance': 'Maintenance',
 }
+# Each shipped updater requires an exact manifest before it can replace itself.
+ORIGINAL = tuple(REPOS)[:8]
+SAFETY = ORIGINAL + ('Compliance & Safety',)
+TRAINING = SAFETY + ('Continuing Education & Training',)
 CENTRAL = 'Central-storage-backup'
 OWNER = 'bartytime4life'
 PROJECT = OWNER + '/' + REPOS[CENTRAL]
@@ -224,9 +232,30 @@ def git_plan(app, root, revision):
 
 def download(url, limit):
     request = Request(url, headers={'User-Agent': 'BusinessSuiteUpdater/1'})
-    with urlopen(request, timeout=60) as response:
-        require(response.url.startswith('https://'), 'Insecure update redirect')
-        data = response.read(limit + 1)
+    try:
+        response = urlopen(request, timeout=60)
+    except URLError as error:
+        # Python may lack an issuer on a fresh Windows installation. The
+        # system curl uses Windows chain validation, including on redirects.
+        reason = error.reason
+        if (sys.platform != 'win32' or not isinstance(reason, SSLCertVerificationError)
+                or getattr(reason, 'verify_code', None) not in (2, 20, 21)
+                or request.type != 'https' or request.host not in ('api.github.com', 'github.com')):
+            raise
+        curl = Path(os.environ['SystemRoot']) / 'System32' / 'curl.exe'
+        if not curl.is_file():
+            raise
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp) / 'release.bin'
+            run([str(curl), '-q', '--silent', '--fail', '--location', '--proto', '=https',
+                 '--max-time', '60', '--max-filesize', str(limit), '--output', str(dest), url],
+                HERE, 65)
+            with dest.open('rb') as stream:
+                data = stream.read(limit + 1)
+    else:
+        with response:
+            require(response.url.startswith('https://'), 'Insecure update redirect')
+            data = response.read(limit + 1)
     require(len(data) <= limit, 'Update exceeds size limit')
     return data
 
@@ -245,9 +274,16 @@ def latest():
 
 
 def update(directory, state, archive, tag, backup):
-    versions = json.loads(archive.read('versions.json'))
-    require(set(versions) == set(REPOS) and all(re.fullmatch('[a-f0-9]{40}', v) for v in versions.values())
-            and digest(json.dumps(versions, sort_keys=True).encode())[:10] == tag.split('-')[-1],
+    bootstrap = json.loads(archive.read('versions.json'))
+    safety = json.loads(archive.read('suite-versions.json'))
+    training = json.loads(archive.read('suite-versions-v2.json'))
+    versions = json.loads(archive.read('suite-versions-v3.json'))
+    require(set(versions) == set(REPOS), 'Incomplete release manifest')
+    require(bootstrap == {app: versions[app] for app in ORIGINAL} and
+            safety == {app: versions[app] for app in SAFETY} and
+            training == {app: versions[app] for app in TRAINING}, 'Inconsistent bootstrap manifest')
+    require(all(re.fullmatch('[a-f0-9]{40}', v) for v in versions.values())
+            and digest(json.dumps(bootstrap, sort_keys=True).encode())[:10] == tag.split('-')[-1],
             'Release versions do not match the tag')
     require(sum(item.file_size for item in archive.infolist()) < 250_000_000, 'Oversized update')
     messages = []
@@ -264,6 +300,9 @@ def update(directory, state, archive, tag, backup):
                 raise
             backed_up = True
     for app in REPOS:
+        if app not in ORIGINAL and app not in state['apps']:
+            messages.append(f'{app}: run the latest installer once to add this app.')
+            continue
         entry = state['apps'][app]
         root = Path(entry['root'])
         try:
@@ -323,7 +362,7 @@ def check(directory):
     release, tag, url, expected = latest()
     require(release >= state['release'], 'Refusing older release')
     if state.get('complete') == release:
-        return [f'All eight apps current on {tag}.'], False
+        return [f'All enrolled apps current on {tag}.'], False
     package = directory / ASSET
     if signature(package) != expected:
         raw = download(url, 64_000_000)

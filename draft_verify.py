@@ -12,12 +12,13 @@ import time
 import suite_drafts as drafts
 import draft_history
 
-APPS = ("Accounting", "Central Storage Backup", "Operations", "Production Demand Desk",
+APPS = ("Accounting", "Central Storage Backup", "Compliance & Safety",
+        "Continuing Education & Training", "Maintenance", "Operations", "Production Demand Desk",
         "Purchasing Manager", "Sales", "Shipping & Receiving", "Workflow")
 REPORT = "draft-verification.json"
 RETRY_INTERVAL = 120
 RETRIES = 2
-RECOVERY = "All 8 apps are clear. Central verified all saved drafts and deletions against Google Drive."
+RECOVERY = f"All {len(APPS)} apps are clear. Central verified all saved drafts and deletions against Google Drive."
 
 
 class Unavailable(Exception):

@@ -13,6 +13,58 @@ from contextlib import closing
 from datetime import datetime, timezone
 from uuid import uuid4
 
+MAINTENANCE = "maintenance/desk.sqlite"
+
+
+def maintenance_source(home, env, registered=None):
+    configured = env.get("CMMS_HOME")
+    if registered and configured:
+        require(absolute(registered) == absolute(configured),
+                "CMMS_HOME disagrees with the registered Maintenance folder. Check registration.")
+    folder = absolute(configured or registered or home / ".maintenance-desk")
+    source = folder / "desk.sqlite"
+    if configured or registered or folder.exists():
+        require(source.is_file(), f"Missing Maintenance database at {source}")
+        return source
+
+
+def validate_maintenance(db):
+    row = db.execute("SELECT rev, data FROM desk WHERE id=1").fetchone()
+    require(row and isinstance(row[0], int) and row[0] >= 0, "Missing Maintenance record")
+    state = json.loads(row[1])
+    require(isinstance(state, dict) and state.get("site") and
+            all(isinstance(state.get(key), list) for key in ("assets", "jobs", "parts", "events", "tickets")),
+            "Invalid Maintenance record")
+
+
+TRAINING_DB = "training/training.sqlite"
+TRAINING_TABLES = {"people", "courses", "assignments", "records", "revision"}
+SAFETY = "safety/safety.sqlite"
+
+
+def safety_source(home, env):
+    config = home / "Central Storage Backups/safety.json"
+    saved = json.loads(config.read_bytes())["home"] if config.exists() else None
+    configured = env.get("SAFETY_HOME")
+    if configured and saved:
+        require(absolute(configured) == absolute(saved), "SAFETY_HOME differs from registered Safety folder")
+    folder = absolute(configured or saved or home / "Business Suite Data/Safety")
+    source = folder / "safety.sqlite"
+    if source.exists() or configured or saved:
+        require(source.is_file(), f"Missing Safety database at {source}")
+        return source
+
+
+def validate_safety(db):
+    require(db.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='register'").fetchone(),
+            "Missing Safety register")
+    record = db.execute("SELECT version, data FROM register WHERE id=1").fetchone()
+    require(record and isinstance(record[0], int) and record[0] >= 0, "Missing Safety state")
+    state = json.loads(record[1])
+    require(isinstance(state, dict) and all(isinstance(state.get(k), list) for k in ("rows", "events")),
+            "Invalid Safety state")
+
+
 ROOTS = ("OPERATIONS", "SALES", "WORKFLOW", "LEDGER", "PURCHASING", "SHIPPING", "DESK")
 SHARED = ("site.json", "outbox", "reconcile", "intake", "exports", "model")
 DATABASES = {
@@ -51,8 +103,20 @@ def sources(env):
             result[f"site/{app}/{app}.sqlite"] = absolute(env[key])
         else:
             result["site/" + app] = root / app
+    maintenance = maintenance_source(Path.home(), env) if env.get("CMMS_HOME") else None
+    if maintenance:
+        require(not maintenance.is_relative_to(root), "Keep Maintenance outside the shared site")
+        result[MAINTENANCE] = maintenance
     if env.get("WORKFLOW_SALES_CSV"):
         result["inputs/sales.csv"] = absolute(env["WORKFLOW_SALES_CSV"])
+    if env.get("TRAINING_HOME"):
+        training = absolute(env["TRAINING_HOME"]) / "training.sqlite"
+        require(not training.is_relative_to(root), "Keep Training outside the shared site")
+        result[TRAINING_DB] = training
+    safety = safety_source(Path.home(), env) if env.get("SAFETY_HOME") else None
+    if safety:
+        require(not safety.is_relative_to(root), "Keep Safety outside the shared site")
+        result[SAFETY] = safety
     for name, path in result.items():
         file = name.endswith((".sqlite", ".csv", ".json"))
         require(path.is_file() if file else path.is_dir(), f"Missing {name} at {path}")
@@ -108,6 +172,12 @@ def inspect_db(path, tables, site, mode):
         db.execute("PRAGMA trusted_schema=OFF")
         names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         require(tables <= names, f"Wrong schema at {path}, missing {tables - names}")
+        if tables == TRAINING_TABLES:
+            require(not db.execute("PRAGMA foreign_key_check").fetchone(), "Broken training references")
+        if tables == {"desk"}:
+            validate_maintenance(db)
+        if "register" in tables:
+            validate_safety(db)
         if "settings" in tables:
             pinned = db.execute("SELECT value FROM settings WHERE key='site'").fetchone()
             require(pinned == (site,), f"Wrong or unbound site at {path}")
@@ -136,6 +206,12 @@ def check(mapping, entries, mode, *, partial=False):
             "Expected a USD 0.2.x site.json with a valid site ID")
     if not partial or "site/outbox" in entries:
         require(locate("site/outbox").is_dir(), "Missing outbox")
+    if MAINTENANCE in entries:
+        inspect_db(locate(MAINTENANCE), {"desk"}, site, mode)
+    if TRAINING_DB in entries:
+        inspect_db(locate(TRAINING_DB), TRAINING_TABLES, site, mode)
+    if SAFETY in entries:
+        inspect_db(locate(SAFETY), {"register"}, site, mode)
     for name, tables in DATABASES.items():
         if partial and name not in entries:
             continue

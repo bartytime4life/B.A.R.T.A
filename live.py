@@ -16,12 +16,20 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 import suite_drafts
+import central_state
 
-from backup import ROOTS, absolute, digest, require, separate, inventory, check, tree
+from backup import MAINTENANCE, maintenance_source, validate_maintenance
+from backup import TRAINING_DB, TRAINING_TABLES
+from backup import SAFETY, safety_source, validate_safety
+from backup import DATABASES, ROOTS, absolute, digest, require, separate, inventory, check, tree
 
-PROJECTS = ("Operations", "Sales", "Purchasing Manager", "Accounting",
+CORE_PROJECTS = ("Operations", "Sales", "Purchasing Manager", "Accounting",
             "Shipping & Receiving", "Workflow", "Production-demand-desk")
-REPO_NAMES = {"Purchasing Manager": "purchasing-manager",
+TRAINING = "Continuing Education & Training"
+PROJECTS = CORE_PROJECTS + ("Maintenance", "Compliance & Safety", TRAINING)
+REPO_NAMES = {TRAINING: "Continuing-Education-Training",
+              "Compliance & Safety": "compliance-safety",
+              "Purchasing Manager": "purchasing-manager",
               "Shipping & Receiving": "bartytime4life-Shipping---Receiving",
               "Production-demand-desk": "production-demand-desk"}
 PROVIDERS = ("Dropbox", "Google Drive", "OneDrive")
@@ -59,6 +67,16 @@ def discover(base, home, env):
         if folder.is_dir() or name in registered:
             paths["projects/" + name] = folder
     require(paths, "No installed business apps found")
+    # Include only the private database, never unrelated files in its parent.
+    if "projects/" + TRAINING in paths:
+        saved = load(home / "Central Storage Backups" / "training-home.json").get("home")
+        configured = env.get("TRAINING_HOME")
+        folder = absolute(configured or saved or home / "Business Suite Data" / "Training")
+        require(not saved or absolute(saved) == folder, "TRAINING_HOME differs from the registered location")
+        training = folder / "training.sqlite"
+        if training.exists():
+            safe(training)
+            paths[TRAINING_DB] = training
     # A pre-suite Windows monitor can still be running a different checkout.
     # Include only its active SQLite file, never the rest of a synced folder.
     desk = paths.get("projects/Production-demand-desk")
@@ -74,11 +92,25 @@ def discover(base, home, env):
         folder = absolute(env.get(key) or home / default)
         if folder.exists() or env.get(key):
             paths[key.split("_")[0].lower()] = folder
+    registration = load(home / "Central Storage Backups" / "maintenance.json")
+    maintenance = maintenance_source(home, env, registration.get("home"))
+    if maintenance:
+        separate([maintenance, *paths.values()])
+        paths[MAINTENANCE] = maintenance
+    safety = safety_source(home, env)
+    if safety:
+        for existing in paths.values():
+            separate([existing, safety])
+        paths[SAFETY] = safety
     roots = {absolute(env[k + "_DATA_ROOT"]) for k in ROOTS if env.get(k + "_DATA_ROOT")}
     require(len(roots) <= 1, "Configured site roots disagree")
     if roots:
         root = roots.pop()
         require((root / "site.json").is_file(), "Configured site.json is missing")
+        if maintenance:
+            separate([root, maintenance])
+        if safety:
+            separate([root, safety])
         paths["site"] = root
     for key, dest in (("LEDGER_DATA", "overrides/ledger"), ("WORKFLOW_SALES_CSV", "inputs/sales.csv"),
                       ("DESK_DB", "overrides/desk.sqlite"), ("PURCHASING_DB", "overrides/purchasing.sqlite"),
@@ -88,6 +120,10 @@ def discover(base, home, env):
     for name, path in paths.items():
         require(path.is_file() if name.endswith((".csv", ".sqlite")) else path.is_dir(),
                 f"Missing {name} at {path}")
+    if TRAINING_DB in paths:
+        for key, source in paths.items():
+            if key != TRAINING_DB:
+                separate([paths[TRAINING_DB], source])
     return paths
 
 
@@ -106,6 +142,29 @@ def register_project(name, folder):
     else:
         old = project_folder(BASE, name)
         require(old == folder or not old.is_dir(), f"Another copy of {name} exists at {old}")
+    if name == "Maintenance" and os.environ.get("CMMS_HOME"):
+        # Task Scheduler does not inherit the launching shell's environment.
+        directory = absolute(os.environ["CMMS_HOME"])
+        separate([HOME, folder, directory])
+        config_path = HOME / "maintenance.json"
+        if load(config_path).get("home") != str(directory):
+            save(config_path, {"home": str(directory)})
+    if name == "Compliance & Safety" and os.environ.get("SAFETY_HOME"):
+        directory = absolute(os.environ["SAFETY_HOME"])
+        separate([HOME, folder, directory])
+        config_path = HOME / "safety.json"
+        saved = load(config_path).get("home")
+        require(not saved or absolute(saved) == directory, "Another Safety database is registered")
+        if (directory / "safety.sqlite").is_file() and not saved:
+            save(config_path, {"home": str(directory)})
+    if name == TRAINING:
+        location = HOME / "training-home.json"
+        folder_home = absolute(os.getenv("TRAINING_HOME") or Path.home() / "Business Suite Data" / "Training")
+        separate([HOME, folder, folder_home])
+        prior = load(location).get("home")
+        require(not prior or absolute(prior) == folder_home, "Review training-home.json before moving Training")
+        if not prior:
+            save(location, {"home": str(folder_home)})
     if name not in registered and old == folder:
         return  # Standard sibling, discover it automatically even after a rename.
     if registered.get(name) != str(folder):
@@ -250,14 +309,32 @@ def capture(paths, target, frozen):
 def validate(data, info):
     actual = inventory(tree(data))
     require(info["format"] == "central-live-1" and actual == info["entries"], "Archive checksum mismatch")
-    projects = info.get("projects", list(PROJECTS))
+    central_state.validate(data, info, actual)
+    projects = info.get("projects", list(CORE_PROJECTS))
     require(projects and projects == [name for name in PROJECTS if (data / "projects" / name).is_dir()],
             "Missing or unexpected project folders")
+    if MAINTENANCE in actual:
+        require(MAINTENANCE in info["databases"], "Unlisted Maintenance database")
+    if SAFETY in actual:
+        require(SAFETY in info["databases"], "Unverified Safety database")
+    if TRAINING_DB in actual:
+        require(TRAINING_DB in info["databases"] and TRAINING in projects, "Unlisted training database")
     for name in info["databases"]:
         require(name in actual and DB.search(name), "Invalid database entry")
         with closing(sqlite3.connect((data / name).as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
             db.execute("PRAGMA trusted_schema=OFF")
             require(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], f"Damaged: {name}")
+            if name == MAINTENANCE:
+                validate_maintenance(db)
+            if name == SAFETY:
+                validate_safety(db)
+            if name == TRAINING_DB:
+                tables = {row[0] for row in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
+                require(TRAINING_TABLES <= tables, "Invalid training schema")
+                require(not db.execute("PRAGMA foreign_key_check").fetchone(), "Broken training references")
+    operations = info.get("operations_site", False)
+    if operations:
+        require("site" in actual, "Missing Operations site")
     if "site" in actual:
         mapping = tree(data)
         for app in ("shipping", "desk", "purchasing"):
@@ -269,7 +346,13 @@ def validate(data, info):
         if ledger.exists():
             mapping = {"site/ledger": ledger, **mapping}
             actual.update(inventory({"site/ledger": ledger}))
-        check(mapping, actual, "verify", partial=len(projects) < len(PROJECTS))
+        if operations:
+            # An installed checkout does not imply a provisioned Sales or Workflow home.
+            # Require every publisher, plus any additional home included in the archive.
+            for name in ("site/outbox", *DATABASES):
+                if name.startswith("site/") or name.split("/")[0] in actual:
+                    require(name in actual, f"Missing {name}")
+        check(mapping, actual, "verify", partial=operations or not set(CORE_PROJECTS).issubset(projects))
 
 
 def unpack(archive, target):
@@ -292,7 +375,8 @@ def unpack(archive, target):
     return info
 
 
-def archive(paths, store, frozen, previous=(), previous_projects=()):
+def archive(paths, store, frozen, previous=(), previous_projects=(), *, operations_site=False,
+            central_previous=None):
     projects = [name for name in PROJECTS if "projects/" + name in paths]
     lost = set(previous_projects) - set(projects)
     require(not lost, f"Previously protected projects missing: {sorted(lost)}")
@@ -308,14 +392,24 @@ def archive(paths, store, frozen, previous=(), previous_projects=()):
                 databases = capture(snapshot, data, True)
         else:
             databases = capture(paths, data, False)
+        draft_count, draft_status = suite_drafts.snapshot(store, data)
+        if central_previous is not None:
+            protected = central_state.snapshot(store, data, paths, copy_db, central_previous)
+            if (data / central_state.HISTORY).is_file():
+                databases.append(central_state.HISTORY)
         missing = set(previous) - set(databases)
         require(not missing, f"Previously protected databases missing: {sorted(missing)}")
-        draft_count, draft_status = suite_drafts.snapshot(store, data)
+        if central_previous is not None:
+            central_state.baseline(data, projects, databases, protected)
         entries = inventory(tree(data))
         empty = [app for app in projects if not any(k.startswith("projects/" + app + "/") for k in entries)]
         info = dict(format="central-live-1", utc=stamp, mode="VSS" if frozen else "SQLite online",
                     entries=entries, databases=databases, empty=empty, projects=projects,
                     drafts=draft_count, draft_status=draft_status)
+        if central_previous is not None:
+            info["central_files"] = protected
+        if operations_site:
+            info["operations_site"] = True
         package = stage / "archive.zip"
         with zipfile.ZipFile(package, "x", zipfile.ZIP_DEFLATED) as z:
             z.writestr("manifest.json", json.dumps(info, indent=2))
@@ -351,11 +445,26 @@ def secondary(archive_path, options, paths):
     return results
 
 
-def run():
+def acquire_backup_lock(lock, timeout=120):
+    """Serialize startup and pre-update backups without accepting a stale archive."""
     import msvcrt
+    deadline = time.monotonic() + timeout
+    lock.seek(0)
+    while True:
+        try:
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            return
+        except PermissionError as exc:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("Central backup lock unavailable. Retry after the active backup finishes.") from exc
+            time.sleep(min(1, remaining))
+
+
+def run():
     HOME.mkdir(mode=0o700, exist_ok=True)
     with (HOME / "running.lock").open("a+b") as lock:
-        msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        acquire_backup_lock(lock)
         status = HOME / "status.json"
         state = load(status)
         state.update(attempt=datetime.now().astimezone().isoformat(timespec="seconds"), result="Running")
@@ -363,9 +472,12 @@ def run():
         try:
             paths = discover(BASE, Path.home(), os.environ)
             elevated = bool(ctypes.windll.shell32.IsUserAnAdmin())
-            prior = state.get("projects", PROJECTS if state.get("last") else ())
-            output, info = archive(paths, HOME, elevated, state.get("databases", []), prior)
+            prior = state.get("projects", CORE_PROJECTS if state.get("last") else ())
+            output, info = archive(paths, HOME, elevated, state.get("databases", []), prior,
+                                   central_previous=state.get("central_files", []),
+                                   operations_site=os.environ.get("CENTRAL_OPERATIONS_SITE") == "1")
             state.update(last=str(output), databases=info["databases"], empty=info["empty"],
+                         central_files=info["central_files"],
                          drafts=info["drafts"], draft_status=info["draft_status"],
                          projects=info["projects"], mode=info["mode"], result="Local backup verified", copies={})
             save(status, state)

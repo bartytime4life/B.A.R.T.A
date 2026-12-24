@@ -4,10 +4,42 @@ import unittest
 import threading
 from pathlib import Path
 from contextlib import closing
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from contextlib import nullcontext
 import live
 import test_backup
+
+
+class BackupLock(unittest.TestCase):
+    def setUp(self):
+        self.lock = self.enterContext(tempfile.TemporaryFile())
+        self.crt = Mock()
+        self.enterContext(patch.dict("sys.modules", msvcrt=self.crt))
+        self.sleep = self.enterContext(patch("live.time.sleep"))
+
+    def test_waits_for_startup_backup(self):
+        self.crt.locking.side_effect = [PermissionError(), None]
+        live.acquire_backup_lock(self.lock)
+        self.sleep.assert_called_once_with(1)
+        self.assertEqual(self.crt.locking.call_count, 2)
+
+    def test_busy_timeout_preserves_previous_status(self):
+        self.crt.locking.side_effect = PermissionError()
+        with tempfile.TemporaryDirectory() as tmp, patch.object(live, "HOME", Path(tmp)):
+            status = live.HOME / "status.json"
+            status.write_bytes(b'{"result":"previous"}')
+            with patch("live.time.monotonic", side_effect=[0, 120]), patch("live.archive") as archive:
+                with self.assertRaisesRegex(TimeoutError, "backup lock unavailable"):
+                    live.run()
+                archive.assert_not_called()
+            self.assertEqual(status.read_bytes(), b'{"result":"previous"}')
+        self.sleep.assert_not_called()
+
+    def test_other_io_errors_are_not_retried(self):
+        self.crt.locking.side_effect = OSError("disk failure")
+        with self.assertRaisesRegex(OSError, "disk failure"):
+            live.acquire_backup_lock(self.lock)
+        self.sleep.assert_not_called()
 
 
 class Online(unittest.TestCase):
@@ -51,6 +83,54 @@ class Online(unittest.TestCase):
         (self.base/"offline").rename(drive)
         drafts.sync(other)
         self.assertEqual(drafts.exchange(user, {}, self.store)["entries"][slot]["time"],1200)
+
+    def test_maintenance_registration_and_online_recovery(self):
+        folder = self.base / "Maintenance"
+        (folder / "server.mjs").touch()
+        location = self.base / "Plant records"
+        location.mkdir()
+        (location / "private.txt").touch()
+        env = {"CMMS_HOME": str(location)}
+        with patch.object(live, "BASE", self.base), patch.object(live, "HOME", self.base / "Central Storage Backups"), \
+                patch.dict(live.os.environ, env):
+            live.register_project("Maintenance", folder)
+        with self.assertRaisesRegex(ValueError, "Missing Maintenance"):
+            live.discover(self.base, self.base, {})
+        source = location / "desk.sqlite"
+        state = dict(site="plant", assets=[], jobs=[{"id": "WO-12"}], events=[], tickets=[], parts=[])
+        with closing(sqlite3.connect(source)) as db:
+            db.executescript("PRAGMA journal_mode=WAL; CREATE TABLE desk(id,rev,data);")
+            db.execute("INSERT INTO desk VALUES(1,7,?)", (live.json.dumps(state),))
+            db.commit()
+            paths = live.discover(self.base, self.base, {})
+            self.assertEqual(paths[live.MAINTENANCE], source)
+            package, info = live.archive(paths, self.store, False)
+            self.assertIn(live.MAINTENANCE, info["databases"])
+            db.execute("UPDATE desk SET data='{}'")
+            db.commit()
+            with self.assertRaisesRegex(ValueError, "Invalid Maintenance"):
+                live.archive(paths, self.store, False)
+        target = self.base / "trial"
+        live.unpack(package, target)
+        self.assertFalse((target / "data/maintenance/private.txt").exists())
+        with closing(sqlite3.connect(target / "data" / live.MAINTENANCE)) as db:
+            self.assertEqual(live.json.loads(db.execute("SELECT data FROM desk").fetchone()[0]), state)
+        with self.assertRaisesRegex(ValueError, "disagrees"):
+            live.discover(self.base, self.base, {"CMMS_HOME": str(self.base)})
+
+    def test_maintenance_default_and_legacy(self):
+        root = self.base / "separate"
+        for name in live.CORE_PROJECTS:
+            (root / name).mkdir(parents=True)
+        package, _ = live.archive(live.discover(root, root, {}), self.store, False)
+        target = self.base / "legacy"
+        info = live.unpack(package, target)
+        del info["projects"]
+        live.validate(target / "data", info)
+        db = root / ".maintenance-desk/desk.sqlite"
+        db.parent.mkdir()
+        db.touch()
+        self.assertEqual(live.discover(root, root, {})[live.MAINTENANCE], db)
 
     def test_existing_desk_monitor(self):
         monitor = self.base / "ProductionDemandDesk"
@@ -143,6 +223,41 @@ class Online(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Another copy"):
                 live.register_project("Sales", other)
 
+    def test_training_online(self):
+        home = self.base / "custom training"
+        home.mkdir()
+        (home / "private.txt").write_text("omit")
+        folder = self.base / live.TRAINING
+        (folder / "server.mjs").touch()
+        with patch.object(live, "BASE", self.base), patch.object(live, "HOME", self.base / "Central Storage Backups"), \
+                patch.dict(live.os.environ, TRAINING_HOME=str(home)):
+            live.register_project(live.TRAINING, folder)
+        file = home / "training.sqlite"
+        with closing(sqlite3.connect(file)) as db:
+            for table in ("people", "courses", "assignments", "records", "revision", "users"):
+                db.execute(f"CREATE TABLE {table}(n)")
+            db.execute("INSERT INTO records VALUES(42)")
+            db.commit()
+            paths = live.discover(self.base, self.base, {})
+            package, info = live.archive(paths, self.store, False)
+        self.assertIn(live.TRAINING_DB, info["databases"])
+        recovered = self.base / "recovered"
+        live.unpack(package, recovered)
+        with closing(sqlite3.connect(recovered / "data" / live.TRAINING_DB)) as db:
+            self.assertEqual(db.execute("SELECT n FROM records").fetchone(), (42,))
+        self.assertFalse((recovered / "data/training/private.txt").exists())
+        file.unlink()
+        with self.assertRaisesRegex(ValueError, "Previously protected databases"):
+            live.archive(live.discover(self.base, self.base, {}), self.store, False, info["databases"])
+
+    def test_legacy_projects(self):
+        paths = {k:v for k,v in self.paths.items() if k in {"projects/" + app for app in live.CORE_PROJECTS}}
+        package, info = live.archive(paths, self.store, False)
+        dest = self.base / "old"
+        live.unpack(package, dest)
+        del info["projects"]
+        live.validate(dest / "data", info)
+
     def test_frozen_wal(self):
         with closing(sqlite3.connect(self.db)) as db:
             db.executescript("PRAGMA locking_mode=EXCLUSIVE; UPDATE counts SET n=17; BEGIN; UPDATE counts SET n=100;")
@@ -180,6 +295,28 @@ class Online(unittest.TestCase):
         live.unpack(package, self.base / "recovery")
         with self.assertRaises(ValueError):
             live.unpack(package, self.base / "recovery")
+
+    def test_four_publishers_without_sales_and_workflow(self):
+        fixture = test_backup.Recovery()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        paths = live.discover(self.base, self.base, {"OPERATIONS_DATA_ROOT": str(fixture.root)})
+        with self.assertRaisesRegex(ValueError, "Missing sales"):
+            live.archive(paths, self.store, False)
+        package, info = live.archive(paths, self.store, False, operations_site=True)
+        self.assertTrue(live.unpack(package, self.base / "four")["operations_site"])
+        with self.assertRaisesRegex(ValueError, "previous|missing"):
+            live.archive(paths, self.store, False, ["sales/sales.sqlite"], operations_site=True)
+        with self.assertRaisesRegex(ValueError, "Missing Operations site"):
+            live.archive(self.paths, self.store, False, operations_site=True)
+        paths["sales"] = self.base / "empty-sales"
+        paths["sales"].mkdir()
+        with self.assertRaisesRegex(ValueError, "Missing sales"):
+            live.archive(paths, self.store, False, operations_site=True)
+        del paths["sales"]
+        (fixture.root / "shipping/shipping.sqlite").unlink()
+        with self.assertRaisesRegex(ValueError, "Missing site/shipping"):
+            live.archive(paths, self.store, False, operations_site=True)
 
     def test_disappearance(self):
         with self.assertRaisesRegex(ValueError, "missing"):

@@ -21,6 +21,7 @@ jobs:
         with:
           node-version: 24
       - run: python -m unittest -v
+      - run: python suite/test_demo_kit.py -v
       - run: python suite/test_publish.py -v
   updater:
     runs-on: windows-2025
@@ -33,4 +34,5 @@ jobs:
         with:
           python-version: '3.14'
       - run: python suite/test_updater.py -v
+      - run: python suite/test_demo_kit.py -v
       - run: python suite/test_publish.py -v

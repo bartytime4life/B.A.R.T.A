@@ -145,6 +145,12 @@ def exchange(identity, payload, home=HOME):
                 raise ValueError("Invalid draft fields")
             name = prefix + slot + ".json"
             old = rows.get(name)
+            # Panel edits are synchronous. Two Tk callbacks can share a millisecond.
+            # Browser timestamps, in contrast, may arrive out of order.
+            if old and identity == ["Central", "destinations"] and old["time"] >= value["time"]:
+                if old["time"] + 1 > time.time()*1000 + 86400000:
+                    raise ValueError("Invalid panel draft timestamp")
+                value = dict(value, time=old["time"] + 1)
             if not old or old["time"] < value["time"]:
                 put(home / "Drafts" / name, dict(value, app=app))
                 _, status = sync(home, prefix)
