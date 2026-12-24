@@ -51,6 +51,8 @@ class Online(unittest.TestCase):
         self.store.mkdir()
         for name in live.PROJECTS:
             (self.base / name).mkdir()
+        # An empty folder named Payroll is not the app.
+        (self.base / live.PAYROLL / "server.mjs").touch()
         self.paths = live.discover(self.base, self.base, {})
         self.db = self.base / "Purchasing Manager/purchasing.sqlite"
         with closing(sqlite3.connect(self.db)) as db:

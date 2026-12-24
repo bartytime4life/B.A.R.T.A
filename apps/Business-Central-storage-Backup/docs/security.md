@@ -4,7 +4,7 @@
 | --- | --- |
 | Where do my records go? | To `Central Storage Backups` on the same PC. Anywhere else is [your choice](backups.md#keep-a-second-copy), and off at first |
 | Are backups encrypted? | **No.** Anyone who can open a ZIP can read it |
-| What is in them? | Books, customers, orders, attachments, notes, drafts, and scrambled sign-in passwords |
+| What is in them? | Books, customers, orders, attachments, notes, drafts, and scrambled sign-in passwords. With Payroll, also names, wages and tax details |
 | What isn't? | Signed-in sessions, cloud sign-ins, service passwords and encryption keys |
 | Does Central ask for cloud passwords? | No. It writes to a folder, and the service's own app uploads it |
 | Does it need an administrator? | No, except for optional volume snapshots |

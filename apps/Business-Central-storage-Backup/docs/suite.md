@@ -20,6 +20,7 @@ These are the places unless you chose others. "Program folder" is the app's own 
 | [Maintenance](https://github.com/bartytime4life/Maintenance) | `.maintenance-desk` in your user folder | `CMMS_HOME` | [Guide](https://github.com/bartytime4life/Maintenance/blob/main/docs/uninstall.md) |
 | [Compliance & Safety](https://github.com/bartytime4life/compliance-safety) | `Business Suite Data\Safety` in your user folder | `SAFETY_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
 | [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training) | `Business Suite Data\Training` in your user folder | `TRAINING_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
+| [Payroll](https://github.com/bartytime4life/Payroll), backup only | `Business Suite Data\Payroll` in your user folder | `PAYROLL_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
 
 > [!IMPORTANT]
 > Settings must be Windows user variables. One that you type into a PowerShell window is invisible to the daily backup.
@@ -47,5 +48,6 @@ You don't have to open them all at once. An app has no database until its first 
 - **Maintenance.** Starting it tells Central where its database is. After you change `CMMS_HOME`, start it once.
 - **Compliance & Safety.** The register can hold sensitive notes about people. Check [who can read your copies](security.md). It has no sign-in, so keep it on one PC.
 - **Continuing Education & Training.** Backups contain transcripts and scrambled passwords. Central remembers the folder in `training-home.json`. Review that file before you move the data.
+- **Payroll.** Central backs up its records but does not install or update it. Backups contain names, wages and tax details, and are not encrypted. That includes every second copy, so check [who can read them](security.md) first. If you set `PAYROLL_HOME`, make it a Windows user variable.
 
 **Next:** [install](install.md) or [remove an app](uninstall.md).
