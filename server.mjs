@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { readSnapshot } from './src/reader.mjs';
+import { readProduction } from './src/reader.mjs';
 import { demoSnapshot } from './src/demo.mjs';
 import { buildReport } from './src/report.mjs';
 
@@ -90,9 +90,13 @@ async function main() {
   if (!root && values.report && !values.demo) throw Error('Use --demo or configure an Operations data root.');
   const port = Number(values.port ?? process.env.OPERATIONS_PORT ?? 4350);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid port.');
+  // An explicit --root always addresses that local site alone.
+  const drive = root && !values.root ? selectRoot({}, {
+    OPERATIONS_DATA_ROOT: process.env.OPERATIONS_DRIVE_INTAKE
+  }, new URL('./operations-drive.txt', import.meta.url)) : null;
   let siteID;
   function report() {
-    const snapshot = root ? readSnapshot(root) : demoSnapshot();
+    const snapshot = root ? readProduction(root, drive) : demoSnapshot();
     siteID ??= snapshot.site.site;
     if (snapshot.site.site !== siteID) throw Error('Site changed. Restart Operations to switch sites.');
     return buildReport(snapshot, { demo: !root });
@@ -102,7 +106,7 @@ async function main() {
   if (values.report) {
     if (watcher) watcher.saveReport(root, first);
     console.log(JSON.stringify(first, null, 2));
-    if (Object.values(first.feeds).some(f => f.state === 'invalid')) process.exitCode = 2;
+    if (first.drive?.active === false || Object.values(first.feeds).some(f => f.state === 'invalid')) process.exitCode = 2;
     return;
   }
   const server = serverFor(report);

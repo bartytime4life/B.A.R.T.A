@@ -156,4 +156,38 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:4350:127.0.0.1:4350 planner@serv
 
 Then open [127.0.0.1:4350](http://127.0.0.1:4350/) there. Use the same port number on both sides, or Operations refuses the request. Anyone using that computer can read the review while the connection is open.
 
+## Check a Google Drive export
+
+**Verified with zero records** means the app published a valid manifest with no records. A connected draft folder does not supply transactions. Check for saved orders, arrivals, shipments, bills and payments in the source apps first.
+
+For a separate review, use a private folder in Drive for desktop. Copy a complete export from one trusted site into it. Keep the four folders under `outbox` named `desk`, `purchasing`, `shipping` and `ledger`. Include every original numbered JSONL batch and copy each manifest last. Leave databases on local disk. Wait for Drive to finish syncing.
+
+From the Operations checkout, replace the example with the absolute path to the folder containing `outbox`.
+
+```powershell
+node scripts/check-export.mjs "G:\My Drive\Production Intake"
+```
+
+This command uses the configured local site ID and checks the export independently. It stops on missing, empty, invalid or wrong-site feeds. It prints check coverage and a finding count without importing records or changing the live dashboard. Verify the export date with the source operator. Checksums alone cannot establish freshness.
+
+### Automatic reading
+
+Put the absolute path to the intake folder on one line in `operations-drive.txt` beside `server.mjs`, then restart Operations. The open dashboard checks every minute while visible and outside the details drawer. Every report request and nightly review checks the folder too. Manual refresh reads it immediately. The banner identifies the source. Remove this setting and restart to disconnect. An explicit `--root` reads local files only.
+
+Each export must contain all four nonempty feeds. If any feed is missing or damaged, a local feed fails verification, or the export omits or changes any local revision, Operations shows local data with a warning. Exit code 2 signals this fallback in report mode. The two sources are never merged. The folder is read-only to Operations. It does not copy databases, upload private data, post transactions to other apps or confirm cloud delivery. Arrange for the originating site to deliver current exports. A mounted folder can contain cached files while offline.
+
+### Optional financial evidence
+
+The standard four outboxes omit some financial details. A trusted operator can provide a separate `controls.json` beside `outbox` after verifying the source reports. Use the `exportId` printed by the standalone command before adding controls. The ID binds evidence to the exact revisions, and does not authenticate the sender. Restrict write access to trusted operators.
+
+| Field | Required evidence |
+| --- | --- |
+| `site`, `currency`, `exportId`, `asOf` | Exact site ID, currency, export fingerprint and site date in YYYY-MM-DD format. Only today's controls apply. |
+| `payables` | R12 compares `ledger` (payables control) with `source` (all unpaid vendor invoices) in signed integer cents, on the same basis and date. |
+| `inventory` | R13 compares `ledger` (inventory account) with `source` (Purchasing stock valuation) in signed integer cents at the same cutoff. |
+| `approvers` | R14 maps payment IDs to verified approver IDs in the requester's identity system. No names or passwords. Only linked records can be compared. |
+| `invoiced` | R17 maps sale shipment IDs to true for invoiced or false for confirmed unbilled. Omit unknowns. Only departures over five days old can raise a finding. |
+
+Omit optional sections without evidence. Never enter zero as a placeholder. Remove an old controls file before replacing the export and supply a fresh one last. A mismatched file blocks the export. These totals and attestations require independent source verification.
+
 **Next:** [work through the queue](user-guide.md) or [learn what each check means](checks.md).

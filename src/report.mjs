@@ -159,6 +159,9 @@ export function buildReport(snapshot, { demo = false, now = new Date() } = {}) {
     schema: 'operations.report/1', demo, today, site: { site, name, currency, time_zone, spec },
     soleOperator, feeds, metrics, orders, dispatch, sales: salesOrders(data, dispatch, orders), returns: returns.rows,
     checks, findings: rows, records: history(events),
-    digest: fingerprint([site, today, feeds, events])
+    ...(snapshot.drive && { drive: snapshot.drive }),
+    ...(snapshot.exportId && { exportId: snapshot.exportId, controlsAsOf: snapshot.controls?.asOf ?? null }),
+    digest: fingerprint([site, today, feeds, events, ...(snapshot.drive ? [snapshot.drive] : []),
+      ...(snapshot.controls ? [snapshot.controls] : [])])
   };
 }
