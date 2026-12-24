@@ -255,6 +255,14 @@ label textarea {
   background: #fff;
   font-weight: 400;
 }
+/* On iPads and iPhones Safari draws a date field as a button, wider than its column. */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+}
+input::-webkit-date-and-time-value {
+  text-align: left;
+}
 label.tick {
   display: flex;
   align-items: center;
