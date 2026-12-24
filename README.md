@@ -97,4 +97,4 @@ Inside the desk, choose **Help** on any page. For a shift change or PC replaceme
 - It runs on one PC and only answers that PC. It is not a website or a cloud service.
 - Until you [turn on sign-in](docs/administration.md#sign-in-and-the-change-record), anyone who can use the PC can change the desk.
 - It does not send orders to suppliers, take payments or do your accounts.
-- The Business Suite installer is not code-signed, so Windows may ask you to confirm it. A complete install of every app has not been tested automatically.
+- The Business Suite installer is unsigned. Verify the release checksum before running it. See the [Windows Sandbox test report](docs/suite-validation.md) for installation, integration, recovery and removal results.

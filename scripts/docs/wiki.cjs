@@ -5,7 +5,7 @@ const groups={
   "Start":{"pilot.md":"Buyer walkthrough","tour.md":"Product tour","how-it-works.md":"How it works","install.md":"Install and update"},
   "Use":{"user-guide.md":"User guide","scheduling.md":"Scheduling","deliveries.md":"Suppliers and deliveries","connect-apps.md":"Connect your apps"},
   "Maintain":{"handoff.md":"Operator handoff","administration.md":"Administration","troubleshooting.md":"Troubleshooting","uninstall.md":"Uninstall"},
-  "Reference":{"glossary.md":"Glossary","history.md":"Project history","development.md":"Development"}
+  "Reference":{"glossary.md":"Glossary","history.md":"Project history","suite-validation.md":"Suite validation","development.md":"Development"}
 };
 const titles=Object.assign({"README.md":"Home"},...Object.values(groups));
 const wiki=`https://github.com/${repo}/wiki`;

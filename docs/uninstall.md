@@ -51,20 +51,21 @@ If you must delete it while other apps stay:
 Business Suite has no single uninstaller, so this is done by hand. The order matters, because starting any app puts the daily backup task back.
 
 1. Open Central Storage Backup, run a backup and check that it finishes.
-2. Run the desk's `uninstall.cmd`, then quit every other app.
+2. Run the desk's `uninstall.cmd`, then quit every other app including the backup panel. Closing a browser tab can leave a local server running. Stop each server from its own console and wait for any running backup or update to finish.
 3. In **Task Scheduler**, delete **Central Storage Backup** and the task whose name starts with **Business Suite Updates**.
 4. In the Start menu folder, delete **Business Suite**. Press **Win+R** and enter `shell:programs` to open it.
 5. **Move your data out first.** App folders inside `%LOCALAPPDATA%\Programs\Business Suite` can contain databases. Copy the whole folder somewhere safe, then delete the original.
-6. Delete `%LOCALAPPDATA%\CentralStorage` and `%LOCALAPPDATA%\Business Central Storage Backup` to remove the private copies of Node.js and Python.
+6. If no other apps use the private runtimes, remove `%LOCALAPPDATA%\CentralStorage` and `%LOCALAPPDATA%\Business Central Storage Backup`. Leave system installations alone.
 7. Search Start for **Edit environment variables for your account** and remove the ones you added, such as `DESK_DATA_ROOT`.
 
 Keep these until you are sure you will never need the records:
 
 - `Central Storage Backups` in your user folder, which holds every archive.
 - `.barta-sales` and `.workflow` in your user folder, which hold Sales and Workflow data.
+- `.maintenance-desk` and `Business Suite Data\Safety` and `Business Suite Data\Training` in your user folder. Check any custom home folders before retiring the PC.
 - The shared data folder, if you set one up.
 
-These suite steps come from reading the installer's code. They have not been tested from start to finish on a PC.
+Confirm the Start menu folder and both scheduled tasks are gone. Verify that the saved archive and data folders are still readable. This removes the applications while retaining records. See the [Windows Sandbox test](suite-validation.md) for what was verified.
 
 ## Without Windows
 

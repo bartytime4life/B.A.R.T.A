@@ -22,6 +22,7 @@
 | Look up a word | [Glossary](glossary.md) |
 | Take it off a PC | [Uninstall](uninstall.md) |
 | Change the code | [Development](development.md) |
+| Review the Windows installation and upgrade results | [Suite validation](suite-validation.md) |
 | Trace a feature to the change that introduced it | [Project history](history.md) |
 
 The desk also has its own help. Choose **Help** at the top of any page. It opens at the section for the page you are on and works without the internet.
