@@ -7,6 +7,7 @@ Workflow works without any settings. You need them to connect the other apps, to
 - [Share it with the team](#share-it-with-the-team)
 - [Links to the other apps](#links-to-the-other-apps)
 - [Where the data is kept](#where-the-data-is-kept)
+- [The local assistant](#the-local-assistant)
 - [What cannot be changed](#what-cannot-be-changed)
 
 ## Make a setting stick
@@ -58,7 +59,11 @@ Without a service, put the setting in front of the command: `WORKFLOW_DATA_ROOT=
 | `WORKFLOW_DATA_ROOT` | Not set | The full path of the shared site folder. Without it, Workflow only has the tasks you type in |
 | `WORKFLOW_SALES_CSV` | Not set | The full path of an order list exported from Sales. It needs `WORKFLOW_DATA_ROOT` as well. See [add a Sales export](setup.md#add-a-sales-export) |
 
+On Windows, **Connect the apps** in the Start menu [saves `WORKFLOW_DATA_ROOT` for you](setup.md#on-windows-with-one-shortcut), together with the matching setting of every other app.
+
 The first site you connect is saved in Workflow’s database. If the setting later points at another site, Workflow refuses to start, so two businesses never mix.
+
+Maintenance, Compliance & Safety, and Training do not use the folder. They have [settings of their own](setup.md#let-other-apps-send-tasks) for sending tasks to Workflow.
 
 ## Share it with the team
 
@@ -104,6 +109,14 @@ Keep `WORKFLOW_HOME` on a local disk. It must be outside the program folder, the
 > [!CAUTION]
 > `CENTRAL_BACKUP_ON_START` applies to every app in the suite that runs under your account, not only to Workflow. The daily backup task keeps running if it is already set up.
 
+## The local assistant
+
+| Setting | Usual value | What it does |
+| --- | --- | --- |
+| `SUITE_QWEN_MODEL` | `qwen4:latest` | The model behind [Ask Qwen](setup.md#set-up-ask-qwen). Use `qwen2.5-coder:latest` for a smaller one, or `off` to switch the assistant off. Anything else is refused |
+
+This setting counts for every app in the suite that runs under your account. Restart each one after a change. When the assistant is off, its button stays on the page and says so.
+
 ## What cannot be changed
 
 | What | Value |
@@ -115,5 +128,6 @@ Keep `WORKFLOW_HOME` on a local disk. It must be outside the program folder, the
 | Finished tasks shown | The latest 200. Older ones stay in the database |
 | Note length | 1,200 characters |
 | Password length | 12 to 256 characters |
+| Ask Qwen | One question at a time, up to 3 minutes for an answer. 800 characters for the question and 2,400 for the excerpt |
 
 **Next:** [backups and updates](backup-and-updates.md).

@@ -55,11 +55,11 @@ export function journey(t) {
 
 // Who writes, who only reads, and what keeps it all running.
 export function suite(t) {
-  const s = new Sheet(920, 628, t, {
-    title:'How the eight apps fit together',
-    description:'Sales sends orders to Production Demand Desk. Demand Desk, Purchasing Manager, Shipping and Receiving, and Ledger each add files to one shared folder. Operations and Workflow only read them. Central Storage Backup installs, updates and backs up every app.'
+  const s = new Sheet(920, 746, t, {
+    title:'How the apps fit together',
+    description:'Sales sends orders to Production Demand Desk. Demand Desk, Purchasing Manager, Shipping and Receiving, and Ledger each add files to one shared folder. Operations and Workflow only read them. Maintenance, Compliance and Safety, and Continuing Education and Training send their own tasks to Workflow. Central Storage Backup installs, updates and backs up every app.'
   });
-  s.frame('The Business Suite', 'Each app keeps its own records. Workflow reads them all.', 'Nothing is copied between databases. The apps share small, checksummed files in one folder on your own computer.');
+  s.frame('The Business Suite', 'Every app keeps its own records. Workflow turns them into one list.', 'Nothing is copied between databases. The apps share small, checksummed files in one folder on your own computer.');
   const gap = 12, step = 40, w = (856 - gap * 3 - step) / 5, x = i => 32 + i * (w + gap) + (i ? step - gap : 0), y = 122, h = 116;
   const apps = [['sales', ['Sales'], 'Quotes and customer orders'], ['desk', ['Production', 'Demand Desk'], 'Plans, parts and finished stock'],
     ['purchasing', ['Purchasing', 'Manager'], 'Vendors, orders and receipts'], ['shipping', ['Shipping', '& Receiving'], 'Arrivals and shipments'],
@@ -111,10 +111,26 @@ export function suite(t) {
   s.text('Operations', ox + 61, low + 41, { size:15, weight:700, spacing:-.012 });
   s.words('Compares the records and lists what disagrees.', ox + 16, low + 76, ops - 28, { size:12.5, weight:500, fill:t.dim, leading:18 });
 
-  s.rect(32, 566, 856, 38, { r:10, fill:t.wash, stroke:t.line });
-  s.icon('central', 47, 575, 20, t.central, 2);
-  s.text('Central Storage Backup', 77, 590, { size:13.5, weight:700, spacing:-.012 });
-  s.text('installs, updates and backs up every app on a Windows PC.', 77 + measure('Central Storage Backup', { size:13.5, weight:700, spacing:-.012 }) + 9, 590, { size:13, weight:500, fill:t.dim });
+  // Three apps have no part in an order. They hand their tasks to Workflow.
+  const own = low + 108 + 62, cw = (856 - gap * 2) / 3, cx = i => 32 + i * (cw + gap) + cw / 2, bus = own - 22;
+  s.path(`M${cx(0)} ${own - 8}V${bus + 10}q0 -10 10 -10H${cx(2) - 10}q10 0 10 10V${own - 8}`, { stroke:t.accent, strokeWidth:2.5, strokeLinecap:'round' });
+  s.arrow(cx(1), own - 8, cx(1), low + 108 + 8, t.accent, 2.5, 7);
+  s.text('send their own tasks', cx(1) + 11, low + 108 + 26, { size:12, weight:600, fill:t.dim });
+  [['maintenance', 'Maintenance', 'Work orders and spare parts'], ['safety', 'Compliance & Safety', 'Inspections and incidents'],
+    ['training', 'Continuing Education & Training', 'Courses and renewals']].forEach(([id, name, role], i) => {
+    const left = 32 + i * (cw + gap);
+    s.rect(left, own, cw, 60, { r:12, fill:t.wash, stroke:t.line });
+    s.rect(left + 13, own + 13, 34, 34, { r:10, fill:t.operations });
+    s.icon(id, left + 20, own + 20, 20, '#ffffff', 2);
+    s.text(name, left + 57, own + 27, { size:13.5, weight:700, spacing:-.012 });
+    s.text(role, left + 57, own + 45, { size:12.5, weight:500, fill:t.dim });
+  });
+
+  const base = own + 60 + 14;
+  s.rect(32, base, 856, 38, { r:10, fill:t.wash, stroke:t.line });
+  s.icon('central', 47, base + 9, 20, t.central, 2);
+  s.text('Central Storage Backup', 77, base + 24, { size:13.5, weight:700, spacing:-.012 });
+  s.text('installs, updates and backs up every app on a Windows PC.', 77 + measure('Central Storage Backup', { size:13.5, weight:700, spacing:-.012 }) + 9, base + 24, { size:13, weight:500, fill:t.dim });
   return s;
 }
 

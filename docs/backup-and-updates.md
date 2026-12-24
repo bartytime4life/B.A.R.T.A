@@ -36,11 +36,14 @@ A backup on the same disk does not help if the disk breaks or the computer is st
 
 ### When the apps share a folder
 
-Once one app has a setting for the shared site folder, the backup includes that folder and checks it. It needs `site.json`. An app that you have not opened yet has no data, so it is only listed, under **No data in the shared folder yet**. Once an app’s data has been backed up, it must stay there. If it goes missing, the backup fails for every app and names the missing part.
+Once an app has a setting for the shared site folder, the backup includes that folder and the records in it.
 
-Backup apps from before December 24, 2026 were stricter. They fail with a message such as **Missing sales/sales.sqlite** until every installed app has been opened. Updates wait for a good backup, so open the app it names and select **Back up now**.
+- **All apps have to point at the same folder.** If two disagree, the backup fails and says so. [Connect the apps](setup.md#on-windows-with-one-shortcut) sets them all at once.
+- **An app you never opened is no problem.** It has no records yet, so the window only lists it under **No data in the shared folder yet**.
+- **What was backed up once has to stay.** If the records of an app disappear later, the backup fails for every app and names what is missing. That is how you notice a deleted folder. Follow the [uninstall guide](uninstall.md) when you remove an app on purpose.
 
-Point all your apps at the same folder first, then select **Back up now**. For more, read [App setup](https://github.com/bartytime4life/Business-Central-storage-Backup#app-setup) in the backup guide.
+> [!NOTE]
+> A backup app from before December 24, 2026 is stricter. It fails with a message such as **Missing sales/sales.sqlite** until every installed app has been opened once. Because updates wait for a good backup, it cannot repair itself. Open the app it names, then select **Back up now**.
 
 ## Restore a backup
 
@@ -79,7 +82,7 @@ If there is no `.workflow` folder, skip the first line. If you use `WORKFLOW_HOM
 Workflow now reads the current shared records and brings the list up to date. Notes, hand-overs and typed-in tasks from after the backup are gone.
 
 > [!IMPORTANT]
-> If the shared site folder was lost as well, restore it from the **same** backup. You find it in `Restored backup\data\site`. The other apps need their own records too, so follow the [recovery steps for the whole suite](https://github.com/bartytime4life/Business-Central-storage-Backup#verify-and-recover-a-live-zip).
+> If the shared site folder was lost as well, restore it from the **same** backup. You find it in `Restored backup\data\site`. The other apps need their own records too, so follow the [recovery guide for the whole suite](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/recovery.md).
 
 ### Practice once
 
@@ -119,11 +122,19 @@ After that restart Workflow has no window. It is still running, and the shortcut
 | **All enrolled apps current** | Everything is up to date |
 | **Workflow: updated** | It was just updated |
 | **Workflow: deferred** | This update is waiting, and the reason follows |
+| **Maintenance: run the latest installer once to add this app** | A newer app is available. [Get it](#get-the-newer-apps) if you want it |
 | **No changes made because backup did not complete** | Repair [the backup](#check-your-backups) first |
 
 **Do not edit files in the program folder.** The updater sees the difference and leaves Workflow alone from then on. Use [settings](settings.md) instead.
 
 **Pause updates.** Open **Task Scheduler**, find **Business Suite Updates** and choose **Disable**. Enable it again to catch up.
+
+### Get the newer apps
+
+Updates keep the apps you have up to date, but they do not add new ones. An installation from before December 24, 2026 has no Maintenance, Compliance & Safety, Continuing Education & Training or **Connect the apps**. To get them:
+
+1. Check in `status.txt` that no update is waiting.
+2. Download and run the [newest installer](install.md#windows-the-whole-suite) once. It adds what is missing and leaves your apps, records and settings as they are.
 
 ### With a ZIP installation
 

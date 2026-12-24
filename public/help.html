@@ -39,6 +39,7 @@
   <a href="#orders">Order progress</a>
   <a href="#connections">Connections</a>
   <a href="#team">Team</a>
+  <a href="#ask-qwen">Ask Qwen</a>
   <a href="#labels">Labels</a>
   <a href="#records">Record numbers</a>
   <a href="#sign-in">Signing in</a>
@@ -98,7 +99,7 @@
 <section id="finish">
   <h2>How tasks finish</h2>
   <p><b>Most tasks finish by themselves.</b> Workflow checks the shared files every five minutes, when someone opens a page, and when you select Refresh. If the records show that the job is done, the task moves to Finished.</p>
-  <p><b>Some need a person.</b> Ledger keeps customer invoices and credits private, so Workflow cannot see them. Booking, delivery and return reviews, and tasks you typed in yourself, work the same way. These tasks have a green <b>Mark done</b> button.</p>
+  <p><b>Some need a person.</b> Ledger keeps customer invoices and credits private, so Workflow cannot see them. Booking, delivery and return reviews, tasks from Maintenance or Compliance &amp; Safety, and tasks you typed in yourself work the same way. These tasks have a green <b>Mark done</b> button. A training task finishes by itself when the learner passes.</p>
   <p><b>A quiet list never hides a problem.</b> If an app’s files are missing or damaged, its tasks stay open and say <span class="badge late">Cannot be checked now</span>.</p>
   <p class="tip">Closing a task here changes nothing in the other apps. Workflow cannot approve, order, ship or pay for anything.</p>
 </section>
@@ -179,10 +180,22 @@
       <tr><td><b>Shipper</b></td><td>Pack sales and send packed shipments</td></tr>
       <tr><td><b>Payables clerk</b></td><td>Find missing vendor bills, look into bills that do not match, check vendor credits, confirm customer billing</td></tr>
       <tr><td><b>Payment approver</b></td><td>Review matched bills and what is still owed</td></tr>
-      <tr><td><b>Site admin</b></td><td>Look into an app whose files are missing or damaged</td></tr>
+      <tr><td><b>Site admin</b></td><td>Look into an app whose files are missing or damaged, review safety records, arrange training that is due</td></tr>
     </tbody>
   </table>
   <p><b>Disable</b> signs a person out at once and returns their open tasks to the team. Their notes and history stay. Accounts are never deleted.</p>
+</section>
+
+<section id="ask-qwen">
+  <h2>Ask Qwen</h2>
+  <p>The button at the bottom right opens an assistant for text. It can turn a long note into a checklist, draft a message to a vendor or put a question in order. It runs on the same computer as Workflow and sends nothing to the internet.</p>
+  <ol class="steps three">
+    <li><h3>Give it the text</h3><p>Select the text on the page that your question is about, then select <b>Ask Qwen</b>. Leave out names and private details it does not need.</p></li>
+    <li><h3>Ask</h3><p>Type your question and select <b>Ask locally</b>. The answer can take a few minutes.</p></li>
+    <li><h3>Check the answer</h3><p>It can be wrong. Compare it with the records before you act on it, then copy what you need.</p></li>
+  </ol>
+  <p>An open task covers the button. Copy the text you need, close the task, then paste it into the window.</p>
+  <p class="tip">The assistant sees only the two fields in its window. It cannot look up a task or an order, and it never changes anything.</p>
 </section>
 
 <section id="labels">
@@ -222,6 +235,9 @@
       <tr><td><b>SH</b></td><td>Shipment</td><td>Shipping</td></tr>
       <tr><td><b>VI</b></td><td>Vendor bill</td><td>Ledger</td></tr>
       <tr><td><b>PAY</b></td><td>Payment to a vendor</td><td>Ledger</td></tr>
+      <tr><td><b>WO</b></td><td>Work order for a machine</td><td>Maintenance</td></tr>
+      <tr><td><b>MRQ</b></td><td>Request to look at a spare part</td><td>Maintenance</td></tr>
+      <tr><td><b>CS</b></td><td>Safety record</td><td>Compliance &amp; Safety</td></tr>
     </tbody>
   </table>
 </section>
@@ -278,6 +294,14 @@
     <summary>An <b>Open</b> link goes nowhere</summary>
     <p>The other app is not running, or its address has not been set up for your computer. Demand Desk and Operations only open on the computer that runs them.</p>
   </details>
+  <details>
+    <summary>A task from Maintenance, Compliance &amp; Safety or Training does not arrive</summary>
+    <p>Nothing is lost. The task waits in the other app until it can be sent. Check that Workflow is running, then send it again there. If that does not help, ask the person who looks after Workflow. The <a href="https://github.com/bartytime4life/Workflow/blob/main/docs/troubleshooting.md#tasks-from-other-apps" target="_blank" rel="noopener noreferrer">troubleshooting guide</a> explains each message.</p>
+  </details>
+  <details>
+    <summary>“No local answer. Check Ollama …”</summary>
+    <p>Ask Qwen is optional and has to be <a href="https://github.com/bartytime4life/Workflow/blob/main/docs/setup.md#set-up-ask-qwen" target="_blank" rel="noopener noreferrer">set up once</a> on the computer that runs Workflow. If it worked before, Ollama may have stopped, or the answer took longer than three minutes.</p>
+  </details>
   <p>There is more in the <a href="https://github.com/bartytime4life/Workflow/blob/main/docs/troubleshooting.md" target="_blank" rel="noopener noreferrer">troubleshooting guide</a>, including messages you see when Workflow starts.</p>
 </section>
 
@@ -287,6 +311,8 @@
   <dl>
     <dt>Start</dt>
     <dd>Open <b>Start &gt; Business Suite &gt; Workflow</b>, or double-click <b>Launch.cmd</b> in the program folder. On Linux, run <code>node server.mjs</code>.</dd>
+    <dt>Connect</dt>
+    <dd>To share records between the apps on Windows, open <b>Start &gt; Business Suite &gt; Connect the apps</b>, best before anyone uses them. The <a href="https://github.com/bartytime4life/Workflow/blob/main/docs/setup.md" target="_blank" rel="noopener noreferrer">setup guide</a> explains what it asks.</dd>
     <dt>Stop</dt>
     <dd>Close the black window that opened with it. After an automatic update there is no window, so restart the computer or use the steps in the <a href="https://github.com/bartytime4life/Workflow/blob/main/docs/uninstall.md#stop-workflow" target="_blank" rel="noopener noreferrer">uninstall guide</a>.</dd>
     <dt>Back up</dt>
@@ -310,7 +336,7 @@
 <section id="privacy">
   <h2>Who can see what</h2>
   <p>Everyone who signs in sees all tasks, notes, sales, quantities, and vendor and customer names. Customer invoices and credits never leave Ledger. Prices from a Sales export are never shown.</p>
-  <p>Workflow runs on your own computer. It has no cloud service, no tracking and no advertising.</p>
+  <p>Workflow runs on your own computer. It has no cloud service, no tracking and no advertising. Ask Qwen runs there too, and Workflow keeps neither the questions nor the answers.</p>
 </section>
 </main>
 </div>

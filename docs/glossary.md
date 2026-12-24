@@ -20,6 +20,9 @@ The letters tell you what a record is and where it lives. Numbers are never used
 | **PAY** | A payment to a vendor | Ledger |
 | **VEN** | A vendor | Purchasing Manager |
 | **CUS** | A customer | Ledger |
+| **WO** | A work order for a machine | Maintenance |
+| **MRQ** | A request to look at a spare part that runs low | Maintenance |
+| **CS** | A safety record, such as an inspection or an incident | Compliance & Safety |
 
 ## Work
 
@@ -60,6 +63,7 @@ The letters tell you what a record is and where it lives. Numbers are never used
 
 | Word | Meaning |
 | --- | --- |
+| **Ask Qwen** | The optional assistant for text. It runs on the host, with a program called Ollama |
 | **Backup** | A dated ZIP file with a copy of every app’s data |
 | **Batch** | One published file with one or more records. It never changes afterwards |
 | **Checksum**, **fingerprint** or **SHA-256** | A long number calculated from a file. If one character changes, the number changes |
@@ -69,6 +73,7 @@ The letters tell you what a record is and where it lives. Numbers are never used
 | **Manifest** | The list of all files an app has published, with their checksums |
 | **Outbox** | The folder in which one app publishes its records for the others |
 | **Site** | One business. All its apps share one site folder |
+| **Site ID** | The short name of the site in `site.json`, such as `smoky-hill-cycles`. It never changes |
 | **Site folder** or **data root** | The folder on the host that holds the outboxes and `site.json` |
 | **VPN** | A private connection into your office network from anywhere |
 

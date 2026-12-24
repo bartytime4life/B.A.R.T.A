@@ -9,6 +9,7 @@ New here? Take the [tour](tour.md), then [install](install.md) it. For everyday 
 | [Tour](tour.md) | What does it look like, and what does each page do? |
 | [Data gallery](gallery.md) | What can it show us, in charts and pictures? |
 | [One-page summary](workflow-brief.pdf) (PDF) | What can I print, or send to a colleague? |
+| [Follow the missing wheels](late-delivery.html) | Can I click through an example without installing anything? On GitHub, choose **Download raw file** and open the saved file |
 | [Questions and answers](faq.md) | Is it right for us? What does it need? What can it not do? |
 | [History](history.md) | How did it get here, and why does it work this way? |
 
@@ -30,13 +31,14 @@ New here? Take the [tour](tour.md), then [install](install.md) it. For everyday 
 | [What creates a task](tasks.md) | Why is this on my list, and what makes it go away? |
 | [Troubleshooting](troubleshooting.md) | What does this message mean, and how do I fix it? |
 | [Words we use](glossary.md) | What is a DS number? What is an outbox? |
+| [Ask Qwen](../QWEN.md) | What does the assistant on our own computer do, and what does it see? |
 
 ## Understand it
 
 | Guide | What it answers |
 | --- | --- |
 | [How it works](how-it-works.md) | What does it read, what does it store, and when does it look again? |
-| [The Business Suite](suite.md) | How do the apps fit together and link to each other? |
+| [The Business Suite](suite.md) | How do the apps fit together, and how are they connected? |
 | [Security and privacy](security.md) | Who can see what, and how is it protected? |
 
 ## Work on it

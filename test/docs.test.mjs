@@ -1,7 +1,7 @@
 // The guides, the help and the wiki make promises about the app. These tests
 // fail when a link breaks, or when the app gains something nobody described.
 import assert from 'node:assert/strict';
-import { readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { test } from 'node:test';
 import { kinds } from '../lib/steps.mjs';
 import { build, follow, groups, links, read } from '../scripts/wiki.mjs';
@@ -38,10 +38,10 @@ test('every guide is on the wiki and in the list of guides', () => {
 });
 
 test('the settings guide names every setting and invents none', () => {
-  const code = ['server.mjs', 'lib/config.mjs', 'lib/central-backup.mjs'].map(read).join('\n');
-  const settings = new Set([...code.matchAll(/env\.((?:WORKFLOW|CENTRAL)_[A-Z_]+)/g)].map(m => m[1]));
+  const code = ['server.mjs', 'lib/config.mjs', 'lib/central-backup.mjs', 'local-qwen.cjs'].map(read).join('\n');
+  const settings = new Set([...code.matchAll(/env\.((?:WORKFLOW|CENTRAL|SUITE)_[A-Z_]+)/g)].map(m => m[1]));
   for (const app of ['SALES', 'DESK', 'PURCHASING', 'SHIPPING', 'LEDGER', 'OPERATIONS']) settings.add(`WORKFLOW_${app}_URL`);
-  const described = new Set([...read('docs/settings.md').matchAll(/`((?:WORKFLOW|CENTRAL)_[A-Z_]+)`/g)].map(m => m[1]));
+  const described = new Set([...read('docs/settings.md').matchAll(/`((?:WORKFLOW|CENTRAL|SUITE)_[A-Z_]+)`/g)].map(m => m[1]));
   assert.deepEqual([...described].sort(), [...settings].sort());
 });
 
@@ -68,6 +68,12 @@ test('the help page has every topic and nothing that needs a server', () => {
   for (const topic of [...views, 'start', 'sign-in', ...[...page.matchAll(/href="#([^"]+)"/g)].map(m => m[1])]) assert(topics.has(topic), topic);
   assert.doesNotMatch(page, /<script|<style| style=| on\w+=|(?:src|href)="\//);
   for (const [, link] of page.matchAll(/href="https:\/\/github\.com\/bartytime4life\/Workflow\/blob\/main\/([^"]+)"/g)) follow('README.md', link);
+});
+
+test('the files the customer demo kit copies are still here', () => {
+  // Central Storage Backup packs these for people who want to look without installing anything.
+  for (const file of ['docs/late-delivery.html', 'docs/workflow-brief.pdf', 'docs/screens/my-work.webp'])
+    assert(existsSync(new URL('../' + file, import.meta.url)), file);
 });
 
 test('the pictures are safe to show and small enough for the suite’s installer', () => {

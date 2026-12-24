@@ -19,6 +19,7 @@ Take work, finish it and see why it is on your list.<br><br>
 <a href="user-guide.md">User guide</a><br>
 <a href="tasks.md">What creates a task</a><br>
 <a href="user-guide.md#how-tasks-finish">How tasks finish</a><br>
+<a href="user-guide.md#ask-qwen">Ask Qwen</a><br>
 <a href="glossary.md">Words we use</a><br>
 <a href="troubleshooting.md">Troubleshooting</a></td>
 <td width="33%" valign="top"><h3>I look after it</h3>
@@ -56,11 +57,11 @@ A late delivery, from “four days late” to done, in 40 seconds. [Read what ha
 
 It is a complete little company with fictional records. Click on anything. Everything resets when you close it. When you are ready, [install it for real](install.md).
 
-## One of eight apps
+## Part of a suite
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/suite-dark.svg">
-  <img src="art/suite-light.svg" width="100%" alt="Sales sends orders to Production Demand Desk. Demand Desk, Purchasing Manager, Shipping and Receiving, and Ledger add files to one shared folder. Workflow and Operations only read them. Central Storage Backup installs, updates and backs up every app.">
+  <img src="art/suite-light.svg" width="100%" alt="Sales sends orders to Production Demand Desk. Demand Desk, Purchasing Manager, Shipping and Receiving, and Ledger add files to one shared folder. Workflow and Operations only read them. Maintenance, Compliance and Safety, and Continuing Education and Training send their own tasks to Workflow. Central Storage Backup installs, updates and backs up every app.">
 </picture></p>
 
 Workflow works alone and gets better with each app you add. [See what each one brings](suite.md#which-ones-do-you-need).

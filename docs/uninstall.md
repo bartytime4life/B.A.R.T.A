@@ -70,15 +70,19 @@ Moving `status.json` is the step people miss. It is the backup’s memory of wha
 
 ### 5. Remove the settings
 
-This removes Workflow’s own settings and the links other apps have to it. It lists each one. If it prints nothing, there were none.
+This removes Workflow’s own settings, the links other apps have to it, and the account they use to [send tasks](setup.md#let-other-apps-send-tasks). It lists each one. If it prints nothing, there were none.
 
 ```powershell
+$others = 'SALES_WORKFLOW_URL', 'PURCHASING_WORKFLOW_URL', 'TRAINING_WORKFLOW_URL',
+  'WF_URL', 'WF_SITE', 'WF_LOGIN', 'WF_PASSWORD', 'WF_DUTY'
 [Environment]::GetEnvironmentVariables('User').Keys |
-  Where-Object { $_ -like 'WORKFLOW_*' -or $_ -in 'SALES_WORKFLOW_URL', 'PURCHASING_WORKFLOW_URL' } |
+  Where-Object { $_ -like 'WORKFLOW_*' -or $_ -in $others } |
   ForEach-Object { "Removing $_"; [Environment]::SetEnvironmentVariable($_, [NullString]::Value, 'User') }
 ```
 
 You can also delete them by hand. Search the Start menu for **Edit environment variables for your account**.
+
+If Maintenance, Compliance & Safety or Training sent tasks to Workflow, close these apps and start them again. Until then Training keeps trying, and warns people that its tasks may be out of sync.
 
 If the team used a web address, also remove Workflow’s block from the Caddyfile, its name from your internal DNS and its firewall rule.
 
@@ -110,7 +114,8 @@ Skip the first three lines if you never set up the service, and stop Workflow wi
 | Node.js and Python | The other apps run on them | No, while any other app is installed |
 | The **Central Storage Backup** and **Business Suite Updates** tasks | They protect and update the other apps | No, while any other app is installed |
 | A line in the update status that says **Workflow: deferred** | The updater remembers that it was installed | No. The other apps keep updating |
-| A **Workflow** link in Sales or Purchasing on the same computer | Both apps link to the usual local address | It stops working and does no harm |
+| A **Workflow** link in Sales, Purchasing or Training on the same computer | These apps link to the usual local address | It stops working and does no harm |
+| Ollama and the setting `SUITE_QWEN_MODEL`, if you use [Ask Qwen](user-guide.md#ask-qwen) | Every app in the suite can use them | No, while another app uses them |
 
 ### If Workflow was the only app
 
@@ -124,7 +129,7 @@ After that you can delete the folder **Business-Central-storage-Backup** next to
 
 ### If you are removing every app
 
-Save the data of each app first, because some keep it inside their program folder. The Sales guide has [the steps for the whole suite](https://github.com/bartytime4life/Sales/blob/main/docs/uninstall.md#remove-the-whole-suite), in the right order. Workflow’s own data is the folder `.workflow` in your user folder.
+Save the data of each app first, because some keep it [inside their program folder](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/suite.md#where-each-app-keeps-its-records). The backup guide has [the steps for the whole suite](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/uninstall.md#remove-the-whole-suite), in the right order. Workflow’s own data is the folder `.workflow` in your user folder.
 
 ## If the backup complains
 
@@ -143,7 +148,9 @@ Until this is fixed no app is backed up or updated, so do not leave it for later
 
 1. If you still have **Workflow removed**, move **Data** back to `.workflow` in your user folder first. Your accounts, tasks and history return with it.
 2. Run [the suite installer](install.md#windows-the-whole-suite) again. It puts back what is missing and leaves the other apps alone. With a ZIP installation, move **Program** back to where it was.
-3. Start Workflow and select **Back up now**.
+3. Give Workflow its shared folder again, if it had one. Without it, Workflow does not start with the old data. Open **Start > Business Suite > Connect the apps** and press **Enter** at each question, or [set `WORKFLOW_DATA_ROOT` yourself](setup.md#by-hand).
+4. If other apps sent tasks to Workflow, [set that up again](setup.md#let-other-apps-send-tasks) with the same address, username and password as before.
+5. Start Workflow and select **Back up now**.
 
 If the folder is gone, [restore the data from your last backup](backup-and-updates.md#restore-a-backup).
 

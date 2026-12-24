@@ -33,6 +33,20 @@ async function exercise(width, height) {
     const wide = await page.evaluate(() => ['html','main','dialog[open]','.panel','.help table'].flatMap(s =>
       [...document.querySelectorAll(s)].filter(el => el.scrollWidth > el.clientWidth + 1).map(el => [s, el.scrollWidth, el.clientWidth])));
     assert.deepEqual(wide, [], `${name} is wider than the ${width} pixel screen`);
+    // The Ask Qwen button floats above the page. At the end of a page it must not cover anything.
+    const covered = await page.evaluate(() => {
+      const button = document.querySelector('suite-qwen')?.shadowRoot.querySelector('.launch'), before = scrollY;
+      if (!button || document.querySelector('dialog[open]')) return [];
+      scrollTo({ top:document.documentElement.scrollHeight, behavior:'instant' });
+      const a = button.getBoundingClientRect();
+      const under = [...document.querySelectorAll('main *')].filter(el => {
+        const b = el.getBoundingClientRect();
+        return !el.children.length && b.width && b.right > a.left && b.left < a.right && b.bottom > a.top && b.top < a.bottom;
+      }).map(el => el.textContent.trim().slice(0, 40));
+      scrollTo({ top:before, behavior:'instant' });
+      return under;
+    });
+    assert.deepEqual(covered, [], `Ask Qwen covers part of ${name} on the ${width} pixel screen`);
   }
   try {
     await page.goto(`http://127.0.0.1:${server.address().port}/`);

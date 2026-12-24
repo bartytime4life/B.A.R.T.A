@@ -4,7 +4,7 @@ Workflow reads the records of the other apps and asks one question about each: d
 
 Nobody types these tasks in, and nobody has to tick them off. The exceptions are marked **You confirm**. Those are about something no app shares, so a person says when they are done.
 
-**Find your duty:** [Buyer](#buyer) · [Purchase approver](#purchase-approver) · [Receiver](#receiver) · [Planner](#planner) · [Shipper](#shipper) · [Sales / requester](#sales--requester) · [Payables clerk](#payables-clerk) · [Payment approver](#payment-approver) · [Site admin](#site-admin)
+**Find your duty:** [Buyer](#buyer) · [Purchase approver](#purchase-approver) · [Receiver](#receiver) · [Planner](#planner) · [Shipper](#shipper) · [Sales / requester](#sales--requester) · [Payables clerk](#payables-clerk) · [Payment approver](#payment-approver) · [Site admin](#site-admin) · [Sent by other apps](#sent-by-other-apps)
 
 ## Buyer
 
@@ -120,6 +120,17 @@ These come only from a report that [Operations](operations.md) saved with extra 
 | **Identifier collision**, **Currency differs**, **Unit differs** | Two apps disagree about a number, a currency or a unit | The records agree |
 | **Requester and approver IDs coincide** | The same person requested a purchase and approved its payment | Someone reviews it and closes it with the reason |
 | **Sole-operator mode observed** | A record was approved by one person working alone | The same |
+
+## Sent by other apps
+
+Maintenance, Compliance & Safety, and Training keep their records to themselves and [send a task](suite.md#tasks-from-other-apps) when there is something to do. Workflow cannot look at the records behind these tasks, so it treats them like tasks you typed in.
+
+| Task | Comes from | For | Finishes when |
+| --- | --- | --- | --- |
+| **WO-0001 / Investigate coolant leak** | Maintenance, when somebody sends a work order to another department | The duty that fits the department | Somebody selects **Mark done** |
+| **Review stock / BRG-22** | Maintenance, when a spare part runs low and somebody asks for a review | **Buyer** | The same |
+| **Review safety record CS-0001** | Compliance & Safety, when somebody sends a record | **Site admin** | The same. The record there has to be closed separately |
+| **Training #1 · Lift truck evaluation** | Training, by itself, and again 30 days before each renewal | **Site admin**, or [another duty](setup.md#let-other-apps-send-tasks) | The learner passes. Marking it done by hand does not count as a pass |
 
 ## Good to know
 

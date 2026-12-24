@@ -7,21 +7,45 @@
 3. [Share it with the team](#share-it-with-the-team)
 4. [Link the apps to each other](#link-the-apps-to-each-other)
 
-Two extras are optional: [a Sales export](#add-a-sales-export) for orders that have not reached production, and [a nightly Operations report](#save-a-nightly-operations-report).
+The rest is optional:
+
+- [Let other apps send tasks](#let-other-apps-send-tasks), for Maintenance, Compliance & Safety and Training
+- [Add a Sales export](#add-a-sales-export), for orders that have not reached production
+- [Set up Ask Qwen](#set-up-ask-qwen), an assistant that runs on your own computer
+- [Save a nightly Operations report](#save-a-nightly-operations-report)
 
 ## Connect the other apps
 
 The apps share one folder, called the site folder. Each app publishes its records there, and Workflow reads them.
 
-### 1. Find the site folder
+| You have | Use |
+| --- | --- |
+| Windows with the whole suite, and no shared folder yet | [Connect the apps](#on-windows-with-one-shortcut), one shortcut for all of them |
+| Only some of the apps, Linux, or a shared folder that is already in use | [Your own settings](#by-hand) |
 
-If Sales, Purchasing or Operations already uses one, you have it. It contains `site.json` and a folder named `outbox`.
+### On Windows, with one shortcut
+
+Do this before you open the other apps for the first time. Then they keep their records in the right place from the start.
+
+1. Open **Start > Business Suite > Connect the apps**. If it is not there, [run the newest installer](backup-and-updates.md#get-the-newer-apps) once.
+2. Press **Enter** to accept the folder `C:\SiteData`. Type the name of your business. Press **Enter** again if the time zone it suggests is right.
+3. Close the apps that are open and start them again. In Demand Desk, choose **Restart desk** in the tray menu. Create the first account in each app that asks for one.
+4. Create your desk in Demand Desk. Then open **Connect the apps** once more and type the ID shown after the desk’s name. Now Sales can send orders there.
+5. Turn on sharing in Demand Desk and in Ledger, as described in [Enable the feeds](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#enable-the-feeds).
+6. [Check the connections](#check-the-connections).
+
+The shortcut checks everything before it changes anything. If something is in the way, it says what and stops. The usual reason is an app that already has records in its old place. The message then lists the files to move.
+
+> [!IMPORTANT]
+> Decide on the folder, the business name and the desk with care. The apps stay with the first site they were connected to, and only one desk can ever publish there.
+
+### By hand
+
+**1. Find the site folder.** If Sales, Purchasing or Operations already uses one, you have it. It contains `site.json` and a folder named `outbox`.
 
 If not, create it by following [Prepare one site](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#prepare-one-site) and [Enable the feeds](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#enable-the-feeds). Those steps cover every app in the right order.
 
-### 2. Point Workflow at it
-
-**Windows.** Save the folder as a permanent setting. Paste this into PowerShell with your own path:
+**2. Point Workflow at it.** On Windows, save the folder as a permanent setting. Paste this into PowerShell with your own path:
 
 ```powershell
 [Environment]::SetEnvironmentVariable('WORKFLOW_DATA_ROOT', 'C:\SiteData', 'User')
@@ -29,18 +53,15 @@ If not, create it by following [Prepare one site](https://github.com/bartytime4l
 
 Then [stop Workflow](uninstall.md#stop-workflow) and start it again from the Start menu or with **Launch.cmd**.
 
-> [!IMPORTANT]
-> Point all the apps at the same folder before you rely on the daily backup, then check that the backup lists the apps you use. An app whose data has been backed up once must keep it there, or the backup fails. [More about this](backup-and-updates.md#when-the-apps-share-a-folder).
-
-**Linux.** Add the setting in front of the command, or as an `Environment=` line in [the service file](install.md#start-it-with-the-computer).
+On Linux, add the setting in front of the command, or as an `Environment=` line in [the service file](install.md#start-it-with-the-computer).
 
 ```sh
 WORKFLOW_DATA_ROOT=/srv/site-data node server.mjs
 ```
 
-Workflow only needs permission to read this folder. Keep it on the computer’s own disk, not in a synced folder.
+Workflow only needs permission to read this folder. Keep it on the computer’s own disk, not in a synced folder. Point all your apps at the same one, because [the backup](backup-and-updates.md#when-the-apps-share-a-folder) stops if two apps disagree.
 
-### 3. Check the connections
+### Check the connections
 
 Open **Connections** and select **Refresh**.
 
@@ -54,7 +75,7 @@ Open **Connections** and select **Refresh**.
 | **Computed here** | Workflow ran the Operations checks itself | Nothing. This is normal without a saved report |
 | **No files** | This app has not published anything | Turn on publishing in that app, or ignore it if you do not use the app |
 | **Check files** | Something in the files is damaged or does not add up | Open that app and publish again. Never edit the files by hand |
-| **Not connected** | Workflow has no site folder | Check step 2 and restart Workflow |
+| **Not connected** | Workflow has no site folder | Check the setting `WORKFLOW_DATA_ROOT` and restart Workflow |
 
 > [!NOTE]
 > The first site you connect stays tied to this Workflow. That keeps tasks from one business out of the list of another. To follow a second site, use a second `WORKFLOW_HOME` and a second port.
@@ -75,13 +96,13 @@ Every task belongs to a duty, such as Buyer or Receiver. **My work** shows the t
 | --- | --- |
 | **Planner** | Changed requirements and customer returns |
 | **Sales / requester** | Delivery promises, bookings and what a customer wants done with a return |
-| **Buyer** | Requesting parts, sending orders and chasing late deliveries |
+| **Buyer** | Requesting parts, sending orders, chasing late deliveries and settling damaged goods |
 | **Purchase approver** | Requests and orders that wait for a decision |
-| **Receiver** | Matching what arrived to what was ordered |
+| **Receiver** | Matching what arrived to what was ordered, and stock that went back to a vendor |
 | **Shipper** | Packing, shipping and pickups |
-| **Payables clerk** | Vendor bills, and checking that shipped goods were billed |
+| **Payables clerk** | Vendor bills and credits, and checking that shipped goods were billed |
 | **Payment approver** | Approving bills and checking what is still owed |
-| **Site admin** | Files that fail their checks, and who approves what |
+| **Site admin** | Files that fail their checks, who approves what, and tasks from Safety and Training |
 
 One person can have several duties. Make sure each duty has somebody. Otherwise its tasks only appear under **All work**. [What creates a task](tasks.md) lists every task by duty.
 
@@ -157,9 +178,47 @@ Tasks and records have an **Open** link that takes people to the right app. On t
 
 Use each app’s HTTPS address without a slash at the end, such as `https://buy.example.internal`. Demand Desk and Operations only open on the server itself, so leave them out.
 
-To link back to Workflow, set `SALES_WORKFLOW_URL` for Sales and `PURCHASING_WORKFLOW_URL` for Purchasing to Workflow’s address. [The Business Suite](suite.md#links-between-the-apps) shows every link in one table.
+To link back to Workflow, set `SALES_WORKFLOW_URL` for Sales, `PURCHASING_WORKFLOW_URL` for Purchasing and `TRAINING_WORKFLOW_URL` for Training to Workflow’s address. [The Business Suite](suite.md#links-between-the-apps) shows every link in one table.
 
 A link opens the app’s front page. People still sign in there with that app’s own account.
+
+## Let other apps send tasks
+
+Maintenance, Compliance & Safety, and Continuing Education & Training do not use the shared folder. They sign in to Workflow with an account of their own and add a task when there is something to do. [The Business Suite](suite.md#tasks-from-other-apps) shows what each one sends.
+
+First [connect the shared folder](#connect-the-other-apps), because these apps check that they reach the right business. If you want [a web address](#share-it-with-the-team), set that up first as well. Training stays with the address it used first and refuses to start with a different one.
+
+1. In Workflow, open **Team** and select **Add member**. Enter a name such as `apps` and a long password, choose **Member** and leave the duties empty. One account is enough for all three apps.
+2. On the computer that runs the apps, search the Start menu for **Edit environment variables for your account**. Under **User variables**, add these with **New**:
+
+   | Variable | Value |
+   | --- | --- |
+   | `WF_URL` | Workflow’s address without a slash at the end: `http://127.0.0.1:4370`, or your web address once you have one |
+   | `WF_SITE` | Your site ID, such as `smoky-hill-cycles`. You find it after `"site"` in the file `site.json`, which is in the shared folder |
+   | `WF_LOGIN` | The username of the new account |
+   | `WF_PASSWORD` | Its password |
+   | `WF_DUTY` | Usually left out. Training tasks then go to the **Site admin**. For another duty, enter `planner`, `requester`, `buyer`, `purchase_approver`, `receiver`, `shipper`, `payables_clerk` or `payment_approver` |
+
+3. Close the three apps and start them again.
+4. Try each one with a real record:
+
+   | App | Do this there | You should see |
+   | --- | --- | --- |
+   | Maintenance | Open a work order, choose an app under **Send review to** and select **Prepare draft**. Then open **Business apps** and select **Send to Workflow** | The task number beside the draft, and the task in Workflow |
+   | Compliance & Safety | Open a record and select **Send review to Workflow** | The task number in the record, and the task in Workflow |
+   | Training | Sign in as a manager, open **Account** and select **Run integration test** | A passed test. It uses made-up records that never reach your list |
+
+- **Keep the password to yourself.** Windows stores these settings as plain text for your account. Use a password that opens nothing else.
+- **With a web address,** the three apps have to trust its certificate. Add the variable `NODE_EXTRA_CA_CERTS` with the full path of the root certificate you installed on your devices, such as `C:\Certificates\root.crt`.
+- **Everyone in Maintenance can read along.** Its page **Business apps** shows the titles of Workflow’s tasks and where each sale stands to all its users.
+- **Training starts at once.** It sends a task for every training that is still open, so look through the assignments there before you connect it.
+- **To stop,** remove the `WF_` variables, restart the three apps and disable the account under **Team**.
+
+On Linux, add the same variables to the service file of each app.
+
+### Training integration test
+
+Training checks the connection by itself after each update, and a manager can check it at any time. Workflow gives each check a separate list in memory, which works by the same rules as the real one. Its tasks never appear on the shared list, and their numbers mean nothing outside the check. The list is deleted when the check ends, or after two minutes if it was interrupted. There is nothing to clean up. If Training says that Workflow has to be updated first, [update Workflow](backup-and-updates.md#updates) and try again.
 
 ## Add a Sales export
 
@@ -175,6 +234,23 @@ Sales orders reach Workflow by themselves once they are sent to Demand Desk. An 
 - The file must be an unchanged Sales export with up to 10,000 orders and 8 MB. Exports from the Sales demo are refused.
 - To stop using it, remove the setting and restart.
 
+## Set up Ask Qwen
+
+**Ask Qwen** is a button at the bottom right of every page. It answers questions about text you give it, for example to turn a long note into a checklist. The answer comes from an AI model on your own computer, and nothing goes to the internet. Without that model, the button only shows a short message, and everything else works as usual.
+
+1. Install [Ollama](https://ollama.com/download) on the computer that runs Workflow. It is free and needs no account.
+2. Open a terminal there and download a model that fits the computer:
+
+   | Computer | Command | Download |
+   | --- | --- | ---: |
+   | Ordinary office computer | `ollama pull qwen2.5-coder:latest` | 4.7 GB |
+   | At least 32 GB of memory, better with a strong graphics card | `ollama pull qwen4:latest` | About 37 GB |
+
+3. Workflow uses `qwen4:latest` unless you say otherwise. For the smaller model, set `SUITE_QWEN_MODEL` to `qwen2.5-coder:latest` and restart Workflow. [Make a setting stick](settings.md#make-a-setting-stick) shows how.
+4. Open **Ask Qwen**, select **Use example**, then **Ask locally**. The first answer can take a few minutes.
+
+To switch the assistant off, set `SUITE_QWEN_MODEL` to `off`. The setting counts for every app in the suite that runs under your account. The [user guide](user-guide.md#ask-qwen) explains how to use it, and [Security](security.md#the-local-assistant) what it can and cannot see.
+
 ## Save a nightly Operations report
 
 Workflow includes the [Operations checks](operations.md) and runs them itself, so you do not need this. If you use the Operations app and want its own dated report each night, start it from its folder:
@@ -186,7 +262,3 @@ node server.mjs --watch --root /srv/site-data
 Workflow uses the saved report while it matches the records. When the records are newer, Workflow runs its own check and says so under **Connections**.
 
 **Next:** [the user guide](user-guide.md), or [all settings](settings.md) on one page.
-
-## Training integration test
-
-A Training manager can run the check from Account on a connected Training server. Workflow authenticates the configured non-viewer account and matches the site. Each test session gets its own in-memory board using the regular task rules. Its numbers are local to that run. Test tasks cannot appear on the shared board. Closing the check or signing out releases the board. Abandoned runs expire after two minutes. The test needs no restart or manual deletion.

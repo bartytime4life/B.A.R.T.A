@@ -63,7 +63,7 @@ A bill for goods that never arrived shows up as a task, so someone looks before 
 <td width="50%" valign="top"><b>No false calm</b><br>
 If an app’s files are missing or damaged, its tasks stay open and say so. A quiet list never means “we could not check”.</td>
 <td width="50%" valign="top"><b>Records that stay yours</b><br>
-Everything runs on your own computer. Nothing is sent to a cloud service.</td>
+Everything runs on your own computer, even the optional text assistant. Nothing is sent to a cloud service.</td>
 </tr>
 </table>
 
@@ -164,12 +164,12 @@ Read [how it works](docs/how-it-works.md) for the details, or [what creates a ta
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/art/suite-dark.svg">
-  <img src="docs/art/suite-light.svg" width="100%" alt="Sales sends orders to Production Demand Desk. Demand Desk, Purchasing Manager, Shipping and Receiving, and Ledger add files to one shared folder. Workflow and Operations only read them. Central Storage Backup installs, updates and backs up every app.">
+  <img src="docs/art/suite-light.svg" width="100%" alt="Sales sends orders to Production Demand Desk. Demand Desk, Purchasing Manager, Shipping and Receiving, and Ledger add files to one shared folder. Workflow and Operations only read them. Maintenance, Compliance and Safety, and Continuing Education and Training send their own tasks to Workflow. Central Storage Backup installs, updates and backs up every app.">
 </picture></p>
 
 Every app keeps its own records and stays in charge of them:
 
-| App | What Workflow reads | What stays there |
+| App | What Workflow gets from it | What stays there |
 | --- | --- | --- |
 | [Sales](https://github.com/bartytime4life/Sales) | Order references through Demand Desk, and an optional order export | Quotes, orders and prices |
 | [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | Sales, the parts each one needs and returns it has counted | Plans and finished stock |
@@ -177,6 +177,9 @@ Every app keeps its own records and stays in charge of them:
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | Arrivals and shipments | Packing, dispatch and dock records |
 | [Ledger](https://github.com/bartytime4life/Accounting) | Vendor bills for shared orders, payments and optional customer names | Posting bills, invoices, credits and payments |
 | [Operations](https://github.com/bartytime4life/Operations) | Its checks for records that disagree | Scheduled reports |
+| [Maintenance](https://github.com/bartytime4life/Maintenance) | A task for each work order or low spare part that somebody sends over | Machines, work orders and spare parts |
+| [Compliance & Safety](https://github.com/bartytime4life/compliance-safety) | A task to review a record, without names or details | Inspections, incidents and hazards |
+| [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training) | A task for each training that is due | Courses, assessments and certificates |
 | [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) | Nothing. It backs Workflow up | Backups, the Windows installer and updates |
 
 You can start with one or two apps and add the rest later. Workflow also works alone, for tasks you type in yourself. See [the Business Suite](docs/suite.md) for how the apps link to each other.
@@ -185,14 +188,14 @@ You can start with one or two apps and add the rest later. Workflow also works a
 
 | You have | Do this | Guide |
 | --- | --- | --- |
-| Windows, and you want every app | Run [BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe), then open **Start > Business Suite > Workflow** | [Windows, the whole suite](docs/install.md#windows-the-whole-suite) |
+| Windows, and you want every app | Run the setup file from the [newest release of the suite](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest), then open **Start > Business Suite > Workflow** | [Windows, the whole suite](docs/install.md#windows-the-whole-suite) |
 | Windows, and you want only Workflow | [Download the ZIP](https://github.com/bartytime4life/Workflow/archive/refs/heads/main.zip), unblock it, extract it to a folder you will keep, and double-click **Launch.cmd** | [Windows, only Workflow](docs/install.md#windows-only-workflow) |
 | Linux | Install Node.js 24, download Workflow and run `node server.mjs` | [Linux](docs/install.md#linux) |
 
-Then open [Workflow](http://127.0.0.1:4370/) on that computer and create the first manager account. Next, [connect the other apps and share it with the team](docs/setup.md).
+Then open [Workflow](http://127.0.0.1:4370/) on that computer and create the first manager account. Next, [connect the other apps and share it with the team](docs/setup.md). With the whole suite on Windows, one shortcut connects all the apps that share records.
 
 > [!NOTE]
-> The Windows installer is not signed yet, so Windows may ask you to confirm it. The [install guide](docs/install.md#check-the-download) shows how to check the download first.
+> The setup file is not signed yet, so Windows may ask you to confirm it. The [install guide](docs/install.md#check-the-download) shows how to check the download first.
 
 ## Uninstall
 
@@ -222,19 +225,16 @@ Workflow never changes the other apps’ records, so removing it loses nothing b
 | [Data gallery](docs/gallery.md) | [Connect and share](docs/setup.md) | [What creates a task](docs/tasks.md) | [The Business Suite](docs/suite.md) |
 | [Questions and answers](docs/faq.md) | [Settings](docs/settings.md) | [Troubleshooting](docs/troubleshooting.md) | [Security and privacy](docs/security.md) |
 | [History](docs/history.md) | [Backups and updates](docs/backup-and-updates.md) | [Words we use](docs/glossary.md) | [Development](docs/development.md) |
-| | [Uninstall](docs/uninstall.md) | | [Bundled Operations checks](docs/operations.md) |
+| | [Uninstall](docs/uninstall.md) | [Ask Qwen](QWEN.md), a local assistant | [Bundled Operations checks](docs/operations.md) |
 
 The same guides are on the [wiki](https://github.com/bartytime4life/Workflow/wiki), which is easier to browse. Help is also inside the app. Select the question mark on any page, or double-click **Help.cmd** in the program folder when Workflow is not running.
 
 ## For developers
 
-Node.js 24, no packages to install, one SQLite database. Run `npm run check` for the tests, which need no network and use fictional records. The [development guide](docs/development.md) covers the layout of the code, the browser and cross-app tests, and how the pictures and the wiki are made.
+Node.js 24, no packages to install, one SQLite database. Run `npm run check` for the tests, which need no network and use fictional records. The [development guide](docs/development.md) covers the layout of the code, the browser and cross-app tests, and how the pictures and the wiki are made. [The suite map](BUSINESS-SUITE.md) says which repository owns what, and [AGENTS.md](AGENTS.md) has the ground rules for coding assistants.
 
 ---
 
 Built by [Barta AI Solutions](https://bartaaisolutions.com). Get in touch there about setup or a version for your business.
 
 Smoky Hill Cycles is a made-up company. So are the people and the records in every picture.
-
-
-[Ask Qwen locally with Ollama](QWEN.md)

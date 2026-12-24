@@ -10,7 +10,7 @@ npm run check              # syntax and unit tests, no network needed
 ```
 
 > [!WARNING]
-> A change on `main` reaches users. The Windows suite collects the newest `main` of every app, and installed computers update themselves within minutes. Work on a branch and merge only when all checks are green.
+> A change on `main` reaches users. The Windows suite collects the newest `main` of every app as soon as its checks have passed, and installed computers update themselves within minutes. Work on a branch and merge only when all checks are green.
 
 **On this page:** [Where things are](#where-things-are) · [Files that belong to others](#files-that-belong-to-others) · [Tests](#tests) · [Add a task rule](#add-a-task-rule) · [Pictures and screenshots](#pictures-and-screenshots) · [The guides and the wiki](#the-guides-and-the-wiki) · [House rules](#house-rules)
 
@@ -18,6 +18,7 @@ npm run check              # syntax and unit tests, no network needed
 
 ```text
 server.mjs          the web server, its routes and the 5-minute check
+local-qwen.cjs      passes a question to the assistant on this computer
 lib/
   config.mjs        reads the settings and refuses unsafe ones
   storage.mjs       opens the database, for one process only
@@ -31,6 +32,7 @@ lib/
   sales.mjs         reads the optional Sales export
   report.mjs        reads the optional saved Operations report
   demo.mjs          the sample company
+  training-checks.mjs  separate lists in memory for Training’s own test
 src/                the reader and the checks, copied from Operations
 public/             the page, its styles and the help
 docs/               these guides, the pictures and the shared contract
@@ -56,8 +58,16 @@ Some files are copies that must stay identical. Change them where they come from
 | --- | --- | --- |
 | `src/` and `docs/alignment/` | [Operations](https://github.com/bartytime4life/Operations) | [Bundled Operations checks](operations.md) |
 | `CentralStorage.zip`, `disk-drafts.js`, `suite-drafts.cjs`, `suite-restart.cjs`, `restart-client.js`, `Install-Backup.ps1`, `install-backup.cjs`, `Ensure-Node.ps1`, `Ensure-Python.ps1`, `Install.cmd`, `lib/central-backup.mjs` | [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) | Change them there. It rolls them out to every app |
+| `local-qwen.cjs`, `public/qwen.js` and `public/qwen.css` | Seven apps of the suite have a copy | Only the words about Workflow differ. Change all of them in the same round |
+| `BUSINESS-SUITE.md` | The same text is in nine repositories | Change it in all of them |
 
-Other repositories rely on Workflow’s settings, its API and the path `docs/setup.md`. Keep them stable, or change the others in the same round.
+Other repositories rely on these. Keep them stable, or change the others in the same round:
+
+- Workflow’s settings and its API. Maintenance, Compliance & Safety, and Training send their tasks through it, and tests in Sales and Maintenance start a Workflow of their own.
+- The path `docs/setup.md`, which the guides of the other apps link to.
+- `docs/late-delivery.html`, `docs/workflow-brief.pdf` and `docs/screens/my-work.webp`. They go into the [customer demo kit](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/suite/README.md#customer-demo-kit) under these names.
+
+[BUSINESS-SUITE.md](../BUSINESS-SUITE.md) says which repository owns what, and [AGENTS.md](../AGENTS.md) has the ground rules for coding assistants.
 
 ## Tests
 
@@ -70,7 +80,7 @@ Other repositories rely on Workflow’s settings, its API and the path `docs/set
 | `npm run test:dock -- <folder>` | Returns, a held pickup and a canceled vendor return from the real dock app lead to the right task | The other apps |
 | `npm run test:purchasing -- <folder>` | An order in the real Purchasing Manager goes through two reviews, issue and a partial receipt until nothing is left to do | The other apps |
 | `npm run test:purchase-cycle -- <folder>` | One purchase, step by step, through a running Workflow and the real Purchasing Manager and Operations | The other apps |
-| `npm run test:suite -- <folder>` | One order through all six other business apps, followed by one task list | The other apps |
+| `npm run test:suite -- <folder>` | One order through Sales, Demand Desk, Purchasing, Shipping, Ledger and Operations, followed by one task list | The other apps |
 
 The browser tests use a tool that is not part of the app:
 

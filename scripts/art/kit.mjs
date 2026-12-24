@@ -25,7 +25,7 @@ export const themes = {
     ink:'#e9f3ef', dim:'#a5bab3', soft:'#7f978f', accent:'#6fd0ae', brand:'#1b5a4c', brandInk:'#ffffff', lime:'#cdf58b',
     good:'#173d31', goodInk:'#8fe0bf', bad:'#46231d', badInk:'#ffb6a6', warn:'#43331a', warnInk:'#f3cf8c',
     late:'#cc4631', soon:'#cd9130', later:'#35a585', none:'#5f776f', onSoon:'#20160a', onLater:'#06231b', onNone:'#ffffff',
-    sales:'#9785f2', desk:'#2f9d7e', purchasing:'#d9782f', shipping:'#4b94e0', ledger:'#d6619a', operations:'#8ba39b', central:'#8ba39b'
+    sales:'#9785f2', desk:'#2f9d7e', purchasing:'#d9782f', shipping:'#4b94e0', ledger:'#d6619a', operations:'#64807a', central:'#8ba39b'
   }
 };
 
@@ -37,6 +37,9 @@ export const icons = {
   ledger:'M5 3h14v18l-2.8-1.7L13.4 21 12 20l-1.4 1-2.8-1.7L5 21zM9 8h6M9 12h6',
   operations:'M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0M15.5 15.5 21 21M7.8 10.6l1.9 1.9 3.5-4',
   central:'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
+  maintenance:'M20.3 7.4a5.2 5.2 0 0 1-6.9 6l-6 6a2 2 0 0 1-2.8-2.8l6-6a5.2 5.2 0 0 1 6-6.9l-2.9 2.9.6 2.8 2.8.6z',
+  safety:'M12 3l7.5 2.7v5.6c0 4.5-3 8-7.5 9.7-4.5-1.7-7.5-5.2-7.5-9.7V5.7zM8.7 12l2.4 2.4 4.3-4.8',
+  training:'M12 5 2 9.6l10 4.6 10-4.6zM6.2 11.8v4.3c0 1.4 2.6 2.6 5.8 2.6s5.8-1.2 5.8-2.6v-4.3M22 9.6v5.2',
   folder:'M3 5.5h6l2 2.5h10v11H3z', person:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM4.5 20.5a7.5 7.5 0 0 1 15 0',
   check:'M5 12.5l4.5 4.5L19 7', lock:'M6 11h12v9.5H6zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11',
   monitor:'M3 4h18v12H3zM8 20.5h8M12 16v4.5', phone:'M7 2.5h10v19H7zM11 18.5h2',

@@ -329,3 +329,11 @@ input[type=checkbox] { width:17px; height:17px; flex:none; accent-color:var(--ac
   .counts b { font-size:14px }
   .counts small { font-size:12px }
 }
+/* The Ask Qwen button floats at the bottom right, higher up on a phone. Pages end
+   above it, so the last row can always be read and selected. On a phone, short
+   messages appear above it too. */
+main { padding-bottom:calc(72px + env(safe-area-inset-bottom)) }
+@media(max-width:600px){
+  main { padding-bottom:calc(124px + env(safe-area-inset-bottom)) }
+  #notice { bottom:calc(120px + env(safe-area-inset-bottom)) }
+}

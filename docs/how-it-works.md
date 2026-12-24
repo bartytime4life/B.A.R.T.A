@@ -22,6 +22,8 @@ Each app publishes its own records into the shared site folder. Workflow reads f
 
 It can also read two extras: a report saved by Operations in `reconcile`, and [an order list exported from Sales](setup.md#add-a-sales-export).
 
+Maintenance, Compliance & Safety, and Training work differently. They publish no files and [send their tasks to Workflow](suite.md#tasks-from-other-apps) themselves.
+
 Workflow never opens another app’s database. It sees only what that app chose to publish.
 
 ## How it knows the files are right
@@ -117,6 +119,6 @@ Workflow reads the current records and brings the list up to date. Notes and han
 
 ### Does it use artificial intelligence?
 
-No. Every task comes from [a written rule](tasks.md) that gives the same answer each time.
+Not to find or finish tasks. Every task comes from [a written rule](tasks.md) that gives the same answer each time. The optional assistant, [Ask Qwen](user-guide.md#ask-qwen), only works with text that somebody puts into its window. It runs on your own computer and cannot change anything.
 
 **Next:** [the Business Suite](suite.md), or [security and privacy](security.md).

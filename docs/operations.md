@@ -1,7 +1,5 @@
 # Bundled Operations checks
 
-When Operations saves a Drive-backed report, Workflow compares its optional `sourceDigest` with the four local outboxes. The full `digest` still identifies the saved file and includes any additional evidence. Older reports continue to use `digest` for both purposes. Changed source files or expired dated controls cause Workflow to recalculate from local records. Workflow does not fetch private financial evidence from Drive.
-
 Workflow notices when two apps disagree because it carries the same checks as [Operations](https://github.com/bartytime4life/Operations). You do not need Operations for that. [What creates a task](tasks.md) explains the tasks they lead to. This page is for developers who refresh the copy.
 
 The files come from [bartytime4life/Operations at 1f18f3af626717122ee94f2eae56bcdb04f0d69d](https://github.com/bartytime4life/Operations/tree/1f18f3af626717122ee94f2eae56bcdb04f0d69d). Workflow includes the six unchanged modules needed to read and reconcile published outboxes and the complete [0.2.3 alignment contract](alignment/README.md).
@@ -10,6 +8,12 @@ The files come from [bartytime4life/Operations at 1f18f3af626717122ee94f2eae56bc
 - `report.mjs` builds the report using `reconcile.mjs`, `returns.mjs`, `dispatch.mjs` and `sales.mjs`.
 
 The Operations server, user interface, demo and scheduled report writer remain upstream. Workflow builds reports in memory. Its own task rules live in [lib/integration.mjs](../lib/integration.mjs).
+
+## Reports that Operations saved
+
+Operations can save a report together with a Drive review or extra financial evidence. To see whether such a report is still current, Workflow compares its `sourceDigest` with the four outboxes. The full `digest` also covers the extra evidence. Older reports have only the `digest`, which then serves both purposes.
+
+If the shared files have changed, or dated evidence has expired, Workflow runs the checks itself on the local records. It never fetches anything from Drive.
 
 ## Update the bundled files
 

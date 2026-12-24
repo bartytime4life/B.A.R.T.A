@@ -44,7 +44,13 @@ There is no built-in limit on accounts. It is made for the team of one business 
 
 ### Does it use artificial intelligence?
 
-No. Each task comes from a fixed rule that anyone can [read and check](tasks.md).
+Not for the tasks. Each one comes from a fixed rule that anyone can [read and check](tasks.md).
+
+There is one optional helper. [Ask Qwen](user-guide.md#ask-qwen) answers questions about text you give it, for example to turn a note into a checklist. It runs on your own computer, sees no records and changes nothing. You do not have to set it up, and you can [switch it off](settings.md#the-local-assistant).
+
+### Can repairs, safety and training be on the same list?
+
+Yes. Maintenance, Compliance & Safety, and Continuing Education & Training can [send their tasks](suite.md#tasks-from-other-apps) to Workflow. A leaking machine, a safety review and an expiring certificate then stand next to the late delivery, and nobody has to look in four places.
 
 ### What does it cost, and who can help us?
 

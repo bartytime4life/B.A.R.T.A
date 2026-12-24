@@ -90,14 +90,14 @@ At every stop somebody has to do something. Those are the tasks. [What creates a
 
 Nobody ticks it off. The records do. [How it works](how-it-works.md) explains each step.
 
-### Eight apps, one folder
+### Every app, one list
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/suite-dark.svg">
-  <img src="art/suite-light.svg" width="100%" alt="Sales sends orders to Production Demand Desk. Demand Desk, Purchasing Manager, Shipping and Receiving, and Ledger add files to one shared folder. Workflow and Operations only read them. Central Storage Backup installs, updates and backs up every app.">
+  <img src="art/suite-light.svg" width="100%" alt="Sales sends orders to Production Demand Desk. Demand Desk, Purchasing Manager, Shipping and Receiving, and Ledger add files to one shared folder. Workflow and Operations only read them. Maintenance, Compliance and Safety, and Continuing Education and Training send their own tasks to Workflow. Central Storage Backup installs, updates and backs up every app.">
 </picture></p>
 
-Four apps publish and two only read. See [the Business Suite](suite.md).
+Four apps add files to the shared folder, and two only read them. Three more send their tasks straight to Workflow. [The Business Suite](suite.md) explains each connection.
 
 ### Your own network, and no way in from outside
 
@@ -147,6 +147,9 @@ Good to know before you [install](install.md) or [uninstall](uninstall.md) it.
 </table>
 
 <p align="center"><img src="screens/phones.webp" width="100%" alt="Three phones showing My work, an open task and Order progress."></p>
+
+<p align="center"><a href="tour.md#a-helper-for-text"><img src="screens/ask-qwen.webp" width="440" alt="The Ask Qwen window with a short excerpt, a question and the button Ask locally."></a><br>
+<b>Ask Qwen.</b> An optional helper for text that runs on your own computer</p>
 
 [The tour](tour.md) walks through each page.
 

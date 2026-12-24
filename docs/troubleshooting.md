@@ -9,6 +9,9 @@ Find what you see, then follow the steps. Nothing here can harm your records.
 | You cannot sign in | [Signing in](#signing-in) |
 | A task is missing, wrong or will not close | [Tasks](#tasks) |
 | **Connections** shows **Check files** or **No files** | [Shared files](#shared-files) |
+| **Connect the apps** stops with a message | [Connect the apps](#connect-the-apps) |
+| Maintenance, Compliance & Safety or Training cannot send a task | [Tasks from other apps](#tasks-from-other-apps) |
+| **Ask Qwen** gives no answer | [Ask Qwen](#ask-qwen) |
 | The backup says **Failed** | [Backup messages](#backup-messages) |
 
 ## It does not start
@@ -122,6 +125,49 @@ Open **Connections**. A card with **Check files** shows the exact reason. All ta
 > [!CAUTION]
 > Never correct a number inside a shared file. Every app would refuse the whole file. Correct the record in the app it belongs to, and the app shares the change.
 
+## Connect the apps
+
+The shortcut checks everything before it changes anything. When you see one of these messages, nothing has changed yet.
+
+| The message says | What to do |
+| --- | --- |
+| **These apps already have records.** … | An app was used before. Close the apps, select **Back up now**, move each file to the place the message shows and open the shortcut again |
+| **The apps already use different folders:** … | Decide which folder is the right one. Correct the other [settings](settings.md#make-a-setting-stick), whose names end with `_DATA_ROOT`, and try again |
+| **The apps already use** … | The apps are connected already. Press **Enter** to keep the folder it suggests |
+| **Choose a folder that Dropbox, OneDrive and Google Drive don't sync.** | Use a normal folder, such as `C:\SiteData` |
+| **Use a folder on this PC's own disk.** | A network drive does not work. Use the disk of the computer that runs the apps |
+
+## Tasks from other apps
+
+Maintenance, Compliance & Safety, and Training [sign in to Workflow](setup.md#let-other-apps-send-tasks) to send a task. When that fails, nothing is lost. The task waits in the other app until it is sent.
+
+| You see | In | What to do |
+| --- | --- | --- |
+| **Workflow offline**, **Workflow is not configured.** or **Manual handoffs.** … | Maintenance, Training | One of the four `WF_` variables is missing, or the app was not restarted after you set them |
+| **Request failed. Check configuration and connectivity.** or **fetch failed** | Maintenance, Training | The app cannot reach Workflow. Check that Workflow is running and that `WF_URL` is right. With a web address, the app also has to [trust its certificate](setup.md#let-other-apps-send-tasks) |
+| **Workflow rejected login.** … or **Workflow login returned** … | Maintenance, Training | The username or password is wrong, the account is disabled, or `WF_URL` is not exactly the address Workflow uses. Once you set a web address, the local one stops working |
+| **Check the Workflow site identifier.** or **Workflow site, account or duty mismatch** | Maintenance, Training | `WF_SITE` has to match the value after `"site"` in `site.json`, and Workflow has to be [connected to that folder](setup.md#connect-the-other-apps). The account must not be **Read only** |
+| **Task unconfirmed. Check Workflow settings and site before retrying.** | Compliance & Safety | One of the reasons above. This app shows the same message for all of them |
+| **Set WF_URL, WF_LOGIN, WF_PASSWORD and WF_SITE together.** | Training, when it starts | Set all four, or remove all four |
+| **Restore the original Workflow site, origin and account for this database.** | Training, when it starts | Training stays with the address, site and username it used first. Put the earlier values back |
+| **Restore this database’s Workflow site and login.** | Maintenance, when it starts | The same, but only for the site and the username |
+| **Automatic Workflow test failed** | Training, on its first page | Sign in there as a manager and select **Review test result**. It says what went wrong and tries again by itself |
+
+Not sure whether a task arrived? Search for its number under **All work**. Sending the same record again is safe as long as nobody has changed it in between. Workflow recognizes it and does not add it twice.
+
+## Ask Qwen
+
+| The window says | What to do |
+| --- | --- |
+| **No local answer. Check Ollama and … on the app server, then retry.** | Ollama is not running on the computer that runs Workflow, the model it names is not there, or the answer took longer than three minutes. Run `ollama list` there, then compare with [the setup](setup.md#set-up-ask-qwen) |
+| **Local Qwen is disabled or the model is unsupported.** | [`SUITE_QWEN_MODEL`](settings.md#the-local-assistant) is `off` or names another model |
+| **Only a locally installed Qwen model is allowed.** | The model with this name runs in a cloud. Download the local one |
+| **Qwen is answering another question. Try again shortly.** | It takes one question at a time. Wait a moment |
+| **Sign in to use Qwen.** | Sign in to Workflow first |
+| **Could not reach the app server. Try again.** | Workflow has stopped or is just restarting |
+
+You cannot select the button while a task is open. Copy the text you need and close the task first.
+
 ## Backup messages
 
 Open **Central Storage Backup** on Windows. It shows the result of the last backup.
@@ -131,10 +177,13 @@ Open **Central Storage Backup** on Windows. It shows the result of the last back
 | **Previously protected projects missing** or **Previously protected databases missing** | An app or its data was moved or deleted. Put it back. If you removed Workflow on purpose, follow [these steps](uninstall.md#if-the-backup-complains) |
 | **Configured site roots disagree** | Two apps point at different shared folders. Give all of them the same one |
 | **Configured site.json is missing** | The shared folder was moved, or a setting has a wrong path |
-| **Missing outbox**, **Missing site/…** or **Missing sales/…** | An older backup app stops until every installed app has data in the shared folder. Open the one it names, then back up again. See [when the apps share a folder](backup-and-updates.md#when-the-apps-share-a-folder) |
+| **No data in the shared folder yet:** … | This is not an error. Nobody has opened these apps yet, so they have no records to copy |
+| **Missing sales/sales.sqlite**, **Missing outbox** and similar | The backup app is from before December 24, 2026, and waits until every installed app has been opened once. Open the app it names, then select **Back up now**. [More about this](backup-and-updates.md#when-the-apps-share-a-folder) |
 | **Multiple folders for Workflow** | There are two copies of the program next to each other. Move the old one away |
 | **Workflow did not answer** | Restart Workflow and select **Back up now** |
 | **Files changed during capture, retrying is required** | An app was busy. Select **Back up now** again |
+| **Central backup lock unavailable.** … | Another backup is still running. Wait a few minutes |
+| **Finish the interrupted suite update first** | An update was cut off, for example because the computer was switched off. It repairs itself at the next check, within 15 minutes. Then try again |
 
 ## Still stuck?
 

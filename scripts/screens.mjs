@@ -53,6 +53,12 @@ function phones(canvas, shots, { scale }) {
     g.drawImage(shot, x + pad, pad); g.restore();
   }
 }
+// One window of the app, with a little of the page behind it.
+function cutout(canvas, [shot], { scale }) {
+  const s = scale, w = shot.width, h = shot.height, g = canvas.getContext('2d');
+  canvas.width = w; canvas.height = h;
+  g.beginPath(); g.roundRect(0, 0, w, h, 14 * s); g.clip(); g.drawImage(shot, 0, 0);
+}
 async function desktop(page, name, { marks = [], point, title = '127.0.0.1:4370' } = {}) {
   await page.mouse.move(0, 0);
   await page.evaluate(() => document.activeElement?.blur());
@@ -96,6 +102,14 @@ try {
   // The numbers match the list under this picture in the help page and the tour.
   await desktop(sam, 'my-work-guide', { marks:[['.kpis', 0, 0], ['.heading .row', 0, 0], ['.panel >> nth=0', 0, 24],
     ['.task .meta', -22, 14], ['.panel >> nth=1', 0, 24], ['[data-take]', 26, -6, 'right']] });
+
+  // The assistant's window with text from the page. Nobody asks it here, so no answer is made up.
+  await sam.locator('.task', { hasText:'PO-4002' }).getByText('still to come from').evaluate(el => getSelection().selectAllChildren(el));
+  await sam.locator('suite-qwen .launch').click();
+  await sam.locator('suite-qwen #question').fill('Draft a short, friendly message that asks the vendor for a tracking number.');
+  await sam.evaluate(() => document.querySelector('suite-qwen').shadowRoot.activeElement?.blur());
+  const helper = await sam.locator('suite-qwen dialog').boundingBox(), edge = 34;
+  await save('ask-qwen', cutout, { images:[data(await sam.screenshot({ clip:{ x:helper.x - edge, y:helper.y - edge, width:helper.width + edge * 2, height:helper.height + edge * 2 } }))], scale:2 });
 
   await dana.reload();
   await dana.locator('.kpis').waitFor();

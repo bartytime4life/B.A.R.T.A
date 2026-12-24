@@ -25,6 +25,8 @@ To show it to somebody who is not at a computer, print the [one-page summary](wo
 | 12:15 | The order shows what comes next for the customer. |
 | 12:16 | The calendar shows the whole week, for everyone. |
 
+Would you rather click through it? [Follow the missing wheels](late-delivery.html) tells the same story step by step. On GitHub, choose **Download raw file**, then open the saved file in your browser. It needs no installation and no internet.
+
 ## The morning problem
 
 It is 8:40 on a Tuesday. Thirty trail bikes are due next week. Twelve wheels are four days late. Eight frames have been at the dock since Friday, and nobody has booked them in. A vendor has billed for 42 wheels and sent 36.
@@ -167,6 +169,14 @@ Shows whether every app is still sharing. If one stops, its tasks stay on the li
 ![The Team page with six people, their access and their duties.](screens/team.webp)
 
 Managers add people, choose what each one may do and pick their duties. Duties decide what lands on someone’s **My work** page. They give no rights in the other apps, so nobody can approve a purchase just because Workflow shows them the task.
+
+## More than orders
+
+Machines break, inspections come due and certificates run out. Maintenance, Compliance & Safety, and Continuing Education & Training can [send their tasks here](suite.md#tasks-from-other-apps) too. They then stand in the same list as the late wheels, so nobody has to look in four places.
+
+## A helper for text
+
+The button at the bottom right opens [Ask Qwen](user-guide.md#ask-qwen), an optional assistant. It turns a long note into a checklist or drafts a message to a vendor. It runs on your own computer, sees only the text you give it and changes nothing.
 
 ## On a phone
 

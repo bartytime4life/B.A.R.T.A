@@ -2,7 +2,7 @@
 
 This page covers everyday work: picking up a task, finishing it, handing it over and following an order. The same help is inside the app. Select the question mark at the top of any page.
 
-**On this page:** [Your day](#your-day) · [My work](#my-work) · [Work on a task](#work-on-a-task) · [How tasks finish](#how-tasks-finish) · [Add a task](#add-your-own-task) · [All work](#find-anything-in-all-work) · [Order progress](#follow-an-order) · [On a phone](#on-a-phone) · [For managers](#for-managers) · [Signing in](#signing-in)
+**On this page:** [Your day](#your-day) · [My work](#my-work) · [Work on a task](#work-on-a-task) · [How tasks finish](#how-tasks-finish) · [Add a task](#add-your-own-task) · [All work](#find-anything-in-all-work) · [Order progress](#follow-an-order) · [On a phone](#on-a-phone) · [Ask Qwen](#ask-qwen) · [For managers](#for-managers) · [Signing in](#signing-in)
 
 ## Your day
 
@@ -60,7 +60,7 @@ Select a task to open it.
 
 **Most tasks finish themselves.** Workflow checks the shared records every five minutes, when someone opens a page, and when you select **Refresh**. When the records show that the job is done, the task moves to **Finished**.
 
-**Some need a person.** Customer invoices and credits are private to Ledger, so Workflow cannot see them. Booking checks, delivery promises and return decisions work the same way, and so do tasks you typed in yourself. These have a green **Mark done** button.
+**Some need a person.** Customer invoices and credits are private to Ledger, so Workflow cannot see them. Booking checks, delivery promises and return decisions work the same way. So do tasks you typed in yourself, and tasks that [Maintenance or Compliance & Safety sent](tasks.md#sent-by-other-apps). These have a green **Mark done** button.
 
 **A quiet list never hides a problem.** If an app’s files are missing or damaged, its tasks stay on the list and say **Cannot be checked now**. They cannot be closed until the records are back.
 
@@ -151,12 +151,28 @@ Workflow fits a phone screen. Open the same web address and sign in. To keep it 
 
 <img src="screens/phones.webp" width="100%" alt="My work, an open task and an order on three phones.">
 
+## Ask Qwen
+
+The button at the bottom right opens an assistant for text. It can turn a long note into a checklist, draft a message to a vendor or put a question in order. It runs on the same computer as Workflow and sends nothing to the internet. It works once [its model is installed](setup.md#set-up-ask-qwen).
+
+<p align="center"><img src="screens/ask-qwen.webp" width="520" alt="The Ask Qwen window. One field holds a short excerpt about twelve late wheels, the other the question. Below are the buttons Use example and Ask locally."></p>
+
+1. Select the text on the page that your question is about, then select **Ask Qwen**. The text appears under **Excerpt**. You can also type or paste it there.
+2. Take out names and private details that the answer does not need.
+3. Type your question and select **Ask locally**. The answer can take a few minutes.
+4. Compare the answer with the records and copy what you need. Closing the window clears everything.
+
+- **It sees only these two fields.** It cannot look up a task or an order, and it never changes anything.
+- **It can be wrong.** Do not order, ship or pay for something because the assistant says so.
+- **An open task covers the button.** Copy the text you need, close the task, then paste it.
+- **It answers one question at a time** for the whole team. If somebody else is waiting for an answer, try again a little later.
+
 ## For managers
 
 - **Hand out work.** Open a task with nobody on it, take it, then hand it over. The menu marks who has the right duty.
 - **Look at Late and Nobody yet each morning.** Those two filters show what is slipping.
 - **See who has what.** In **All work**, select **Calendar**, then **Person**. The first row is everything nobody has taken.
-- **Add a person.** Under **Team**, select **Add member**. Choose the access and at least one duty. Give them the first password in private.
+- **Add a person.** Under **Team**, select **Add member**. Choose the access and at least one duty. Give them the first password in private. An [account for another app](setup.md#let-other-apps-send-tasks) needs no duty.
 - **Change someone’s duties.** Select **Duties** beside their name. Their **My work** changes right away.
 - **Someone leaves.** Select **Disable**. They are signed out at once and their open tasks go back to the team. Their name stays on past notes. **Enable** brings the account back.
 - **Have two managers.** If the only manager forgets the password, [nobody can let them back in](troubleshooting.md#i-forgot-my-password).
