@@ -1,0 +1,420 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  --ink: #182438;
+  --muted: #5a687c;
+  --line: #dde4ec;
+  --green: #07796a;
+  --amber: #8a5300;
+  --red: #b3261e;
+}
+body {
+  margin: 0;
+  background: #f6f8fb;
+  color: var(--ink);
+  font:
+    16px/1.45 system-ui,
+    "Segoe UI",
+    Arial,
+    sans-serif;
+}
+a {
+  color: var(--green);
+}
+header {
+  background: #111e32;
+  color: #fff;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 10px 20px;
+}
+header strong,
+header span {
+  margin-right: 16px;
+  overflow-wrap: anywhere;
+}
+header span {
+  color: #c0ccdc;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+nav button,
+nav a {
+  margin: 2px;
+  background: transparent;
+  border-color: transparent;
+  color: #dbe4ef;
+}
+nav button:hover,
+nav a:hover {
+  background: #24344e;
+}
+/* A link that looks and presses like the buttons beside it. */
+nav a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 16px;
+  border-radius: 8px;
+  font-weight: 600;
+  text-decoration: none;
+}
+nav button[aria-current] {
+  background: #fff;
+  color: var(--ink);
+}
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 20px;
+}
+h1 {
+  font-size: 24px;
+  margin: 8px 0 4px;
+}
+h2 {
+  font-size: 18px;
+  margin: 0;
+}
+p {
+  margin: 6px 0;
+}
+.muted {
+  color: var(--muted);
+}
+.card,
+.notice {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+  margin: 14px 0;
+}
+.notice {
+  border-left: 4px solid #d08a1d;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  /* Keep space between controls in web views without flex gap. */
+  margin: -4px -6px;
+}
+.row > * {
+  margin: 4px 6px;
+  max-width: calc(100% - 12px);
+  overflow-wrap: anywhere;
+}
+.row:empty {
+  display: none;
+}
+.card > button + .row,
+.card > .row + .row {
+  margin-top: 4px;
+}
+.row > details[open] {
+  flex-basis: 100%;
+}
+summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 10px 0;
+}
+.row > .end {
+  margin-left: auto;
+}
+.lines {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0;
+}
+.lines li {
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+.split {
+  display: flex;
+  margin: 8px 0 4px;
+}
+.split span {
+  flex: 0 1 0;
+  min-width: 4px;
+  height: 8px;
+  border-radius: 4px;
+}
+/* A margin, for web views without flex gap. */
+.split span + span {
+  margin-left: 2px;
+}
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 -7px;
+  color: var(--muted);
+}
+.figures span {
+  margin: 0 7px;
+}
+.figures span::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 3px;
+}
+.split .done,
+.figures .done::before {
+  background: #0b8a78;
+}
+.split .waiting,
+.figures .waiting::before {
+  background: #d08a1d;
+}
+.split .left,
+.figures .left::before {
+  background: #d3dce6;
+}
+.tag {
+  border-radius: 20px;
+  padding: 2px 10px;
+  font-size: 14px;
+  font-weight: 600;
+  background: #e9eef4;
+}
+.tag.waiting,
+.tag.packed,
+.tag.late {
+  background: #fff0d6;
+  color: var(--amber);
+}
+.tag.shipped,
+.tag.delivered,
+.tag.counted,
+.tag.posted {
+  background: #dcf3ee;
+  color: #05594e;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  min-height: 44px;
+  padding: 6px 16px;
+  border: 1px solid #cbd5df;
+  border-radius: 8px;
+  background: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:hover {
+  background: #eef5f4;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.primary {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+.primary:hover {
+  background: #05594e;
+}
+:focus-visible {
+  outline: 3px solid #19ad99;
+  outline-offset: 2px;
+}
+label {
+  display: block;
+  font-weight: 600;
+  margin: 10px 0;
+}
+label input,
+label select,
+label textarea {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 1px solid #98a6b6;
+  border-radius: 8px;
+  background: #fff;
+  font-weight: 400;
+}
+label.tick {
+  display: flex;
+  align-items: center;
+}
+label.tick input {
+  width: 22px;
+  min-height: 22px;
+  margin: 0 10px 0 0;
+}
+input[readonly] {
+  color: var(--muted);
+  background: #f6f8fb;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0 14px;
+}
+fieldset {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px 14px 8px;
+  margin: 12px 0;
+  min-width: 0;
+}
+legend {
+  font-weight: 700;
+  padding: 0 6px;
+}
+.error {
+  color: var(--red);
+  font-weight: 600;
+}
+.error:empty {
+  display: none;
+}
+.narrow {
+  max-width: 420px;
+  margin: 24px auto;
+}
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: #fff;
+  padding: 12px 18px;
+  border-radius: 8px;
+  margin: 0;
+}
+#toast:empty {
+  display: none;
+}
+@media (max-width: 600px) {
+  header {
+    padding: 10px 14px;
+  }
+  header strong,
+  header span {
+    flex-basis: 100%;
+    margin-right: 0;
+  }
+  header span {
+    font-size: 14px;
+  }
+  main {
+    padding: 14px;
+  }
+  nav:not(:empty) {
+    display: grid;
+    /* Three tabs per row, then two equal cells for Help and Sign out. */
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    width: 100%;
+    margin: 8px 0 0;
+    gap: 4px;
+  }
+  nav button {
+    grid-column: span 2;
+    margin: 0;
+    padding: 0 4px;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+  nav button:last-child,
+  nav a {
+    grid-column: span 3;
+    justify-content: center;
+    margin: 0;
+    padding: 0 8px;
+    font-size: 15px;
+    border: 1px solid #536179;
+  }
+  .row > .end {
+    margin-left: 6px;
+  }
+  .card > .row > button:not(.primary),
+  .card > button {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+}
+.address {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.path,
+.check {
+  overflow-wrap: anywhere;
+}
+.check.review {
+  border-left: 4px solid #d08a1d;
+}
+.check p,
+.check details {
+  margin: 12px 0 8px;
+}
+section.card:focus {
+  outline: 3px solid var(--green);
+  outline-offset: 2px;
+}
+.help {
+  max-width: 760px;
+}
+.help h3 {
+  font-size: 16px;
+  margin: 14px 0 0;
+}
+/* A long label wraps as one shape instead of two. */
+.help .tag {
+  display: inline-block;
+}
+.help li {
+  margin: 6px 0;
+}
+.help dt {
+  font-weight: 700;
+  margin-top: 12px;
+}
+.help dd {
+  margin: 2px 0 0;
+}
+.help table {
+  width: 100%;
+  margin: 10px 0;
+  border-collapse: collapse;
+}
+.help th,
+.help td {
+  padding: 9px 12px 9px 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.toc {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 14px -8px;
+  padding: 0;
+  list-style: none;
+}
+.toc li {
+  margin: 4px 8px;
+}

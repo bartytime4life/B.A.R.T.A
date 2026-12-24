@@ -1,0 +1,315 @@
+/* One look for every picture in docs/images. The colours are the app's own. */
+:root {
+  --ink: #182438;
+  --muted: #53627a;
+  --line: #d5dfe9;
+  --page: #eef3f8;
+  --navy: #111e32;
+  --green: #0b8a78;
+  --deep: #05594e;
+  --mint: #dcf3ee;
+  --amber: #d08a1d;
+  --brown: #8a5300;
+  --sand: #fff0d6;
+  --red: #b3261e;
+  --rose: #fde8e6;
+  --blue: #3f6fd8;
+  --sky: #e6edfc;
+  --grey: #d3dce6;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: transparent;
+}
+body {
+  color: var(--ink);
+  font:
+    17px/1.4 Inter,
+    system-ui,
+    "Segoe UI",
+    Arial,
+    sans-serif;
+}
+#picture {
+  width: 1040px;
+  padding: 34px 36px 36px;
+  border-radius: 20px;
+  background: var(--page);
+  overflow: hidden;
+  position: relative;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+h1 + .lead {
+  margin-top: 6px;
+}
+h2 {
+  font-size: 19px;
+  letter-spacing: -0.01em;
+}
+.lead {
+  color: var(--muted);
+  font-size: 18px;
+}
+.small {
+  font-size: 15px;
+}
+.muted {
+  color: var(--muted);
+}
+code,
+.mono {
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 0.9em;
+}
+svg.icon {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: var(--mint);
+  color: var(--deep);
+  flex: none;
+}
+.badge.navy {
+  background: var(--navy);
+  color: #fff;
+}
+.badge.sand {
+  background: var(--sand);
+  color: var(--brown);
+}
+.badge.sky {
+  background: var(--sky);
+  color: #2b52ab;
+}
+.badge.rose {
+  background: var(--rose);
+  color: var(--red);
+}
+.chip {
+  display: inline-block;
+  padding: 3px 11px;
+  border-radius: 20px;
+  background: #e6ecf3;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.chip.green {
+  background: var(--mint);
+  color: var(--deep);
+}
+.chip.amber {
+  background: var(--sand);
+  color: var(--brown);
+}
+.chip.red {
+  background: var(--rose);
+  color: var(--red);
+}
+.chip.number {
+  border-radius: 7px;
+  background: var(--sky);
+  color: #22458f;
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 15px;
+}
+.ours .chip.number {
+  background: #5fd0bf;
+  color: #08251f;
+}
+.card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px;
+}
+.card.ours {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
+}
+.card.ours .muted {
+  color: #b9c6d8;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.note {
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.note code {
+  white-space: nowrap;
+}
+/* Arrows with a label above the line. */
+.arrow {
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.25;
+}
+.arrow i {
+  display: block;
+  height: 2px;
+  margin: 6px 4px;
+  background: var(--green);
+  position: relative;
+}
+.arrow i::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  right: -3px;
+  border: 6px solid transparent;
+  border-left: 9px solid var(--green);
+  border-right: 0;
+}
+.arrow.back i::after {
+  right: auto;
+  left: -3px;
+  border: 6px solid transparent;
+  border-right: 9px solid var(--green);
+  border-left: 0;
+}
+.arrow.quiet i {
+  background: none;
+  border-top: 2px dashed #8fa0b5;
+}
+.arrow.quiet i::after {
+  top: -7px;
+  border-left-color: #8fa0b5;
+}
+.arrow.quiet.back i::after {
+  border-right-color: #8fa0b5;
+}
+/* Steps in a row. */
+.flow {
+  display: flex;
+  align-items: stretch;
+}
+.step {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.step p {
+  font-size: 16px;
+  color: #3b4a61;
+}
+.step.ours p {
+  color: #d5deea;
+}
+.step .app {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.step.ours .app {
+  color: #9fe0d5;
+}
+.step .end {
+  margin-top: auto;
+  padding-top: 4px;
+}
+.next {
+  flex: 0 0 30px;
+  align-self: center;
+  color: #7c8ca1;
+  display: flex;
+  justify-content: center;
+}
+.next svg {
+  width: 22px;
+  height: 22px;
+}
+/* A quantity bar, as in the app. */
+.bar {
+  display: flex;
+  gap: 3px;
+  height: 28px;
+}
+.bar span {
+  border-radius: 5px;
+  color: #fff;
+  font-weight: 700;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.done {
+  background: var(--green);
+}
+.waiting {
+  background: var(--amber);
+}
+.left {
+  background: var(--grey);
+}
+.bar .left,
+.bar .waiting {
+  color: var(--ink);
+}
+.key {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border-radius: 4px;
+  margin-right: 8px;
+  vertical-align: -1px;
+}
+/* Screens in a plain window. */
+.window {
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #c9d5e1;
+  box-shadow: 0 12px 34px rgb(17 30 50 / 16%);
+}
+.window img,
+.phone img {
+  display: block;
+  width: 100%;
+}
+.phone {
+  border: 9px solid #0c1626;
+  border-top-width: 24px;
+  border-radius: 38px;
+  overflow: hidden;
+  background: #0c1626;
+  box-shadow: 0 16px 38px rgb(17 30 50 / 26%);
+}
+.phone img {
+  border-radius: 0 0 29px 29px;
+}

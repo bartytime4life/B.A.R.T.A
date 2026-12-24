@@ -1,0 +1,60 @@
+# Publishes the guides in docs to the wiki. See .github/wiki/README.md.
+name: Wiki
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/**
+      - CHANGELOG.md
+      - .github/wiki/**
+      - .github/workflows/wiki.yml
+  # Someone saved a wiki page. The first one creates the wiki, and this fills it.
+  gollum:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: wiki
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: node .github/wiki/build.mjs "$RUNNER_TEMP/pages"
+      - name: Get the wiki
+        id: wiki
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          login=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::$login"
+          git config --global "http.$GITHUB_SERVER_URL/.extraheader" "Authorization: basic $login"
+          if answer=$(git clone --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.wiki.git" "$RUNNER_TEMP/wiki" 2>&1); then
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "$answer"
+          # Until someone saves the first page, there's no wiki to fill. Anything else is a real failure.
+          [[ $answer == *"not found"* ]] || exit 1
+          echo "::notice title=The wiki isn't on yet::Tick Wikis under Features in the repository's settings, open $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/wiki/_new and choose Save page. The guides follow within a minute or two."
+      - name: Publish the pages
+        if: steps.wiki.outputs.ready
+        working-directory: ${{ runner.temp }}/wiki
+        run: |
+          # Pages made from a guide that is gone. Pages someone made by hand stay.
+          grep -lZ '^<!-- Made from ' -- *.md | xargs -0r rm --
+          cp "$RUNNER_TEMP"/pages/*.md .
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Update from $GITHUB_SHA"
+          git push -q

@@ -1,0 +1,89 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+# A newer push replaces the run before it. GitHub has few Macs, and old runs kept them from new ones.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CENTRAL_BACKUP_ON_START: "0"
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: node .github/wiki/build.mjs "$RUNNER_TEMP/wiki"
+        if: runner.os == 'Linux'
+
+  browser:
+    name: Browser (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, msedge, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run test:browser -- ${{ matrix.browser }}
+
+  safari:
+    name: Native Safari (${{ matrix.device }})
+    runs-on: ${{ matrix.device == 'macOS' && 'macos-latest' || 'macos-15' }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [macOS, iPhone, iPad]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Enable Apple's Safari WebDriver
+        if: matrix.device == 'macOS'
+        run: sudo /usr/bin/safaridriver --enable
+      - if: matrix.device == 'macOS'
+        run: npm run test:safari
+      - name: Select Xcode 16.4 and its iOS 18.5 runtime
+        if: matrix.device != 'macOS'
+        run: |
+          sudo xcode-select --switch /Applications/Xcode_16.4.app
+          echo "SIMULATOR_RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-18-5" >> "$GITHUB_ENV"
+      - if: matrix.device != 'macOS'
+        run: node test/ios.mjs ${{ matrix.device }}
+      - if: failure() && matrix.device != 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.device }}-screen
+          path: test-results
+          if-no-files-found: ignore

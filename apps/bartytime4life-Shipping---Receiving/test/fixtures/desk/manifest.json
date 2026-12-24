@@ -1,0 +1,1 @@
+{"spec": "0.2.2", "site": "prairie-test", "module": "desk", "files": [{"name": "desk.demand_signal.000001.jsonl", "bytes": 318, "sha256": "9cf2a3f42efd357ff9637a9edba2490dd257b73a236e6704bcf9c999da38b325", "records": 1}, {"name": "desk.demand_signal.000002.jsonl", "bytes": 495, "sha256": "e5b266c954384e6895d7738d84bd08563b8479b263d9f2c4347695a629f05c05", "records": 1}]}
