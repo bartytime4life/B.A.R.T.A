@@ -14,7 +14,19 @@ async function report(step, error) {
   if (!response.ok) throw Error("Failed at " + step);
 }
 
+// A heartbeat, so a timeout can say whether the page stopped or was only waiting.
+let doing = "loading";
+setInterval(
+  () =>
+    fetch("/progress", {
+      method: "POST",
+      body: `${doing} (${document.visibilityState})`,
+    }).catch(() => {}),
+  5000,
+);
+
 async function waitFor(find, description) {
+  doing = description;
   const deadline = Date.now() + 30000;
   while (Date.now() < deadline) {
     const found = find();

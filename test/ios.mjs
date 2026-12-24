@@ -1,9 +1,11 @@
 // Run the app in Mobile Safari on a booted Xcode simulator.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { once } from "node:events";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
+import { promisify } from "node:util";
 import { createServer } from "../server.mjs";
 import { place } from "../snapshot.mjs";
 import { createStore } from "../store.mjs";
@@ -44,6 +46,16 @@ function bootSimulator(t) {
   return udid;
 }
 
+// Reports once a second of page timers has really taken about a second.
+const readyPage = `<!doctype html><title>Ready?</title><script>
+let last = Date.now(), steady = 0;
+setInterval(() => {
+  steady = Date.now() - last < 400 ? steady + 1 : 0;
+  last = Date.now();
+  if (steady === 10) fetch("/ready", { method: "POST" });
+}, 100);
+</script>`;
+
 test("Simulator Safari on " + device, async (t) => {
   const udid = bootSimulator(t);
   const site = makeSite();
@@ -71,6 +83,8 @@ test("Simulator Safari on " + device, async (t) => {
     "returns",
     "checks",
   ];
+  let progress = "none";
+  let ready = false;
   const [app] = server.listeners("request");
   server.removeListener("request", app);
   server.on("request", async (req, res) => {
@@ -87,6 +101,18 @@ test("Simulator Safari on " + device, async (t) => {
     if (req.url === "/ios-page.mjs") {
       res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" });
       return res.end(script);
+    }
+    if (req.url === "/ready") {
+      if (req.method === "POST") ready = true;
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      return res.end(req.method === "POST" ? "" : readyPage);
+    }
+    if (req.url === "/progress") {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      progress = new Date().toISOString() + " " + body;
+      console.log(device, progress);
+      return res.end();
     }
     if (req.url !== "/result" || req.method !== "POST") return app(req, res);
     try {
@@ -127,11 +153,42 @@ test("Simulator Safari on " + device, async (t) => {
   await once(server, "listening");
   const origin = "http://127.0.0.1:" + server.address().port;
   const url = origin + "/ios";
-  execFileSync("xcrun", ["simctl", "openurl", udid, url], { timeout: 120000 });
+  // Not the sync version, which would stop the server while Safari loads.
+  const open = (address) =>
+    promisify(execFile)("xcrun", ["simctl", "openurl", udid, address], {
+      timeout: 120000,
+    });
+  // A new simulator says it has booted while still too busy to run Safari.
+  const deadline = Date.now() + 480000;
+  while (!ready) {
+    assert.ok(Date.now() < deadline, "Safari never became ready");
+    await open(origin + "/ready").catch((err) =>
+      console.log("Safari is not ready:", err.message),
+    );
+    for (let i = 0; i < 60 && !ready; i++) await sleep(500);
+  }
+  console.log("Safari ready", device);
+  await open(url);
   const timer = setTimeout(
     () => result.reject(Error("Timed out waiting for " + steps[0])),
     240000,
   );
   t.after(() => clearTimeout(timer));
-  await result.promise;
+  try {
+    await result.promise;
+  } catch (err) {
+    // The screen shows system prompts that the page can't report.
+    mkdirSync("test-results", { recursive: true });
+    try {
+      execFileSync(
+        "xcrun",
+        ["simctl", "io", udid, "screenshot", `test-results/${device}.png`],
+        { timeout: 60000 },
+      );
+    } catch (failure) {
+      console.log("No screenshot:", failure.message);
+    }
+    err.message += "; last progress: " + progress;
+    throw err;
+  }
 });

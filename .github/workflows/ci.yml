@@ -51,7 +51,7 @@ jobs:
   safari:
     name: Native Safari (${{ matrix.device }})
     runs-on: ${{ matrix.device == 'macOS' && 'macos-latest' || 'macos-15' }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -77,3 +77,9 @@ jobs:
           echo "SIMULATOR_RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-18-5" >> "$GITHUB_ENV"
       - if: matrix.device != 'macOS'
         run: node test/ios.mjs ${{ matrix.device }}
+      - if: failure() && matrix.device != 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.device }}-screen
+          path: test-results
+          if-no-files-found: ignore
