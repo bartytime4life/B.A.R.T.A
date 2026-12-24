@@ -1,0 +1,41 @@
+name: Publish wiki
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**', '.github/wiki/**', '.github/art/demo-data.json', '.github/workflows/wiki.yml']
+  workflow_dispatch:
+concurrency:
+  group: publish-wiki
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Build pages and check links
+        run: node .github/wiki/build.mjs "$RUNNER_TEMP/pages"
+      - name: Update the wiki
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config --global credential.helper '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
+          if ! git clone --depth 1 "https://github.com/$GITHUB_REPOSITORY.wiki.git" "$RUNNER_TEMP/wiki"; then
+            echo "::error::Open https://github.com/$GITHUB_REPOSITORY/wiki, choose Create the first page, save it, then run this workflow again."
+            exit 1
+          fi
+          # Pages added by hand under other names are left alone.
+          cp -R "$RUNNER_TEMP/pages/." "$RUNNER_TEMP/wiki/"
+          cd "$RUNNER_TEMP/wiki"
+          git add -A
+          if git diff --cached --quiet; then echo 'The wiki is already current.'; exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Update from ${GITHUB_SHA::7}"
+          git push

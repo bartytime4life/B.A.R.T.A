@@ -1,0 +1,265 @@
+/* The demo loads this sheet on demand. */
+#sales-tour {
+  inset:0; margin:auto; width:min(1050px,95vw); height:min(710px,94dvh);
+  overflow:hidden; background:#f6f8f5; border-radius:24px;
+  box-shadow:0 25px 100px #031d1e55; color:#133932;
+  grid-template-columns:240px minmax(0,1fr);
+}
+#sales-tour[open] { display:grid }
+#sales-tour::backdrop { background:#051e1dd1; backdrop-filter:blur(6px) }
+.t-side { display:flex; flex-direction:column; color:white; background:linear-gradient(148deg,#12493d,#082c29); padding:30px 17px; overflow:auto }
+.t-side .brand { padding-left:10px }
+.t-eyebrow,.t-count { font-size:11px; font-weight:720; color:#146854; text-transform:uppercase; letter-spacing:.135em }
+.t-side .t-eyebrow { margin:40px 11px 14px; color:#a5c5bc }
+.t-list { display:grid; gap:5px }
+.t-list button { display:flex; align-items:center; padding:11px 9px; color:#e1f0ea; font-weight:510; gap:12px; border-radius:11px; text-align:left }
+.t-list button span { display:grid; place-items:center; height:28px; width:28px; font-size:11px; border-radius:50%; border:1px solid #ffffff42; color:#bfdbd2 }
+.t-list button:hover,.t-list button[aria-current] { background:#ffffff12 }
+.t-list button[aria-current] { color:#d1f79d; font-weight:680 }
+.t-list button[aria-current] span { background:var(--lime); color:#113b32 }
+.t-side small { margin:auto 11px 0; padding-top:28px; font-size:12px; line-height:1.7; color:#a5c5bc }
+.t-body { --pad:clamp(24px,4vw,52px); display:grid; grid-template-rows:auto minmax(0,1fr) auto; min-height:0; min-width:0 }
+.t-head,.t-foot { display:flex; align-items:center; gap:18px; padding:18px var(--pad) }
+.t-head { padding-bottom:12px }
+.t-exit { display:flex; align-items:center; gap:6px; padding-block:6px; font-size:13px }
+.t-head progress { flex:1; width:0; height:5px; accent-color:#178064; border:0; border-radius:5px; overflow:hidden; background:#dfe8e1 }
+.t-head progress::-webkit-progress-bar { background:#dfe8e1 }
+.t-head progress::-webkit-progress-value { background:#178064; border-radius:4px }
+.t-scroll { overflow:auto; padding:14px var(--pad) 18px; scroll-padding-block:14px; overscroll-behavior:contain; overflow-wrap:anywhere }
+#tour-heading { font-size:clamp(28px,3.3vw,40px); line-height:1.12; font-weight:690; letter-spacing:-.045em; margin:8px 0 14px; outline:none; text-wrap:balance }
+.t-content { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; font-size:15px; line-height:1.5 }
+.t-content p { color:#47615b; text-wrap:pretty }
+.t-content .t-prompt { font-size:17px; color:#31554b }
+.t-paper { border:1px solid #dbe6df; border-radius:17px; background:white; box-shadow:0 5px 16px #183b3007; overflow:hidden }
+.t-pad { padding:24px }
+.t-scene { width:100%; height:auto; max-height:197px; stroke:none; fill:initial; display:block }
+.t-facts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:19px 0; gap:0; align-items:start }
+.t-facts>div { padding:0 20px }
+.t-facts>div+div { border-left:1px solid var(--line) }
+.t-facts small,.t-line small { display:block; font-weight:500 }
+.t-facts strong,.t-line strong { font-size:22px; letter-spacing:-.035em; line-height:1.4 }
+.t-note,.t-link { display:inline-flex; align-items:center; gap:7px; justify-self:start; color:var(--accent); font-size:13px }
+.t-link svg { width:15px }
+.t-link:hover,.t-exit:hover,.t-foot [data-back]:hover { text-decoration:underline }
+.t-foot { background:white; border-top:1px solid var(--line); justify-content:space-between; padding-block:16px }
+.t-foot [data-back] { padding:10px 0; color:var(--dim) }
+.t-head select,.t-foot select { display:none }
+.t-foot .primary { min-height:46px; padding:0 20px; border-radius:11px; font-size:14px }
+.t-line { margin-top:19px; display:flex; gap:10px; justify-content:space-between; align-items:center; padding-block:17px; border-top:1px solid var(--line); font-weight:650 }
+.t-track { display:flex; gap:4px; font-size:12px; color:var(--dim) }
+.t-track span { flex:1; border-top:5px solid #dfebe6; padding-top:8px }
+.t-track .done { border-color:#198468; color:#09634e; font-weight:680 }
+.t-response { margin-top:18px; padding:12px 15px; background:#eef6ef; color:#164f42; border-radius:10px; font-size:14px }
+.t-booked { display:flex; align-items:center; gap:16px; padding:12px 18px; background:#103e37; color:white; border-radius:16px; font-size:14px }
+.t-booked .ring { flex:none; position:relative; width:76px; height:76px; display:grid; place-content:center; text-align:center; line-height:1.1 }
+.t-booked div>span { display:block; color:#daebe6; font-size:13px }
+.t-booked button { color:var(--lime); margin-top:5px }
+.t-content .week { grid-column:auto; padding:16px 22px }
+.t-content .calendar .t-target { outline:2px solid #16775e; outline-offset:-1px }
+.t-content .calendar button:focus-visible { outline:3px solid #2264aa; outline-offset:1px }
+.t-segments { display:flex; gap:4px }
+.t-segments span { flex:1; background:#e2ebe6; height:14px; border-radius:4px }
+.t-segments .kept { background:#16765e }
+.t-segments .returned { background:repeating-linear-gradient(-45deg,#efbc54 0 4px,#cf8414 4px 6px) }
+.t-feedback:empty { position:absolute; width:1px; height:1px; overflow:hidden }
+.t-content .week .calendar { margin-top:10px }
+.t-day { border-top:1px solid var(--line); padding-top:13px; font-size:14px; color:var(--accent) }
+.t-day small,.t-day button { display:flex; margin-top:6px }
+.t-trace>div { display:grid; align-items:center; grid-template-columns:1fr 2fr auto; gap:12px; position:relative; padding:13px 0 13px 25px; font-size:14px }
+.t-trace>div::before { content:""; z-index:1; width:10px; height:10px; border-radius:50%; background:#18866b; position:absolute; left:0; box-shadow:0 0 0 4px #edf6ef }
+.t-trace>div:not(:last-child)::after { content:""; position:absolute; width:2px; background:#cae4db; left:4px; top:50%; height:100% }
+.t-trace>div:last-child::before { background:#d99528; box-shadow:0 0 0 4px #fff3da }
+.t-trace strong { color:var(--accent); font-size:13px }
+.t-choices,.t-switch { display:flex; gap:10px; flex-wrap:wrap }
+.t-choices button,.t-switch button,.t-apps button { flex:1; background:white; padding:13px 15px; border:1px solid #cbdcd4; border-radius:12px; font-size:14px; font-weight:600; line-height:1.4 }
+.t-choices button:hover,.t-switch button:hover,.t-apps button:hover { border-color:var(--accent); background:#f1f9ee }
+.t-choices button.correct,.t-switch button[aria-pressed=true],.t-apps button[aria-pressed=true] { border-color:#18705d; background:#124c40; color:white }
+.t-choices button.retry { background:#fff4de; color:#824809; border-color:#e4c89a }
+.t-feedback:not(:empty) { padding:13px 16px; font-size:14px; border-radius:10px; background:#e6f1e7; color:#174f40 }
+.t-choices:has(.retry)+.t-feedback { background:#fff4de; color:#72410c }
+.t-units { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:6px; margin:22px 0 6px }
+.t-units span { display:grid; place-items:center; background:#edf2ef; color:#718e85; aspect-ratio:1; border-radius:9px }
+.t-units .loaded { background:#196851; color:#d4ffa3 }
+.t-units svg { width:54%; height:auto }
+.t-switch { margin:19px 0 }
+.t-content .meter { margin:20px 0 10px; height:13px }
+.t-apps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px }
+.t-apps button { display:grid; justify-items:center; gap:10px; font-size:13px; padding:16px 6px }
+.t-apps svg { width:23px; height:23px; color:#16775e }
+.t-apps [aria-pressed=true] svg { color:var(--lime) }
+.t-partner h3 { font-size:24px; margin:4px 0 10px }
+.t-partner small { color:var(--accent); font-weight:600 }
+@media(prefers-reduced-motion:no-preference) {
+  .t-scroll { animation:tour-arrive .2s ease-out }
+  @keyframes tour-arrive { from { transform:translateY(6px); opacity:.5 } }
+  .t-head progress::-webkit-progress-value { transition:width .2s }
+}
+@media(max-width:920px) {
+  #sales-tour { grid-template-columns:1fr; width:min(740px,97vw); height:min(760px,96dvh) }
+  .t-side { display:none }
+  .t-foot select { display:block; max-width:185px; font-size:13px; margin-right:auto; padding:8px }
+}
+@media(max-width:600px) {
+  #sales-tour { width:100%; height:100dvh; border-radius:0; grid-template-columns:minmax(0,1fr) }
+  .t-body { --pad:18px }
+  .t-head { padding-block:12px; flex-wrap:wrap; gap:8px 13px; background:#103e37; color:white }
+  .t-count { color:#dbf7ba }
+  .t-head progress::-webkit-progress-value { background:var(--lime) }
+  .t-foot select { display:none }
+  .t-head select { display:block; order:4; background:#ffffff12; color:white; font-size:13px; padding:7px; border-color:#ffffff30 }
+  .t-head select option { color:#123932; background:white }
+  .t-scroll { padding-block:21px }
+  .t-content { font-size:14px; gap:15px }
+  .t-content .t-prompt { font-size:15px }
+  .t-pad,.t-content .week { padding:15px }
+  .t-booked { gap:10px; padding:12px }
+  .t-booked .ring { width:64px; height:64px }
+  .t-paper .t-facts>div { padding:0 8px }
+  .t-facts strong,.t-line strong { font-size:16px }
+  .t-facts small { font-size:11px }
+  .t-facts { padding:14px 0 }
+  .t-scene { height:145px }
+  .t-choices button { font-size:13px; padding:11px 6px; min-width:70px }
+  .t-choices:has(button:nth-child(2):last-child) { display:grid }
+  .t-switch button { padding:10px 5px; font-size:13px }
+  .t-units { grid-template-columns:repeat(5,minmax(0,1fr)) }
+  .t-trace>div { grid-template-columns:auto 1fr; gap:0 8px; padding-block:9px }
+  .t-trace span { grid-column:1/-1; grid-row:2; font-size:12px }
+  .t-trace strong { justify-self:end; font-size:12px }
+  .t-apps { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .t-apps button { display:flex; align-items:center; gap:6px; padding:10px; font-size:12px }
+  .t-apps svg { width:17px; height:17px }
+  .t-foot { padding-block:12px max(12px,env(safe-area-inset-bottom)); gap:8px }
+  .t-foot .primary { padding-inline:12px; font-size:13px }
+}
+@media(max-height:520px) {
+  .t-head,.t-foot { padding-block:6px }
+  .t-body { --pad:14px }
+  .t-head select { max-width:40%; order:0 }
+}
+@media(max-height:740px) {
+  .t-scroll { padding-block:12px }
+  .t-content { gap:10px }
+  .t-scene { height:clamp(118px,30vw,197px) }
+  .t-track { font-size:11px }
+  .t-line { margin-top:12px; padding-block:10px }
+  .t-response { margin-top:10px; padding:10px }
+  .t-trace>div { padding-block:7px }
+  #tour-heading { margin:5px 0 9px }
+}
+
+/* Insights uses the same report controls as the full dashboard. */
+#sales-tour.t-insights { width:min(1170px,96vw); height:min(790px,95dvh) }
+.t-insights .t-side { background:radial-gradient(ellipse at 5% 0,#215b4c,transparent 58%),#0a352f }
+.t-insights .t-body { --pad:clamp(22px,3vw,42px) }
+.t-insights #tour-heading { font-size:clamp(26px,3vw,36px); margin-bottom:9px }
+.i-side { display:grid; gap:8px; font-size:13px; line-height:1.55; color:#c7dfd7; padding:19px 13px; margin:24px 0 12px; border-block:1px solid #ffffff26 }
+.i-side b { font-size:15px; color:white }
+.i-side svg { color:var(--lime); width:26px; height:26px }
+.i-switch { display:flex; gap:10px; color:#d8f5cb; padding:12px; align-items:center; font-size:14px }
+.i-switch:hover { text-decoration:underline }
+.i-hint { background:#e4f0e9; border-radius:13px; padding:13px 16px; display:flex; gap:12px; align-items:center; color:#235749; font-size:14px; line-height:1.5 }
+.i-hint svg { flex:none; width:21px; height:21px }
+.i-hint b { color:#0a483a }
+.i-filter { color:var(--accent); font-weight:650; text-decoration:underline; text-underline-offset:3px }
+.i-preview { display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:13px; color:#205a4c; padding:12px; background:#e5f2eb; border-radius:12px }
+.i-preview .link { margin-left:auto; font-size:13px }
+.i-preview .link svg { transform:rotate(90deg) }
+@media print { #sales-tour[open] { display:none } }
+.t-insights .kpis { margin:3px; gap:12px }
+.t-insights .kpi { padding:16px; gap:8px; border-radius:14px }
+.t-insights .kpi.highlight { padding-right:93px }
+.t-insights .kpi .ring { width:72px; height:72px; right:10px }
+.t-insights .kpi .amount { font-size:clamp(21px,2vw,28px) }
+.t-insights .kpi .between { font-size:13px }
+.t-insights .spark { right:12px; width:35% }
+.t-insights .kpi[aria-pressed=true] { outline:2px solid #198467; outline-offset:2px; box-shadow:none }
+.t-insights .kpi.highlight[aria-pressed=true] { outline-color:#69a834 }
+.t-insights .i-results { display:grid; gap:12px }
+.t-insights .record { margin:0; padding:8px 12px; font-size:14px; min-width:0 }
+.t-insights .record:hover,.t-insights .dispatch:hover { background:#f0f7f3 }
+.i-records,.i-ranks,.i-delivery { background:white; border:1px solid #dbe6df; border-radius:15px; padding:0 10px }
+.i-records .record:first-child,.i-ranks .rank:first-child { border:0 }
+.i-day { display:grid; gap:10px; padding-top:8px }
+.i-day-caption,.i-end,.i-metric>div,.i-concentration { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; justify-content:space-between }
+.i-day-caption,.i-end { font-size:13px; color:#48625b }
+.i-day-caption b { color:#173f36; font-size:14px }
+.i-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+.i-metric { border:1px solid #dce8df; border-radius:12px; padding:10px 14px; background:#fafcfb }
+.i-metric.current { border-color:#78ac97; background:#eef8f0 }
+.i-metric small { display:block; font-size:12px; font-weight:600 }
+.i-metric strong { font-size:19px; letter-spacing:-.03em }
+.i-metric b { color:#186448; font-size:14px }
+.t-insights .i-metric .meter,.t-insights .i-total .meter { height:6px; margin:6px 0 1px }
+.i-concentration { padding:12px 18px; color:#f2fff9; background:linear-gradient(115deg,#103d34,#18604d); border-radius:14px; font-size:14px }
+.i-concentration b { color:var(--lime) }
+.t-insights .i-total .meter { background:#ffffff30 }
+.i-delivery .dispatch.inspected { background:#eef8f0; box-shadow:inset 3px 0 #16765e }
+.i-end .t-link { min-height:32px }
+.i-end { font-size:12px }
+.t-insights .t-scroll { padding-block:10px }
+.t-insights .t-scroll:has(.i-delivery) .t-content { gap:9px }
+.t-insights .t-foot [data-back] { font-size:14px }
+@media(max-width:600px) {
+  .i-metric { padding:8px 10px }
+  .i-metric strong { font-size:16px }
+  .i-metric b { font-size:12px }
+  .i-metrics { gap:6px }
+  .i-concentration { padding:10px 12px; font-size:13px }
+  .i-end { font-size:12px }
+  .t-insights .t-foot [data-back] { font-size:12px }
+  .i-delivery .dispatch.inspected { box-shadow:inset 2px 0 #16765e; padding-left:7px }
+  .t-insights .t-content .t-prompt { font-size:14px }
+}
+@media(min-height:560px) {
+  .i-total { position:sticky; top:0; z-index:1; box-shadow:0 0 0 5px #f6f8f5; border-radius:14px }
+  .t-scroll:has(.i-total) { scroll-padding-top:94px }
+}
+.i-day .record { padding-bottom:0 }
+.t-insights .i-ranks .rank { padding:0; margin:0 }
+.i-ranks .rank summary { padding:7px 10px; font-size:15px; line-height:1.25 }
+.i-ranks .rank[open] { background:#f1f8f3 }
+.i-ranks .rank[open] .record { padding-left:26px }
+.t-insights .rank .meter { margin:6px 0 3px; height:6px }
+.i-ranks small { font-size:12px }
+.t-insights .t-content { gap:12px }
+.t-insights .t-content .t-prompt { font-size:16px }
+.i-delivery .key { padding:12px 10px; margin:0 }
+.i-delivery .dispatch { margin:0; padding:10px }
+.i-delivery .line-name { margin:4px 0 }
+.i-delivery .dispatch .meter { margin:7px 0; height:10px }
+.t-insights .record:focus-visible,.t-insights .dispatch:focus-visible,.t-insights summary:focus-visible,.t-insights .kpi:focus-visible { outline:3px solid #2974bb; outline-offset:-3px }
+@media(max-width:1080px) {
+  .t-insights .kpis { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .t-insights .kpi.highlight { grid-column:1/-1 }
+}
+@media(max-width:700px) {
+  .t-insights .t-body { --pad:16px }
+  .t-insights .kpis { gap:9px }
+  .t-insights .kpi { padding:12px; gap:6px }
+  .t-insights .kpi .amount { font-size:20px }
+  .t-insights .kpi.highlight .amount { font-size:25px }
+  .t-insights .kpi .between { font-size:12px }
+  .t-insights .kpi .between svg { display:none }
+  .t-insights .record { padding:11px 5px; font-size:13px; gap:6px }
+  .t-insights .record svg { width:14px }
+  .t-insights .i-hint { padding:11px; font-size:13px; gap:8px; align-items:start }
+  .i-hint svg { width:17px; height:17px }
+  .i-delivery .dispatch,.i-ranks .rank summary,.i-delivery .key { padding:11px 3px; font-size:13px }
+  .i-ranks .rank[open] .record { padding-left:8px }
+  .t-insights .between { flex-wrap:wrap; gap:3px 8px }
+  .i-delivery .dispatch .between { font-size:14px }
+  .t-insights .t-head { gap:8px }
+  .t-insights .t-count { letter-spacing:.06em }
+}
+@media(max-width:600px) {
+  #sales-tour.t-insights { width:100%; height:100dvh }
+}
+@media(max-width:380px) {
+  .i-metric>div { align-items:start; flex-direction:column; gap:0 }
+  .i-metric strong { overflow-wrap:anywhere }
+  .t-insights .kpi .amount { font-size:18px }
+  .t-insights .t-foot .primary { padding-inline:9px }
+  .t-insights .record { display:grid; grid-template-columns:minmax(0,1fr) auto 12px; gap:4px; font-size:12px }
+  .t-insights .record small { font-size:11px }
+}

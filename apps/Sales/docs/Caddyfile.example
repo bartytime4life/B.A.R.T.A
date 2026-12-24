@@ -1,0 +1,45 @@
+# Caddy 2, dedicated to this private site. Copy outside the repo before editing.
+# Use the same private hostnames here, in internal DNS and in each service.
+{
+	auto_https disable_redirects
+	skip_install_trust
+	servers {
+		protocols h1 h2
+	}
+}
+
+(team) {
+	# Replace with the server's LAN address and authorized client subnet.
+	bind 192.168.50.10
+	tls internal
+	@outside not remote_ip 192.168.50.0/24
+	respond @outside 403
+}
+
+# Plain HTTP over loopback preserves the browser's Host and Origin.
+# Leave Desk (4387) and Operations (4350) off this proxy.
+https://sales.example.internal {
+	import team
+	reverse_proxy 127.0.0.1:4360
+}
+
+# This block already covers Workflow. Omit it if Workflow is not installed.
+https://work.example.internal {
+	import team
+	reverse_proxy 127.0.0.1:4370
+}
+
+https://buy.example.internal {
+	import team
+	reverse_proxy 127.0.0.1:4320
+}
+
+https://dock.example.internal {
+	import team
+	reverse_proxy 127.0.0.1:4340
+}
+
+https://books.example.internal {
+	import team
+	reverse_proxy 127.0.0.1:8766
+}
