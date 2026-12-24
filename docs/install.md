@@ -26,7 +26,7 @@ Sales is tested automatically on Windows and Ubuntu. macOS is not tested.
 
 | Item | Where | When |
 | --- | --- | --- |
-| Orders, history and accounts | `%USERPROFILE%\.barta-sales` (Linux: `~/.barta-sales`) | First normal start |
+| Orders, history and accounts | `%USERPROFILE%\.sales` (Linux: `~/.sales`). [Earlier installs](backup.md) keep their longer name | First normal start |
 | Sales program | The folder you extracted, or `%LOCALAPPDATA%\Programs\Business Suite\Sales` | Install |
 | Central Storage Backup program | `Business-Central-storage-Backup` beside the Sales folder. In a new suite install it is `Central-storage-backup` inside the Business Suite folder | Windows, first normal start or **Install.cmd** |
 | Backup archives and saved drafts | `%USERPROFILE%\Central Storage Backups` | Windows, first backup |
@@ -166,11 +166,11 @@ Your orders are not in the program folder, so none of this moves them.
 
 ## Move to another computer
 
-If you set `SALES_HOME`, use that actual folder in place of `.barta-sales` below. Set the new absolute path under the destination account before launching. Keep the old host stopped during cutover.
+If you set `SALES_HOME`, use that actual folder in place of `.sales` below. The same goes for an older folder whose name ends in `-sales`. Set the new absolute path under the destination account before launching. Keep the old host stopped during cutover.
 
-1. On the old computer, stop Sales and copy the whole `.barta-sales` folder.
+1. On the old computer, stop Sales and copy the whole `.sales` folder.
 2. On the new computer, install Sales but **do not start it**.
-3. Put `.barta-sales` in the user folder of the account that will run it.
+3. Put `.sales` in the user folder of the account that will run it.
 4. If you use the suite, move the shared site folder and the other apps as well. The Sales database only opens with the site it was first connected to. Follow the [migration guide](https://github.com/bartytime4life/Operations/blob/main/docs/alignment/data-root.md#moving-an-existing-installation-into-a-data-root).
 5. Set the same `SALES_` settings and start Sales. Accounts and passwords come along.
 6. Check several orders, then retire the old copy. Never let both run as the live system.

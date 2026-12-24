@@ -82,7 +82,7 @@ If quantities, customers, prices, dates or returns do not match, the remaining f
 | --- | --- |
 | Server | Node.js 24 with its built-in web server and SQLite. No other packages |
 | Address | `127.0.0.1:4360`. The demo uses `4361` |
-| Database | `sales.sqlite` in `.barta-sales`. One running copy holds it at a time |
+| Database | `sales.sqlite` in `.sales`. One running copy holds it at a time |
 | Pages | Plain HTML, CSS and JavaScript served by Sales itself. No outside fonts, scripts or trackers |
 | Backups | [Central Storage Backup](backup.md) on Windows |
 

@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { configuration } from '../lib/config.mjs';
+import { configuration, salesHome } from '../lib/config.mjs';
 import { readFeeds } from '../lib/feeds.mjs';
 import { setupSummary } from '../lib/setup.mjs';
 
@@ -28,6 +28,28 @@ function check(env, status = 0, json = true) {
   assert.doesNotMatch(result.stdout, /sales-site-check-|private-|Hidden Company|987654|https?:\/\/|127\.0\.0\.1/);
   return json ? JSON.parse(result.stdout) : result.stdout;
 }
+
+test('an older Sales folder with orders stays in use and new installs get .sales', t => {
+  const user = mkdtempSync(join(tmpdir(), 'sales-user-'));
+  t.after(() => rmSync(user, { recursive: true, force: true }));
+  const add = (name, file = 'sales.sqlite') => {
+    mkdirSync(join(user, name), { recursive: true });
+    writeFileSync(join(user, name, file), '');
+  };
+  assert.equal(salesHome(join(user, 'missing')), join(user, 'missing', '.sales'));
+  assert.equal(salesHome(user), join(user, '.sales'));
+  add('.company-sales', 'notes.txt');
+  add('.company-sales-old');
+  assert.equal(salesHome(user), join(user, '.sales'));
+  add('.company-sales');
+  assert.equal(salesHome(user), join(user, '.company-sales'));
+  mkdirSync(join(user, '.sales'));
+  assert.equal(salesHome(user), join(user, '.company-sales'));
+  add('.sales');
+  assert.throws(() => salesHome(user), /More than one Sales folder/);
+  const report = check({ HOME: user, USERPROFILE: user }, 2);
+  assert.match(report.checks[0].note, /More than one Sales folder/);
+});
 
 test('standalone and demo modes distinguish optional settings from errors', () => {
   const standalone = check({});

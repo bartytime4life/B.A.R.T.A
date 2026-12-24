@@ -96,7 +96,7 @@ Sales handles quotes, orders, printing and CSV exports by itself. Connect the ot
 
 ## Your data stays yours
 
-- Orders live in `.barta-sales` in the host user's home folder by default. If you set `SALES_HOME`, keep that folder separate from the program. [Check backup dependencies before removal](docs/uninstall.md).
+- Orders live in `.sales` in the host user's home folder by default. An earlier install keeps its folder, whose name ends in `-sales`. If you set `SALES_HOME`, keep that folder separate from the program. [Check backup dependencies before removal](docs/uninstall.md).
 - Sales listens only on its own computer until you set up private HTTPS for your team.
 - On Windows, setup adds a daily backup of the database. Each archive is checked before it counts as done.
 - There is no telemetry in the app. It sends orders only to Demand Desk on the same computer, when you press **Send to Desk**. Cloud copies of backups and drafts are off until you connect them.

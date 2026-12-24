@@ -10,7 +10,7 @@ Sales runs without any settings. Add these when you connect the other apps or sh
 
 | Setting | Default | Use |
 | --- | --- | --- |
-| `SALES_HOME` | `.barta-sales` in your user folder | A private folder on a local disk for the database. Full path. Set it before the first start |
+| `SALES_HOME` | `.sales` in your user folder, or the [older folder](backup.md) if you already have one | A private folder on a local disk for the database. Full path. Set it before the first start |
 | `SALES_DATA_ROOT` | Not set | The shared site folder. Full path, on a local disk, outside synced folders. The database remembers the first site it connects to |
 
 ## Demand Desk

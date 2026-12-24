@@ -16,6 +16,8 @@ function inspect() {
     // URL and file errors can include private inputs. Never print the exception.
     if (error.message.includes('SALES_DESK_ID'))
       return failure('Desk sending', 'Check SALES_DESK_ID and DESK_POS_TOKEN or unset the desk ID to disable sending.');
+    if (error.message.startsWith('More than one Sales folder'))
+      return failure('Sales home', 'More than one Sales folder has orders. Set SALES_HOME to the one to use.');
     if (error.message.includes('SALES_HOME'))
       return failure('Sales home', 'Use an absolute local directory for SALES_HOME.');
     if (error.message.includes('SALES_DATA_ROOT'))

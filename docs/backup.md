@@ -1,6 +1,8 @@
 # Backup and restore
 
-Your orders are in one folder: `.barta-sales` in the user folder of the account that runs Sales, or the folder named in `SALES_HOME`. Back that up and you have every quote, order, history entry and account.
+Your orders are in one folder: `.sales` in the user folder of the account that runs Sales, or the folder named in `SALES_HOME`. Back that up and you have every quote, order, history entry and account.
+
+If you started with an earlier version, your folder has a longer name that ends in `-sales`. Sales keeps using it. Use its actual name in the steps below.
 
 A CSV export is useful for reading, but it cannot be loaded back in.
 
@@ -29,7 +31,7 @@ Stop Sales, copy the folder, start Sales.
 
 ```sh
 sudo systemctl stop sales
-sudo tar -C /home/sales -czf /srv/backups/sales-$(date +%F).tar.gz .barta-sales
+sudo tar -C /home/sales -czf /srv/backups/sales-$(date +%F).tar.gz .sales
 sudo systemctl start sales
 ```
 
@@ -70,8 +72,8 @@ Clearing `SALES_DESK_ID` keeps the copy from sending orders.
 For a custom `SALES_HOME`, substitute that directory throughout. Keep the service account and its access to the folder unchanged.
 
 1. Stop Sales.
-2. Rename the current `.barta-sales` folder. Do not delete it yet.
-3. Copy the recovered folder into its place and name it `.barta-sales`.
+2. Rename the current Sales folder by adding `-old` to the end. Do not delete it yet.
+3. Copy the recovered folder into its place and name it `.sales`.
 4. Start Sales and check the newest orders.
 5. Compare with Demand Desk. An order sent after the backup was made is in Demand Desk but missing or unsent in Sales. **Do not enter or send it again** until you have checked.
 

@@ -43,7 +43,7 @@ There is no reset. A manager can disable the old account and add a new one. [Mor
 ## Looking after it
 
 **Where are my orders stored?**
-In `.barta-sales` in the user folder of the account that runs Sales.
+In `.sales` in the user folder of the account that runs Sales. If you started with an earlier version, the folder has a longer name that ends in `-sales`.
 
 **Do updates remove my orders?**
 No. The database is kept apart from the program. [How updates work](../../docs/install.md#update-sales).

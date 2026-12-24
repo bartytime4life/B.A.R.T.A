@@ -17,10 +17,13 @@ Sales has no uninstall button. Its default order database lives outside the prog
 Use the host account and the same settings that start Sales. On Windows this read-only check locates the expected file for the current shell. Check any launch script overrides separately.
 
 ```powershell
-$folder = if ($env:SALES_HOME) { $env:SALES_HOME } else { Join-Path $HOME '.barta-sales' }
-Get-Item -LiteralPath (Join-Path $folder 'sales.sqlite') |
+$files = if ($env:SALES_HOME) { Join-Path $env:SALES_HOME 'sales.sqlite' }
+  else { "$HOME\.sales\sales.sqlite", "$HOME\.*-sales\sales.sqlite" }
+Get-Item -Path $files -ErrorAction SilentlyContinue |
   Select-Object FullName, Length, LastWriteTime
 ```
+
+An [older folder](backup.md) has a longer name that ends in `-sales`. Where this guide says `.sales`, use the folder you found.
 
 On Linux check the service account and its environment file. If you cannot locate the expected database, pause here. Keep the shared site, private data folder and Central archives separate from any program files you plan to remove.
 
@@ -81,7 +84,7 @@ Do not run **Launch.cmd** or **Install.cmd** again after step 2. Either one sets
 ## Retire Sales and keep the suite
 
 > [!IMPORTANT]
-> Leave the Sales folder and `.barta-sales` in place. Central Storage Backup treats a missing app as lost data. If either one disappears, the next backup fails for **all** apps, and automatic updates wait for a successful backup.
+> Leave the Sales folder and `.sales` in place. Central Storage Backup treats a missing app as lost data. If either one disappears, the next backup fails for **all** apps, and automatic updates wait for a successful backup.
 
 1. Do the [three checks above](#before-you-remove-a-real-workspace).
 2. Disconnect Sales. Remove `SALES_DESK_ID` from the Sales settings. If nothing else sends orders to Demand Desk, remove `DESK_POS_TOKEN` as well and restart Desk. Clear `WORKFLOW_SALES_URL`, `PURCHASING_SALES_URL` and `WORKFLOW_SALES_CSV` where you set them, then restart those apps.
@@ -97,14 +100,14 @@ The old orders stay backed up with everything else. The updater keeps the unused
 This gives up the suite's check that Sales has not gone missing, so do it deliberately.
 
 1. Complete the steps above, and keep a verified backup that includes Sales.
-2. Delete the Sales folder. Keep `.barta-sales` for now.
+2. Delete the Sales folder. Keep `.sales` for now.
 3. Open `%USERPROFILE%\Central Storage Backups`. If `apps.json` contains a `Sales` entry, save a copy of the file and remove that entry.
 4. Rename `status.json` in the same folder to `status-before-sales-removal.json`. This starts a new baseline without Sales.
 5. Open Central Storage Backup and choose **Back up now**. Confirm that it finishes and lists the apps you still use.
 
 From then on, the update status shows Sales as **deferred** because its folder has moved. The other apps continue to update. Running the suite installer again reinstalls Sales.
 
-If you later delete `.barta-sales`, repeat steps 4 and 5.
+If you later delete `.sales`, repeat steps 4 and 5.
 </details>
 
 ## Remove the whole suite
@@ -140,7 +143,7 @@ If you later delete `.barta-sales`, repeat steps 4 and 5.
    ```
 
 3. Delete the program folder, such as `/opt/sales`.
-4. [Clean up settings and access](#clean-up-settings-and-access), then [decide about your data](#decide-about-your-data). On Linux the database is in `~/.barta-sales` for the account that ran Sales.
+4. [Clean up settings and access](#clean-up-settings-and-access), then [decide about your data](#decide-about-your-data). On Linux the database is in `~/.sales` for the account that ran Sales.
 
 ## Clean up settings and access
 
@@ -157,7 +160,7 @@ Check that the old Sales address no longer shows the order book and the Sales pr
 
 | Folder | Holds | Before you delete it |
 | --- | --- | --- |
-| `%USERPROFILE%\.barta-sales`, or your `SALES_HOME` | Every quote, order, history entry and account | Check how long you must keep business records |
+| `%USERPROFILE%\.sales`, or your `SALES_HOME` | Every quote, order, history entry and account | Check how long you must keep business records |
 | `%USERPROFILE%\Central Storage Backups` | Backup archives of every suite app, and drafts | Keep it if any suite app remains |
 | Your shared site folder, such as `C:\SiteData` | Records of the other apps, not of Sales | Keep it unless the whole suite is gone |
 

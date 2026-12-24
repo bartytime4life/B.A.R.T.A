@@ -207,7 +207,7 @@ def footprint():
       <p class="lead">Replacing or deleting the Sales program folder leaves your orders where they are.</p>
       <div class="row" style="margin-top:26px;align-items:stretch">
       <div class="card" style="border-top:5px solid #0b8a68"><h2 style="margin-bottom:14px">Your data</h2>
-        {item('.barta-sales', 'Orders, history and accounts, in your user folder', 'keep')}{item('Central Storage Backups', 'Verified ZIP archives and saved drafts', 'keep')}{item('SiteData', 'Optional folder shared by the suite. You choose where it goes', 'shared', 'amber')}</div>
+        {item('.sales', 'Orders, history and accounts, in your user folder', 'keep')}{item('Central Storage Backups', 'Verified ZIP archives and saved drafts', 'keep')}{item('SiteData', 'Optional folder shared by the suite. You choose where it goes', 'shared', 'amber')}</div>
       <div class="card" style="border-top:5px solid #7a63c7"><h2 style="margin-bottom:14px">Programs</h2>
         {item('Sales', 'This app. Safe to replace', 'remove', 'violet')}{item('<span style="font-size:13px">Business-Central-storage-Backup</span>', 'Backup app beside Sales, used by every suite app', 'shared', 'amber')}{item('CentralStorage\\Node', 'Private Node.js, only if setup had to download it', 'shared', 'amber')}{item('Backup\\Runtime', 'Private Python, only if setup had to download it', 'shared', 'amber')}</div>
       <div class="card" style="border-top:5px solid #b87514"><h2 style="margin-bottom:14px">Windows entries</h2>
