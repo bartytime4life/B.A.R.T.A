@@ -54,7 +54,7 @@ The old repository has to send them, because that is the only place they look. S
 
 1. Set the variable `SUITE_RELEASES` to `on` under **Settings > Secrets and variables > Actions > Variables**. Then run **Suite release** from the Actions tab and publish the draft it makes. The first one needs every app's checks to have passed. No PC looks here yet.
 2. Install that release on a test PC with its own `BusinessSuiteSetup.ps1`. Open every app and make a backup.
-3. In Business-Central-storage-Backup, change the address in two lines and merge it. Its release job makes a draft. Publish it to send that to every PC. Each PC then looks here from its next check on.
+3. Business-Central-storage-Backup already has the new address in the two lines below, so every draft there from Build 52 on moves the PCs. **Don't publish one before steps 1 and 2 are done.** Then publish the newest one to send it to every PC. Each PC then looks here from its next check on.
 
    | File | New line |
    | --- | --- |
@@ -102,4 +102,5 @@ Tell anyone who already runs a Ledger server, because an archived repository can
 ## Not included
 
 - **Maintenance-** is an earlier version of Maintenance. The installer uses Maintenance, which now has its GoDaddy hosting and Ask Qwen.
-- **Payroll** and **Employee-portal** are in `apps/`, but the installer, updater and demo kit don't know them yet, so they aren't part of a release. The daily backup includes Payroll's records, with names and wages, and is not encrypted. It doesn't include the Employee Portal, which makes its own daily backup.
+- **Employee-portal** is in `apps/`, but the installer, updater and demo kit don't know it yet, so it isn't part of a release. The daily backup doesn't include it, but it makes its own.
+- The daily backup includes Payroll's records, with names and wages, and is not encrypted.

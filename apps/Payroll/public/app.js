@@ -2,7 +2,7 @@ import {money,plain,localDay,shift,weekday,monthEnd,daysBetween,periods,frequenc
 
 const $=s=>document.querySelector(s)
 const dialog=$('dialog')
-let data, page='Overview', open=null, timer
+let data, page='Overview', open=null, timer, edited=false
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const fmt=day=>day?new Date(day+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'—'
 const at=time=>time?new Date(time).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'}):'—'
@@ -180,6 +180,7 @@ function settingsPage() {
 const pages={Overview:overview,Payrolls:()=>`<section class="panel">${runTable(data.runs)}</section>`,People:peoplePage,Taxes:taxesPage,Reports:reportsPage,History:historyPage,Settings:settingsPage}
 
 function render() {
+  edited=false
   if(!data.user) {
     if(dialog.open) dialog.close()
     dialog.innerHTML=''
@@ -397,4 +398,8 @@ document.addEventListener('submit',async event=>{
     else notice(e.message)
   } finally { button.disabled=false }
 })
+// After an update the suite restarts Payroll, which signs everyone out. Unsaved wages are never stored, so an open form makes it wait.
+document.addEventListener('input',event=>{ if(data?.user && $('main').contains(event.target)) edited=true })
+window.suiteEditor={busy:()=>edited || dialog.open && !!dialog.querySelector('form')}
+window.addEventListener('suite-reconnected',()=>location.reload())
 call().then(render).catch(e=>{ $('main').textContent=e.message })

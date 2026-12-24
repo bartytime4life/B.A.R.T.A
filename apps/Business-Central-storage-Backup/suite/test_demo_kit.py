@@ -25,7 +25,7 @@ class DemoKitTests(unittest.TestCase):
         with patch.object(demo_kit.subprocess, 'check_output', side_effect=read):
             demo_kit.build_kit(result, self.commits, self.folders)
         with ZipFile(result) as kit:
-            self.assertEqual(len(kit.namelist()), 1 + 3 * len(REPOS))
+            self.assertEqual(len(kit.namelist()), 1 + 3 * len(demo_kit.SOURCES))
             self.assertIn(demo_kit.LAUNCHER, kit.namelist())
             for app, slug, demo, brief, picture in demo_kit.SOURCES:
                 for source, target in ((demo, 'demo.html'), (brief, 'brief.pdf'),

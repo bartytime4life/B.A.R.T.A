@@ -33,7 +33,7 @@ Open http://127.0.0.1:4421. The sample is made up and is gone when you close it.
 
 ## Start for real
 
-Double-click `Launch.cmd`, or run `node server.mjs`, and open http://127.0.0.1:4420. Create the first owner account, then follow the [user guide](docs/user-guide.md).
+With the Business Suite, [run its setup](docs/install.md#install) and open **Start > Business Suite > Payroll**. On its own, double-click `Launch.cmd` or run `node server.mjs`, and open http://127.0.0.1:4420. Create the first owner account, then follow the [user guide](docs/user-guide.md).
 
 ## Guides
 

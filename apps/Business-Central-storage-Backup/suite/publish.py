@@ -1,4 +1,7 @@
-"""Publish a new suite release only when the set of tested main commits changes."""
+"""Prepare a draft release when the set of tested main commits changes.
+
+A draft reaches no PC. Someone who can edit this repository has to publish it on GitHub first.
+"""
 import hashlib
 import os
 import json
@@ -18,14 +21,16 @@ CHECKS = {
     'Operations': 'test.yml', 'Sales': 'checks.yml', 'Purchasing Manager': 'ci.yml', 'Accounting': 'tests.yml',
     'Shipping & Receiving': 'ci.yml', 'Workflow': 'checks.yml', 'Production-demand-desk': 'ci.yml',
     'Compliance & Safety': 'check.yml', 'Continuing Education & Training': 'checks.yml', 'Maintenance': 'checks.yml',
+    'Payroll': 'checks.yml',
 }
 IGNORED = {'wiki.yml'}  # Publishes documentation, not app code.
+PUBLISHER = 'github-actions[bot]'  # PCs refuse a release by anyone else.
 WAIT = 20 * 60  # Companion tests usually take 5 to 20 minutes.
 POLL = 60
 
 
 def output(*args):
-    return subprocess.check_output(args, text=True).strip()
+    return subprocess.check_output(args, encoding='utf8').strip()
 
 
 def revisions():
@@ -86,12 +91,36 @@ def tested(published, head):
     return commits
 
 
+def drafts():
+    """Return the unpublished releases this job made."""
+    pages = json.loads(output('gh', 'api', '--paginate', '--slurp', f'repos/{CENTRAL}/releases?per_page=100'))
+    return [release for page in pages for release in page
+            if release['draft'] and release['author']['login'] == PUBLISHER and release['tag_name'].startswith('suite-')]
+
+
+def discard(releases):
+    """Delete drafts, unless one was published in the meantime."""
+    for release in releases:
+        path = f"repos/{CENTRAL}/releases/{release['id']}"
+        if json.loads(output('gh', 'api', path))['draft']:
+            subprocess.run(['gh', 'api', '-X', 'DELETE', path], check=True)
+            print('Removed an outdated draft:', release['tag_name'])
+
+
+def ready(tag):
+    print(f'::notice title=Waiting for approval::{tag} is ready. PCs get it after you publish the draft at '
+          f'https://github.com/{CENTRAL}/releases')
+
+
 def main():
     if os.environ.get('GITHUB_REPOSITORY') != CENTRAL or os.environ.get('GITHUB_REF') != 'refs/heads/main':
         raise SystemExit('Run from the Central Storage main branch on GitHub Actions.')
     head = output('git', 'rev-parse', 'HEAD')
     # The releases list is not always in publication order. This endpoint is what PCs read.
     latest = json.loads(output('gh', 'api', f'repos/{CENTRAL}/releases/latest'))
+    if latest['author']['login'] != PUBLISHER:
+        raise SystemExit(f"PCs refuse {latest['tag_name']}, because {PUBLISHER} did not make it. "
+                         'Edit the release before it and choose Set as the latest release.')
     published = json.loads(output('gh', 'release', 'download', latest['tag_name'], '--repo', CENTRAL,
                                   '--pattern', 'versions.json', '--output', '-'))
     commits = tested(published, head)
@@ -101,9 +130,19 @@ def main():
     key = hashlib.sha256(json.dumps(commits, sort_keys=True).encode()).hexdigest()
     marker = f'<!-- suite-revisions {key} -->'
     files = {demo_kit.NAME, 'BusinessSuiteSetup.ps1', 'BusinessSuiteUpdate.zip', 'SHA256SUMS.txt', 'versions.json'}
-    if (marker in (latest['body'] or '') and
-            files <= {a['name'] for a in latest['assets'] if a['state'] == 'uploaded'}):
+    def complete(release):
+        return (marker in (release['body'] or '') and
+                files <= {a['name'] for a in release['assets'] if a['state'] == 'uploaded'})
+    waiting = drafts()
+    outdated = [release for release in waiting if not complete(release)]
+    if complete(latest):
+        discard(outdated)
         print('All suite revisions are already published.', latest['html_url'])
+        return
+    current = next((release for release in waiting if complete(release)), None)
+    if current:
+        discard(outdated)
+        ready(current['tag_name'])
         return
     subprocess.run([sys.executable, 'suite/test_updater.py'], check=True)
     subprocess.run([sys.executable, 'suite/test_demo_kit.py'], check=True)
@@ -141,6 +180,10 @@ def main():
     number = os.environ['GITHUB_RUN_NUMBER']
     bootstrap = hashlib.sha256(json.dumps(legacy_versions(commits), sort_keys=True).encode()).hexdigest()
     tag = f"suite-{number}-{os.environ['GITHUB_RUN_ATTEMPT']}-{bootstrap[:10]}"
+    title = f'Business Suite for Windows · Build {number}'
+    changes = ''.join(f'- {app} [{published[app][:10]} to {sha[:10]}]'
+                      f'(https://github.com/{OWNER}/{REPOS[app]}/compare/{published[app]}...{sha})\n'
+                      for app, sha in commits.items() if published.get(app, sha) != sha)
     notes = dist / 'notes.md'
     notes.write_text(
         f'**[Download the customer demo kit (ZIP)](https://github.com/{CENTRAL}/releases/download/{tag}/{demo_kit.NAME})** '
@@ -148,13 +191,15 @@ def main():
         'No installation required.\n\n'
         'Download **BusinessSuiteSetup.ps1** below, right-click it and choose **Run with PowerShell**. It downloads '
         'this release and any missing dependencies, so stay online. The script is unsigned. Open **Start > Business Suite** after setup. '
-        'Run it once to add Maintenance to an existing suite. '
-        'Automatic updates are enabled for this Windows account. BusinessSuiteUpdate.zip is what the script and the updater download.\n\n### Included versions\n\n' +
+        'Run it once to add Payroll to an existing suite. '
+        'Automatic updates are enabled for this Windows account. BusinessSuiteUpdate.zip is what the script and the updater download.\n\n' +
+        (f"### Changed since {latest['name']}\n\n{changes}\n" if changes else '') + '### Included versions\n\n' +
         ''.join(f'- {app} [{sha[:10]}](https://github.com/{OWNER}/{REPOS[app]}/commit/{sha})\n'
                 for app, sha in commits.items()) + '\n' + marker + '\n', encoding='utf8')
     subprocess.run(['gh', 'release', 'create', tag, setup, sums, manifest, package, kit, '--repo', CENTRAL,
-                    '--target', commits[APPS[0]], '--latest', '--title', f'Business Suite for Windows · Build {number}',
-                    '--notes-file', notes], check=True)
+                    '--target', commits[APPS[0]], '--draft', '--title', title, '--notes-file', notes], check=True)
+    discard(outdated)
+    ready(tag)
 
 
 if __name__ == '__main__':
