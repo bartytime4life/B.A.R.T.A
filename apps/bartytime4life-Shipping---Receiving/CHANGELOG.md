@@ -8,7 +8,9 @@ The newest first. The suite updates itself, so you don't need to do anything for
 - **Connect the apps.** One new entry in the Start menu makes the shared folder and points the apps at it. It used to take a text file and seven settings. [Install](docs/install.md#2-connect-the-apps)
 - **Three more apps in the suite:** Maintenance, Compliance & Safety, and Continuing Education & Training. If you already have the suite, [run the installer once more](docs/updates.md#add-an-app-thats-new-in-the-suite) to add them.
 - **Updates wait for the tests.** An app whose tests fail stays at its last good version, and the others still update.
+- **A setup you can read.** The suite's installer is now a short script, so you can look at it in Notepad before you run it. [Install](docs/install.md#1-run-the-installer)
 - **A clearer menu on phones.** The six pages come first, and **Help** and **Sign out** sit below them.
+- **Nothing hides under Ask Qwen.** On a phone its button covered part of the last item on a page. Pages now end above it, and short messages use the whole width.
 - **Half-filled forms are kept with only this app too**, not only with the whole suite.
 - **A newer backup program comes with the app.** It doesn't stop at an app that nobody has opened yet, and it finds the records of Sales in their new folder.
 - **Tested on Windows too.** Every change now runs the app's own tests on one of GitHub's Windows machines, as well as on Linux.
