@@ -1,0 +1,49 @@
+# Fills the wiki from the guides in docs. See CONTRIBUTING.md, Change the documents.
+name: Wiki
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/**
+      - CHANGELOG.md
+      - scripts/wiki.mjs
+      - .github/workflows/wiki.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: wiki
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Make the pages and publish what changed
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          login=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::$login"
+          git config --global "http.$GITHUB_SERVER_URL/.extraheader" "Authorization: basic $login"
+          wiki="$RUNNER_TEMP/wiki"
+          git clone --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.wiki.git" "$wiki"
+          node scripts/wiki.mjs "$wiki"
+          cd "$wiki"
+          git add --all
+          if git diff --cached --quiet; then
+            echo "The wiki is up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet --message "Update from ${GITHUB_SHA::7}"
+          git push --quiet
