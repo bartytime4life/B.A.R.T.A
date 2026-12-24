@@ -32,6 +32,11 @@ REPO_NAMES = {TRAINING: "Continuing-Education-Training",
               "Purchasing Manager": "purchasing-manager",
               "Shipping & Receiving": "bartytime4life-Shipping---Receiving",
               "Production-demand-desk": "production-demand-desk"}
+SITE_APPS = {"sales/sales.sqlite": "Sales", "workflow/workflow.sqlite": "Workflow",
+             "site/purchasing/purchasing.sqlite": "Purchasing Manager",
+             "site/shipping/shipping.sqlite": "Shipping & Receiving",
+             "site/desk/desk.sqlite": "Production-demand-desk",
+             "site/ledger/directory.sqlite3": "Accounting"}
 PROVIDERS = ("Dropbox", "Google Drive", "OneDrive")
 BASE = Path(__file__).resolve().parent.parent
 HOME = Path.home() / "Central Storage Backups"
@@ -352,7 +357,11 @@ def validate(data, info):
             for name in ("site/outbox", *DATABASES):
                 if name.startswith("site/") or name.split("/")[0] in actual:
                     require(name in actual, f"Missing {name}")
-        check(mapping, actual, "verify", partial=operations or not set(CORE_PROJECTS).issubset(projects))
+        # An installed app has no database until it is first opened. archive() stops when one
+        # that was protected before goes missing, so this accepts only apps never opened.
+        check(mapping, actual, "verify", partial=True)
+        return [SITE_APPS[name] for name in DATABASES if name not in actual and SITE_APPS[name] in projects]
+    return []
 
 
 def unpack(archive, target):
@@ -371,7 +380,7 @@ def unpack(archive, target):
                 with z.open(member) as src, dest.open("xb") as dst:
                     shutil.copyfileobj(src, dst)
     info = load(target / "manifest.json")
-    validate(target / "data", info)
+    info["waiting"] = validate(target / "data", info)
     return info
 
 
@@ -415,7 +424,7 @@ def archive(paths, store, frozen, previous=(), previous_projects=(), *, operatio
             z.writestr("manifest.json", json.dumps(info, indent=2))
             for name in entries:
                 z.write(data / name, "data/" + name)
-        unpack(package, stage / "verify")
+        info["waiting"] = unpack(package, stage / "verify")["waiting"]
         package.rename(output)
     return output, info
 
@@ -477,6 +486,7 @@ def run():
                                    central_previous=state.get("central_files", []),
                                    operations_site=os.environ.get("CENTRAL_OPERATIONS_SITE") == "1")
             state.update(last=str(output), databases=info["databases"], empty=info["empty"],
+                         waiting=info["waiting"],
                          central_files=info["central_files"],
                          drafts=info["drafts"], draft_status=info["draft_status"],
                          projects=info["projects"], mode=info["mode"], result="Local backup verified", copies={})

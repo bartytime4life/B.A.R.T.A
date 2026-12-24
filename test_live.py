@@ -301,8 +301,8 @@ class Online(unittest.TestCase):
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)
         paths = live.discover(self.base, self.base, {"OPERATIONS_DATA_ROOT": str(fixture.root)})
-        with self.assertRaisesRegex(ValueError, "Missing sales"):
-            live.archive(paths, self.store, False)
+        # Without the setting, apps that have no data yet are only listed.
+        self.assertEqual(live.archive(paths, self.store, False)[1]["waiting"], ["Sales", "Workflow"])
         package, info = live.archive(paths, self.store, False, operations_site=True)
         self.assertTrue(live.unpack(package, self.base / "four")["operations_site"])
         with self.assertRaisesRegex(ValueError, "previous|missing"):
@@ -317,6 +317,33 @@ class Online(unittest.TestCase):
         (fixture.root / "shipping/shipping.sqlite").unlink()
         with self.assertRaisesRegex(ValueError, "Missing site/shipping"):
             live.archive(paths, self.store, False, operations_site=True)
+
+    def test_apps_never_opened(self):
+        site = self.base / "shared"
+        site.mkdir()
+        (site / "site.json").write_text('{"site":"shop","spec":"0.2.3","currency":"USD"}')
+        env = {"SALES_DATA_ROOT": str(site), "SALES_HOME": str(self.base / "sales")}
+        (self.base / "sales").mkdir()
+        package, info = live.archive(live.discover(self.base, self.base, env), self.store, False)
+        self.assertEqual(info["projects"], list(live.PROJECTS))
+        self.assertEqual(info["waiting"], ["Sales", "Workflow", "Purchasing Manager", "Shipping & Receiving",
+                                           "Production-demand-desk", "Accounting"])
+        live.unpack(package, self.base / "early")
+        # Sales was opened on its own before the shared folder was set, so it has no site yet.
+        sales = self.base / "sales/sales.sqlite"
+        with closing(sqlite3.connect(sales)) as db:
+            db.executescript("CREATE TABLE settings(key,value); CREATE TABLE orders(id)")
+        paths = live.discover(self.base, self.base, env)
+        _, info = live.archive(paths, self.store, False)
+        self.assertNotIn("Sales", info["waiting"])
+        with closing(sqlite3.connect(sales)) as db:
+            db.execute("INSERT INTO settings VALUES('site','another')")
+            db.commit()
+        with self.assertRaisesRegex(ValueError, "Wrong or unbound site"):
+            live.archive(paths, self.store, False)
+        sales.unlink()
+        with self.assertRaisesRegex(ValueError, "Previously protected databases missing"):
+            live.archive(paths, self.store, False, info["databases"])
 
     def test_disappearance(self):
         with self.assertRaisesRegex(ValueError, "missing"):

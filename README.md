@@ -121,13 +121,13 @@ When a startup backup overlaps a manual or pre-update backup, the second request
 
 The **Central Storage Backup** task runs daily at 9 AM local time while signed in. Windows queues overlapping requests, catches up after missed runs when available and retries failures twice at 15-minute intervals. Use Task Scheduler to change the time or disable the task.
 
-Each verified ZIP goes into **Central Storage Backups** under the Windows user profile. Keep space for the original, a working copy and a recovery check. Sets are never pruned automatically. The panel shows the latest attempt, the last verified ZIP, captured database names, empty project folders and any destination failures. See status.json in the backup folder for details. A failed run leaves previous archives intact.
+Each verified ZIP goes into **Central Storage Backups** under the Windows user profile. Keep space for the original, a working copy and a recovery check. Sets are never pruned automatically. The panel shows the latest attempt, the last verified ZIP, captured database names, apps with no data in the shared folder yet, empty project folders and any destination failures. An app has no data until it is first opened, and that doesn't stop the backup. Once an app's data has been backed up, a later run fails if it goes missing. See status.json in the backup folder for details. A failed run leaves previous archives intact.
 
 ### App setup
 
 Keep one copy of each app beside the backup app. Supported folder names include the names below, each repository's GitHub clone name and its extracted ZIP name ending in `-main`. Remove duplicate copies from the parent folder to avoid backing up the wrong project.
 
-For a shared Operations site with all four publishers and no Sales or Workflow home yet, set `CENTRAL_OPERATIONS_SITE=1` in the account that runs live backups. Use the same local folder for each publisher data root. This mode requires the site metadata, outbox, Desk, Purchasing, Shipping and online Ledger databases. Central also validates any Sales or Workflow home it discovers and refuses to drop previously protected databases. Leave the setting unset for the standard full suite. Offline backups are unchanged.
+For a shared Operations site with all four publishers and no Sales or Workflow home yet, set `CENTRAL_OPERATIONS_SITE=1` in the account that runs live backups. Use the same local folder for each publisher data root. This mode requires the site metadata, outbox, Desk, Purchasing, Shipping and online Ledger databases. Central also validates any Sales or Workflow home it discovers and refuses to drop previously protected databases. Leave the setting unset for the standard full suite. Apps with no data yet are then listed and don't stop the backup. Offline backups are unchanged.
 
 The backup scans installed folders every run, including standalone Accounting data and Purchasing beside its server. It skips Git metadata, Python virtual environments, caches, node_modules and shared snapshot history. It also checks the default Sales and Workflow homes and reads the server account's configured app paths. Empty projects have no records to recover.
 

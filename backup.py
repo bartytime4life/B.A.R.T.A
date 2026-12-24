@@ -165,7 +165,7 @@ def inventory(mapping, live=False):
     return entries
 
 
-def inspect_db(path, tables, site, mode):
+def inspect_db(path, tables, site, mode, partial=False):
     require(path.is_file() and path.stat().st_size > 0, f"Missing or empty database: {path}")
     flags = "?mode=rw" if mode == "clean" and "sessions" in tables else "?mode=ro&immutable=1"
     with closing(sqlite3.connect(path.as_uri() + flags, uri=True)) as db:
@@ -180,7 +180,8 @@ def inspect_db(path, tables, site, mode):
             validate_safety(db)
         if "settings" in tables:
             pinned = db.execute("SELECT value FROM settings WHERE key='site'").fetchone()
-            require(pinned == (site,), f"Wrong or unbound site at {path}")
+            # Sales and Workflow record the site the first time they start with it.
+            require(pinned == (site,) or partial and pinned is None, f"Wrong or unbound site at {path}")
         if "sessions" in tables and mode != "source":
             if mode == "clean":
                 db.execute("DELETE FROM sessions")
@@ -216,7 +217,7 @@ def check(mapping, entries, mode, *, partial=False):
         if partial and name not in entries:
             continue
         require(name in entries, f"Missing {name}")
-        companies = inspect_db(locate(name), tables, site, mode)
+        companies = inspect_db(locate(name), tables, site, mode, partial)
         for key in companies or []:
             book = f"site/ledger/books/{key}.sqlite3"
             require(book in entries, f"Missing Ledger books for {key}")
