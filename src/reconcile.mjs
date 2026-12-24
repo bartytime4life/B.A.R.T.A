@@ -37,7 +37,7 @@ export function latest(events) {
   return Object.fromEntries([...groups].map(([type, group]) => [type, [...group.values()].map(e => e.record)]));
 }
 
-export function reconcile({ feeds, events, site, controls }, today) {
+export function reconcile({ feeds, events, site, controls }, today, audit) {
   const evidence = controls?.asOf === today ? controls : null;
   const verified = name => feeds[name]?.state === 'verified';
   const valid = events.filter(e => verified(e.module));
@@ -51,9 +51,11 @@ export function reconcile({ feeds, events, site, controls }, today) {
   function check(code, needs, run, partial = '') {
     const { finds: title, resolver } = rules.checks[code] ?? localChecks[code];
     const missing = needs.filter(t => !available(t));
+    const proof = audit?.checks[code];
+    if (run && !missing.length && proof) partial = proof.complete ? '' : proof.note;
     const state = missing.length || !run ? 'unavailable' : partial ? 'partial' : 'checked';
     const note = missing.length ? 'Needs verified ' + missing.map(t => t.replaceAll('_', ' ')).join(' and ') + ' data.'
-      : partial || 'Checked against the latest published records.';
+      : partial || proof?.note || 'Checked against the latest published records.';
     checks.push({ code, title, resolver, state, note });
     if (state !== 'unavailable') run((severity, title, detail, action, ...refs) => {
       findings.push({ code, severity, title, detail, action, refs: [...new Set(refs.filter(Boolean))] });
@@ -104,8 +106,9 @@ export function reconcile({ feeds, events, site, controls }, today) {
       if (type === 'purchase_order' && ordered.has(r.status)) {
         for (const l of r.lines) {
           if (!commitments.has(key(r.id, l.mr))) continue;
-          if (!firstOrder.has(l.mr) || instant(at) < firstOrder.get(l.mr).at) {
-            firstOrder.set(l.mr, { at: instant(at), id: r.id });
+          const issued = instant(audit?.issued.get(r.id) ?? at);
+          if (!firstOrder.has(l.mr) || issued < firstOrder.get(l.mr).at) {
+            firstOrder.set(l.mr, { at: issued, id: r.id });
           }
         }
       }
@@ -417,5 +420,6 @@ export function reconcile({ feeds, events, site, controls }, today) {
     for (const issue of issues) flag('high', 'Review packed goods before pickup', issue.detail,
       'Check the sale in Demand Desk and the pack in Shipping. Verify the destination and quantity before pickup.', ...issue.refs);
   }, 'Checks published sale status, item, stock source, customer ID and comparable quantities. Verify addresses and references in Shipping.');
+  if (audit) findings.push(...audit.findings);
   return { checks, findings, returns, cancelledVendorLines, dispatch };
 }
