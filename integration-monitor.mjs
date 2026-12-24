@@ -38,6 +38,9 @@ export function integrationMonitor(db,config,readUpdate){
     id INTEGER PRIMARY KEY CHECK(id=1), automatic TEXT, result TEXT NOT NULL)`)
   const saved=db.prepare('SELECT automatic,result FROM integration_status').get()
   let last=saved && JSON.parse(saved.result)
+  // Older automatic failures already have a release ID. Carry the warning
+  // across unsuccessful manual retries until a check confirms cleanup.
+  const warning=()=>Boolean(last?.error && (last.release || last.warning))
   let automatic=saved?.automatic && JSON.parse(saved.automatic)
   let running=false,candidate
   const loaded=config && readUpdate?.()?.training
@@ -55,7 +58,7 @@ export function integrationMonitor(db,config,readUpdate){
         error=e instanceof Problem?e:new Problem('Integration test failed. Check both servers.',502)
       }
       const result={at:new Date().toISOString(),release:update?.release,
-        ...(error?{error:error.message}:{...report,cleaned:true})}
+        ...(error?{error:error.message,warning:Boolean(update)||warning()}:{...report,cleaned:true})}
       const marker=update || automatic
       save.run(marker?JSON.stringify(marker):null,JSON.stringify(result))
       automatic=marker
@@ -89,5 +92,5 @@ export function integrationMonitor(db,config,readUpdate){
       if(!(e instanceof Problem)) console.error('Could not save integration test result.',e.code)
     }
   }
-  return {run,poll,status:()=>({running,last:last??null})}
+  return {run,poll,warning,status:()=>({running,last:last??null})}
 }

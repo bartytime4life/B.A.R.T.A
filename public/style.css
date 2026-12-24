@@ -65,6 +65,9 @@ form,label{display:grid;gap:14px}
 label{gap:5px;font-size:14px;font-weight:600}
 input,select,textarea{background:white;border:1px solid #bccbc5;border-radius:8px;padding:10px;min-width:0;max-width:100%;font-weight:400}
 [role=alert]{color:#ae342b}
+#integration-warning:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:22px;padding:16px 20px;background:#fff4dd;color:#713b09;border:1px solid #e9bf74;border-left:5px solid #b8600a;border-radius:10px}
+#integration-warning p{font-size:14px;margin-top:3px}
+#integration-warning button{background:white;border-color:#e9bf74;color:#713b09}
 #notice:not(:empty){position:fixed;bottom:24px;right:24px;background:#123f36;color:white;padding:12px 24px;border-radius:10px}
 @media(max-width:1150px){
 aside{position:static;width:auto;gap:16px;padding:16px 4vw}

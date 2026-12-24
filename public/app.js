@@ -61,7 +61,12 @@ function results(){
 }
 function overview(){
   const cards=states.map((s,i)=>btn('filter:'+s,`<span class="s${i}">${icon(s==='Assigned'?'Assignments':s)}</span><span>${s}<strong>${data.assignments.filter(a=>status(a,data.today)===s).length}</strong></span>`,'metric')).join('')
-  return `<section class="metrics">${cards}</section>
+  return `<div id="integration-warning" role="alert" ${data.integrationWarning?'':'hidden'}>
+    <div><strong>Automatic Workflow test failed</strong>
+    <p>Training tasks may be out of sync with Workflow.${data.integration?'':' Ask a Training manager to check the connection.'}</p></div>
+    ${data.integration?btn('account','Review test result','outline'):''}
+  </div>
+  <section class="metrics">${cards}</section>
   <section class="panel"><header><div><h2>Needs attention</h2><small>Overdue or due within 30 days</small></div>${btn('Assignments','All assignments →','link')}</header>${results()}</section>
   <div class="pair"><section class="panel"><header><h2>Education hours · ${year()}</h2>${btn('People','People →','link')}</header>
   ${data.people.slice(0,4).map(p=>btn('profile:'+p.id,name(p)+'<span>'+progress(p)+'</span>','line')).join('')||'<p class="empty">No learners yet.</p>'}</section>
@@ -317,12 +322,12 @@ window.addEventListener('suite-reconnected',()=>location.reload())
 try{await request();render()}catch(e){$('main').textContent='Unable to load records. Check the server and reload.'}
 
 // Keep the session heartbeat, checking sooner while a handoff is in flight.
-// Patch only task labels so searches, scroll position and open forms survive.
+// Update status in place so searches, scroll position and open forms survive.
 function scheduleSessionCheck(){
   clearTimeout(sessionTimer)
   if(!data?.user || data.demo) return
   const w=data.workflow
-  const watching=dialog.open && $('#check-result')
+  const watching=page==='Overview' || (dialog.open && $('#check-result'))
   sessionTimer=setTimeout(checkSession,w.syncing?500:data.integration?.running?1000:w.pending || watching?5000:30000)
 }
 async function checkSession(){
@@ -336,6 +341,9 @@ async function checkSession(){
     if(!session.workflow) return
     data.workflow=session.workflow
     data.integration=session.integration
+    data.integrationWarning=session.integrationWarning
+    const warning=$('#integration-warning')
+    if(warning) warning.hidden=!data.integrationWarning
     showCheck()
     for(const label of document.querySelectorAll('[data-task]')){
       const text=taskLabel(Number(label.dataset.task))

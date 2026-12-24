@@ -26,7 +26,10 @@ export function serve(store,demo,{origin,config,home,links={},readUpdate,updateI
     throw Error('Create the first manager locally, then set TRAINING_ORIGIN to a private HTTPS origin.')
   const bridge=workflow(store.db,demo?null:config)
   const checks=demo?null:integrationMonitor(store.db,config,readUpdate)
-  const integration=user=>user.role==='manager' && !demo?checks.status():undefined
+  const integration=user=>({
+    integrationWarning:checks?.warning(),
+    integration:user.role==='manager'?checks?.status():undefined
+  })
   const server=createServer(async(req,res)=>{
     const expected=origin || 'http://127.0.0.1:'+req.socket.localPort
     const host=new URL(expected).host
@@ -49,7 +52,7 @@ export function serve(store,demo,{origin,config,home,links={},readUpdate,updateI
         return send(403,{error:'Use the Training page.'})
       if(req.url==='/session' && req.method==='GET'){
         const user=accounts.current(key)
-        return send(200,user?{user,workflow:bridge.summary(),integration:integration(user)}:{user:null})
+        return send(200,user?{user,workflow:bridge.summary(),...integration(user)}:{user:null})
       }
       if(!demo && req.url==='/api/suite-drafts'){
         const actor=accounts.current(key)
@@ -112,7 +115,7 @@ export function serve(store,demo,{origin,config,home,links={},readUpdate,updateI
       }
       send(200,{...store.read(),demo,user,workspace:demo?undefined:store.workspace,workflow:bridge.summary(),
         links:demo?{}:links,backup:user.role==='manager'?backupStatus(home):null,
-        integration:integration(user),team:user.role==='manager'?accounts.list():[]})
+        ...integration(user),team:user.role==='manager'?accounts.list():[]})
     } catch(e) {
       if(e instanceof Problem) return send(e.status,{error:e.message})
       if(e instanceof Invalid) return send(400,{error:e.message})
