@@ -1,0 +1,48 @@
+name: Purchasing Manager
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/purchasing-manager/**'
+      - '.github/workflows/purchasing.yml'
+  pull_request:
+    paths:
+      - 'apps/purchasing-manager/**'
+      - '.github/workflows/purchasing.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: purchasing-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CENTRAL_BACKUP_ON_START: "0"
+defaults:
+  run:
+    working-directory: apps/purchasing-manager
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: apps/purchasing-manager/.nvmrc
+          cache: npm
+          cache-dependency-path: apps/purchasing-manager/package-lock.json
+      - run: npm ci
+      - name: Check permissions, persistence and backups
+        run: npm run verify
+      - name: Install Chrome for Playwright
+        if: runner.os == 'Linux'
+        run: npx playwright install --with-deps chrome
+      - name: Test two accounts and Demand Desk
+        if: runner.os == 'Linux'
+        run: npm run test:browser

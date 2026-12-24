@@ -1,0 +1,41 @@
+name: Apps together
+# Follows orders, deliveries and bills through every app, using the versions in this checkout.
+on:
+  push:
+    branches: [main]
+    paths: ['apps/**', '.github/workflows/suite.yml']
+  pull_request:
+    paths: ['apps/**', '.github/workflows/suite.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: suite-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CENTRAL_BACKUP_ON_START: "0"
+jobs:
+  orders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/Workflow
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r ../Accounting/requirements.txt
+      - run: npm run test:operations -- "$GITHUB_WORKSPACE/apps/Operations"
+      - run: npm run test:dock -- "$GITHUB_WORKSPACE/apps"
+      - run: npm run test:purchasing -- "$GITHUB_WORKSPACE/apps"
+      - run: npm run test:purchase-cycle -- "$GITHUB_WORKSPACE/apps"
+      - run: npm run test:suite -- "$GITHUB_WORKSPACE/apps"
+      - run: node ../Sales/scripts/suite-smoke.mjs "$GITHUB_WORKSPACE/apps" --workflow

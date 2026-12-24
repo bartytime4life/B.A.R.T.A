@@ -1,0 +1,16 @@
+{
+  "owner": "bartytime4life",
+  "apps": [
+    {"repo": "Operations", "name": "Operations"},
+    {"repo": "Sales", "name": "Sales"},
+    {"repo": "purchasing-manager", "name": "Purchasing Manager"},
+    {"repo": "Accounting", "name": "Accounting"},
+    {"repo": "bartytime4life-Shipping---Receiving", "name": "Shipping & Receiving"},
+    {"repo": "Workflow", "name": "Workflow"},
+    {"repo": "production-demand-desk", "name": "Production-demand-desk"},
+    {"repo": "compliance-safety", "name": "Compliance & Safety"},
+    {"repo": "Continuing-Education-Training", "name": "Continuing Education & Training"},
+    {"repo": "Maintenance", "name": "Maintenance"},
+    {"repo": "Business-Central-storage-Backup", "name": "Central-storage-backup"}
+  ]
+}
