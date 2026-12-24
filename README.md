@@ -2,8 +2,12 @@
 
 Every Business Suite app in one repository.
 
+**[Try them all from one page](front-door/README.md)** with sample data.
+
 **This is a trial copy.** The separate repositories are still the real ones. Make changes there, because this
 copy will be rebuilt from them before the move. PCs still get their updates from Business-Central-storage-Backup.
+
+[How the move works, and how to update this copy](docs/switch-over.md)
 
 Each app keeps its own guide and its full history. To see an app's older history, open the commit listed for it
 in [suite.json](suite.json).
@@ -20,3 +24,4 @@ in [suite.json](suite.json).
 - [compliance-safety](apps/compliance-safety/README.md)
 - [Continuing-Education-Training](apps/Continuing-Education-Training/README.md)
 - [Business-Central-storage-Backup](apps/Business-Central-storage-Backup/README.md)
+- [Payroll](apps/Payroll/README.md)

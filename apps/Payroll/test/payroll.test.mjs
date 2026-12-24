@@ -1,0 +1,219 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {mkdtempSync,readdirSync,rmSync} from 'node:fs'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+import {openStore} from '../lib/store.mjs'
+import {exportRun,exportYear,journal} from '../lib/exports.mjs'
+import {seed} from '../lib/demo.mjs'
+import {synced,dataHome} from '../lib/home.mjs'
+import {snapshot} from '../backup.mjs'
+import {parseCsv,csv} from '../public/domain.js'
+
+const base={name:'Test Shop',frequency:'biweekly',weekStart:1,schedule:'monthly',futa:'0.6',suta:'2',sutaBase:'14000',provider:'adp',adpCode:'AB',paychexClient:'C1'}
+function shop(settings={}) {
+  const store=openStore(':memory:',{today:()=>'2027-03-31'})
+  const act=(action,data={},actor='pat')=>{ store.write({action,version:store.read().version,...data},actor); return store.read() }
+  act('settings',{...base,...settings},'owner')
+  act('employee',{name:'Ann Hourly',number:'11'})
+  act('employee',{name:'Sam Salary',number:'22'})
+  act('pay',{employee:1,starts:'2027-01-04',kind:'hourly',rate:'20'})
+  act('pay',{employee:2,starts:'2027-01-01',kind:'salary',rate:'52000'})
+  for(const employee of [1,2]) act('tax',{employee,starts:'2027-01-01',status:'single',stateMethod:'percent',stateName:'KS',statePercent:'5'})
+  const start=(x={})=>act('run',{kind:'regular',start:'2027-01-04',end:'2027-01-17',payday:'2027-01-22',...x}).runs[0].id
+  const hours=(run,a=40,b=45)=>act('entry',{run,employee:1,weeks:[{start:'2027-01-04',hours:a},{start:'2027-01-11',hours:b}]})
+  const finish=run=>{ act('submit',{run}); return act('approve',{run},'boss').runs.find(r=>r.id===run) }
+  return {store,act,start,hours,finish}
+}
+
+test('a payroll goes from draft to paid, and two people are needed',()=>{
+  const {store,act,start,hours,finish}=shop()
+  const run=start()
+  hours(run)
+  assert.throws(()=>act('approve',{run},'boss'),/not waiting/)
+  act('submit',{run})
+  assert.throws(()=>act('approve',{run},'pat'),/someone else/)
+  assert.throws(()=>act('entry',{run,employee:1,weeks:[]}),/Return the payroll/)
+  assert.throws(()=>act('paid',{run,day:'2027-01-22',reference:'x'}),/Approve/)
+  const done=act('approve',{run},'boss').runs[0]
+  assert.equal(done.totals.gross,80*2000+5*3000+200000)
+  assert.equal(done.approved,'boss')
+  act('paid',{run,day:'2027-01-22',reference:'Checks 1 and 2'})
+  // Even a direct write to the file is refused.
+  assert.throws(()=>store.db.exec("UPDATE runs SET result='[]'"),/cannot change/)
+  assert.throws(()=>store.db.exec("UPDATE runs SET status='draft'"),/cannot reopen/)
+  assert.throws(()=>store.db.exec('DELETE FROM runs'),/cannot be deleted/)
+  assert.throws(()=>store.db.exec('DELETE FROM activity'),/cannot be deleted/)
+  assert.throws(()=>finish(run))
+})
+test('sole-operator mode is recorded on the payroll',()=>{
+  const {act,start,hours}=shop({sole:true})
+  const run=start()
+  hours(run)
+  act('submit',{run})
+  const done=act('approve',{run},'pat').runs[0]
+  assert.equal(done.sole,1)
+  assert.match(exportRun(done,'register',act('settings',{...base,sole:true}).settings).text,/sole-operator mode/)
+})
+test('a change after submitting stops the approval',()=>{
+  const {act,start,hours}=shop()
+  const run=start()
+  hours(run)
+  act('submit',{run})
+  act('pay',{employee:1,starts:'2027-01-04',kind:'hourly',rate:'25'})
+  assert.throws(()=>act('approve',{run},'boss'),/changed after/)
+  act('return',{run,note:'New rate'},'boss')
+  act('submit',{run})
+  assert.equal(act('approve',{run},'boss').runs[0].totals.gross,80*2500+5*3750+200000)
+})
+test('stale pages, repeated periods and out-of-order paydays are refused',()=>{
+  const {store,act,start,hours,finish}=shop()
+  assert.throws(()=>store.write({action:'employee',name:'X',version:0}),e=>e.status===409)
+  assert.throws(()=>start({start:'2027-01-05',end:'2027-01-18'}),/workweek/)
+  assert.throws(()=>start({payday:'2028-01-05'}),/tax tables/)
+  const run=start()
+  hours(run)
+  finish(run)
+  assert.throws(()=>start(),/already covers/)
+  assert.throws(()=>start({kind:'extra',payday:'2027-01-20'}),/go in order/)
+  assert.throws(()=>act('opening',{employee:1,year:'2027',gross:'1'}),/ahead of the first/)
+})
+test('missing details name the person',()=>{
+  const {act,start,hours}=shop()
+  act('employee',{name:'New Person'})
+  const run=start()
+  hours(run)
+  assert.throws(()=>act('submit',{run}),/New Person: add pay details/)
+  act('pay',{employee:3,starts:'2027-01-04',kind:'salary',rate:'40000'})
+  assert.throws(()=>act('submit',{run}),/New Person: Add Form W-4/)
+  assert.throws(()=>act('employee',{name:'Copy',number:'11'}),/already used/)
+})
+test('late hours in an extra payroll earn the overtime they missed',()=>{
+  const {act,start,hours,finish}=shop()
+  const run=start()
+  hours(run,40,38)
+  finish(run)
+  const extra=start({kind:'extra',payday:'2027-01-25'})
+  act('entry',{run:extra,employee:1,weeks:[{start:'2027-01-11',hours:'5'}]})
+  assert.equal(finish(extra).totals.gross,2*2000+3*3000)
+})
+test('a reversal cancels everything and frees the period',()=>{
+  const {store,act,start,hours,finish}=shop()
+  const run=start()
+  hours(run)
+  finish(run)
+  const id=act('reverse',{run,payday:'2027-01-25',note:'Wrong hours'}).runs[0].id
+  assert.throws(()=>act('reverse',{run,payday:'2027-01-25',note:'Again'}),/already has/)
+  assert.throws(()=>act('approve',{run:id},'pat'),/someone else/)
+  act('approve',{run:id},'boss')
+  const total=store.yearToDate(1,'2027').total
+  assert.ok(Object.values(total).every(n=>n===0))
+  assert.deepEqual(store.owed().filter(d=>d.left),[])
+  const back=store.findRun(id)
+  assert.equal(journal(back,store.settings().accounts).reduce((n,l)=>n+l.amount,0),0)
+  start({payday:'2027-01-25'})
+})
+test('year-to-date amounts from before count toward the limits',()=>{
+  const {act,start,hours,finish}=shop()
+  act('opening',{employee:2,year:'2027',gross:'191300',ssWages:'191300',medicareWages:'199500',futaWages:'7000',sutaWages:'14000',fit:'30000'})
+  const run=start()
+  hours(run)
+  const row=finish(run).result.find(r=>r.employee===2)
+  assert.deepEqual([row.ssWages,row.additionalWages,row.futaWages,row.sutaWages],[100000,150000,0,0])
+})
+test('hours import adds days into weeks and refuses what it can’t place',()=>{
+  const {act,start}=shop()
+  const run=start()
+  const rows=['Employee Number,Date,Hours,Type',...['04','05','06','07','08'].map(d=>'11,2027-01-'+d+',9,'),'11,1/11/2027,8,PTO','11,2027-01-12,8.25,Regular'].join('\r\n')
+  const entry=act('hours',{run,text:rows}).runs[0].entries[1]
+  assert.deepEqual(entry,{weeks:[{start:'2027-01-04',hours:4500},{start:'2027-01-11',hours:825}],pto:800})
+  // "Regular hours" beside "Overtime hours" leaves the overtime out.
+  const split=act('hours',{run,text:'Employee name,Week start,Regular hours,Overtime hours\nann hourly,2027-01-04,40,5'}).runs[0].entries[1]
+  assert.deepEqual(split.weeks,[{start:'2027-01-04',hours:4500,overtime:500}])
+  for(const [text,why] of [['Employee number,Date,Hours\n99,2027-01-04,8',/nobody is 99/],['Employee number,Date,Hours\n11,2027-01-18,8',/doesn’t end in this period/],
+    ['Employee number,Hours\n11,8',/date/],['Employee number,Date,Hours\n11,2027-02-30,8',/check the date/],['Employee number,Date,Hours\n11,2027-01-04,eight',/line 2/],['Employee number,Date,Hours\n22,2027-01-04,8',/no hourly rate/]])
+    assert.throws(()=>act('hours',{run,text}),why)
+})
+test('files for ADP, Paychex, Gusto and the accounting programs',()=>{
+  const {store,act,start,finish}=shop()
+  const run=start()
+  act('entry',{run,employee:1,weeks:[{start:'2027-01-04',hours:'42.5'}],pto:'8',sick:'4',bonus:'100',reimbursement:'12.34'})
+  assert.throws(()=>exportRun(store.findRun(run),'adp',store.settings()),/Submit/)
+  act('submit',{run})
+  assert.throws(()=>exportRun(store.findRun(run),'payments',store.settings()),/Approve/)
+  const file=type=>{ const f=exportRun(store.findRun(run),type,store.settings()); return {...f,rows:parseCsv(f.text)} }
+  const adp=file('adp')
+  assert.equal(adp.name,'PRAB_EPI.csv')
+  assert.deepEqual(adp.rows.slice(1),[['AB','270122','11','','','40.00','2.50','VAC','8.00','BONUS','100.00'],['AB','270122','11','','','','','SICK','4.00','REIMB','12.34']])
+  const paychex=file('paychex').rows
+  assert.equal(paychex[0].length,12)
+  assert.deepEqual(paychex.slice(1).map(r=>[r[0],r[1],r[4],r[7],r[10]]),[['C1','11','Hourly','40.00',''],['C1','11','Overtime','2.50',''],['C1','11','VAC','8.00',''],['C1','11','SICK','4.00',''],['C1','11','BONUS','','100.00'],['C1','11','REIMB','','12.34']])
+  assert.deepEqual(file('hours').rows[1],['11','Ann Hourly','2027-01-04','2027-01-17','40.00','2.50','8.00','4.00','','100.00','12.34'])
+  act('approve',{run},'boss')
+  const cents=s=>Math.round(Number(s||0)*100)
+  const qb=file('quickbooks').rows
+  assert.deepEqual(qb[0],['Journal No.','Journal Date','Account Name','Journal/Description','Debits','Credits'])
+  assert.equal(qb.slice(1).reduce((n,r)=>n+cents(r[4])-cents(r[5]),0),0)
+  assert.equal(file('xero').rows.slice(1).reduce((n,r)=>n+cents(r[5]),0),0)
+  assert.equal(file('ledger').rows.slice(1).reduce((n,r)=>n+cents(r[5])-cents(r[6]),0),0)
+  assert.equal(file('payments').rows.length,3)
+  assert.match(exportYear(store.read().reports.people['2027'],'2027').text,/Box 12 TT/)
+})
+test('a payroll service’s amounts are compared, then used',()=>{
+  const {store,act,start,hours}=shop()
+  const run=start()
+  hours(run)
+  act('submit',{run})
+  const rows=store.findRun(run).result
+  const theirs=(change={})=>csv([['Employee ID','Gross Pay','Federal Income Tax','Social Security','Medicare','State Tax','Employer Taxes','Net Pay'],...rows.map(r=>{
+    const t={...r,...(r.employee===1?change:{})}
+    return [r.number,...[t.gross,t.fit,t.ss,t.medicare,t.state,t.ss+t.medicare+500,t.gross-t.fit-t.ss-t.medicare-t.state].map(n=>(n/100).toFixed(2))]
+  })])
+  act('register',{run,text:theirs({gross:1})})
+  assert.throws(()=>act('adopt',{run}),/different gross/)
+  act('register',{run,text:theirs({fit:rows[0].fit+300})})
+  const used=act('adopt',{run}).runs[0]
+  assert.equal(used.source,'service')
+  assert.equal(used.result[0].fit,rows[0].fit+300)
+  assert.equal(used.result[0].net,rows[0].net-300)
+  assert.equal(used.result[0].futa+used.result[0].suta,500)
+  act('approve',{run},'boss')
+  assert.deepEqual(store.owed(),[])
+})
+test('tax payments are recorded against what is owed',()=>{
+  const {store,act,start,hours,finish}=shop()
+  const run=start()
+  hours(run)
+  finish(run)
+  const due=store.owed().find(d=>d.kind==='federal')
+  assert.equal(due.due,'2027-02-16') // The 15th is Washington's Birthday.
+  assert.throws(()=>act('deposit',{key:due.key,amount:due.left/100+1,day:'2027-02-10',reference:'E1'}),/up to/)
+  act('deposit',{key:due.key,amount:(due.left/100).toFixed(2),day:'2027-02-10',reference:'E1'})
+  assert.equal(store.owed().find(d=>d.key===due.key).left,0)
+})
+test('text that looks like a formula stays text in a spreadsheet',()=>{
+  assert.equal(csv([['=1+1','-5.00',-5]]),"'=1+1,-5.00,-5\r\n")
+})
+test('synced folders are refused, and backups open',async()=>{
+  for(const path of ['C:\\Users\\a\\OneDrive - Shop\\Payroll','/home/a/Dropbox/x','/Users/a/Library/CloudStorage/GoogleDrive-a/My Drive']) {
+    assert.ok(synced(path),path)
+    assert.throws(()=>dataHome({PAYROLL_HOME:path},false))
+  }
+  const home=mkdtempSync(join(tmpdir(),'payroll-'))
+  const store=openStore(join(home,'payroll.sqlite'),{today:()=>'2027-03-31'})
+  seed(store)
+  const file=await snapshot(home,join(home,'copies'))
+  const copy=openStore(file)
+  assert.equal(copy.read().runs.length,4)
+  copy.close()
+  store.close()
+  assert.equal(readdirSync(join(home,'copies')).length,1)
+  rmSync(home,{recursive:true})
+})
+test('the sample works on any day',()=>{
+  for(const day of ['2026-01-01','2026-03-02','2026-12-24','2027-06-15','2027-12-31','2029-05-05']) {
+    const store=openStore(':memory:',{today:()=>day})
+    seed(store)
+    assert.equal(store.read().runs[0].status,'review',day)
+  }
+})

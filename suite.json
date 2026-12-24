@@ -46,5 +46,9 @@
   "Business-Central-storage-Backup": {
     "commit": "c6fdbca6b38a5de83414ecc5e8c4550bd88c74cd",
     "history": 51
+  },
+  "Payroll": {
+    "commit": "c005c86412acc09fd69029cd7bb23540f40eeabc",
+    "history": 2
   }
 }
