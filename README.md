@@ -24,7 +24,10 @@
 
 Sales helps small manufacturers and workshops write quotes, confirm orders and answer delivery questions. Use it on its own for the order book. Connect the Business Suite for production, purchasing and shipping records.
 
-**[Read the one-page brief](docs/sales-brief.pdf)** · [Explore three customer calls](docs/order-review.md) · [Plan a pilot](docs/pilot.md) · [Browse the wiki](https://github.com/bartytime4life/Sales/wiki)
+<p><b><a href="docs/order-review.html">Answer three customer calls</a></b> · <a href="docs/sales-brief.pdf">Printable brief (PDF)</a><br>
+Use the sample order to explain what shipped and what still needs parts. Choose <b>Download raw file</b> on GitHub, then open the saved HTML in your browser. The sample works offline.</p>
+
+[Explore three customer calls](docs/order-review.md) · [Plan a pilot](docs/pilot.md) · [Browse the wiki](https://github.com/bartytime4life/Sales/wiki)
 
 It runs on one Windows or Linux computer that you control. Your team uses it from a browser. Your orders stay in one database file on that computer.
 
