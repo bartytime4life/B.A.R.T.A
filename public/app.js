@@ -71,7 +71,8 @@ const totalRows=r=>r.status==='draft'?r.preview.rows:r.result
 function runPage(r) {
   const p=r.preview, rows=totalRows(r), t=(r.status==='draft'?p:r).totals
   const order=['draft','review','approved','paid'], here=order.indexOf(r.status)
-  const mine=r.hands.includes(data.user.login) && !data.settings.sole
+  const mine=!data.settings.sole && (r.hands.includes(data.user.login)?'You helped prepare this payroll'
+    :r.setters?.includes(data.user.login)?'You entered pay, tax details or deductions that this payroll uses for the first time':'')
   const actions=r.status==='draft'?btn('form hours '+r.id,'Import hours','outline','hours')+btn('form discard '+r.id,'Delete draft','outline','discard')+btn('do submit '+r.id,'Submit for approval','primary','submit')
     :r.status==='review'?btn('form return '+r.id,r.kind==='reversal'?'Withdraw':'Return to draft','outline','return')+(mine?'':btn('form approve '+r.id,'Approve','primary','approve'))
     :(r.status==='approved' && r.kind!=='reversal'?btn('form paid '+r.id,'Mark as paid','primary','paid'):'')+(r.kind==='reversal' || r.undone?'':btn('form reverse '+r.id,'Reverse','outline','reverse'))
@@ -86,7 +87,7 @@ function runPage(r) {
   return `<ol class="steps">${order.map((s,i)=>`<li class="${i===here?'on':i<here?'past':''}"${i===here?' aria-current="step"':''}>${runStates[s]}</li>`).join('')}</ol>
   ${r.sole?'<div class="box info">Prepared and approved by one person (sole-operator mode).</div>':''}
   ${r.reverses?`<div class="box info">This undoes payroll #${r.reverses}. ${esc(r.note)}</div>`:r.note && r.status==='draft'?`<div class="box info">Returned: ${esc(r.note)}</div>`:''}
-  ${r.status==='review' && mine?'<div class="box info">You helped prepare this payroll, so someone else has to approve it.</div>':''}
+  ${r.status==='review' && mine?'<div class="box info">'+mine+', so someone else has to approve it.</div>':''}
   ${p?.problems.length?'<div class="box stop"><b>Fix before you submit</b>'+list(p.problems)+'</div>':''}
   ${p?.warnings.length?'<div class="box warn"><b>Worth a second look</b>'+list(p.warnings)+'</div>':''}
   ${p?.changes.length?'<div class="box info"><b>Changed since the last approved payroll</b>'+list(p.changes.map(c=>what[c.what](c)))+'</div>':''}

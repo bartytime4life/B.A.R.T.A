@@ -33,7 +33,7 @@ No confirmed CSV import was found for hours in QuickBooks Online Payroll in the 
 | Workflow | Optional. Sends a task with a payroll number and due date, never a name or amount |
 | Accounting (Ledger) | Journal file, entered by hand |
 | Maintenance, Compliance & Safety, Training, Operations | None. None of them records employee hours |
-| Employee Portal | None yet, because its repository is empty. It could supply the [hours file](files.md) |
+| Employee Portal | None yet. It could supply the [hours file](files.md) |
 | Central Storage Backup | An up-to-date copy includes Payroll's records in the daily backup. It does not install or update Payroll. [Check it before you rely on it](install.md#back-up) |
 
 To connect Workflow, set `WF_URL`, `WF_LOGIN`, `WF_PASSWORD` and `WF_SITE` before you start Payroll. `WF_DUTY` chooses who gets the task and is `site_admin` if you leave it out. Give Payroll its own Workflow login.

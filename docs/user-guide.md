@@ -18,13 +18,15 @@
 
 If you work alone, an owner can turn on **Sole-operator mode**. Payroll then lets one person prepare and approve, and records it on the payroll.
 
+If two people share the work, let the preparer enter pay and tax changes. An owner who enters a raise can't approve the first payroll that uses it.
+
 ## Run a payroll
 
 1. **Payrolls, Start payroll.** Check the period and payday.
 2. Enter all hours worked in each workweek, or use **Import hours**. Hours over 40 in a week become overtime. A workweek belongs to the period in which it ends.
 3. Fix everything under **Fix before you submit** and read **Worth a second look**.
 4. **Submit for approval.** The amounts are now frozen.
-5. Someone else opens the payroll, reads **Changed since the last approved payroll**, compares each change with the signed letter or form, and chooses **Approve**.
+5. Someone else opens the payroll, reads **Changed since the last approved payroll**, compares each change with the signed letter or form, and chooses **Approve**. It can't be anyone who helped prepare this payroll, or who entered a pay rate, tax details or a deduction that it uses for the first time.
 6. Pay people through your bank, by check or through your service. Then choose **Mark as paid** and enter the check numbers or bank reference.
 7. Download the journal file and enter it in your accounting program.
 8. **Taxes** lists what is due and when. Pay on the agency's site, then record the confirmation number.
