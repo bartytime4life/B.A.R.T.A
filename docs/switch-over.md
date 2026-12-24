@@ -66,7 +66,21 @@ be published again after the last one in the old repository.
 **To go back** before step 2, do nothing: PCs never left the old repository. After step 2, publish a release here whose
 `updater.py` points to the old repository again, then a newer one there.
 
-## 4. Retire the old repositories
+## 4. Move the copies the updater doesn't reach
+
+Step 3 moves only PCs set up with Business Suite setup. These copies have no link to it. If the old repositories are
+archived first, they keep getting the last old version, and nothing says so.
+
+| Copy | How it updates today | Before archiving |
+| --- | --- | --- |
+| Ledger on a Windows server | Someone downloads the Accounting ZIP again and runs setup from it | Change `docs/server-windows.md` to download this repository and run setup from `apps/Accounting` |
+| Ledger on a Linux server | `git pull` in a clone of Accounting | Change `docs/server.md`. The owner clones this repository, copies `deploy/.env` into `apps/Accounting/deploy` and starts Ledger from there |
+| One app from a ZIP or a clone | Each app's README and install guide link to its own repository | Change those links with the ones in step 5 |
+
+Rehearse both server moves with made-up books and a fresh backup first. Neither has been tried from this repository.
+Tell anyone who already runs a Ledger server, because an archived repository can't tell them.
+
+## 5. Retire the old repositories
 
 - **Don't delete, rename or make private Business-Central-storage-Backup.** A PC that was off during the switch still needs its last release. Archiving keeps downloads working.
 - Archive the other ten once PCs update from here. Put a link to this repository in each README first.
