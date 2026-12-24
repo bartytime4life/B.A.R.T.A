@@ -1,5 +1,18 @@
 # Business Suite connections
 
+![A task opens when training is assigned, stays open on a retry, closes on a pass, and a new one opens 30 days before renewal. Names, hours and evidence stay in Training.](images/suite-link.png)
+
+Training works alone. The suite adds daily backups, automatic updates and tasks in Workflow that open and close by themselves.
+
+| I want to | Go to |
+| --- | --- |
+| Open tasks in Workflow automatically | [Connect it](#automatic-workflow-handoffs) |
+| Check that the connection works | [Integration test](#run-the-integration-test) |
+| Know what the backup needs | [Central Storage Backup](#central-storage-backup) |
+| Use Training beside another app | [Other business records](#other-business-records) |
+
+Without a connection, **Record > Prepare Workflow task** writes a text that you can copy into a task yourself.
+
 Training owns learner IDs, course definitions, assignments, assessment history and credit totals. Account opens the other Business Suite apps. Each app retains its own permissions and records. Local links use the suite defaults. For a private HTTPS deployment set TRAINING_SALES_URL, TRAINING_OPERATIONS_URL, TRAINING_PURCHASING_URL, TRAINING_LEDGER_URL, TRAINING_SHIPPING_URL, TRAINING_DESK_URL, TRAINING_SAFETY_URL, TRAINING_MAINTENANCE_URL or TRAINING_WORKFLOW_URL as needed. Use HTTPS origins without paths. Loopback links are omitted in proxy mode.
 
 ## Automatic Workflow handoffs
@@ -51,3 +64,6 @@ Restore into a separate private directory. Stop Training, set CENTRAL_BACKUP_ON_
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) and [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | Review dock orientation, lift truck evaluations and shift training before scheduling work. |
 | [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) and [Accounting](https://github.com/bartytime4life/Accounting) | Track buyer and controller education here. Keep supplier approvals, expenses and financial evidence in their original systems. |
 | [Sales](https://github.com/bartytime4life/Sales) and [Operations](https://github.com/bartytime4life/Operations) | Assign handover training to staff without copying client or order data into the register. |
+| [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) | It installs, updates and backs up all of them. |
+
+**Next:** [backups and recovery](backup.md) or [uninstall](uninstall.md).

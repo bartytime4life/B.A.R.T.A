@@ -40,4 +40,4 @@ Pick one recurring course. Ask a manager to find the next deadline, a team membe
 
 > Hours and dates follow the sample course settings. Training records do not determine eligibility or grant accreditation.
 
-[Setup and data handling](../README.md#try-the-sample) · [Explore the other suite demos](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/tour.md#try-the-other-teams-demos)
+[Install it](install.md) · [Who can see what](security.md) · [All guides](README.md) · [Explore the other suite demos](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/tour.md#try-the-other-teams-demos)

@@ -25,6 +25,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.14'
+      - run: node .github/wiki/build.mjs "${{ runner.temp }}/wiki"
+        working-directory: Training
       - run: node --check public/app.js
         working-directory: Training
       - run: node --test

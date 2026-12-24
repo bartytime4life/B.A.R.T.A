@@ -16,21 +16,21 @@
 
 <p align="center">
   <b><a href="docs/tour.md">Take the tour</a></b> ·
-  <b><a href="docs/demo.html">Interactive example</a></b> ·
-  <b><a href="docs/brief.pdf">One-page PDF</a></b> ·
-  <b><a href="#try-the-sample">Run the sample app</a></b> ·
-  <b><a href="docs/compact.png">Phone view</a></b>
+  <b><a href="#try-the-sample">Try the sample</a></b> ·
+  <b><a href="docs/install.md">Install</a></b> ·
+  <b><a href="docs/README.md">All guides</a></b> ·
+  <b><a href="docs/brief.pdf">One-page PDF</a></b>
 </p>
 
 # Continuing Education & Training
 
-**Did the assessment move the deadline?** Compare a retry with a pass and see what changes on a learner’s transcript.
+**Who may drive the lift truck today, whose certificate runs out this month, and did last week's retry change anything?**
 
-[Try the offline example](docs/demo.html). Choose **Download raw file** on GitHub and open the saved HTML in your browser. It uses fictional records and needs no account or installation.
+This is a training register for a small business. It keeps courses, deadlines, results and education hours for employees and contractors, and prints a transcript for each person. The whole team can use it, with an account for each user. It runs on your own computer, with no cloud account and nothing else to install beside Node.js.
 
-A multi-user training register for a small business. See whose training is overdue, record a practical assessment, and print an individual transcript. Track employees and contractors in the same workspace.
+![Ten sample deadlines on a time line. Two are overdue and five are due within 30 days.](docs/images/deadlines.png)
 
-![Training overview with fictional learners and upcoming renewals](docs/preview.png)
+*Fictional people from the built-in sample.*
 
 ## Who is qualified today?
 
@@ -58,34 +58,42 @@ Each program says whether it rests on a federal rule, a state or local rule, or 
 
 [Phone layout](docs/phone.png) · [Business Suite connections](docs/suite.md)
 
+## A retry never hides a deadline
+
+![A retry gives no hours and leaves the deadline overdue. A pass adds three hours and moves the deadline 365 days ahead.](docs/images/retry-or-pass.png)
+
+Only a pass moves the date and adds hours. The retry stays in the history. [How dates and hours work](docs/how-it-works.md#dates-and-hours).
+
 ## Try the sample
 
-Use Node.js 24 or later. No runtime packages or build step are needed. The demo uses memory and never sends Workflow tasks or requests backups. On Windows, double-click **Demo.cmd**. On any platform run `node server.mjs --demo` and open [the sample workspace](http://127.0.0.1:4401). Stop with Ctrl+C to discard all changes.
+**In a browser, no installation.** [Open the offline example](docs/demo.html), choose **Download raw file** and open the saved file. Compare a retry with a pass.
 
-1. Find Maya Chen’s overdue lift truck evaluation. Choose **Record**, select **Needs retry**, and enter a fictional instructor and evidence ID. Save. History shows zero hours and the deadline remains on Overview.
-2. Record a pass for the same assignment. Review the new renewal date and hours under **People → Transcript**. Print or save as PDF through your browser.
-3. Open **Assignments**, filter by **Due soon**, and choose **CSV**. Exports include only the filtered rows. Open **Record → Prepare Workflow task** to review a task before copying it.
-4. Under **People**, add a person with the role Technician. Open their transcript. Equipment isolation is already assigned, because the sample requires it for that role.
+**The real app, with a sample team.** Get [the ZIP](https://github.com/bartytime4life/Continuing-Education-Training/archive/refs/heads/main.zip), extract it, and with [Node.js 24](https://nodejs.org/) or newer run **Demo.cmd**, or `node server.mjs --demo` on any system. Then open [http://127.0.0.1:4401/](http://127.0.0.1:4401/).
 
-## Start a private workspace
+1. Find Maya Chen's overdue lift truck evaluation. Choose **Record**, then **Needs retry**, and make up an instructor and evidence ID. She is still overdue.
+2. Record a pass for the same assignment. See the new date and hours under **People > Transcript**.
+3. Open **Matrix**. Her lift truck box now has a check mark.
+4. Under **People**, add a person with the role Technician. Equipment isolation is assigned already, because the sample requires it for that role.
 
-Use **Launch.cmd** or run `node server.mjs` and open [Training](http://127.0.0.1:4400). Add a person under People, a course under Courses, then select **Assign training**. One assignment covers all renewals for that learner and course. Use the learner ID to distinguish people with the same name.
+Stop with Ctrl+C. The sample forgets everything, and never contacts Workflow.
 
-Create the first manager locally before other people use the app. Existing Training databases keep their records and prompt for a manager on first use. Select **Account → Add account** to add users. Each user gets a separate Training login. Password changes sign out existing sessions. Sessions last up to eight hours and end on server restart.
+## Install
 
-| Role | Access |
+| You want | Do this |
 | --- | --- |
-| Viewer | Read all records, print transcripts and export CSV |
-| Member | Viewer access plus adding and editing courses and people, assigning training, and recording assessments and classes |
-| Manager | Member access plus importing people, voiding assessments, changing or ending assignments, archiving, role requirements, creating and disabling accounts, checking backup status and retrying Workflow delivery |
+| **The whole suite on Windows** | Run [BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe), then open **Start > Business Suite > Continuing Education & Training**. It includes daily backups and automatic updates. |
+| **Only Training on Windows** | Extract the ZIP to a permanent folder and run **Install.cmd**, then **Launch.cmd**. |
+| **Linux or macOS** | Run `node server.mjs` and open [http://127.0.0.1:4400/](http://127.0.0.1:4400/). |
 
-The server listens on loopback. To share it with a team, place it behind a private HTTPS reverse proxy on the same computer after creating the manager. Set TRAINING_ORIGIN to the exact HTTPS origin, preserve the Host and Origin headers, and proxy to 127.0.0.1 on the configured port. Keep the server and any proxy on a trusted private network. Sign out on shared computers. The demo is open to local users.
+The first visit creates the first manager. The [installation guide](docs/install.md) has each step, including importing your staff, phones and moving to another computer. The installer isn't signed, so Windows may warn you first.
 
-## Business Suite
+## How it fits together
 
-Use the [current Windows installer](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest) to enroll Training. For existing installations, update Central first, then run the installer again. Standalone Windows installations can run **Install.cmd**. Normal startup requests a full Central backup under the signed-in Windows account. Direct Windows npm install also requests setup. Use CENTRAL_BACKUP_ON_START=0 for isolated tests. The demo skips setup and backup.
+![Browsers connect to one server, which keeps one database. Workflow and Central Storage Backup are optional.](docs/images/how-it-works.png)
 
-See the [connection and recovery guide](docs/suite.md) for automatic assignment handoffs, account permissions, verification and restore. Workflow requires explicit site and service account settings. Without those settings the manual copy option remains available.
+Training works alone. Connected to Workflow in the [Business Suite](docs/suite.md), each open course becomes a task that closes by itself after a pass. Names, hours and evidence stay in Training.
+
+## Operational notes
 
 - **Storage** — SQLite in `~/Business Suite Data/Training/training.sqlite`. Set `TRAINING_HOME` to a private absolute directory to use a different location. Set `TRAINING_PORT` to change the port.
 - **Manual fallback** — Stop the server, copy the entire data directory to protected storage and restart. Test recovery against a separate copy using TRAINING_HOME. Check a known transcript and renewal date before relying on the copy. CSV exports cannot restore the database.
@@ -97,18 +105,19 @@ See the [connection and recovery guide](docs/suite.md) for automatic assignment 
 - **Library** — The programs live in public/programs.js and are read-only in the app. A course keeps its link to a lesson for as long as the titles match. Updating the app can revise a lesson but never your courses.
 - **Credits** — Passing adds the recorded hours to the assessment calendar year. A renewal is calculated in calendar days from that pass. Zero days means one-time training. A retry leaves the prior deadline and any previous pass in place. The matrix follows these dates and nothing else. The app does not determine legal eligibility, revoke qualifications or grant accreditation.
 
-## Check the Workflow connection
+## All the guides
 
-Training automatically tests the connected Workflow server after Business Suite updates. It retries failed tests every five minutes until a pass clears the dashboard warning. Managers can open **Account → Last integration test** to see the outcome and next retry time or select **Run integration test** to check sooner. Each run checks assignment, retry, completion, credit and renewal with temporary records and cleans them up without restarting either app. See the [test guide](docs/suite.md#run-the-integration-test) for timing and troubleshooting.
+| Learn it | Run it | Look it up |
+| --- | --- | --- |
+| [Tour](docs/tour.md) | [Install](docs/install.md) | [Settings](docs/settings.md) |
+| [User guide](docs/user-guide.md) | [Backups and recovery](docs/backup.md) | [Troubleshooting](docs/troubleshooting.md) |
+| [How it works](docs/how-it-works.md) | [Security and privacy](docs/security.md) | [Development](docs/development.md) |
+| [Business Suite connections](docs/suite.md) | [Uninstall](docs/uninstall.md) | [Help index](docs/README.md) |
 
-## Development
+## Know before you rely on it
 
-Run `node --test` with Node 24 or later. The cross-app test uses a sibling Workflow checkout when present. CI supplies that checkout. Run `python test/central.py` with Python 3.14 to round-trip the bundled Central archive. The tests use disposable SQLite stores and a temporary loopback port. The server serves only the files listed in server.mjs. The data model and write transactions live in store.mjs. The browser and tests share the date, status, credit and export functions in public/domain.js.
-
-## Updates and draft recovery
-
-Save your work and relaunch once when upgrading from a version without restart support. After that, enrolled Business Suite installations restart automatically after updates when requests finish and open tabs are ready. Bring suspended tabs to the foreground if an update waits. Restart standalone servers manually.
-
-Sign in again after a restart with the same Training account and role on the same database. Drafts cover people, courses, assignments and training records. Account and password forms are excluded.
-
-Open **Central Storage Backup > Draft recovery** to mirror local drafts to a private Google Drive for desktop folder. Anyone with folder access can read these files. Offline edits retry when the folder returns. Use **Drafts** to resume or discard an edit. When saved data has changed, copy the draft text into a fresh form after reviewing the current record. Class sign-offs, imports and corrections are not kept as drafts. Recovery never submits a form. Demo edits are excluded.
+- **Every account sees everyone.** Learners can't be limited to their own record.
+- **No password reset.** [Make two managers](docs/security.md#passwords) on the first day.
+- **It follows your dates and nothing else.** It doesn't know the law, accredit a course or decide that someone may do a job.
+- **It keeps references, not documents.** Store certificates somewhere else and enter where they are.
+- **Tested** on Windows and Linux by [the checks on every change](https://github.com/bartytime4life/Continuing-Education-Training/actions/workflows/checks.yml). [What they cover](docs/development.md#what-the-checks-cover).
