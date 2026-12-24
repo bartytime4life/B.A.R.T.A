@@ -29,7 +29,7 @@ SAFETY = ORIGINAL + ('Compliance & Safety',)
 TRAINING = SAFETY + ('Continuing Education & Training',)
 CENTRAL = 'Central-storage-backup'
 OWNER = 'bartytime4life'
-PROJECT = OWNER + '/' + REPOS[CENTRAL]
+PROJECT = OWNER + '/B.A.R.T.A'
 ASSET = 'BusinessSuiteUpdate.zip'
 HERE = Path(__file__).resolve().parent
 
