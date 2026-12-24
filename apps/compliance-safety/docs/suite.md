@@ -1,0 +1,57 @@
+# Compliance & Safety and the Business Suite
+
+![Workflow gets the record number, due date and urgency. Names, places, notes, injuries, training and chemicals stay in the register.](images/suite-link.png)
+
+It works alone. The suite adds daily backups, automatic updates and an optional task in [Workflow](https://github.com/bartytime4life/Workflow).
+
+## What passes between them
+
+| Direction | What | When |
+| --- | --- | --- |
+| Compliance & Safety → Workflow | One task: "Review safety record CS-0002", its due date, and urgent if the priority is High | When someone chooses **Send review to Workflow** |
+| Central Storage Backup ← Compliance & Safety | A copy of the database and program folder | Each day at 9 AM, and when the app starts. Windows only |
+
+It adds nothing to the suite's shared folder and doesn't open another app's database. **Related reference** is only text, so it isn't checked against the other apps.
+
+## Connect Workflow
+
+1. Set up [Workflow](https://github.com/bartytime4life/Workflow/blob/main/docs/setup.md) first.
+2. In Workflow, make an account just for this app. It must be able to create tasks, so not a viewer.
+3. Give Compliance & Safety these settings, then restart it.
+
+   | Setting | Value |
+   | --- | --- |
+   | `WF_URL` | `http://127.0.0.1:4370` on the same computer, or Workflow's exact HTTPS address. No slash at the end |
+   | `WF_SITE` | The site ID in `site.json` in the shared folder |
+   | `WF_LOGIN` and `WF_PASSWORD` | The account from step 2 |
+
+4. Open an active record. **Send review to Workflow** now appears.
+
+The sample never contacts Workflow.
+
+## Send a review
+
+1. Open the record and choose **Send review to Workflow**.
+2. Check the site in the question and confirm.
+3. The record shows its task number. The task goes to Workflow's site admin role.
+
+A record can be sent once. If the due date or owner changes later, change the task too. Closing one doesn't close the other.
+
+If you see **Task unconfirmed**, look for the CS number in Workflow, then send the same record again without changing it. Workflow recognizes it and doesn't make a second task.
+
+## The rest of the suite
+
+| App | Its job |
+| --- | --- |
+| [Sales](https://github.com/bartytime4life/Sales) | Quotes and orders |
+| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | What to build and what is short |
+| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | Requests, purchase orders and stock |
+| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | The dock |
+| [Accounting](https://github.com/bartytime4life/Accounting) | Bills, invoices and the books |
+| [Operations](https://github.com/bartytime4life/Operations) | Checks that the records agree |
+| [Workflow](https://github.com/bartytime4life/Workflow) | Who does what next |
+| [Maintenance](https://github.com/bartytime4life/Maintenance) | Machines, repairs and spare parts |
+| [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training) | Who is trained, and until when |
+| [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) | Installs, updates and backs up all of them |
+
+**Next:** [settings](settings.md) or [uninstall](uninstall.md).

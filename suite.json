@@ -36,8 +36,8 @@
     "history": 13
   },
   "compliance-safety": {
-    "commit": "b967e959e9dbf003c3b35417a565a98e07e02244",
-    "history": 11
+    "commit": "c97391f3c44319d6cf67603a6561188b1328b179",
+    "history": 13
   },
   "Continuing-Education-Training": {
     "commit": "de0cdf0b85c5a51b4c2e77be60b38e354b9c2a30",
@@ -48,7 +48,7 @@
     "history": 52
   },
   "Payroll": {
-    "commit": "ff79a669b01f81fc7aaa0af216d43bb6fcef2cac",
-    "history": 5
+    "commit": "a6f4492fdc55ff2def06a6c25b4518ae12fdd912",
+    "history": 7
   }
 }
