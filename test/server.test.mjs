@@ -114,7 +114,7 @@ test('first manager signs in locally, proxy preserves HTTPS origin and private l
   const local = (await start())();
   assert.equal((await local('/api/session')).body.setup, true);
   await local('/api/state', undefined, 401);
-  for (const path of ['/tour.js', '/tour.css']) await local(path, undefined, 401);
+  for (const path of ['/tour.js', '/tour.css', '/insights-tour.js']) await local(path, undefined, 401);
   await local('/api/setup', { ...manager, password: 'short' }, 400);
   const setup = await local('/api/setup', manager);
   assert.deepEqual(setup.body.user, { login: 'manager', role: 'manager' });
@@ -208,7 +208,7 @@ test('changing the configured site blocks refresh, writes and restart until rest
 test('demo provides the documented partial dispatch, matching materials and isolated editing', async t => {
   const { start } = workspace(t);
   const sample = (await start({}, true))();
-  for (const path of ['/', '/app.js', '/style.css', '/mark.svg', '/tour.js', '/tour.css']) assert.ok((await sample(path)).body.length);
+  for (const path of ['/', '/app.js', '/style.css', '/mark.svg', '/tour.js', '/tour.css', '/insights-tour.js']) assert.ok((await sample(path)).body.length);
   const { body: data } = await sample('/api/state');
   assert.equal(data.demo, true);
   const guides=(await sample('/api/guides')).body;

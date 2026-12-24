@@ -46,7 +46,9 @@ Four have left the dock. Production has counted those same four. **Six are still
 2. On Windows, double-click **Demo.cmd**. On Linux, run `node server.mjs --demo` with Node.js 24 or newer.
 3. Choose **Start guided tour** or [open the local tour](http://127.0.0.1:4361/#tour). Follow **SO-1008** through eight chapters, from the quote to a customer asking when the remaining six bikes will arrive.
 
-<img src="../../docs/images/guided-tour.png" alt="The opening customer call in the Sales guided tour" width="860">
+4. Choose **Explore Insights** or [start the dashboard tour](http://127.0.0.1:4361/#insights-tour). Inspect the bookings behind each metric, compare due dates and trace returns to individual shipments.
+
+<img src="../../docs/images/guided-insights.png" alt="The guided morning review with interactive summary cards and matching orders" width="860">
 
 The demo uses fictional records, saves nothing and cannot send orders. When you are ready, [install it for real](../../docs/install.md).
 

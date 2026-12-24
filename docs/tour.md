@@ -16,6 +16,21 @@ Compare Blue Stem’s balance before and after a damaged return. The striped seg
 
 Use the chapter list or phone menu to jump ahead. The left and right arrow keys move between chapters. Press **Esc** to leave. After inspecting a sample order or reading the call guide, close the panel and choose **Resume tour** to return to your chapter in the same tab. Reloading resets your place.
 
+## Take the Insights tour
+
+Choose **Explore Insights** after the customer call, select **Tour Insights** on the demo dashboard or [start the four-part review directly](http://127.0.0.1:4361/#insights-tour) with the demo running. Try these questions with the original sample records.
+
+<img src="images/guided-insights.png" width="860" alt="Select a sales card to inspect the records behind the morning totals.">
+
+1. **What needs attention?** Choose **Show unsent orders** under the booked value card. The two orders total $9,300. Switch to **Open quotes** to see which proposals still need confirmation.
+2. **Which day carries the most value?** Compare **Orders** and **Value**, then select the outlined day. Flint Hills accounts for $9,200 of the $18,500 due. The calendar counts the full booking even when some bikes have shipped.
+3. **Who drives bookings?** Expand Flint Hills and Blue Stem. Together they account for 50.4% of booked dollars. Select any order to check its products and history.
+4. **Which customer needs a call?** Open Blue Stem, choose **See return** and find **AV-0001**. Two bikes shipped and one came back. Close the preview and compare the eleven remaining with the completed Tallgrass order.
+
+<img src="images/guided-calendar.png" width="860" alt="The selected day shows its share of booked value due and a link to the Flint Hills order.">
+
+Order previews are read-only. **Return to Insights tour** brings you back to the same chart. Choose **Open dashboard** to keep your selected calendar measure, day and expanded customers in Insights.
+
 ## The day starts here
 
 <img src="images/orders.png" alt="Order list with booked value, open quotes and orders due within seven days above eight orders" width="860">

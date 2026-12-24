@@ -133,29 +133,41 @@ async function start() {
   const session = await api('session');
   if (!session.user) return auth(session.setup);
   await refresh();
-  if(data.demo && location.hash==='#tour') await launchTour();
+  if(data.demo) await tourFromLink();
 }
 
 let tourStep=0;
-async function launchTour() {
+function tourFromLink(){
+  if(location.hash==='#insights-tour')return launchTour(true);
+  if(location.hash==='#tour')return launchTour();
+}
+async function launchTour(insightsOnly=false) {
   if(!data?.demo || drawer.open || $('#sales-tour')) return;
-  const {present}=await import('./tour.js');
+  const {present,insightsStart}=await import('./tour.js');
   const label=step=>{
     tourStep=step;
     const start=$('[data-action="walkthrough"]');
     if(start) start.innerHTML=(step?'Resume tour':'Start guided tour')+' '+icon('arrow');
   };
-  await present(data,{esc,icon,date,money},tourStep,(step,action)=>{
+  const inspect=id=>guarded(()=>detail(id,true));
+  await present(data,{esc,icon,date,money,inspect},insightsOnly?insightsStart:tourStep,(step,action,review)=>{
     label(step);
-    if(location.hash==='#tour')history.replaceState(null,'',location.pathname+location.search);
+    if(['#tour','#insights-tour'].includes(location.hash))history.replaceState(null,'',location.pathname+location.search);
     if(action==='insights') {
-      page='insights'; filter='all'; query=''; render(); window.scrollTo(0,0);
+      page='insights'; filter='all'; query=''; render();
+      $(`input[name="measure"][value="${review.measure}"]`).checked=true;
+      if(review.day!==undefined) $(`[data-day="${review.day}"]`)?.click();
+      const {customers}=summarize(data.orders,today);
+      document.querySelectorAll('.rank').forEach((el,i)=>{
+        el.open=review.expanded.has(customers[i].id||customers[i].name);
+      });
+      window.scrollTo(0,0);
     } else if(action==='guide') guarded(()=>execute($('[data-action="tour"]')));
     else if(action) guarded(()=>detail(action));
   });
 }
 window.addEventListener('hashchange',()=>{
-  if(data?.demo && location.hash==='#tour') guarded(launchTour);
+  if(data?.demo) guarded(tourFromLink);
 });
 
 function startDrafts() {
@@ -223,6 +235,7 @@ function render() {
       </div>
       <div class="error" role="alert"></div>
       ${demo?`<div class="demo-note sample-tour">${icon('info')}<span>Fictional data resets on restart. Sending is off.</span><button data-action="tour">Demo guide</button>
+        ${page==='insights'?`<button data-action="insight-tour">${icon('insights')} Tour Insights</button>`:''}
         <button data-action="walkthrough">${tourStep?'Resume tour':'Start guided tour'} ${icon('arrow')}</button></div>`:''}
       ${page==='orders'||page==='insights'?overview():page==='connections'?connections():page==='team'?team():directory()}
     </main></div>`;
@@ -427,23 +440,23 @@ function delivery(o) {
     <div><h4>${esc(r.id)} · ${r.qty} returned${r.damaged?' · '+r.damaged+' damaged':''}</h4>
     <small>${date(r.date)} · ${esc(r.shipment)} line ${r.sourceLine} · ${esc(r.signal)}</small></div>
     ${r.state==='applied'?badge('verified','Counted by Desk'):r.state==='pending'?badge('confirmed','Awaiting Desk'):badge('retry','Check return')}</div>`).join('');
-  return `<section class="stack segment no-print"><div class="between wrap"><h3>Demand & shipping</h3>
+  return `<section class="stack segment no-print" data-shipment><div class="between wrap"><h3>Demand & shipping</h3>
     <small>${o.accepted} of ${o.lines.length} lines accepted</small></div>
     ${o.review?`<div class="message warn"><ul class="review-notes">${o.reasons.map(reason=>`<li>${esc(reason)}</li>`).join('')}</ul></div>`:''}
     ${signal||'<p class="muted">No matching sale published yet. Check the Desk feed and refresh after publication.</p>'}
     ${shipment||'<p class="muted">No linked dispatch in the current feed.</p>'}
-    ${arrivals?`<h3>Customer returns</h3>${arrivals}<p class="muted">Confirm the customer’s choice in Desk and check Ledger for credits before replacing goods.</p>`:''}
+    ${arrivals?`<h3 data-return-heading>Customer returns</h3>${arrivals}<p class="muted">Confirm the customer’s choice in Desk and check Ledger for credits before replacing goods.</p>`:''}
     <p class="muted">Remaining excludes packed units and dispatches awaiting Desk. Check Operations before promising delivery.</p>
     ${o.signals.length&&data.links.workflow?`<div class="between wrap"><small>Find this reference in Order progress</small>${openApp('workflow','Open Workflow')}</div>`:''}</section>`;
 }
 
-async function detail(id) {
+async function detail(id,preview=false) {
   const o = active = data.orders.find(row=>row.id===id);
   if (!o) throw Error('Refresh to find this order.');
   const quote = o.stage==='quote', confirmed = o.stage==='confirmed';
   const edit = quote || confirmed;
   const send = (confirmed || o.stage==='retry') && data.deskId;
-  const controls = canWrite() ? [
+  const controls = preview?button('close','Return to Insights tour','primary','arrow'):canWrite() ? [
     edit?button('cancel','Cancel '+(quote?'quote':'order'),'ghost danger'):'',
     quote?button('edit','Edit quote'):'',
     quote?button('confirm','Confirm order','primary'):'',
@@ -452,6 +465,8 @@ async function detail(id) {
   ].join('') : '';
   panel(o.id,`<div class="print-only"><h2>${esc(data.site?.name||'Sales')} · ${quote?'Quote':'Sales order'} ${o.id}</h2>
     <p>${data.demo?'SAMPLE · ':''}${date(o.created.slice(0,10))}</p></div>
+    ${preview?`<div class="i-preview no-print">${icon('insights')} Insights tour · Read only
+      ${o.stage==='sent'?`<button class="link" data-action="evidence">${o.returns.length?'See return':'See shipment'} ${icon('arrow')}</button>`:''}</div>`:''}
     <div class="between wrap"><h2>${esc(o.customer)}</h2>${stage(o)}</div>
     <div class="grid"><div><small>Due date</small><h4>${date(o.dueDate)}</h4></div><div><small>Customer PO</small><h4>${esc(o.po||'—')}</h4></div>
       <div><small>Ship to</small><p>${esc(o.shipTo||'—')}</p></div><div><small>Reference</small><p class="reference">${esc(o.reference)}</p>
@@ -467,7 +482,7 @@ async function detail(id) {
     ${materials(o)}
     ${o.notes?`<div class="stack small segment no-print"><h4>Internal notes</h4><p>${esc(o.notes)}</p></div>`:''}
     <div class="stack segment no-print"><h3>Activity</h3><ul class="history" id="history"></ul></div>`,
-    controls,'',tool('print','print','Print or save PDF'));
+    controls,'',preview?'':tool('print','print','Print or save PDF'));
   const log = $('#history');
   const history = await api('history/'+o.id);
   log.innerHTML = history.map(h=>`<li>${esc(h.event)}<small>${esc(h.actor)} · ${timestamp(h.at)}</small></li>`).join('');
@@ -596,6 +611,14 @@ async function execute(target) {
   }
   switch(d.action) {
     case 'walkthrough': return launchTour();
+    case 'insight-tour': return launchTour(true);
+    case 'evidence': {
+      const target=$('[data-return-heading]',drawer)||$('[data-shipment]',drawer);
+      target.tabIndex=-1;
+      target.focus({preventScroll:true});
+      drawer.scrollTop+=target.getBoundingClientRect().top-$('.drawer-head',drawer).offsetHeight-16;
+      return;
+    }
     case 'help':
     case 'tour': {
       const docs=await api('guides');

@@ -88,8 +88,7 @@ export function calendar(model,{money,date},group='measure') {
         ${label}</button>`).join('')}</div>`;
 }
 
-export function insights(model,{money,esc,icon,date}) {
-  const {schedule,customers,sent,value,due}=model;
+export function insightViews({customers,value},{money,esc,icon,date}) {
   const rank=c=>`<details class="rank"><summary>
     <span class="between"><b>${esc(c.name)}</b><strong>${money(c.total)}</strong></span>
     ${meter([[c.total,'#16765e']],customers[0].total)}
@@ -107,9 +106,17 @@ export function insights(model,{money,esc,icon,date}) {
         ${b?`${lineProgress(s)}<span class="between wrap"><small>${s.fulfilledQty} fulfilled · ${b.unconfirmed} awaiting Desk · ${b.packed} packed${b.applied?' · '+b.applied+' returned':''}</small><b>${b.remaining} remaining</b></span>`:
           '<small>Balance unavailable until records agree.</small>'}`;
     }).join('')}</button>`;
+  const key='<div class="key"><span>Fulfilled</span><span>Awaiting Desk</span><span>Packed</span><span>Remaining</span></div>';
+  return {orderLink,rank,dispatch,key};
+}
+
+export function insights(model,ui) {
+  const {schedule,customers,sent,value,due}=model;
+  const {money,icon}=ui;
+  const {orderLink,rank,dispatch,key}=insightViews(model,ui);
   return `<section class="analytics">
     <div class="card report week">
-      ${calendar(model,{money,date})}
+      ${calendar(model,ui)}
       <div class="between wrap"><div class="agenda">${due.length?'Select a day to see its orders.':'No outstanding orders due this week.'}</div>
       <button class="link" data-filter="due">View due orders ${icon('arrow')}</button></div>
       ${schedule.map(({rows},i)=>`<div hidden id="day-${i}">${rows.map(orderLink).join('')}</div>`).join('')}
@@ -117,7 +124,7 @@ export function insights(model,{money,esc,icon,date}) {
     <div class="card report"><h2>Booked by customer</h2><p>${money(value)} total · bars relative to the largest account</p>
       ${customers.length?customers.map(rank).join(''):'<p>Confirm a quote to see customer totals.</p>'}</div>
     <div class="card report"><h2>Delivery progress</h2><p>Sent orders · select an order to trace its records</p>
-      <div class="key"><span>Fulfilled</span><span>Awaiting Desk</span><span>Packed</span><span>Remaining</span></div>
+      ${key}
       ${sent.length?sent.map(dispatch).join(''):'<p>No orders sent to Demand Desk yet.</p>'}</div>
     </section>`;
 }
