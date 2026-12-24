@@ -5,6 +5,8 @@ Every Business Suite app in one repository.
 **This is a trial copy.** The separate repositories are still the real ones. Make changes there, because this
 copy will be rebuilt from them before the move. PCs still get their updates from Business-Central-storage-Backup.
 
+[How the move works, and how to update this copy](docs/switch-over.md)
+
 Each app keeps its own guide and its full history. To see an app's older history, open the commit listed for it
 in [suite.json](suite.json).
 
