@@ -60,7 +60,7 @@ export async function checkScreens(t, browser, options) {
   assert.deepEqual(errors, []);
 }
 
-function layoutProblems({ width, height }) {
+export function layoutProblems({ width, height }) {
   const problems = [];
   if (
     innerWidth !== width ||
