@@ -31,6 +31,7 @@
 | **Start with a heading row that has Name and Role.** | The first line of the CSV needs those headings |
 | **Person 12: Check role…** | That row of the import is wrong. Nothing was imported, so fix it and import again |
 | A required course wasn't assigned | The role is worded differently on the person, or the assignment was ended before |
+| **Open lesson** is gone from a course | The title was changed. Change it back to the one in the Library |
 | Hours are missing | They count in the year of the assessment. Look at **Earlier years** on the transcript |
 
 ## Workflow

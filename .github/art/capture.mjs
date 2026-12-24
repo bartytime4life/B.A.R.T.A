@@ -32,7 +32,7 @@ await dialog('class',async()=>{
   await page.click('main [data-action="roster:1"]')
   await page.click('dialog [data-action="class:1"]')
 })
-await page.setViewportSize({width:1240,height:1180})
+await page.setViewportSize({width:1240,height:1220})
 await save('courses')
 await browser.close()
 server.close()

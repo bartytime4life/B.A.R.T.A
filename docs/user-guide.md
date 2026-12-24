@@ -2,7 +2,7 @@
 
 ![Ten sample deadlines on a time line. Two are overdue and five are due within 30 days.](images/deadlines.png)
 
-- [Start the day](#start-the-day) · [Assign training](#assign-training) · [Record a result](#record-a-result) · [Sign off a class](#sign-off-a-class)
+- [Start the day](#start-the-day) · [Start from the library](#start-from-the-library) · [Assign training](#assign-training) · [Record a result](#record-a-result) · [Sign off a class](#sign-off-a-class)
 - [Courses for a role](#courses-for-a-role) · [Who is qualified today](#who-is-qualified-today) · [Transcripts and hours](#transcripts-and-hours)
 - [People who leave](#people-who-leave) · [Fix a mistake](#fix-a-mistake) · [Export](#export) · [Unsaved work](#unsaved-work)
 
@@ -15,6 +15,23 @@ Some steps need a manager. If a button is missing, [check your role](security.md
 **Overview** counts what is overdue, due soon, assigned and current. Under it is everything late or due within 30 days. Choose a number to see that list, or a name to see the person.
 
 Refresh the page after midnight, or after someone else made changes.
+
+## Start from the library
+
+![The Library page with ready-made programs, their basis, hours and renewal](library.png)
+
+**Library** has 105 ready-made programs for 27 types of business. You don't have to write every course yourself.
+
+1. Choose your type of business, or search. Programs that suit every business stay in the list.
+2. Open a program to read its lesson: three sections of teaching notes, a practical check, and three questions with answers. **Print lesson** puts it on paper.
+3. Choose **Add to Courses**. It copies the title, hours and renewal. Change the hours and renewal under **Courses** if yours differ.
+4. [Assign it](#assign-training), or [require it for a role](#courses-for-a-role).
+
+**Open lesson** on the course brings the lesson back, as long as you keep the title.
+
+![Of 105 programs, 54 are good practice, 38 rest on a federal rule and 13 on a state or local rule](images/library-basis.png)
+
+Each program says what it rests on. Check it before you rely on it: rules differ by state and by business, and somebody qualified should review a lesson before you teach it. A lesson doesn't replace a certificate that must come from an approved provider, such as EPA 608 or CPR.
 
 ## Assign training
 

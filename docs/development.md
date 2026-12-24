@@ -22,6 +22,7 @@ There is nothing to install. On Windows, `npm install` sets up the backup app, s
 | `suite.mjs` | Links to the other apps and backup status |
 | `demo.mjs` | The sample records |
 | `public/domain.js` | Dates, statuses, hours and CSV, shared by the server and the pages |
+| `public/programs.js` | The library of programs and lessons |
 | `public/` | The pages |
 
 New features keep their data in new tables, so an older release can still open the file after an update is rolled back.
@@ -34,7 +35,7 @@ These come from Central Storage Backup, so change them there: `suite-*.cjs`, `re
 
 | Check | Covers |
 | --- | --- |
-| `node --test` | Dates, hours, voiding, requirements, classes, import, roles, sign-in, conflicting saves and drafts |
+| `node --test` | Every library program, dates, hours, voiding, requirements, classes, import, roles, sign-in, conflicting saves and drafts |
 | The same, with a Workflow checkout beside this one | A real Workflow server: tasks, retries, renewals, restarts and the integration test |
 | `python test/central.py` | A real backup and restore with Central's bundled code |
 | `node .github/wiki/build.mjs` | Every link, heading and picture in the guides |

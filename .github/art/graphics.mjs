@@ -1,6 +1,7 @@
 // Draw the diagrams and charts used in the guides and the wiki.
 //   node .github/art/graphics.mjs [name ...]     (needs Playwright with Chromium)
 import {earned,shift} from '../../public/domain.js'
+import {programs,types} from '../../public/programs.js'
 import {card,draw,head,steps} from './kit.mjs'
 import {sample} from './story.mjs'
 
@@ -39,12 +40,15 @@ function hours() {
   }).join('')}</svg>`
 }
 
+const bases=Object.entries(Object.groupBy(programs,p=>p.basis)).map(([basis,list])=>[basis,list.length]).sort((a,b)=>b[1]-a[1])
 const lift=assignments.find(a=>a.person===1&&a.course===6), truck=what(6)
 await draw({
   'deadlines':head('Sample team, next 60 days',`${late.length} overdue, and ${next.filter(a=>a.due>=today&&a.due<=shift(today,30)).length} due within 30 days`,'First training and renewals are in one list. Everything in the shaded band is on Overview too.')+
     `<div class="card" style="margin-top:26px">${deadlines()}</div><p class="note">Fictional people from the built-in sample.</p>`,
   'hours':head(`Education hours in ${year}`,'Who is close to this year’s goal?','Bars are hours from passes this calendar year. The dark line is the goal you set for each person.')+
     `<div class="card" style="margin-top:26px">${hours()}</div><p class="note">Fictional people from the built-in sample.</p>`,
+  'library-basis':head(`Library of ${programs.length} programs for ${types.length} types of business`,'What does each program rest on?','Every program shows its basis, so you can see which ones to check against a rule first.')+
+    `<div class="card" style="margin-top:26px"><svg width="1058" height="${bases.length*50+4}">${bases.map(([basis,n],i)=>`<text x="0" y="${i*50+31}" font-size="17" font-weight="620" fill="#172b37">${basis}</text><rect x="210" y="${i*50+14}" width="${n*13}" height="24" rx="4" fill="#006c65"/><text x="${222+n*13}" y="${i*50+32}" font-size="16.5" fill="#506674">${n} programs</text>`).join('')}</svg></div><p class="note">Counted from the library in the app. A federal rule applies only where its conditions fit your business.</p>`,
   'retry-or-pass':head(`${who(1).name}, ${truck.name.toLowerCase()}`,'A retry never moves the deadline',`It was due ${name(lift.due)}. Here is what each result does if you record it on ${name(today)}.`)+
     `<div class="row">${card('Needs retry',`<table><tr><td>Hours</td><td><b>0</b></td></tr><tr><td>Deadline</td><td><b>${name(lift.due)}</b>, still overdue</td></tr><tr><td>Matrix</td><td><b>✕ Expired</b></td></tr><tr><td>Workflow task</td><td>Stays open</td></tr></table>`,'warm')}
     ${card('Passed',`<table><tr><td>Hours</td><td><b>+${truck.hours}</b></td></tr><tr><td>Deadline</td><td><b>${name(shift(today,truck.days))}</b>, ${truck.days} days after the pass</td></tr><tr><td>Matrix</td><td><b>✓ Qualified</b></td></tr><tr><td>Workflow task</td><td>Closes</td></tr></table>`,'tint')}</div>

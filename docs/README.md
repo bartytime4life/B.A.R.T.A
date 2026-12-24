@@ -6,6 +6,7 @@ Find what you need by what you are trying to do.
 | --- | --- |
 | See what it does before installing | [Tour](tour.md) |
 | Put it on a computer and create the first manager | [Install](install.md) |
+| Find ready-made courses and lessons | [The library](user-guide.md#start-from-the-library) |
 | Assign a course, record a result or print a transcript | [User guide](user-guide.md) |
 | Understand the dates, hours and statuses it shows | [How it works](how-it-works.md) |
 | Open tasks in Workflow by itself | [Business Suite connections](suite.md) |

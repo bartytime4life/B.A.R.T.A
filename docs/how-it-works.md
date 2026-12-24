@@ -37,6 +37,10 @@ Someone can be **Due soon** and still qualified: a pass counts until its renewal
 
 The day comes from the server's clock.
 
+## The library
+
+The programs come with the app and can't be edited. **Add to Courses** makes your own copy of the title, hours and renewal. An app update can improve a lesson, but never changes your courses.
+
 ## Two people, one record
 
 Every page knows which version of the records it was made from. If somebody saves first, your save is refused with **Records changed. Refresh before saving.** Nothing is overwritten without you seeing it.

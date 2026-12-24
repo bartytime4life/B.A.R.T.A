@@ -53,7 +53,7 @@ Keep the black window open. Closing it stops the app.
 ## Set up your team
 
 1. **People > Import CSV.** Bring in your staff list. It needs the headings **Name** and **Role**. **Company** and **Goal** are optional. Up to 500 people at a time.
-2. **Courses > Add course.** Enter the hours, and after how many days it has to be renewed. `0` means once is enough.
+2. **Library > Add to Courses.** Start from [ready-made programs](user-guide.md#start-from-the-library) for your type of business. For your own courses, use **Courses > Add course** and enter the hours, and after how many days it has to be renewed. `0` means once is enough.
 3. **Courses > Add requirement.** Say which role needs which course, and how many days people have to finish. Everyone with that role gets it at once, and so does each new hire.
 4. **Courses > Record class.** Enter training people already have, with the real date, oldest first.
 5. Look at **Matrix**. Is anyone missing?
