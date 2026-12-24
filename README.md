@@ -3,6 +3,12 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/bartytime4life/Workflow/actions/workflows/checks.yml"><img src="https://github.com/bartytime4life/Workflow/actions/workflows/checks.yml/badge.svg?branch=main" alt="Automated checks on main"></a>
+  <a href="docs/late-delivery.html"><img src="https://img.shields.io/badge/interactive_demo-offline-07685c" alt="Offline interactive sample"></a>
+  <a href="docs/workflow-brief.pdf"><img src="https://img.shields.io/badge/customer_brief-PDF-225675" alt="Printable customer brief"></a>
+</p>
+
+<p align="center">
   <b><a href="docs/tour.md">Take the tour</a></b> &nbsp;·&nbsp;
   <b><a href="#try-it-in-two-minutes">Try the sample</a></b> &nbsp;·&nbsp;
   <b><a href="docs/install.md">Install</a></b> &nbsp;·&nbsp;
@@ -16,6 +22,9 @@
 Sales has promised a date. Purchasing is waiting for wheels. There is a pallet at the dock that nobody has booked in, and a vendor has billed for more than it sent. Every app knows its own part. Nobody sees the whole list.
 
 **Workflow does.** It reads the records your business apps already keep, works out what has to happen next, and gives the team one shared to-do list with owners and due dates. When the records show that a job is done, the task finishes by itself.
+
+<p><b><a href="docs/late-delivery.html">Follow the missing wheels</a></b> · <a href="docs/workflow-brief.pdf">Printable brief (PDF)</a><br>
+Step through the vendor call, the posted receipt and the task that closes itself. Choose <b>Download raw file</b> on GitHub, then open the saved HTML in your browser. The sample works offline.</p>
 
 <p align="center">
   <a href="docs/tour.md#one-task-in-40-seconds"><picture>
@@ -213,8 +222,6 @@ Workflow never changes the other apps’ records, so removing it loses nothing b
 The same guides are on the [wiki](https://github.com/bartytime4life/Workflow/wiki), which is easier to browse. Help is also inside the app. Select the question mark on any page, or double-click **Help.cmd** in the program folder when Workflow is not running.
 
 ## For developers
-
-[![Workflow checks](https://github.com/bartytime4life/Workflow/actions/workflows/checks.yml/badge.svg)](https://github.com/bartytime4life/Workflow/actions/workflows/checks.yml)
 
 Node.js 24, no packages to install, one SQLite database. Run `npm run check` for the tests, which need no network and use fictional records. The [development guide](docs/development.md) covers the layout of the code, the browser and cross-app tests, and how the pictures and the wiki are made.
 
