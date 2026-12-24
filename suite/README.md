@@ -4,9 +4,28 @@
 
 The [release workflow](https://github.com/bartytime4life/Business-Central-storage-Backup/actions/workflows/windows-suite.yml) runs on Central Storage main pushes and checks all eleven main branches every ten minutes. GitHub can delay scheduled runs. A manual **Run workflow** checks for changes immediately. Unchanged versions reuse the existing download.
 
-Central's own checks run before every release. A new commit from another app is included only after its tests pass on main. The workflow waits up to 20 minutes for tests that are still running. If they fail or do not finish, that app keeps its published version and the other apps still update. The run shows a warning naming each app held back.
+The workflow only prepares a draft. PCs, the setup script and the download links keep using the published release until you [publish the draft](#publish-a-release).
+
+Central's own checks run before every release. A new commit from another app is included only after its tests pass on main. The workflow waits up to 20 minutes for tests that are still running. If they fail or do not finish, the draft keeps that app at its published version and still updates the others. The run shows a warning naming each app held back.
 
 Each release includes versions.json and SHA256SUMS.txt.
+
+## Publish a release
+
+1. Sign in to GitHub and open the [releases](https://github.com/bartytime4life/Business-Central-storage-Backup/releases). A build that is waiting is marked **Draft**. Only people who can edit this repository see it. **Changed since** lists what is new in each app.
+2. Try it on a test PC, in a Windows account that doesn't have the suite. Setup keeps apps that are already there, so it wouldn't show you the new versions. Download BusinessSuiteSetup.ps1 and BusinessSuiteUpdate.zip from the draft into one folder, open PowerShell in it and run:
+
+   ```powershell
+   Unblock-File .\BusinessSuiteSetup.ps1
+   powershell -ExecutionPolicy RemoteSigned -File .\BusinessSuiteSetup.ps1 -Package .\BusinessSuiteUpdate.zip
+   ```
+
+   When setup ends, disable **Business Suite Updates** in Task Scheduler straight away. Its first check runs about two minutes later and would put the published version back.
+3. On GitHub, choose **Edit** on the draft, keep the tag and the files as they are, select **Set as the latest release** and choose **Publish release**. PCs install it at their next check, within about 15 minutes while someone is signed in. Enable **Business Suite Updates** on the test PC again.
+
+There is one draft at a time. When an app changes again, a new draft with a higher build number replaces it, so check the build number before you publish. To skip a build, leave its draft alone. If you delete it, the next run makes it again. GitHub sends no message when a draft is ready. The workflow run shows a **Waiting for approval** notice.
+
+Don't make a release by hand. PCs accept only releases made by the workflow. The next run fails if the latest release is one that they would refuse.
 
 ## Customer demo kit
 

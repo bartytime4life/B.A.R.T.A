@@ -1,7 +1,7 @@
 # Development
 
 > [!WARNING]
-> A push to `main` publishes a release once the tests pass, and enrolled PCs install it soon after. This is true of Central and of all ten apps, for guides as well as code. Work on a branch.
+> A push to `main` goes into the next release once the tests pass, and enrolled PCs install that release soon after someone [publishes it](../suite/README.md#publish-a-release). This is true of Central and of all ten apps, for guides as well as code. Work on a branch.
 
 Read [AGENTS.md](../AGENTS.md) and [BUSINESS-SUITE.md](../BUSINESS-SUITE.md) before a change that crosses repositories.
 
