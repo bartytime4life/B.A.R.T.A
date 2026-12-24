@@ -116,7 +116,9 @@ test('the real Workflow app accepts a reminder',{skip:!existsSync(join(process.e
   let output=''
   child.stderr.on('data',c=>output+=c)
   child.stdout.on('data',c=>output+=c)
-  t.after(()=>{ child.kill(); rmSync(root,{recursive:true,force:true}) })
+  // Windows keeps the folder locked until Workflow has really stopped.
+  const stopped=new Promise(done=>child.once('exit',done))
+  t.after(async()=>{ child.kill(); await stopped; rmSync(root,{recursive:true,force:true,maxRetries:10,retryDelay:100}) })
   const headers={origin:url,'content-type':'application/json'}
   let made
   for(let i=0;i<60 && !made?.ok;i++) {
