@@ -125,11 +125,13 @@ export function serve(store,demo,{origin,config,home,links={},readUpdate,updateI
     }
   })
   if(!demo && config) server.once('listening',()=>{
+    checks.start()
     void bridge.sync()
     const timer=setInterval(()=>void bridge.sync(),60000).unref()
     const updates=readUpdate && setInterval(checks.poll,updateInterval).unref()
     if(updates) void checks.poll()
     server.once('close',()=>{
+      checks.stop()
       clearInterval(timer)
       clearInterval(updates)
     })

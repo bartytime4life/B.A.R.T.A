@@ -87,7 +87,7 @@ function credentials(action){
 }
 function checkText(report){
   if(!report) return 'No integration test recorded yet. Tests use temporary records and remove them automatically.'
-  const source=report.release?'Automatic · Suite update '+report.release:'Manual'
+  const source=report.retry?'Automatic retry':report.release?'Automatic · Suite update '+report.release:'Manual'
   const when=report.at?' · '+new Date(report.at).toLocaleString():''
   const outcome=report.error?'Failed. '+report.error:
     `Passed. Test task #${report.initial} stayed open on retry and closed on completion. Training credited ${report.hours} hours and linked renewal #${report.next} for ${fmt(report.renewal,true)}. Test records removed.`
@@ -96,10 +96,11 @@ function checkText(report){
 function showCheck(){
   const result=$('#check-result')
   if(!result || !data.integration) return
-  const {running,last}=data.integration
+  const {running,last,retryAt}=data.integration
   const button=$('[data-action="integration-check"]')
   if(button) button.disabled=running
-  const text=(running?'Checking Workflow… ':'')+checkText(last)
+  const next=retryAt?' Next automatic retry at '+new Date(retryAt).toLocaleString()+'.':''
+  const text=(running?'Checking Workflow… ':'')+checkText(last)+next
   if(result.textContent!==text) result.textContent=text
 }
 function account(){
