@@ -20,11 +20,29 @@ In Overview, find the scheduled inspection for HP-01. Open WO-0001 and check the
 
 ### 2. Trace the parts charge
 
-Issue one BR-6205 bearing to the order. The parts cost rises by $18.50 and stock drops from three to two.
+Issue one BR-6205 bearing to the order. The parts cost rises by $18.50 and stock drops from three to two. Add the labor, the minutes down and a note about the repair.
+
+![The press inspection with one bearing issued, 45 minutes down and labor filled in](images/repair.png)
 
 ### 3. Hand off the shortage
 
 Open Parts and compare the two remaining bearings with the minimum of four. Prepare a review and inspect the draft under Business apps.
+
+![A draft for purchasing that says two sealed bearings are available and the minimum is four](images/handoff.png)
+
+### 4. See what it all cost
+
+Finish a second repair and open History. Each machine shows its cost and downtime.
+
+![The hydraulic press cost $108.50 and the vertical mill $162.90, split into labor and parts](images/repair-cost.png)
+
+### 5. Catch the next one early
+
+CV-02 has three rising vibration readings. The app opened a review before anyone asked.
+
+![Readings of 3, 5 and 7 mm/s on three days extend to the limit of 10](images/vibration-trend.png)
+
+This is a straight-line estimate from readings you type in, not a failure prediction. [How it works](how-it-works.md#the-vibration-estimate).
 
 ## Try it with your team
 
@@ -32,4 +50,4 @@ Choose one machine and one stocked part. Ask a technician to record a job, then 
 
 > This example isolates parts cost. Record labor and downtime separately. Preparing a purchasing review places no order.
 
-[Setup and data handling](../README.md#try-a-shift) · [Explore the other suite demos](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/tour.md#try-the-other-teams-demos)
+[Install it](install.md) · [All guides](README.md) · [Explore the other suite demos](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/tour.md#try-the-other-teams-demos)

@@ -1,0 +1,36 @@
+# Security and privacy
+
+Maintenance is for one plant and a small team who trust each other.
+
+| Question | Answer |
+| --- | --- |
+| Where do records go? | They stay on the computer that runs the app. There are no trackers, ads or cloud accounts |
+| Who can reach it? | Only that computer, until you add [a private HTTPS address](install.md#use-it-from-phones-and-other-computers) |
+| Who can see what? | Everyone who signs in can see and change everything. There are no roles |
+| How long does a sign-in last? | Eight hours, or until the app restarts |
+| Is the database encrypted? | No. Turn on disk encryption, and limit who can use the account |
+
+## What the app does
+
+- Refuses requests that come from another address or another website.
+- Accepts passwords of 14 or more characters only, and slows down after 30 sign-in attempts in a minute.
+- Keeps passwords in memory. They are not written to the database or its history.
+- Makes exported notes safe to open in a spreadsheet, so a note can't run as a formula.
+
+## What you should do
+
+- Run it under its own Windows or Linux account. **Launch.cmd** lets anyone who can use that account choose a new password and open the records.
+- Keep `CMMS_USERS` and `WF_PASSWORD` out of files you share.
+- Protect backups and CSV exports like the records themselves. Neither is encrypted.
+- To remove someone's access, change `CMMS_USERS` and restart.
+- Keep it off the public internet.
+
+## Local AI
+
+Off unless you set `CMMS_MODEL`. When someone chooses **Ask local model**, the app sends the machine's name, the symptoms they typed, its last five readings and the titles and notes of up to five finished jobs to Ollama **on the same computer**. Names that contain "cloud" are refused, but turn off cloud features in Ollama too.
+
+The answer is only text. It never changes a record and can be wrong. A qualified person decides, using your own procedures and the manufacturer's guidance.
+
+## Not a safety system
+
+It doesn't control machines, issue permits, verify lockout or check qualifications.

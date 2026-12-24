@@ -29,6 +29,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.14'
+      - run: node .github/wiki/build.mjs "${{ runner.temp }}/wiki"
       - run: node --check app.js
       - run: npm test
         env:
