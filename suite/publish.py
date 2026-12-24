@@ -7,12 +7,8 @@ import sys
 from pathlib import Path
 
 from build import APPS, BASE, build, legacy_versions
+from updater import OWNER, REPOS
 
-OWNER = 'bartytime4life'
-REPOS = dict(zip(APPS, (
-    'Business-Central-storage-Backup', 'Operations', 'Sales', 'purchasing-manager',
-    'Accounting', 'bartytime4life-Shipping---Receiving', 'Workflow', 'production-demand-desk', 'compliance-safety'
-), strict=True))
 CENTRAL = f'{OWNER}/{REPOS[APPS[0]]}'
 
 
@@ -74,6 +70,7 @@ def main():
     notes.write_text(
         'Download **BusinessSuiteSetup.exe** below and run it on Windows. Internet access is needed '
         'for missing dependencies. This build is unsigned. Open **Start > Business Suite** after setup. '
+        'Run this installer once to add Maintenance to an existing suite. '
         'Automatic updates are enabled for this Windows account. The ZIP is for the updater only.\n\n### Included versions\n\n' +
         ''.join(f'- {app} [{sha[:10]}](https://github.com/{OWNER}/{REPOS[app]}/commit/{sha})\n'
                 for app, sha in commits.items()) + '\n' + marker + '\n', encoding='utf8')

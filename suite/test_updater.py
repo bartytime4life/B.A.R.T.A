@@ -60,13 +60,14 @@ class Updates(unittest.TestCase):
 
     def package(self, legacy=False):
         versions = {app: 'a' * 40 for app in u.REPOS}
-        encoded = json.dumps({k:v for k,v in versions.items() if k != "Compliance & Safety"}, sort_keys=True).encode()
+        encoded = json.dumps({k:v for k,v in versions.items() if k in u.ORIGINAL}, sort_keys=True).encode()
         tag = 'suite-3-1-' + u.digest(encoded)[:10]
         state = dict(release=0, apps={})
         buf = io.BytesIO()
         with ZipFile(buf, 'w') as z:
             z.writestr('versions.json', encoded)
-            z.writestr('suite-versions.json', json.dumps(versions))
+            z.writestr('suite-versions.json', json.dumps({k: versions[k] for k in u.SAFETY}))
+            z.writestr('all-versions.json', json.dumps(versions))
             z.writestr('updater.py', 'pass')
             z.writestr('Open-Desk.ps1', 'test')
             for app in u.REPOS:
@@ -80,19 +81,46 @@ class Updates(unittest.TestCase):
                 z.writestr(app + '/desk.sqlite', b'fake')
                 (root / 'desk.sqlite').write_bytes(b'original')
         if legacy:
+            del state['apps']['Maintenance']
+        if legacy == 'original':
             del state['apps']['Compliance & Safety']
         u.save(self.directory / 'installed.json', state)
         blob = buf.getvalue()
         return (3, tag, 'example', u.digest(blob)), blob
 
+    def test_inconsistent_manifests(self):
+        meta, blob = self.package()
+        state = u.read(self.directory / 'installed.json')
+        for manifest in ('versions.json', 'suite-versions.json', 'all-versions.json'):
+            with ZipFile(io.BytesIO(blob)) as source:
+                data = {name: source.read(name) for name in source.namelist()}
+            revisions = json.loads(data[manifest])
+            del revisions['Sales']
+            data[manifest] = json.dumps(revisions)
+            package = io.BytesIO()
+            with ZipFile(package, 'w') as output:
+                for name, value in data.items():
+                    output.writestr(name, value)
+            with ZipFile(package) as archive, self.assertRaisesRegex(ValueError, 'manifest'):
+                u.update(self.directory, state, archive, meta[1], lambda: self.fail('unexpected backup'))
+
     def test_pre_safety_enrollment(self):
-        meta, blob = self.package(legacy=True)
+        meta, blob = self.package(legacy='original')
         with patch.object(u, 'latest', return_value=meta), patch.object(u, 'download', return_value=blob), patch.object(u, 'run'):
             lines, failed = u.check(self.directory)
         self.assertFalse(failed)
         self.assertTrue(any('latest installer' in line for line in lines))
         self.assertFalse((self.base / 'Compliance & Safety/Install.cmd').exists())
         self.assertTrue((self.base / 'Sales/Install.cmd').exists())
+
+    def test_pre_maintenance_enrollment(self):
+        meta, blob = self.package(legacy='safety')
+        with patch.object(u, 'latest', return_value=meta), patch.object(u, 'download', return_value=blob), patch.object(u, 'run'):
+            lines, failed = u.check(self.directory)
+        self.assertFalse(failed)
+        self.assertTrue(any('Maintenance: run the latest installer' in line for line in lines))
+        self.assertFalse((self.base / 'Maintenance/Install.cmd').exists())
+        self.assertTrue((self.base / 'Compliance & Safety/Install.cmd').exists())
 
     def test_all_apps_then_no_op(self):
         meta, blob = self.package()

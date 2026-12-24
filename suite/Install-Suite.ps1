@@ -4,7 +4,7 @@ $root = Join-Path $env:LOCALAPPDATA 'Programs\Business Suite'
 $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Business Suite'
 $store = Join-Path $env:USERPROFILE 'Central Storage Backups'
 $taskName = 'Central Storage Backup'
-$apps = @('Operations','Sales','Purchasing Manager','Accounting','Shipping & Receiving','Workflow','Production-demand-desk','Compliance & Safety')
+$apps = @('Operations','Sales','Purchasing Manager','Accounting','Shipping & Receiving','Workflow','Production-demand-desk','Compliance & Safety','Maintenance')
 $central = 'Central-storage-backup'
 $repos = @{'Compliance & Safety'='compliance-safety'; 'Purchasing Manager'='purchasing-manager'; 'Shipping & Receiving'='bartytime4life-Shipping---Receiving'}
 $shell = Join-Path $PSHOME 'powershell.exe'
@@ -28,6 +28,9 @@ function Test-SuiteFolder($name, $path) {
         if ($name -eq 'Production-demand-desk') { $required += 'server.cjs','install-monitor.ps1','Ensure-Dependencies.ps1' }
         elseif ($name -eq 'Accounting') { $required += 'src\app.py','requirements.txt','Launch.cmd','Ensure-Dependencies.ps1' }
         else { $required += 'server.mjs','Launch.cmd' }
+        if ($name -eq 'Maintenance') {
+            $required += 'CentralStorage.zip','central-backup.cjs','index.html','model.mjs','report.mjs','bridge.mjs','qr.cjs','app.js','style.css'
+        }
     }
     foreach ($file in $required) {
         if (![IO.File]::Exists((Join-Path $path $file))) {

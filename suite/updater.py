@@ -17,9 +17,12 @@ REPOS = {
     'Central-storage-backup': 'Business-Central-storage-Backup',
     'Operations': 'Operations', 'Sales': 'Sales', 'Purchasing Manager': 'purchasing-manager',
     'Accounting': 'Accounting', 'Shipping & Receiving': 'bartytime4life-Shipping---Receiving',
-    'Compliance & Safety': 'compliance-safety',
     'Workflow': 'Workflow', 'Production-demand-desk': 'production-demand-desk',
+    'Compliance & Safety': 'compliance-safety', 'Maintenance': 'Maintenance',
 }
+# Each shipped updater requires an exact manifest before it can replace itself.
+ORIGINAL = tuple(REPOS)[:8]
+SAFETY = ORIGINAL + ('Compliance & Safety',)
 CENTRAL = 'Central-storage-backup'
 OWNER = 'bartytime4life'
 PROJECT = OWNER + '/' + REPOS[CENTRAL]
@@ -247,10 +250,12 @@ def latest():
 
 def update(directory, state, archive, tag, backup):
     bootstrap = json.loads(archive.read('versions.json'))
-    versions = json.loads(archive.read('suite-versions.json')) if 'suite-versions.json' in archive.namelist() else bootstrap
-    require(bootstrap == versions or bootstrap == {k:v for k,v in versions.items() if k != 'Compliance & Safety'},
-            'Inconsistent bootstrap manifest')
-    require(set(versions) == set(REPOS) and all(re.fullmatch('[a-f0-9]{40}', v) for v in versions.values())
+    safety = json.loads(archive.read('suite-versions.json'))
+    versions = json.loads(archive.read('all-versions.json'))
+    require(set(versions) == set(REPOS), 'Incomplete release manifest')
+    require(bootstrap == {app: versions[app] for app in ORIGINAL} and
+            safety == {app: versions[app] for app in SAFETY}, 'Inconsistent bootstrap manifest')
+    require(all(re.fullmatch('[a-f0-9]{40}', v) for v in versions.values())
             and digest(json.dumps(bootstrap, sort_keys=True).encode())[:10] == tag.split('-')[-1],
             'Release versions do not match the tag')
     require(sum(item.file_size for item in archive.infolist()) < 250_000_000, 'Oversized update')
@@ -268,7 +273,7 @@ def update(directory, state, archive, tag, backup):
                 raise
             backed_up = True
     for app in REPOS:
-        if app == 'Compliance & Safety' and app not in state['apps']:
+        if app not in ORIGINAL and app not in state['apps']:
             messages.append(f'{app}: run the latest installer once to add this app.')
             continue
         entry = state['apps'][app]

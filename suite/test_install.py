@@ -1,4 +1,5 @@
 """Opt-in Windows integration test. Isolate task, shortcuts, application data and backup paths."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -56,7 +57,18 @@ def main():
             subprocess.run([exe, '/quiet'], env=dict(env, PIP_NO_INDEX='1'), check=True, timeout=300)
             assert marker.read_text() == 'Keep this'
             assert (root / 'Operations/server.mjs').stat().st_mtime_ns == stamp
-            assert (root / 'Updates/installed.json').exists()
+            state = json.loads((root / 'Updates/installed.json').read_bytes())
+            assert set(state['apps']) == set(APPS)
+            item = state['apps']['Maintenance']
+            assert Path(item['root']) == root / 'Maintenance' and item['version']
+            assert 'CentralStorage.zip' in item['files']
+            shortcut = menu / 'Business Suite/Maintenance.lnk'
+            assert shortcut.is_file()
+            subprocess.run(['powershell.exe', '-NoProfile', '-Command',
+                            "$link=(New-Object -ComObject WScript.Shell).CreateShortcut($env:TEST_LINK); "
+                            "if ($link.TargetPath -ne $env:TEST_TARGET) { exit 1 }"],
+                           env=dict(env, TEST_LINK=str(shortcut), TEST_TARGET=str(root / 'Maintenance/Launch.cmd')),
+                           check=True)
             subprocess.run(['powershell.exe', '-NoProfile', '-Command',
                             f"$t=Get-ScheduledTask -TaskName '{task} Updates' -ErrorAction Stop; "
                             "if ($t.Triggers.Count -ne 2 -or $t.Actions.Arguments -notmatch 'updater.py') { exit 1 }"],

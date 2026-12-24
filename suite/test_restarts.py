@@ -12,7 +12,8 @@ import tempfile
 import time
 from urllib.request import Request, urlopen
 
-from build import APPS, BASE
+from build import BASE
+from updater import ORIGINAL as APPS  # Only these components support cooperative restarts.
 
 
 def wait(predicate, seconds=18):

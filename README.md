@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="docs/tour.md"><img src="docs/images/central.png" width="100%" alt="Central Storage Backup for Windows. Back up eight business apps while they run. Check the archive and test recovery in a separate folder."></a>
+  <a href="docs/tour.md"><img src="docs/images/central.png" width="100%" alt="Central Storage Backup for Windows. Back up nine business apps while they run. Check the archive and test recovery in a separate folder."></a>
 </p>
 
 <p align="center">
@@ -42,9 +42,9 @@ Central saves a verified copy of the records on your Windows PC while your team 
 
 [**Download Business Suite for Windows**](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe) · [Release files and checksums](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest)
 
-The unsigned installer includes Central and eight business apps. Install [Maintenance](https://github.com/bartytime4life/Maintenance) separately. Run it online, then open **Start → Business Suite**. Already have a companion app? Check for Central before [installing it separately](#install-on-windows).
+The unsigned installer includes Central and nine business apps, including [Maintenance](https://github.com/bartytime4life/Maintenance). Run it online, then open **Start → Business Suite**. Already have a companion app? Check for Central before [installing it separately](#install-on-windows).
 
-Central covers [Operations](https://github.com/bartytime4life/Operations), [Sales](https://github.com/bartytime4life/Sales), [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager), [Accounting](https://github.com/bartytime4life/Accounting), [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving), [Workflow](https://github.com/bartytime4life/Workflow), [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) and [Compliance & Safety](https://github.com/bartytime4life/compliance-safety). Start with the apps you use and [check your first backup](docs/tour.md#pilot-checklist).
+Central covers [Maintenance](https://github.com/bartytime4life/Maintenance), [Operations](https://github.com/bartytime4life/Operations), [Sales](https://github.com/bartytime4life/Sales), [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager), [Accounting](https://github.com/bartytime4life/Accounting), [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving), [Workflow](https://github.com/bartytime4life/Workflow), [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) and [Compliance & Safety](https://github.com/bartytime4life/compliance-safety). Start with the apps you use and [check your first backup](docs/tour.md#pilot-checklist).
 
 > [!IMPORTANT]
 > The daily task runs while the Windows user is signed in. ZIPs are unencrypted and kept until you remove them. Restrict access, monitor free space and keep a protected copy off the PC.
@@ -119,7 +119,7 @@ The backup scans installed folders every run, including standalone Accounting da
 
 ### Maintenance
 
-Install the current Central version before registering Maintenance with an older installation. Run Maintenance’s **Install.cmd** and start the persistent server. Central captures the project and the live database at `%USERPROFILE%\.maintenance-desk\desk.sqlite` or under `CMMS_HOME`. It stores the registered home in `Central Storage Backups\maintenance.json` for scheduled runs. Use one active plant folder per account. If moving it, set the new absolute CMMS_HOME and rerun Maintenance setup. A missing registered database or conflicting environment setting stops the backup.
+Open **Start → Business Suite → Maintenance** after setup. For standalone installations, update Central first and run Maintenance’s **Install.cmd**. Central captures the project and the live database at `%USERPROFILE%\.maintenance-desk\desk.sqlite` or under `CMMS_HOME`. It stores the registered home in `Central Storage Backups\maintenance.json` for scheduled runs. Use one active plant folder per account. If moving it, set the new absolute CMMS_HOME and rerun Maintenance setup. A missing registered database or conflicting environment setting stops the backup.
 
 Check `python live.py check` for `maintenance/desk.sqlite`. After a staged restore, set CMMS_HOME to the recovered `data\maintenance` folder. Set CENTRAL_BACKUP_ON_START=0 during drills, leave Workflow disconnected and compare known work orders before switching over. Credentials remain separate. The offline site tool includes Maintenance only when CMMS_HOME is explicitly set. Stop Maintenance as well before offline capture.
 
