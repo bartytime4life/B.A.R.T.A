@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { test } from "node:test";
-import { setup as arrivalWorkspace } from "./arrival-test-server.mjs";
+import { freePort, setup as arrivalWorkspace } from "./arrival-test-server.mjs";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { calculate, exportActions } from "./desk/planning.mjs";
@@ -405,9 +405,10 @@ try {
   });
   await test("show every page in colors that are easy to read", async (t) => {
     // The sample company has something on every page, in every state.
-    const base = "http://127.0.0.1:4396";
+    const port = await freePort();
+    const base = "http://127.0.0.1:" + port;
     const sample = spawn(process.execPath, ["demo.mjs"], {
-      env: { ...process.env, DEMO_PORT: "4396" },
+      env: { ...process.env, DEMO_PORT: port },
       stdio: "ignore",
     });
     t.after(() => sample.kill());
