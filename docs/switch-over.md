@@ -27,7 +27,8 @@ GitHub can't move pull requests between repositories, so merge or close them whe
 [List the open ones](https://github.com/pulls?q=is%3Aopen+is%3Apr+user%3Abartytime4life).
 [compliance-safety 7](https://github.com/bartytime4life/compliance-safety/pull/7) contains 3, 4, 5 and 6. Merge it instead of them, with a merge commit.
 
-Merging in an app's repository is also a release. PCs receive it once its checks pass.
+What you merge in an app's repository goes into the next release once its checks pass. PCs receive it after you
+[publish the draft](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/suite/README.md#publish-a-release).
 
 ## 2. Check that releases can come from here
 
@@ -39,8 +40,8 @@ packaging code from `apps/`. It changes two things:
 
 An app whose checks here fail, or don't finish within 20 minutes, keeps its last released version. Without Central's own checks nothing goes out.
 
-**It is switched off.** The **Suite release** workflow builds and tests the package, but publishes only while the
-repository variable `SUITE_RELEASES` is `on`. Before the switch, all of these should be true:
+**It is switched off.** The **Suite release** workflow builds and tests the package, but makes a draft release only
+while the repository variable `SUITE_RELEASES` is `on`. PCs never see a draft until you publish it. Before the switch, all of these should be true:
 
 - Every check on `main` is green, including Suite release.
 - `node tools/sync.mjs --check` finds no differences, and nobody is still changing the old repositories.
@@ -51,9 +52,9 @@ Try the package yourself with `python release/publish.py`. It writes to `dist/` 
 
 The old repository has to send them, because that is the only place they look. Steps 1 and 2 reach no installed PC.
 
-1. Set the variable `SUITE_RELEASES` to `on` under **Settings > Secrets and variables > Actions > Variables**. Then run **Suite release** from the Actions tab. The first release needs every app's checks to have passed.
+1. Set the variable `SUITE_RELEASES` to `on` under **Settings > Secrets and variables > Actions > Variables**. Then run **Suite release** from the Actions tab and publish the draft it makes. The first one needs every app's checks to have passed. No PC looks here yet.
 2. Install that release on a test PC with its own `BusinessSuiteSetup.ps1`. Open every app and make a backup.
-3. In Business-Central-storage-Backup, change the address in two lines and merge it. Its release job then sends that to every PC, and each PC looks here from its next check on.
+3. In Business-Central-storage-Backup, change the address in two lines and merge it. Its release job makes a draft. Publish it to send that to every PC. Each PC then looks here from its next check on.
 
    | File | New line |
    | --- | --- |
@@ -61,7 +62,7 @@ The old repository has to send them, because that is the only place they look. S
    | `suite/BusinessSuiteSetup.ps1` | `$project = 'bartytime4life/B.A.R.T.A'` |
 
 4. When that release is out, disable **Windows suite installer** in the old repository's Actions tab, so nothing replaces it.
-5. Run **Suite release** here once more, with **Publish even if no app changed** ticked. The updater refuses a release made before the last one it installed, so PCs wait for this one.
+5. Run **Suite release** here once more, with **Make a draft even if no app changed** ticked, and publish the draft. The updater refuses a release made before the last one it installed, so PCs wait for this one.
 6. On a PC that had the earlier version, read `Updates\status.txt` in the Business Suite folder. It should list every app as current, under a release from here. Open apps restart once, when their pages are idle.
 
 **To go back** before step 3, set the variable to `off`. PCs never left the old repository, except the test PC.

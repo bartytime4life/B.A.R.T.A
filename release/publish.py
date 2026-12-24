@@ -1,8 +1,10 @@
-"""Build the Windows release from this repository, and publish it when asked to.
+"""Build the Windows release from this repository, and prepare it as a draft on GitHub when asked to.
 
     python release/publish.py                build dist/ and check it, publish nothing
-    python release/publish.py --publish      on GitHub Actions only, publish if a tested app changed
+    python release/publish.py --publish      on GitHub Actions only, make a draft if a tested app changed
     python release/publish.py --publish --again      the same, even if nothing changed
+
+A draft reaches no PC. Someone who can edit this repository has to publish it on GitHub first.
 
 It uses the packaging code of Central Storage Backup in apps/. Two things differ from the release job there. An
 app's version is the commit on main that last changed its folder, and the setup script and updater inside the
@@ -31,6 +33,7 @@ PROJECT = OWNER + '/B.A.R.T.A'
 DIST = ROOT / 'dist'
 SETUP = 'BusinessSuiteSetup.ps1'
 PACKAGE = 'BusinessSuiteUpdate.zip'
+FILES = {SETUP, PACKAGE, demo_kit.NAME, 'SHA256SUMS.txt', 'versions.json'}
 # These must have passed with the app exactly as it is released. A name after the first may be missing, because
 # it doesn't run for every change, but it must not have failed.
 CHECKS = {
@@ -45,12 +48,13 @@ ADDRESS = {
     'updater.py': ("PROJECT = OWNER + '/' + REPOS[CENTRAL]", "PROJECT = OWNER + '/B.A.R.T.A'"),
     SETUP: ("$project = 'bartytime4life/Business-Central-storage-Backup'", "$project = 'bartytime4life/B.A.R.T.A'"),
 }
+PUBLISHER = 'github-actions[bot]'  # PCs refuse a release by anyone else.
 WAIT = 20 * 60
 POLL = 60
 
 
 def output(*args):
-    return subprocess.check_output(args, text=True, cwd=ROOT).strip()
+    return subprocess.check_output(args, encoding='utf8', cwd=ROOT).strip()
 
 
 def folder(app):
@@ -194,16 +198,33 @@ def marker(versions):
     return f'<!-- suite-revisions {key} -->'
 
 
-def notes(versions, tag):
+def discard(drafts):
+    """Delete drafts, unless one was published in the meantime."""
+    for draft in drafts:
+        path = f"repos/{PROJECT}/releases/{draft['id']}"
+        if json.loads(output('gh', 'api', path))['draft']:
+            subprocess.run(['gh', 'api', '-X', 'DELETE', path], check=True, cwd=ROOT)
+            print('Removed an outdated draft:', draft['tag_name'])
+
+
+def ready(tag):
+    print(f'::notice title=Waiting for approval::{tag} is ready. PCs get it after you publish the draft at '
+          f'https://github.com/{PROJECT}/releases')
+
+
+def notes(versions, tag, published={}):
     kit = f'https://github.com/{PROJECT}/releases/download/{tag}/{demo_kit.NAME}'
     included = ''.join(f'- {app} [{version[:10]}](https://github.com/{PROJECT}/tree/{version}/{folder(app)})\n'
                        for app, version in versions.items())
+    changed = ''.join(f'- [{app}](https://github.com/{PROJECT}/commits/{version}/{folder(app)})\n'
+                      for app, version in versions.items() if published.get(app, version) != version)
+    changed = f'### Changed since the last release\n\n{changed}\n' if changed else ''
     return (f'**[Download the customer demo kit (ZIP)]({kit})**. Extract the ZIP and open **Start here.html** for '
             f'{len(APPS)} offline demos, screenshots and printable briefs. No installation required.\n\n'
             f'To install, download **{SETUP}** below, right-click it and choose **Run with PowerShell**. It downloads '
             'this release and anything missing, so stay online. The script is unsigned. Then open **Start > Business '
             f'Suite**. PCs that already have the suite update on their own. {PACKAGE} is what the script and the '
-            f'updater download.\n\n### Included versions\n\n{included}\n{marker(versions)}\n')
+            f'updater download.\n\n{changed}### Included versions\n\n{included}\n{marker(versions)}\n')
 
 
 def publish(again=False):
@@ -212,14 +233,28 @@ def publish(again=False):
     if os.environ.get('SUITE_RELEASES') != 'on':
         raise SystemExit('Releases from this repository are off. See docs/switch-over.md.')
     head = output('git', 'rev-parse', 'HEAD')
-    releases = json.loads(output('gh', 'api', f'repos/{PROJECT}/releases?per_page=1'))
+    pages = json.loads(output('gh', 'api', '--paginate', '--slurp', f'repos/{PROJECT}/releases?per_page=100'))
+    releases = [release for page in pages for release in page]
+    drafts = [release for release in releases if release['draft'] and release['author']['login'] == PUBLISHER and
+              release['tag_name'].startswith('suite-')]
     latest, published = None, {}
-    if releases:  # Without any release there is no latest one either.
+    if any(not release['draft'] for release in releases):  # Without a published release there is no latest one.
         latest = json.loads(output('gh', 'api', f'repos/{PROJECT}/releases/latest'))
+        if latest['author']['login'] != PUBLISHER:
+            raise SystemExit(f"PCs refuse {latest['tag_name']}, because {PUBLISHER} did not make it. "
+                             'Edit the release before it and choose Set as the latest release.')
         published = json.loads(output('gh', 'release', 'download', latest['tag_name'], '--repo', PROJECT,
                                       '--pattern', 'versions.json', '--output', '-'))
     versions = tested(published)
+    current = [draft for draft in drafts if marker(versions) in (draft['body'] or '') and
+               FILES <= {a['name'] for a in draft['assets'] if a['state'] == 'uploaded'}]
+    outdated = [draft for draft in drafts if draft not in current]
+    if current and not again:  # Also after --again, when the same versions are published already.
+        discard(outdated)
+        ready(current[0]['tag_name'])
+        return
     if latest and not again and marker(versions) in (latest['body'] or ''):
+        discard(outdated)
         print('All versions are already published.', latest['html_url'])
         return
     files = assemble(versions)
@@ -231,10 +266,13 @@ def publish(again=False):
     short = hashlib.sha256(json.dumps(packaging.legacy_versions(versions), sort_keys=True).encode()).hexdigest()[:10]
     tag = f"suite-{number}-{os.environ['GITHUB_RUN_ATTEMPT']}-{short}"
     text = DIST / 'notes.md'
-    text.write_text(notes(versions, tag), encoding='utf8')
-    subprocess.run(['gh', 'release', 'create', tag, *files, '--repo', PROJECT, '--target', head, '--latest',
+    text.write_text(notes(versions, tag, published), encoding='utf8')
+    subprocess.run(['gh', 'release', 'create', tag, *files, '--repo', PROJECT, '--target', head, '--draft',
                     '--title', f'Business Suite for Windows · Build {number}', '--notes-file', text],
                    check=True, cwd=ROOT)
+    # With --again this includes a draft of the same versions. PCs refuse one made before the last they installed.
+    discard(drafts)
+    ready(tag)
 
 
 if __name__ == '__main__':

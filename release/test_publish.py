@@ -107,30 +107,79 @@ class Off(unittest.TestCase):
 
 
 class Publish(unittest.TestCase):
-    def publish(self, again=False, main='head'):
-        latest = {'tag_name': 'suite-1-1-x', 'html_url': '', 'body': p.marker(NEW)}
+    def release(self, number, versions, draft=True, author=p.PUBLISHER, files=p.FILES):
+        return {'id': number, 'tag_name': f'suite-{number}-1-x', 'html_url': '', 'body': p.marker(versions),
+                'draft': draft, 'author': {'login': author},
+                'assets': [{'name': name, 'state': 'uploaded'} for name in files]}
+
+    def publish(self, *releases, again=False, main='head', now_published=()):
+        """Run the job on a made-up GitHub where NEW is on main. The first published release is the latest."""
+        latest = next((release for release in releases if not release['draft']), None)
+        versions = NEW if latest and latest['body'] == p.marker(NEW) else OLD
+        deleted, created = [], []
         def output(*args):
             if args[0] == 'git':
                 return 'head' if args[1] == 'rev-parse' else main + '\trefs/heads/main'
-            if args[1] == 'api':
-                return json.dumps([latest] if 'per_page' in args[2] else latest)
-            return json.dumps(NEW)
+            if args[1] == 'release':
+                return json.dumps(versions)
+            path = args[-1]
+            if path.endswith('/releases?per_page=100'):
+                return json.dumps([[release] for release in releases])
+            if path.endswith('/releases/latest'):
+                self.assertTrue(latest, 'GitHub has no latest release while everything is a draft')
+                return json.dumps(latest)
+            return json.dumps({'draft': int(path.rsplit('/', 1)[1]) not in now_published})
+        def started(args, **options):
+            if args[:4] == ['gh', 'api', '-X', 'DELETE']:
+                deleted.append(int(args[4].rsplit('/', 1)[1]))
+            else:
+                created.append([str(arg) for arg in args])
         with tempfile.TemporaryDirectory() as tmp, patch.object(p, 'output', output), \
-                patch.object(p, 'DIST', Path(tmp)), patch.object(p, 'tested', lambda published: published), \
+                patch.object(p, 'DIST', Path(tmp)), patch.object(p, 'tested', lambda published: dict(NEW)), \
                 patch.object(p, 'assemble', lambda versions: []), patch('builtins.print'), \
-                patch.object(p.subprocess, 'run') as started, \
+                patch.object(p.subprocess, 'run', started), \
                 patch.dict(os.environ, GITHUB_REPOSITORY=p.PROJECT, GITHUB_REF='refs/heads/main',
                            SUITE_RELEASES='on', GITHUB_RUN_NUMBER='7', GITHUB_RUN_ATTEMPT='1'):
             p.publish(again)
-        return started
+        return deleted, created
 
     def test_unchanged_versions_are_not_published_twice(self):
-        self.publish().assert_not_called()
-        self.publish(again=True, main='newer').assert_not_called()
+        latest = self.release(1, NEW, False)
+        self.assertEqual(self.publish(latest), ([], []))
+        self.assertEqual(self.publish(latest, again=True, main='newer'), ([], []))
 
-    def test_tag_passes_the_updater(self):
-        tag = self.publish(again=True).call_args.args[0][3]
-        self.assertRegex(tag, r'^suite-7-1-[a-f0-9]{10}$')
+    def test_a_release_starts_as_a_draft_with_a_tag_for_the_updater(self):
+        for releases in ((), (self.release(1, OLD, False),)):
+            deleted, (created,) = self.publish(*releases)
+            self.assertRegex(created[3], r'^suite-7-1-[a-f0-9]{10}$')
+            self.assertIn('--draft', created)
+            self.assertNotIn('--latest', created)
+            self.assertEqual(deleted, [])
+
+    def test_one_draft_waits_at_a_time(self):
+        latest = self.release(1, OLD, False)
+        self.assertEqual(self.publish(latest, self.release(2, NEW)), ([], []))
+        self.assertEqual(self.publish(self.release(2, NEW)), ([], []))  # The very first release.
+        for old in (self.release(2, OLD), self.release(2, NEW, files=())):
+            deleted, created = self.publish(latest, old)
+            self.assertEqual((deleted, len(created)), ([2], 1))
+
+    def test_again_makes_a_newer_draft_that_later_runs_keep(self):
+        latest, waiting = self.release(1, NEW, False), self.release(2, NEW)
+        deleted, created = self.publish(latest, waiting, again=True)
+        self.assertEqual((deleted, len(created)), ([2], 1))
+        self.assertEqual(self.publish(latest, waiting), ([], []))
+
+    def test_only_its_own_outdated_drafts_are_removed(self):
+        latest, old = self.release(1, NEW, False), self.release(2, OLD)
+        self.assertEqual(self.publish(latest, old), ([2], []))
+        self.assertEqual(self.publish(latest, old, now_published=(2,)), ([], []))
+        self.assertEqual(self.publish(latest, self.release(3, OLD, author='someone'), {**old, 'tag_name': 'v1'}),
+                         ([], []))
+
+    def test_a_release_that_pcs_refuse_stops_the_job(self):
+        with self.assertRaises(SystemExit):
+            self.publish(self.release(1, OLD, False, author='someone'))
 
 
 class Package(unittest.TestCase):
@@ -189,6 +238,10 @@ class Package(unittest.TestCase):
         text = p.notes(self.versions, 'suite-1-1-0123456789')
         self.assertIn(p.marker(self.versions), text)
         self.assertIn(f"/tree/{self.versions['Sales']}/apps/Sales)", text)
+        self.assertNotIn('### Changed', text)
+        text = p.notes(self.versions, 'suite-1-1-0123456789', {**self.versions, 'Sales': OLD['Sales']})
+        self.assertEqual(text.count('/commits/'), 1)
+        self.assertIn(f"/commits/{self.versions['Sales']}/apps/Sales)", text)
 
 
 if __name__ == '__main__':
