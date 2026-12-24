@@ -28,7 +28,7 @@ This copy doesn't update itself. To update, stop the app, replace the program fi
 
 ## The first sign-in
 
-**Launch.cmd** asks you to choose a user name and password, then starts the app.
+**Launch.cmd** asks you in its black window to choose a user name and password, then starts the app. The password stays hidden while you type.
 
 - The name has 2 to 36 letters, digits, dots, hyphens or underscores.
 - The password has at least 14 characters.
@@ -44,9 +44,10 @@ Keep the black window open. Closing it stops the app.
 For more than one person, or to stop being asked, set `CMMS_USERS` for the account that runs the app. In PowerShell, from the Maintenance folder:
 
 ```powershell
-$credential = Get-Credential -Message 'Choose a Maintenance user and a new 14+ character password'
+$name = Read-Host 'User name'
+$password = Read-Host 'New password, 14 characters or more' -AsSecureString
 $users = @{}
-$users[$credential.UserName] = $credential.GetNetworkCredential().Password
+$users[$name] = [Net.NetworkCredential]::new('', $password).Password
 $env:CMMS_USERS = $users | ConvertTo-Json -Compress
 node server.mjs
 ```
