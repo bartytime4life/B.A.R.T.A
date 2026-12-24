@@ -25,6 +25,9 @@ Purchasing knows what you ordered. The dock knows what arrived. Accounting knows
 
 It runs on one Windows or Linux computer that you control and opens in a browser. It only reads. Every correction is made in the app that owns the record.
 
+<p><b><a href="docs/bill-review.html">Review a wheel invoice</a></b> · <a href="docs/Operations-brief.pdf">Printable brief (PDF)</a><br>
+Change the received quantity and see how much of the $4,116 bill needs review. Choose <b>Download raw file</b> on GitHub, then open the saved HTML in your browser. The sample works offline.</p>
+
 <p align="center"><img src="docs/assets/walkthrough.gif" alt="A bill for 42 wheels is opened from the review queue, followed through its order, delivery and receipt, then the outbound sales and the check results are shown. Sample data." width="860"></p>
 
 ## What you get
