@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compliance &amp; Safety</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+<header><div class="wrap">
+<strong><svg viewBox="0 0 24 24"><path d="M12 2 3 5v6q0 7 9 11 9-4 9-11V5Z M8 12l3 3 5-6"/></svg>Compliance &amp; Safety</strong>
+<nav><button id="register" aria-pressed="true">Register</button><button id="log">Activity log</button></nav>
+<span id="mode"></span></div></header>
+<main class="wrap">
+<div class="heading"><div><small id="today"></small><h1>Safety register</h1></div>
+<button id="export">↓ &nbsp;Export CSV</button><button class="primary" id="add">＋ New record</button></div>
+<p role="alert" id="error"></p>
+<div id="stats"></div>
+<section id="list">
+<div class="tools">
+<input id="search" type="search" placeholder="Search records, owners, locations…" aria-label="Search records">
+<select id="kind" aria-label="Record type"></select>
+<select id="status" aria-label="Status"><option value="">All statuses</option><option>Open</option><option>In progress</option><option>Closed</option></select>
+<button id="clear">Reset</button>
+</div>
+<div id="records"></div>
+</section>
+<section hidden id="events"></section>
+</main>
+<dialog aria-labelledby="dialogTitle"><button id="dismiss" aria-label="Close dialog">×</button><div id="panel"></div><p role="alert" id="warning"></p></dialog>
+</html>
