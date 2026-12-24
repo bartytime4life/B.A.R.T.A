@@ -81,7 +81,9 @@ Now and then a shipment waits under **Sales & POS** because the desk can't tell 
 
 When goods come back, the same list says what to credit, at the price that was invoiced. A shipment without an invoice after five days is pointed out there too.
 
-If your Accounting holds several companies, whoever runs it chooses the one that ships. [How invoices for shipments work there](https://github.com/bartytime4life/Accounting#invoices-for-shipments-from-shipping--receiving)
+If your Accounting holds several companies, whoever runs it [chooses the one that ships](https://github.com/bartytime4life/Accounting/blob/main/docs/suite.md#3-turn-on-what-they-share).
+
+[Accounting's own guides](https://github.com/bartytime4life/Accounting/blob/main/docs/README.md) · [Invoices from shipments there](https://github.com/bartytime4life/Accounting/blob/main/docs/suite.md#invoices-from-shipments)
 
 ### Sales
 
@@ -103,7 +105,7 @@ It needs the desk's ID in `SALES_DESK_ID`, and the same private token in `DESK_P
 
 It compares the records of all the apps and points out where they disagree. It changes nothing, and it has no sign-in, so open it on the PC itself. The three [checks](checks.md) on the dock's own page use the same rules.
 
-[Its own guides](https://github.com/bartytime4life/Operations/blob/main/docs/guide/Home.md) · [Review a shift with it](https://github.com/bartytime4life/Operations/blob/main/docs/guide/Review-a-shift.md)
+[Its own guides](https://github.com/bartytime4life/Operations/blob/main/docs/README.md) · [Review a shift with it](https://github.com/bartytime4life/Operations/blob/main/docs/user-guide.md)
 
 ### Workflow
 
@@ -115,11 +117,11 @@ It turns open work into tasks. For the dock, those are **Match a dock arrival**,
 
 Under **Team**, choose who has which duty.
 
-[Its own guide](https://github.com/bartytime4life/Workflow#readme)
+[Its own guides](https://github.com/bartytime4life/Workflow/blob/main/docs/README.md) · [A tour of Workflow](https://github.com/bartytime4life/Workflow/blob/main/docs/tour.md)
 
 ### Central Storage Backup
 
-*The safety net.* It copies the records of every app each morning at 9, and each time an app starts. See [Backup and restore](backup-and-restore.md).
+*The safety net.* It copies the records of every app each morning at 9, and each time an app starts. See [Backup and restore](backup-and-restore.md), or [its own tour](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/tour.md).
 
 ## Who keeps what
 

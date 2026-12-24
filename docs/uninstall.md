@@ -96,7 +96,7 @@ If you skip steps 3 and 4, every backup fails with **Previously protected projec
 
 If you only want it out of the way, leave the folder where it is and don't start the app. Then there's nothing to clear up.
 
-**Want to take off one of the others?** Follow its own guide: [Sales](https://github.com/bartytime4life/Sales/blob/main/docs/uninstall.md), [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/guide/Uninstall.md), [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/uninstall.md) or [Operations](https://github.com/bartytime4life/Operations/blob/main/docs/guide/Move-or-uninstall.md).
+**Want to take off one of the others?** Follow its own guide: [Sales](https://github.com/bartytime4life/Sales/blob/main/docs/uninstall.md), [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/guide/Uninstall.md), [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/uninstall.md), [Accounting](https://github.com/bartytime4life/Accounting/blob/main/docs/uninstall.md), [Operations](https://github.com/bartytime4life/Operations/blob/main/docs/uninstall.md) or [Workflow](https://github.com/bartytime4life/Workflow/blob/main/docs/uninstall.md).
 
 **Did you install only this app from a ZIP?** Then delete its folder. If no other app on the PC uses Central Storage Backup, delete its task too, as in [step 3](#3-delete-the-scheduled-tasks), and the folder `Business-Central-storage-Backup` beside this app's. Your shared folder stays.
 
