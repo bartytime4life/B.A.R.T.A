@@ -25,7 +25,7 @@ Its records stay in every backup, and the updater keeps the unused program curre
 
 ## Remove one app completely
 
-If the app has [its own guide](suite.md#where-each-app-keeps-its-records), follow that. It knows about links from other apps. These steps are the general version, and the ones to use for Compliance & Safety, and Continuing Education & Training.
+If the app has [its own guide](suite.md#where-each-app-keeps-its-records), follow that. It knows about links from other apps. These steps are the general version, and the ones to use for Compliance & Safety, Continuing Education & Training, and Payroll.
 
 1. In Central, choose **Back up now** and wait for **Local backup verified**. Close Central.
 2. Stop the app.

@@ -1,7 +1,7 @@
 # Development
 
 > [!WARNING]
-> A push to `main` publishes a release once the tests pass, and enrolled PCs install it soon after. This is true of Central and of all ten apps, for guides as well as code. Work on a branch.
+> A push to `main` goes into the next release once the tests pass, and enrolled PCs install that release soon after someone [publishes it](../suite/README.md#publish-a-release). This is true of Central and of all eleven apps, for guides as well as code. Work on a branch.
 
 Read [AGENTS.md](../AGENTS.md) and [BUSINESS-SUITE.md](../BUSINESS-SUITE.md) before a change that crosses repositories.
 
@@ -35,7 +35,7 @@ GitHub runs all of them on each pull request, and again before a release. Each a
 
 ## The demo kit
 
-`suite/demo_kit.py` collects an example, a brief and a screenshot from each repository. If one of those files moves, change the path there first, or no new release can be built.
+`suite/demo_kit.py` collects an example, a brief and a screenshot from each repository except Payroll, which has none yet. If one of those files moves, change the path there first, or no new release can be built.
 
 ## The guides, pictures and wiki
 
