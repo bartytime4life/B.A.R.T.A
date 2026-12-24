@@ -16,19 +16,23 @@
 
 <p align="center">
   <b><a href="docs/tour.md">Take the tour</a></b> ·
-  <b><a href="docs/demo.html">Interactive example</a></b> ·
-  <b><a href="docs/brief.pdf">One-page PDF</a></b> ·
-  <b><a href="#try-it">Run the sample app</a></b> ·
-  <b><a href="docs/compact.png">Phone view</a></b>
+  <b><a href="#try-it">Try the sample</a></b> ·
+  <b><a href="docs/install.md">Install</a></b> ·
+  <b><a href="docs/README.md">All guides</a></b> ·
+  <b><a href="docs/brief.pdf">One-page PDF</a></b>
 </p>
 
 # Compliance & Safety
 
-**When is the next review due?** Follow an overdue inspection through a progress note, closure and its next due date.
+**The press guard inspection was due yesterday, somebody hurt a hand in the tube bender, and OSHA may have to hear about it by tomorrow. Who has each one?**
 
-[Try the offline example](docs/demo.html). Choose **Download raw file** on GitHub and open the saved HTML in your browser. It uses fictional records and needs no account or installation.
+Compliance & Safety keeps that list for one site: incidents, near misses, hazards, inspections, obligations and the fixes that follow from them. Every record has one owner, one due date and a note about the evidence that closed it. It runs on one computer, with no cloud account and nothing else to install beside Node.js.
 
-A local register for incidents, near misses, hazards, inspections, corrective actions and ongoing obligations. See who owns each follow-up, what is overdue and what evidence closed the record.
+![Nine open sample records on a time line. Two are overdue and seven are due within the next 19 days. Each has one owner.](docs/images/due-dates.png)
+
+*Fictional records from the built-in sample.*
+
+## What it answers
 
 | Page | What it answers |
 | --- | --- |

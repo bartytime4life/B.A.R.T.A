@@ -44,4 +44,4 @@ Choose a recurring administrative review. Ask one operator to locate the owner, 
 
 > The register records follow-up. A closed entry alone cannot establish compliance. The local app has no sign-in. Use fictional, non-sensitive data for the demo.
 
-[Setup and data handling](../README.md#try-it) · [Explore the other suite demos](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/tour.md#try-the-other-teams-demos)
+[Install it](install.md) · [Who can see what](security.md) · [All guides](README.md) · [Explore the other suite demos](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/tour.md#try-the-other-teams-demos)

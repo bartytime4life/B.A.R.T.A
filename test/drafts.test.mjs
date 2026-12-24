@@ -48,3 +48,11 @@ test('drafts stay scoped, catch up after an outage and respect deletions',async 
   assert.equal((await (await call({owner})).json()).entries[slot].deleted,true)
   assert.equal(store.read().version,version)
 })
+
+test('draft files are the edition this app and its server were written for',()=>{
+  // Central has files with the same names for other apps. They load without an
+  // error here, but their start() takes other arguments and recovers nothing.
+  const file=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
+  assert.match(file('disk-drafts.js'),/function start\(owner, ?rev, ?editor\)/)
+  assert.match(file('suite-drafts.cjs'),/function drafts\(req, ?res, ?identity\)/)
+})
