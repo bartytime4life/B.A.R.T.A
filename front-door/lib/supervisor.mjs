@@ -10,7 +10,7 @@ import { probe } from './probe.mjs';
 export class Refused extends Error {}
 
 const keep = 4000; // Characters of output remembered for each app.
-const suiteSettings = /^(SALES|DESK|PURCHASING|SHIPPING|OPERATIONS|WORKFLOW|LEDGER|CMMS|SAFETY|TRAINING|SUPPLIER|ACCOUNTING|TLS|TEAM|QBO|XERO|MAINSPRING)_|^(PORT|DEMO_PORT|PUBLIC_ORIGIN)$/i;
+const suiteSettings = /^(SALES|DESK|PURCHASING|SHIPPING|OPERATIONS|WORKFLOW|LEDGER|CMMS|SAFETY|TRAINING|PAYROLL|SUPPLIER|ACCOUNTING|TLS|TEAM|QBO|XERO|MAINSPRING)_|^(PORT|DEMO_PORT|PUBLIC_ORIGIN)$/i;
 
 export class Supervisor {
   #apps = new Map();
