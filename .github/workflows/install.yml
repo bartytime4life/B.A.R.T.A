@@ -30,3 +30,11 @@ jobs:
       - name: Install every app twice
         working-directory: central
         run: python suite/test_install.py
+      # Stops before installing because CI is set, once the download has passed its checks and been unpacked.
+      - name: Download and check the published release
+        shell: pwsh
+        run: |
+          $text = powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File central/suite/BusinessSuiteSetup.ps1 -Quiet 2>&1 | Out-String
+          $text
+          if ($text -notmatch 'Backup setup is disabled') { exit 1 }
+          exit 0

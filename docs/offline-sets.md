@@ -11,7 +11,7 @@ Use Python 3.12 or newer on the host running the seven apps. No packages are nee
 | App | Source | Recovery location |
 | --- | --- | --- |
 | [Operations](https://github.com/bartytime4life/Operations) | Shared site configuration, outbox and existing reconcile, model, exports and intake folders | `site/` |
-| [Sales](https://github.com/bartytime4life/Sales) | Full SALES_HOME, defaulting to ~/.barta-sales | `sales/` |
+| [Sales](https://github.com/bartytime4life/Sales) | Full SALES_HOME, defaulting to ~/.sales. An older Sales folder, whose name ends in `-sales`, is found by itself | `sales/` |
 | [Workflow](https://github.com/bartytime4life/Workflow) | Full WORKFLOW_HOME, defaulting to ~/.workflow, plus WORKFLOW_SALES_CSV if set | `workflow/` and optional `inputs/sales.csv` |
 | [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | purchasing folder or PURCHASING_DB file | `site/purchasing/purchasing.sqlite` |
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | shipping folder or SHIPPING_DB file, paired with the outbox | `site/shipping/shipping.sqlite` |

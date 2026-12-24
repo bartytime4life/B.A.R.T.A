@@ -10,7 +10,7 @@ These are the places unless you chose others. "Program folder" is the app's own 
 
 | App | Records | Setting that moves them | How to remove it |
 | --- | --- | --- | --- |
-| [Sales](https://github.com/bartytime4life/Sales) | `.barta-sales` in your user folder | `SALES_HOME` | [Guide](https://github.com/bartytime4life/Sales/blob/main/docs/uninstall.md) |
+| [Sales](https://github.com/bartytime4life/Sales) | `.sales` in your user folder, or an older folder whose name ends in `-sales` | `SALES_HOME` | [Guide](https://github.com/bartytime4life/Sales/blob/main/docs/uninstall.md) |
 | [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | **Program folder**, or the shared folder | `DESK_DATA_ROOT`, `DESK_DB` | [Guide](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/uninstall.md) |
 | [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | **Program folder**, or the shared folder | `PURCHASING_DATA_ROOT`, `PURCHASING_DB` | [Guide](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/help/uninstall.md) |
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | **Program folder**, or the shared folder | `SHIPPING_DATA_ROOT`, `SHIPPING_DB` | [Guide](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/blob/main/docs/uninstall.md) |

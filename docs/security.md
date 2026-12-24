@@ -20,7 +20,7 @@
 
 ## The installer and updates
 
-The installer isn't signed. Each release has SHA-256 checksums and the exact version of every app. Runtimes come from nodejs.org and python.org and are checked before use. Updates are accepted only from the project's own GitHub releases.
+The installer is a short script you can read before running. It isn't signed. It downloads the release package and checks it the same way the updater does. Each release has SHA-256 checksums and the exact version of every app. Runtimes come from nodejs.org and python.org and are checked before use. Updates are accepted only from the project's own GitHub releases.
 
 ## Local AI
 

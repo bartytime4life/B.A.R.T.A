@@ -41,7 +41,7 @@ Central keeps a tested copy of your business records on your own Windows PC whil
 | **Backs up while you work** | Every day at 9 AM and each time an app starts. Nobody has to stop. |
 | **Tests every backup** | A ZIP counts only after it has been unpacked again and every file and database checked. |
 | **Notices what is missing** | If an app or database it protected yesterday is gone today, it fails loudly instead of saving less. |
-| **Installs and updates ten apps** | One setup file. Updates wait for a good backup and leave your records alone. |
+| **Installs and updates ten apps** | One setup script. Updates wait for a good backup and leave your records alone. |
 | **Keeps unfinished forms** | Supported drafts survive a restart and can follow you to another PC. |
 | **Stays on your PC** | A second copy through Dropbox, Google Drive or OneDrive is your choice, and off at first. |
 
@@ -51,7 +51,7 @@ Central keeps a tested copy of your business records on your own Windows PC whil
 
 ## Get started
 
-1. Download and run **[BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe)** as the Windows user who runs the apps. It isn't signed, so Windows may warn you. [Checksums](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest).
+1. As the Windows user who runs the apps, download **[BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1)**, right-click it and choose **Run with PowerShell**. It isn't signed, so Windows may ask first. [Checksums](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest).
 2. Open **Start > Business Suite**. Open each app you plan to use.
 3. Open **Central Storage Backup**, choose **Back up now** and wait for **Local backup verified**.
 4. [Practice a recovery](docs/recovery.md#recover-to-a-new-folder) before you depend on it.

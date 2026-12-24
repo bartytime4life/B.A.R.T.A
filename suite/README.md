@@ -1,6 +1,6 @@
 # Business Suite for Windows
 
-[Download the latest Windows installer](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe) or [view the release and checksums](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest).
+[Download the latest Windows setup script](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1) or [view the release and checksums](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest).
 
 The [release workflow](https://github.com/bartytime4life/Business-Central-storage-Backup/actions/workflows/windows-suite.yml) runs on Central Storage main pushes and checks all eleven main branches every ten minutes. GitHub can delay scheduled runs. A manual **Run workflow** checks for changes immediately. Unchanged versions reuse the existing download.
 
@@ -20,13 +20,13 @@ Run the current installer once to add **Start > Business Suite > Maintenance** a
 
 ## Continuing Education & Training
 
-Update Central, then run the installer once for the Training shortcut and enrollment. Launch the restart-enabled version once. Training then restarts after enrolled updates. Sign back in with the same account and role on the same database to recover drafts. The update ZIP includes version lists for eight, nine, ten and eleven components so older updaters can upgrade without enrolling new apps automatically. The installer and public versions.json always contain the full list.
+Update Central, then run the installer once for the Training shortcut and enrollment. Launch the restart-enabled version once. Training then restarts after enrolled updates. Sign back in with the same account and role on the same database to recover drafts. The update ZIP includes version lists for eight, nine, ten and eleven components so older updaters can upgrade without enrolling new apps automatically. The public versions.json always contains the full list.
 
 ## Compliance & Safety
 
 Run the current installer once to add Compliance & Safety to Start and enroll it for updates. Existing updaters continue servicing previously enrolled apps. Let the automatic updater bring Central current before rerunning setup. For standalone installations update Central first. Launch the restart-enabled version once. Safety then restarts after enrolled updates. Drafts belong to the shared Safety register. Use the Central Draft recovery settings to connect a private Google Drive folder.
 
-The public versions.json and installer list all apps. BusinessSuiteUpdate.zip carries the full list as suite-versions-v3.json, a ten-component suite-versions-v2.json, a nine-app suite-versions.json and a bootstrap versions.json for the original eight-app updater. The tag suffix identifies the bootstrap manifest. The release marker tracks every revision and GitHub's asset digest covers the complete update.
+The public versions.json lists all apps. BusinessSuiteUpdate.zip carries the full list as suite-versions-v3.json, a ten-component suite-versions-v2.json, a nine-app suite-versions.json and a bootstrap versions.json for the original eight-app updater. The tag suffix identifies the bootstrap manifest. The release marker tracks every revision and GitHub's asset digest covers the complete update.
 
 ## Automatic updates
 
@@ -76,7 +76,17 @@ The task reads the official GitHub release, verifies its publisher, SHA-256 asse
 
 Open **%LOCALAPPDATA%\Programs\Business Suite\Updates\status.txt** to see deferred apps and failures. Correct conflicts before retrying. To pause or resume updates, disable or enable **Business Suite Updates** in Task Scheduler. The daily Central Storage Backup task is separate. Keep your backups for recovery, especially before running new application code that may migrate a database.
 
-Double-click **BusinessSuiteSetup.exe** as the Windows user who runs the apps. Leave the PC online for missing dependencies. The local build is unsigned. The installer needs no GitHub sign-in, Git, Python or Node.js to start. Use **/quiet** to omit the closing prompt.
+Sign in as the Windows user who runs the apps. Right-click **BusinessSuiteSetup.ps1** and choose **Run with PowerShell**. On Windows 11 it may be under **Show more options**. Stay online while it runs. Setup needs no administrator rights, GitHub sign-in, Git, Python or Node.js to start.
+
+The script is short, so you can read it in Notepad first. It downloads BusinessSuiteUpdate.zip from the latest release, checks the publisher and the SHA-256 digest GitHub recorded, unpacks it to a temporary folder and runs Install-Suite.ps1 from there. It doesn't change Windows security settings. It isn't signed, so Windows may still ask before running it. If Windows reports a threat, stop and check the file against SHA256SUMS.txt.
+
+For a PC with a slow connection, download BusinessSuiteUpdate.zip yourself and add **-Package** with its path. Missing runtimes still need the internet. Use **-Quiet** to skip the closing prompt:
+
+~~~powershell
+powershell -ExecutionPolicy RemoteSigned -File .\BusinessSuiteSetup.ps1 -Package .\BusinessSuiteUpdate.zip -Quiet
+~~~
+
+RemoteSigned refuses a downloaded, unsigned script until you review it and choose **Unblock** in its Properties.
 
 Open **Start > Business Suite** after installation. On a new PC the first launch of Production Demand Desk initializes the login monitor. Existing monitors stay in place. Finish company setup and cloud sign-ins in the relevant apps. Setup does not configure a public Accounting web server or transfer business data to a new PC.
 
@@ -96,7 +106,7 @@ The folder's ID and the publishing desk can't be changed later, so practice on a
 
 ## Build and test
 
-On Windows with Git, Python and the .NET Framework compiler, place the ten companion repositories alongside Central Storage with the folder names in build.py. Fetch each companion's origin/main and review the revisions. Run these commands from Central Storage.
+On Windows with Git and Python, place the ten companion repositories alongside Central Storage with the folder names in build.py. Fetch each companion's origin/main and review the revisions. Run these commands from Central Storage.
 
 ~~~powershell
 python suite/build.py
@@ -107,8 +117,8 @@ python suite/test_restarts.py --disk
 python suite/test_restarts.py --disk --standalone
 ~~~
 
-The build uses committed Central Storage HEAD, the local suite scripts and each companion's origin/main. It prints the commit IDs and the executable's SHA-256 digest. The resulting **dist/BusinessSuiteSetup.exe** contains source from all eleven public repositories. No Git history or local working data is packaged.
+The build uses committed Central Storage HEAD, the local suite scripts and each companion's origin/main. It prints the commit IDs and the package's SHA-256 digest. The resulting **dist/BusinessSuiteUpdate.zip** contains source from all eleven public repositories. No Git history or local working data is packaged.
 
-The integration test builds a separate executable with a temporary task name and shortcut directory, uses an isolated profile, installs twice and checks incomplete-folder handling. The optional fresh-runtimes flag forces real verified runtime downloads. Omitting it tests reuse of installed runtimes.
+The integration test builds a separate package with a temporary task name and shortcut directory, uses an isolated profile, installs twice and checks incomplete-folder handling. The optional fresh-runtimes flag forces real verified runtime downloads. Omitting it tests reuse of installed runtimes.
 
 The restart tests use temporary profiles, temporary ports and the enrolled Accounting virtual environment. The disk tests remove the host cache before recovery in a fresh browser. The standalone run starts without enrollment or Drive, then connects a simulated Drive folder. The browser test uses Chrome and Purchasing Manager's Playwright development dependency.

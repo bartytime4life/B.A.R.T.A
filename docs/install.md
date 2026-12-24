@@ -12,11 +12,11 @@ You need Windows and an internet connection for the setup. Use the Windows accou
 
 ## The whole suite
 
-1. Download [BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe).
-2. Run it. It isn't signed, so Windows may warn you. To check the file first, compare it with `SHA256SUMS.txt` on the [release page](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest):
+1. Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1).
+2. Right-click it and choose **Run with PowerShell**. On Windows 11 it may be under **Show more options**. It isn't signed, so Windows may ask first. You can read it in Notepad. To check the file first, compare it with `SHA256SUMS.txt` on the [release page](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest):
 
    ```powershell
-   Get-FileHash .\BusinessSuiteSetup.exe -Algorithm SHA256
+   Get-FileHash .\BusinessSuiteSetup.ps1 -Algorithm SHA256
    ```
 
 3. Wait for **All suite apps are ready**.

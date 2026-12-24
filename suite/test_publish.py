@@ -104,7 +104,7 @@ class Tested(unittest.TestCase):
 class Main(unittest.TestCase):
     def test_unchanged_versions_use_the_latest_release(self):
         key = p.hashlib.sha256(json.dumps(NEW, sort_keys=True).encode()).hexdigest()
-        names = (p.demo_kit.NAME, 'BusinessSuiteSetup.exe', 'BusinessSuiteUpdate.zip', 'SHA256SUMS.txt', 'versions.json')
+        names = (p.demo_kit.NAME, 'BusinessSuiteSetup.ps1', 'BusinessSuiteUpdate.zip', 'SHA256SUMS.txt', 'versions.json')
         release = {'tag_name': 'suite-15-1-x', 'html_url': '', 'body': f'<!-- suite-revisions {key} -->',
                    'assets': [{'name': name, 'state': 'uploaded'} for name in names]}
         def output(*args):

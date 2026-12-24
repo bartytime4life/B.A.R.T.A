@@ -345,6 +345,32 @@ class Online(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Previously protected databases missing"):
             live.archive(paths, self.store, False, info["databases"])
 
+    def test_sales_folder_names(self):
+        def orders(folder):
+            folder.mkdir()
+            with closing(sqlite3.connect(folder / "sales.sqlite")) as db:
+                db.executescript("CREATE TABLE settings(key,value); CREATE TABLE orders(id); INSERT INTO orders VALUES(1042)")
+        self.assertNotIn("sales", self.paths)
+        new, older = self.base / ".sales", self.base / ".company-sales"
+        orders(new)
+        self.assertEqual(live.discover(self.base, self.base, {})["sales"], new)
+        new.rename(older)
+        paths = live.discover(self.base, self.base, {})
+        self.assertEqual(paths["sales"], older)
+        package, info = live.archive(paths, self.store, False)
+        self.assertIn("sales/sales.sqlite", info["databases"])
+        live.unpack(package, self.base / "recovered")
+        with closing(sqlite3.connect(self.base / "recovered/data/sales/sales.sqlite")) as db:
+            self.assertEqual(db.execute("SELECT id FROM orders").fetchall(), [(1042,)])
+        # An empty folder does not hide the one with orders, but two sets of orders need a decision.
+        new.mkdir()
+        self.assertEqual(live.discover(self.base, self.base, {})["sales"], older)
+        new.rmdir()
+        orders(new)
+        with self.assertRaisesRegex(ValueError, "More than one Sales folder"):
+            live.discover(self.base, self.base, {})
+        self.assertEqual(live.discover(self.base, self.base, {"SALES_HOME": str(new)})["sales"], new)
+
     def test_disappearance(self):
         with self.assertRaisesRegex(ValueError, "missing"):
             live.archive(self.paths, self.store, False, ["sales/sales.sqlite"])

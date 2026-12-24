@@ -2,6 +2,7 @@
 import hashlib
 import os
 import json
+import shutil
 import subprocess
 import sys
 import time
@@ -99,7 +100,7 @@ def main():
         return
     key = hashlib.sha256(json.dumps(commits, sort_keys=True).encode()).hexdigest()
     marker = f'<!-- suite-revisions {key} -->'
-    files = {demo_kit.NAME, 'BusinessSuiteSetup.exe', 'BusinessSuiteUpdate.zip', 'SHA256SUMS.txt', 'versions.json'}
+    files = {demo_kit.NAME, 'BusinessSuiteSetup.ps1', 'BusinessSuiteUpdate.zip', 'SHA256SUMS.txt', 'versions.json'}
     if (marker in (latest['body'] or '') and
             files <= {a['name'] for a in latest['assets'] if a['state'] == 'uploaded'}):
         print('All suite revisions are already published.', latest['html_url'])
@@ -115,15 +116,17 @@ def main():
         subprocess.run(['git', '-C', path, 'fetch', '--quiet', '--depth=1', url,
                         commits[app] + ':refs/remotes/origin/main'], check=True)
     dist = BASE / 'dist'
-    exe = dist / 'BusinessSuiteSetup.exe'
-    build(exe)
     package = dist / 'BusinessSuiteUpdate.zip'
+    build(package)
+    setup = dist / 'BusinessSuiteSetup.ps1'
+    shutil.copyfile(BASE / 'suite' / setup.name, setup)
     kit = dist / demo_kit.NAME
     folders = {app: BASE.parent / app for app in APPS[1:]}
     folders[APPS[0]] = BASE
     demo_kit.build_kit(kit, commits, folders)
-    # CI guard exits after the executable verifies and extracts its payload.
-    check = subprocess.run([exe, '/quiet'], capture_output=True, timeout=60,
+    # CI guard exits after the script extracts the package and starts its installer.
+    check = subprocess.run(['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'RemoteSigned', '-File', setup,
+                            '-Package', package, '-Quiet'], capture_output=True, timeout=120,
                            env=dict(os.environ, CI='true'))
     if check.returncode != 1 or b'Backup setup is disabled' not in check.stderr:
         raise RuntimeError(f'Installer preflight failed: {check.stderr!r}')
@@ -131,7 +134,7 @@ def main():
     manifest.write_text(json.dumps(commits, indent=2) + '\n', encoding='utf8')
     sums = dist / 'SHA256SUMS.txt'
     sums.write_text(''.join(f'{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}\n'
-                            for f in (exe, manifest, package, kit)), encoding='ascii')
+                            for f in (setup, manifest, package, kit)), encoding='ascii')
     if revisions()[APPS[0]] != head:
         print('A newer Central Storage push superseded this run.')
         return
@@ -143,13 +146,13 @@ def main():
         f'**[Download the customer demo kit (ZIP)](https://github.com/{CENTRAL}/releases/download/{tag}/{demo_kit.NAME})** '
         '— Extract the ZIP and open **Start here.html** for 11 offline demos, screenshots and printable briefs. '
         'No installation required.\n\n'
-        'Download **BusinessSuiteSetup.exe** below and run it on Windows. Internet access is needed '
-        'for missing dependencies. This build is unsigned. Open **Start > Business Suite** after setup. '
-        'Run this installer once to add Maintenance to an existing suite. '
-        'Automatic updates are enabled for this Windows account. BusinessSuiteUpdate.zip is for the updater only.\n\n### Included versions\n\n' +
+        'Download **BusinessSuiteSetup.ps1** below, right-click it and choose **Run with PowerShell**. It downloads '
+        'this release and any missing dependencies, so stay online. The script is unsigned. Open **Start > Business Suite** after setup. '
+        'Run it once to add Maintenance to an existing suite. '
+        'Automatic updates are enabled for this Windows account. BusinessSuiteUpdate.zip is what the script and the updater download.\n\n### Included versions\n\n' +
         ''.join(f'- {app} [{sha[:10]}](https://github.com/{OWNER}/{REPOS[app]}/commit/{sha})\n'
                 for app, sha in commits.items()) + '\n' + marker + '\n', encoding='utf8')
-    subprocess.run(['gh', 'release', 'create', tag, exe, sums, manifest, package, kit, '--repo', CENTRAL,
+    subprocess.run(['gh', 'release', 'create', tag, setup, sums, manifest, package, kit, '--repo', CENTRAL,
                     '--target', commits[APPS[0]], '--latest', '--title', f'Business Suite for Windows · Build {number}',
                     '--notes-file', notes], check=True)
 

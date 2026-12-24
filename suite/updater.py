@@ -108,7 +108,7 @@ def enroll(directory, paths, source):
     require(set(paths) == set(REPOS), 'Incomplete app list')
     state = read(directory / 'installed.json', {'apps': {}, 'release': 0})
     legacy = read(source / 'legacy.json')
-    versions = read(source / 'versions.json')
+    versions = read(source / 'suite-versions-v3.json')  # versions.json lists only the original apps.
     state.pop('complete', None)
     for app, folder in paths.items():
         root = Path(folder).resolve(strict=True)

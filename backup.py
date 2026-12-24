@@ -65,6 +65,15 @@ def validate_safety(db):
             "Invalid Safety state")
 
 
+def sales_home(home):
+    # Earlier Sales versions put a longer name before "-sales". A folder with orders in it stays in use.
+    found = [path.parent for path in (*home.glob(".*-sales/sales.sqlite"), home / ".sales/sales.sqlite")
+             if path.is_file()]
+    require(len(found) <= 1, "More than one Sales folder: " + ", ".join(sorted(map(str, found)))
+            + ". Set SALES_HOME to the one Sales uses.")
+    return found[0] if found else home / ".sales"
+
+
 ROOTS = ("OPERATIONS", "SALES", "WORKFLOW", "LEDGER", "PURCHASING", "SHIPPING", "DESK")
 SHARED = ("site.json", "outbox", "reconcile", "intake", "exports", "model")
 DATABASES = {
@@ -94,8 +103,8 @@ def sources(env):
     root = roots.pop()
     result = {"site/" + name: root / name for name in SHARED
               if name in ("site.json", "outbox") or os.path.lexists(root / name)}
-    for key, default in (("sales", ".barta-sales"), ("workflow", ".workflow")):
-        result[key] = absolute(env.get(key.upper() + "_HOME") or Path.home() / default)
+    result["sales"] = absolute(env.get("SALES_HOME") or sales_home(Path.home()))
+    result["workflow"] = absolute(env.get("WORKFLOW_HOME") or Path.home() / ".workflow")
     result["site/ledger"] = absolute(env["LEDGER_DATA"]) if env.get("LEDGER_DATA") else root / "ledger"
     for app in ("purchasing", "shipping", "desk"):
         key = app.upper() + "_DB"

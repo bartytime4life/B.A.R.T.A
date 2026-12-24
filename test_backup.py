@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from contextlib import closing
+from unittest.mock import patch
 import backup
 
 
@@ -36,6 +37,14 @@ class Recovery(unittest.TestCase):
         with closing(sqlite3.connect(path)) as db:
             db.executescript(sql)
             return db.execute("SELECT count(*) FROM sessions").fetchone()[0] if not sql else None
+
+    def test_default_sales_folder(self):
+        del self.env["SALES_HOME"]
+        with patch.object(backup.Path, "home", return_value=self.base):
+            for name in (".company-sales", ".sales"):
+                (self.base / "sales").rename(self.base / name)
+                self.assertEqual(backup.sources(self.env)[1]["sales"], self.base / name)
+                (self.base / name).rename(self.base / "sales")
 
     def test_training_offline(self):
         home = self.base / "training-profile"

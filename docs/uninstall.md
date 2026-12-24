@@ -76,7 +76,7 @@ Keep `Central Storage Backups`. It holds your old copies and drafts. Leave the p
 
 | What | Where |
 | --- | --- |
-| Records outside the programs | `.barta-sales`, `.workflow`, `.maintenance-desk` and `Business Suite Data` in your user folder |
+| Records outside the programs | `.sales` (or an older folder ending in `-sales`), `.workflow`, `.maintenance-desk` and `Business Suite Data` in your user folder |
 | Records that apps shared | Your shared folder, such as `C:\SiteData` |
 | Backups and drafts | `Central Storage Backups` in your user folder |
 | Cloud copies | `Central Storage Backups` and `Business Suite Drafts` in Dropbox, Google Drive or OneDrive |

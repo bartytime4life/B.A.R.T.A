@@ -7,7 +7,7 @@ import sys
 import tempfile
 import uuid
 
-from build import APPS, build
+from build import APPS, BASE, build
 
 
 def main():
@@ -36,14 +36,16 @@ def main():
         profile = Path(tmp).resolve()  # GitHub's TEMP is a short 8.3 path, but tasks record the long one.
         menu = profile / 'Menu'
         root = profile / 'Programs/Business Suite'
-        exe = profile / 'Setup.exe'
+        package = profile / 'BusinessSuiteUpdate.zip'
+        setup = ['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'RemoteSigned', '-File',
+                 BASE / 'suite/BusinessSuiteSetup.ps1', '-Package', package, '-Quiet']
         env = {k: v for k, v in os.environ.items() if not k.endswith(('_HOME', '_DATA_ROOT', '_DB'))
                and k not in ('LEDGER_DATA', 'WORKFLOW_SALES_CSV', 'DESK_RCLONE')}
         env.update(SUITE_MENU=str(menu), LOCALAPPDATA=str(profile), USERPROFILE=str(profile),
                    CI='false', CENTRAL_BACKUP_ON_START='1')
-        build(exe, isolate)
+        build(package, isolate)
         try:
-            subprocess.run([exe, '/quiet'], env=env, check=True, timeout=600)
+            subprocess.run(setup, env=env, check=True, timeout=600)
             assert all((root / app / 'Install.cmd').is_file() for app in APPS)
             assert len(list((menu / 'Business Suite').glob('*.lnk'))) == len(APPS) + 1  # Every app, and Connect the apps.
             assert (root / 'Accounting/.venv/Scripts/python.exe').exists()
@@ -54,7 +56,7 @@ def main():
             marker = root / 'Accounting/data/keep-me.txt'
             marker.write_text('Keep this')
             stamp = (root / 'Operations/server.mjs').stat().st_mtime_ns
-            subprocess.run([exe, '/quiet'], env=dict(env, PIP_NO_INDEX='1'), check=True, timeout=300)
+            subprocess.run(setup, env=dict(env, PIP_NO_INDEX='1'), check=True, timeout=300)
             assert marker.read_text() == 'Keep this'
             assert (root / 'Operations/server.mjs').stat().st_mtime_ns == stamp
             state = json.loads((root / 'Updates/installed.json').read_bytes())
@@ -75,7 +77,7 @@ def main():
                            check=True)
             assert len(list((menu / 'Business Suite').glob('*.lnk'))) == len(APPS) + 1  # Every app, and Connect the apps.
             (root / 'Operations/Launch.cmd').rename(root / 'Operations/renamed.cmd')
-            refused = subprocess.run([exe, '/quiet'], env=env, capture_output=True, timeout=30)
+            refused = subprocess.run(setup, env=env, capture_output=True, timeout=30)
             assert refused.returncode and b'Incomplete installation' in refused.stderr
             assert marker.read_text() == 'Keep this'
             print('Fresh install, rerun and incomplete-folder protection passed.')

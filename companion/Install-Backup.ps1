@@ -66,6 +66,11 @@ try {
     if ($app -eq 'Continuing Education & Training' -and !(Select-String -LiteralPath $live -SimpleMatch 'import TRAINING_DB' -Quiet)) {
         throw "Update Central Storage Backup at $target for Training support, then rerun Install.cmd."
     }
+    # Older copies back up only the older Sales folder, whose name ends in -sales.
+    if ($app -eq 'Sales' -and !(Select-String -LiteralPath $live -SimpleMatch 'sales_home(' -Quiet) -and
+        !(Test-Path -Path (Join-Path $HOME '.*-sales\sales.sqlite'))) {
+        throw "Update Central Storage Backup at $target for the current Sales folder, then rerun Install.cmd."
+    }
     if ($app -eq 'Maintenance' -and !(Select-String -LiteralPath $live -SimpleMatch 'maintenance_source(' -Quiet)) {
         throw "Update Central Storage Backup at $target for Maintenance support, then rerun Install.cmd."
     }

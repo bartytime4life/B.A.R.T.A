@@ -21,6 +21,7 @@ import central_state
 from backup import MAINTENANCE, maintenance_source, validate_maintenance
 from backup import TRAINING_DB, TRAINING_TABLES
 from backup import SAFETY, safety_source, validate_safety
+from backup import sales_home
 from backup import DATABASES, ROOTS, absolute, digest, require, separate, inventory, check, tree
 
 CORE_PROJECTS = ("Operations", "Sales", "Purchasing Manager", "Accounting",
@@ -93,10 +94,11 @@ def discover(base, home, env):
                 active = absolute(root)
                 if active != desk and (active / "server.cjs").is_file() and (active / "desk.sqlite").is_file():
                     paths["overrides/desk.sqlite"] = active / "desk.sqlite"
-    for key, default in (("SALES_HOME", ".barta-sales"), ("WORKFLOW_HOME", ".workflow")):
-        folder = absolute(env.get(key) or home / default)
-        if folder.exists() or env.get(key):
-            paths[key.split("_")[0].lower()] = folder
+    for name, folder in (("sales", env.get("SALES_HOME") or sales_home(home)),
+                         ("workflow", env.get("WORKFLOW_HOME") or home / ".workflow")):
+        folder = absolute(folder)
+        if folder.exists() or env.get(name.upper() + "_HOME"):
+            paths[name] = folder
     registration = load(home / "Central Storage Backups" / "maintenance.json")
     maintenance = maintenance_source(home, env, registration.get("home"))
     if maintenance:
