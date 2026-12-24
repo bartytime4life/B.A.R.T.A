@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { Accounts } from './lib/accounts.mjs';
+import { trainingTests } from './lib/training-checks.mjs';
 import { Board } from './lib/board.mjs';
 import { configuration } from './lib/config.mjs';
 import { demoSnapshot } from './lib/demo.mjs';
@@ -55,6 +56,7 @@ export function buildServer(config) {
   const { demo, origin, home, root } = config;
   const site = demo ? demoSnapshot().site : root ? readSite(root) : null;
   const db = openBoard(home, root);
+  const tests = trainingTests();
   let board, accounts, since;
   try {
     accounts = new Accounts(db);
@@ -148,16 +150,34 @@ export function buildServer(config) {
         const setup = route === '/api/setup';
         if (setup) requireThat(!origin && accounts.empty(), 'Setup is available on the host only, before first sign-in.', 403);
         const next = setup ? await accounts.create({ ...input, duties:Object.keys(duties) },true) : await accounts.verify(input);
+        tests.close(key);
         accounts.sessions.delete(key);
         res.setHeader('Set-Cookie', cookie(accounts.session(next)));
         return send({ user:next });
       }
       if (post && route === '/api/logout') {
+        tests.close(key);
         accounts.sessions.delete(key);
         res.setHeader('Set-Cookie',cookie(''));
         return send({ ok:true });
       }
       requireThat(user, 'Sign in again.', 401);
+      const testing = route.startsWith('/api/training-test/');
+      if (testing) {
+        requireThat(!demo && site && user.role !== 'viewer', 'A configured site and write access are required.', 403);
+        if (post && route === '/api/training-test/open') {
+          requireThat(input.site === site.site, 'Check the Workflow site.', 409);
+          tests.open(key);
+          return send({ isolated:true });
+        }
+        if (post && route === '/api/training-test/close') {
+          tests.close(key);
+          return send({ cleaned:true });
+        }
+        if (!post && route === '/api/training-test/state') {
+          return send({ isolated:true, user, duties, site:{site:site.site}, demo:false, tasks:tests.get(key).list() });
+        }
+      }
       if (post && !demo && route === '/api/suite-drafts')
         return (await import('./suite-drafts.cjs')).default(req,res,'Workflow',user,input);
       if (!post && ['/api/state','/api/refresh'].includes(route)) {
@@ -183,10 +203,14 @@ export function buildServer(config) {
         else await accounts.create(input);
         return send({ ok:true });
       }
-      if (post && route === '/api/tasks') {
+      if (post && (route === '/api/tasks' || route === '/api/training-test/tasks')) {
         requireThat(user.role !== 'viewer', 'Read-only access.', 403);
-        if (input.action !== 'create' && board.get(input.id).source !== 'manual') records(true);
-        const task = input.action === 'create' ? board.create(input, user) : board.change(input, user, accounts);
+        const target = testing ? tests.get(key) : board;
+        if (testing) {
+          requireThat(['create','take','close'].includes(input.action), 'Unsupported test action.');
+          requireThat(input.action !== 'create' || target.list().length < 8, 'Test task limit reached.', 429);
+        } else if (input.action !== 'create' && board.get(input.id).source !== 'manual') records(true);
+        const task = input.action === 'create' ? target.create(input, user) : target.change(input, user, accounts);
         return send({ id:task.id, version:task.version, state:task.state });
       }
       throw new Problem('Not found.', 404);
@@ -201,8 +225,9 @@ export function buildServer(config) {
   const follow = root && setInterval(() => {
     try { records(true); } catch (error) { console.error('Could not follow the shared records:', error.message); }
   }, 5 * 60_000).unref();
+  server.trainingBusy = tests.busy;
   if (!demo) enableBackup(db, home, server);
-  server.once('close', () => { clearInterval(follow); db.close(); });
+  server.once('close', () => { clearInterval(follow); tests.dispose(); db.close(); });
   return server;
 }
 
@@ -224,7 +249,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     running();
   }
   if (server) {
-    if (!config.demo) watchUpdates('Workflow', {busy: () => server.backupBusy?.()})(server);
+    if (!config.demo) watchUpdates('Workflow', {busy: () => server.backupBusy?.() || server.trainingBusy()})(server);
     server.once('error', async error => {
       if (error.code !== 'EADDRINUSE') throw error;
       server.close();

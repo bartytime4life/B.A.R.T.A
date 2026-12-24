@@ -186,3 +186,7 @@ node server.mjs --watch --root /srv/site-data
 Workflow uses the saved report while it matches the records. When the records are newer, Workflow runs its own check and says so under **Connections**.
 
 **Next:** [the user guide](user-guide.md), or [all settings](settings.md) on one page.
+
+## Training integration test
+
+A Training manager can run the check from Account on a connected Training server. Workflow authenticates the configured non-viewer account and matches the site. Each test session gets its own in-memory board using the regular task rules. Its numbers are local to that run. Test tasks cannot appear on the shared board. Closing the check or signing out releases the board. Abandoned runs expire after two minutes. The test needs no restart or manual deletion.

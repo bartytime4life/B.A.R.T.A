@@ -328,3 +328,46 @@ test('an Operations summary from older inputs cannot erase a current exception',
   assert.equal(body.feeds.operations.computed,true);
   assert.ok(body.tasks.some(row=>row.kind==='R07'));
 });
+
+test('Training checks use session-only boards and never change real tasks', async t => {
+  const client = await workspace(t).start();
+  const a = client(), b = client(), viewer = client();
+  const path = '/api/training-test/';
+  const site = 'smoky-hill-demo';
+  await a(path+'open',{site},401);
+  await a('/api/setup',manager);
+  await b('/api/login',manager);
+  const readOnly = {login:'reader',role:'viewer',password:'synthetic viewer pass'};
+  await a('/api/team',readOnly);
+  await viewer('/api/login',readOnly);
+  await viewer(path+'open',{site},403);
+  await a(path+'open',{site:'other'},409);
+  const task = {action:'create',title:'Same label',duty:'site_admin',request:'training-test-111'};
+  const before = (await a('/api/tasks',task)).body;
+  await a(path+'open',{site});
+  await a(path+'open',{site},409);
+  assert.equal((await a(path+'tasks',task)).body.state,'open');
+  await b(path+'state',undefined,410);
+  await b(path+'close',{});
+  assert.equal((await a(path+'state')).body.tasks.length,1);
+  await a(path+'close',{});
+  await a(path+'tasks',task,410);
+  await a(path+'state',undefined,410);
+  await a(path+'open',{site});
+  assert.deepEqual((await a(path+'state')).body.tasks,[]);
+  await a('/api/logout',{});
+  assert.deepEqual((await b('/api/tasks',task)).body,before);
+});
+
+test('abandoned Training boards expire without a server restart', async () => {
+  const {trainingTests} = await import('../lib/training-checks.mjs');
+  const tests = trainingTests(10);
+  tests.open('temporary');
+  const board = tests.get('temporary');
+  assert.equal(tests.busy(),true);
+  await setTimeout(40);
+  assert.equal(board.db.isOpen,false);
+  assert.equal(tests.busy(),false);
+  assert.throws(()=>tests.get('temporary'),/expired/);
+  tests.dispose();
+});
