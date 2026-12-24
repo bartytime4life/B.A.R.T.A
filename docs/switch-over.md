@@ -82,4 +82,4 @@ be published again after the last one in the old repository.
 ## Not included
 
 - **Maintenance-** is an earlier version of Maintenance. The installer uses Maintenance. Its open [pull request 3](https://github.com/bartytime4life/Maintenance-/pull/3) adds GoDaddy hosting, which Maintenance doesn't have.
-- **Payroll** and **Employee-portal** are empty. New apps can start here, in `apps/`.
+- **Payroll** and **Employee-portal** are in `apps/`, but the installer, updater, daily backup and demo kit don't know them yet.
