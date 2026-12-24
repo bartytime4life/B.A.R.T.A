@@ -17,7 +17,8 @@ Before enabling delivery, review outstanding assignments. The database pins the 
 
 1. Training queues initial assignments immediately, including existing incomplete assignments at first connection. Renewals enter the queue 30 days before their due date. Delivery includes assignment and learner IDs, course title, due date and urgency at creation. Names, hours, certificate references and instructor fields are omitted.
 2. A retry leaves the task open. Passing closes the linked task. A member account takes unassigned tasks before closing them. If a colleague owns one, ask them to close or release it. A Workflow manager can close tasks assigned to others. Manually closing a Workflow task never grants credit.
-3. Training reconciles on startup, after changes and every minute while running. Stable request IDs make redelivery safe after a lost response. **Account → Sync now** lets managers retry. Check pending counts, last connection and errors there. Workflow task numbers update automatically on the assignment list and learner transcript. A completed cycle’s number disappears while its renewal is being delivered. Workflow reads can trigger the board’s normal shared-site reconciliation.
+3. Moving a due date, or voiding the pass that set it, closes the linked task and opens a new one with the right date. Ending an assignment, or archiving the learner or course, closes the task. Reopening or restoring opens a new one. A new role requirement opens one task for each person it is assigned to, so check how many people hold the role first.
+4. Training reconciles on startup, after changes and every minute while running. Stable request IDs make redelivery safe after a lost response. **Account → Sync now** lets managers retry. Check pending counts, last connection and errors there. Workflow task numbers update automatically on the assignment list and learner transcript. A completed cycle’s number disappears while its renewal is being delivered. Workflow reads can trigger the board’s normal shared-site reconciliation.
 
 ## Run the integration test
 
@@ -45,7 +46,7 @@ Restore into a separate private directory. Stop Training, set CENTRAL_BACKUP_ON_
 
 | Project | How to work together |
 | --- | --- |
-| [Maintenance](https://github.com/bartytime4life/Maintenance) | Keep equipment and work orders in Maintenance. Reference the relevant assessment document in Training. |
+| [Maintenance](https://github.com/bartytime4life/Maintenance) | Check **Matrix** before giving someone a job that needs a qualification. Keep equipment and work orders in Maintenance. Reference the relevant assessment document in Training. |
 | [Compliance & Safety](https://github.com/bartytime4life/compliance-safety) | Keep incident reporting and inspections in Safety. Share a filtered history export only with authorized reviewers. |
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) and [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | Review dock orientation, lift truck evaluations and shift training before scheduling work. |
 | [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) and [Accounting](https://github.com/bartytime4life/Accounting) | Track buyer and controller education here. Keep supplier approvals, expenses and financial evidence in their original systems. |

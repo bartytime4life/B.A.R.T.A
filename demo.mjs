@@ -24,4 +24,5 @@ export function seed(store) {
     if(completed) add('record',{assignment,day:day(assignment<=4?offset-courses[course-1][1]:offset),
       hours:courses[course-1][2],outcome:'Passed',instructor:'Jordan Park',evidence:'DEMO-'+assignment})
   }
+  for(const [role,course] of [['Receiving lead',6],['Technician',2],['Buyer',3]]) add('require',{role,course,days:14})
 }

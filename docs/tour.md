@@ -26,6 +26,14 @@ Choose Record and Needs retry. Enter a fictional instructor and evidence ID. His
 
 Record a pass for the same assignment. Open People, then Transcript. Check the three hours and the new renewal date, then try printing the record.
 
+### 4. See the whole team
+
+Open Matrix. Each row is a learner and each column a course. Maya’s lift truck cell now has a check mark and the new renewal date.
+
+![Training matrix with fictional learners](matrix.png)
+
+The picture shows the sample before that pass, with the lift truck evaluation still expired.
+
 ## Try it with your team
 
 Pick one recurring course. Ask a manager to find the next deadline, a team member to record a sample result and a viewer to print the transcript.

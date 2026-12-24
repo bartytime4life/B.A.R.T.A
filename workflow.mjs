@@ -84,18 +84,22 @@ export function workflow(db,config,testClient) {
   function plan(){
     const today=localDay()
     const insert=db.prepare('INSERT OR IGNORE INTO handoffs(assignment,cycle,request,payload) VALUES(?,?,?,?)')
-    for(const a of db.prepare(`SELECT a.*, c.name FROM assignments a JOIN courses c ON a.course=c.id
-      WHERE a.due IS NOT NULL AND (a.passed IS NULL OR a.due<=?)
-      AND NOT EXISTS(SELECT 1 FROM handoffs h WHERE h.assignment=a.id AND h.cycle=coalesce(a.passed,''))`).all(shift(today,30))){
+    for(const a of db.prepare(`SELECT a.*, c.name FROM standing a JOIN courses c ON a.course=c.id
+      WHERE a.ended IS NULL AND a.due IS NOT NULL AND (a.passed IS NULL OR a.due<=?)
+      AND NOT EXISTS(SELECT 1 FROM handoffs h WHERE h.assignment=a.id AND h.cycle=a.cycle)`).all(shift(today,30))){
       const request=randomUUID()
       const payload={action:'create',request,duty,due:a.due,urgent:a.due<today,
         title:('Training #'+a.id+' · '+a.name).slice(0,120),
         detail:'Learner #'+a.person+' · '+(a.passed?'Renewal':'Initial training')+'. Return assessment evidence to Training.'}
-      insert.run(a.id,a.passed||'',request,JSON.stringify(payload))
+      insert.run(a.id,a.cycle,request,JSON.stringify(payload))
     }
   }
-  const pending=()=>db.prepare(`SELECT h.*, a.passed FROM handoffs h JOIN assignments a ON a.id=h.assignment
-    WHERE finished=0 AND (task IS NULL OR cycle<>coalesce(a.passed,'')) ORDER BY h.rowid`).all()
+  const pending=()=>db.prepare(`SELECT h.*, a.passed, a.ended, a.ended IS NOT NULL OR h.cycle<>a.cycle AS stale
+    FROM handoffs h JOIN standing a ON a.id=h.assignment
+    WHERE finished=0 AND (task IS NULL OR stale) ORDER BY h.rowid`).all()
+  const closing=job=>job.ended ? 'Assignment ended in Training'
+    : job.passed && !job.cycle.startsWith(job.passed) ? 'Assessment passed in Training on '+job.passed
+    : 'Replaced after a change in Training'
   async function deliver(){
     plan()
     const jobs=pending()
@@ -112,12 +116,12 @@ export function workflow(db,config,testClient) {
           if(!Number.isSafeInteger(task.id) || (job.task && job.task!==task.id))
             throw Error('Workflow task identity changed')
           db.prepare('UPDATE handoffs SET task=? WHERE request=?').run(task.id,job.request)
-          if(job.cycle!==(job.passed||'')){
+          if(job.stale){
             if(task.state==='open'){
               const previous=state.tasks.find(t=>t.id===task.id)
               if(state.user.role==='member' && previous?.assignee!==login)
                 task=await client.task({action:'take',id:task.id,version:task.version})
-              task=await client.task({action:'close',id:task.id,version:task.version,note:'Assessment passed in Training on '+job.passed})
+              task=await client.task({action:'close',id:task.id,version:task.version,note:closing(job)})
             }
             if(task.state!=='closed') throw Error('Workflow closure pending')
             db.prepare('UPDATE handoffs SET finished=1 WHERE request=?').run(job.request)
@@ -150,6 +154,6 @@ export function workflow(db,config,testClient) {
   }
   return {sync,busy:()=>!!running,summary:()=>({enabled:true,url,duty,last,issue,syncing:!!running,pending:pending().length,
     // An old closure can still be pending when the renewal has its own task.
-    tasks:db.prepare(`SELECT h.assignment,h.task FROM handoffs h JOIN assignments a ON a.id=h.assignment
-      WHERE h.finished=0 AND h.task IS NOT NULL AND h.cycle=coalesce(a.passed,'')`).all()})}
+    tasks:db.prepare(`SELECT h.assignment,h.task FROM handoffs h JOIN standing a ON a.id=h.assignment
+      WHERE h.finished=0 AND h.task IS NOT NULL AND a.ended IS NULL AND h.cycle=a.cycle`).all()})}
 }

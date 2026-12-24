@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import { localDay, shift } from './public/domain.js'
+import { localDay, shift, everyone, peopleFrom } from './public/domain.js'
 
 export class Invalid extends Error {}
 function check(ok,message) {
@@ -41,43 +41,187 @@ export function openStore(path=':memory:') {
       day TEXT, outcome TEXT, hours REAL, instructor TEXT, evidence TEXT, renewal TEXT);
     CREATE TABLE IF NOT EXISTS revision(value INTEGER);
     INSERT INTO revision SELECT 0 WHERE NOT EXISTS(SELECT 1 FROM revision);
+    -- Later features live in their own tables. An earlier release can still open
+    -- the database after an update rollback.
+    CREATE TABLE IF NOT EXISTS archive(kind TEXT, id INTEGER, PRIMARY KEY(kind,id));
+    CREATE TABLE IF NOT EXISTS plan(assignment INTEGER PRIMARY KEY REFERENCES assignments,
+      start TEXT, ended TEXT, round INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS voids(record INTEGER PRIMARY KEY REFERENCES records, reason TEXT);
+    CREATE TABLE IF NOT EXISTS changes(id INTEGER PRIMARY KEY, assignment INTEGER REFERENCES assignments,
+      at TEXT, actor TEXT, detail TEXT);
+    CREATE TABLE IF NOT EXISTS requirements(id INTEGER PRIMARY KEY, role TEXT COLLATE NOCASE,
+      course INTEGER REFERENCES courses, days INTEGER, UNIQUE(role,course));
+    -- Remember the first deadline before a pass replaces it.
+    INSERT OR IGNORE INTO plan(assignment,start) SELECT id,due FROM assignments WHERE passed IS NULL;
+    -- cycle identifies one stretch of work. It changes on a pass, a moved
+    -- deadline or a reopened assignment, so each gets its own Workflow task.
+    CREATE TEMP VIEW standing AS SELECT a.*,
+      CASE WHEN EXISTS(SELECT 1 FROM archive WHERE kind='person' AND id=a.person) THEN 'Learner archived'
+        WHEN EXISTS(SELECT 1 FROM archive WHERE kind='course' AND id=a.course) THEN 'Course archived'
+        ELSE p.ended END AS ended,
+      coalesce(a.passed,'')||CASE WHEN p.round>0 THEN '~'||p.round ELSE '' END AS cycle
+      FROM assignments a LEFT JOIN plan p ON p.assignment=a.id;
   `)
   const all=sql=>db.prepare(sql).all()
   const version=()=>db.prepare('SELECT value FROM revision').get().value
+  const entries=(kind,table)=>all(`SELECT t.*,EXISTS(SELECT 1 FROM archive WHERE kind='${kind}' AND id=t.id) AS archived
+    FROM ${table} t ORDER BY name`)
   function read() {
     db.exec('BEGIN')
     try {
-      return {version:version(),today:localDay(),people:all('SELECT * FROM people ORDER BY name'),
-        courses:all('SELECT * FROM courses ORDER BY name'),assignments:all('SELECT * FROM assignments ORDER BY due IS NULL,due,id'),
-        records:all('SELECT r.*,a.person,a.course FROM records r JOIN assignments a ON a.id=r.assignment ORDER BY day DESC,r.id DESC')}
+      return {version:version(),today:localDay(),people:entries('person','people'),
+        courses:entries('course','courses'),
+        assignments:all('SELECT id,person,course,due,passed,ended FROM standing ORDER BY due IS NULL,due,id'),
+        records:all(`SELECT r.*,a.person,a.course,v.reason AS voided FROM records r JOIN assignments a ON a.id=r.assignment
+          LEFT JOIN voids v ON v.record=r.id ORDER BY day DESC,r.id DESC`),
+        requirements:all('SELECT * FROM requirements ORDER BY role,id'),
+        changes:all('SELECT * FROM changes ORDER BY id DESC')}
     } finally { db.exec('COMMIT') }
   }
-  function apply(x) {
-    const run=(sql,...args)=>db.prepare(sql).run(...args)
+  const run=(sql,...args)=>db.prepare(sql).run(...args)
+  const one=(sql,...args)=>db.prepare(sql).get(...args)
+  const key=value=>number(value,1e9,true)
+  const archived=(kind,id)=>!!one('SELECT 1 FROM archive WHERE kind=? AND id=?',kind,id)
+  function find(id) {
+    const a=one('SELECT s.*,c.days,p.name FROM standing s JOIN courses c ON c.id=s.course JOIN people p ON p.id=s.person WHERE s.id=?',key(id))
+    check(a,'Choose an assignment.')
+    return a
+  }
+  function note(assignment,actor,detail) {
+    run('INSERT INTO changes VALUES(NULL,?,?,?,?)',assignment,new Date().toISOString(),actor,detail)
+  }
+  // Set or move a deadline. Reopens an assignment that was ended.
+  function reschedule(a,due) {
+    check(!archived('person',a.person) && !archived('course',a.course),'Restore the archived learner or course first.')
+    run('UPDATE assignments SET due=? WHERE id=?',due,a.id)
+    run('INSERT OR IGNORE INTO plan(assignment) VALUES(?)',a.id)
+    run('UPDATE plan SET round=round+1,ended=NULL,start=CASE WHEN ? THEN start ELSE ? END WHERE assignment=?',a.passed?1:0,due,a.id)
+  }
+  function assign(person,course,due) {
+    check(!archived('person',person) && !archived('course',course),'Restore the archived learner or course first.')
+    const {lastInsertRowid:id}=run('INSERT INTO assignments VALUES(NULL,?,?,?,NULL)',person,course,due)
+    run('INSERT INTO plan(assignment,start) VALUES(?,?)',id,due)
+    return id
+  }
+  function assess(a,x) {
+    check(!a.ended,'This assignment has ended. Set a new due date to reopen it.')
+    const day=date(x.day)
+    const last=one('SELECT max(day) AS day FROM records WHERE assignment=? AND id NOT IN (SELECT record FROM voids)',a.id).day
+    check(day<=localDay() && (!last || day>=last),'Use today or an earlier date, in chronological order. Check '+a.name+'.')
+    check(['Passed','Needs retry'].includes(x.outcome),'Choose an assessment result.')
+    const pass=x.outcome==='Passed'
+    check(!pass || day!==a.passed,'A pass already exists for this date. Check '+a.name+'.')
+    const renewal=pass && a.days ? shift(day,a.days) : null
+    run('INSERT INTO records VALUES(NULL,?,?,?,?,?,?,?)',a.id,day,x.outcome,pass?number(x.hours,8760):0,
+      field(x.instructor,'instructor'),field(x.evidence,'evidence reference',300),renewal)
+    if(pass) run('UPDATE assignments SET passed=?,due=? WHERE id=?',day,renewal,a.id)
+  }
+  function voidRecord(x,actor) {
+    const r=one('SELECT * FROM records WHERE id=? AND id NOT IN (SELECT record FROM voids)',key(x.id))
+    check(r,'Choose an assessment that has not been voided.')
+    const reason=field(x.reason,'reason',300)
+    const latest=()=>one(`SELECT * FROM records WHERE assignment=? AND outcome='Passed'
+      AND id NOT IN (SELECT record FROM voids) ORDER BY day DESC,id DESC LIMIT 1`,r.assignment)
+    const current=latest()?.id===r.id
+    run('INSERT INTO voids VALUES(?,?)',r.id,reason)
+    if(current) {
+      // Fall back to the pass before it, or to the first deadline. Records from
+      // earlier releases have no first deadline, so use the day of the assessment.
+      const before=latest()
+      run('INSERT OR IGNORE INTO plan(assignment) VALUES(?)',r.assignment)
+      const {start}=one('SELECT start FROM plan WHERE assignment=?',r.assignment)
+      run('UPDATE assignments SET passed=?,due=? WHERE id=?',before?.day??null,before?before.renewal:start??r.day,r.assignment)
+      run('UPDATE plan SET round=round+1 WHERE assignment=?',r.assignment)
+    }
+    note(r.assignment,actor,'Voided assessment from '+r.day+'. '+reason)
+  }
+  function person(x) {
+    const values=[field(x.name,'name'),field(x.role,'role'),field(x.company,'contractor company',100,true),number(x.goal,8760)]
+    if(!x.id) return run('INSERT INTO people VALUES(NULL,?,?,?,?)',...values)
+    check(run('UPDATE people SET name=?,role=?,company=?,goal=? WHERE id=?',...values,key(x.id)).changes,'Choose an existing person.')
+  }
+  // Everyone who holds a role gets its courses. An ended assignment still counts
+  // as one, so an exemption is never assigned again.
+  function fillRequirements() {
+    db.prepare(`INSERT INTO assignments SELECT NULL,p.id,r.course,date(?,'+'||min(r.days)||' days'),NULL
+      FROM people p JOIN requirements r ON r.role IN (p.role,?)
+      WHERE NOT EXISTS(SELECT 1 FROM assignments WHERE person=p.id AND course=r.course)
+      AND NOT EXISTS(SELECT 1 FROM archive WHERE kind='person' AND id=p.id OR kind='course' AND id=r.course)
+      GROUP BY p.id,r.course`).run(localDay(),everyone)
+    db.exec('INSERT OR IGNORE INTO plan(assignment,start) SELECT id,due FROM assignments WHERE passed IS NULL')
+  }
+  function apply(x,actor) {
     switch(x.action) {
-      case 'person':
-        return run('INSERT INTO people VALUES(NULL,?,?,?,?)',field(x.name,'name'),field(x.role,'role'),
-          field(x.company,'contractor company',100,true),number(x.goal,8760))
-      case 'course':
-        return run('INSERT INTO courses VALUES(NULL,?,?,?)',field(x.name,'title'),number(x.days,3650,true),number(x.hours,8760))
-      case 'assign':
-        return run('INSERT INTO assignments VALUES(NULL,?,?,?,NULL)',number(x.person,1e9,true),number(x.course,1e9,true),date(x.due))
-      case 'record': {
-        const a=db.prepare('SELECT a.*,c.days FROM assignments a JOIN courses c ON c.id=a.course WHERE a.id=?')
-          .get(number(x.assignment,1e9,true))
-        check(a,'Choose an assignment.')
-        const day=date(x.day)
-        const last=db.prepare('SELECT max(day) AS day FROM records WHERE assignment=?').get(a.id).day
-        check(day<=localDay() && (!last || day>=last),'Use today or an earlier date, in chronological order.')
-        check(['Passed','Needs retry'].includes(x.outcome),'Choose an assessment result.')
-        const pass=x.outcome==='Passed'
-        check(!pass || day!==a.passed,'A pass already exists for this date.')
-        const renewal=pass && a.days ? shift(day,a.days) : null
-        run('INSERT INTO records VALUES(NULL,?,?,?,?,?,?,?)',a.id,day,x.outcome,pass?number(x.hours,8760):0,
-          field(x.instructor,'instructor'),field(x.evidence,'evidence reference',300),renewal)
-        if(pass) run('UPDATE assignments SET passed=?,due=? WHERE id=?',day,renewal,a.id)
+      case 'person': return person(x)
+      case 'import': {
+        let rows
+        try { rows=peopleFrom(x.text) } catch(e) { throw new Invalid(e.message) }
+        check(rows.length && rows.length<=500,'Import 1 to 500 people at a time.')
+        const same=db.prepare('SELECT 1 FROM people WHERE name=? COLLATE NOCASE AND role=? COLLATE NOCASE AND company=? COLLATE NOCASE')
+        rows.forEach((row,i)=>{
+          if(same.get(row.name,row.role,row.company)) return
+          try { person(row) } catch(e) { throw e instanceof Invalid ? new Invalid('Person '+(i+1)+': '+e.message) : e }
+        })
         return
       }
+      case 'course': {
+        const values=[field(x.name,'title'),number(x.days,3650,true),number(x.hours,8760)]
+        if(!x.id) return run('INSERT INTO courses VALUES(NULL,?,?,?)',...values)
+        check(run('UPDATE courses SET name=?,days=?,hours=? WHERE id=?',...values,key(x.id)).changes,'Choose an existing course.')
+        return
+      }
+      case 'assign': {
+        const who=key(x.person),course=key(x.course),due=date(x.due)
+        const a=one('SELECT * FROM standing WHERE person=? AND course=?',who,course)
+        if(!a?.ended) return {lastInsertRowid:assign(who,course,due)}
+        reschedule(a,due)
+        note(a.id,actor,'Assigned again, due '+due+'.')
+        return {lastInsertRowid:a.id}
+      }
+      case 'record': return void assess(find(x.assignment),x)
+      case 'class': {
+        const course=key(x.course)
+        const people=[...new Set([x.people].flat().map(key))]
+        check(people.length<=200,'Record up to 200 people at a time.')
+        for(const who of people) {
+          const a=one('SELECT id FROM assignments WHERE person=? AND course=?',who,course)
+          assess(find(a?.id ?? assign(who,course,date(x.day))),{...x,outcome:'Passed'})
+        }
+        return
+      }
+      case 'void': return void voidRecord(x,actor)
+      case 'change': {
+        const a=find(x.assignment),due=date(x.due),reason=field(x.reason,'reason',300)
+        check(a.ended || due!==a.due,'Choose a different due date.')
+        reschedule(a,due)
+        note(a.id,actor,(a.ended?'Reopened, due ':'Due date moved from '+(a.due??'none')+' to ')+due+'. '+reason)
+        return
+      }
+      case 'end': {
+        const a=find(x.assignment),reason=field(x.reason,'reason',300)
+        check(!a.ended,'This assignment has already ended.')
+        run('INSERT OR IGNORE INTO plan(assignment) VALUES(?)',a.id)
+        run('UPDATE plan SET ended=? WHERE assignment=?',reason,a.id)
+        note(a.id,actor,'Ended. '+reason)
+        return
+      }
+      case 'archive': case 'restore': {
+        const id=key(x.id),table={person:'people',course:'courses'}[x.kind]
+        check(['person','course'].includes(x.kind) && one(`SELECT 1 FROM ${table} WHERE id=?`,id),'Choose an existing person or course.')
+        if(x.action==='archive') run('INSERT OR IGNORE INTO archive VALUES(?,?)',x.kind,id)
+        else if(run('DELETE FROM archive WHERE kind=? AND id=?',x.kind,id).changes)
+          run(`UPDATE plan SET round=round+1 WHERE assignment IN (SELECT id FROM assignments WHERE ${x.kind}=?)`,id)
+        return
+      }
+      case 'require': {
+        const course=key(x.course)
+        check(!archived('course',course),'Restore the archived course first.')
+        return run('INSERT INTO requirements VALUES(NULL,?,?,?) ON CONFLICT(role,course) DO UPDATE SET days=excluded.days',
+          field(x.role,'role'),course,number(x.days,3650,true))
+      }
+      case 'unrequire':
+        check(run('DELETE FROM requirements WHERE id=?',key(x.id)).changes,'Choose a requirement.')
+        return
       default: throw new Invalid('Unknown operation.')
     }
   }
@@ -85,13 +229,14 @@ export function openStore(path=':memory:') {
     db.exec('BEGIN IMMEDIATE')
     try {
       check(x.version===version(),'Records changed. Refresh before saving.')
-      const result=apply(x)
+      const result=apply(x,actor)
+      fillRequirements()
       db.prepare("INSERT INTO activity VALUES(?,?,?,?,?)").run(x.version+1,actor,x.action,
-        result?.lastInsertRowid ?? x.assignment,new Date().toISOString())
+        result?.lastInsertRowid ?? (Number(x.assignment ?? x.id ?? x.course) || null),new Date().toISOString())
       db.exec('UPDATE revision SET value=value+1; COMMIT')
     } catch(e) {
       db.exec('ROLLBACK')
-      if(e.errcode===2067) throw new Invalid('That course or assignment already exists.')
+      if(e.errcode===2067) throw new Invalid('That course or assignment already exists. Check archived courses too.')
       if(e.errcode===787) throw new Invalid('Select an existing person and course.')
       throw e
     }

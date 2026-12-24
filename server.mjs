@@ -7,6 +7,7 @@ import {pathToFileURL} from 'node:url'
 import {openStore, Invalid} from './store.mjs'
 import {seed} from './demo.mjs'
 
+import {managerActions} from './public/domain.js'
 import {backupStatus,suiteLinks} from './suite.mjs'
 import {Accounts} from './accounts.mjs'
 import {Problem,requireThat} from './problem.mjs'
@@ -69,12 +70,12 @@ export function serve(store,demo,{origin,config,home,links={},readUpdate,updateI
         req.setEncoding('utf8')
         for await(const chunk of req) {
           raw+=chunk
-          if(raw.length>16000) return send(413,{error:'Request too large.'})
+          if(raw.length>200000) return send(413,{error:'Request too large.'})
         }
         x=JSON.parse(raw)??{}
         requireThat(typeof x.action==='string','Choose an action.')
       }
-      let user=demo?{login:'demo',role:'member'}:accounts.current(key)
+      let user=demo?{login:'demo',role:'manager'}:accounts.current(key)
       if(!demo && x){
         if(x.action==='logout'){
           session(null)
@@ -110,11 +111,12 @@ export function serve(store,demo,{origin,config,home,links={},readUpdate,updateI
           requireThat(accounts.current(key),'Sign in again.',401)
         }else{
           requireThat(user.role!=='viewer','Read-only access.',403)
+          requireThat(user.role==='manager' || !managerActions.includes(x.action),'Manager access required.',403)
           void saveTraining(store,bridge,x,user.login)
         }
       }
       send(200,{...store.read(),demo,user,workspace:demo?undefined:store.workspace,workflow:bridge.summary(),
-        links:demo?{}:links,backup:user.role==='manager'?backupStatus(home):null,
+        links:demo?{}:links,backup:!demo && user.role==='manager'?backupStatus(home):null,
         ...integration(user),team:user.role==='manager'?accounts.list():[]})
     } catch(e) {
       if(e instanceof Problem) return send(e.status,{error:e.message})

@@ -1,4 +1,4 @@
-import {status,earned,csv} from './domain.js'
+import {status,earned,csv,qualified,everyone,managerActions} from './domain.js'
 const $=s=>document.querySelector(s)
 const dialog=$('dialog')
 let sessionTimer
@@ -13,6 +13,7 @@ const paths={
   Assignments:'M9 5H5v16h14V5h-4M9 3h6v4H9zM8 14l3 3 5-6',
   People:'M15 21v-2a6 5 0 0 0-12 0v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4q5 3 0 7M17 15q5 1 4 6',
   Courses:'M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15',
+  Matrix:'M3 4h18v16H3zM3 9h18M9 4v16M12 14l2 2 4-4',
   History:'M3 11a9 9 0 1 1 2 7M3 4v7h6M12 7v6l4 2',
   Overdue:'M12 3 2 21h20zM12 10v4m0 3v.2',
   'Due soon':'M3 6h18v15H3zM7 3v5m10-5v5M3 11h18',
@@ -20,47 +21,87 @@ const paths={
   plus:'M12 5v14M5 12h14',export:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5'
 }
 const icon=k=>`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`
-const btn=(action,label,cls='')=>data?.user?.role==='viewer' && ['record','assign','person','course'].includes(action.split(':')[0])?'':`<button type="button" class="${cls}" data-action="${action}">${label}</button>`
+const entries=['record','assign','person','course','class']
+function allowed(action){
+  const role=data?.user?.role
+  return managerActions.includes(action)?role==='manager':role!=='viewer' || !entries.includes(action)
+}
+const btn=(action,label,cls='')=>!allowed(action.split(':')[0])?'':`<button type="button" class="${cls}" data-action="${action}">${label}</button>`
 const name=p=>`<span class="identity"><i>${esc(p.name.split(/\s+/).slice(0,2).map(s=>s[0]).join(''))}</i><span>${esc(p.name)}<small>${esc(p.role)} · #${p.id}</small></span></span>`
-const table=(heads,rows,empty='No matching records.')=>rows.length?`<div class="scroll"><table><thead><tr>${heads.map(h=>'<th>'+h+'</th>').join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map((cell,index)=>'<td data-label="'+heads[index]+'">'+cell+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`:`<p class="empty">${empty}</p>`
-const states=['Overdue','Due soon','Assigned','Current']
+const table=(heads,rows,empty='No matching records.',labels=heads)=>rows.length?`<div class="scroll"><table><thead><tr>${heads.map(h=>'<th>'+h+'</th>').join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map((cell,index)=>'<td data-label="'+labels[index]+'">'+cell+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`:`<p class="empty">${empty}</p>`
+const states=['Overdue','Due soon','Assigned','Current','Ended']
 const badge=a=>`<span class="badge s${states.indexOf(status(a,data.today))}">${status(a,data.today)}</span>`
 const progress=p=>{
   const h=earned(data.records,p.id,year())
   return `<span>${h}${p.goal?' / '+p.goal:''} h</span> ${p.goal?`<progress max="${p.goal}" value="${h}"></progress>`:'<small>No goal</small>'}`
 }
 function rows(){
-  const set={Overview:'assignments',Assignments:'assignments',Courses:'courses',People:'people',History:'records'}[page]
+  const set={Overview:'assignments',Assignments:'assignments',Courses:'courses',People:'people',Matrix:'people',History:'records'}[page]
   return data[set].filter(r=>{
     if(page==='Overview') return states.indexOf(status(r,data.today))<2
-    if(filter && status(r,data.today)!==filter) return false
-    return [r.name,r.role,r.company,r.evidence,r.instructor,r.outcome,person(r.person)?.name,person(r.person)?.company,course(r.course)?.name,'#'+(r.person||r.id)].join(' ').toLowerCase().includes(query.toLowerCase().trim())
+    if(page==='Assignments' && (filter?status(r,data.today)!==filter:r.ended)) return false
+    if(page==='People' || page==='Courses') if(!!r.archived!==(filter==='Archived')) return false
+    if(page==='Matrix' && (r.archived || filter && r.role.toLowerCase()!==filter.toLowerCase())) return false
+    return [r.name,r.role,r.company,r.evidence,r.instructor,r.outcome,r.voided&&'Voided',person(r.person)?.name,person(r.person)?.company,course(r.course)?.name,'#'+(r.person||r.id)].join(' ').toLowerCase().includes(query.toLowerCase().trim())
   })
 }
 function taskLabel(id){
   const task=data.workflow.tasks?.find(t=>t.assignment===id)
   return task?'Workflow #'+task.task:''
 }
-function assignments(list){
+function assignments(list,full=page!=='Overview'){
   return table(['Learner','Course','Due date','Status','Action'],list.map(a=>[
-    btn('profile:'+a.person,name(person(a.person)),'plain'),esc(course(a.course).name)+'<small>'+(a.passed?'Renewal':'Initial training')+'</small>',
-    fmt(a.due),badge(a)+(data.workflow.enabled?`<small data-task="${a.id}" aria-live="polite">${taskLabel(a.id)}</small>`:''),btn('record:'+a.id,'Record','outline')
+    btn('profile:'+a.person,name(person(a.person)),'plain'),esc(course(a.course).name)+'<small>'+(a.ended?esc(a.ended):!a.passed?'Initial training':a.due?'Renewal':'Completed')+'</small>',
+    a.ended?'—':fmt(a.due),badge(a)+(data.workflow.enabled && !a.ended?`<small data-task="${a.id}" aria-live="polite">${taskLabel(a.id)}</small>`:''),'<span class="actions">'+(a.ended?'':btn('record:'+a.id,'Record','outline'))+(!full?'':btn('change:'+a.id,a.ended?'Reopen':'Change','outline'))+'</span>'
   ]),!data.people.length?'Add a person and a course to start assigning training.':page==='Overview'?'No deadlines in the next 30 days or earlier.':'No assignments in this view.')
 }
 function history(list){
   return table(['Date','Learner','Course','Result','CE hours','Instructor','Evidence','Renew by'],list.map(r=>[
-    fmt(r.day,true),esc(person(r.person).name)+' #'+r.person,esc(course(r.course).name),r.outcome,r.hours,esc(r.instructor),esc(r.evidence),fmt(r.renewal,true)
+    fmt(r.day,true),esc(person(r.person).name)+' #'+r.person,esc(course(r.course).name),r.voided?'<s>'+r.outcome+'</s><small>Voided. '+esc(r.voided)+'</small>':r.outcome+btn('void:'+r.id,'Void','link small'),
+    r.voided?0:r.hours,esc(r.instructor),esc(r.evidence),r.voided?'—':fmt(r.renewal,true)
   ]),'No assessments in this view.')
 }
-function results(){
+const active=id=>data.assignments.filter(a=>!a.ended && a.course===id)
+// One row per learner, one column per course that somebody has to take.
+function matrix(){
   const list=rows()
-  if(page==='People') return table(['Learner','Company',year()+' CE hours','Courses',''],list.map(p=>[name(p),esc(p.company)||'Employee',progress(p),data.assignments.filter(a=>a.person===p.id).length,btn('profile:'+p.id,'Transcript','outline')]))
-  if(page==='Courses') return table(['Course','CE hours','Renewal','Learners',''],list.map(c=>[esc(c.name),c.hours,c.days?'Every '+c.days+' days':'One time',data.assignments.filter(a=>a.course===c.id).length,btn('assign:'+c.id,'Assign','outline')]))
+  const taken=data.courses.filter(c=>!c.archived && active(c.id).some(a=>list.some(p=>p.id===a.person)))
+  const cells=new Map(data.assignments.filter(a=>!a.ended).map(a=>[a.person+':'+a.course,a]))
+  return {list,taken,cell:(p,c)=>cells.get(p.id+':'+c.id)}
+}
+function standing(a){
+  if(!a) return ''
+  if(qualified(a,data.today)) return a.due?'Until '+fmt(a.due):'No expiry'
+  return (a.passed?'Expired ':'Due ')+fmt(a.due)
+}
+function matrixTable(){
+  const {list,taken,cell}=matrix()
+  if(!taken.length) return '<p class="empty">Assign training to see who is qualified for what.</p>'
+  const count=c=>list.filter(p=>{const a=cell(p,c);return a && qualified(a,data.today)}).length
+  const heads=['Learner',...taken.map(c=>btn('roster:'+c.id,esc(c.name)+'<small>'+count(c)+' qualified</small>','plain'))]
+  return '<div class="matrix">'+table(heads,list.map(p=>[btn('profile:'+p.id,name(p),'plain'),...taken.map(c=>{
+    const a=cell(p,c)
+    if(!a) return '<span class="none">—</span>'
+    const ok=qualified(a,data.today)
+    return `<span class="cell s${states.indexOf(status(a,data.today))}"><b>${ok?'✓':'✕'}<span class="sr">${ok?'Qualified':'Not qualified'}</span></b>${standing(a)}</span>`
+  })]),undefined,['Learner',...taken.map(c=>esc(c.name))])+'</div>'
+}
+function requirements(){
+  const list=data.requirements
+  return `<section class="panel"><header><div><h2>Required by role</h2><small>People with the role are assigned these courses automatically, including new hires.</small></div>
+    ${btn('require','Add requirement','outline')}</header>${table(['Role','Course','Time to finish',''],list.map(r=>[esc(r.role),esc(course(r.course).name)+(course(r.course).archived?'<small>Archived</small>':''),
+      r.days+' days',btn('unrequire:'+r.id,'Remove','outline')]),'No required courses yet.')}</section>`
+}
+function results(){
+  if(page==='Matrix') return matrixTable()
+  const list=rows()
+  if(page==='People') return table(['Learner','Company',year()+' CE hours','Courses',''],list.map(p=>[name(p),esc(p.company)||'Employee',progress(p),data.assignments.filter(a=>!a.ended && a.person===p.id).length,btn('profile:'+p.id,'Transcript','outline')]))
+  if(page==='Courses') return table(['Course','CE hours','Renewal','Learners',''],list.map(c=>[btn('roster:'+c.id,esc(c.name),'plain title'),c.hours,c.days?'Every '+c.days+' days':'One time',active(c.id).length,c.archived?btn('restore:course-'+c.id,'Restore','outline'):'<span class="actions">'+btn('assign:'+c.id,'Assign','outline')+btn('class:'+c.id,'Record class','outline')+'</span>']))
   if(page==='History') return history(list)
   return assignments(list)
 }
 function overview(){
-  const cards=states.map((s,i)=>btn('filter:'+s,`<span class="s${i}">${icon(s==='Assigned'?'Assignments':s)}</span><span>${s}<strong>${data.assignments.filter(a=>status(a,data.today)===s).length}</strong></span>`,'metric')).join('')
+  const cards=states.slice(0,4).map((s,i)=>btn('filter:'+s,`<span class="s${i}">${icon(s==='Assigned'?'Assignments':s)}</span><span>${s}<strong>${data.assignments.filter(a=>status(a,data.today)===s).length}</strong></span>`,'metric')).join('')
   return `<div id="integration-warning" role="alert" ${data.integrationWarning?'':'hidden'}>
     <div><strong>Automatic Workflow test failed</strong>
     <p>Training tasks may be out of sync with Workflow.${data.integration?'':' Ask a Training manager to check the connection.'}</p></div>
@@ -69,9 +110,9 @@ function overview(){
   <section class="metrics">${cards}</section>
   <section class="panel"><header><div><h2>Needs attention</h2><small>Overdue or due within 30 days</small></div>${btn('Assignments','All assignments →','link')}</header>${results()}</section>
   <div class="pair"><section class="panel"><header><h2>Education hours · ${year()}</h2>${btn('People','People →','link')}</header>
-  ${data.people.slice(0,4).map(p=>btn('profile:'+p.id,name(p)+'<span>'+progress(p)+'</span>','line')).join('')||'<p class="empty">No learners yet.</p>'}</section>
+  ${data.people.filter(p=>!p.archived).slice(0,4).map(p=>btn('profile:'+p.id,name(p)+'<span>'+progress(p)+'</span>','line')).join('')||'<p class="empty">No learners yet.</p>'}</section>
   <section class="panel"><header><h2>Recent assessments</h2>${btn('History','History →','link')}</header>
-  ${data.records.slice(0,4).map(r=>`<div class="line"><span>${esc(course(r.course).name)}<small>${esc(person(r.person).name)} · ${fmt(r.day)}</small></span>${r.outcome==='Passed'?r.hours+' h':r.outcome}</div>`).join('')||'<p class="empty">No assessments yet.</p>'}</section></div>`
+  ${data.records.filter(r=>!r.voided).slice(0,4).map(r=>`<div class="line"><span>${esc(course(r.course).name)}<small>${esc(person(r.person).name)} · ${fmt(r.day)}</small></span>${r.outcome==='Passed'?r.hours+' h':r.outcome}</div>`).join('')||'<p class="empty">No assessments yet.</p>'}</section></div>`
 }
 function credentials(action){
   const login=action==='login'
@@ -124,6 +165,17 @@ function account(){
   showCheck()
   scheduleSessionCheck()
 }
+function filters(){
+  const [label,all,options]={
+    Assignments:['Filter status','All open',states],People:['Show','Active',['Archived']],Courses:['Show','Active',['Archived']],
+    Matrix:['Filter role','All roles',roles()]
+  }[page] ?? []
+  return options?`<select aria-label="${label}"><option value="">${all}</option>${options.map(s=>`<option ${filter===s?'selected':''}>${esc(s)}</option>`).join('')}</select>`:''
+}
+function roles(){
+  const seen=new Map(data.people.filter(p=>!p.archived).map(p=>[p.role.toLowerCase(),p.role]))
+  return [...seen.values()].sort((a,b)=>a.localeCompare(b))
+}
 function render(){
   if(!data.user){
     window.suiteDrafts?.stop()
@@ -136,19 +188,20 @@ function render(){
       ${credentials(data.setup?'setup':'login')}</section>`
     return
   }
-  $('nav').innerHTML=Object.keys(paths).slice(0,5).map(k=>btn(k,icon(k)+k,k===page?'active':'')).join('')
+  $('nav').innerHTML=Object.keys(paths).slice(0,6).map(k=>btn(k,icon(k)+k,k===page?'active':'')).join('')
   $('#mode').textContent=data.demo?'Sample data · resets on exit':'Signed in as '+data.user.login
   if(!data.demo) $('nav').innerHTML+=btn('account','Account')
   const primary=!data.people.length||page==='People'?['person','Add person']:!data.courses.length||page==='Courses'?['course','Add course']:['assign','Assign training']
   $('main').innerHTML=`<header><div><div class="eyebrow">Continuing education &amp; training</div><h1>${page}</h1><small>${fmt(data.today,true)}</small></div>
-  <div class="actions">${page==='Overview'?'':btn('export',icon('export')+'CSV','outline')}${btn(primary[0],icon('plus')+primary[1],'primary')}</div></header>
+  <div class="actions">${page==='Overview'?'':btn('export',icon('export')+'CSV','outline')}${page==='People'?btn('import','Import CSV','outline'):''}${btn(primary[0],icon('plus')+primary[1],'primary')}</div></header>
   ${page==='Overview'?overview():`<section class="panel"><header><input type="search" placeholder="Search ${page.toLowerCase()}…" aria-label="Search" value="${esc(query)}">
-  ${page==='Assignments'?'<select aria-label="Filter status"><option value="">All statuses</option>'+states.map(s=>'<option '+(filter===s?'selected':'')+'>'+s+'</option>').join('')+'</select>':''}</header><div id="results">${results()}</div></section>`}`
+  ${filters()}</header><div id="results">${results()}</div></section>${page==='Courses'?requirements():''}`}`
   if(!data.demo && data.user.role!=='viewer'){
     window.suiteDrafts?.start(['Continuing Education & Training',data.user.login,data.user.role,data.workspace],data.version,{
       actions:['person','course','assign','record'],
       open({action,record}){
         if(action==='record' && !data.assignments.some(a=>String(a.id)===record)) return false
+        if(['person','course'].includes(action) && record && !data[action==='person'?'people':'courses'].some(r=>String(r.id)===record)) return false
         if(action==='assign' && (!data.courses.length || !data.people.length)) return false
         dialog.classList.remove('wide')
         form(action,Number(record))
@@ -164,21 +217,80 @@ function show(title,html){
   dialog.innerHTML=`<header><h2>${title}</h2>${btn('close','Close','link')}</header>${html}`
   if(!dialog.open) dialog.showModal()
 }
-function form(action,id){
+// A list of known roles to choose from. New ones can still be typed.
+const roleList=all=>`<datalist id="roles">${[...(all?[everyone]:[]),...roles()].map(r=>`<option value="${esc(r)}">`).join('')}</datalist>`
+function form(action,id,key){
   const field=(label,key,type='text',attrs='')=>`<label>${label}<input name="${key}" type="${type}" ${attrs} ${key==='company'?'':'required'}></label>`
+  const text=v=>v===undefined?'':`value="${esc(v)}"`
+  const old=(id && {person,course}[action]?.(id)) || {}
+  const hidden=(key,value)=>`<input type="hidden" name="${key}" value="${value}">`
+  const reason=field('Reason','reason','text','maxlength="300"')
+  let save='Save'
   const hours=(v)=>field('CE hours','hours','number',`min="0" max="8760" step=".01" value="${v}"`)
-  const select=(label,key,list,selected)=>`<label>${label}<select name="${key}" required><option value="">Choose…</option>${list.map(x=>`<option value="${x.id}" ${selected===x.id?'selected':''}>${esc(x.name)}${key==='person'?' #'+x.id:''}</option>`).join('')}</select></label>`
-  let html='',title=''
+  const select=(label,key,list,selected)=>`<label>${label}<select name="${key}" required><option value="">Choose…</option>${list.filter(x=>!x.archived).map(x=>`<option value="${x.id}" ${selected===x.id?'selected':''}>${esc(x.name)}${key==='person'?' #'+x.id:''}</option>`).join('')}</select></label>`
+  let html='',title='',after=''
+  const target=['archive','restore'].includes(action)?[key.split('-')[0],{person,course}[key.split('-')[0]](Number(key.split('-')[1]))]:null
   if(action==='person'){
-    title='Add person'
-    html=field('Full name','name')+field('Role','role')+field('Contractor company (optional)','company')+field('Annual CE goal in hours (0 for none)','goal','number','value="0" min="0" step=".01"')
+    title=id?'Edit person':'Add person'
+    html=(id?hidden('id',id):'')+field('Full name','name','text',text(old.name))+
+      field('Role','role','text',text(old.role)+' list="roles"')+roleList()+field('Contractor company (optional)','company','text',text(old.company))+
+      field('Annual CE goal in hours (0 for none)','goal','number',`value="${old.goal??0}" min="0" step=".01"`)
   }else if(action==='course'){
-    title='Add course'
-    html=field('Course title','name')+hours(1)+field('Renew after days (0 for one time)','days','number','min="0" max="3650" value="0"')
+    title=id?'Edit course':'Add course'
+    html=(id?hidden('id',id):'')+field('Course title','name','text',text(old.name))+hours(old.hours??1)+
+      field('Renew after days (0 for one time)','days','number',`min="0" max="3650" value="${old.days??0}"`)+
+      (id?'<small>Hours and renewal changes apply to assessments recorded from now on.</small>':'')
   }else if(action==='assign'){
     if(!data.people.length) return form('person')
     title='Assign training'
     html=select('Learner','person',data.people)+select('Course','course',data.courses,id)+field('Due date','due','date')
+  }else if(action==='class'){
+    const c=course(id),open=new Map(active(id).map(a=>[a.person,a]))
+    const rank=p=>{const a=open.get(p.id);return !a?2:qualified(a,data.today)?1:0}
+    title='Record a class'
+    save='Record passes'
+    html=`<b>${esc(c.name)}</b>${hidden('course',id)}${field('Class date','day','date',`value="${data.today}" max="${data.today}"`)}
+      ${hours(c.hours)}${field('Instructor or provider','instructor')}${field('Sign-in sheet or evidence reference','evidence')}
+      <fieldset><legend>Who passed?</legend>${data.people.filter(p=>!p.archived).sort((a,b)=>rank(a)-rank(b)).map(p=>
+        `<label class="check"><input type="checkbox" name="people" value="${p.id}"><span>${esc(p.name)} #${p.id}<small>${esc(p.role)} · ${standing(open.get(p.id))||'Not assigned'}</small></span></label>`).join('')}</fieldset>
+      <small>Tick only people who passed. Anyone not assigned yet is assigned. Record retries one at a time.</small>`
+  }else if(action==='import'){
+    title='Import people'
+    save='Import'
+    html=`<p>Save a spreadsheet as CSV with a heading row. <b>Name</b> and <b>Role</b> are needed. <b>Company</b> and <b>Goal</b> are optional.</p>
+      <label>CSV file<input type="file" accept=".csv,text/csv" id="csv-file"></label>
+      <label>Or paste the rows<textarea name="text" rows="7" required placeholder="Name,Role,Company,Goal"></textarea></label>
+      <small>People already listed with the same name, role and company are skipped.</small>`
+  }else if(action==='require'){
+    title='Required course'
+    html=field('Role','role','text',`list="roles" value="${everyone}"`)+roleList(true)+select('Course','course',data.courses)+
+      field('Days to finish','days','number','min="0" max="3650" value="30"')+
+      `<small>${everyone} covers all learners. People who already have the course keep their dates.</small>`
+  }else if(action==='unrequire'){
+    const r=data.requirements.find(r=>r.id===id)
+    title='Remove requirement'
+    save='Remove'
+    html=hidden('id',id)+`<p>Stop assigning ${esc(course(r.course).name)} to ${esc(r.role)}? Existing assignments stay.</p>`
+  }else if(action==='void'){
+    const r=data.records.find(r=>r.id===id)
+    title='Void assessment'
+    save='Void assessment'
+    html=hidden('id',id)+`<b>${esc(person(r.person).name)} · ${esc(course(r.course).name)}</b><p>${r.outcome} on ${fmt(r.day,true)} · ${r.hours} h</p>
+      <p>The entry stays in history, marked as voided, and its hours are removed. If it set the current deadline, the earlier deadline comes back.</p>${reason}`
+  }else if(action==='archive'||action==='restore'){
+    const [kind,row]=target
+    title=(action==='archive'?'Archive ':'Restore ')+kind
+    save=action==='archive'?'Archive':'Restore'
+    html=hidden('kind',kind)+hidden('id',row.id)+`<b>${esc(row.name)}</b><p>${action==='restore'?'Open assignments return with their earlier deadlines.':
+      kind==='person'?'Their deadlines stop. The transcript is kept and you can restore them later.':'Its deadlines stop for everyone. Past assessments and hours are kept.'}</p>`
+  }else if(action==='change'){
+    const a=data.assignments.find(x=>x.id===id)
+    title=a.ended?'Reopen assignment':'Change assignment'
+    save=a.ended?'Reopen':'Save due date'
+    html=`<b>${esc(person(a.person).name)} · ${esc(course(a.course).name)}</b>${hidden('assignment',id)}
+      ${a.ended?'<p>Ended. '+esc(a.ended)+'</p>':''}${field('Due date','due','date',`value="${a.due??''}"`)}${reason}`
+    if(!a.ended) after=`<form class="split">${hidden('action','end')}${hidden('assignment',id)}<h3>Training no longer needed?</h3>${reason}
+      <div role="alert"></div><button class="primary danger">End assignment</button></form>`
   }else{
     title='Record assessment'
     const a=data.assignments.find(x=>x.id===id), c=course(a.course)
@@ -186,18 +298,23 @@ function form(action,id){
     <input type="hidden" name="assignment" value="${id}">${field('Assessment date','day','date',`value="${data.today}" max="${data.today}"`)}
     <label>Result<select name="outcome"><option>Passed</option><option>Needs retry</option></select></label>
     ${hours(c.hours)}${field('Instructor or provider','instructor')}${field('Certificate ID or evidence reference','evidence')}
-    <small>Retries earn no hours and keep the existing deadline. Saved assessments are permanent.</small>
+    <small>Retries earn no hours and keep the existing deadline. A manager can void a wrong entry.</small>
     ${data.workflow.enabled?'<small>Workflow handoffs are automatic.</small>':btn('draft:'+id,'Prepare Workflow task','outline')}`
   }
-  show(title,`<form data-draft="${action}" data-record="${action==='record'?id:''}"><input type="hidden" name="action" value="${action}">${html}<div role="alert"></div><button class="primary">Save</button></form>`)
+  show(title,`<form data-draft="${action}" data-record="${action==='assign'?'':id||''}"><input type="hidden" name="action" value="${action}">${html}<div role="alert"></div><button class="primary">${save}</button></form>${after}`)
 }
 function download(){
   const list=rows()
+  const {taken,cell}=matrix()
   const lines={
+    Matrix:[['Learner ID','Name','Role',...taken.flatMap(c=>[c.name,c.name+' date'])],p=>[p.id,p.name,p.role,...taken.flatMap(c=>{
+      const a=cell(p,c)
+      return a?[qualified(a,data.today)?'Qualified':a.passed?'Expired':'Not yet passed',a.due]:['','']
+    })]],
     Assignments:[['Learner ID','Name','Course','Due','Last pass','Status'],r=>[r.person,person(r.person).name,course(r.course).name,r.due,r.passed,status(r,data.today)]],
     People:[['ID','Name','Role','Contractor','Annual goal',year()+' hours'],p=>[p.id,p.name,p.role,p.company,p.goal,earned(data.records,p.id,year())]],
     Courses:[['ID','Course','Hours','Renewal days'],c=>[c.id,c.name,c.hours,c.days]],
-    History:[['Date','Learner ID','Name','Course','Result','Hours','Instructor','Evidence','Renew by'],r=>[r.day,r.person,person(r.person).name,course(r.course).name,r.outcome,r.hours,r.instructor,r.evidence,r.renewal]]
+    History:[['Date','Learner ID','Name','Course','Result','Hours','Instructor','Evidence','Renew by','Voided'],r=>[r.day,r.person,person(r.person).name,course(r.course).name,r.outcome,r.voided?0:r.hours,r.instructor,r.evidence,r.voided?'':r.renewal,r.voided]]
   }[page]
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob(['\uFEFF',csv([lines[0],...list.map(lines[1])])],{type:'text/csv'}))
@@ -256,9 +373,25 @@ document.addEventListener('click',async e=>{
   if(action==='profile'){
     const p=person(id)
     dialog.classList.add('wide')
-    show(esc(p.name)+' · #'+id,`<p>${esc(p.role)} · ${esc(p.company)||'Employee'}</p><h3>${year()} education hours</h3>${progress(p)}
-      <h3>Assignments</h3>${assignments(data.assignments.filter(a=>a.person===id))}
-      <h3>Assessment history</h3>${history(data.records.filter(r=>r.person===id))}${btn('print','Print transcript','primary')}`)
+    const mine=data.assignments.filter(a=>a.person===id)
+    const changes=data.changes.filter(c=>mine.some(a=>a.id===c.assignment))
+    const earlier=[...new Set(data.records.filter(r=>r.person===id).map(r=>r.day.slice(0,4)))].filter(y=>y!==year())
+    show(esc(p.name)+' · #'+id,`<p>${esc(p.role)} · ${esc(p.company)||'Employee'}${p.archived?' · Archived':''}</p>
+      <div class="actions">${btn('person:'+id,'Edit','outline')}${btn((p.archived?'restore':'archive')+':person-'+id,p.archived?'Restore':'Archive','outline')}</div>
+      <h3>${year()} education hours</h3>${progress(p)}
+      ${earlier.length?'<p>Earlier years: '+earlier.map(y=>y+' · '+earned(data.records,id,y)+' h').join(', ')+'</p>':''}
+      <h3>Assignments</h3>${assignments(mine,true)}
+      <h3>Assessment history</h3>${history(data.records.filter(r=>r.person===id))}${changes.length?'<h3>Corrections and changes</h3>'+table(['Date','Course','Change','By'],changes.map(c=>[
+        new Date(c.at).toLocaleDateString(),esc(course(mine.find(a=>a.id===c.assignment).course).name),esc(c.detail),esc(c.actor)])):''}
+      ${btn('print','Print transcript','primary')}`)
+    return
+  }
+  if(action==='roster'){
+    const c=course(id),list=active(id)
+    dialog.classList.add('wide')
+    show(esc(c.name),`<p>${c.hours} h · ${c.days?'Renews every '+c.days+' days':'One time'} · ${list.filter(a=>qualified(a,data.today)).length} of ${list.length} qualified today${c.archived?' · Archived':''}</p>
+      <div class="actions">${c.archived?'':btn('class:'+id,'Record class','outline')+btn('assign:'+id,'Assign','outline')}${btn('course:'+id,'Edit','outline')}
+      ${btn((c.archived?'restore':'archive')+':course-'+id,c.archived?'Restore':'Archive','outline')}</div>${assignments(list,true)}`)
     return
   }
   if(action==='draft'){
@@ -270,7 +403,7 @@ document.addEventListener('click',async e=>{
     return
   }
   dialog.classList.remove('wide')
-  if(['assign','record','person','course'].includes(action)) return form(action,id)
+  if(entries.includes(action) || managerActions.includes(action)) return form(action,id,key)
   page=action==='filter'?'Assignments':action
   filter=key||''
   query=''
@@ -297,21 +430,27 @@ async function request(payload){
   data=result
   scheduleSessionCheck()
 }
+document.addEventListener('change',async e=>{
+  if(e.target.id==='csv-file' && e.target.files[0]) $('textarea[name=text]').value=await e.target.files[0].text()
+})
 document.addEventListener('submit',async e=>{
   e.preventDefault()
   const form=e.target
   const save=form.querySelector('.primary')
   save.disabled=true
   try{
-    const payload=Object.fromEntries(new FormData(form))
+    const values=new FormData(form)
+    const payload=Object.fromEntries(values)
+    if(payload.action==='class' && !(payload.people=values.getAll('people')).length) throw Error('Tick at least one person.')
+    const before=data.people?.length
     await request({...payload,version:data.version})
     window.suiteDrafts?.discard(form)
     dialog.close()
-    page={assign:'Assignments',person:'People',course:'Courses',record:'History'}[payload.action]||'Overview'
-    query=filter=''
+    page={assign:'Assignments',person:'People',course:'Courses',record:'History',class:'History'}[payload.action]||(data.user?page:'Overview')
+    if(!['change','end','void'].includes(payload.action)) query=filter=''
     render()
     if(payload.action==='invite') account()
-    $('#notice').textContent='Saved'
+    $('#notice').textContent=payload.action==='import'?'People added: '+(data.people.length-before):'Saved'
     clearTimeout(timer)
     timer=setTimeout(()=>$('#notice').textContent='',2400)
   }catch(err){

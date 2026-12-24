@@ -32,6 +32,21 @@ A multi-user training register for a small business. See whose training is overd
 
 ![Training overview with fictional learners and upcoming renewals](docs/preview.png)
 
+## Who is qualified today?
+
+![Training matrix with learners down the side, courses across the top and the date each qualification runs out](docs/matrix.png)
+
+**Matrix** answers that for the whole team. A check mark means the learner has passed and the renewal date has not gone by. Filter by role, search for a person, or save the view as CSV.
+
+| Job | Where |
+| --- | --- |
+| Give every technician the same courses, new hires included | **Courses → Add requirement** |
+| Sign off a whole class at once | **Courses → Record class** |
+| Bring in your staff list from a spreadsheet | **People → Import CSV** |
+| Fix a wrong entry without losing the history | **History → Void** |
+| Move a deadline or excuse someone | **Assignments → Change** |
+| Stop deadlines for someone who left and keep their transcript | **People → Transcript → Archive** |
+
 [Phone layout](docs/phone.png) · [Business Suite connections](docs/suite.md)
 
 ## Try the sample
@@ -41,6 +56,7 @@ Use Node.js 24 or later. No runtime packages or build step are needed. The demo 
 1. Find Maya Chen’s overdue lift truck evaluation. Choose **Record**, select **Needs retry**, and enter a fictional instructor and evidence ID. Save. History shows zero hours and the deadline remains on Overview.
 2. Record a pass for the same assignment. Review the new renewal date and hours under **People → Transcript**. Print or save as PDF through your browser.
 3. Open **Assignments**, filter by **Due soon**, and choose **CSV**. Exports include only the filtered rows. Open **Record → Prepare Workflow task** to review a task before copying it.
+4. Under **People**, add a person with the role Technician. Open their transcript. Equipment isolation is already assigned, because the sample requires it for that role.
 
 ## Start a private workspace
 
@@ -51,8 +67,8 @@ Create the first manager locally before other people use the app. Existing Train
 | Role | Access |
 | --- | --- |
 | Viewer | Read all records, print transcripts and export CSV |
-| Member | Viewer access plus course, person, assignment and assessment entry |
-| Manager | Member access plus creating and disabling accounts, checking backup status and retrying Workflow delivery |
+| Member | Viewer access plus adding and editing courses and people, assigning training, and recording assessments and classes |
+| Manager | Member access plus importing people, voiding assessments, changing or ending assignments, archiving, role requirements, creating and disabling accounts, checking backup status and retrying Workflow delivery |
 
 The server listens on loopback. To share it with a team, place it behind a private HTTPS reverse proxy on the same computer after creating the manager. Set TRAINING_ORIGIN to the exact HTTPS origin, preserve the Host and Origin headers, and proxy to 127.0.0.1 on the configured port. Keep the server and any proxy on a trusted private network. Sign out on shared computers. The demo is open to local users.
 
@@ -64,9 +80,12 @@ See the [connection and recovery guide](docs/suite.md) for automatic assignment 
 
 - **Storage** — SQLite in `~/Business Suite Data/Training/training.sqlite`. Set `TRAINING_HOME` to a private absolute directory to use a different location. Set `TRAINING_PORT` to change the port.
 - **Manual fallback** — Stop the server, copy the entire data directory to protected storage and restart. Test recovery against a separate copy using TRAINING_HOME. Check a known transcript and renewal date before relying on the copy. CSV exports cannot restore the database.
-- **Record limits** — Enter assessments chronologically for each assignment. Verify entries before saving. There is no editing, deletion or correction workflow in this release. Keep source documents separately and enter only their reference IDs.
+- **Record limits** — Enter assessments chronologically for each assignment. Nothing is ever deleted. Keep source documents separately and enter only their reference IDs.
+- **Corrections** — Voiding needs a reason. The entry stays in history, its hours are removed, and the deadline goes back to the one set by the previous pass, or to the first deadline. For a pass recorded before version 0.3 with no earlier pass, it goes back to the date of the voided assessment. Check the date afterwards. The transcript lists each correction with its date and author. Editing a course changes later assessments only.
+- **Requirements** — A role matches by its exact wording, ignoring capitals. **Everyone** covers all learners. Adding a requirement assigns the course at once to each person who does not have it. If two rules name the same course, the shorter time applies. Removing a rule, or changing someone's role, leaves existing assignments in place. An ended assignment counts as an exemption and is not assigned again.
+- **Import** — Up to 500 people per CSV with Name and Role headings. Company and Goal are optional. A repeat of the same name, role and company is skipped. If one row is wrong, nothing is imported.
 - **Dates** — The server uses its local calendar. Refresh after midnight or after changes in another tab. Overdue means before today. Due soon includes today through day 30. Assigned means an initial deadline is farther away. Current means a pass with no renewal or a renewal beyond day 30.
-- **Credits** — Passing adds the recorded hours to the assessment calendar year. A renewal is calculated in calendar days from that pass. Zero days means one-time training. A retry leaves the prior deadline and any previous pass in place. The app does not determine legal eligibility, revoke qualifications or grant accreditation.
+- **Credits** — Passing adds the recorded hours to the assessment calendar year. A renewal is calculated in calendar days from that pass. Zero days means one-time training. A retry leaves the prior deadline and any previous pass in place. The matrix follows these dates and nothing else. The app does not determine legal eligibility, revoke qualifications or grant accreditation.
 
 ## Check the Workflow connection
 
@@ -82,4 +101,4 @@ Save your work and relaunch once when upgrading from a version without restart s
 
 Sign in again after a restart with the same Training account and role on the same database. Drafts cover people, courses, assignments and training records. Account and password forms are excluded.
 
-Open **Central Storage Backup > Draft recovery** to mirror local drafts to a private Google Drive for desktop folder. Anyone with folder access can read these files. Offline edits retry when the folder returns. Use **Drafts** to resume or discard an edit. When saved data has changed, copy the draft text into a fresh form after reviewing the current record. Recovery never submits a form. Demo edits are excluded.
+Open **Central Storage Backup > Draft recovery** to mirror local drafts to a private Google Drive for desktop folder. Anyone with folder access can read these files. Offline edits retry when the folder returns. Use **Drafts** to resume or discard an edit. When saved data has changed, copy the draft text into a fresh form after reviewing the current record. Class sign-offs, imports and corrections are not kept as drafts. Recovery never submits a form. Demo edits are excluded.
