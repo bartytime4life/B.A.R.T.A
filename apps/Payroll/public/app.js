@@ -116,7 +116,7 @@ function files(r) {
   return `<section class="panel"><header><h2>Files</h2></header>
     ${send.join('')}
     ${file('register','Payroll register','Every amount for every person')}
-    ${final?(forward?file('payments','Payment list','Who gets what, for checks or your bank’s website'):'')+file('ledger','Journal for Ledger','Enter it under Journal → New entry')+file('quickbooks','Journal for QuickBooks Online','For Settings → Import data → Journal entries')+file('xero','Journal for Xero','For Accounting → Manual journals → Import'):'<p class="note">The payment list and the journals are ready after approval.</p>'}
+    ${final?(forward?file('payments','Payment list','Who gets what, for checks or your bank’s website'):'')+file('ledger','Journal for Ledger','For Journal → New entry → Fill in from Payroll')+file('quickbooks','Journal for QuickBooks Online','For Settings → Import data → Journal entries')+file('xero','Journal for Xero','For Accounting → Manual journals → Import'):'<p class="note">The payment list and the journals are ready after approval.</p>'}
   </section>
   ${s!=='none' && forward && r.source==='payroll' && r.status==='review' || r.register?`<section class="panel"><header><div><h2>Compare with ${esc(services[s])}</h2><small>Theirs minus ours. Differences are bold</small></div><div class="actions">${r.status==='review' && r.source==='payroll'?btn('form register '+r.id,r.register?'Upload again':'Upload their register','outline','register')+(r.register?btn('form adopt '+r.id,'Use their amounts','primary','adopt'):''):''}</div></header>
     ${compare || '<p class="note">After the service works out its payroll, upload its register here. You see each difference before anyone is paid.</p>'}</section>`:''}

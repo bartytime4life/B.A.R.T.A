@@ -14,7 +14,7 @@ Payroll exchanges files. It does not sign in to any payroll service, and no serv
 | Any other service | The same hours file as Gusto | Works where the service lets you match columns | Check that it imports hours at all |
 | QuickBooks Online | Journal | From [Intuit's import guide](https://quickbooks.intuit.com/learn-support/en-us/help-article/import-export-data-files/import-journal-entries-quickbooks-online/L4tQBwbs7_US_en_US) | The five account names must exist in QuickBooks exactly as written in the file |
 | Xero | Manual journal | **Not confirmed.** No official page was found that lists the headings, the date order or the plus and minus rule | Download Xero's own template and compare the headings first |
-| Ledger, the suite's accounting app | Journal to copy in | Matches Ledger's starter accounts | Enter it under Journal, New entry. Ledger has no file import for journals |
+| Ledger, the suite's accounting app | Journal file | Tested in Ledger. Matches its starter accounts | **Journal**, **New entry**, **Fill in from Payroll**. Choose the file, check the entry and post it. Ledger refuses to post the same payroll twice |
 | Your bank | Payment list with names and amounts | A plain list | Use it to enter payments. It is not a bank upload file |
 
 No confirmed CSV import was found for hours in QuickBooks Online Payroll in the United States, so Payroll makes no such file.
@@ -31,7 +31,7 @@ No confirmed CSV import was found for hours in QuickBooks Online Payroll in the 
 | App | Connection now |
 | --- | --- |
 | Workflow | Optional. Sends a task with a payroll number and due date, never a name or amount |
-| Accounting (Ledger) | Journal file, entered by hand |
+| Accounting (Ledger) | Journal file, which fills in an entry for somebody to check and post |
 | Maintenance, Compliance & Safety, Training, Operations | None. None of them records employee hours |
 | Employee Portal | None yet. It could supply the [hours file](files.md) |
 | Central Storage Backup | An up-to-date copy includes Payroll's records in the daily backup. The suite's setup also installs and updates Payroll. [Check it before you rely on it](install.md#back-up) |
