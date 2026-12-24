@@ -1,8 +1,16 @@
-import {mkdirSync,copyFileSync} from 'node:fs';
+import {mkdirSync,copyFileSync,readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+
+const hash=createHash('sha256').update(readFileSync('CentralStorage.zip')).digest('hex');
+const setup=readFileSync('Install-Backup.ps1','utf8');
+if(!setup.includes("$hash = '"+hash+"'") || !setup.includes("$app = 'Maintenance'"))
+  throw Error('Regenerate the Maintenance companion with Central Storage Backup bundle.py.');
 
 const files=['README.md','QR-LICENSE.txt','package.json','Demo.cmd','Launch.cmd',
+  'Install.cmd','Ensure-Node.ps1','Ensure-Python.ps1','Install-Backup.ps1','CentralStorage.zip',
+  'install-backup.cjs','central-backup.cjs','test_central.py',
   'server.mjs','bridge.mjs','model.mjs','report.mjs','backup.mjs','qr.cjs',
   'index.html','style.css','app.js','maintenance.test.mjs','workflow.test.mjs','build.mjs'];
 const output=join('dist','Maintenance');

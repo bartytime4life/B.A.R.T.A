@@ -1,6 +1,7 @@
 import {createServer} from 'node:http';
 import {readFileSync,mkdirSync} from 'node:fs';
-import {join} from 'node:path';
+import {join,resolve} from 'node:path';
+import requestStartupBackup from './central-backup.cjs';
 import {homedir} from 'node:os';
 import {DatabaseSync} from 'node:sqlite';
 import {randomBytes,timingSafeEqual,createHash} from 'node:crypto';
@@ -142,6 +143,11 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   process.umask(0o077);
   const demo=process.argv.includes('--demo');
   const port=demo?4389:Number(process.env.CMMS_PORT||4388);
-  build(process.env,demo).listen(port,'127.0.0.1',()=>console.log(
-    demo?'Temporary sample': 'Maintenance',!demo && process.env.CMMS_ORIGIN||'http://127.0.0.1:'+port));
+  if(!demo) process.env.CMMS_HOME=resolve(process.env.CMMS_HOME||join(homedir(),'.maintenance-desk'));
+  const server=build(process.env,demo);
+  server.listen(port,'127.0.0.1',()=>{
+    if(!demo) requestStartupBackup();
+    console.log(demo?'Temporary sample':'Maintenance',
+      !demo && process.env.CMMS_ORIGIN||'http://127.0.0.1:'+server.address().port);
+  });
 }

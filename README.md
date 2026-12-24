@@ -39,13 +39,24 @@ Visit [Maintenance](http://127.0.0.1:4388/). For more users supply a JSON object
 
 Run `npm run build` to syntax-check and copy the application into `dist/Maintenance`. Windows also creates `dist/Maintenance.zip`. Extract before starting. Node.js 24 is required on the destination computer.
 
-Central Storage Backup does not currently list Maintenance among its supported apps. Run the following under the server account with the same CMMS_HOME. Choose a protected location on a separate drive.
+### Central Storage Backup on Windows
+
+1. If you already have [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup), update it to a version supporting Maintenance. Setup preserves existing installations and schedules. Otherwise the bundled installer verifies and extracts CentralStorage.zip beside Maintenance. Setup may download Node 24 and Python 3.13+ if needed.
+2. Run **Install.cmd** under the Windows account that runs Maintenance. Direct `npm install` also requests setup. Start **Launch.cmd** with the intended CMMS_HOME. A normal server launch requests a suite backup after the server starts listening. Setup failures leave Maintenance running. Check Central before relying on coverage.
+3. In Central, run `python live.py check` and look for both `projects/Maintenance` and `maintenance/desk.sqlite`. Confirm a verified archive under `%USERPROFILE%\Central Storage Backups`. Central remembers the active data folder for scheduled backups. Keep one active plant per account and store credentials outside the project. Central includes the project files in the archive.
+4. For a drill, use Central to restore into a new folder. Set `$env:CENTRAL_BACKUP_ON_START='0'` before launching the recovered server so the drill cannot change the registered home. Point CMMS_HOME at the recovered `data\maintenance` directory, use a separate port and leave Workflow disconnected. Check a known order, its parts and its cost.
+
+Demo mode skips registration and backup. Setting `CENTRAL_BACKUP_ON_START=0` or `CI=true` skips Windows setup and launch requests. Existing scheduled tasks continue independently.
+
+### Standalone snapshots
+
+For an additional snapshot, run the following under the server account with the same CMMS_HOME. Choose a protected location on a separate drive.
 
 ```powershell
 npm run backup -- "E:\Plant backups"
 ```
 
-Each run writes a new folder with a consistent SQLite snapshot, even while the app is running. Use only copies reported as verified. Keep the server configuration separately. For a recovery drill, copy the snapshot into a new empty folder, set CMMS_HOME to that folder and CMMS_PORT to an unused port, and start with Workflow and model settings unset. Compare equipment, work orders and stock. Stop both servers before switching the live CMMS_HOME to a verified copy. Preserve the old folder and reconcile any outstanding Workflow handoffs before resuming sends.
+Each run writes a new folder with a consistent SQLite snapshot, even while the app is running. Use only copies reported as verified. Keep the server configuration separately. Follow the drill above using the snapshot folder as CMMS_HOME. Stop both servers before switching the live CMMS_HOME to a verified copy. Preserve the old folder and reconcile any outstanding Workflow handoffs before resuming sends.
 
 ## Connect Workflow
 
@@ -81,6 +92,8 @@ Opening or refreshing the desk and saving changes checks for due work in the nex
 Optional local analysis uses an already installed Ollama model on 127.0.0.1:11434. Use a local-only Ollama installation with cloud features disabled. Set CMMS_MODEL to the installed tag, for example qwen3:8b. Only an explicit request submits the selected machine name, symptoms, last five readings and up to five completed jobs. Answers are advisory and are never executed. Follow approved plant procedures and manufacturer guidance.
 
 ## Verification
+
+Run `python test_central.py` with Python 3.13+ and Node 24 for the bundled backup drill. It uses temporary servers, a simulated startup request and a real Central archive and restore. No scheduled task is created. To refresh the bundled installer, run `python bundle.py Maintenance ../Maintenance` from a current sibling Central checkout, then rebuild and rerun the drill.
 
 Run `npm test`. To include the real Workflow integration test, set WORKFLOW_SOURCE to an absolute path to a trusted Workflow checkout before running tests. It creates a temporary fictional site and board, checks six feeds, retries each task and rejects a wrong site. It never needs real account credentials. Local AI tests use a simulated response.
 
