@@ -5,11 +5,11 @@ If you used the suite installer, updates arrive by themselves. Your records aren
 ![How an update reaches your PC: a new version on GitHub, a quiet look every 15 minutes, a backup, the program files are swapped, and the app restarts when its pages are idle.](images/updates.png)
 
 > [!NOTE]
-> We've tested the pieces of this on made-up installations, but haven't yet watched an automatic update arrive on a real Windows PC. If one doesn't go as described, please [tell us](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/issues).
+> On December 24, 2026, a clean Windows machine at GitHub updated itself from an older release, with nobody at the keyboard. Every app got its new version, the app that was open came back by itself, and its records were still there. We haven't watched one on an ordinary office PC yet. If yours doesn't go as described, please [tell us](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/issues).
 
 ## What happens
 
-1. **A new version is built** when an app changes and its tests pass. An app whose tests fail, or take too long, stays at its last good version, and the others go ahead. All the programs go into one download.
+1. **A new version is prepared** when an app changes and its tests pass. An app whose tests fail, or take too long, stays at its last good version, and the others go ahead. All the programs go into one download. No PC sees it until we publish it.
 2. **Your PC looks for it** when you sign in to Windows, and every 15 minutes after that. The first look is about two minutes after the install.
 3. **It checks the download** against the fingerprint GitHub publishes with it.
 4. **It makes a full backup.** If the backup fails, nothing is changed, and it tries again later.
@@ -18,7 +18,7 @@ If you used the suite installer, updates arrive by themselves. Your records aren
 
 ## What people notice
 
-For a moment, open pages say **Applying update. Your work will reopen automatically.** A form someone was filling in comes back as it was. A page that wasn't being used simply reloads.
+For a moment, open pages say **Applying update. Your work will reopen automatically.** A form someone was filling in comes back as it was. A page that wasn't being used simply reloads. Payroll doesn't keep half-filled forms, because they hold wages. It waits until they're saved or closed, and then everyone signs in again.
 
 After such a restart the black window is gone, and the app runs without one. Closing Windows or signing out still ends it. To stop it yourself, see [Stop an app that has no window](troubleshooting.md#stop-an-app-that-has-no-window).
 
@@ -56,12 +56,12 @@ Switch the task off, but don't delete it. The backup keeps a copy of it too, and
 
 ## Add an app that's new in the suite
 
-Updates bring new versions of the apps you have. They don't put a new app on your PC. On December 24, 2026, three joined the suite: Maintenance, Compliance & Safety, and Continuing Education & Training.
+Updates bring new versions of the apps you have. They don't put a new app on your PC. On December 24, 2026, four joined the suite: Maintenance, Compliance & Safety, Continuing Education & Training, and Payroll. Payroll is the newest, and comes with every release after suite-50.
 
 1. Look at the [status](#see-what-happened) and wait until it says **All enrolled apps current**.
 2. Download and run [the installer](install.md#1-run-the-installer) once more. It adds the apps that are missing, with their place in the Start menu, and leaves the others and your records alone.
 
-From then on they get updates too. [What the three are for](suite.md#three-more-in-the-suite)
+From then on they get updates too. [What the four are for](suite.md#four-more-in-the-suite)
 
 ## Without the suite
 

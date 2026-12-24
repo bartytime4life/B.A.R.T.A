@@ -5,7 +5,7 @@
 param([string]$Package, [switch]$Quiet)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'  # The progress bar makes large downloads very slow.
-$project = 'bartytime4life/B.A.R.T.A'
+$project = 'bartytime4life/Business-Central-storage-Backup'
 $asset = 'BusinessSuiteUpdate.zip'
 $stage = Join-Path ([IO.Path]::GetTempPath()) ('Business-' + [guid]::NewGuid().ToString('N'))
 $result = 1

@@ -80,6 +80,7 @@ It makes a new folder and changes nothing else.
 | `data\maintenance` | `.maintenance-desk` in your user folder |
 | `data\safety` | `Business Suite Data\Safety` in your user folder |
 | `data\training` | `Business Suite Data\Training` in your user folder |
+| `data\payroll` | `Business Suite Data\Payroll` in your user folder |
 
 Apps you don't use have no folder in it. The other three aren't records: `data\projects` holds the programs, `data\drafts` the forms that weren't saved yet, and `data\central` the backup's own settings and a list of where everything was.
 
@@ -97,7 +98,7 @@ Open **Central Storage Backup** and read the result. Nothing is lost when one fa
 | **Configured site roots disagree** | The apps point at different folders. Give every `…_DATA_ROOT` setting [the same one](install.md#tell-the-apps-where-it-is) |
 | **Missing** and a name | A file or folder that the backup counts on was moved or deleted. Put it back. If you took an app off on purpose, [tell the backup too](uninstall.md#remove-only-this-app) |
 | **Missing site/…** or **Missing sales/…** | A backup program from before December 24, 2026 stops at an app that nobody has opened yet. Open that app once and choose **Back up now**. Then an update can bring the newer program, which doesn't mind |
-| **Previously protected databases missing** | Records that were backed up before are gone. Find out why before you do anything else |
+| **Previously protected databases missing** | Records that were backed up before are gone. Find out why before you do anything else. There's one harmless case: every name it lists is in a `backups` folder and has a date in it. Some apps clear out their own old copies, and the backup program in suite-50 and older misses them. Then rename `status.json` in `%USERPROFILE%\Central Storage Backups` to `status-old.json` and choose **Back up now** |
 | **Previously protected projects missing** | The same, for an app's program folder |
 | **Previously protected Central registration or task is missing** | Someone deleted the update task or one of the backup's own lists. [Run the installer](install.md#1-run-the-installer) again, then **Back up now** |
 | **Finish the interrupted suite update first** | An update stopped halfway. The next look puts that right by itself, within 15 minutes, while you're signed in to Windows |

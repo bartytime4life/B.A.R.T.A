@@ -65,7 +65,7 @@ Those two bars answer most of the questions people walk to the dock with. Is it 
 
 ## One dock, seven apps, no retyping
 
-![Map of the suite. Purchasing Manager sends orders to expect and gets back what arrived. Production Demand Desk sends sales to ship and gets back what left or returned. Accounting sends ship-to addresses and gets back what to invoice. Sales, Operations and Workflow read what happened. Maintenance, Compliance & Safety, and Continuing Education & Training come with the suite and keep to themselves.](docs/images/suite-map.png)
+![Map of the suite. Purchasing Manager sends orders to expect and gets back what arrived. Production Demand Desk sends sales to ship and gets back what left or returned. Accounting sends ship-to addresses and gets back what to invoice. Sales, Operations and Workflow read what happened. Maintenance, Compliance & Safety, Continuing Education & Training, and Payroll come with the suite and keep their own records.](docs/images/suite-map.png)
 
 Shipping & Receiving is one of seven apps that share one folder on your PC. Use it with Purchasing Manager alone, or with all of them.
 
@@ -78,7 +78,7 @@ Shipping & Receiving is one of seven apps that share one folder on your PC. Use 
 | [Operations](https://github.com/bartytime4life/Operations) | Nothing. It only reads | Dock records to compare with everyone else's |
 | [Workflow](https://github.com/bartytime4life/Workflow) | Nothing. It only reads | Tasks for people, such as “Pack and ship sale” |
 
-Three more come with the suite and keep to themselves: [Maintenance](https://github.com/bartytime4life/Maintenance) for equipment and repairs, [Compliance & Safety](https://github.com/bartytime4life/compliance-safety) for incidents and inspections, and [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training) for who has passed what, and when it has to be renewed.
+Four more come with the suite and keep their own records: [Maintenance](https://github.com/bartytime4life/Maintenance) for equipment and repairs, [Compliance & Safety](https://github.com/bartytime4life/compliance-safety) for incidents and inspections, [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training) for who has passed what and when it runs out, and [Payroll](https://github.com/bartytime4life/Payroll) for hours, pay and payroll taxes.
 
 Here is one order going through all of them. The numbers are from a real run with made-up data.
 
@@ -118,7 +118,7 @@ Because the files are plain, your own numbers are easy to use. This chart comes 
 
 ## Get started
 
-1. Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1), then right-click it and choose **Run with PowerShell**. It installs the ten apps and their backup for your Windows account. Windows may warn you first, because the installer isn't signed.
+1. Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1), then right-click it and choose **Run with PowerShell**. Windows asks if you want to open it, because the script isn't signed yet. Choose **Open**, and it installs the apps and their backup for your Windows account.
 2. Choose **Start → Business Suite → Connect the apps**. It asks for a folder, your business name and your time zone, and sets up every app that shares records.
 3. Open **Start → Business Suite → Shipping & Receiving**, then <http://127.0.0.1:4340> in your browser, and create the first account.
 
@@ -154,11 +154,11 @@ This is young software, so here is what has been checked and what hasn't.
 | --- | --- |
 | The app's own rules | About 80 automated tests on Windows and Linux, plus browser checks at phone, tablet and desktop sizes, on every pull request and push to main |
 | The seven connected apps together | One made-up order followed from quote to invoice through the real apps, on Linux, on December 23, 2026 |
-| The Windows installer | Each change to it installs every app, twice, on one of GitHub's Windows machines. We haven't yet tried it on an ordinary office PC, or tested a real update from one release to the next, or an uninstall |
+| Installing, updating and removing on Windows | Each change to the installer is tried on one of GitHub's Windows machines. On December 24, 2026, [a script](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/development.md#the-windows-walkthrough) went through the whole life of the suite on a clean one, signed in as an ordinary user. It installed the suite, opened the apps, got an automatic update from an older release, took everything off, and brought it back from a backup. Nobody has done this by hand on an office PC yet |
 | **Connect the apps** | Its settings and refusals are tested on one of GitHub's Windows machines. We haven't yet clicked through it by hand |
 | UPS WorldShip and FedEx Ship Manager | Tested with sample files, not with the real programs yet |
 | Ask Qwen | Its limits are tested with a stand-in for the model. We haven't measured how good a real model's answers are |
-| Installer signature | Not signed, so Windows may warn before running it |
+| Installer signature | Not signed yet, so Windows asks before running it |
 | Money and addresses | US dollars, and US addresses for carrier labels |
 
 Found a problem or have a question? [Open an issue](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/issues). Issues are public, so leave out customer names and addresses.

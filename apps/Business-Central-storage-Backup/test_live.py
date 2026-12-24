@@ -252,6 +252,27 @@ class Online(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Previously protected databases"):
             live.archive(live.discover(self.base, self.base, {}), self.store, False, info["databases"])
 
+    def test_dated_copies_may_go(self):
+        # Purchasing and Shipping keep 14 days, and the Demand Desk thins its copies out during the day.
+        app = self.base / "rotating"
+        (app / "backups").mkdir(parents=True)
+        names = ["purchasing.sqlite", "backups/purchasing.sqlite.2026-12-10.sqlite", "backups/shipping.2026-12-10.sqlite",
+                 "backups/desk-2026-12-10T08-00-00-000Z.sqlite", "backups/purchasing.sqlite.2026-12-24.sqlite"]
+        for name in names:
+            with closing(sqlite3.connect(app / name)) as db:
+                db.execute("CREATE TABLE a(n)")
+                db.commit()
+        paths = {"projects/Purchasing Manager": app}
+        _, info = live.archive(paths, self.store, False)
+        self.assertEqual(len(info["databases"]), 5)
+        for name in names[1:4]:
+            (app / name).unlink()
+        _, after = live.archive(paths, self.store, False, info["databases"], info["projects"])
+        self.assertEqual(len(after["databases"]), 2)
+        (app / names[0]).unlink()
+        with self.assertRaisesRegex(ValueError, "Previously protected databases"):
+            live.archive(paths, self.store, False, info["databases"], info["projects"])
+
     def test_legacy_projects(self):
         paths = {k:v for k,v in self.paths.items() if k in {"projects/" + app for app in live.CORE_PROJECTS}}
         package, info = live.archive(paths, self.store, False)

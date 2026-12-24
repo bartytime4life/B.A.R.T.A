@@ -30,6 +30,10 @@ button:hover,.button:hover{background:#08534f}button:disabled{opacity:.55}
 header button{margin-left:12px;background:#264451;font-size:13px}
 form{grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));align-items:end;margin-top:14px}
 label{font-size:13px;font-weight:600}input,select,textarea{color:#173441;width:100%;display:block;margin-top:4px;font-size:16px;font-weight:400}
+/* On iPads and iPhones Safari draws a date field as a button, wider than its column.
+   Without that look the date would still be centered, and an empty field would shrink. */
+input[type=date]{-webkit-appearance:none;appearance:none}
+input::-webkit-date-and-time-value{min-height:1lh;text-align:left}
 .check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}.check input{width:20px;min-height:20px;margin:0}
 textarea,.wide{grid-column:1/-1}summary{cursor:pointer;font-weight:700}img{width:165px}
 .map{background:#14313e;border-radius:10px;display:block;width:100%;margin-top:14px}

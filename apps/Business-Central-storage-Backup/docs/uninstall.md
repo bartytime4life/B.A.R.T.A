@@ -79,10 +79,11 @@ Keep `Central Storage Backups`. It holds your old copies and drafts. Leave the p
 | Records outside the programs | `.sales` (or an older folder ending in `-sales`), `.workflow`, `.maintenance-desk` and `Business Suite Data` in your user folder |
 | Records that apps shared | Your shared folder, such as `C:\SiteData` |
 | Backups and drafts | `Central Storage Backups` in your user folder |
+| The Demand Desk's sign-in to a cloud drive, if you connected one | `rclone` in `%APPDATA%`. Keep it if you use rclone for something else. |
 | Cloud copies | `Central Storage Backups` and `Business Suite Drafts` in Dropbox, Google Drive or OneDrive |
 
 You may have to keep business records for years. When you are sure, delete these too. It can't be undone.
 
 ## How this was tested
 
-What a missing folder does to the backup, and how to clear it, was reproduced with Central's own archive code and made-up data on Linux, for Maintenance, Compliance & Safety, and Training. The Windows steps follow the installer's scripts and have not been run from start to finish on a Windows PC. Keep the ZIP from step 1.
+What a missing folder does to the backup, and how to clear it, was reproduced with Central's own archive code and made-up data on Linux, for Maintenance, Compliance & Safety, and Training. The Windows steps for the whole suite were run on 24 December 2026 by [a script](../suite/walkthrough) on a clean Windows Server 2025 machine with an ordinary user account, signing out instead of restarting. Nobody has gone through them by hand on a Windows 10 or 11 PC yet. Keep the ZIP from step 1.
