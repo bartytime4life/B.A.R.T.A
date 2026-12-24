@@ -66,3 +66,17 @@ A draft can help someone resume an edit. It cannot replace the saved order datab
 - [ ] Assign someone to review failures and storage space. Agree on how long to keep the unencrypted archives.
 
 [Windows installer and checksums](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest) · [Full operator guide](../README.md#operator-guide)
+
+## Try the other teams’ demos
+
+Choose a question your team hears often. On GitHub, select **Download raw file** for the interactive example and open the saved HTML in a browser. Each exercise runs independently with fictional records.
+
+| Customer question | Offline example | Printable overview |
+| --- | --- | --- |
+| Where are the rest of my bikes? | [Sales order review](https://github.com/bartytime4life/Sales/blob/main/docs/order-review.html) | [Sales PDF](https://github.com/bartytime4life/Sales/blob/main/docs/sales-brief.pdf) |
+| Which delivery dates depend on new parts? | [Demand Desk supply comparison](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/compare.html) | [Planning PDF](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/buyer-brief.pdf) |
+| How much of the order is still open? | [Purchasing Manager partial delivery](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/Tour.html) | [Purchasing PDF](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/brief.pdf) |
+| How many tires arrived undamaged? | [Shipping & Receiving dock count](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/blob/main/docs/dock-count.html) | [Dock PDF](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/blob/main/docs/brief.pdf) |
+| Why flag a bill below the order total? | [Operations invoice review](https://github.com/bartytime4life/Operations/blob/main/docs/bill-review.html) | [Operations PDF](https://github.com/bartytime4life/Operations/blob/main/docs/Operations-brief.pdf) |
+| What does the customer owe after a deposit? | [Ledger payment example](https://github.com/bartytime4life/Accounting/blob/main/docs/payment.html) | [Ledger PDF](https://github.com/bartytime4life/Accounting/blob/main/docs/ledger-overview.pdf) |
+| Who’s following up on the late delivery? | [Workflow shift timeline](https://github.com/bartytime4life/Workflow/blob/main/docs/late-delivery.html) | [Workflow PDF](https://github.com/bartytime4life/Workflow/blob/main/docs/workflow-brief.pdf) |
