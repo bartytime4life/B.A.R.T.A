@@ -312,6 +312,24 @@ test('refuse an older database unchanged and keep Workspace storage out of site 
   assert.deepEqual(readFileSync(path),before);
 });
 
+for (const mode of ['matching','changed','expired']) {
+  test('Drive Operations summary with ' + mode + ' evidence', async t => {
+    const {root,start}=workspace(t);
+    saveReport(root);
+    const dir=join(root,'reconcile'), source=join(dir,readdirSync(dir)[0]);
+    const saved=JSON.parse(readFileSync(source));
+    rmSync(source);
+    saved.sourceDigest=mode==='changed' ? '0'.repeat(64) : saved.digest;
+    saved.digest='2'.repeat(64);
+    saved.controlsAsOf=mode==='expired' ? '2001-01-01' : null;
+    writeFileSync(join(dir,'operations-'+saved.today+'-'+saved.digest+'.json'),JSON.stringify(saved));
+    const api=(await start())();
+    await api('/api/setup',manager);
+    const {body}=await api('/api/state');
+    assert.equal(body.feeds.operations.stale,mode!=='matching');
+  });
+}
+
 test('an Operations summary from older inputs cannot erase a current exception', async t => {
   const {root,start}=workspace(t);
   saveReport(root);

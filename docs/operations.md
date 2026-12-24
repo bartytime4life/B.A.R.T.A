@@ -1,5 +1,7 @@
 # Bundled Operations checks
 
+When Operations saves a Drive-backed report, Workflow compares its optional `sourceDigest` with the four local outboxes. The full `digest` still identifies the saved file and includes any additional evidence. Older reports continue to use `digest` for both purposes. Changed source files or expired dated controls cause Workflow to recalculate from local records. Workflow does not fetch private financial evidence from Drive.
+
 Workflow notices when two apps disagree because it carries the same checks as [Operations](https://github.com/bartytime4life/Operations). You do not need Operations for that. [What creates a task](tasks.md) explains the tasks they lead to. This page is for developers who refresh the copy.
 
 The files come from [bartytime4life/Operations at 29af8058266793918bf54cf5b066cef7a583e257](https://github.com/bartytime4life/Operations/tree/29af8058266793918bf54cf5b066cef7a583e257). Workflow includes the six unchanged modules needed to read and reconcile published outboxes and the complete [0.2.3 alignment contract](alignment/README.md).
