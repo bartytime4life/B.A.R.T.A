@@ -38,7 +38,7 @@ Run the [Windows suite installer](https://github.com/bartytime4life/Business-Cen
 
 On Windows a normal start requests a Central Storage Backup in addition to scheduled backups. Demo mode skips registration and backup. Set CENTRAL_BACKUP_ON_START=0 to disable startup requests, including during recovery tests. Scheduled tasks run independently. Central archives may include sensitive notes and copy them to configured sync destinations. Check those destinations before entering real data.
 
-Use an absolute SAFETY_HOME for a custom location. On startup Central registers the location in **Central Storage Backups/safety.json** under your profile so scheduled tasks can find it. Check Central's **python live.py check** output for **safety/safety.sqlite** and verify a new archive. Recover into a new directory, then point SAFETY_HOME at a private copy of **data/safety** with startup backups disabled. Check the activity log before returning to service. Unsaved forms are excluded.
+Use an absolute SAFETY_HOME for a custom location. On startup Central registers the location in **Central Storage Backups/safety.json** under your profile so scheduled tasks can find it. Check Central's **python live.py check** output for **safety/safety.sqlite** and verify a new archive. Recover into a new directory, then point SAFETY_HOME at a private copy of **data/safety** with startup backups disabled. Check the activity log before returning to service. Unsaved edits are stored separately from the posted register.
 
 ### Optional Workflow handoff
 
@@ -58,3 +58,11 @@ If delivery is uncertain, check Workflow for the CS reference before editing or 
 ## Development
 
 Run **node --test** for storage, validation, recurrence, HTTP and simulated Workflow tests. Run **node --check public/app.js** to check browser syntax. CI runs on Windows and Linux. The launcher, local HTTP serving pattern and date helpers follow Continuing Education & Training. The optional handoff follows Maintenance and Workflow's manual task contract.
+
+## Updates and draft recovery
+
+Save your work and relaunch once when upgrading from a version without restart support. After that, enrolled Business Suite installations restart automatically after updates when requests finish and open tabs are ready. Bring suspended tabs to the foreground if an update waits. Restart standalone servers manually.
+
+New records, notes and revisions can be recovered in the same Safety register. Safety uses a shared local register without individual logins. Anyone using that register can see its drafts.
+
+Open **Central Storage Backup > Draft recovery** to mirror local drafts to a private Google Drive for desktop folder. Anyone with folder access can read these files. Offline edits retry when the folder returns. Use **Drafts** to resume or discard an edit. When saved data has changed, copy the draft text into a fresh form after reviewing the current record. Recovery never submits a form. Demo edits are excluded.

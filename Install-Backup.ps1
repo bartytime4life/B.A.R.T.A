@@ -3,7 +3,7 @@ param([switch]$StartBackup)
 $ErrorActionPreference = 'Stop'
 if ($env:CENTRAL_BACKUP_ON_START -eq '0' -or $env:CI -eq 'true') { return }
 $app = 'Compliance & Safety'
-$hash = 'ac10a4b66263bc881ec4a923454baecae18d3552eac370846ddb2ea6b05abec6'
+$hash = '1c2c924a7cfe06526dd522b44e72c428c192aee472f877fa654822d65da54a7c'
 $taskName = 'Central Storage Backup'
 $parent = Split-Path -Parent $PSScriptRoot
 $account = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -63,6 +63,9 @@ try {
     # Older Central Storage checkouts resolve python.exe from the process PATH.
     $env:Path = (Split-Path -Parent $python) + ';' + $env:Path
     $live = Join-Path $target 'live.py'
+    if ($app -eq 'Continuing Education & Training' -and !(Select-String -LiteralPath $live -SimpleMatch 'import TRAINING_DB' -Quiet)) {
+        throw "Update Central Storage Backup at $target for Training support, then rerun Install.cmd."
+    }
     if ($app -eq 'Maintenance' -and !(Select-String -LiteralPath $live -SimpleMatch 'maintenance_source(' -Quiet)) {
         throw "Update Central Storage Backup at $target for Maintenance support, then rerun Install.cmd."
     }

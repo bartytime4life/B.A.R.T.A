@@ -6,6 +6,8 @@ import {spawn} from 'node:child_process'
 import {pathToFileURL} from 'node:url'
 import {openStore, Invalid} from './store.mjs'
 import {seed} from './demo.mjs'
+import watchUpdates from './suite-restart.cjs'
+import drafts from './suite-drafts.cjs'
 import requestStartupBackup from './central-backup.cjs'
 
 const assets=new Map(['index.html','app.js','domain.js','style.css'].map(file=>[
@@ -13,7 +15,7 @@ const assets=new Map(['index.html','app.js','domain.js','style.css'].map(file=>[
   [readFileSync(new URL('./public/'+file,import.meta.url)),file.endsWith('js')?'text/javascript':file.endsWith('css')?'text/css':'text/html']
 ]))
 export function serve(store,demo) {
-  return createServer(async(req,res)=>{
+  const server=createServer(async(req,res)=>{
     const host='127.0.0.1:'+req.socket.localPort
     function send(status,data,type='application/json') {
       res.writeHead(status,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store',
@@ -23,6 +25,10 @@ export function serve(store,demo) {
     try {
       if(req.headers.host!==host) return send(403,{error:'Use the local address.'})
       if(req.method==='GET' && assets.has(req.url)) return send(200,...assets.get(req.url))
+      if(!demo && req.url==='/api/suite-drafts'){
+        if(req.headers.origin!=='http://'+host) return send(403,{error:'Use the Safety page.'})
+        return drafts(req,res,['Compliance & Safety','local',store.workspace])
+      }
       if(req.url!=='/api' || !['GET','POST'].includes(req.method)) return send(404,{error:'Unknown route.'})
       if(req.method==='POST') {
         if(req.headers.origin!=='http://'+host || req.headers['content-type']!=='application/json')
@@ -35,7 +41,7 @@ export function serve(store,demo) {
         }
         await store.write(JSON.parse(raw)??{})
       }
-      send(200,{...store.read(),demo})
+      send(200,{...store.read(),demo,workspace:demo?undefined:store.workspace})
     } catch(e) {
       if(e instanceof Invalid) return send(e.status,{error:e.message})
       if(e instanceof SyntaxError) return send(400,{error:'Invalid request.'})
@@ -43,6 +49,8 @@ export function serve(store,demo) {
       send(500,{error:'Could not access safety records. Refresh and check storage.'})
     }
   })
+  server.suiteBusy=store.busy
+  return server
 }
 
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
@@ -63,6 +71,8 @@ if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
   if(demo) await seed(store)
   const port=Number(process.env.SAFETY_PORT || (demo?4411:4410))
   const server=serve(store,demo)
+  if(!demo) watchUpdates('Compliance & Safety',{busy:()=>server.suiteBusy()})(server)
+  server.once('close',()=>store.close())
   server.listen(port,'127.0.0.1',()=>{
     const url='http://127.0.0.1:'+server.address().port
     console.log(demo?'Sample data • resets on exit':home,url)

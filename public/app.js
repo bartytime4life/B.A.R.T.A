@@ -73,9 +73,9 @@ function panel(html){
   $('#dialogTitle').focus()
 }
 $('#dismiss').onclick=()=>modal.close()
-$('#add').onclick=()=>{
+function newRecord(){
   panel(`<h2 tabindex="-1" id="dialogTitle">New record</h2>
-  <form id="new">
+  <form id="new" data-draft="new">
   <label>Type<select name="kind">${options(kinds)}</select></label>
   <label>Priority<select name="priority">${options(priorities)}</select></label>
   <label class="wide">Title<input required name="title" maxlength="110"></label>
@@ -93,6 +93,7 @@ $('#add').onclick=()=>{
     $('#repeat select').value='0'
   }
 }
+$('#add').onclick=newRecord
 function detail(id){
   const r=state.rows.find(r=>r.id===id)
   const active=r.status!=='Closed'
@@ -102,12 +103,12 @@ function detail(id){
     .filter(([,v])=>v).map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
     ${[r.previous,r.next].filter(Boolean).map(n=>`<button data-id="${n}">Related · ${n}</button>`).join('')}
     <p>${esc(r.description)}</p>
-    ${active?`<form data-id-record="${id}">
+    ${active?`<form data-draft="note" data-record="${id}" data-id-record="${id}">
     <label class="wide">Progress note or closure evidence<textarea name="note" maxlength="1200" required></textarea></label>
     <div class="wide actions"><button value="note">Add note</button>
     ${r.status==='Open'?'<button value="start">Start work</button>':''}
     <button class="primary" value="close">Close record</button></div></form>
-    <details><summary>Change owner or due date</summary><form data-id-record="${id}">
+    <details><summary>Change owner or due date</summary><form data-draft="revise" data-record="${id}" data-id-record="${id}">
     <label>Owner<input name="owner" maxlength="80" value="${esc(r.owner)}" required></label>
     <label>Due date<input name="due" type="date" value="${r.due}" required></label>
     <label class="wide">Reason<input name="note" maxlength="1200" required></label>
@@ -127,15 +128,17 @@ document.addEventListener('click',e=>{
 modal.onsubmit=e=>{
   e.preventDefault()
   const data=Object.fromEntries(new FormData(e.target))
-  if(e.target.id==='new') save({...data,repeat:+data.repeat,action:'create'})
-  else save({...data,id:e.target.dataset.idRecord,action:e.submitter.value})
+  if(e.target.id==='new') save({...data,repeat:+data.repeat,action:'create'},e.target)
+  else save({...data,id:e.target.dataset.idRecord,action:e.submitter.value},e.target)
 }
-async function save(change){
+async function save(change,form){
   if(busy) return
   busy=true
   $('#warning').textContent='Saving…'
   try{
     await api(change)
+    if(form) window.suiteDrafts?.discard(form)
+    startDrafts()
     if(change.action==='create'){history=false;reset();detail(state.rows.at(-1).id)}
     else {render();detail(change.id)}
   }catch(e){$('#warning').textContent=e.message}
@@ -152,4 +155,22 @@ $('#export').onclick=()=>{
   a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
-try{await api();render()}catch(e){$('#error').textContent=e.message}
+window.suiteEditor={busy:()=>busy}
+function startDrafts(){
+  if(state.demo) return
+  window.suiteDrafts?.start(['Compliance & Safety','local',state.workspace],state.version,{
+    actions:['new','note','revise'],
+    open({action,record}){
+      if(action==='new') newRecord()
+      else {
+        if(!state.rows.some(r=>r.id===record && r.status!=='Closed')) return false
+        detail(record)
+      }
+      return true
+    },
+    after(form){
+      if(form.id==='new') $('#repeat').hidden=!['Obligation','Inspection'].includes(form.elements.kind.value)
+    }
+  })
+}
+try{await api();render();startDrafts()}catch(e){$('#error').textContent=e.message}

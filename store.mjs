@@ -22,6 +22,10 @@ function date(value) {
 
 export function openStore(file,env={}) {
   const db=new DatabaseSync(file)
+  // Keep draft ownership stable across database restores and folder moves.
+  db.exec('CREATE TABLE IF NOT EXISTS draft_workspace (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL)')
+  db.prepare('INSERT OR IGNORE INTO draft_workspace VALUES(1,?)').run(randomUUID())
+  const workspace=db.prepare('SELECT value FROM draft_workspace WHERE id=1').get().value
   db.exec(`CREATE TABLE IF NOT EXISTS register (
     id INTEGER PRIMARY KEY CHECK(id=1), version INTEGER NOT NULL, data TEXT NOT NULL);
     INSERT OR IGNORE INTO register VALUES(1,0,'{"rows":[],"events":[]}')`)
@@ -94,5 +98,5 @@ export function openStore(file,env={}) {
       .run(JSON.stringify({rows,events}),version)
     if(!result.changes) throw conflict()
   }
-  return {read,write,close:()=>db.close()}
+  return {workspace,busy:()=>writing,read,write,close:()=>db.close()}
 }
