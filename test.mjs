@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { calculate, exportActions } from "./desk/planning.mjs";
 import { parseCSV, blank, merge, day, invoiceStatus } from "./model.mjs";
+import { guides } from "./assets/help.mjs";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 const list = calculate(JSON.parse(readFileSync("desk/demo.json"))).actions;
 const db = blank();
@@ -249,6 +250,109 @@ try {
     const settled = await state(p);
     assert.equal(settled.db.inventory[0].onHand, 9);
     assert.deepEqual(settled.db.receipts, received.db.receipts);
+  });
+  await test("find a guide and read it, even when one is slow or missing", async (t) => {
+    const { base, change, password } = await arrivalWorkspace(t);
+    await change({
+      ...{ type: "invite", role: "Supplier", supplier: "Example Rim Co." },
+      ...{ name: "Rim desk", login: "rims", password },
+    });
+    const p = watch(await browser.newPage());
+    t.after(() => p.close());
+    await p.setViewportSize({ width: 1600, height: 800 });
+    await p.goto(base + "/#Receiving");
+    await fill(p, "login", "pat");
+    await fill(p, "password", password);
+    await click(p, "Sign in");
+    const heading = (name) => p.getByRole("heading", { name, exact: true });
+    // Waits until a heading of the guide is on the screen, or has left it.
+    const seen = (name, there = true) =>
+      p.waitForFunction(
+        ([name, there]) => {
+          const all = [...document.querySelectorAll(".guide :is(h1, h2, h3)")];
+          const h = all.find((h) => h.textContent === name);
+          const top = h?.getBoundingClientRect().top;
+          return h && (top >= 0 && top < innerHeight) === there;
+        },
+        [name, there],
+      );
+    const open = (id) => p.evaluate((id) => (location.hash = "Help/" + id), id);
+
+    // A page leads to the part of a guide that explains it.
+    await click(p, "Help with this page");
+    await seen("Book in a delivery");
+    // The same link works again after scrolling away.
+    const part = p
+      .getByRole("navigation", { name: "On this page" })
+      .getByRole("link", { name: "Inspect goods", exact: true });
+    for (let n = 0; n < 2; n++) {
+      await part.click();
+      await seen("Inspect goods");
+      await p.evaluate(() => scrollTo(0, 0));
+      await seen("Inspect goods", false);
+    }
+
+    // A slow guide does not replace the one that was asked for after it.
+    let send;
+    const held = new Promise((ok) => (send = ok));
+    await p.route("**/docs/help/install.md", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await open("uninstall");
+    await heading("Uninstall").waitFor();
+    const slow = p.waitForRequest("**/docs/help/install.md");
+    await open("install");
+    await slow;
+    await open("uninstall");
+    const arrived = p.waitForResponse("**/docs/help/install.md");
+    send();
+    await (await arrived).finished();
+    await p.waitForTimeout(200);
+    assert.ok(await heading("Uninstall").isVisible());
+
+    // Search says what is wrong, and works again once every guide can be read.
+    let missing = true;
+    await p.route("**/docs/help/glossary.md", (route) =>
+      missing ? route.abort() : route.continue(),
+    );
+    const search = p.getByRole("searchbox", { name: "Search the guides" });
+    await search.fill("restore");
+    await p.getByText(/The guides could not be read/).waitFor();
+    await open("glossary");
+    const back = p.getByRole("link", { name: "All guides", exact: true });
+    await back.waitFor();
+    missing = false;
+    await back.click();
+    await search.fill("restore a backup");
+    const best = p.locator(".found").first();
+    const name = await best.locator("strong").innerText();
+    await best.click();
+    await seen(name);
+
+    // No guide is wider than a phone.
+    await p.setViewportSize({ width: 390, height: 844 });
+    for (const guide of guides) {
+      await open(guide.id);
+      await p.locator("article h1", { hasText: guide.title }).waitFor();
+      assert.ok(
+        await p.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        guide.title + " is wider than a phone",
+      );
+    }
+
+    // A supplier gets one short guide, without ways into the others.
+    await p.context().clearCookies();
+    await p.goto(base);
+    await p.reload();
+    await fill(p, "login", "rims");
+    await fill(p, "password", password);
+    await click(p, "Sign in");
+    await click(p, "Help");
+    await heading("Help for suppliers").waitFor();
+    assert.equal(await p.locator("dialog .guide a").count(), 0);
   });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 960 },

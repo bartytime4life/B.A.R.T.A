@@ -10,6 +10,7 @@ Find what you see on the screen, and what to do about it. Your records are safe 
 | What you see | What to do |
 | --- | --- |
 | **Cannot connect to the shared server** or "This site can't be reached" | The app isn't running. Start it from **Start → Business Suite**, or with `Launch.cmd`, and keep its window open. |
+| **Reconnecting** at the top of the page, or **The guides could not be read** | The page has lost the app, usually because its window was closed. Start it again. The page carries on by itself, and an open form stays. |
 | **Another program is using port 4320** | Something else on this PC uses the same number at the end of its address. Close that program, or [give this app another number](configuration.md#address-and-other-devices). |
 | The window shows another error | Read its last lines, and look for them further down this page. |
 | A message that Windows blocked a script | The download is still marked as coming from the internet. Delete the folder, right-click the ZIP, choose **Properties**, tick **Unblock** and extract it again. |

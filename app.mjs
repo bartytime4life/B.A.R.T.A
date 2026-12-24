@@ -1444,8 +1444,11 @@ function needDetail(r) {
 const guideText = new Map();
 async function readGuide(guide) {
   if (!guideText.has(guide.id)) {
-    const r = await fetch("/docs/" + guide.file);
-    if (!r.ok) throw Error("This guide could not be opened.");
+    const r = await fetch("/docs/" + guide.file).catch(() => {});
+    if (!r?.ok)
+      throw Error(
+        "The guides could not be read. Check that Purchasing Manager is still running, then try again.",
+      );
     guideText.set(guide.id, await r.text());
   }
   return guideText.get(guide.id);
@@ -1524,8 +1527,7 @@ function helpGuide(guide, text) {
       ? '<nav class="onPage" aria-label="On this page"><h6>On this page</h6>' +
         parts
           .map(
-            (s) =>
-              `<a href="#Help/${guide.id}/${s.slug}">${esc(s.title)}</a>`,
+            (s) => `<a href="#Help/${guide.id}/${s.slug}">${esc(s.title)}</a>`,
           )
           .join("") +
         "</nav>"
@@ -1535,29 +1537,37 @@ function helpGuide(guide, text) {
 }
 // Help is made of plain links, so it can stay as it is while other people's
 // changes redraw the rest of the screen.
+let reading;
 async function helpPage([id = "", part = ""]) {
   const main = $("main"),
     guide = help.guides.find((g) => g.id === id),
     at = [guide?.id || "", part].join("/");
   icons();
+  reading = at;
   if (main.firstElementChild?.dataset.help === at) return;
-  let html;
+  let html,
+    done = at;
   try {
     html = guide ? helpGuide(guide, await readGuide(guide)) : helpHome();
   } catch (e) {
-    html = '<p class="empty">' + esc(e.message) + "</p>";
+    html = `<p class="empty">${esc(e.message)}</p><p class="empty"><a href="#Help">All guides</a></p>`;
+    // With no name on it, the page is read again the next time it is asked for.
+    done = "";
   }
   // The person may have moved on while the guide was read.
-  if (page !== "Help" || !location.hash.includes(id)) return;
+  if (page !== "Help" || reading !== at) return;
   document.title =
     (guide ? guide.title + " · Help" : "Help") + " · Purchasing Manager";
-  main.innerHTML = `<div class="help" data-help="${esc(at)}">${html}</div>`;
+  main.innerHTML = `<div class="help" data-help="${esc(done)}">${html}</div>`;
   icons();
   if (guide) followReading(main);
+  scrollToPart(part);
+  main.querySelector("article")?.focus({ preventScroll: true });
+}
+function scrollToPart(part) {
   const heading = part && document.getElementById("help-" + part);
   if (heading) heading.scrollIntoView();
   else scrollTo(0, 0);
-  main.querySelector("article")?.focus({ preventScroll: true });
 }
 // Marks the part being read in "On this page".
 function followReading(main) {
@@ -1575,14 +1585,23 @@ function followReading(main) {
   mark();
 }
 let library;
-async function searchHelp(query) {
-  library ||= Promise.all(
+const readLibrary = () =>
+  (library ||= Promise.all(
     help.guides.map(async (guide) => ({
       guide,
       parts: help.sections(await readGuide(guide)),
     })),
-  );
-  const found = help.find(query, await library);
+  ).catch((e) => {
+    library = null;
+    throw e;
+  }));
+async function searchHelp(query) {
+  let found, trouble;
+  try {
+    found = help.find(query, await readLibrary());
+  } catch (e) {
+    trouble = e.message;
+  }
   if ($("#helpSearch")?.value !== query) return;
   const words = new RegExp(
     "(" + (help.terms(query).join("|") || "$^") + ")",
@@ -1597,19 +1616,28 @@ async function searchHelp(query) {
   $(".help").classList.toggle("searching", !!query.trim());
   $("#helpFound").innerHTML = !query.trim()
     ? ""
-    : found.length
-      ? found
-          .map(
-            ({ guide, part, snippet }) =>
-              `<a class="found" href="#Help/${guide.id}${part.level > 1 ? "/" + part.slug : ""}"><small>${esc(guide.title)}</small><strong>${marked(part.title)}</strong><span>${marked(snippet)}</span></a>`,
-          )
-          .join("")
-      : '<p class="empty">Nothing found for “' +
-        esc(query) +
-        "”. Try fewer or simpler words.</p>";
+    : trouble
+      ? '<p class="empty">' + esc(trouble) + "</p>"
+      : found.length
+        ? found
+            .map(
+              ({ guide, part, snippet }) =>
+                `<a class="found" href="#Help/${guide.id}${part.level > 1 ? "/" + part.slug : ""}"><small>${esc(guide.title)}</small><strong>${marked(part.title)}</strong><span>${marked(snippet)}</span></a>`,
+            )
+            .join("")
+        : '<p class="empty">Nothing found for “' +
+          esc(query) +
+          "”. Try fewer or simpler words.</p>";
 }
 document.addEventListener("input", (e) => {
   if (e.target.id === "helpSearch") searchHelp(e.target.value);
+});
+// The browser does nothing with a link to the address it is already at. Someone who
+// has scrolled away still wants to go back to that heading.
+document.addEventListener("click", (e) => {
+  const link = e.target.closest?.(".help a");
+  if (link?.hash && link.hash === location.hash)
+    scrollToPart(link.hash.split("/")[2]);
 });
 // Suppliers see their own short guide.
 async function supplierHelp() {
