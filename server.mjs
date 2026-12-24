@@ -15,6 +15,8 @@ const types = {
   js: "text/javascript",
   json: "application/json",
   woff2: "font/woff2",
+  md: "text/markdown; charset=utf-8",
+  png: "image/png",
 };
 const port = Number(process.env.PORT || 4320);
 const url = "http://127.0.0.1:" + port;
@@ -46,7 +48,7 @@ async function serve(req, res) {
   try {
     if (
       !type ||
-      !/^\/(desk\/[\w.-]+|assets\/[\w.-]+|app.mjs|model.mjs|intake.mjs|style.css|index.html)$/.test(
+      !/^\/(desk\/[\w.-]+|assets\/[\w.-]+|docs\/(help|reference)\/[\w-]+\.md|docs\/images\/[\w-]+\.png|app.mjs|model.mjs|intake.mjs|style.css|index.html)$/.test(
         file,
       )
     )
@@ -64,14 +66,36 @@ async function serve(req, res) {
     res.end();
   }
 }
-const manage = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
-  ? watchUpdates("Purchasing Manager") : (server) => server;
+const main = Boolean(
+  process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href,
+);
+const manage = main ? watchUpdates("Purchasing Manager") : (server) => server;
+const show = (done = () => {}) => {
+  if (!process.argv.includes("--open")) return done();
+  execFile("rundll32.exe", ["url.dll,FileProtocolHandler", url], done);
+};
 export const server = manage(http.createServer(serve)).listen(port, "127.0.0.1", () => {
-  if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
-    requestStartupBackup();
+  if (main) requestStartupBackup();
   console.log(url);
-  if (process.argv.includes("--open"))
-    execFile("rundll32.exe", ["url.dll,FileProtocolHandler", url]);
+  show();
+});
+// An automatic update starts the app again without its window. Whoever then opens it
+// from the Start menu wants to see the page, not to read that the port is taken.
+server.once("error", async (error) => {
+  if (error.code !== "EADDRINUSE") throw error;
+  const there = await fetch(url + "/api/session", {
+    signal: AbortSignal.timeout(4000),
+  })
+    .then((reply) => reply.json())
+    .catch(() => {});
+  // The sample company must not stand in for the real app, or the other way round.
+  const same = typeof there?.setup === "boolean" && !there.tour === main;
+  const text = same
+    ? "Already running at " + url
+    : `Another program is using port ${port}. Close it, then start this again.`;
+  process.stderr.write(text + "\n", () =>
+    same ? show(() => process.exit()) : process.exit(1),
+  );
 });
 if (process.env.TLS_KEY || process.env.TLS_CERT) {
   if (
@@ -83,15 +107,17 @@ if (process.env.TLS_KEY || process.env.TLS_CERT) {
     throw Error(
       "Set PUBLIC_ORIGIN, TLS_KEY, TLS_CERT and TEAM_IP to enable HTTPS.",
     );
-  manage(https
+  const team = manage(https
     .createServer(
       {
         key: readFileSync(process.env.TLS_KEY),
         cert: readFileSync(process.env.TLS_CERT),
       },
       serve,
-    ))
-    .listen(Number(new URL(origin).port || 443), process.env.TEAM_IP, () =>
+    ));
+  server.once("listening", () =>
+    team.listen(Number(new URL(origin).port || 443), process.env.TEAM_IP, () =>
       console.log("Team access " + origin),
-    );
+    ),
+  );
 }

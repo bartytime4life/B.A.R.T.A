@@ -66,18 +66,21 @@ function plot(list, lines, short, title, draw) {
 // Columns over time. Each has a name for its tip, a short label for the axis and a
 // value. `before` draws a line across the column to compare with, and `part` marks a
 // share of the value at its foot. The names say what each one is, by kind: the value
-// first, "was" for the line and the other one for the share.
+// first, "was" for the line and the other one for the share. `full` is where the scale
+// ends when that is known, such as 100 percent.
 export function columns(
   list,
-  { format = String, short = format, names = [], title, whole },
+  { format = String, short = format, names = [], title, whole, full },
 ) {
   const [, ...others] = names;
   const was = others.find(([, kind]) => kind === "was"),
     share = others.find((name) => name !== was && name[1] !== "past");
-  const lines = scale(
-    Math.max(0, ...list.flatMap((c) => [c.value, c.before ?? 0])),
-    whole,
-  );
+  const lines = full
+    ? [4, 3, 2, 1, 0].map((n) => (n * full) / 4)
+    : scale(
+        Math.max(0, ...list.flatMap((c) => [c.value, c.before ?? 0])),
+        whole,
+      );
   const marks = (c) => {
     // A share that is the whole column takes its colour, with no edge at the top.
     const whole = c.part > 0 && c.part >= c.value;
