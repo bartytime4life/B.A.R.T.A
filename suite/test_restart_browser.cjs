@@ -77,6 +77,32 @@ const {chromium} = require(playwright);
       console.log('PASS Maintenance two restarts, authenticated recovery and save');
       return;
     }
+    if (app==='Payroll') {
+      async function login() {
+        await edited.fill('main input[name=login]','draftuser');
+        await edited.fill('main input[type=password]','Disposable example 123!');
+        await edited.click('main form button');
+        await edited.locator('nav button').first().waitFor();
+      }
+      await login();
+      for (const letter of ['b','c']) {
+        await edited.click('nav button:has-text("People")');
+        await edited.click('[data-action="form employee"]');
+        await edited.fill('dialog [name=name]','Person '+letter);
+        const before = fs.readFileSync('starts','utf8');
+        state.apps[app].version = letter.repeat(40);
+        fs.writeFileSync(control, JSON.stringify(state));
+        await edited.waitForTimeout(5000);
+        // Wages are never stored as drafts, so the open form holds up the restart.
+        assert.equal(fs.readFileSync('starts','utf8'), before);
+        await edited.click('dialog form button.primary');
+        await edited.locator('dialog h2').filter({hasText:'Person '+letter}).waitFor();
+        await edited.locator('main input[name=login]').waitFor({timeout:18000});
+        await login();
+      }
+      console.log('PASS Payroll two restarts, each after its form was saved');
+      return;
+    }
     if (!sales && app !== 'Workflow') {
       // Exercise the injected client against each real server without touching a ledger,
       // running a job or needing a business account. Clear controls while locked to

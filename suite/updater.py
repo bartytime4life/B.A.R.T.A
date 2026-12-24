@@ -21,12 +21,13 @@ REPOS = {
     'Accounting': 'Accounting', 'Shipping & Receiving': 'bartytime4life-Shipping---Receiving',
     'Workflow': 'Workflow', 'Production-demand-desk': 'production-demand-desk',
     'Compliance & Safety': 'compliance-safety', 'Continuing Education & Training': 'Continuing-Education-Training',
-    'Maintenance': 'Maintenance',
+    'Maintenance': 'Maintenance', 'Payroll': 'Payroll',
 }
 # Each shipped updater requires an exact manifest before it can replace itself.
 ORIGINAL = tuple(REPOS)[:8]
 SAFETY = ORIGINAL + ('Compliance & Safety',)
 TRAINING = SAFETY + ('Continuing Education & Training',)
+MAINTENANCE = TRAINING + ('Maintenance',)
 CENTRAL = 'Central-storage-backup'
 OWNER = 'bartytime4life'
 PROJECT = OWNER + '/B.A.R.T.A'
@@ -108,7 +109,7 @@ def enroll(directory, paths, source):
     require(set(paths) == set(REPOS), 'Incomplete app list')
     state = read(directory / 'installed.json', {'apps': {}, 'release': 0})
     legacy = read(source / 'legacy.json')
-    versions = read(source / 'suite-versions-v3.json')  # versions.json lists only the original apps.
+    versions = read(source / 'suite-versions-v4.json')  # versions.json lists only the original apps.
     state.pop('complete', None)
     for app, folder in paths.items():
         root = Path(folder).resolve(strict=True)
@@ -281,11 +282,13 @@ def update(directory, state, archive, tag, backup):
     bootstrap = json.loads(archive.read('versions.json'))
     safety = json.loads(archive.read('suite-versions.json'))
     training = json.loads(archive.read('suite-versions-v2.json'))
-    versions = json.loads(archive.read('suite-versions-v3.json'))
+    maintenance = json.loads(archive.read('suite-versions-v3.json'))
+    versions = json.loads(archive.read('suite-versions-v4.json'))
     require(set(versions) == set(REPOS), 'Incomplete release manifest')
     require(bootstrap == {app: versions[app] for app in ORIGINAL} and
             safety == {app: versions[app] for app in SAFETY} and
-            training == {app: versions[app] for app in TRAINING}, 'Inconsistent bootstrap manifest')
+            training == {app: versions[app] for app in TRAINING} and
+            maintenance == {app: versions[app] for app in MAINTENANCE}, 'Inconsistent bootstrap manifest')
     require(all(re.fullmatch('[a-f0-9]{40}', v) for v in versions.values())
             and digest(json.dumps(bootstrap, sort_keys=True).encode())[:10] == tag.split('-')[-1],
             'Release versions do not match the tag')

@@ -77,6 +77,9 @@ try {
     if ($app -eq 'Compliance & Safety' -and !(Select-String -LiteralPath $live -SimpleMatch 'import SAFETY, safety_source' -Quiet)) {
         throw "Update Central Storage Backup at $target for Compliance & Safety support, then rerun Install.cmd."
     }
+    if ($app -eq 'Payroll' -and !(Select-String -LiteralPath $live -SimpleMatch 'payroll_source(' -Quiet)) {
+        throw "Update Central Storage Backup at $target for Payroll support, then rerun Install.cmd."
+    }
     if (Select-String -LiteralPath $live -SimpleMatch 'def register_project(' -Quiet) {
         & $python $live register $app $PSScriptRoot
         if ($LASTEXITCODE) { throw 'Could not register this project with Central Storage Backup.' }
