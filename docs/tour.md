@@ -6,11 +6,13 @@ This tour uses the built-in demo. Prairie Cycle Works, its customers and all its
 
 Choose **Start guided tour** in the sample workspace or [launch the eight chapters](http://127.0.0.1:4361/#tour) while the demo is running. Allow about three minutes. The simulations leave your orders untouched and contact no other apps.
 
-Replay the $9,200 booking, switch the calendar from dollars to orders and find Flint Hills. Follow the wheel sets through Purchasing. Then compare the dock’s count with production’s count before you answer the customer.
+Choose **Confirm sample order**, then **Send to Demand Desk** to replay the $9,200 booking. In the calendar, select the outlined bar to find Flint Hills. The ring shows the share of booked dollars sent to production. Check the shipment to find out how many bikes actually left the dock.
+
+Follow the wheel sets through Purchasing. An issued order tells you someone ordered the parts. Look for a receipt before promising a delivery date.
 
 <img src="images/guided-dispatch.png" width="860" alt="Four of ten bikes shipped. Demand Desk counted those same four, leaving six to deliver.">
 
-Compare the balance before and after a damaged return. Select each app in **The suite** to see who can confirm delivery, review an invoice or investigate a discrepancy.
+Compare Blue Stem’s balance before and after a damaged return. The striped segment shows the bike that came back. Then return to Flint Hills and select each app in **The suite** to see who can confirm delivery, review an invoice or investigate a discrepancy.
 
 Use the chapter list or phone menu to jump ahead. The left and right arrow keys move between chapters. Press **Esc** to leave. After inspecting a sample order or reading the call guide, close the panel and choose **Resume tour** to return to your chapter in the same tab. Reloading resets your place.
 

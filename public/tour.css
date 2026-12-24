@@ -25,9 +25,9 @@
 .t-head progress { flex:1; width:0; height:5px; accent-color:#178064; border:0; border-radius:5px; overflow:hidden; background:#dfe8e1 }
 .t-head progress::-webkit-progress-bar { background:#dfe8e1 }
 .t-head progress::-webkit-progress-value { background:#178064; border-radius:4px }
-.t-scroll { overflow:auto; padding:18px var(--pad) 28px; overscroll-behavior:contain; overflow-wrap:anywhere }
+.t-scroll { overflow:auto; padding:14px var(--pad) 18px; scroll-padding-block:14px; overscroll-behavior:contain; overflow-wrap:anywhere }
 #tour-heading { font-size:clamp(28px,3.3vw,40px); line-height:1.12; font-weight:690; letter-spacing:-.045em; margin:8px 0 14px; outline:none; text-wrap:balance }
-.t-content { display:grid; grid-template-columns:minmax(0,1fr); gap:18px; font-size:15px; line-height:1.55 }
+.t-content { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; font-size:15px; line-height:1.5 }
 .t-content p { color:#47615b; text-wrap:pretty }
 .t-content .t-prompt { font-size:17px; color:#31554b }
 .t-paper { border:1px solid #dbe6df; border-radius:17px; background:white; box-shadow:0 5px 16px #183b3007; overflow:hidden }
@@ -49,8 +49,19 @@
 .t-track { display:flex; gap:4px; font-size:12px; color:var(--dim) }
 .t-track span { flex:1; border-top:5px solid #dfebe6; padding-top:8px }
 .t-track .done { border-color:#198468; color:#09634e; font-weight:680 }
-.t-response { margin:20px 0 14px; font-size:14px }
-.t-content .week { grid-column:auto }
+.t-response { margin-top:18px; padding:12px 15px; background:#eef6ef; color:#164f42; border-radius:10px; font-size:14px }
+.t-booked { display:flex; align-items:center; gap:16px; padding:12px 18px; background:#103e37; color:white; border-radius:16px; font-size:14px }
+.t-booked .ring { flex:none; position:relative; width:76px; height:76px; display:grid; place-content:center; text-align:center; line-height:1.1 }
+.t-booked div>span { display:block; color:#daebe6; font-size:13px }
+.t-booked button { color:var(--lime); margin-top:5px }
+.t-content .week { grid-column:auto; padding:16px 22px }
+.t-content .calendar .t-target { outline:2px solid #16775e; outline-offset:-1px }
+.t-content .calendar button:focus-visible { outline:3px solid #2264aa; outline-offset:1px }
+.t-segments { display:flex; gap:4px }
+.t-segments span { flex:1; background:#e2ebe6; height:14px; border-radius:4px }
+.t-segments .kept { background:#16765e }
+.t-segments .returned { background:repeating-linear-gradient(-45deg,#efbc54 0 4px,#cf8414 4px 6px) }
+.t-feedback:empty { position:absolute; width:1px; height:1px; overflow:hidden }
 .t-content .week .calendar { margin-top:10px }
 .t-day { border-top:1px solid var(--line); padding-top:13px; font-size:14px; color:var(--accent) }
 .t-day small,.t-day button { display:flex; margin-top:6px }
@@ -100,7 +111,9 @@
   .t-scroll { padding-block:21px }
   .t-content { font-size:14px; gap:15px }
   .t-content .t-prompt { font-size:15px }
-  .t-pad { padding:15px }
+  .t-pad,.t-content .week { padding:15px }
+  .t-booked { gap:10px; padding:12px }
+  .t-booked .ring { width:64px; height:64px }
   .t-paper .t-facts>div { padding:0 8px }
   .t-facts strong,.t-line strong { font-size:16px }
   .t-facts small { font-size:11px }
@@ -123,4 +136,14 @@
   .t-head,.t-foot { padding-block:6px }
   .t-body { --pad:14px }
   .t-head select { max-width:40%; order:0 }
+}
+@media(max-height:740px) {
+  .t-scroll { padding-block:12px }
+  .t-content { gap:10px }
+  .t-scene { height:clamp(118px,30vw,197px) }
+  .t-track { font-size:11px }
+  .t-line { margin-top:12px; padding-block:10px }
+  .t-response { margin-top:10px; padding:10px }
+  .t-trace>div { padding-block:7px }
+  #tour-heading { margin:5px 0 9px }
 }
