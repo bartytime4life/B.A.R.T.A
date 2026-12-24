@@ -1,5 +1,7 @@
 import {calendar, summarize, siteDay, lineProgress, ring} from './insights.js';
 
+import {guidedInsights,reports} from './insights-tour.js';
+
 const chapters = [
   ['The customer call','Flint Hills Outfitters','Where are our ten bikes?','Review the quote'],
   ['The quote','Sales','From a quote to a commitment','Open calendar'],
@@ -11,6 +13,7 @@ const chapters = [
   ['Your answer','Back to Flint Hills','What would you tell the buyer?','Explore Insights']
 ];
 
+export const insightsStart=chapters.length;
 const landscape = `<svg class="t-scene" viewBox="0 0 680 220" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
   <rect width="680" height="220" fill="#103e37"/>
   <circle cx="499" cy="101" r="78" fill="#d6f690"/>
@@ -66,6 +69,8 @@ export async function present(data,ui,start,onExit){
   document.body.append(dialog);
   let step=start, destination;
   let {booking=0,partner=0,afterReturn=true,answers=new Map(),day,measure='value'}=start?saved:{};
+  const review=(start && saved.review) || {filter:'booked',measure:'value',expanded:new Set()};
+  const dashboard=guidedInsights(model,ui,review);
   const apps=[
     ['Sales','orders',order.id,'Sales keeps the original quote, customer PO, booking and activity history. Use Copy reference to give colleagues the full order reference.'],
     ['Demand Desk','send',signal.id,'Production accepted the order line and calculated net material needs. Confirm the build schedule with the planner.'],
@@ -114,7 +119,7 @@ export async function present(data,ui,start,onExit){
     <div class="t-booked">${ring(sentValue,model.value)}<div>
       <b>${money(model.value)} booked</b>
       <span>${money(sentValue)} sent to production. Shipping is tracked separately.</span>
-      ${jump('insights','Explore full Insights')}
+      ${jump('review','Take the Insights tour')}
     </div></div>`;
 
   const supply=()=>`${prompt('Production needs two more wheel sets for this build. What does “issued” on the supplier order tell you?')}
@@ -164,24 +169,31 @@ export async function present(data,ui,start,onExit){
       'The due date is the customer’s request. We still need a parts receipt and a build date. Try again.')}
     <div class="between wrap">${jump('guide','Read the customer call guide')}<button class="t-link" data-reset>Replay tour ${icon('refresh')}</button></div>`;
 
-  const views=[intro,quote,schedule,supply,dispatch,returns,suite,finish];
+  const views=[intro,quote,schedule,supply,dispatch,returns,suite,finish,...dashboard.views];
   const last=views.length-1;
   function show(){
-    const [,section,heading,next]=chapters[step];
+    const insights=step>=insightsStart;
+    const group=insights?reports:chapters;
+    const offset=insights?insightsStart:0;
+    const index=step-offset;
+    const [,section,heading,next]=group[index];
+    dialog.classList.toggle('t-insights',insights);
     const action=step===1 && booking<2;
-    const picker=`<select aria-label="Jump to chapter">${chapters.map(([title],i)=>`<option value="${i}" ${i===step?'selected':''}>${i+1}. ${title}</option>`).join('')}</select>`;
+    const picker=`<select aria-label="Jump to chapter">${group.map(([title],i)=>`<option value="${i+offset}" ${i===index?'selected':''}>${i+1}. ${title}</option>`).join('')}</select>`;
     dialog.innerHTML=`<div class="t-side">
         <div class="brand"><img src="/mark.svg" alt="">Sales</div>
-        <div class="t-eyebrow">Guided tour</div>
+        <div class="t-eyebrow">${insights?'Insights tour':'Guided tour'}</div>
         <div class="t-list" role="navigation" aria-label="Tour chapters">
-          ${chapters.map(([label],i)=>`<button data-chapter="${i}" ${i===step?'aria-current="step"':''}><span>${formatStep(i)}</span>${label}</button>`).join('')}
+          ${group.map(([label],i)=>`<button data-chapter="${i+offset}" ${i===index?'aria-current="step"':''}><span>${formatStep(i)}</span>${label}</button>`).join('')}
         </div>
+        ${insights?`<div class="i-side">${icon('insights')}<b>Explore the numbers</b>Open an order in any chart. Close it to keep exploring from the same spot.</div>
+          <button class="i-switch" data-chapter="0">${icon('orders')} Order tour</button>`:''}
         <small>Prairie Cycle Works<br>Sample workspace</small>
       </div>
       <div class="t-body">
         <div class="t-head">
-          <span class="t-count">${formatStep(step)} / ${chapters.length.toString().padStart(2,'0')}</span>
-          <progress max="${chapters.length}" value="${step+1}" aria-label="Tour progress"></progress>
+          <span class="t-count">${insights?'Insights · ':''}${formatStep(index)} / ${group.length.toString().padStart(2,'0')}</span>
+          <progress max="${group.length}" value="${index+1}" aria-label="Tour progress"></progress>
           <button data-exit class="t-exit" aria-label="Exit tour">Exit ${icon('close')}</button>
           ${picker}
         </div>
@@ -196,6 +208,7 @@ export async function present(data,ui,start,onExit){
           <button ${step===1?'aria-describedby="tour-booking"':''} ${action?'data-book':'data-next'} class="button primary">${action?['Confirm sample order','Send to Demand Desk'][booking]:next} ${icon('arrow')}</button>
         </div>
       </div>`;
+    if(insights) dashboard.restore(dialog);
     if(step===2){
       dialog.querySelector(`input[value="${measure}"]`).checked=true;
       if(slot>=0) dialog.querySelector(`[data-day="${slot}"]`).classList.add('t-target');
@@ -234,11 +247,12 @@ export async function present(data,ui,start,onExit){
   dialog.addEventListener('close',()=>{
     dialog.remove();
     const resume=step===last&&destination==='insights'?0:step;
-    saved=resume?{booking,partner,afterReturn,answers,day,measure}:{};
-    onExit(resume,destination);
+    saved=resume?{booking,partner,afterReturn,answers,day,measure,review}:{};
+    onExit(resume,destination,review);
   },{once:true});
   dialog.addEventListener('change',event=>{
     if(event.target.matches('select')) move(Number(event.target.value));
+    if(event.target.matches('[name="review-measure"]')) review.measure=event.target.value;
     if(event.target.matches('[name="tour-measure"]')) measure=event.target.value;
   });
   dialog.addEventListener('keydown',event=>{
@@ -246,7 +260,8 @@ export async function present(data,ui,start,onExit){
     if(['ArrowLeft','ArrowRight'].includes(event.key)){
       event.preventDefault();
       const target=step+(event.key==='ArrowRight'?1:-1);
-      if(target>=0 && target<=last) move(target);
+      // Use the explicit Explore Insights button to start the next tour.
+      if(target>=0 && target<=last && (target>=insightsStart)===(step>=insightsStart)) move(target);
     }
   });
   dialog.addEventListener('click',event=>{
@@ -255,12 +270,19 @@ export async function present(data,ui,start,onExit){
     if(!btn)return;
     const d=btn.dataset;
     if('exit' in d)return leave();
+    if(d.visit==='review'){ review.fromCalendar=true; return move(insightsStart); }
     if('visit' in d)return leave(d.visit);
-    if('next' in d)return move(step+1);
-    if('back' in d)return move(step-1);
+    if('next' in d){
+      if(step===insightsStart-1)review.fromCalendar=false;
+      return move(step+1);
+    }
+    if('back' in d)return move(step===insightsStart&&review.fromCalendar?2:step-1);
     if('chapter' in d)return move(Number(d.chapter));
+    if(step>=insightsStart)return dashboard.interact(dialog,btn);
     if('reset' in d){
       answers.clear();
+      Object.assign(review,{fromCalendar:false,filter:'booked',measure:'value',day:undefined,inspected:undefined});
+      review.expanded.clear();
       day=undefined;
       measure='value';
       booking=partner=0;

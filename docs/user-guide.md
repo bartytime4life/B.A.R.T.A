@@ -22,6 +22,8 @@ Sort by **Order**, **Customer**, **Due date** or **Value** with a column heading
 
 ## Read Insights
 
+In the demo, choose **Tour Insights** for a four-part dashboard walkthrough. Select cards and bars, expand customers and open individual orders in read-only previews. Choose **See return** or **See shipment** to jump to the supporting record. **Open dashboard** carries the selected day, chart measure and expanded customer rows into Insights.
+
 <img src="images/insights.png" alt="The delivery calendar, ranked customer bookings and order fulfillment bars in Insights" width="860">
 
 The summary cards cover the entire workspace. The ring measures the share of booked dollars sent to Desk. An order can be sent before anything ships. Choose any card to see the matching orders.

@@ -14,6 +14,8 @@ Start **Demo.cmd** or run `node server.mjs --demo`. Open [the local demo](http:/
 
 For a guided first call, choose **Start guided tour** in the sample workspace. Replay the booking, check the wheel sets and compare the shipment with the production count. Exit at any time and choose **Resume tour** to continue in the same tab.
 
+Choose **Explore Insights** after the call to start the dashboard tour. Try **Show unsent orders**, compare **Value** with **Orders** and open a delivery bar to see the supporting records.
+
 ### Flint Hills Outfitters wants a delivery date
 
 **Look up SO-1008.** Match the ten Trail 29 bikes to production record **DS-0001** and shipment **SH-0001**. Four have shipped. Open **Materials & purchasing** and follow the two wheel sets from **MR-1001** through **PR-1001** to **PO-4001**.

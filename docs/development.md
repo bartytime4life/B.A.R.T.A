@@ -19,6 +19,7 @@ Sales uses Node.js 24, SQLite and plain browser JavaScript. There are no runtime
 | `lib/demo.mjs` | The fictional sample |
 | `lib/central-backup.mjs` | Backup requests |
 | `public/insights.js` | Site calendar, booking totals, customer rankings and delivery bars |
+| `public/tour.js` and `public/insights-tour.js` | Demo-only order walkthrough and guided dashboard with read-only order previews |
 | `public/help.js` | Search and display local Markdown sections from the authenticated guides endpoint |
 | `public/` | The pages, styles and export |
 | `scripts/` | Setup check, browser test and suite test |

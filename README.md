@@ -67,6 +67,7 @@ You need no account, and nothing you do in the demo is saved.
 3. Open [the sample workspace](http://127.0.0.1:4361/) if it does not open by itself.
 4. Choose **Start guided tour** or [open the tour directly](http://127.0.0.1:4361/#tour). A customer ordered ten bikes and received four. Can you promise the other six by the due date?
 5. Follow **SO-1008** from quote to shipment, compare a damaged return on **SO-1004**, and decide what to tell the buyer.
+6. Choose **Explore Insights** or [start the dashboard tour](http://127.0.0.1:4361/#insights-tour). Find the two orders awaiting production handoff, compare delivery days and open the shipment behind a return.
 
 <p align="center"><a href="docs/tour.md"><img src="docs/images/guided-tour.png" width="860" alt="The interactive Sales tour opens with a customer asking about ten Trail 29 bikes."></a></p>
 
