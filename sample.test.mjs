@@ -103,10 +103,10 @@ test("the sample opens beside the app with its own folder and accounts", async (
         body: JSON.stringify({ login, password: tour.password }),
       });
       assert.equal(r.status, 200, login);
-      const state = await get(
-        "state",
-        r.headers.getSetCookie()[0].split(";")[0],
-      );
+      const cookie = r.headers.getSetCookie()[0].split(";")[0];
+      // The browser would send this one to the real app too, and sign you out there.
+      assert.doesNotMatch(cookie, /^pm_session=/);
+      const state = await get("state", cookie);
       assert.equal(state.user.role, role);
       if (role === "Supplier") {
         assert.equal(state.db.supplier, "Tallgrass Fabrication");

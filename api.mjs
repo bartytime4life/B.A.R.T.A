@@ -132,6 +132,9 @@ function audit(u, event) {
     new Date().toISOString(),
   );
 }
+// A browser keeps one sign-in for 127.0.0.1, whatever the port. The sample company needs
+// a name of its own, or opening it would sign you out of the real app.
+const cookie = () => (tour ? "pm_sample" : "pm_session");
 function session(res, user, secure) {
   const secret = randomBytes(32).toString("hex");
   run("DELETE FROM sessions WHERE expires<=?", Date.now());
@@ -143,7 +146,8 @@ function session(res, user, secure) {
   );
   res.setHeader(
     "Set-Cookie",
-    "pm_session=" +
+    cookie() +
+      "=" +
       secret +
       "; Path=/api; HttpOnly; SameSite=Strict; Max-Age=28800" +
       (secure ? "; Secure" : ""),
@@ -853,8 +857,9 @@ export async function api(req, res, path) {
       check(v && typeof v === "object");
     }
     const token = digest(
-      req.headers.cookie?.match(/(?:^|; *)pm_session=([a-f0-9]{64})/)?.[1] ||
-        "",
+      req.headers.cookie?.match(
+        new RegExp("(?:^|; *)" + cookie() + "=([a-f0-9]{64})"),
+      )?.[1] || "",
     );
     const user = get(
       "SELECT u.* FROM users u JOIN sessions s ON u.id=s.uid WHERE s.token=? AND s.expires>? AND u.active=1",
@@ -954,7 +959,7 @@ export async function api(req, res, path) {
       run("DELETE FROM sessions WHERE token=?", token);
       res.setHeader(
         "Set-Cookie",
-        "pm_session=; Path=/api; Max-Age=0; HttpOnly; SameSite=Strict",
+        cookie() + "=; Path=/api; Max-Age=0; HttpOnly; SameSite=Strict",
       );
       return send(200, {});
     }
