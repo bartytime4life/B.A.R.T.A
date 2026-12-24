@@ -14,6 +14,7 @@ const chapters = [
 ];
 
 export const insightsStart=chapters.length;
+const newReview=()=>({filter:'booked',measure:'value',expanded:new Set()});
 const landscape = `<svg class="t-scene" viewBox="0 0 680 220" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
   <rect width="680" height="220" fill="#103e37"/>
   <circle cx="499" cy="101" r="78" fill="#d6f690"/>
@@ -48,7 +49,7 @@ async function loadStyles(){
 
 // Keep a visitor's choices in this tab only, including while they inspect an order.
 let saved={};
-export async function present(data,ui,start,onExit){
+export async function present(data,ui,start,onExit,freshReview=false){
   if(!data.demo) return;
   const {esc,icon,money,date}=ui;
   const order=data.orders.find(o=>o.id==='SO-1008');
@@ -69,7 +70,7 @@ export async function present(data,ui,start,onExit){
   document.body.append(dialog);
   let step=start, destination;
   let {booking=0,partner=0,afterReturn=true,answers=new Map(),day,measure='value'}=start?saved:{};
-  const review=(start && saved.review) || {filter:'booked',measure:'value',expanded:new Set()};
+  const review=freshReview||!start?newReview():saved.review??newReview();
   const dashboard=guidedInsights(model,ui,review);
   const apps=[
     ['Sales','orders',order.id,'Sales keeps the original quote, customer PO, booking and activity history. Use Copy reference to give colleagues the full order reference.'],
@@ -186,7 +187,7 @@ export async function present(data,ui,start,onExit){
         <div class="t-list" role="navigation" aria-label="Tour chapters">
           ${group.map(([label],i)=>`<button data-chapter="${i+offset}" ${i===index?'aria-current="step"':''}><span>${formatStep(i)}</span>${label}</button>`).join('')}
         </div>
-        ${insights?`<div class="i-side">${icon('insights')}<b>Explore the numbers</b>Open an order in any chart. Close it to keep exploring from the same spot.</div>
+        ${insights?`<div class="i-side">${icon('insights')}<b>Explore at your pace</b>Order previews are read-only. Close a preview to return to your chart.</div>
           <button class="i-switch" data-chapter="0">${icon('orders')} Order tour</button>`:''}
         <small>Prairie Cycle Works<br>Sample workspace</small>
       </div>
@@ -203,7 +204,7 @@ export async function present(data,ui,start,onExit){
           <div class="t-content">${views[step]()}</div>
         </div>
         <div class="t-foot">
-          <button data-back ${!step?'disabled':''}>Back</button>
+          <button data-back ${!step||(step===insightsStart && review.returnTo===undefined)?'disabled':''}>${step===insightsStart && review.returnTo!==undefined?'Back to order':'Back'}</button>
           ${picker}
           <button ${step===1?'aria-describedby="tour-booking"':''} ${action?'data-book':'data-next'} class="button primary">${action?['Confirm sample order','Send to Demand Desk'][booking]:next} ${icon('arrow')}</button>
         </div>
@@ -252,7 +253,7 @@ export async function present(data,ui,start,onExit){
   },{once:true});
   dialog.addEventListener('change',event=>{
     if(event.target.matches('select')) move(Number(event.target.value));
-    if(event.target.matches('[name="review-measure"]')) review.measure=event.target.value;
+    if(event.target.matches('[name="review-measure"]')) dashboard.measure(dialog,event.target.value);
     if(event.target.matches('[name="tour-measure"]')) measure=event.target.value;
   });
   dialog.addEventListener('keydown',event=>{
@@ -270,19 +271,23 @@ export async function present(data,ui,start,onExit){
     if(!btn)return;
     const d=btn.dataset;
     if('exit' in d)return leave();
-    if(d.visit==='review'){ review.fromCalendar=true; return move(insightsStart); }
+    if(d.visit==='review'){ review.returnTo=step; return move(insightsStart); }
     if('visit' in d)return leave(d.visit);
     if('next' in d){
-      if(step===insightsStart-1)review.fromCalendar=false;
+      if(step===insightsStart-1)review.returnTo=step;
       return move(step+1);
     }
-    if('back' in d)return move(step===insightsStart&&review.fromCalendar?2:step-1);
+    if('back' in d)return move(step===insightsStart?review.returnTo:step-1);
+    if('replayInsights' in d){
+      const {returnTo}=review;
+      Object.assign(review,newReview(),{returnTo,day:undefined,inspected:undefined});
+      return move(insightsStart);
+    }
     if('chapter' in d)return move(Number(d.chapter));
     if(step>=insightsStart)return dashboard.interact(dialog,btn);
     if('reset' in d){
       answers.clear();
-      Object.assign(review,{fromCalendar:false,filter:'booked',measure:'value',day:undefined,inspected:undefined});
-      review.expanded.clear();
+      Object.assign(review,newReview(),{returnTo:undefined,day:undefined,inspected:undefined});
       day=undefined;
       measure='value';
       booking=partner=0;

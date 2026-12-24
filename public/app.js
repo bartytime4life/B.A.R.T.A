@@ -164,7 +164,7 @@ async function launchTour(insightsOnly=false) {
       window.scrollTo(0,0);
     } else if(action==='guide') guarded(()=>execute($('[data-action="tour"]')));
     else if(action) guarded(()=>detail(action));
-  });
+  },insightsOnly);
 }
 window.addEventListener('hashchange',()=>{
   if(data?.demo) guarded(tourFromLink);

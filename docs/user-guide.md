@@ -22,7 +22,7 @@ Sort by **Order**, **Customer**, **Due date** or **Value** with a column heading
 
 ## Read Insights
 
-In the demo, choose **Tour Insights** for a four-part dashboard walkthrough. Select cards and bars, expand customers and open individual orders in read-only previews. Choose **See return** or **See shipment** to jump to the supporting record. **Open dashboard** carries the selected day, chart measure and expanded customer rows into Insights.
+In the demo, choose **Tour Insights** for a four-part dashboard walkthrough. Select a day to compare its share of orders with its share of booked dollars. Expand several customers to total their bookings. Open any order for a read-only preview. Choose **See return** or **See shipment** to jump to the supporting record. On the last screen, **Replay Insights** resets the review. **Open dashboard** carries the selected day, chart measure and expanded customer rows into Insights.
 
 <img src="images/insights.png" alt="The delivery calendar, ranked customer bookings and order fulfillment bars in Insights" width="860">
 

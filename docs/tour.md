@@ -22,14 +22,14 @@ Choose **Explore Insights** after the customer call, select **Tour Insights** on
 
 <img src="images/guided-insights.png" width="860" alt="Select a sales card to inspect the records behind the morning totals.">
 
-1. **What needs attention?** Choose **Show unsent orders** under the booked value card. The two orders total $9,300. Switch to **Open quotes** to see which proposals still need confirmation.
-2. **Which day carries the most value?** Compare **Orders** and **Value**, then select the outlined day. Flint Hills accounts for $9,200 of the $18,500 due. The calendar counts the full booking even when some bikes have shipped.
-3. **Who drives bookings?** Expand Flint Hills and Blue Stem. Together they account for 50.4% of booked dollars. Select any order to check its products and history.
-4. **Which customer needs a call?** Open Blue Stem, choose **See return** and find **AV-0001**. Two bikes shipped and one came back. Close the preview and compare the eleven remaining with the completed Tallgrass order.
+1. **What needs attention?** Choose **Show unsent orders** under the booked value card. The two orders total $9,300, with the earliest due first. Switch to **Open quotes** to see which proposals still need confirmation.
+2. **Which day carries the most value?** In **Value**, select the outlined day, then switch to **Orders**. Flint Hills represents one of three orders (33.3%) but $9,200 of the $18,500 due (49.7%). The calendar counts the full booking even when some bikes have shipped.
+3. **Who drives bookings?** Expand Flint Hills and Blue Stem. Together they account for 50.4% of booked dollars. Collapse Blue Stem and expand Tallgrass to see the total change to $16,560 (49.3%). Select any order to check its products and history.
+4. **Which customer needs a call?** Open Blue Stem, choose **See return** and find **AV-0001**. Two bikes shipped and one came back. Close the preview. The highlighted row shows the eleven remaining. Compare it with the completed Tallgrass order.
 
 <img src="images/guided-calendar.png" width="860" alt="The selected day shows its share of booked value due and a link to the Flint Hills order.">
 
-Order previews are read-only. **Return to Insights tour** brings you back to the same chart. Choose **Open dashboard** to keep your selected calendar measure, day and expanded customers in Insights.
+Order previews are read-only. **Return to Insights tour** brings you back to the same chart. Choose **Replay Insights** for a fresh review or **Open dashboard** to keep your selected calendar measure, day and expanded customers in Insights.
 
 ## The day starts here
 
