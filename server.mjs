@@ -42,7 +42,10 @@ export function serve(store,demo,{origin,config,home,links={}}={}) {
       if(req.method==='GET' && assets.has(req.url)) return send(200,...assets.get(req.url))
       if(req.headers['sec-fetch-site']==='cross-site' || (req.headers.origin && req.headers.origin!==expected))
         return send(403,{error:'Use the Training page.'})
-      if(req.url==='/session' && req.method==='GET') return send(200,{user:accounts.current(key)})
+      if(req.url==='/session' && req.method==='GET'){
+        const user=accounts.current(key)
+        return send(200,user?{user,workflow:bridge.summary()}:{user:null})
+      }
       if(req.url!=='/api' || !['GET','POST'].includes(req.method)) return send(404,{error:'Unknown route.'})
       let x
       if(req.method==='POST') {

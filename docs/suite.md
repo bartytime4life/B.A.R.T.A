@@ -17,7 +17,7 @@ Before enabling delivery, review outstanding assignments. The database pins the 
 
 1. Training queues initial assignments immediately, including existing incomplete assignments at first connection. Renewals enter the queue 30 days before their due date. Delivery includes assignment and learner IDs, course title, due date and urgency at creation. Names, hours, certificate references and instructor fields are omitted.
 2. A retry leaves the task open. Passing closes the linked task. A member account takes unassigned tasks before closing them. If a colleague owns one, ask them to close or release it. A Workflow manager can close tasks assigned to others. Manually closing a Workflow task never grants credit.
-3. Training reconciles on startup, after changes and every minute while running. Stable request IDs make redelivery safe after a lost response. **Account → Sync now** lets managers retry. Check pending counts, last connection and errors there. Refresh Assignments to see Workflow numbers. Workflow reads can trigger the board’s normal shared-site reconciliation.
+3. Training reconciles on startup, after changes and every minute while running. Stable request IDs make redelivery safe after a lost response. **Account → Sync now** lets managers retry. Check pending counts, last connection and errors there. Workflow task numbers update automatically on the assignment list and learner transcript. A completed cycle’s number disappears while its renewal is being delivered. Workflow reads can trigger the board’s normal shared-site reconciliation.
 
 ## Central Storage Backup
 

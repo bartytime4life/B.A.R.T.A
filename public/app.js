@@ -1,6 +1,7 @@
 import {status,earned,csv} from './domain.js'
 const $=s=>document.querySelector(s)
 const dialog=$('dialog')
+let sessionTimer
 let data,page='Overview',filter='',query='',timer
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const fmt=(s,long=false)=>s?new Date(s+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',...(long||!s.startsWith(year())?{year:'numeric'}:{})}):'—'
@@ -36,10 +37,14 @@ function rows(){
     return [r.name,r.role,r.company,r.evidence,r.instructor,r.outcome,person(r.person)?.name,person(r.person)?.company,course(r.course)?.name,'#'+(r.person||r.id)].join(' ').toLowerCase().includes(query.toLowerCase().trim())
   })
 }
+function taskLabel(id){
+  const task=data.workflow.tasks?.find(t=>t.assignment===id)
+  return task?'Workflow #'+task.task:''
+}
 function assignments(list){
   return table(['Learner','Course','Due date','Status','Action'],list.map(a=>[
     btn('profile:'+a.person,name(person(a.person)),'plain'),esc(course(a.course).name)+'<small>'+(a.passed?'Renewal':'Initial training')+'</small>',
-    fmt(a.due),badge(a)+(data.workflow.tasks?.find(t=>t.assignment===a.id)?'<small>Workflow #'+data.workflow.tasks.find(t=>t.assignment===a.id).task+'</small>':''),btn('record:'+a.id,'Record','outline')
+    fmt(a.due),badge(a)+(data.workflow.enabled?`<small data-task="${a.id}" aria-live="polite">${taskLabel(a.id)}</small>`:''),btn('record:'+a.id,'Record','outline')
   ]),!data.people.length?'Add a person and a course to start assigning training.':page==='Overview'?'No deadlines in the next 30 days or earlier.':'No assignments in this view.')
 }
 function history(list){
@@ -228,6 +233,7 @@ async function request(payload){
     throw Error(result.error)
   }
   data=result
+  scheduleSessionCheck()
 }
 document.addEventListener('submit',async e=>{
   e.preventDefault()
@@ -251,10 +257,28 @@ document.addEventListener('submit',async e=>{
 })
 try{await request();render()}catch(e){$('main').textContent='Unable to load records. Check the server and reload.'}
 
-setInterval(async()=>{
+// Keep the session heartbeat, checking sooner while a handoff is in flight.
+// Patch only task labels so searches, scroll position and open forms survive.
+function scheduleSessionCheck(){
+  clearTimeout(sessionTimer)
   if(!data?.user || data.demo) return
+  const w=data.workflow
+  sessionTimer=setTimeout(checkSession,w.syncing?500:w.pending?5000:30000)
+}
+async function checkSession(){
+  const snapshot=data
   try{
-    const session=await (await fetch('/session')).json()
-    if(session.user?.login!==data.user.login) location.reload()
+    const response=await fetch('/session',{signal:AbortSignal.timeout(8000)})
+    if(!response.ok) return
+    const session=await response.json()
+    if(snapshot!==data) return
+    if(session.user?.login!==data.user.login) return location.reload()
+    if(!session.workflow) return
+    data.workflow=session.workflow
+    for(const label of document.querySelectorAll('[data-task]')){
+      const text=taskLabel(Number(label.dataset.task))
+      if(label.textContent!==text) label.textContent=text
+    }
   }catch{ /* Retry when the local server returns. */ }
-},30000)
+  finally{if(snapshot===data) scheduleSessionCheck()}
+}

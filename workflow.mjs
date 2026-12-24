@@ -90,13 +90,24 @@ export function workflow(db,config) {
       cookie=''
     }
   }
+  // A write during delivery may start a new cycle after plan() took its snapshot.
+  let rescan=false
+  async function drain(){
+    do {
+      rescan=false
+      await deliver()
+    } while(rescan)
+  }
   function sync(){
-    if(!running) running=deliver().catch(e=>{
+    if(running) rescan=true
+    else running=drain().catch(e=>{
       issue=/^Workflow [a-z]+ returned \d+$|^Workflow (site, account or duty mismatch|task identity changed)$/.test(e.message)
         ? e.message : 'Workflow unavailable'
     }).finally(()=>{running=null})
     return running
   }
-  return {sync,summary:()=>({enabled:true,url,duty,last,issue,pending:pending().length,
-    tasks:db.prepare('SELECT assignment,task FROM handoffs WHERE finished=0 AND task IS NOT NULL').all()})}
+  return {sync,summary:()=>({enabled:true,url,duty,last,issue,syncing:!!running,pending:pending().length,
+    // An old closure can still be pending when the renewal has its own task.
+    tasks:db.prepare(`SELECT h.assignment,h.task FROM handoffs h JOIN assignments a ON a.id=h.assignment
+      WHERE h.finished=0 AND h.task IS NOT NULL AND h.cycle=coalesce(a.passed,'')`).all()})}
 }
