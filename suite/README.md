@@ -82,6 +82,18 @@ Open **Start > Business Suite** after installation. On a new PC the first launch
 
 New installations use **%LOCALAPPDATA%\Programs\Business Suite**. Setup reuses the current account's Central Storage Backup task and its registered or neighboring app folders. Rerunning checks dependencies and recreates shortcuts. It leaves existing project files in place. If an existing folder is incomplete, restore it before rerunning. Where an older Demand Desk monitor uses a separate local checkout, Central Storage checks that checkout for desk.sqlite unless an explicit desk path is configured.
 
+## Connect the apps
+
+Choose **Start > Business Suite > Connect the apps** before opening the apps for the first time. It asks for a folder, the business name and the time zone, then points Operations, Sales, Purchasing Manager, Accounting, Shipping & Receiving, Workflow and Demand Desk at that folder and makes the private token Sales uses to send orders to Demand Desk. If an app already has records, it lists the files to move and changes nothing. A site that is already set up is kept. Compliance & Safety, Training and Maintenance keep their own folders and aren't changed.
+
+On a PC that already has the suite, run the new installer once to add this shortcut.
+
+1. Start the apps again and create the first account in each.
+2. Create your desk in Demand Desk, then run **Connect the apps** again and enter the desk's ID.
+3. [Turn on sharing](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#enable-the-feeds) in Demand Desk and Accounting. The apps ask first because it shows customer names to the team.
+
+The folder's ID and the publishing desk can't be changed later, so practice on a PC without real records. Once connected, **Accounting** opens Ledger's online edition. Books kept in the single-user app stay where they are and open with `Launch.cmd single` in the Accounting folder.
+
 ## Build and test
 
 On Windows with Git, Python and the .NET Framework compiler, place the ten companion repositories alongside Central Storage with the folder names in build.py. Fetch each companion's origin/main and review the revisions. Run these commands from Central Storage.

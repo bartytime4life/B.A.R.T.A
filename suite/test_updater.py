@@ -102,6 +102,7 @@ class Updates(unittest.TestCase):
             z.writestr('suite-versions-v3.json', json.dumps(versions))
             z.writestr('updater.py', 'pass')
             z.writestr('Open-Desk.ps1', 'test')
+            z.writestr('Connect-Apps.ps1', 'test')
             for app in u.REPOS:
                 root = self.base / app
                 root.mkdir(exist_ok=True)

@@ -346,7 +346,9 @@ def update(directory, state, archive, tag, backup):
             if (directory / 'pending.json').exists():
                 break
     if not (directory / 'pending.json').exists():
-        for name, path in [('Open-Desk.ps1', directory.parent / 'Open-Desk.ps1'), ('updater.py', directory / 'updater.py')]:
+        for name, path in [('Open-Desk.ps1', directory.parent / 'Open-Desk.ps1'),
+                           ('Connect-Apps.ps1', directory.parent / 'Connect-Apps.ps1'),
+                           ('updater.py', directory / 'updater.py')]:
             content = archive.read(name)
             if name.endswith('.py'):
                 compile(content, name, 'exec')

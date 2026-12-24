@@ -54,7 +54,7 @@ def build(output, transform=lambda name, data: data):
                 for name, data in release(BASE if app == APPS[0] else BASE.parent / app, revisions):
                     archive.writestr(name, transform(name, data))
             archive.writestr('versions.json', json.dumps(revisions, sort_keys=True))
-            for name in ('Install-Suite.ps1', 'Open-Desk.ps1', 'Register-Updates.ps1', 'updater.py', 'legacy.json'):
+            for name in ('Install-Suite.ps1', 'Open-Desk.ps1', 'Connect-Apps.ps1', 'Register-Updates.ps1', 'updater.py', 'legacy.json'):
                 archive.writestr(name, transform(name, (HERE / name).read_bytes()))
         # Keep the installer and public versions.json complete. Only the update ZIP
         # needs the old bootstrap manifest alongside the full revision set.

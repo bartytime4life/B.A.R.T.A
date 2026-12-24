@@ -36,3 +36,4 @@ jobs:
       - run: python suite/test_updater.py -v
       - run: python suite/test_demo_kit.py -v
       - run: python suite/test_publish.py -v
+      - run: python suite/test_connect.py -v

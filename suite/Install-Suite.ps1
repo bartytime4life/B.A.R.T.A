@@ -118,9 +118,15 @@ try {
         if ($check -notcontains "projects/$name = $($paths[$name])") { throw "Backup folder verification failed for $name." }
     }
     [void][IO.Directory]::CreateDirectory($menu)
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Open-Desk.ps1') -Destination $root -Force
+    foreach ($file in 'Open-Desk.ps1','Connect-Apps.ps1') { Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $root -Force }
     $links = New-Object -ComObject WScript.Shell
     foreach ($name in $paths.Keys) { Add-SuiteShortcut $name $paths[$name] $links }
+    $link = $links.CreateShortcut((Join-Path $menu 'Connect the apps.lnk'))
+    $link.WorkingDirectory = $root
+    $link.TargetPath = $shell
+    $link.Arguments = '-NoProfile -ExecutionPolicy RemoteSigned -File "' + (Join-Path $root 'Connect-Apps.ps1') + '"'
+    $link.Description = 'Share one folder between the business apps'
+    $link.Save()
     if (Test-Path -LiteralPath $desk) {
         $savedDesk = Get-Content -LiteralPath $desk -Raw -Encoding UTF8 | ConvertFrom-Json
         $current = $savedDesk.root
@@ -138,7 +144,7 @@ try {
         }
     } else { Write-Host 'Open Production Demand Desk from Start to initialize its monitor.' }
     & (Join-Path $PSScriptRoot 'Register-Updates.ps1') -Root $root -Paths $paths -Python $task.Actions[0].Execute
-    Write-Host 'All suite apps are ready. Open Start > Business Suite.'
+    Write-Host 'All suite apps are ready. Open Start > Business Suite. To share records between them, choose Connect the apps first.'
     Write-Host "Next backup: $((Get-ScheduledTaskInfo -TaskName $taskName -TaskPath '\').NextRunTime)"
 } finally {
     if ($held) { $mutex.ReleaseMutex() }
