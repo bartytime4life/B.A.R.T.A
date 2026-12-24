@@ -7,5 +7,5 @@ export function shift(day, days) {
   date.setUTCDate(date.getUTCDate()+days)
   return date.toISOString().slice(0,10)
 }
-export const kinds=['Incident','Near miss','Hazard','Inspection','Obligation']
+export const kinds=['Incident','Near miss','Hazard','Inspection','Obligation','Action']
 export const priorities=['High','Medium','Low']

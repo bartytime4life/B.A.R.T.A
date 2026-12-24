@@ -26,6 +26,18 @@ Add a fictional progress note. The activity log keeps the update while the inspe
 
 Close the sample record with a note identifying the evidence. Follow the related record to confirm a new due date 30 days after closure.
 
+### 4. Check an injury
+
+Open Injury log and choose the hand injury. It shows the deadline for telling OSHA and the action that has to close first.
+
+![Injury log using the built-in fictional records](injuries.png)
+
+### 5. Find the training gaps
+
+Open Training. Ben Foster has no hazard communication record, and Priya Nair's lockout training has expired.
+
+![Training table using the built-in fictional records](training.png)
+
 ## Try it with your team
 
 Choose a recurring administrative review. Ask one operator to locate the owner, explain the last change and find the next date without opening a spreadsheet.
