@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Production Demand Desk · Profile planner</title>
+<script defer src="/qwen.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5ef;color:#192f30;font:16px/1.5 system-ui}
+header{background:#103637;color:white;padding:20px 6%;display:flex;justify-content:space-between;gap:16px;align-items:center}
+small,summary,button{font:600 13px/1.5 system-ui}header small{color:#bfeacf}
+main{width:min(1150px,90%);margin:44px auto}h1{font-size:clamp(30px,4vw,48px);letter-spacing:-.045em;line-height:1.1;margin:0}
+p{color:#516569;margin:12px 0 26px}section{display:grid;grid-template-columns:minmax(230px,28%) 1fr;gap:26px}
+button,label{cursor:pointer}button{background:white;color:inherit;border:1px solid #c4cfcb;border-radius:6px;padding:8px 12px;margin:0 4px 8px 0}
+label{display:flex;align-items:center;gap:10px;padding:10px;font-size:15px;border-radius:6px}
+label:has(:checked){background:#d9ecdd;color:#114b40;font-weight:600}input{accent-color:#146154;width:17px;height:17px}
+article{background:white;margin:12px 0;border:1px solid #dbe2db;border-radius:10px;padding:21px}
+h2,h3{margin:0;letter-spacing:-.03em}h2{font-size:21px}h3{font-size:19px}article small{color:#26725e}
+ol{display:flex;gap:10px;flex-wrap:wrap;padding:0;list-style-position:inside}li{background:#f0f4f3;padding:6px 10px;font-size:14px;border-radius:4px}
+dl{display:grid;grid-template-columns:100px 1fr;font-size:14px;gap:6px;margin-bottom:0}dt{color:#516569}dd{margin:0}
+aside{margin-top:14px;border-top:1px solid #cad6cf;padding-top:18px}
+@media(max-width:720px){section{grid-template-columns:1fr}main{margin:26px auto}header{font-size:14px}label{padding:7px}}
+</style>
+<header style="flex-wrap:wrap"><strong>Production Demand Desk</strong><a style="color:#bfeacf" href="operations.html">Operations desk →</a><a style="color:#bfeacf" href="planning.html">Production planning →</a><a style="color:#bfeacf" href="help.html" target="_blank">Help</a></header>
+<main>
+<h1>Build your operating model</h1>
+<p>Choose a starting point, then combine the work your business handles. Each job shares the same request, scheduling and acceptance records.</p>
+<nav aria-label="Starting points">
+<button data-set="manufacture,source,distribute">Factory & supply</button>
+<button data-set="film,post,crew">Film studio</button>
+<button data-set="manufacture,distribute,rental,event,post">Live launch</button>
+<button id="all">Select all</button><button data-set="">Clear</button>
+</nav>
+<section>
+<div><aside id="choices"></aside><p>Selections last until you reload this page.</p></div>
+<div><aside><h2 id="count"></h2></aside><div id="cards" aria-live="polite"></div></div>
+</section>
+</main>
+<script src="profiles.js"></script>
+<script>
+const byId = id => document.getElementById(id);
+function add(parent,tag,value){
+  const node=document.createElement(tag);
+  node.textContent=value;
+  parent.append(node);
+  return node;
+}
+const boxes=profiles.map(p=>{
+  const label=add(byId("choices"),"label","");
+  const box=add(label,"input","");
+  box.type="checkbox";
+  label.append(p.name);
+  box.onchange=render;
+  return box;
+});
+function render(){
+  const selected=profiles.filter((p,i)=>boxes[i].checked);
+  byId("count").textContent=selected.length ? selected.length+" selected · Example workflows" : "Select a profile to preview its workflow";
+  const cards=byId("cards");
+  cards.replaceChildren();
+  for(const p of selected){
+    const card=add(cards,"article","");
+    add(card,"small",p.name);
+    add(card,"h3",p.job+" · "+p.output);
+    const steps=add(card,"ol","");
+    p.steps.forEach(step=>add(steps,"li",step));
+    const data=add(card,"dl","");
+    for(const [key,value] of Object.entries({Unit:p.unit,Resource:p.resource,Fields:p.fields.join(" · "),Evidence:p.proof})){
+      add(data,"dt",key);add(data,"dd",value);
+    }
+  }
+}
+function select(ids){boxes.forEach((box,i)=>box.checked=ids.includes(profiles[i].id));render()}
+document.querySelectorAll("[data-set]").forEach(b=>b.onclick=()=>select(b.dataset.set.split(",")));
+byId("all").onclick=()=>select(profiles.map(p=>p.id));
+select(["manufacture","event","post"]);
+</script>
+</html>

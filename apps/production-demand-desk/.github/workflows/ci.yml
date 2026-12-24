@@ -1,0 +1,27 @@
+name: Demand Desk tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test
+      - run: npm run test:monitor
+      - run: npm run test:setup
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # The runner already has Chrome. Playwright only drives it.
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright@1.63.0
+      - run: npm run test:browser

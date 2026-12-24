@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 378" role="img" aria-labelledby="t d" font-family="Segoe UI,Arial,sans-serif" fill="#fff">
+<title id="t">How much of the plan depends on new purchases?</title>
+<desc id="d">Smoky Hill Cycles can schedule 250 bikes with confirmed supply or 514 with planned purchases.</desc>
+<defs><pattern id="lines" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(36)"><rect width="9" height="9" fill="#5a4c34"/><path d="M0 0V9" stroke="#f1bc60" stroke-width="4"/></pattern></defs>
+<rect width="960" height="378" rx="16" fill="#103637"/>
+<text x="44" y="42" fill="#8ee5bf" font-size="15" letter-spacing="2">SMOKY HILL CYCLES   /   SAMPLE PRODUCTION PLAN</text>
+<text x="42" y="92" font-size="36" font-weight="700">How many bikes need new purchases?</text>
+<text x="44" y="148" font-size="21">Stock and confirmed receipts only</text>
+  <text x="914" y="148" text-anchor="end" font-size="20" fill="#ccf6df">250 of 514 scheduled</text>
+  <rect x="44" y="164" width="684" height="32" rx="5" fill="url(#lines)"/>
+  <rect x="44" y="164" width="332.68482490272373" height="32" rx="5" fill="#66dfb0"/>
+  <text x="914" y="188" text-anchor="end" font-size="18" fill="#ffe1a0">264 unscheduled</text>
+<text x="44" y="245" font-size="21">If proposed purchases arrive on time</text>
+  <text x="914" y="245" text-anchor="end" font-size="20" fill="#ccf6df">514 of 514 scheduled</text>
+  <rect x="44" y="261" width="684" height="32" rx="5" fill="url(#lines)"/>
+  <rect x="44" y="261" width="684" height="32" rx="5" fill="#66dfb0"/>
+  <text x="914" y="285" text-anchor="end" font-size="18" fill="#ffe1a0">0 unscheduled</text>
+<path d="M44 318H914" stroke="#41706a"/>
+<text x="44" y="353" font-size="18" fill="#def5ed">43 proposed orders   /   $48,720 at standard cost   /   Requires buyer approval</text>
+</svg>
