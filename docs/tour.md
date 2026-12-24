@@ -14,15 +14,17 @@ At **9 AM**, the shop’s signed-in Windows account runs the scheduled backup. O
 
 ![Sample backup panel showing the 9 AM archive and the three databases it contains](images/backups.png)
 
+![The nine o'clock backup keeps 24 wheels. Someone changes the order to 12 later.](images/morning-order.png)
+
 A ZIP alone cannot tell you whether an order was already wrong. Check the time and the database list before choosing a recovery point. A project listed as empty has no records to recover.
 
 ## 2. Check the second copy
 
-At **9:05 AM**, OneDrive shows **Verified in sync folder** in Central. That tells the operator the second local file passed verification. To rely on it after a disk failure, first confirm the upload in OneDrive. [Set up a second destination](../README.md#optional-cloud-copies).
+At **9:05 AM**, OneDrive shows **Verified in sync folder** in Central. That tells the operator the second local file passed verification. To rely on it after a disk failure, first confirm the upload in OneDrive. [Set up a second destination](backups.md#keep-a-second-copy).
 
 ## 3. Recover without replacing current records
 
-At **10:15 AM**, the team notices the quantity change. The operator follows the [recovery commands](../README.md#verify-and-recover-a-live-zip) to verify a trusted archive and extract it into a **new directory**. Those example commands select the latest ZIP. To recover an earlier version, select the archive from before the change.
+At **10:15 AM**, the team notices the quantity change. The operator follows the [recovery commands](recovery.md#recover-to-a-new-folder) to verify a trusted archive and extract it into a **new directory**. Those example commands select the latest ZIP. To recover an earlier version, select the archive from before the change.
 
 | Order #1042 | Morning copy | Current order |
 | --- | ---: | ---: |
@@ -53,19 +55,19 @@ For an unfinished form, check **Google Drive draft sync** when draft sharing is 
 
 ![Sample draft sync results with Sales pending a retry and two other apps verified](images/drafts.png)
 
-A draft can help someone resume an edit. It cannot replace the saved order database. [See draft setup and privacy guidance](../README.md#draft-recovery).
+A draft can help someone resume an edit. It cannot replace the saved order database. [See draft setup and privacy guidance](drafts.md).
 
 ## Pilot checklist
 
 - [ ] Choose a test PC, a Windows account and a non-sensitive sample order. Record its quantity.
-- [ ] [Set up Central](../suite/README.md), choose **Back up now** and check the expected database appears in the verified set.
+- [ ] [Set up Central](install.md), choose **Back up now** and check the expected database appears in the verified set.
 - [ ] Make a controlled change in the test workspace. Keep the original ZIP.
 - [ ] If you need protection from disk loss, confirm a separate protected copy is available and can be downloaded.
 - [ ] Ask another operator to verify and recover the original ZIP into a fresh folder. Keep recovered apps isolated from live paths and services.
 - [ ] Record how long it took to find the original value. Confirm the current order still shows your change.
 - [ ] Assign someone to review failures and storage space. Agree on how long to keep the unencrypted archives.
 
-[Windows installer and checksums](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest) · [Full operator guide](../README.md#operator-guide)
+[Windows installer and checksums](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest) · [All guides](README.md)
 
 ## Try the other teams’ demos
 

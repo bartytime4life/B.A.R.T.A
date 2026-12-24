@@ -1,0 +1,44 @@
+# Development
+
+> [!WARNING]
+> A push to `main` publishes a release once the tests pass, and enrolled PCs install it soon after. This is true of Central and of all ten apps, for guides as well as code. Work on a branch.
+
+Read [AGENTS.md](../AGENTS.md) and [BUSINESS-SUITE.md](../BUSINESS-SUITE.md) before a change that crosses repositories.
+
+## Where things are
+
+| Files | What they do |
+| --- | --- |
+| `live.py`, `central_state.py` | The daily backup, its checks and recovery |
+| `Central.pyw` | The panel |
+| `suite_drafts.py`, `draft_verify.py`, `draft_history.py` | Drafts and their sync |
+| `Schedule.ps1`, `Central-Tasks.ps1`, `Ensure-*.ps1` | Windows tasks and runtimes |
+| `companion/`, `bundle.py` | The files that every app carries |
+| `suite/` | [The installer, updater, release and demo kit](../suite/README.md) |
+| `backup.py` | Shared rules, and the [offline sets](offline-sets.md) |
+
+`README.md` is part of every backup and of the copy inside each app, so that recovery steps are at hand offline. Keep them there.
+
+## What the tests cover
+
+```sh
+python -m unittest
+python suite/test_updater.py
+python suite/test_demo_kit.py
+python suite/test_publish.py
+node .github/wiki/build.mjs
+```
+
+They use temporary folders and made-up data. The last one checks every link, heading and picture in the guides. Some tests need Windows and are skipped elsewhere, and `test_updater.py` runs only on Windows.
+
+GitHub runs all of them on each pull request, and again before a release. Each app's new version also has to pass that app's own tests on `main`, or it is held back. [How releases are checked](../suite/README.md). The [installer and restart tests](../suite/README.md#build-and-test) need a Windows PC, and full recovery has [its own checklist](suite-recovery-acceptance.md).
+
+## The demo kit
+
+`suite/demo_kit.py` collects an example, a brief and a screenshot from each repository. If one of those files moves, change the path there first, or no new release can be built.
+
+## The guides, pictures and wiki
+
+The guides in `docs` are the only copy, and the wiki is built from them. Never edit the wiki by hand. [How the pictures are made](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/.github/art/README.md).
+
+GitHub creates a wiki only when a person saves its first page. Until then the publishing job says so and stops. Open the [Wiki tab](https://github.com/bartytime4life/Business-Central-storage-Backup/wiki), save any page, then run **Publish wiki** again under **Actions**.

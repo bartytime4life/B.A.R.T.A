@@ -1,0 +1,20 @@
+{
+  "repo": "bartytime4life/Business-Central-storage-Backup",
+  "pages": {
+    "docs/README.md": "Help",
+    "docs/tour.md": "Tour",
+    "docs/install.md": "Install",
+    "docs/backups.md": "Backups",
+    "docs/recovery.md": "Recovery",
+    "docs/drafts.md": "Drafts",
+    "docs/how-it-works.md": "How-It-Works",
+    "docs/suite.md": "The-Business-Suite",
+    "docs/updates.md": "Updates",
+    "docs/security.md": "Security-and-Privacy",
+    "docs/troubleshooting.md": "Troubleshooting",
+    "docs/uninstall.md": "Uninstall",
+    "docs/offline-sets.md": "Offline-Recovery-Sets",
+    "docs/suite-recovery-acceptance.md": "Recovery-Acceptance",
+    "docs/development.md": "Development"
+  }
+}

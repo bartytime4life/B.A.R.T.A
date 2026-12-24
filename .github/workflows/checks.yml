@@ -23,6 +23,7 @@ jobs:
       - run: python -m unittest -v
       - run: python suite/test_demo_kit.py -v
       - run: python suite/test_publish.py -v
+      - run: node .github/wiki/build.mjs "${{ runner.temp }}/wiki"
   updater:
     runs-on: windows-2025
     timeout-minutes: 10
