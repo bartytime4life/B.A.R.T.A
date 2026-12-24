@@ -80,6 +80,23 @@ function credentials(action){
     ${login?'':'<small>Use 12–256 characters.</small>'}
     <div role="alert"></div><button class="primary">${login?'Sign in':'Save'}</button></form>`
 }
+function checkText(report){
+  if(!report) return 'No integration test recorded yet. Tests use temporary records and remove them automatically.'
+  const source=report.release?'Automatic · Suite update '+report.release:'Manual'
+  const when=report.at?' · '+new Date(report.at).toLocaleString():''
+  const outcome=report.error?'Failed. '+report.error:
+    `Passed. Test task #${report.initial} stayed open on retry and closed on completion. Training credited ${report.hours} hours and linked renewal #${report.next} for ${fmt(report.renewal,true)}. Test records removed.`
+  return source+when+' — '+outcome
+}
+function showCheck(){
+  const result=$('#check-result')
+  if(!result || !data.integration) return
+  const {running,last}=data.integration
+  const button=$('[data-action="integration-check"]')
+  if(button) button.disabled=running
+  const text=(running?'Checking Workflow… ':'')+checkText(last)
+  if(result.textContent!==text) result.textContent=text
+}
 function account(){
   const {user,team,workflow:w}=data
   dialog.classList.add('wide')
@@ -87,9 +104,9 @@ function account(){
     <div class="actions">${btn('password','Change password','outline')}${btn('logout','Sign out','outline')}</div>
     <h3>Workflow</h3>${w.enabled?`<p>${esc(w.duty)} · ${w.pending} pending · ${esc(w.issue || (w.last?'Last connected '+new Date(w.last).toLocaleString():'Connecting…'))}</p>
     <div class="actions"><a href="${esc(w.url)}" target="_blank" rel="noreferrer">Open Workflow ↗</a>${team.length?btn('sync','Sync now','outline'):''}</div>`:'<p>Manual handoffs. Configure the WF settings on the server for automatic delivery.</p>'}
-    ${team.length && w.enabled?`<div class="integration">
-      ${btn('integration-check','Run integration test','outline')}
-      <p id="check-result" role="status">Tests assignment, retry, completion and renewal using temporary records on both servers. The test removes them automatically.</p>
+    ${team.length && (w.enabled || data.integration?.last)?`<h3>Last integration test</h3><div class="integration">
+      ${w.enabled?btn('integration-check','Run integration test','outline'):''}
+      <p id="check-result" role="status"></p>
     </div>`:''}
     ${data.backup?'<h3>Central Storage Backup</h3><p>'+esc(data.backup)+'</p>':''}
     <h3>Business Suite</h3><div class="actions">${Object.entries(data.links).filter(([name])=>name!=='Workflow'||!w.enabled)
@@ -98,6 +115,8 @@ function account(){
     ${table(['Username','Role','Access',''],team.map(u=>[esc(u.login),u.role,u.active?'Active':'Disabled',
       u.login===user.login?'You':btn('toggle:'+u.login,u.active?'Disable':'Enable','outline')]))}`:''}
     <div role="alert"></div></div>`)
+  showCheck()
+  scheduleSessionCheck()
 }
 function render(){
   if(!data.user){
@@ -200,9 +219,9 @@ document.addEventListener('click',async e=>{
       const report=await response.json()
       if(!response.ok) throw Error(report.error)
       if(!report.cleaned) throw Error('Cleanup could not be confirmed.')
-      result.textContent=`Passed. Test task #${report.initial} stayed open on retry and closed on completion. Training credited ${report.hours} hours and linked renewal #${report.next} for ${fmt(report.renewal,true)}. Test records removed.`
+      result.textContent=checkText(report)
     }catch(err){result.textContent=err.message}
-    finally{button.disabled=false}
+    finally{button.disabled=false;await checkSession()}
     return
   }
   if(['sync','toggle','logout'].includes(action)){
@@ -303,7 +322,8 @@ function scheduleSessionCheck(){
   clearTimeout(sessionTimer)
   if(!data?.user || data.demo) return
   const w=data.workflow
-  sessionTimer=setTimeout(checkSession,w.syncing?500:w.pending?5000:30000)
+  const watching=dialog.open && $('#check-result')
+  sessionTimer=setTimeout(checkSession,w.syncing?500:data.integration?.running?1000:w.pending || watching?5000:30000)
 }
 async function checkSession(){
   const snapshot=data
@@ -315,6 +335,8 @@ async function checkSession(){
     if(session.user?.login!==data.user.login) return location.reload()
     if(!session.workflow) return
     data.workflow=session.workflow
+    data.integration=session.integration
+    showCheck()
     for(const label of document.querySelectorAll('[data-task]')){
       const text=taskLabel(Number(label.dataset.task))
       if(label.textContent!==text) label.textContent=text

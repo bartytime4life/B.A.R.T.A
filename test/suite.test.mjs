@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {randomUUID} from 'node:crypto'
-import {mkdtempSync,writeFileSync,rmSync,existsSync} from 'node:fs'
+import {mkdirSync,mkdtempSync,writeFileSync,rmSync,existsSync} from 'node:fs'
+import {setTimeout as wait} from 'node:timers/promises'
+import {suiteUpdate} from '../integration-monitor.mjs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {suiteLinks,backupStatus} from '../suite.mjs'
@@ -52,6 +54,8 @@ test('manager setup, team permissions, activity, password change and revocation'
   await member({action:'login',login:'member',password})
   await member({action:'invite',login:'new',password,role:'manager'},403)
   await member({action:'integration-check'},403)
+  assert.equal((await member()).integration,undefined)
+  assert.equal((await viewer()).integration,undefined)
   await member(write)
   assert.equal(store.db.prepare('SELECT actor FROM activity').get().actor,'member')
   assert.equal((await viewer()).people.length,1)
@@ -173,10 +177,12 @@ test('manager test runs twice and cleans up after a failed delivery on the same 
   assert.equal(server.suiteBusy(),true)
   await manager(check,409)
   const first=await run
+  assert.equal((await manager()).integration.last.cleaned,true)
   assert.deepEqual(first,{initial:1,next:2,renewal:shift(before.today,30),hours:2,cleaned:true})
   assert.equal(closes,1)
   fail=true
   await manager(check,502)
+  assert.match((await manager()).integration.last.error,/delivery failed/)
   assert.equal(closes,2)
   fail=false
   assert.deepEqual(await manager(check),first)
@@ -190,4 +196,90 @@ test('manager test runs twice and cleans up after a failed delivery on the same 
   store.close()
   rmSync(join(root,'site.json'))
   rmSync(root,{recursive:true})
+})
+
+test('suite updates run once, persist across launches, and leave both registers untouched',{skip:!existsSync(sibling)},async t=>{
+  const {buildServer}=await import(sibling)
+  const root=mkdtempSync(join(tmpdir(),'training-update-'))
+  const dir=join(root,'Programs','Business Suite','Updates')
+  mkdirSync(dir,{recursive:true})
+  const name='Continuing Education & Training'
+  const apps={[name]:{root,version:'a'.repeat(40)},Workflow:{version:'b'.repeat(40)}}
+  const publish=(release,complete)=>writeFileSync(join(dir,'installed.json'),JSON.stringify({
+    apps,release,complete,checked:{[name]:apps[name].version,Workflow:apps.Workflow.version}
+  }))
+  const readUpdate=()=>suiteUpdate(root,root)
+  publish(10,10)
+  assert.equal(suiteUpdate(root,dir),undefined)
+  writeFileSync(join(dir,'pending.json'),'{}')
+  assert.equal(readUpdate(),undefined)
+  rmSync(join(dir,'pending.json'))
+  assert.equal(readUpdate().release,10)
+  writeFileSync(join(root,'site.json'),JSON.stringify({spec:'0.2.0',site:'check',name:'Check',currency:'USD',time_zone:'UTC',level:1,suite:null,
+    dropbox:{intake:false,exports:false,backup:false,bridge:false}}))
+  const wf=buildServer({root,links:{}})
+  const url=await listen(t,wf)
+  const api=client(url),password=randomUUID()
+  await api({login:'admin',password},200,'/setup')
+  await api({login:'training',role:'member',password},200,'/team')
+  const tasks=async()=> (await api(undefined,200,'/state')).tasks
+  const original=await tasks()
+  let closes=0,fail=false
+  wf.prependListener('request',req=>{
+    if(req.url==='/api/training-test/close') closes++
+    if(fail && req.url==='/api/training-test/tasks') req.url='/api/training-test/unavailable'
+  })
+  const config={url,site:'check',login:'training',password,duty:'site_admin'}
+  const file=join(root,'training.sqlite')
+  async function start(action){
+    const store=openStore(file)
+    const server=serve(store,false,{config,readUpdate,updateInterval:20})
+    server.once('close',()=>store.close())
+    const manager=client(await listen(t,server))
+    await manager({action,login:'manager',password})
+    return {server,manager,store}
+  }
+  async function result(manager,release){
+    for(let i=0;i<200;i++){
+      const {last,running}=(await manager()).integration
+      if(!running && last?.release===release) return last
+      await wait(25)
+    }
+    assert.fail('Missing update result '+release)
+  }
+  const first=await start('setup')
+  const saved=await result(first.manager,10)
+  assert.equal(saved.cleaned,true)
+  assert.ok(Date.parse(saved.at))
+  assert.equal(closes,1)
+  await new Promise(resolve=>first.server.close(resolve))
+  const {server,manager,store}=await start('login')
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  const before=store.read()
+  publish(11,10)
+  await wait(120)
+  assert.deepEqual((await manager()).integration.last,saved)
+  assert.equal(closes,1)
+  fail=true
+  publish(11,11)
+  assert.match((await result(manager,11)).error,/delivery failed/)
+  assert.equal(closes,2)
+  fail=false
+  await manager({action:'integration-check'})
+  await wait(120)
+  assert.equal((await manager()).integration.last.release,undefined)
+  assert.equal(closes,3)
+  apps.Workflow.version='c'.repeat(40)
+  publish(12,11)
+  assert.equal((await result(manager,12)).cleaned,true)
+  publish(12,12)
+  await wait(120)
+  assert.equal(closes,4)
+  apps[name].version='d'.repeat(40)
+  publish(13,13)
+  await wait(120)
+  assert.equal(closes,4,'old Training process must defer to new code')
+  assert.deepEqual(store.read(),before)
+  assert.deepEqual(await tasks(),original)
+  assert.ok(server.listening && wf.listening)
 })

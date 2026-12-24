@@ -58,7 +58,9 @@ export async function checkIntegration(config){
     if(error instanceof Problem) throw error
     if(error.message==='Workflow update required')
       throw new Problem('Update Workflow to a version that supports the integration test.',409)
-    throw new Problem('Failed while '+stage+'. Check the Workflow server, site and account.',502)
+    const failure=new Problem('Failed while '+stage+'. Check the Workflow server, site and account.',502)
+    failure.retryConnection=stage==='connecting to Workflow' && error.cause?.code==='ECONNREFUSED'
+    throw failure
   } finally {
     store.close()
     try {

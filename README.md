@@ -65,7 +65,7 @@ See the [connection and recovery guide](docs/suite.md) for automatic assignment 
 
 ## Check the Workflow connection
 
-As a manager, choose **Account → Run integration test**. Training checks assignment, retry, completion, credit and renewal against the connected Workflow server. Each run uses temporary records and cleans them up automatically without restarting either app. See the [test guide](docs/suite.md#run-the-integration-test) for upgrade order and troubleshooting.
+Training automatically tests the connected Workflow server after Business Suite updates. Managers can open **Account → Last integration test** to see the time, trigger and outcome or select **Run integration test** to check again. Each run checks assignment, retry, completion, credit and renewal with temporary records and cleans them up without restarting either app. See the [test guide](docs/suite.md#run-the-integration-test) for timing and troubleshooting.
 
 ## Development
 

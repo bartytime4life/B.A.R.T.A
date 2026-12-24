@@ -21,11 +21,13 @@ Before enabling delivery, review outstanding assignments. The database pins the 
 
 ## Run the integration test
 
-With Workflow connected, sign in as a Training manager and select **Account → Run integration test**. It is available outside the demo. One check runs at a time. Read the result under the button.
+With Workflow connected, the enrolled Windows Training server checks the suite installation at startup and every 15 seconds. After two matching readings it tests the current installation once, then each completed suite release. If another app is deferred, a change to the Training or Workflow version can trigger the test earlier. Training leaves its own version change to the newly loaded server. No browser or signed-in manager is required. Demo and disconnected servers skip automatic checks.
+
+Sign in as a Training manager and open **Account → Last integration test**. The panel refreshes automatically and shows the latest automatic or manual result, local time and, for automatic runs, the suite release ID. Training saves this summary and the last tested update in its SQLite database, so reopening Training does not repeat the check. A refused connection during an update gets one retry after five seconds. If a test fails, correct the reported issue and select **Run integration test**. Only one test runs at a time.
 
 Training creates a temporary learner, a two-hour course and a 30-day renewal using the configured Workflow site, service login and duty. The check verifies that one task opens, a retry earns zero hours and keeps the task open, a pass closes it, and a second task becomes the current renewal with the correct due date. Rechecking delivery must leave exactly those two tasks.
 
-The test uses the regular assignment, handoff and task rules with two private, in-memory databases. Task numbers in the result belong only to that run. They can repeat. Nothing appears in the team queue, transcripts, drafts or backups. The check closes both databases on completion or failure. Workflow automatically expires an abandoned board after two minutes. If cleanup cannot be confirmed, wait two minutes and try again. No manual deletion or server restart is needed.
+The test uses the regular assignment, handoff and task rules with two private, in-memory databases. Task numbers in the result belong only to that run. They can repeat. Sample records stay out of the team queue, transcripts, drafts and backups. The check closes both databases on completion or failure. Workflow automatically expires an abandoned board after two minutes. If cleanup cannot be confirmed, wait two minutes and try again. No manual deletion or server restart is needed.
 
 Install [Workflow with test support](https://github.com/bartytime4life/Workflow/commit/a3e65b4fbd1d9b6a86d523b314053adcc1d29b21) before updating Training. Earlier Workflow versions still handle normal handoffs. If the check reports an update is required, finish the Workflow update and try again. No migration is needed. To roll back, restore the earlier Training program first. No business database restore is necessary.
 

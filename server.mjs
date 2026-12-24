@@ -10,7 +10,7 @@ import {seed} from './demo.mjs'
 import {backupStatus,suiteLinks} from './suite.mjs'
 import {Accounts} from './accounts.mjs'
 import {Problem,requireThat} from './problem.mjs'
-import {checkIntegration} from './integration-check.mjs'
+import {integrationMonitor,suiteUpdate} from './integration-monitor.mjs'
 import {workflow,configuration,saveTraining} from './workflow.mjs'
 import watchUpdates from './suite-restart.cjs'
 import drafts from './suite-drafts.cjs'
@@ -20,12 +20,13 @@ const assets=new Map(['index.html','app.js','domain.js','style.css'].map(file=>[
   file==='index.html'?'/':'/'+file,
   [readFileSync(new URL('./public/'+file,import.meta.url)),file.endsWith('js')?'text/javascript':file.endsWith('css')?'text/css':'text/html']
 ]))
-export function serve(store,demo,{origin,config,home,links={}}={}) {
+export function serve(store,demo,{origin,config,home,links={},readUpdate,updateInterval=15000}={}) {
   const accounts=new Accounts(store.db)
   if(origin && (new URL(origin).origin!==origin || !origin.startsWith('https://') || accounts.empty()))
     throw Error('Create the first manager locally, then set TRAINING_ORIGIN to a private HTTPS origin.')
   const bridge=workflow(store.db,demo?null:config)
-  let checking=false
+  const checks=demo?null:integrationMonitor(store.db,config,readUpdate)
+  const integration=user=>user.role==='manager' && !demo?checks.status():undefined
   const server=createServer(async(req,res)=>{
     const expected=origin || 'http://127.0.0.1:'+req.socket.localPort
     const host=new URL(expected).host
@@ -48,7 +49,7 @@ export function serve(store,demo,{origin,config,home,links={}}={}) {
         return send(403,{error:'Use the Training page.'})
       if(req.url==='/session' && req.method==='GET'){
         const user=accounts.current(key)
-        return send(200,user?{user,workflow:bridge.summary()}:{user:null})
+        return send(200,user?{user,workflow:bridge.summary(),integration:integration(user)}:{user:null})
       }
       if(!demo && req.url==='/api/suite-drafts'){
         const actor=accounts.current(key)
@@ -88,13 +89,9 @@ export function serve(store,demo,{origin,config,home,links={}}={}) {
       }
       if(x?.action==='integration-check'){
         requireThat(!demo && user.role==='manager','Manager access required.',403)
-        requireThat(!checking,'An integration test is already running.',409)
-        checking=true
-        try {
-          const result=await checkIntegration(config)
-          requireThat(accounts.current(key),'Sign in again.',401)
-          return send(200,{...result,cleaned:true})
-        } finally {checking=false}
+        const result=await checks.run()
+        requireThat(accounts.current(key),'Sign in again.',401)
+        return send(200,result)
       }
       if(x && !['login','setup'].includes(x.action)){
         if(!demo && x.action==='password'){
@@ -115,7 +112,7 @@ export function serve(store,demo,{origin,config,home,links={}}={}) {
       }
       send(200,{...store.read(),demo,user,workspace:demo?undefined:store.workspace,workflow:bridge.summary(),
         links:demo?{}:links,backup:user.role==='manager'?backupStatus(home):null,
-        team:user.role==='manager'?accounts.list():[]})
+        integration:integration(user),team:user.role==='manager'?accounts.list():[]})
     } catch(e) {
       if(e instanceof Problem) return send(e.status,{error:e.message})
       if(e instanceof Invalid) return send(400,{error:e.message})
@@ -127,9 +124,14 @@ export function serve(store,demo,{origin,config,home,links={}}={}) {
   if(!demo && config) server.once('listening',()=>{
     void bridge.sync()
     const timer=setInterval(()=>void bridge.sync(),60000).unref()
-    server.once('close',()=>clearInterval(timer))
+    const updates=readUpdate && setInterval(checks.poll,updateInterval).unref()
+    if(updates) void checks.poll()
+    server.once('close',()=>{
+      clearInterval(timer)
+      clearInterval(updates)
+    })
   })
-  server.suiteBusy=()=>checking || bridge.busy?.() || false
+  server.suiteBusy=()=>checks?.status().running || bridge.busy?.() || false
   return server
 }
 
@@ -143,7 +145,7 @@ if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
   if(demo) seed(store)
   const port=Number(process.env.TRAINING_PORT || (demo?4401:4400))
   const origin=demo?null:process.env.TRAINING_ORIGIN
-  const server=serve(store,demo,{origin,home,links:demo?{}:suiteLinks(process.env,origin),config:demo?null:configuration(process.env)})
+  const server=serve(store,demo,{origin,home,readUpdate:suiteUpdate,links:demo?{}:suiteLinks(process.env,origin),config:demo?null:configuration(process.env)})
   if(!demo) watchUpdates('Continuing Education & Training',{busy:()=>server.suiteBusy()})(server)
   server.once('close',()=>store.close())
   server.listen(port,'127.0.0.1',()=>{
