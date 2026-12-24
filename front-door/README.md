@@ -1,0 +1,68 @@
+# Mainspring front door
+
+**One front door to the Business Suite.** Start, open and stop every app from a single page, and see at a glance what is running.
+
+![Mainspring's home page with nine of ten sample apps running](docs/home.png)
+
+*Sample data.*
+
+## Try it
+
+From this folder:
+
+| | Windows | Any system with Node.js 24 |
+| --- | --- | --- |
+| **Sample data** | `Demo.cmd` | `node server.mjs --demo --open` |
+| **Your own records** | `Launch.cmd` | `node server.mjs --open` |
+
+Then choose **Start all**, or start only the apps you need. The page is at `http://127.0.0.1:4300`, or `4301` with sample data. The two can run side by side.
+
+**Sample data** runs the copies in [`apps/`](../apps). It never touches your records. Mainspring hides your settings from the sample apps, and what you enter is gone when they stop.
+
+**Your own records** runs the apps installed by [Business Suite setup](https://github.com/bartytime4life/Business-Central-storage-Backup), or separate app folders beside this repository. It never uses `apps/`, because some apps keep records in their program folder and that copy gets rebuilt.
+
+With sample data, Accounting needs Python set up once: run `Demo.cmd` in `apps/Accounting` and close it again, or see `MAINSPRING_PYTHON` below.
+
+## The apps
+
+| Follow an order | See the whole business | Look after people and plant |
+| --- | --- | --- |
+| [Sales](../apps/Sales/README.md) | [Workflow](../apps/Workflow/README.md) | [Maintenance](../apps/Maintenance/README.md) |
+| [Production Demand Desk](../apps/production-demand-desk/README.md) | [Operations](../apps/Operations/README.md) | [Compliance & Safety](../apps/compliance-safety/README.md) |
+| [Purchasing Manager](../apps/purchasing-manager/README.md) | | [Continuing Education & Training](../apps/Continuing-Education-Training/README.md) |
+| [Shipping & Receiving](../apps/bartytime4life-Shipping---Receiving/README.md) | | |
+| [Accounting](../apps/Accounting/README.md) | | |
+
+Each app keeps its own records and still works alone. The front door stores nothing.
+
+## Good to know
+
+- **Keep the Mainspring window open.** Closing it closes the apps you started from it. On Windows, stopping an app ends it at once, so save your work first.
+- **Apps opened another way are left alone.** Mainspring shows them as running, but you close them where you opened them.
+- **Some apps need something first.** With your own records:
+  - Maintenance asks for a user name and password at startup. Open it with its own `Launch.cmd`, or set `CMMS_USERS`.
+  - Operations needs the [shared folder](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/suite.md#apps-that-share-a-folder). The foot of the page says whether your apps share one.
+  - Accounting needs its `Launch.cmd` run once to set up Python.
+  - Demand Desk is left to its own tray icon if you installed that.
+- **It answers only on this computer.** There is no sign-in, so anyone using this computer while Mainspring is open can start and stop apps. Each app keeps its own sign-in.
+
+## Settings
+
+All are optional.
+
+| Variable | What it does |
+| --- | --- |
+| `MAINSPRING_APPS` | Folder that holds the apps. Separate several with `;` on Windows or `:` elsewhere. Replaces the places above. |
+| `MAINSPRING_PORT` | Port for the Mainspring page. |
+| `MAINSPRING_PYTHON` | Python to run Accounting with, in place of its own `.venv`. |
+
+## Development
+
+There are no packages to install.
+
+```
+npm test             # the front door by itself
+npm run test:suite   # starts and stops every app in apps/, with sample data
+```
+
+Each app is described once, in [lib/catalog.mjs](lib/catalog.mjs): folder names, start command, port and page title. Update it when an app changes any of those, and add new apps there.

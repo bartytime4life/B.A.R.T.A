@@ -1,0 +1,14 @@
+{
+  "name": "mainspring-front-door",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "One front door to the Business Suite: start, stop and open every app from one page",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node server.mjs",
+    "demo": "node server.mjs --demo",
+    "test": "node --test \"test/*.test.mjs\"",
+    "test:suite": "node test/suite-smoke.mjs"
+  }
+}
