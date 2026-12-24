@@ -14,10 +14,15 @@ permissions:
   contents: write
 
 jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+    permissions:
+      contents: read
   release:
+    needs: checks
     if: github.repository == 'bartytime4life/Business-Central-storage-Backup' && github.ref == 'refs/heads/main'
     runs-on: windows-2025
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
