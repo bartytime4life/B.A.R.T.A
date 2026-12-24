@@ -62,7 +62,9 @@ def exercise(case):
         control.parent.mkdir(parents=True)
         def version(letter):
             control.write_text(json.dumps({'apps': {app: {'root': str(root), 'version': letter * 40}}}))
-        version('a')
+        standalone = '--standalone' in sys.argv
+        if not standalone:
+            version('a')
         if '--disk' in sys.argv:
             import importlib.util
             spec = importlib.util.spec_from_file_location("suite_drafts", BASE/'suite_drafts.py')
@@ -70,7 +72,13 @@ def exercise(case):
             spec.loader.exec_module(drafts)
             drive = home/'Mock Drive'
             drive.mkdir()
-            drafts.connect(drive, home/'Central Storage Backups')
+            profile = home/'Central Storage Backups'
+            drafts.connect(drive, profile)
+            if standalone:
+                (profile/'draft-sync.json').rename(profile/'offline.json')
+        if entry.endswith('.pyw'):
+            # The real shortcut can pass the full Business Suite path to Python.
+            entry = str(root / entry)
         script = root / entry
         code = script.read_text(encoding='utf8')
         if python:
@@ -120,12 +128,14 @@ setTimeout(()=>process.exit(2),60000).unref();
                                        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
             try:
                 wait(lambda: len(starts()) == 1)
-                if not entry.endswith('.pyw'):
+                if standalone:
+                    wait(lambda: get('/_suite/00000000-0000-0000-0000-000000000000/idle', True) == 'running')
+                elif not entry.endswith('.pyw'):
                     # Process startup precedes socket binding, especially for online Accounting.
                     wait(lambda: get('/_suite/00000000-0000-0000-0000-000000000000/idle', True) == 'restarted')
                 if '--disk' in sys.argv and not entry.endswith('.pyw'):
                     node = BASE.parent/'Purchasing Manager/node_modules/playwright'
-                    subprocess.run(['node', Path(__file__).with_name('test_disk.cjs'), node, base, app],
+                    subprocess.run(['node', Path(__file__).with_name('test_disk.cjs'), node, base, app, entry],
                                    cwd=root, check=True, timeout=48)
                     rows = drafts.records(drive/drafts.FOLDER/'records')
                     assert rows and {r["app"] for r in rows.values()} == {
@@ -165,6 +175,14 @@ setTimeout(()=>process.exit(2),60000).unref();
                     assert tab('editing') == 'running'
                     version('b')
                     wait(lambda: other('idle') == 'waiting')
+                    # A withdrawn version must not leave prepared pages locked.
+                    assert tab('idle') == 'prepare'
+                    version('a')
+                    wait(lambda: tab('idle') == 'running')
+                    assert len(starts()) == 1
+                    assert tab('editing') == 'running'
+                    version('c')
+                    wait(lambda: other('idle') == 'waiting')
                     time.sleep(2.3)
                     assert len(starts()) == 1
                     assert tab('idle') == 'prepare'
@@ -188,11 +206,14 @@ if __name__ == '__main__':
     cases = [(app, {APPS[0]:'Central.pyw', 'Accounting':'src/app.py',
                     'Production-demand-desk':'server.cjs'}.get(app,'server.mjs')) for app in APPS]
     cases.append(('Accounting','src/online.py'))
+    if '--standalone' in sys.argv:
+        assert '--disk' in sys.argv, 'Use --standalone with --disk'
+        cases = [case for case in cases if not case[1].endswith('.pyw')]
     if '--browser' in sys.argv:
         cases = [case for case in cases if not case[1].endswith('.pyw')]
     if '--disk' in sys.argv:
-        cases = [case for case in cases if case[1] != 'src/online.py' and
-                 (not os.environ.get('DRAFT_TEST') or case[0] in os.environ['DRAFT_TEST'].split(','))]
+        cases = [case for case in cases if not os.environ.get('DRAFT_TEST') or
+                 case[0] in os.environ['DRAFT_TEST'].split(',')]
     if os.environ.get('RESTART_TEST'):
         cases = [case for case in cases if case[0] in os.environ['RESTART_TEST'].split(',')]
         assert cases, 'No matching restart cases'

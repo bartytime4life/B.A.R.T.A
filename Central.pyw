@@ -112,8 +112,9 @@ def checkpoint():
     if form_values() == saved_values:
         if not draft_path.exists():
             return
-        draft_path.unlink(missing_ok=True)
+        # Keep the retry marker until the local deletion has been recorded.
         suite_drafts.panel(HOME, draft_id, {})
+        draft_path.unlink(missing_ok=True)
         return
     draft = {name: [flag.get(), path.get()] for name, (flag, path) in rows.items()}
     tmp = draft_path.with_suffix(".tmp")
@@ -147,7 +148,9 @@ def restart_panel():
     checkpoint()
     os.environ[draft_key] = draft_id.hex
     try:
-        os.execv(sys.executable, [sys.executable, *sys.argv])
+        # Windows execv joins arguments without quoting paths with spaces.
+        args = [subprocess.list2cmdline([arg]) for arg in [sys.executable, *sys.argv]]
+        os.execv(sys.executable, args)
     finally:
         os.environ.pop(draft_key, None)
 

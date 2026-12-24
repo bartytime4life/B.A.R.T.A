@@ -1,5 +1,7 @@
 import tempfile
 import unittest
+from unittest.mock import patch
+from uuid import UUID
 from pathlib import Path
 import draft_verify as verify
 import draft_history as history
@@ -28,6 +30,16 @@ class Verification(unittest.TestCase):
 
     def monitor(self, listing, seconds, notify):
         return verify.inspect(self.home, lambda: listing, clock=lambda: seconds, notify=notify)
+
+    def test_panel_rapid_edits_and_revert(self):
+        slot = UUID(int=0)
+        with patch.object(drafts.time, "time_ns", return_value=100_000_000):
+            drafts.panel(self.home, slot, {"Dropbox": [True, "first"]})
+            drafts.panel(self.home, slot, {"Dropbox": [True, "second"]})
+            self.assertEqual(drafts.panel(self.home, slot)["destinations"]["Dropbox"][1], "second")
+            drafts.panel(self.home, slot, {})
+        self.assertTrue(drafts.panel(self.home, slot)["deleted"])
+        self.assertTrue(next(iter(drafts.records(self.root/"records").values()))["deleted"])
 
     def test_grouped_retries_recovery_and_new_outage(self):
         stale = self.listing()
