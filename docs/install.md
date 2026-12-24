@@ -25,11 +25,11 @@ Sign in to Windows as the person who will run the apps every day. Everything is 
 
 1. Download [BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe).
 2. Double-click it. If Windows shows **Windows protected your PC**, choose **More info**, then **Run anyway**. The installer is not signed yet. [Check the download](#check-the-download) first if you want to be sure.
-3. Wait until it says **All eight apps are ready**.
+3. Wait until it says **All suite apps are ready**.
 4. Open **Start > Business Suite > Workflow**.
 5. Continue with [the first start](#the-first-start).
 
-This installs all eight apps, sets up a daily backup and turns on automatic updates. Folders of apps you already have are kept as they are. The [suite guide](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/suite/README.md) covers the installer in detail.
+This installs Workflow, the apps it works with, Maintenance, Compliance & Safety, and Continuing Education & Training. It also sets up a daily backup and turns on automatic updates. Folders of apps you already have are kept as they are. The [suite guide](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/suite/README.md) covers the installer in detail.
 
 ### Check the download
 

@@ -30,7 +30,7 @@ If not, create it by following [Prepare one site](https://github.com/bartytime4l
 Then [stop Workflow](uninstall.md#stop-workflow) and start it again from the Start menu or with **Launch.cmd**.
 
 > [!IMPORTANT]
-> Set up all the apps on the same folder before you rely on the daily backup. With the whole suite installed, the backup expects the records of every app as soon as one of them uses a shared folder, and it fails until they are there. [More about this](backup-and-updates.md#when-the-apps-share-a-folder).
+> Point all the apps at the same folder before you rely on the daily backup, then check that the backup lists the apps you use. An app whose data has been backed up once must keep it there, or the backup fails. [More about this](backup-and-updates.md#when-the-apps-share-a-folder).
 
 **Linux.** Add the setting in front of the command, or as an `Environment=` line in [the service file](install.md#start-it-with-the-computer).
 

@@ -131,7 +131,7 @@ Open **Central Storage Backup** on Windows. It shows the result of the last back
 | **Previously protected projects missing** or **Previously protected databases missing** | An app or its data was moved or deleted. Put it back. If you removed Workflow on purpose, follow [these steps](uninstall.md#if-the-backup-complains) |
 | **Configured site roots disagree** | Two apps point at different shared folders. Give all of them the same one |
 | **Configured site.json is missing** | The shared folder was moved, or a setting has a wrong path |
-| **Missing outbox**, **Missing site/…** or **Missing sales/…** | One of the apps has not been set up in the shared folder yet. See [when the apps share a folder](backup-and-updates.md#when-the-apps-share-a-folder) |
+| **Missing outbox**, **Missing site/…** or **Missing sales/…** | An older backup app stops until every installed app has data in the shared folder. Open the one it names, then back up again. See [when the apps share a folder](backup-and-updates.md#when-the-apps-share-a-folder) |
 | **Multiple folders for Workflow** | There are two copies of the program next to each other. Move the old one away |
 | **Workflow did not answer** | Restart Workflow and select **Back up now** |
 | **Files changed during capture, retrying is required** | An app was busy. Select **Back up now** again |

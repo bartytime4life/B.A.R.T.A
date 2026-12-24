@@ -36,9 +36,11 @@ A backup on the same disk does not help if the disk breaks or the computer is st
 
 ### When the apps share a folder
 
-Once one app has a setting for the shared site folder, the backup includes that folder and checks that it is complete. With the whole suite installed, it expects `site.json`, the `outbox` and the data of every app: Sales, Demand Desk, Purchasing, Shipping, Ledger and Workflow. If one is missing, the backup fails for all of them and names the missing part.
+Once one app has a setting for the shared site folder, the backup includes that folder and checks it. It needs `site.json`. An app that you have not opened yet has no data, so it is only listed, under **No data in the shared folder yet**. Once an app’s data has been backed up, it must stay there. If it goes missing, the backup fails for every app and names the missing part.
 
-So set up all your apps on the same folder first, then select **Back up now**. If you use only some of them, read [App setup](https://github.com/bartytime4life/Business-Central-storage-Backup#app-setup) in the backup guide.
+Backup apps from before December 24, 2026 were stricter. They fail with a message such as **Missing sales/sales.sqlite** until every installed app has been opened. Updates wait for a good backup, so open the app it names and select **Back up now**.
+
+Point all your apps at the same folder first, then select **Back up now**. For more, read [App setup](https://github.com/bartytime4life/Business-Central-storage-Backup#app-setup) in the backup guide.
 
 ## Restore a backup
 
@@ -114,7 +116,7 @@ After that restart Workflow has no window. It is still running, and the shortcut
 
 | Line | Meaning |
 | --- | --- |
-| **All eight apps current** | Everything is up to date |
+| **All enrolled apps current** | Everything is up to date |
 | **Workflow: updated** | It was just updated |
 | **Workflow: deferred** | This update is waiting, and the reason follows |
 | **No changes made because backup did not complete** | Repair [the backup](#check-your-backups) first |

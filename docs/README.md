@@ -36,7 +36,7 @@ New here? Take the [tour](tour.md), then [install](install.md) it. For everyday 
 | Guide | What it answers |
 | --- | --- |
 | [How it works](how-it-works.md) | What does it read, what does it store, and when does it look again? |
-| [The Business Suite](suite.md) | How do the eight apps fit together and link to each other? |
+| [The Business Suite](suite.md) | How do the apps fit together and link to each other? |
 | [Security and privacy](security.md) | Who can see what, and how is it protected? |
 
 ## Work on it

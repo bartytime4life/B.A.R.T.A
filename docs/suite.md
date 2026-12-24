@@ -1,6 +1,6 @@
 # The Business Suite
 
-Workflow is one of eight apps that run a small manufacturer or workshop together. Each app does one job, owns its own records and works without the others. Workflow is the one that turns everybody’s records into a to-do list.
+Workflow is one of eight apps that run a small manufacturer or workshop together. Each app does one job, owns its own records and works without the others. Workflow is the one that turns everybody’s records into a to-do list. The suite installer also adds Maintenance, Compliance & Safety, and Continuing Education & Training. They keep separate records and can hand a task to Workflow.
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/suite-dark.svg">
@@ -103,7 +103,7 @@ On the computer that runs everything, the links work without any settings. Once 
 
 ### The backup and the installer
 
-Central Storage Backup puts all eight apps on a Windows computer, keeps them up to date and copies their data every day. It expects every app it has protected before to stay in place, so follow the [uninstall guide](uninstall.md) if you ever remove one. [Backups and updates](backup-and-updates.md) has the details.
+Central Storage Backup puts all the suite apps on a Windows computer, keeps them up to date and copies their data every day. It expects every app it has protected before to stay in place, so follow the [uninstall guide](uninstall.md) if you ever remove one. [Backups and updates](backup-and-updates.md) has the details.
 
 ## Who decides what
 
