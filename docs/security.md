@@ -59,7 +59,7 @@ If someone asks you to delete their details, know that old files in `outbox` and
 - **A stolen backup.** The ZIPs can be opened by anybody.
 - **Mistakes and dishonesty by an Admin.** Every change is listed with a name, but someone with the files can alter the database itself.
 - **A harmful program running under your account.** It can do whatever you can.
-- **Installer trust.** The installer isn't signed yet, so Windows can't tell you who made it. Compare it with the `SHA256SUMS.txt` on [its download page](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest), as the [install guide](install.md#1-run-the-installer) shows.
+- **Installer trust.** The installer isn't signed yet, so Windows can't tell you who made it. It's a short script, so you can read it in Notepad before you run it. Compare it with the `SHA256SUMS.txt` on [its download page](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest), as the [install guide](install.md#1-run-the-installer) shows.
 
 Nobody outside the project has audited the code. It's public, so you or someone you trust can read all of it.
 

@@ -133,7 +133,7 @@ The installer brings these too. They keep their own records and don't use the sh
 | --- | --- | --- |
 | [Maintenance](https://github.com/bartytime4life/Maintenance/blob/main/docs/README.md) | Equipment, work orders, spare parts and downtime | <http://127.0.0.1:4388> |
 | [Compliance & Safety](https://github.com/bartytime4life/compliance-safety#readme) | Incidents, hazards, inspections, and duties that come around again | <http://127.0.0.1:4410> |
-| [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training#readme) | Who has passed what, and when it has to be renewed | <http://127.0.0.1:4400> |
+| [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training/blob/main/docs/README.md) | Who has passed what, and when it has to be renewed | <http://127.0.0.1:4400> |
 
 At a dock, a door that won't close is a job for Maintenance. A blocked fire exit goes into Compliance & Safety. And Training knows whose lift truck evaluation is due.
 
