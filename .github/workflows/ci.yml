@@ -61,10 +61,14 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Enable Apple's Safari WebDriver
+        if: matrix.device == 'macOS'
         run: sudo /usr/bin/safaridriver --enable
+      - if: matrix.device == 'macOS'
+        run: npm run test:safari
       - name: Select Xcode 16.4 and its iOS 18.5 runtime
         if: matrix.device != 'macOS'
         run: |
           sudo xcode-select --switch /Applications/Xcode_16.4.app
           echo "SIMULATOR_RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-18-5" >> "$GITHUB_ENV"
-      - run: npm run test:safari -- ${{ matrix.device }}
+      - if: matrix.device != 'macOS'
+        run: node test/ios.mjs ${{ matrix.device }}
