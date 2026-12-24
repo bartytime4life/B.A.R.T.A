@@ -1,0 +1,36 @@
+name: Maintenance checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: Maintenance
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: Maintenance
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: bartytime4life/Workflow
+          ref: c1b6a3abc4b225e143bc83c00f5b3c49c5880077
+          path: Workflow
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - run: node --check app.js
+      - run: npm test
+        env:
+          WORKFLOW_SOURCE: ${{ github.workspace }}/Workflow
+      - run: python test_central.py

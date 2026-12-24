@@ -1,4 +1,29 @@
+<p align="center">
+  <a href="docs/tour.md"><img width="100%" src="docs/banner.png" alt="Maintenance. What did the repair cost? Desktop and phone views with fictional records."></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/bartytime4life/Maintenance/actions/workflows/checks.yml"><img src="https://github.com/bartytime4life/Maintenance/actions/workflows/checks.yml/badge.svg?branch=main" alt="Maintenance checks on main"></a>
+  <a href="docs/demo.html"><img src="https://img.shields.io/badge/interactive_demo-offline-07685c" alt="Offline interactive demo"></a>
+  <a href="docs/brief.pdf"><img src="https://img.shields.io/badge/customer_brief-PDF-225675" alt="Printable customer brief"></a>
+  <a href="#try-a-shift"><img src="https://img.shields.io/badge/Node.js-24%2B-24654b" alt="Node.js 24 or newer for the full app"></a>
+</p>
+
+<p align="center">
+  <b><a href="docs/tour.md">Take the tour</a></b> ·
+  <b><a href="docs/demo.html">Interactive example</a></b> ·
+  <b><a href="docs/brief.pdf">One-page PDF</a></b> ·
+  <b><a href="#try-a-shift">Run the sample app</a></b> ·
+  <b><a href="docs/compact.png">Phone view</a></b>
+</p>
+
 # Maintenance · Industrial plant desk
+
+**What does one bearing change?** Change the number of bearings issued and compare the job cost with the stock left.
+
+[Try the offline example](docs/demo.html). Choose **Download raw file** on GitHub and open the saved HTML in your browser. It uses fictional records and needs no account or installation.
+
+![Sample plant shift overview with the overdue press inspection and low stock count](docs/workspace.png)
 
 Track equipment, work orders, spares and downtime for one plant. Node.js 24 with built-in SQLite. No package installation, external fonts or hosted inference required.
 
