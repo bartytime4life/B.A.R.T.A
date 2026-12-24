@@ -1,12 +1,12 @@
 import {kinds,priorities,shift} from './domain.js'
+import {caseSection,chemicals,esc,fmt,forms,injuries,logCsv,training} from './pages.js'
+import {notices} from './rules.js'
 
 const $=s=>document.querySelector(s)
-const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const options=values=>values.map(v=>`<option>${esc(v)}</option>`).join('')
-const fmt=(d,full=false)=>new Date(d+'T12:00:00').toLocaleDateString('en-US',
-  {month:full?'long':'short',day:'numeric',year:'numeric',weekday:full?'long':undefined})
-let state,filter=0,visible=[],history=false,busy=false
+let state,filter=0,visible=[],page='register',year,busy=false
 const modal=$('dialog')
+const titles={register:'Safety register',injuries:'Injury log',training:'Training',chemicals:'Chemicals',log:'Activity log'}
 $('#kind').innerHTML='<option value="">All types</option>'+options(kinds)
 
 async function api(change) {
@@ -31,13 +31,22 @@ function timeline(events) {
 function render(){
   $('#mode').textContent=state.demo?'Demo · resets on exit':'Local workspace'
   $('#today').textContent=fmt(state.today,true)
-  $('h1').textContent=history?'Activity log':'Safety register'
-  $('#log').setAttribute('aria-pressed',history)
-  $('#register').setAttribute('aria-pressed',!history)
-  $('#list').hidden=$('#stats').hidden=history
-  $('#events').hidden=!history
-  if(history) {
+  $('h1').textContent=titles[page]
+  for(const button of document.querySelectorAll('nav button')) button.setAttribute('aria-pressed',button.dataset.page===page)
+  $('#list').hidden=$('#stats').hidden=page!=='register'
+  $('#events').hidden=page!=='log'
+  $('#add').hidden=['training','chemicals'].includes(page)
+  $('#page').hidden=!['injuries','training','chemicals'].includes(page)
+  $('#export').hidden=!['register','log'].includes(page)
+  $('#notices').innerHTML=notices(state).filter(n=>page==='register'||n.page===page).map(n=>
+    `<button class="${n.level}" ${n.id?`data-id="${n.id}"`:`data-page="${n.page}"`}>${esc(n.text)}</button>`).join('')
+  if(page==='log') {
     $('#events').innerHTML=timeline(state.events)
+    return
+  }
+  if(page!=='register') {
+    year??=state.today.slice(0,4)
+    $('#page').innerHTML={injuries:()=>injuries(state,year),training:()=>training(state),chemicals:()=>chemicals(state)}[page]()
     return
   }
   $('#stats').innerHTML=stats.map(([label,path,test],i)=>`<button data-filter="${i}" aria-pressed="${filter===i}">
@@ -63,8 +72,10 @@ function reset(value=null){
 $('#clear').onclick=()=>reset()
 $('#kind').onchange=$('#search').oninput=render
 $('#status').onchange=()=>{filter=null;render()}
-$('#register').onclick=()=>{history=false;render()}
-$('#log').onclick=()=>{history=true;render()}
+function show(next){
+  page=next
+  render()
+}
 function panel(html){
   $('#panel').innerHTML=html
   $('#warning').textContent=''
@@ -73,9 +84,10 @@ function panel(html){
   $('#dialogTitle').focus()
 }
 $('#dismiss').onclick=()=>modal.close()
-function newRecord(){
-  panel(`<h2 tabindex="-1" id="dialogTitle">New record</h2>
-  <form id="new" data-draft="new">
+function newRecord(source=''){
+  const from=state.rows.find(r=>r.id===source)
+  panel(`<h2 tabindex="-1" id="dialogTitle">${from?'Action from '+source:'New record'}</h2>
+  <form id="new" data-draft="new" data-record="${source}">
   <label>Type<select name="kind">${options(kinds)}</select></label>
   <label>Priority<select name="priority">${options(priorities)}</select></label>
   <label class="wide">Title<input required name="title" maxlength="110"></label>
@@ -88,12 +100,17 @@ function newRecord(){
   <label class="wide">Related reference (optional)<input name="ref" placeholder="Equipment, order or document ID" maxlength="80"></label>
   <label class="wide">Details and follow-up<textarea name="description" required maxlength="1200"></textarea></label>
   <button class="wide primary">Save record</button></form>`)
+  if(from) {
+    $('#new [name=kind]').value='Action'
+    $('#new [name=area]').value=from.area
+  }
+  else if(page==='injuries') $('#new [name=kind]').value='Incident'
   $('#new select').onchange=e=>{
     $('#repeat').hidden=!['Obligation','Inspection'].includes(e.target.value)
     $('#repeat select').value='0'
   }
 }
-$('#add').onclick=newRecord
+$('#add').onclick=()=>newRecord()
 function detail(id){
   const r=state.rows.find(r=>r.id===id)
   const active=r.status!=='Closed'
@@ -101,8 +118,10 @@ function detail(id){
     <dl>${Object.entries({Owner:r.owner,Location:r.area,Priority:r.priority,Recorded:fmt(r.occurred),
     Due:fmt(r.due),Reference:r.ref,Repeat:r.repeat?'After '+r.repeat+' days':'',Workflow:r.task?'Task #'+r.task:''})
     .filter(([,v])=>v).map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
-    ${[r.previous,r.next].filter(Boolean).map(n=>`<button data-id="${n}">Related · ${n}</button>`).join('')}
+    ${[r.previous,r.next,r.source].filter(Boolean).map(n=>`<button data-id="${n}">Related · ${n}</button>`).join('')}
+    ${state.rows.filter(a=>a.source===id).map(a=>`<button data-id="${a.id}">Action · ${a.id} · ${a.status}</button>`).join('')}
     <p>${esc(r.description)}</p>
+    ${r.kind==='Incident'?caseSection(r,state)+'<h3>Follow-up</h3>':''}
     ${active?`<form data-draft="note" data-record="${id}" data-id-record="${id}">
     <label class="wide">Progress note or closure evidence<textarea name="note" maxlength="1200" required></textarea></label>
     <div class="wide actions"><button value="note">Add note</button>
@@ -114,22 +133,53 @@ function detail(id){
     <label class="wide">Reason<input name="note" maxlength="1200" required></label>
     ${r.task?'<small class="wide">Update the Workflow task separately.</small>':''}
     <button class="wide" value="revise">Save changes</button></form></details>
+    <button data-source="${id}">Add action</button>
     ${state.connected&&!r.task?`<button id="send">Send review to Workflow</button>`:''}`:''}
     <h3>Activity</h3>${timeline(state.events.filter(e=>e.id===id))}`)
   if($('#send')) $('#send').onclick=()=>{
     if(confirm('Send '+id+', due date and urgency to the site admin at '+state.site+'?')) save({action:'handoff',id})
   }
 }
+// Activity entries can also point at people, training, chemicals and hours.
+const home={EMP:'training',TRN:'training',CERT:'training',CHEM:'chemicals',YEAR:'injuries'}
+function openForm(name,record,extra){
+  panel(forms[name](state,record,extra))
+  conditions()
+}
+// Shows only the questions that follow from the answers so far.
+function conditions(){
+  for(const part of document.querySelectorAll('#panel [data-when]')) {
+    const [name,value]=part.dataset.when.split('=')
+    part.hidden=part.closest('form').elements[name].value!==value
+  }
+}
+modal.onchange=conditions
 document.addEventListener('click',e=>{
   const b=e.target.closest('button')
-  if(b?.dataset.id) detail(b.dataset.id)
-  if(b?.dataset.filter!==undefined) reset(+b.dataset.filter)
+  if(!b) return
+  if(b.dataset.page) return show(b.dataset.page)
+  if(b.dataset.source) return newRecord(b.dataset.source)
+  if(b.dataset.form) return openForm(b.dataset.form,b.dataset.form==='year'?year:b.dataset.record,b.dataset.severe)
+  if(b.dataset.id) {
+    const target=home[b.dataset.id.split('-')[0]]
+    if(target) show(target)
+    else detail(b.dataset.id)
+  }
+  if(b.dataset.filter!==undefined) reset(+b.dataset.filter)
+  if(b.id==='print') print()
+  if(b.id==='logCsv') download('injury-log-'+year+'.csv',logCsv(state,year))
 })
+$('#page').onchange=e=>{
+  if(e.target.id==='year'){year=e.target.value;render()}
+}
 modal.onsubmit=e=>{
   e.preventDefault()
-  const data=Object.fromEntries(new FormData(e.target))
-  if(e.target.id==='new') save({...data,repeat:+data.repeat,action:'create'},e.target)
-  else save({...data,id:e.target.dataset.idRecord,action:e.submitter.value},e.target)
+  const fields=new FormData(e.target), data=Object.fromEntries(fields)
+  if(e.target.id==='new') save({...data,repeat:+data.repeat,source:e.target.dataset.record,action:'create'},e.target)
+  else {
+    if(fields.has('people')) data.people=fields.getAll('people')
+    save({...data,id:e.target.dataset.idRecord,action:e.submitter.value},e.target)
+  }
 }
 async function save(change,form){
   if(busy) return
@@ -139,30 +189,43 @@ async function save(change,form){
     await api(change)
     if(form) window.suiteDrafts?.discard(form)
     startDrafts()
-    if(change.action==='create'){history=false;reset();detail(state.rows.at(-1).id)}
-    else {render();detail(change.id)}
+    if(change.action==='create'){page='register';reset();detail(state.rows.at(-1).id)}
+    else {
+      render()
+      if(change.id?.startsWith('CS-')) detail(change.id)
+      else modal.close()
+    }
   }catch(e){$('#warning').textContent=e.message}
   finally{busy=false}
 }
-$('#export').onclick=()=>{
-  const rows=history?state.events:visible
-  const fields=history?['id','at','label','note']:['id','kind','title','area','priority','owner','occurred','due','status','closed','ref','description','repeat','task']
+function download(name,rows){
   const cell=v=>'"'+String(v??'').replace(/^(?=\s*[=+@-]|[\t\r\n])/,"'").replaceAll('"','""')+'"'
-  const csv=[fields.join(','),...rows.map(r=>fields.map(k=>cell(r[k])).join(','))].join('\r\n')
+  const csv=rows.map(r=>r.map(cell).join(',')).join('\r\n')
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv'}))
-  a.download='safety-'+(history?'activity':'register')+'-'+state.today+'.csv'
+  a.download=name
   a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+$('#export').onclick=()=>{
+  const log=page==='log', rows=log?state.events:visible
+  const fields=log?['id','at','label','note']:['id','kind','title','area','priority','owner','occurred','due','status','closed','ref','description','repeat','task','source']
+  download('safety-'+(log?'activity':'register')+'-'+state.today+'.csv',[fields,...rows.map(r=>fields.map(k=>r[k]))])
 }
 window.suiteEditor={busy:()=>busy}
 function startDrafts(){
   if(state.demo) return
   window.suiteDrafts?.start(['Compliance & Safety','local',state.workspace],state.version,{
-    actions:['new','note','revise'],
+    actions:['new','note','revise','person','course','chemical'],
     open({action,record}){
-      if(action==='new') newRecord()
-      else {
+      const lists={person:'people',course:'courses',chemical:'chemicals'}
+      if(action==='new') {
+        if(record && !state.rows.some(r=>r.id===record)) return false
+        newRecord(record)
+      } else if(lists[action]) {
+        if(record && !state.library[lists[action]].some(i=>i.id===record)) return false
+        openForm(action,record)
+      } else {
         if(!state.rows.some(r=>r.id===record && r.status!=='Closed')) return false
         detail(record)
       }

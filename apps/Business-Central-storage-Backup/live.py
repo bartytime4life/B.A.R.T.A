@@ -21,13 +21,15 @@ import central_state
 from backup import MAINTENANCE, maintenance_source, validate_maintenance
 from backup import TRAINING_DB, TRAINING_TABLES
 from backup import SAFETY, safety_source, validate_safety
+from backup import PAYROLL_DB, payroll_source, validate_payroll
 from backup import sales_home
 from backup import DATABASES, ROOTS, absolute, digest, require, separate, inventory, check, tree
 
 CORE_PROJECTS = ("Operations", "Sales", "Purchasing Manager", "Accounting",
             "Shipping & Receiving", "Workflow", "Production-demand-desk")
 TRAINING = "Continuing Education & Training"
-PROJECTS = CORE_PROJECTS + ("Maintenance", "Compliance & Safety", TRAINING)
+PAYROLL = "Payroll"
+PROJECTS = CORE_PROJECTS + ("Maintenance", "Compliance & Safety", TRAINING, PAYROLL)
 REPO_NAMES = {TRAINING: "Continuing-Education-Training",
               "Compliance & Safety": "compliance-safety",
               "Purchasing Manager": "purchasing-manager",
@@ -56,11 +58,16 @@ def save(path, obj):
     tmp.replace(path)
 
 
+def installed(folder, name):
+    # Payroll joined later. A folder of someone's own payroll papers must not be taken for the app.
+    return folder.is_dir() and (name != PAYROLL or (folder / "server.mjs").is_file())
+
+
 def project_folder(base, name):
     # Keep archive paths stable across a reinstall from GitHub or its source ZIP.
     repo = REPO_NAMES.get(name, name)
     choices = dict.fromkeys(base / part for part in (name, repo, repo + "-main"))
-    found = [path for path in choices if path.is_dir()]
+    found = [path for path in choices if installed(path, name)]
     require(len(found) <= 1, f"Multiple folders for {name}. Keep one active installation in {base}.")
     return found[0] if found else base / name
 
@@ -70,7 +77,7 @@ def discover(base, home, env):
     registered = load(home / "Central Storage Backups" / "apps.json")
     for name in PROJECTS:
         folder = absolute(registered[name]) if name in registered else project_folder(base, name)
-        if folder.is_dir() or name in registered:
+        if installed(folder, name) or name in registered:
             paths["projects/" + name] = folder
     require(paths, "No installed business apps found")
     # Include only the private database, never unrelated files in its parent.
@@ -109,6 +116,11 @@ def discover(base, home, env):
         for existing in paths.values():
             separate([existing, safety])
         paths[SAFETY] = safety
+    payroll = payroll_source(home, env)
+    if payroll:
+        for existing in paths.values():
+            separate([existing, payroll])
+        paths[PAYROLL_DB] = payroll
     roots = {absolute(env[k + "_DATA_ROOT"]) for k in ROOTS if env.get(k + "_DATA_ROOT")}
     require(len(roots) <= 1, "Configured site roots disagree")
     if roots:
@@ -118,6 +130,8 @@ def discover(base, home, env):
             separate([root, maintenance])
         if safety:
             separate([root, safety])
+        if payroll:
+            separate([root, payroll])
         paths["site"] = root
     for key, dest in (("LEDGER_DATA", "overrides/ledger"), ("WORKFLOW_SALES_CSV", "inputs/sales.csv"),
                       ("DESK_DB", "overrides/desk.sqlite"), ("PURCHASING_DB", "overrides/purchasing.sqlite"),
@@ -148,7 +162,7 @@ def register_project(name, folder):
         require(old == folder or not old.is_dir(), f"Another copy of {name} is registered at {old}")
     else:
         old = project_folder(BASE, name)
-        require(old == folder or not old.is_dir(), f"Another copy of {name} exists at {old}")
+        require(old == folder or not installed(old, name), f"Another copy of {name} exists at {old}")
     if name == "Maintenance" and os.environ.get("CMMS_HOME"):
         # Task Scheduler does not inherit the launching shell's environment.
         directory = absolute(os.environ["CMMS_HOME"])
@@ -324,6 +338,8 @@ def validate(data, info):
         require(MAINTENANCE in info["databases"], "Unlisted Maintenance database")
     if SAFETY in actual:
         require(SAFETY in info["databases"], "Unverified Safety database")
+    if PAYROLL_DB in actual:
+        require(PAYROLL_DB in info["databases"], "Unverified Payroll database")
     if TRAINING_DB in actual:
         require(TRAINING_DB in info["databases"] and TRAINING in projects, "Unlisted training database")
     for name in info["databases"]:
@@ -335,6 +351,8 @@ def validate(data, info):
                 validate_maintenance(db)
             if name == SAFETY:
                 validate_safety(db)
+            if name == PAYROLL_DB:
+                validate_payroll(db)
             if name == TRAINING_DB:
                 tables = {row[0] for row in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
                 require(TRAINING_TABLES <= tables, "Invalid training schema")

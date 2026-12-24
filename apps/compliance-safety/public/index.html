@@ -6,12 +6,13 @@
 <script type="module" src="/app.js"></script>
 <header><div class="wrap">
 <strong><svg viewBox="0 0 24 24"><path d="M12 2 3 5v6q0 7 9 11 9-4 9-11V5Z M8 12l3 3 5-6"/></svg>Compliance &amp; Safety</strong>
-<nav><button id="register" aria-pressed="true">Register</button><button id="log">Activity log</button></nav>
+<nav aria-label="Pages"><button id="register" data-page="register" aria-pressed="true">Register</button><button data-page="injuries">Injury log</button><button data-page="training">Training</button><button data-page="chemicals">Chemicals</button><button id="log" data-page="log">Activity log</button></nav>
 <span id="mode"></span></div></header>
 <main class="wrap">
 <div class="heading"><div><small id="today"></small><h1>Safety register</h1></div>
 <button id="export">↓ &nbsp;Export CSV</button><button class="primary" id="add">＋ New record</button></div>
 <p role="alert" id="error"></p>
+<div id="notices"></div>
 <div id="stats"></div>
 <section id="list">
 <div class="tools">
@@ -23,6 +24,7 @@
 <div id="records"></div>
 </section>
 <section hidden id="events"></section>
+<div hidden id="page"></div>
 </main>
 <dialog aria-labelledby="dialogTitle"><button id="dismiss" aria-label="Close dialog">×</button><div id="panel"></div><p role="alert" id="warning"></p></dialog>
 </html>
