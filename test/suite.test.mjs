@@ -1,6 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {once} from 'node:events'
 import {randomUUID} from 'node:crypto'
 import {mkdirSync,mkdtempSync,writeFileSync,rmSync,existsSync} from 'node:fs'
 import {setTimeout as wait} from 'node:timers/promises'
@@ -171,9 +170,17 @@ test('manager test runs twice and cleans up after a failed delivery on the same 
     if(req.url==='/api/training-test/close') closes++
     if(fail && req.url==='/api/training-test/tasks') req.url='/api/training-test/unavailable'
   })
-  const started=once(wf,'request')
+  // Startup sync also logs in to Workflow. Only the isolated board proves
+  // the first manager request owns the test before we submit the second.
+  const started=new Promise(resolve=>{
+    wf.on('request',function opened(req){
+      if(req.url!=='/api/training-test/open') return
+      wf.off('request',opened)
+      resolve()
+    })
+  })
   const run=manager(check)
-  await started
+  await Promise.race([started,run])
   assert.equal(server.suiteBusy(),true)
   await manager(check,409)
   const first=await run
