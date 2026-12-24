@@ -1,0 +1,39 @@
+name: Training checks
+on:
+  push:
+    paths:
+      - apps/Continuing-Education-Training/**
+      - .github/workflows/training-checks.yml
+      - apps/Workflow/**
+    branches:
+      - main
+  pull_request:
+    paths:
+      - apps/Continuing-Education-Training/**
+      - .github/workflows/training-checks.yml
+      - apps/Workflow/**
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - run: node .github/wiki/build.mjs "${{ runner.temp }}/wiki"
+      - run: node --check public/app.js
+      - run: node --test
+      - run: python test/central.py
+defaults:
+  run:
+    working-directory: apps/Continuing-Education-Training

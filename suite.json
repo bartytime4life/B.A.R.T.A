@@ -1,0 +1,46 @@
+{
+  "Sales": {
+    "commit": "e6b55abb8d1b54a97576f1f4a35647042814ac74",
+    "history": 45
+  },
+  "production-demand-desk": {
+    "commit": "bfc98114d7b1e8cb4181520bc3f3a9200e882fab",
+    "history": 110
+  },
+  "purchasing-manager": {
+    "commit": "90e34e3c926ff8d78b7f54e5020194046a27939f",
+    "history": 131
+  },
+  "bartytime4life-Shipping---Receiving": {
+    "commit": "abcb6e3bed8f96ef7d3eb105e8b586b6d526545d",
+    "history": 75
+  },
+  "Accounting": {
+    "commit": "ef8e65123ea18baec9a475bdc8fa9cbc03b795ce",
+    "history": 223
+  },
+  "Operations": {
+    "commit": "806d9a19d7f4f8d1f03cf7db80a478860a6c7cbb",
+    "history": 57
+  },
+  "Workflow": {
+    "commit": "e6f0da1c6e5d27118a990caafe83cb1f9a38083c",
+    "history": 63
+  },
+  "Maintenance": {
+    "commit": "cdf4cc85bfa37ed4e77dbb3f073ed27eb5a3f15f",
+    "history": 11
+  },
+  "compliance-safety": {
+    "commit": "c970f2917664fa096e895690724b686316abb71c",
+    "history": 8
+  },
+  "Continuing-Education-Training": {
+    "commit": "de0cdf0b85c5a51b4c2e77be60b38e354b9c2a30",
+    "history": 21
+  },
+  "Business-Central-storage-Backup": {
+    "commit": "c6fdbca6b38a5de83414ecc5e8c4550bd88c74cd",
+    "history": 51
+  }
+}

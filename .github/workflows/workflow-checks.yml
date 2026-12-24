@@ -1,0 +1,83 @@
+name: Workflow checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/Workflow/**
+      - .github/workflows/workflow-checks.yml
+      - apps/Accounting/**
+      - apps/Operations/**
+      - apps/Sales/**
+      - apps/bartytime4life-Shipping---Receiving/**
+      - apps/production-demand-desk/**
+      - apps/purchasing-manager/**
+  pull_request:
+    paths:
+      - apps/Workflow/**
+      - .github/workflows/workflow-checks.yml
+      - apps/Accounting/**
+      - apps/Operations/**
+      - apps/Sales/**
+      - apps/bartytime4life-Shipping---Receiving/**
+      - apps/production-demand-desk/**
+      - apps/purchasing-manager/**
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm run check
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save --ignore-scripts playwright@1.56.0
+      - run: npm run test:layouts
+      - run: npm run test:team
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workflow-layouts
+          path: apps/Workflow/dist/layouts/
+          if-no-files-found: warn
+          retention-days: 7
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r ../Accounting/requirements.txt
+      - run: npm run test:operations -- ../Operations
+      - run: npm run test:dock -- ..
+      - run: npm run test:purchasing -- ..
+      - run: npm run test:purchase-cycle -- ..
+      - run: npm run test:suite -- ..
+defaults:
+  run:
+    working-directory: apps/Workflow

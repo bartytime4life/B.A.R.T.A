@@ -1,0 +1,45 @@
+name: Maintenance checks
+on:
+  push:
+    paths:
+      - apps/Maintenance/**
+      - .github/workflows/maintenance-checks.yml
+      - apps/Continuing-Education-Training/**
+      - apps/Workflow/**
+    branches:
+      - main
+  pull_request:
+    paths:
+      - apps/Maintenance/**
+      - .github/workflows/maintenance-checks.yml
+      - apps/Continuing-Education-Training/**
+      - apps/Workflow/**
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - run: node .github/wiki/build.mjs "${{ runner.temp }}/wiki"
+      - run: node --check app.js
+      - run: npm test
+        env:
+          WORKFLOW_SOURCE: ${{ github.workspace }}/apps/Workflow
+          TRAINING_SOURCE: ${{ github.workspace }}/apps/Continuing-Education-Training
+      - run: python test_central.py
+defaults:
+  run:
+    working-directory: apps/Maintenance
