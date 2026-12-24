@@ -12,7 +12,7 @@ You need one computer that stays on while people use the app. It needs Node.js 2
 ## Windows, the whole suite
 
 1. Sign in to Windows with the account that will run the apps.
-2. Download and run [BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe). It isn't signed, so Windows may warn you. The [release page](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest) lists its SHA-256 checksum.
+2. Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1), then right-click it and choose **Run with PowerShell**. It isn't signed, so Windows may ask first. The [release page](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest) lists its SHA-256 checksum.
 3. Wait for **All suite apps are ready**.
 4. Open **Start > Business Suite > Maintenance** and [sign in for the first time](#the-first-sign-in).
 

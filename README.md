@@ -62,7 +62,7 @@ Stop with Ctrl+C. The sample forgets everything and can't send tasks.
 
 | You want | Do this |
 | --- | --- |
-| **The whole suite on Windows** | Run [BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe), then open **Start > Business Suite > Maintenance**. It includes daily backups and automatic updates. |
+| **The whole suite on Windows** | Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1), right-click it and choose **Run with PowerShell**, then open **Start > Business Suite > Maintenance**. It includes daily backups and automatic updates. |
 | **Only Maintenance on Windows** | Extract the ZIP to a permanent folder and run **Install.cmd**, then **Launch.cmd**. |
 | **Linux or macOS** | Set `CMMS_USERS` and run `node server.mjs`. |
 
