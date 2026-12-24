@@ -13,6 +13,30 @@ from contextlib import closing
 from datetime import datetime, timezone
 from uuid import uuid4
 
+MAINTENANCE = "maintenance/desk.sqlite"
+
+
+def maintenance_source(home, env, registered=None):
+    configured = env.get("CMMS_HOME")
+    if registered and configured:
+        require(absolute(registered) == absolute(configured),
+                "CMMS_HOME disagrees with the registered Maintenance folder. Check registration.")
+    folder = absolute(configured or registered or home / ".maintenance-desk")
+    source = folder / "desk.sqlite"
+    if configured or registered or folder.exists():
+        require(source.is_file(), f"Missing Maintenance database at {source}")
+        return source
+
+
+def validate_maintenance(db):
+    row = db.execute("SELECT rev, data FROM desk WHERE id=1").fetchone()
+    require(row and isinstance(row[0], int) and row[0] >= 0, "Missing Maintenance record")
+    state = json.loads(row[1])
+    require(isinstance(state, dict) and state.get("site") and
+            all(isinstance(state.get(key), list) for key in ("assets", "jobs", "parts", "events", "tickets")),
+            "Invalid Maintenance record")
+
+
 ROOTS = ("OPERATIONS", "SALES", "WORKFLOW", "LEDGER", "PURCHASING", "SHIPPING", "DESK")
 SHARED = ("site.json", "outbox", "reconcile", "intake", "exports", "model")
 DATABASES = {
@@ -51,6 +75,10 @@ def sources(env):
             result[f"site/{app}/{app}.sqlite"] = absolute(env[key])
         else:
             result["site/" + app] = root / app
+    maintenance = maintenance_source(Path.home(), env) if env.get("CMMS_HOME") else None
+    if maintenance:
+        require(not maintenance.is_relative_to(root), "Keep Maintenance outside the shared site")
+        result[MAINTENANCE] = maintenance
     if env.get("WORKFLOW_SALES_CSV"):
         result["inputs/sales.csv"] = absolute(env["WORKFLOW_SALES_CSV"])
     for name, path in result.items():
@@ -108,6 +136,8 @@ def inspect_db(path, tables, site, mode):
         db.execute("PRAGMA trusted_schema=OFF")
         names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         require(tables <= names, f"Wrong schema at {path}, missing {tables - names}")
+        if tables == {"desk"}:
+            validate_maintenance(db)
         if "settings" in tables:
             pinned = db.execute("SELECT value FROM settings WHERE key='site'").fetchone()
             require(pinned == (site,), f"Wrong or unbound site at {path}")
@@ -136,6 +166,8 @@ def check(mapping, entries, mode, *, partial=False):
             "Expected a USD 0.2.x site.json with a valid site ID")
     if not partial or "site/outbox" in entries:
         require(locate("site/outbox").is_dir(), "Missing outbox")
+    if MAINTENANCE in entries:
+        inspect_db(locate(MAINTENANCE), {"desk"}, site, mode)
     for name, tables in DATABASES.items():
         if partial and name not in entries:
             continue

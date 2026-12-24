@@ -37,6 +37,19 @@ class Recovery(unittest.TestCase):
             db.executescript(sql)
             return db.execute("SELECT count(*) FROM sessions").fetchone()[0] if not sql else None
 
+    def test_maintenance_offline(self):
+        home = self.base / "plant"
+        home.mkdir()
+        self.env["CMMS_HOME"] = str(home)
+        with closing(sqlite3.connect(home / "desk.sqlite")) as db:
+            db.execute("CREATE TABLE desk(id,rev,data)")
+            state = dict(site="pilot", assets=[], jobs=[], events=[], tickets=[], parts=[])
+            db.execute("INSERT INTO desk VALUES(1,0,?)", (json.dumps(state),))
+            db.commit()
+        target = self.base / "recovered"
+        backup.restore(backup.backup(self.store, self.env), target)
+        self.assertEqual((target / backup.MAINTENANCE).read_bytes(), (home / "desk.sqlite").read_bytes())
+
     def test_roundtrip(self):
         folder = backup.backup(self.store, self.env)
         target = self.base / "recovered"

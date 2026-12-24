@@ -63,6 +63,9 @@ try {
     # Older Central Storage checkouts resolve python.exe from the process PATH.
     $env:Path = (Split-Path -Parent $python) + ';' + $env:Path
     $live = Join-Path $target 'live.py'
+    if ($app -eq 'Maintenance' -and !(Select-String -LiteralPath $live -SimpleMatch 'maintenance_source(' -Quiet)) {
+        throw "Update Central Storage Backup at $target for Maintenance support, then rerun Install.cmd."
+    }
     if (Select-String -LiteralPath $live -SimpleMatch 'def register_project(' -Quiet) {
         & $python $live register $app $PSScriptRoot
         if ($LASTEXITCODE) { throw 'Could not register this project with Central Storage Backup.' }

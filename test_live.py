@@ -52,6 +52,54 @@ class Online(unittest.TestCase):
         drafts.sync(other)
         self.assertEqual(drafts.exchange(user, {}, self.store)["entries"][slot]["time"],1200)
 
+    def test_maintenance_registration_and_online_recovery(self):
+        folder = self.base / "Maintenance"
+        (folder / "server.mjs").touch()
+        location = self.base / "Plant records"
+        location.mkdir()
+        (location / "private.txt").touch()
+        env = {"CMMS_HOME": str(location)}
+        with patch.object(live, "BASE", self.base), patch.object(live, "HOME", self.base / "Central Storage Backups"), \
+                patch.dict(live.os.environ, env):
+            live.register_project("Maintenance", folder)
+        with self.assertRaisesRegex(ValueError, "Missing Maintenance"):
+            live.discover(self.base, self.base, {})
+        source = location / "desk.sqlite"
+        state = dict(site="plant", assets=[], jobs=[{"id": "WO-12"}], events=[], tickets=[], parts=[])
+        with closing(sqlite3.connect(source)) as db:
+            db.executescript("PRAGMA journal_mode=WAL; CREATE TABLE desk(id,rev,data);")
+            db.execute("INSERT INTO desk VALUES(1,7,?)", (live.json.dumps(state),))
+            db.commit()
+            paths = live.discover(self.base, self.base, {})
+            self.assertEqual(paths[live.MAINTENANCE], source)
+            package, info = live.archive(paths, self.store, False)
+            self.assertIn(live.MAINTENANCE, info["databases"])
+            db.execute("UPDATE desk SET data='{}'")
+            db.commit()
+            with self.assertRaisesRegex(ValueError, "Invalid Maintenance"):
+                live.archive(paths, self.store, False)
+        target = self.base / "trial"
+        live.unpack(package, target)
+        self.assertFalse((target / "data/maintenance/private.txt").exists())
+        with closing(sqlite3.connect(target / "data" / live.MAINTENANCE)) as db:
+            self.assertEqual(live.json.loads(db.execute("SELECT data FROM desk").fetchone()[0]), state)
+        with self.assertRaisesRegex(ValueError, "disagrees"):
+            live.discover(self.base, self.base, {"CMMS_HOME": str(self.base)})
+
+    def test_maintenance_default_and_legacy(self):
+        root = self.base / "separate"
+        for name in live.CORE_PROJECTS:
+            (root / name).mkdir(parents=True)
+        package, _ = live.archive(live.discover(root, root, {}), self.store, False)
+        target = self.base / "legacy"
+        info = live.unpack(package, target)
+        del info["projects"]
+        live.validate(target / "data", info)
+        db = root / ".maintenance-desk/desk.sqlite"
+        db.parent.mkdir()
+        db.touch()
+        self.assertEqual(live.discover(root, root, {})[live.MAINTENANCE], db)
+
     def test_existing_desk_monitor(self):
         monitor = self.base / "ProductionDemandDesk"
         monitor.mkdir()

@@ -17,10 +17,12 @@ from pathlib import Path
 from uuid import uuid4
 import suite_drafts
 
+from backup import MAINTENANCE, maintenance_source, validate_maintenance
 from backup import DATABASES, ROOTS, absolute, digest, require, separate, inventory, check, tree
 
-PROJECTS = ("Operations", "Sales", "Purchasing Manager", "Accounting",
+CORE_PROJECTS = ("Operations", "Sales", "Purchasing Manager", "Accounting",
             "Shipping & Receiving", "Workflow", "Production-demand-desk")
+PROJECTS = CORE_PROJECTS + ("Maintenance",)
 REPO_NAMES = {"Purchasing Manager": "purchasing-manager",
               "Shipping & Receiving": "bartytime4life-Shipping---Receiving",
               "Production-demand-desk": "production-demand-desk"}
@@ -74,11 +76,18 @@ def discover(base, home, env):
         folder = absolute(env.get(key) or home / default)
         if folder.exists() or env.get(key):
             paths[key.split("_")[0].lower()] = folder
+    registration = load(home / "Central Storage Backups" / "maintenance.json")
+    maintenance = maintenance_source(home, env, registration.get("home"))
+    if maintenance:
+        separate([maintenance, *paths.values()])
+        paths[MAINTENANCE] = maintenance
     roots = {absolute(env[k + "_DATA_ROOT"]) for k in ROOTS if env.get(k + "_DATA_ROOT")}
     require(len(roots) <= 1, "Configured site roots disagree")
     if roots:
         root = roots.pop()
         require((root / "site.json").is_file(), "Configured site.json is missing")
+        if maintenance:
+            separate([root, maintenance])
         paths["site"] = root
     for key, dest in (("LEDGER_DATA", "overrides/ledger"), ("WORKFLOW_SALES_CSV", "inputs/sales.csv"),
                       ("DESK_DB", "overrides/desk.sqlite"), ("PURCHASING_DB", "overrides/purchasing.sqlite"),
@@ -106,6 +115,13 @@ def register_project(name, folder):
     else:
         old = project_folder(BASE, name)
         require(old == folder or not old.is_dir(), f"Another copy of {name} exists at {old}")
+    if name == "Maintenance" and os.environ.get("CMMS_HOME"):
+        # Task Scheduler does not inherit the launching shell's environment.
+        directory = absolute(os.environ["CMMS_HOME"])
+        separate([HOME, folder, directory])
+        config_path = HOME / "maintenance.json"
+        if load(config_path).get("home") != str(directory):
+            save(config_path, {"home": str(directory)})
     if name not in registered and old == folder:
         return  # Standard sibling, discover it automatically even after a rename.
     if registered.get(name) != str(folder):
@@ -250,14 +266,18 @@ def capture(paths, target, frozen):
 def validate(data, info):
     actual = inventory(tree(data))
     require(info["format"] == "central-live-1" and actual == info["entries"], "Archive checksum mismatch")
-    projects = info.get("projects", list(PROJECTS))
+    projects = info.get("projects", list(CORE_PROJECTS))
     require(projects and projects == [name for name in PROJECTS if (data / "projects" / name).is_dir()],
             "Missing or unexpected project folders")
+    if MAINTENANCE in actual:
+        require(MAINTENANCE in info["databases"], "Unlisted Maintenance database")
     for name in info["databases"]:
         require(name in actual and DB.search(name), "Invalid database entry")
         with closing(sqlite3.connect((data / name).as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
             db.execute("PRAGMA trusted_schema=OFF")
             require(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], f"Damaged: {name}")
+            if name == MAINTENANCE:
+                validate_maintenance(db)
     operations = info.get("operations_site", False)
     if operations:
         require("site" in actual, "Missing Operations site")
@@ -278,7 +298,7 @@ def validate(data, info):
             for name in ("site/outbox", *DATABASES):
                 if name.startswith("site/") or name.split("/")[0] in actual:
                     require(name in actual, f"Missing {name}")
-        check(mapping, actual, "verify", partial=operations or len(projects) < len(PROJECTS))
+        check(mapping, actual, "verify", partial=operations or not set(CORE_PROJECTS).issubset(projects))
 
 
 def unpack(archive, target):
@@ -374,7 +394,7 @@ def run():
         try:
             paths = discover(BASE, Path.home(), os.environ)
             elevated = bool(ctypes.windll.shell32.IsUserAnAdmin())
-            prior = state.get("projects", PROJECTS if state.get("last") else ())
+            prior = state.get("projects", CORE_PROJECTS if state.get("last") else ())
             output, info = archive(paths, HOME, elevated, state.get("databases", []), prior,
                                    operations_site=os.environ.get("CENTRAL_OPERATIONS_SITE") == "1")
             state.update(last=str(output), databases=info["databases"], empty=info["empty"],
