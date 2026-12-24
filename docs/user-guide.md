@@ -18,6 +18,22 @@ Click a figure to show only those orders. A notice appears above the list when a
 
 The list does not refresh by itself. Select the refresh button to read the latest records from the other apps.
 
+Sort by **Order**, **Customer**, **Due date** or **Value** with a column heading. Select it again to reverse the order. On a phone, use **Sort by**. CSV downloads follow the displayed order. For a sent order with one verified demand signal, the status also shows how many units are left after fulfillment, dispatches awaiting Desk and packed units.
+
+## Read Insights
+
+<img src="images/insights.png" alt="The delivery calendar, ranked customer bookings and order fulfillment bars in Insights" width="860">
+
+The summary cards cover the entire workspace. The ring measures the share of booked dollars sent to Desk. An order can be sent before anything ships. Choose any card to see the matching orders.
+
+1. Switch **Delivery calendar** between **Value** and **Orders**. **Late** includes overdue bookings. The other columns run from today through the next six days in the site time zone. Choose a day to see precise values and open the orders behind it. The chart uses original order amounts, even for partial shipments.
+2. Expand a name in **Booked by customer** to open the underlying orders. Bars compare each account with the largest one. Percentages use all booked dollars. Ledger customers are grouped by ID and manual entries by exact name.
+3. Select a sent order in **Delivery progress**. Read each product separately. Green shows fulfilled units after counted returns, blue shows dispatches awaiting Desk, gold shows packed units and gray shows the remaining quantity. When evidence is incomplete, check the source records before quoting a balance.
+
+## Get help inside Sales
+
+Open **Help center** or the question mark on a smaller screen. Search for a message, reference prefix or setting such as `SALES_HOME`. Choose a guide to narrow results. Expand a topic to read the local instructions. The full illustrated guides open on GitHub and require internet access. In the sample workspace, **Demo guide** puts the customer walkthrough first.
+
 ## Write a quote
 
 1. Choose **New quote**. From **Customers**, you can choose **New quote** beside a name.

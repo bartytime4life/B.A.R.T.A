@@ -18,6 +18,8 @@ Sales uses Node.js 24, SQLite and plain browser JavaScript. There are no runtime
 | `lib/config.mjs`, `lib/setup.mjs` | Settings and the setup check |
 | `lib/demo.mjs` | The fictional sample |
 | `lib/central-backup.mjs` | Backup requests |
+| `public/insights.js` | Site calendar, booking totals, customer rankings and delivery bars |
+| `public/help.js` | Search and display local Markdown sections from the authenticated guides endpoint |
 | `public/` | The pages, styles and export |
 | `scripts/` | Setup check, browser test and suite test |
 
@@ -63,6 +65,8 @@ python .github/art/brief.py       # offline review, one-page PDF and preview
 Use Google Chrome and install Inter for the gallery. Every record is fictional. Charts read `.github/art/demo-data.json`, which the first script writes. Edit `.github/art/brief.html` for the review. The brief generator checks the sample totals and order filters at three widths. Inspect the PDF for a single page and compare the commentary with the sample after any data change.
 
 ## Update the wiki
+
+Sales also reads selected guides from `docs/` when a signed-in user opens **Help center**. Keep those files with the application. Restart Sales after editing them to refresh its in-memory copy. Use second-level headings for searchable topics. The in-app reader presents text, lists, code and tables. Use the full wiki for images and linked resources.
 
 The [wiki](https://github.com/bartytime4life/Sales/wiki) is built from these guides and `.github/wiki/`. Edit the files here, not on the wiki. The **Publish wiki** workflow rebuilds it when they change on `main`.
 

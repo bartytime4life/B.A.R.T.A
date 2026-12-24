@@ -1,10 +1,14 @@
 import { ordersCsv } from './orders-csv.js';
+import { siteDay, dueSoon, booked, summarize, summaryCards, insights, lineProgress } from './insights.js';
+import { openHelp } from './help.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const app = $('#app'), drawer = $('#drawer'), notice = $('#notice');
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const icons = {
+  insights:'M3 20h18M5 16v-4m7 4V4m7 12V8',
+  help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 2.83Q12 12 12 14m0 3v.1',
   orders:'M5 3h14v18l-4-2-3 2-3-2-4 2zM9 8h6M9 12h4',
   customers:'M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M13 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M17 4a4 4 0 0 1 0 7m1 4q4 1 3 6',
   stock:'m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5',
@@ -38,7 +42,7 @@ function avatar(name) {
   const initials = name.trim().split(/\s+/).slice(0,2).map(s => s[0]).join('').toUpperCase();
   return `<span class="avatar tone${name.charCodeAt(0)%5}" aria-hidden="true">${esc(initials)}</span>`;
 }
-const pages = {orders:'Orders',customers:'Customers',stock:'Inventory',connections:'Connections',team:'Team'};
+const pages = {orders:'Orders',insights:'Insights',customers:'Customers',stock:'Inventory',connections:'Connections',team:'Team'};
 const status = {quote:'Quote',confirmed:'Confirmed',sent:'Sent to Desk',retry:'Retry needed',sending:'Sending',cancelled:'Cancelled'};
 let data, page='orders', filter='all', query='', active, busy=false, timer, editing=false;
 const canWrite = () => data.user.role !== 'viewer';
@@ -123,7 +127,7 @@ function auth(setup) {
     <p class="muted">${setup?'Set up the first account on this computer. You can add colleagues under Team.':'Use the account from your Sales manager.'}</p>
     <form class="stack" id="${setup?'setup':'login'}">${credentials(setup)}
     <div class="error" role="alert"></div><button class="button primary">${setup?'Create account':'Sign in'}${icon('arrow')}</button></form>
-    </div></div></section>`;
+    </div><a class="auth-link" target="_blank" rel="noopener noreferrer" href="https://github.com/bartytime4life/Sales/wiki/${setup?'Installation':'Troubleshooting'}">${icon('help')} ${setup?'Setup guide':'Help signing in'} ${icon('launch')}</a></div></section>`;
 }
 async function start() {
   const session = await api('session');
@@ -179,56 +183,60 @@ function render() {
   const title = page==='orders'?'Sales orders':pages[page];
   document.title = title+' · Sales';
   app.innerHTML = `<div class="shell"><aside>${brand}
-    <nav aria-label="Workspace"><span class="eyebrow">Workspace</span>${nav}</nav>
+    <nav aria-label="Workspace"><span class="eyebrow">Workspace</span>${nav}
+      <button class="nav help-nav" data-action="help">${icon('help')}Help center</button></nav>
     <div class="bottom">
       <div class="site-switch"><b>${esc(site?.name||'Local workspace')}</b><small>${demo?'Sample workspace':connected+' of 5 sources loaded'}</small></div>
-      <div class="profile">${avatar(user.login)}
+      <div class="profile">${tool('help','help','Help center','ghost mobile-help')}${avatar(user.login)}
         <div class="grow">${demo?'Alex':`<button data-action="password" title="Change password">${esc(user.login)}</button>`}
         <br><small>${user.role==='viewer'?'Read only':user.role==='manager'?'Manager':'Sales'}</small></div>
         ${demo?'':tool('logout','logout','Sign out','ghost')}
       </div></div></aside>
     <main>
-      ${demo?`<div class="demo-note">${icon('info')}Sample workspace · Fictional records reset on restart. Sending is off.</div>`:''}
-      <div class="between heading"><div><h1>${title}</h1><p class="muted">${esc(site?.name||'Local workspace')} · USD</p></div>
+      <div class="between heading"><div><p class="muted">${esc(site?.name||'Local workspace')} · USD</p><h1>${title}</h1></div>
         <div class="row">${tool('refresh','refresh','Refresh records')}
         ${canWrite() && ['orders','customers'].includes(page)?button('new','New quote','primary','plus'):''}
         ${page==='team'?button('addMember','Add member','primary','plus'):''}</div>
       </div>
       <div class="error" role="alert"></div>
-      ${page==='orders'?overview():page==='connections'?connections():page==='team'?team():directory()}
+      ${demo?`<div class="demo-note">${icon('info')}<span>Fictional data resets on restart. Sending is off.</span><button data-action="tour">Demo guide ${icon('arrow')}</button></div>`:''}
+      ${page==='orders'||page==='insights'?overview():page==='connections'?connections():page==='team'?team():directory()}
     </main></div>`;
   if ($('#results')) showResults();
 }
 
-function dueSoon(o) {
-  const today = new Intl.DateTimeFormat('sv-SE',{timeZone:data.site?.time_zone}).format(new Date());
-  const days = (Date.parse(o.dueDate) - Date.parse(today))/86400000;
-  return !['cancelled','quote'].includes(o.stage) && !o.filled && days < 7;
+let today, sortKey='id', ascending=false;
+const sortOptions={id:'Order',customer:'Customer',dueDate:'Due date',total:'Value'};
+function sortHead(key) {
+  const current=sortKey===key;
+  return `<th class="${key==='total'?'right':''}" ${current?'aria-sort="'+(ascending?'ascending':'descending')+'"':''}>
+    <button data-sort="${key}">${sortOptions[key]} <span aria-hidden="true">${current?(ascending?'↑':'↓'):'↕'}</span></button></th>`;
 }
 function matches(o, mode) {
   if (mode==='all') return true;
-  if (mode==='booked') return !['quote','cancelled'].includes(o.stage);
-  if (mode==='due') return dueSoon(o);
+  if (mode==='booked') return booked(o);
+  if (mode==='due') return dueSoon(o,today);
   if (mode==='attention') return o.review || !!o.issue || o.stage==='retry';
   return o.stage===mode;
 }
 function overview() {
-  const kpi = (mode, name, figure, note, symbol, style='') =>
-    `<button class="card kpi ${style}" data-filter="${mode}"><span class="between">${name}${icon(symbol)}</span>
-    <span class="amount">${figure}</span><span class="label">${note}</span></button>`;
+  today=siteDay(data.site);
+  const model=summarize(data.orders,today);
+  const ui={esc,icon,date,money};
+  const cards=summaryCards(model,ui,filter);
+  if(page==='insights') return cards+insights(model,ui);
   const rows = mode => data.orders.filter(o=>matches(o,mode));
-  const booked=rows('booked'), quotes=rows('quote'), due=rows('due'), review=rows('attention');
-  return `<section class="kpis" aria-label="Order summary">
-    ${kpi('booked','Booked value',money(sum(booked)),`<b>${booked.length}</b> confirmed or sent`,'launch','highlight')}
-    ${kpi('quote','Open quotes',money(sum(quotes)),`<b>${quotes.length}</b> awaiting confirmation`,'orders')}
-    ${kpi('due','Due within 7 days',due.length,`<b>${money(sum(due))}</b> including overdue`,'calendar')}
-    </section>
+  const review=rows('attention');
+  return `${cards}
     ${review.length ? `<div class="demo-note">${icon('info')}<button data-filter="attention">Review ${review.length} flagged order(s) →</button></div>` : ''}
     <section class="card panel"><div class="between toolbar">
       <div class="filters" aria-label="Order filters">${[['all','All orders'],['quote','Quotes'],['confirmed','Confirmed'],['sent','Sent'],
       ...(['all','quote','confirmed','sent'].includes(filter)?[]:[[filter,({booked:'Booked',due:'Due soon',attention:'Review'})[filter]]])].map(([id,title])=>
         `<button class="chip ${id===filter?'active':''}" data-filter="${id}" aria-pressed="${id===filter}">${title}<span>${rows(id).length}</span></button>`).join('')}</div>
-      ${search('Search orders…',true)}</div><div id="results"></div></section>`;
+      ${search('Search orders…',true)}
+      <label class="compact-sort">Sort by<select id="sort-orders">${Object.entries(sortOptions).map(([key,name])=>
+        [true,false].map(up=>`<option value="${key}-${up}" ${key===sortKey&&up===ascending?'selected':''}>${name} ${up?'↑':'↓'}</option>`).join('')).join('')}</select></label>
+      </div><div id="results"></div></section>`;
 }
 
 function search(prompt, csv=false) {
@@ -239,7 +247,16 @@ const includes = text => text.toLowerCase().includes(query.toLowerCase().trim())
 const results = () => data.orders.filter(o => matches(o,filter) && includes([
   o.id,o.reference,o.po,o.customer,o.customerId,o.stage,...o.lines.map(l=>l.item),...o.signals.map(s=>s.id),
   ...o.shipments.flatMap(s=>[s.id,s.tracking]),...o.returns.map(r=>r.id),...o.signals.flatMap(s=>s.returns||[]),
-  ...o.materials.flatMap(m=>[m.id,m.item,...m.documents.map(d=>d.id)])].join(' ')));
+  ...o.materials.flatMap(m=>[m.id,m.item,...m.documents.map(d=>d.id)])].join(' ')))
+  .sort((a,b)=>(ascending?1:-1)*(sortKey==='total'?a.total-b.total:
+    collator.compare(a[sortKey],b[sortKey])));
+const collator=new Intl.Collator('en-US',{numeric:true,sensitivity:'base'});
+
+function remaining(o) {
+  if (o.stage!=='sent'||o.review||o.signals.length!==1||!o.signals[0].balance) return '';
+  const signal=o.signals[0];
+  return `<small class="row-progress">${lineProgress(signal)}${signal.balance.remaining} left</small>`;
+}
 function empty(title, note, action='') {
   return `<div class="empty"><h3>${title}</h3><p>${note}</p>${action}</div>`;
 }
@@ -264,13 +281,13 @@ function showResults() {
       empty('No matching orders','Try a different customer, reference or status.',button('clear','Show all orders'));
     return;
   }
-  target.innerHTML=`<table class="orders"><thead><tr><th>Order</th><th>Customer</th><th>Due date</th>
-      <th>Status</th><th class="right">Value</th><th aria-label="Details"></th></tr></thead>
+  target.innerHTML=`<table class="orders"><thead><tr>${sortHead('id')}${sortHead('customer')}${sortHead('dueDate')}
+      <th>Status</th>${sortHead('total')}<th aria-label="Details"></th></tr></thead>
     <tbody>${rows.map(o=>`<tr data-order="${o.id}">
       <td><button class="link" data-order="${o.id}">${o.id}</button></td>
       <td><div class="pair">${avatar(o.customer)}<div><strong>${esc(o.customer)}</strong>
         <small>${esc(o.lines[0].item)}${o.lines.length>1?' +'+(o.lines.length-1):' × '+o.lines[0].qty}</small></div></div></td>
-      <td>${date(o.dueDate)}</td><td>${stage(o)}</td><td class="right money">${money(o.total)}</td>
+      <td>${date(o.dueDate)}${dueSoon(o,today)&&Date.parse(o.dueDate)<today?'<small class="red">Overdue</small>':''}</td><td>${stage(o)}${remaining(o)}</td><td class="right money">${money(o.total)}</td>
       <td class="tight">${icon('right')}</td></tr>`).join('')}</tbody></table>
       <div class="between foot"><span>${rows.length} of ${data.orders.length} orders</span><span>${money(sum(rows.filter(o=>o.stage!=='cancelled')))} excluding cancelled</span></div>`;
 }
@@ -284,15 +301,19 @@ function directory() {
 }
 function directoryRows() {
   const ledger = page==='customers';
+  const values=new Map();
+  if(ledger) for(const o of data.orders) {
+    if(o.customerId&&booked(o))values.set(o.customerId,(values.get(o.customerId)??0)+o.total);
+  }
   const rows = (ledger?data.customers:data.items).filter(r=>includes(r.id+' '+r.name+' '+(r.address||'')));
   if (!rows.length) return query?empty('No matches','Check the spelling or clear the search.',button('clear','Clear search')):
     empty('No shared records yet',ledger?'Turn on customer sharing in Ledger to choose saved customers here. You can also type a name on a quote.':'Check that Purchasing has published active items and stock balances.',button('connections','Check connections'));
   return `<table class="directory"><thead><tr>${(ledger?['Customer','Terms','Address','']:['Item','SKU','Unit','Available']).map((h,i)=>`<th class="${i===3?'right':''}">${h}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(r=>`<tr><td><div class="pair">${ledger?avatar(r.name):''}<div><strong>${esc(r.name)}</strong>
-    ${ledger?`<small>${esc(r.id)}</small>`:''}</div></div></td>
+    ${ledger?`<small>${esc(r.id)}${values.has(r.id)?' · '+money(values.get(r.id))+' booked':''}</small>`:''}</div></div></td>
     ${ledger?`<td>${r.termsDays===null?'—':r.termsDays+' days'}</td><td>${esc(r.address||'—')}</td>
       <td class="right">${canWrite()?`<button class="link" data-customer="${esc(r.id)}">New quote ${icon('plus')}</button>`:''}</td>`:
-      `<td>${esc(r.id)}</td><td>${esc(r.unit)}</td><td class="right money">${r.available??'Unknown'}</td>`}</tr>`).join('')}</tbody></table>`;
+      `<td>${esc(r.id)}</td><td>${esc(r.unit)}</td><td class="right money"><span class="stock-level ${r.available==null?'unknown':r.available<=0?'depleted':''}">${r.available??'Unknown'}</span></td>`}</tr>`).join('')}</tbody></table>`;
 }
 
 function openApp(key,label='Open') {
@@ -367,6 +388,7 @@ function balance(s) {
   const b = s.balance;
   if (!b) return '<p class="muted">Remaining quantity unavailable until records agree.</p>';
   return `<div class="balance stack small">
+    ${lineProgress(s)}
     <div class="between wrap"><span>${b.dispatched} dispatched · ${b.packed} packed</span><strong>${b.remaining} remaining</strong></div>
     <small>${b.counted} dispatched units counted by Desk · ${b.unconfirmed} awaiting Desk${b.applied?' · '+b.applied+' returned':''}</small></div>`;
 }
@@ -512,6 +534,14 @@ async function mutate(payload) {
 
 async function execute(target) {
   const d=target.dataset;
+  if(d.sort) {
+    ascending=sortKey===d.sort?!ascending:!['id','total'].includes(d.sort);
+    sortKey=d.sort;
+    $('#sort-orders').value=sortKey+'-'+ascending;
+    showResults();
+    $('[data-sort="'+sortKey+'"]').focus({preventScroll:true});
+    return;
+  }
   if (d.order) return detail(d.order);
   if (d.page) {
     page=d.page;
@@ -522,7 +552,16 @@ async function execute(target) {
     return;
   }
   if (d.customer) return editor(null,data.customers.find(c=>c.id===d.customer));
-  if (d.filter) { filter=d.filter; query=''; return render(); }
+  if (d.filter) { page='orders'; filter=d.filter; query=''; render(); $('.chip.active')?.focus({preventScroll:true}); return; }
+  if (d.day!==undefined) {
+    for(const btn of document.querySelectorAll('[data-day]')){
+      const selected=btn===target;
+      btn.setAttribute('aria-pressed',String(selected));
+      $('#day-'+btn.dataset.day).hidden=!selected;
+    }
+    $('.agenda').textContent=target.getAttribute('aria-label');
+    return;
+  }
   if (d.toggle) {
     const u=data.team.find(u=>u.login===d.toggle);
     if (confirm(`${u.active?'Disable':'Enable'} access for ${u.login}?`)) {
@@ -532,6 +571,14 @@ async function execute(target) {
     return;
   }
   switch(d.action) {
+    case 'help':
+    case 'tour': {
+      const docs=await api('guides');
+      const preferred=d.action==='tour'?'Order-Review':({connections:'Connect-the-Apps',team:'User-Guide',insights:'User-Guide'})[page];
+      panel('Help center','<div id="help-content"></div>');
+      openHelp($('#help-content'),docs,esc,icon,preferred);
+      return;
+    }
     case 'clear': query=''; filter='all'; return render();
     case 'connections': page='connections'; return render();
     case 'refresh': await refresh(true); return toast('Records refreshed');
@@ -587,13 +634,19 @@ async function guarded(fn) {
   finally { busy=false; for (const b of submits) b.disabled=false; }
 }
 document.addEventListener('click',e=>{
-  const target=e.target.closest('[data-action],[data-order],[data-page],[data-customer],[data-filter],[data-toggle]');
+  const target=e.target.closest('[data-action],[data-order],[data-page],[data-customer],[data-filter],[data-toggle],[data-day],[data-sort]');
   if(target) guarded(()=>execute(target));
 });
 drawer.addEventListener('cancel',e=>{
   if (busy || (editing&&!confirm('Discard these unsaved changes?'))) e.preventDefault();
 });
 document.addEventListener('input',e=>{
+  if(e.target.id==='sort-orders') {
+    const [key,up]=e.target.value.split('-');
+    sortKey=key;
+    ascending=up==='true';
+    return showResults();
+  }
   if (e.target.id==='search') { query=e.target.value; showResults(); return; }
   if (e.target.closest('#quote')) { editing=true; totals(); }
 });

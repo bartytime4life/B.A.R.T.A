@@ -210,6 +210,9 @@ test('demo provides the documented partial dispatch, matching materials and isol
   for (const path of ['/', '/app.js', '/style.css', '/mark.svg']) assert.ok((await sample(path)).body.length);
   const { body: data } = await sample('/api/state');
   assert.equal(data.demo, true);
+  const guides=(await sample('/api/guides')).body;
+  assert.match(guides['Quick-Reference'],/Before you promise/);
+  assert.match(guides.Troubleshooting,/An order will not send/);
   assert.equal(data.orders.length, 8);
   assert.deepEqual(data.orders.map(({id, customer, stage, total, lines, signals}) => ({
     id, customer, stage, total, units: lines.reduce((sum, line) => sum + line.qty, 0),
