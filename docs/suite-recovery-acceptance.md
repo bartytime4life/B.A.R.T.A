@@ -16,6 +16,7 @@ Central is the infrastructure product; ten departmental applications have separa
 | Maintenance | maintenance/desk.sqlite; known work order, parts and cost |
 | Compliance & Safety | safety/safety.sqlite; known closed record and notes |
 | Continuing Education & Training | training/training.sqlite; known transcript and renewal |
+| Payroll | payroll/payroll.sqlite; known approved payroll and its history |
 | Central Storage & Backup | Archive verification, installation manifest, configuration and recovery receipts |
 
 ## Evidence gates

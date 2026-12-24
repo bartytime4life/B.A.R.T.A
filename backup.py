@@ -65,6 +65,24 @@ def validate_safety(db):
             "Invalid Safety state")
 
 
+PAYROLL_DB = "payroll/payroll.sqlite"
+PAYROLL_TABLES = {"employees", "terms", "runs", "activity", "revision"}
+
+
+def payroll_source(home, env):
+    configured = env.get("PAYROLL_HOME")
+    source = absolute(configured or home / "Business Suite Data/Payroll") / "payroll.sqlite"
+    if source.exists() or configured:
+        require(source.is_file(), f"Missing Payroll database at {source}")
+        return source
+
+
+def validate_payroll(db):
+    tables = {row[0] for row in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
+    require(PAYROLL_TABLES <= tables, "Invalid Payroll schema")
+    require(not db.execute("PRAGMA foreign_key_check").fetchone(), "Broken Payroll references")
+
+
 def sales_home(home):
     # Earlier Sales versions put a longer name before "-sales". A folder with orders in it stays in use.
     found = [path.parent for path in (*home.glob(".*-sales/sales.sqlite"), home / ".sales/sales.sqlite")
@@ -126,6 +144,10 @@ def sources(env):
     if safety:
         require(not safety.is_relative_to(root), "Keep Safety outside the shared site")
         result[SAFETY] = safety
+    payroll = payroll_source(Path.home(), env) if env.get("PAYROLL_HOME") else None
+    if payroll:
+        require(not payroll.is_relative_to(root), "Keep Payroll outside the shared site")
+        result[PAYROLL_DB] = payroll
     for name, path in result.items():
         file = name.endswith((".sqlite", ".csv", ".json"))
         require(path.is_file() if file else path.is_dir(), f"Missing {name} at {path}")
@@ -187,6 +209,8 @@ def inspect_db(path, tables, site, mode, partial=False):
             validate_maintenance(db)
         if "register" in tables:
             validate_safety(db)
+        if tables == PAYROLL_TABLES:
+            validate_payroll(db)
         if "settings" in tables:
             pinned = db.execute("SELECT value FROM settings WHERE key='site'").fetchone()
             # Sales and Workflow record the site the first time they start with it.
@@ -222,6 +246,8 @@ def check(mapping, entries, mode, *, partial=False):
         inspect_db(locate(TRAINING_DB), TRAINING_TABLES, site, mode)
     if SAFETY in entries:
         inspect_db(locate(SAFETY), {"register"}, site, mode)
+    if PAYROLL_DB in entries:
+        inspect_db(locate(PAYROLL_DB), PAYROLL_TABLES, site, mode)
     for name, tables in DATABASES.items():
         if partial and name not in entries:
             continue
