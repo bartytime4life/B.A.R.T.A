@@ -1,0 +1,26 @@
+{
+  "name": "purchasing-manager",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared purchasing workflows with role-based approvals and Production Demand Desk integration",
+  "repository": "github:bartytime4life/purchasing-manager",
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@zxing/library": "^0.23.0",
+    "lucide": "^1.94.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3"
+  },
+  "scripts": {
+    "postinstall": "node install-backup.cjs",
+    "start": "node server.mjs",
+    "demo": "node demo.mjs",
+    "verify": "node --test qwen.test.cjs alignment.test.mjs dataroot.test.mjs outbox.test.mjs needs.test.mjs arrivals.test.mjs returns.test.mjs bills.test.mjs apps.test.mjs intake.test.mjs sample.test.mjs charts.test.mjs help.test.mjs start.test.mjs && node verify.mjs",
+    "test:browser": "node test.mjs",
+    "test": "npm run verify && node test.mjs",
+    "backup": "node backup.mjs"
+  }
+}

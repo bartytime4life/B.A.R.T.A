@@ -1,0 +1,14 @@
+{
+  "title":"December production plan",
+  "start":"2027-01-04",
+  "weeks":4,
+  "products":[
+    {"id":"FRAME","name":"Frame assembly","bom":{"STEEL":2,"BRKT":4},"forecast":[35,45,30,35],"orders":[30,50,20,35]},
+    {"id":"DECK","name":"Deck assembly","bom":{"STEEL":1,"BRKT":2,"BEAR":2},"forecast":[15,20,25,20],"orders":[18,12,32,14]}
+  ],
+  "materials":[
+    {"id":"STEEL","name":"Steel blank","stock":135,"safety":20,"lead":2,"multiple":25,"supplier":"Prairie Metals","receipt":[0,125,0,200]},
+    {"id":"BRKT","name":"Mounting bracket","stock":250,"safety":40,"lead":1,"multiple":50,"supplier":"Central Components","receipt":[0,120,0,250]},
+    {"id":"BEAR","name":"Sealed bearing","stock":150,"safety":10,"lead":3,"multiple":20,"supplier":"Flint Industrial","receipt":[0,0,0,100]}
+  ]
+}

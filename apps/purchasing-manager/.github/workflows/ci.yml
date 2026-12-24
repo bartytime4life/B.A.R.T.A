@@ -1,0 +1,37 @@
+name: Purchasing Manager checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CENTRAL_BACKUP_ON_START: "0"
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Check permissions, persistence and backups
+        run: npm run verify
+      - name: Install Chrome for Playwright
+        if: runner.os == 'Linux'
+        run: npx playwright install --with-deps chrome
+      - name: Test two accounts and Demand Desk
+        if: runner.os == 'Linux'
+        run: npm run test:browser
