@@ -131,7 +131,22 @@ The role is a suggestion. Operations does not know who your staff are and assign
 
 ## Additional evidence
 
-The coverage counts above describe the standard outboxes. A [dated financial export](connect.md#optional-financial-evidence) can also support R12, R13, R14 and R17. Missing evidence never means a shipment was unbilled or a payment was approved. R14 remains partial because identity matches need confirmation.
+The coverage counts above describe the standard outboxes. A [dated financial export](connect.md#optional-financial-evidence) can also support R12, R13, R14 and R17. Missing evidence never means a shipment was unbilled or a payment was approved. In a feed-only review R14 remains partial because identity matches need confirmation.
+
+### Local company review
+
+The [Northline exercise](development.md#northline-test-company) also compares a matching export to the original company databases. This is an offline check on a closed snapshot. The live dashboard never opens the source databases.
+
+| Checks | Additional evidence |
+| --- | --- |
+| R03–R04 | Exact order issue times, Desk revisions, order lines and the receipt register |
+| R05–R08 | Ledger bill register and line links, matched quantities, approvals, payment postings, credits and reversals |
+| R09–R10 | Purchasing catalogs, Ledger accounts, currencies, units and document identifiers |
+| R14 | User IDs, self-review policy, requester links and the exercise's separate payment approval |
+| R15, R18 | Dock receipts, shipment lines, Desk acknowledgments and return history |
+| OPS01–OPS05 | Shipment and arrival registers, cancellations, returns and packed destinations |
+
+A checked rule can have findings. A note saying there were no matching events means the register was checked and the rule had no applicable rows. Missing evidence, ambiguous links and unsupported reversal cases retain limited coverage. The report does not certify how a future transaction will behave.
 
 ## When an item goes away
 

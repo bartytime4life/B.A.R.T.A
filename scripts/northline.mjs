@@ -13,6 +13,7 @@ import { buildReport } from '../src/report.mjs';
 import { saveReport } from '../src/watch.mjs';
 import { publishDrive } from './publish-drive.mjs';
 import { offlineReview } from './offline-review.mjs';
+import { reviewCompany } from '../src/source-audit.mjs';
 
 assert.ok(['--create','--trial'].includes(process.argv[2]) && process.argv.length === 3);
 const parent = resolve(import.meta.dirname, '../..');
@@ -161,9 +162,9 @@ async function run() {
   assert.deepEqual(controls.inventory,{source:11100,ledger:11100});
   assert.deepEqual(controls.payables,{source:27750,ledger:27750});
   save(join(mirror,'controls.json'),controls);
-  const report=buildReport(readExport(root,mirror));
+  const report=reviewCompany(root,mirror);
   assert.equal(report.checks.length,23);
-  assert.deepEqual(report.checks.filter(c=>c.state==='unavailable'),[]);
+  assert.deepEqual(report.checks.filter(c=>c.state!=='checked'),[]);
   assert.deepEqual(report.findings,[]);
   assert.ok(report.sales[0].refs.includes(payment.id));
   // Prove a discrepancy is detected without changing either book or export.
