@@ -149,3 +149,6 @@ The same guides are in the [wiki](https://github.com/bartytime4life/Operations/w
 - The Windows suite installer is not code-signed, so Windows may ask you to confirm it.
 
 Built by [Barta AI Solutions](https://bartaaisolutions.com). Get in touch there about setup or a version for your business.
+
+
+[Ask Qwen locally with Ollama](QWEN.md)

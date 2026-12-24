@@ -389,7 +389,8 @@ function inspect(action,id,push=true) {
   current=[action,id];
   $('drawer').innerHTML=`<div class="drawerHead"><button class="textBtn" data-act="back">${icon('back')} ${previous.length?'Back':'Close'}</button>
     <button class="btn" data-act="close" aria-label="Close panel">${icon('x')}</button></div><article>
-    <div class="eyebrow">${e(sub)}</div><h2 id="drawerTitle">${e(heading)}</h2>${html}</article>`;
+    <div class="eyebrow">${e(sub)}</div><h2 id="drawerTitle">${e(heading)}</h2>
+    ${window.operationsDemo ? '' : '<button type="button" class="btn" data-ask-qwen>Ask Qwen</button>'}${html}</article>`;
   if(!$('drawer').open) $('drawer').showModal();
   $('drawer').scrollTop=0;
   $('drawer').querySelector('button').focus();

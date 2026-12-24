@@ -112,6 +112,11 @@ async function exercise(width, height) {
     await click(button(/Bill needs a three-way review/));
     await drawer.getByText(/\$98\.00/).waitFor();
     await fit('finding');
+    await click(drawer.locator('[data-ask-qwen]'));
+    const assistant = page.getByRole('dialog', {name:'Ask Qwen'});
+    await click(button('Close and clear',assistant));
+    await assistant.waitFor({state:'detached'});
+    assert.ok(await drawer.isVisible());
     await click(drawer.locator('.lineCard').first());
     await drawer.getByText('Follow the order').waitFor();
     await fit('trace');

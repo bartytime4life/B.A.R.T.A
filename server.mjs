@@ -10,6 +10,7 @@ import { buildReport } from './src/report.mjs';
 
 const assets = new Map([
   ['/', ['index.html', 'text/html']], ['/style.css', ['style.css', 'text/css']],
+  ['/qwen.js',['qwen.js','text/javascript']], ['/qwen.css',['qwen.css','text/css']],
   ['/app.js', ['app.js', 'text/javascript']], ['/mark.svg', ['mark.svg', 'image/svg+xml']],
   ['/help', ['help.html', 'text/html']], ['/help.css', ['help.css', 'text/css']]
 ]);
@@ -28,6 +29,8 @@ export function serverFor(getReport) {
     }
     if (req.headers.host !== host || (req.headers.origin && req.headers.origin !== 'http://' + host) ||
         req.headers['sec-fetch-site'] === 'cross-site') return send(403, 'text/plain', 'Local access only.');
+    if (req.url === '/api/qwen' && req.method === 'POST')
+      return import('./local-qwen.cjs').then(m => m.default(req,res));
     if (req.url === '/api/suite-drafts' && req.method === 'POST' && !process.argv.includes('--demo'))
       return import('./suite-drafts.cjs').then(m => m.default(req,res,'Operations',true));
     if (req.method !== 'GET') return send(405, 'text/plain', 'Read only.');
