@@ -19,3 +19,4 @@ in [suite.json](suite.json).
 - [compliance-safety](apps/compliance-safety/README.md)
 - [Continuing-Education-Training](apps/Continuing-Education-Training/README.md)
 - [Business-Central-storage-Backup](apps/Business-Central-storage-Backup/README.md)
+- [Payroll](apps/Payroll/README.md)
