@@ -11,7 +11,7 @@ import { probe } from '../lib/probe.mjs';
 import { Refused, Supervisor } from '../lib/supervisor.mjs';
 import { buildServer } from '../server.mjs';
 
-const work = mkdtempSync(join(tmpdir(), 'mainspring-test-'));
+const work = mkdtempSync(join(tmpdir(), 'barta-test-'));
 after(() => rmSync(work, { recursive: true, force: true, maxRetries: 4 }));
 
 const listen = server => new Promise(done => server.listen(0, '127.0.0.1', () => done(server.address().port)));
@@ -125,7 +125,7 @@ test('an app stopped from outside says so', { skip: process.platform === 'win32'
   const supervisor = new Supervisor({ apps: [app], parents: [work] });
   await supervisor.start(app.id);
   const row = await until(async () => { const row = await state(supervisor, app.id); return row.state === 'failed' && row; });
-  assert.match(row.reason, /outside Mainspring.*SIGKILL/);
+  assert.match(row.reason, /outside B.A.R.T.A.*SIGKILL/);
   await supervisor.close();
 });
 
@@ -136,7 +136,7 @@ test('programs opened elsewhere are left alone', async () => {
   const supervisor = new Supervisor({ apps: [mine, taken], parents: [work] });
   const row = await state(supervisor, mine.id);
   assert.deepEqual([row.state, row.ours], ['running', false]);
-  await assert.rejects(supervisor.stop(mine.id), /outside Mainspring/);
+  await assert.rejects(supervisor.stop(mine.id), /outside B.A.R.T.A/);
   assert.equal((await state(supervisor, taken.id)).state, 'blocked');
   await assert.rejects(supervisor.start(taken.id), /Another program/);
   await supervisor.startAll();
@@ -158,9 +158,10 @@ test('apps are found by either name, and missing ones say where to get them', as
 });
 
 test('real records never run from the copy in apps/', () => {
-  const repository = join(work, 'Mainspring'), installed = join(work, 'Programs', 'Business Suite');
+  const repository = join(work, 'B.A.R.T.A'), installed = join(work, 'Programs', 'Business Suite');
   assert.deepEqual(places({ LOCALAPPDATA: work }, false, repository), [installed, work]);
   assert.deepEqual(places({ LOCALAPPDATA: work }, true, repository), [join(repository, 'apps'), installed]);
+  assert.deepEqual(places({ BARTA_APPS: work }, false, repository), [work]);
   assert.deepEqual(places({ MAINSPRING_APPS: work }, false, repository), [work]);
 });
 
@@ -182,7 +183,7 @@ test('the shared folder is described', () => {
   assert.equal(connection({ SALES_DATA_ROOT: join(work, 'gone') }).state, 'missing');
 });
 
-test('only Mainspring’s own page can start or stop apps', async () => {
+test('only B.A.R.T.A’s own page can start or stop apps', async () => {
   const app = await pretend(good);
   const supervisor = new Supervisor({ apps: [app], parents: [work] });
   const server = buildServer(supervisor, { env: {} });

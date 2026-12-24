@@ -10,7 +10,7 @@ import { probe } from './probe.mjs';
 export class Refused extends Error {}
 
 const keep = 4000; // Characters of output remembered for each app.
-const suiteSettings = /^(SALES|DESK|PURCHASING|SHIPPING|OPERATIONS|WORKFLOW|LEDGER|CMMS|SAFETY|TRAINING|PAYROLL|PORTAL|WF|SUITE|CENTRAL|DB|SUPPLIER|ACCOUNTING|TLS|TEAM|QBO|XERO|MAINSPRING)_|^(PORT|DEMO_PORT|PUBLIC_ORIGIN)$/i;
+const suiteSettings = /^(SALES|DESK|PURCHASING|SHIPPING|OPERATIONS|WORKFLOW|LEDGER|CMMS|SAFETY|TRAINING|PAYROLL|PORTAL|WF|SUITE|CENTRAL|DB|SUPPLIER|ACCOUNTING|TLS|TEAM|QBO|XERO|BARTA|MAINSPRING)_|^(PORT|DEMO_PORT|PUBLIC_ORIGIN)$/i;
 
 export class Supervisor {
   #apps = new Map();
@@ -48,7 +48,7 @@ export class Supervisor {
     if (this.demo) {
       env.CENTRAL_BACKUP_ON_START = '0';
       if (app.sampleSettings) {
-        this.#scratch ??= mkdtempSync(join(tmpdir(), 'mainspring-sample-'));
+        this.#scratch ??= mkdtempSync(join(tmpdir(), 'barta-sample-'));
         const folder = join(this.#scratch, app.id);
         mkdirSync(folder, { recursive: true });
         Object.assign(env, app.sampleSettings(folder));
@@ -92,7 +92,7 @@ export class Supervisor {
 
   async start(id) {
     const entry = this.#get(id);
-    if (this.closing) throw new Refused('Mainspring is closing.');
+    if (this.closing) throw new Refused('B.A.R.T.A is closing.');
     if (entry.child) return;
     // Reserve the slot before waiting, so two quick clicks can't start two copies.
     if (entry.reserved) return;
@@ -103,7 +103,7 @@ export class Supervisor {
       if (now.state === 'running') return;
       if (now.state === 'absent') throw new Refused(`${app.name} isn’t installed on this computer.`);
       if (now.state === 'blocked') throw new Refused(now.reason);
-      if (this.closing) throw new Refused('Mainspring is closing.');
+      if (this.closing) throw new Refused('B.A.R.T.A is closing.');
       this.#launch(entry, now.folder);
     } finally { entry.reserved = false; }
   }
@@ -131,8 +131,8 @@ export class Supervisor {
       }
       if (there === 'app' || (there === 'other' && (plan.elsewhere || entry.opened))) return;
       if (entry.child !== child || entry.stopping) return;
-      entry.failure = there === 'free' ? 'It didn’t open in time, so Mainspring stopped it.'
-        : 'It opened but didn’t show its page in time, so Mainspring stopped it.';
+      entry.failure = there === 'free' ? 'It didn’t open in time, so B.A.R.T.A stopped it.'
+        : 'It opened but didn’t show its page in time, so B.A.R.T.A stopped it.';
       this.#end(entry);
     }, this.startLimit);
     timer.unref();
@@ -145,7 +145,7 @@ export class Supervisor {
     child.on('error', error => gone(`It couldn’t be started: ${error.message}`));
     // An app that restarts itself after an update exits cleanly and comes back on the same port.
     child.on('exit', (code, signal) => gone(code ? `It stopped with an error (code ${code}).`
-      : signal ? `Something outside Mainspring stopped it (${signal}).` : null));
+      : signal ? `Something outside B.A.R.T.A stopped it (${signal}).` : null));
   }
 
   #end(entry) {
@@ -164,7 +164,7 @@ export class Supervisor {
     const entry = this.#get(id);
     if (!entry.child) {
       const { state } = await this.#look(entry);
-      if (state === 'running') throw new Refused(`${entry.app.name} was opened outside Mainspring. Close it where it was opened.`);
+      if (state === 'running') throw new Refused(`${entry.app.name} was opened outside B.A.R.T.A. Close it where it was opened.`);
       return;
     }
     await this.#end(entry);

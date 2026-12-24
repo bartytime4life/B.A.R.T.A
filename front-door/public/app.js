@@ -28,7 +28,7 @@ async function act(action, id) {
     const reply = await fetch(`/api/${action}/${id}`, { method: 'POST' });
     const { error } = await reply.json();
     if (error) complain(error);
-  } catch { complain('Mainspring isn’t answering. Check that its window is still open.'); }
+  } catch { complain('B.A.R.T.A isn’t answering. Check that its window is still open.'); }
   waiting.delete(id);
   await refresh();
 }
@@ -60,7 +60,7 @@ function paint(row, app) {
   row.item.className = app.state;
   put(row.state, words[app.state]);
   const elsewhere = app.state === 'running' && !app.ours;
-  put(row.note, app.reason ?? (elsewhere ? 'Opened outside Mainspring. Close it where it was opened.'
+  put(row.note, app.reason ?? (elsewhere ? 'Opened outside B.A.R.T.A. Close it where it was opened.'
     : app.state === 'running' || app.state === 'stopped' ? app.note ?? '' : ''));
   row.note.hidden = !row.note.textContent;
 
@@ -115,7 +115,7 @@ function draw() {
   const parts = [running ? `${running} of ${apps.length} apps running` : 'No apps running'];
   if (starting) parts.push(`${starting} starting`);
   if (failed) parts.push(`${failed} didn’t start`);
-  const summary = connected ? parts.join(', ') : 'Mainspring isn’t answering. Check that its window is still open.';
+  const summary = connected ? parts.join(', ') : 'B.A.R.T.A isn’t answering. Check that its window is still open.';
   if ($('summary').textContent !== summary) $('summary').textContent = summary;
 
   const busy = !connected || waiting.has('all');
@@ -135,7 +135,7 @@ async function refresh() {
     latest = await reply.json();
     connected = true;
   } catch { connected = false; }
-  if (!latest && !connected) $('summary').textContent = 'Mainspring isn’t answering. Check that its window is still open.';
+  if (!latest && !connected) $('summary').textContent = 'B.A.R.T.A isn’t answering. Check that its window is still open.';
   draw();
   clearTimeout(polling);
   const moving = latest?.apps.some(app => app.state === 'starting' || app.state === 'stopping') || waiting.size;

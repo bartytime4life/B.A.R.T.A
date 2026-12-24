@@ -1,4 +1,4 @@
-// Every app Mainspring knows: where its program lives, how it starts and what its page is called.
+// Every app B.A.R.T.A knows: where its program lives, how it starts and what its page is called.
 // Ports, settings and titles come from the apps themselves. Change them here when an app changes.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';

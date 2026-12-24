@@ -1,10 +1,10 @@
-# Mainspring front door
+# B.A.R.T.A front door
 
-**B.A.R.T.A**: Business Automation, Reporting & Transformation Architecture
+Business Automation, Reporting & Transformation Architecture
 
 **One front door to the Business Suite.** Start, open and stop every app from a single page, and see at a glance what is running.
 
-![Mainspring's home page with eleven of twelve sample apps running](docs/home.png)
+![B.A.R.T.A's home page with all twelve sample apps running](docs/home.png)
 
 *Sample data.*
 
@@ -19,11 +19,11 @@ From this folder:
 
 Then choose **Start all**, or start only the apps you need. The page is at `http://127.0.0.1:4300`, or `4301` with sample data. The two can run side by side.
 
-**Sample data** runs the copies in [`apps/`](../apps). It never touches your records. Mainspring hides your settings from the sample apps, and what you enter is gone when they stop.
+**Sample data** runs the copies in [`apps/`](../apps). It never touches your records. B.A.R.T.A hides your settings from the sample apps, and what you enter is gone when they stop.
 
 **Your own records** runs the apps installed by [Business Suite setup](https://github.com/bartytime4life/Business-Central-storage-Backup), or separate app folders beside this repository. It never uses `apps/`, because some apps keep records in their program folder and that copy gets rebuilt.
 
-With sample data, Accounting needs Python set up once: run `Demo.cmd` in `apps/Accounting` and close it again, or see `MAINSPRING_PYTHON` below.
+With sample data, Accounting needs Python set up once: run `Demo.cmd` in `apps/Accounting` and close it again, or see `BARTA_PYTHON` below.
 
 ## The apps
 
@@ -39,15 +39,15 @@ Each app keeps its own records and still works alone. The front door stores noth
 
 ## Good to know
 
-- **Keep the Mainspring window open.** Closing it closes the apps you started from it. On Windows, stopping an app ends it at once, so save your work first.
-- **Apps opened another way are left alone.** Mainspring shows them as running, but you close them where you opened them.
+- **Keep the B.A.R.T.A window open.** Closing it closes the apps you started from it. On Windows, stopping an app ends it at once, so save your work first.
+- **Apps opened another way are left alone.** B.A.R.T.A shows them as running, but you close them where you opened them.
 - **Some apps need something first.** With your own records:
   - Maintenance asks for a user name and password at startup. Open it with its own `Launch.cmd`, or set `CMMS_USERS`.
   - Operations needs the [shared folder](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/suite.md#apps-that-share-a-folder). The foot of the page says whether your apps share one.
   - Accounting needs its `Launch.cmd` run once to set up Python.
-  - Payroll and Employee Portal aren't part of Business Suite setup yet. Put their folders beside this repository, or use `MAINSPRING_APPS`.
+  - Employee Portal isn't part of Business Suite setup yet. Put its folder beside this repository, or use `BARTA_APPS`.
   - Demand Desk is left to its own tray icon if you installed that.
-- **It answers only on this computer.** There is no sign-in, so anyone using this computer while Mainspring is open can start and stop apps. Each app keeps its own sign-in.
+- **It answers only on this computer.** There is no sign-in, so anyone using this computer while B.A.R.T.A is open can start and stop apps. Each app keeps its own sign-in.
 
 ## Settings
 
@@ -55,9 +55,11 @@ All are optional.
 
 | Variable | What it does |
 | --- | --- |
-| `MAINSPRING_APPS` | Folder that holds the apps. Separate several with `;` on Windows or `:` elsewhere. Replaces the places above. |
-| `MAINSPRING_PORT` | Port for the Mainspring page. |
-| `MAINSPRING_PYTHON` | Python to run Accounting with, in place of its own `.venv`. |
+| `BARTA_APPS` | Folder that holds the apps. Separate several with `;` on Windows or `:` elsewhere. Replaces the places above. |
+| `BARTA_PORT` | Port for the B.A.R.T.A page. |
+| `BARTA_PYTHON` | Python to run Accounting with, in place of its own `.venv`. |
+
+B.A.R.T.A used to be called Mainspring. Settings that start with `MAINSPRING_` still work.
 
 ## Development
 

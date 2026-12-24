@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { groups } from './lib/catalog.mjs';
 import { connection } from './lib/connection.mjs';
+import { setting } from './lib/find.mjs';
 import { Refused, Supervisor } from './lib/supervisor.mjs';
 
 const files = new Map([
@@ -28,7 +29,7 @@ export function buildServer(supervisor, { env = process.env } = {}) {
     try {
       // Only pages opened from this computer, at this address, may ask or act.
       const { port } = req.socket.address();
-      if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(req.headers.host)) return send(421, { error: 'Open Mainspring at 127.0.0.1.' });
+      if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(req.headers.host)) return send(421, { error: 'Open B.A.R.T.A at 127.0.0.1.' });
       const site = req.headers['sec-fetch-site'];
       if (req.method === 'GET') {
         if (req.url === '/api/status') {
@@ -52,7 +53,7 @@ export function buildServer(supervisor, { env = process.env } = {}) {
     } catch (error) {
       if (error instanceof Refused) return send(409, { error: error.message });
       console.error(error);
-      if (!res.headersSent) send(500, { error: 'Something went wrong in Mainspring. Its window has the details.' });
+      if (!res.headersSent) send(500, { error: 'Something went wrong in B.A.R.T.A. Its window has the details.' });
     }
   });
 }
@@ -65,24 +66,24 @@ function show(url) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { values } = parseArgs({ options: { demo: { type: 'boolean' }, open: { type: 'boolean' } } });
   const demo = values.demo ?? false;
-  const port = Number(process.env.MAINSPRING_PORT ?? (demo ? 4301 : 4300));
+  const port = Number(setting('PORT') ?? (demo ? 4301 : 4300));
   const url = `http://127.0.0.1:${port}`;
   const supervisor = new Supervisor({ demo });
   const server = buildServer(supervisor);
   server.on('error', async error => {
     if (error.code !== 'EADDRINUSE') throw error;
     const { probe } = await import('./lib/probe.mjs');
-    if (await probe(port, /^Mainspring$/) === 'app') {
-      console.log('Mainspring is already open at', url);
+    if (await probe(port, /^(B\.A\.R\.T\.A|Mainspring)$/) === 'app') {
+      console.log('B.A.R.T.A is already open at', url);
       if (values.open) show(url);
       return;
     }
-    console.error(`Port ${port} is in use by another program. Close it, or set MAINSPRING_PORT to another number.`);
+    console.error(`Port ${port} is in use by another program. Close it, or set BARTA_PORT to another number.`);
     process.exitCode = 1;
   });
   server.listen(port, '127.0.0.1', () => {
-    console.log(`Mainspring${demo ? ' with sample data' : ''} is open at ${url}`);
-    console.log('Keep this window open. Closing it also closes the apps started from Mainspring.');
+    console.log(`B.A.R.T.A${demo ? ' with sample data' : ''} is open at ${url}`);
+    console.log('Keep this window open. Closing it also closes the apps started from B.A.R.T.A.');
     if (values.open) show(url);
   });
   let leaving = false;
