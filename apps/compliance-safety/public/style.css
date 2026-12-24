@@ -19,7 +19,7 @@ nav button:hover,nav button[aria-pressed=true]{background:#1c394c;border-color:#
 #mode{margin-left:auto;background:#244457;color:#e1f6f5;font-size:13px;padding:7px 12px;border-radius:20px}
 .heading{margin:36px 0 24px}
 .heading div{margin-right:auto}
-small{color:#617588;font-size:13px;font-weight:400;display:block;margin-top:4px}
+small{color:#5a6e80;font-size:13px;font-weight:400;display:block;margin-top:4px}
 h1{font-size:32px;letter-spacing:-1px;margin-top:4px}
 .primary{background:var(--green);border-color:var(--green);color:white}
 .primary:hover{background:#055e55}

@@ -25,7 +25,6 @@ This needs Node.js 24 or newer and a full clone, not a shallow one.
 GitHub can't move pull requests between repositories, so merge or close them where they are. Then sync.
 
 [List the open ones](https://github.com/pulls?q=is%3Aopen+is%3Apr+user%3Abartytime4life).
-[compliance-safety 7](https://github.com/bartytime4life/compliance-safety/pull/7) contains 3, 4, 5 and 6. Merge it instead of them, with a merge commit.
 
 Merging in an app's repository is also a release. PCs receive it once its checks pass.
 
@@ -43,6 +42,7 @@ An app whose checks here fail, or don't finish within 20 minutes, keeps its last
 repository variable `SUITE_RELEASES` is `on`. Before the switch, all of these should be true:
 
 - Every check on `main` is green, including Suite release.
+  Shipping's Safari jobs need GitHub's Macs, which are often busy. If those jobs were cancelled, re-run them. The first release waits for them.
 - `node tools/sync.mjs --check` finds no differences, and nobody is still changing the old repositories.
 
 Try the package yourself with `python release/publish.py`. It writes to `dist/` and publishes nothing.
@@ -100,5 +100,5 @@ Tell anyone who already runs a Ledger server, because an archived repository can
 
 ## Not included
 
-- **Maintenance-** is an earlier version of Maintenance. The installer uses Maintenance. Its open [pull request 3](https://github.com/bartytime4life/Maintenance-/pull/3) adds GoDaddy hosting, which Maintenance doesn't have.
+- **Maintenance-** is an earlier version of Maintenance. The installer uses Maintenance, which now has its GoDaddy hosting and Ask Qwen.
 - **Payroll** and **Employee-portal** are in `apps/`, but the installer, updater and demo kit don't know them yet, so they aren't part of a release. The daily backup includes Payroll's records, with names and wages, and is not encrypted. It doesn't include the Employee Portal, which makes its own daily backup.

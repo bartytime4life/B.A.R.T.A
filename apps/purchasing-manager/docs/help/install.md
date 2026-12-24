@@ -35,11 +35,13 @@ One installer sets up Purchasing Manager together with Sales, Production Demand 
 
 1. Sign in to Windows as the person who will run the apps. Everything is installed for that account only.
 2. [Download BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1), then right-click it and choose **Run with PowerShell**.
-3. Windows may ask before running it, because the script is not signed yet. It is short, so you can read it in Notepad. To be sure you have the genuine file, [compare its checksum](#check-the-download) first.
+3. Windows asks **Do you want to open this file?** and shows an **Unknown Publisher**, because the script is not signed yet. To be sure you have the genuine file, choose **Cancel** and [compare its checksum](#check-the-download) first. You can also read it in Notepad, it is short. Then choose **Open**.
 4. Leave the PC online while it works. It fetches Node.js and Python if they are missing.
 5. When it says that all suite apps are ready, open **Start → Business Suite → Purchasing Manager**.
 
 The black window that opens is the app itself, so [keep it open while you work](#open-and-close-the-app). Your browser opens at `http://127.0.0.1:4320`, which only this PC can reach.
+
+While a backup runs, for example just after an app starts, a second, empty black window can appear for a moment. Leave it alone, it closes by itself.
 
 Carry on with [Getting started](getting-started.md). To let the apps share orders and stock, follow [Connect the suite](connect-the-suite.md).
 

@@ -5,7 +5,7 @@ Payroll holds names, wages and tax details. Never put real records, exports or p
 - **Not stored:** Social Security numbers and bank account numbers.
 - **Local by default:** the server listens on 127.0.0.1 only.
 - **Accounts:** passwords are hashed with scrypt. Roles are checked on the server for every action.
-- **Two people:** whoever helped prepare a payroll can't approve it, unless an owner turned on sole-operator mode. That is recorded on the payroll.
+- **Two people:** whoever helped prepare a payroll can't approve it. That includes anyone who entered pay, tax details or a deduction that it uses for the first time, or ended a deduction since the last one. The exception is when an owner turned on sole-operator mode, which is recorded on the payroll.
 - **Records stay:** database triggers block changes to approved payrolls. Someone with access to the file itself can still alter it, so protect the computer.
 - **History:** each change and export is recorded with the person and time.
 - **Requests from other sites** are refused, and a strict content policy blocks outside scripts.
