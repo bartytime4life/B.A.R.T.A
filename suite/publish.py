@@ -6,12 +6,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-from build import APPS, BASE, build
+from build import APPS, BASE, build, legacy_versions
 
 OWNER = 'bartytime4life'
 REPOS = dict(zip(APPS, (
     'Business-Central-storage-Backup', 'Operations', 'Sales', 'purchasing-manager',
-    'Accounting', 'bartytime4life-Shipping---Receiving', 'Workflow', 'production-demand-desk'
+    'Accounting', 'bartytime4life-Shipping---Receiving', 'Workflow', 'production-demand-desk', 'compliance-safety'
 ), strict=True))
 CENTRAL = f'{OWNER}/{REPOS[APPS[0]]}'
 
@@ -42,7 +42,7 @@ def main():
     files = {'BusinessSuiteSetup.exe', 'BusinessSuiteUpdate.zip', 'SHA256SUMS.txt', 'versions.json'}
     if (latest and marker in (latest['body'] or '') and
             files <= {a['name'] for a in latest['assets'] if a['state'] == 'uploaded'}):
-        print('All eight revisions are already published.', latest['html_url'])
+        print('All suite revisions are already published.', latest['html_url'])
         return
     subprocess.run([sys.executable, 'suite/test_updater.py'], check=True)
     for app in APPS[1:]:
@@ -78,7 +78,8 @@ def main():
         ''.join(f'- {app} [{sha[:10]}](https://github.com/{OWNER}/{REPOS[app]}/commit/{sha})\n'
                 for app, sha in commits.items()) + '\n' + marker + '\n', encoding='utf8')
     number = os.environ['GITHUB_RUN_NUMBER']
-    tag = f"suite-{number}-{os.environ['GITHUB_RUN_ATTEMPT']}-{key[:10]}"
+    bootstrap = hashlib.sha256(json.dumps(legacy_versions(commits), sort_keys=True).encode()).hexdigest()
+    tag = f"suite-{number}-{os.environ['GITHUB_RUN_ATTEMPT']}-{bootstrap[:10]}"
     subprocess.run(['gh', 'release', 'create', tag, exe, sums, manifest, package, '--repo', CENTRAL,
                     '--target', commits[APPS[0]], '--latest', '--title', f'Business Suite for Windows · Build {number}',
                     '--notes-file', notes], check=True)

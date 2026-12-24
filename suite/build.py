@@ -12,7 +12,12 @@ from zipfile import ZipFile, ZIP_DEFLATED
 HERE = Path(__file__).resolve().parent
 BASE = HERE.parent
 APPS = ('Central-storage-backup', 'Operations', 'Sales', 'Purchasing Manager',
-        'Accounting', 'Shipping & Receiving', 'Workflow', 'Production-demand-desk')
+        'Accounting', 'Shipping & Receiving', 'Workflow', 'Production-demand-desk', 'Compliance & Safety')
+
+
+def legacy_versions(versions):
+    # The first updater requires exactly the original eight keys, even to update itself.
+    return {app: versions[app] for app in APPS[:8]}
 
 
 def release(folder, revisions=None):
@@ -50,7 +55,12 @@ def build(output, transform=lambda name, data: data):
             archive.writestr('versions.json', json.dumps(revisions, sort_keys=True))
             for name in ('Install-Suite.ps1', 'Open-Desk.ps1', 'Register-Updates.ps1', 'updater.py', 'legacy.json'):
                 archive.writestr(name, transform(name, (HERE / name).read_bytes()))
-        shutil.copyfile(payload, output.parent / 'BusinessSuiteUpdate.zip')
+        # Keep the installer and public versions.json complete. Only the update ZIP
+        # needs the old bootstrap manifest alongside the full revision set.
+        with ZipFile(payload) as source, ZipFile(output.parent / 'BusinessSuiteUpdate.zip', 'w', ZIP_DEFLATED) as update:
+            for name in source.namelist():
+                update.writestr('suite-versions.json' if name == 'versions.json' else name, source.read(name))
+            update.writestr('versions.json', json.dumps(legacy_versions(revisions), sort_keys=True))
         digest = hashlib.sha256(payload.read_bytes()).hexdigest().upper()
         source = (HERE / 'Setup.cs').read_text(encoding='utf8').replace('@SHA256@', digest)
         (work / 'Setup.cs').write_text(source, encoding='utf8')

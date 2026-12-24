@@ -58,14 +58,15 @@ class Updates(unittest.TestCase):
             with self.assertRaises(ValueError):
                 u.target(self.root, name)
 
-    def package(self):
+    def package(self, legacy=False):
         versions = {app: 'a' * 40 for app in u.REPOS}
-        encoded = json.dumps(versions, sort_keys=True).encode()
+        encoded = json.dumps({k:v for k,v in versions.items() if k != "Compliance & Safety"}, sort_keys=True).encode()
         tag = 'suite-3-1-' + u.digest(encoded)[:10]
         state = dict(release=0, apps={})
         buf = io.BytesIO()
         with ZipFile(buf, 'w') as z:
             z.writestr('versions.json', encoded)
+            z.writestr('suite-versions.json', json.dumps(versions))
             z.writestr('updater.py', 'pass')
             z.writestr('Open-Desk.ps1', 'test')
             for app in u.REPOS:
@@ -78,9 +79,20 @@ class Updates(unittest.TestCase):
                 z.writestr(app + '/data/settings.json', b'fake')
                 z.writestr(app + '/desk.sqlite', b'fake')
                 (root / 'desk.sqlite').write_bytes(b'original')
+        if legacy:
+            del state['apps']['Compliance & Safety']
         u.save(self.directory / 'installed.json', state)
         blob = buf.getvalue()
         return (3, tag, 'example', u.digest(blob)), blob
+
+    def test_pre_safety_enrollment(self):
+        meta, blob = self.package(legacy=True)
+        with patch.object(u, 'latest', return_value=meta), patch.object(u, 'download', return_value=blob), patch.object(u, 'run'):
+            lines, failed = u.check(self.directory)
+        self.assertFalse(failed)
+        self.assertTrue(any('latest installer' in line for line in lines))
+        self.assertFalse((self.base / 'Compliance & Safety/Install.cmd').exists())
+        self.assertTrue((self.base / 'Sales/Install.cmd').exists())
 
     def test_all_apps_then_no_op(self):
         meta, blob = self.package()

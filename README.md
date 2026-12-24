@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="docs/tour.md"><img src="docs/images/central.png" width="100%" alt="Central Storage Backup for Windows. Back up seven business apps while they run. Check the archive and test recovery in a separate folder."></a>
+  <a href="docs/tour.md"><img src="docs/images/central.png" width="100%" alt="Central Storage Backup for Windows. Back up eight business apps while they run. Check the archive and test recovery in a separate folder."></a>
 </p>
 
 <p align="center">
@@ -42,9 +42,9 @@ Central saves a verified copy of the records on your Windows PC while your team 
 
 [**Download Business Suite for Windows**](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe) · [Release files and checksums](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest)
 
-The unsigned installer includes Central and seven business apps. Install [Maintenance](https://github.com/bartytime4life/Maintenance) separately. Run it online, then open **Start → Business Suite**. Already have a companion app? Check for Central before [installing it separately](#install-on-windows).
+The unsigned installer includes Central and eight business apps. Install [Maintenance](https://github.com/bartytime4life/Maintenance) separately. Run it online, then open **Start → Business Suite**. Already have a companion app? Check for Central before [installing it separately](#install-on-windows).
 
-Central covers [Operations](https://github.com/bartytime4life/Operations), [Sales](https://github.com/bartytime4life/Sales), [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager), [Accounting](https://github.com/bartytime4life/Accounting), [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving), [Workflow](https://github.com/bartytime4life/Workflow) and [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk). Start with the apps you use and [check your first backup](docs/tour.md#pilot-checklist).
+Central covers [Operations](https://github.com/bartytime4life/Operations), [Sales](https://github.com/bartytime4life/Sales), [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager), [Accounting](https://github.com/bartytime4life/Accounting), [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving), [Workflow](https://github.com/bartytime4life/Workflow), [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) and [Compliance & Safety](https://github.com/bartytime4life/compliance-safety). Start with the apps you use and [check your first backup](docs/tour.md#pilot-checklist).
 
 > [!IMPORTANT]
 > The daily task runs while the Windows user is signed in. ZIPs are unencrypted and kept until you remove them. Restrict access, monitor free space and keep a protected copy off the PC.
@@ -65,7 +65,7 @@ The **Google Drive draft sync** tab shows all eight apps, their active draft cou
 
 Open **Central Storage Backup > Draft recovery** to connect your private Google Drive for desktop folder or switch back to local drafts. Sign in to the same app and workspace on another browser to resume supported drafts. For separate PCs, use the same Google Drive account and wait for the folder to sync. Drafts do not copy the underlying business databases, accounts or sign-in sessions. Keep the folder private. Anyone with access can read the files. Full ZIP uploads have separate settings.
 
-**Already installed?** Run the [current Windows installer](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe) once per PC and Windows account to enable [automatic updates for all eight apps](suite/README.md#automatic-updates). Updates are checked at sign-in and every 15 minutes.
+**Already installed?** Run the [current Windows installer](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe) once per PC and Windows account to enable [automatic updates for enrolled apps](suite/README.md#automatic-updates). Updates are checked at sign-in and every 15 minutes.
 
 ## Automatic setup from a business app
 
@@ -81,6 +81,12 @@ Setup checks for Node.js 24 or newer with built-in SQLite and Python 3.13 or new
 Setup leaves other installations and the system PATH alone. Use the Windows launchers to select the compatible runtime even when an older version is on PATH. For a terminal command in a companion folder, use `.\Ensure-Node.ps1 --version` or `.\Ensure-Node.ps1 npm start` in PowerShell. Open **Launch.cmd** inside the backup folder to view status. The task runs when you are signed in to the same Windows account. For a dedicated Ledger service, retain its separate service backups. The central task uses only the signed-in account's data paths.
 
 The initial archive can cover just one project. Later installs add projects without invalidating older archives. Keep one active copy of each app. The installer records nonstandard project locations in `apps.json` under your private backup folder. If a protected project or database disappears, the next run reports the missing source. Keep old sets and verify any migration before updating the saved paths and baseline.
+
+## Compliance & Safety
+
+Run the current installer once to add the shortcut after Central has updated. The live backup includes the installed project and the saved register at %USERPROFILE%\Business Suite Data\Safety\safety.sqlite once created. A custom SAFETY_HOME must be absolute. The Windows startup registration remembers its location for scheduled runs in Central Storage Backups\safety.json. Keep the same setting for every launch. Run python live.py check and confirm safety/safety.sqlite points to the intended file. Demo data and unsaved forms are excluded.
+
+Set SAFETY_HOME explicitly to include the register in an offline site backup. Live restore places it at data/safety/safety.sqlite under the new recovery directory. Stop Safety and test with SAFETY_HOME pointing at a private copy of that recovered safety folder and CENTRAL_BACKUP_ON_START=0. Check the records and activity before replacing anything. Archives can contain sensitive incident notes, including copies at any configured sync destinations.
 
 ## Install on Windows
 
@@ -123,7 +129,7 @@ Check `python live.py check` for `maintenance/desk.sqlite`. After a staged resto
 | --- | --- |
 | Operations | Launch.cmd, npm start or node server.mjs, including normal startup without a configured site. Explicit --demo and report-only commands skip the backup. |
 | Maintenance | Launch.cmd, npm start or node server.mjs. The demo skips backup. |
-| Sales and Workflow | Each app's own Launch.cmd, npm start or node server.mjs. Demos skip the backup. |
+| Sales, Workflow and Compliance & Safety | Each app's own Launch.cmd, npm start or node server.mjs. Demos skip the backup. |
 | Purchasing Manager | Launch.cmd, npm start or node server.mjs. The optional second HTTPS listener does not send a second request. |
 | Shipping & Receiving | npm start or node server.mjs |
 | Production Demand Desk | The monitor starting or restarting server.cjs, npm start or node server.cjs |

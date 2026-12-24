@@ -18,12 +18,14 @@ from uuid import uuid4
 import suite_drafts
 
 from backup import MAINTENANCE, maintenance_source, validate_maintenance
+from backup import SAFETY, safety_source, validate_safety
 from backup import DATABASES, ROOTS, absolute, digest, require, separate, inventory, check, tree
 
 CORE_PROJECTS = ("Operations", "Sales", "Purchasing Manager", "Accounting",
             "Shipping & Receiving", "Workflow", "Production-demand-desk")
-PROJECTS = CORE_PROJECTS + ("Maintenance",)
-REPO_NAMES = {"Purchasing Manager": "purchasing-manager",
+PROJECTS = CORE_PROJECTS + ("Maintenance", "Compliance & Safety")
+REPO_NAMES = {"Compliance & Safety": "compliance-safety",
+              "Purchasing Manager": "purchasing-manager",
               "Shipping & Receiving": "bartytime4life-Shipping---Receiving",
               "Production-demand-desk": "production-demand-desk"}
 PROVIDERS = ("Dropbox", "Google Drive", "OneDrive")
@@ -81,6 +83,11 @@ def discover(base, home, env):
     if maintenance:
         separate([maintenance, *paths.values()])
         paths[MAINTENANCE] = maintenance
+    safety = safety_source(home, env)
+    if safety:
+        for existing in paths.values():
+            separate([existing, safety])
+        paths[SAFETY] = safety
     roots = {absolute(env[k + "_DATA_ROOT"]) for k in ROOTS if env.get(k + "_DATA_ROOT")}
     require(len(roots) <= 1, "Configured site roots disagree")
     if roots:
@@ -88,6 +95,8 @@ def discover(base, home, env):
         require((root / "site.json").is_file(), "Configured site.json is missing")
         if maintenance:
             separate([root, maintenance])
+        if safety:
+            separate([root, safety])
         paths["site"] = root
     for key, dest in (("LEDGER_DATA", "overrides/ledger"), ("WORKFLOW_SALES_CSV", "inputs/sales.csv"),
                       ("DESK_DB", "overrides/desk.sqlite"), ("PURCHASING_DB", "overrides/purchasing.sqlite"),
@@ -121,6 +130,14 @@ def register_project(name, folder):
         separate([HOME, folder, directory])
         config_path = HOME / "maintenance.json"
         if load(config_path).get("home") != str(directory):
+            save(config_path, {"home": str(directory)})
+    if name == "Compliance & Safety" and os.environ.get("SAFETY_HOME"):
+        directory = absolute(os.environ["SAFETY_HOME"])
+        separate([HOME, folder, directory])
+        config_path = HOME / "safety.json"
+        saved = load(config_path).get("home")
+        require(not saved or absolute(saved) == directory, "Another Safety database is registered")
+        if (directory / "safety.sqlite").is_file() and not saved:
             save(config_path, {"home": str(directory)})
     if name not in registered and old == folder:
         return  # Standard sibling, discover it automatically even after a rename.
@@ -271,6 +288,8 @@ def validate(data, info):
             "Missing or unexpected project folders")
     if MAINTENANCE in actual:
         require(MAINTENANCE in info["databases"], "Unlisted Maintenance database")
+    if SAFETY in actual:
+        require(SAFETY in info["databases"], "Unverified Safety database")
     for name in info["databases"]:
         require(name in actual and DB.search(name), "Invalid database entry")
         with closing(sqlite3.connect((data / name).as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
@@ -278,6 +297,8 @@ def validate(data, info):
             require(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], f"Damaged: {name}")
             if name == MAINTENANCE:
                 validate_maintenance(db)
+            if name == SAFETY:
+                validate_safety(db)
     operations = info.get("operations_site", False)
     if operations:
         require("site" in actual, "Missing Operations site")

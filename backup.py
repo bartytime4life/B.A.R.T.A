@@ -37,6 +37,32 @@ def validate_maintenance(db):
             "Invalid Maintenance record")
 
 
+SAFETY = "safety/safety.sqlite"
+
+
+def safety_source(home, env):
+    config = home / "Central Storage Backups/safety.json"
+    saved = json.loads(config.read_bytes())["home"] if config.exists() else None
+    configured = env.get("SAFETY_HOME")
+    if configured and saved:
+        require(absolute(configured) == absolute(saved), "SAFETY_HOME differs from registered Safety folder")
+    folder = absolute(configured or saved or home / "Business Suite Data/Safety")
+    source = folder / "safety.sqlite"
+    if source.exists() or configured or saved:
+        require(source.is_file(), f"Missing Safety database at {source}")
+        return source
+
+
+def validate_safety(db):
+    require(db.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='register'").fetchone(),
+            "Missing Safety register")
+    record = db.execute("SELECT version, data FROM register WHERE id=1").fetchone()
+    require(record and isinstance(record[0], int) and record[0] >= 0, "Missing Safety state")
+    state = json.loads(record[1])
+    require(isinstance(state, dict) and all(isinstance(state.get(k), list) for k in ("rows", "events")),
+            "Invalid Safety state")
+
+
 ROOTS = ("OPERATIONS", "SALES", "WORKFLOW", "LEDGER", "PURCHASING", "SHIPPING", "DESK")
 SHARED = ("site.json", "outbox", "reconcile", "intake", "exports", "model")
 DATABASES = {
@@ -81,6 +107,10 @@ def sources(env):
         result[MAINTENANCE] = maintenance
     if env.get("WORKFLOW_SALES_CSV"):
         result["inputs/sales.csv"] = absolute(env["WORKFLOW_SALES_CSV"])
+    safety = safety_source(Path.home(), env) if env.get("SAFETY_HOME") else None
+    if safety:
+        require(not safety.is_relative_to(root), "Keep Safety outside the shared site")
+        result[SAFETY] = safety
     for name, path in result.items():
         file = name.endswith((".sqlite", ".csv", ".json"))
         require(path.is_file() if file else path.is_dir(), f"Missing {name} at {path}")
@@ -138,6 +168,8 @@ def inspect_db(path, tables, site, mode):
         require(tables <= names, f"Wrong schema at {path}, missing {tables - names}")
         if tables == {"desk"}:
             validate_maintenance(db)
+        if "register" in tables:
+            validate_safety(db)
         if "settings" in tables:
             pinned = db.execute("SELECT value FROM settings WHERE key='site'").fetchone()
             require(pinned == (site,), f"Wrong or unbound site at {path}")
@@ -168,6 +200,8 @@ def check(mapping, entries, mode, *, partial=False):
         require(locate("site/outbox").is_dir(), "Missing outbox")
     if MAINTENANCE in entries:
         inspect_db(locate(MAINTENANCE), {"desk"}, site, mode)
+    if SAFETY in entries:
+        inspect_db(locate(SAFETY), {"register"}, site, mode)
     for name, tables in DATABASES.items():
         if partial and name not in entries:
             continue

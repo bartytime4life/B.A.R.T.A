@@ -17,6 +17,7 @@ REPOS = {
     'Central-storage-backup': 'Business-Central-storage-Backup',
     'Operations': 'Operations', 'Sales': 'Sales', 'Purchasing Manager': 'purchasing-manager',
     'Accounting': 'Accounting', 'Shipping & Receiving': 'bartytime4life-Shipping---Receiving',
+    'Compliance & Safety': 'compliance-safety',
     'Workflow': 'Workflow', 'Production-demand-desk': 'production-demand-desk',
 }
 CENTRAL = 'Central-storage-backup'
@@ -245,9 +246,12 @@ def latest():
 
 
 def update(directory, state, archive, tag, backup):
-    versions = json.loads(archive.read('versions.json'))
+    bootstrap = json.loads(archive.read('versions.json'))
+    versions = json.loads(archive.read('suite-versions.json')) if 'suite-versions.json' in archive.namelist() else bootstrap
+    require(bootstrap == versions or bootstrap == {k:v for k,v in versions.items() if k != 'Compliance & Safety'},
+            'Inconsistent bootstrap manifest')
     require(set(versions) == set(REPOS) and all(re.fullmatch('[a-f0-9]{40}', v) for v in versions.values())
-            and digest(json.dumps(versions, sort_keys=True).encode())[:10] == tag.split('-')[-1],
+            and digest(json.dumps(bootstrap, sort_keys=True).encode())[:10] == tag.split('-')[-1],
             'Release versions do not match the tag')
     require(sum(item.file_size for item in archive.infolist()) < 250_000_000, 'Oversized update')
     messages = []
@@ -264,6 +268,9 @@ def update(directory, state, archive, tag, backup):
                 raise
             backed_up = True
     for app in REPOS:
+        if app == 'Compliance & Safety' and app not in state['apps']:
+            messages.append(f'{app}: run the latest installer once to add this app.')
+            continue
         entry = state['apps'][app]
         root = Path(entry['root'])
         try:
@@ -323,7 +330,7 @@ def check(directory):
     release, tag, url, expected = latest()
     require(release >= state['release'], 'Refusing older release')
     if state.get('complete') == release:
-        return [f'All eight apps current on {tag}.'], False
+        return [f'All enrolled apps current on {tag}.'], False
     package = directory / ASSET
     if signature(package) != expected:
         raw = download(url, 64_000_000)

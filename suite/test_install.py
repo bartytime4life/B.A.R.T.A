@@ -44,7 +44,7 @@ def main():
         try:
             subprocess.run([exe, '/quiet'], env=env, check=True, timeout=600)
             assert all((root / app / 'Install.cmd').is_file() for app in APPS)
-            assert len(list((menu / 'Business Suite').glob('*.lnk'))) == 8
+            assert len(list((menu / 'Business Suite').glob('*.lnk'))) == len(APPS)
             assert (root / 'Accounting/.venv/Scripts/python.exe').exists()
             assert list(profile.glob('ProductionDemandDesk/rclone-*/rclone.exe'))
             if fresh:
@@ -61,7 +61,7 @@ def main():
                             f"$t=Get-ScheduledTask -TaskName '{task} Updates' -ErrorAction Stop; "
                             "if ($t.Triggers.Count -ne 2 -or $t.Actions.Arguments -notmatch 'updater.py') { exit 1 }"],
                            check=True)
-            assert len(list((menu / 'Business Suite').glob('*.lnk'))) == 8
+            assert len(list((menu / 'Business Suite').glob('*.lnk'))) == len(APPS)
             (root / 'Operations/Launch.cmd').rename(root / 'Operations/renamed.cmd')
             refused = subprocess.run([exe, '/quiet'], env=env, capture_output=True, timeout=30)
             assert refused.returncode and b'Incomplete installation' in refused.stderr
