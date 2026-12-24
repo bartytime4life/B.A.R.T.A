@@ -24,7 +24,7 @@ The words and numbers you meet in the app and in these guides.
 | **Outbox** | The part of the shared folder where each app puts what the others may read |
 | **Fingerprint** | A long number worked out from a file's contents, also called SHA-256. If one letter in the file changes, so does the fingerprint |
 | **Draft** | A form you've started and not saved |
-| **Suite** | The ten business apps and their backup. Seven of the apps share a folder |
+| **Suite** | The eleven business apps and their backup. Seven of the apps share a folder |
 | **Ask Qwen** | An optional AI helper that runs on your own PC. [How it works](ask-qwen.md) |
 | **Admin** | Someone who can do everything, including adding people |
 

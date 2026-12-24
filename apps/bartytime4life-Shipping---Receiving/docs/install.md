@@ -4,12 +4,12 @@ There are three ways in. Pick one.
 
 | Way in | Good for | What you do |
 | --- | --- | --- |
-| **[The whole suite](#the-whole-suite)** | Running a business on it | Run one installer and answer three questions. Ten apps and their backup, with automatic updates |
+| **[The whole suite](#the-whole-suite)** | Running a business on it | Run one installer and answer three questions. Every app and the backup, with automatic updates |
 | **[Only this app](#only-this-app)** | Adding the dock to apps you already have | Download a ZIP and double-click a file |
 | **[The sample dock](../README.md#try-it-in-two-minutes)** | Looking around | Double-click **Demo.cmd**. Made-up data, nothing to set up |
 
 > [!NOTE]
-> Each change to the installer is tested on one of GitHub's Windows machines. It installs every app, then runs again over them. We haven't yet gone through these steps on an ordinary office PC. If one doesn't match what you see, please [tell us](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/issues).
+> Each change to the installer is tested on one of GitHub's Windows machines. On December 24, 2026, a script also ran it on a clean one, signed in as an ordinary user, then opened the apps and made a backup. Nobody has gone through these steps by hand on an ordinary office PC yet. If one doesn't match what you see, please [tell us](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/issues).
 
 ## Before you start
 
@@ -24,13 +24,13 @@ There are three ways in. Pick one.
 ### 1. Run the installer
 
 1. Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1). Then right-click it and choose **Run with PowerShell**. On Windows 11 that can be under **Show more options**.
-2. Windows may ask before running it, because the script isn't signed. It's short, so you can read it in Notepad first.
+2. Windows asks **Do you want to open this file?** and shows **Unknown Publisher**, because the script isn't signed yet. Choose **Open**. To look at it first, choose **Cancel** and open it in Notepad. It's short.
 3. Stay online and wait for **All suite apps are ready**, then press **Enter**. It fetches Node.js and Python from their own sites if the PC doesn't have them, and leaves any copies you already have alone.
 
 It installs for your Windows account and keeps app folders that are already there. If it stops, the message says why. [What the messages mean](troubleshooting.md#the-suites-setup)
 
 > [!TIP]
-> **Is the suite here already, but without Connect the apps in the Start menu?** That step and three newer apps came on December 24, 2026. When the suite's [status](updates.md#see-what-happened) says **All enrolled apps current**, run the new installer once. It adds what's missing and leaves the rest alone.
+> **Is the suite here already, but Connect the apps or one of the apps isn't in the Start menu?** That step and four newer apps came on December 24, 2026. When the suite's [status](updates.md#see-what-happened) says **All enrolled apps current**, run the new installer once. It adds what's missing and leaves the rest alone.
 
 <details>
 <summary>Check the download first</summary>
@@ -163,7 +163,7 @@ Sales and the desk need two more settings before orders can pass between them: `
 
 ## Every day after that
 
-Start the app from **Start → Business Suite**, or with **Launch.cmd**. Closing its black window stops it for everyone.
+Start the app from **Start → Business Suite**, or with **Launch.cmd**. Closing its black window stops it for everyone. While a backup runs, for example just after an app starts, a second, empty black window can appear for a moment. It closes by itself.
 
 To have it start when you sign in to Windows, open **Start → Business Suite**, right-click **Shipping & Receiving**, choose **More → Open file location**, and copy the shortcut. Press **Windows+R**, type `shell:startup`, press **Enter**, and paste the shortcut there.
 
@@ -180,7 +180,7 @@ Paste any of these into the address bar of File Explorer.
 | What it shares with the other apps | `outbox\shipping` in your shared folder |
 | Its daily copies | `snapshots\shipping` in your shared folder |
 | Backups of the whole suite, and unsaved forms | `%USERPROFILE%\Central Storage Backups` |
-| The records of Sales, Workflow, Maintenance, Compliance & Safety and Training | [Folders in your user folder](#move-to-another-pc) |
+| The records of Sales, Workflow, Maintenance, Compliance & Safety, Training and Payroll | [Folders in your user folder](#move-to-another-pc) |
 | How the last update went | `%LOCALAPPDATA%\Programs\Business Suite\Updates\status.txt` |
 
 ## Move to another PC
@@ -195,7 +195,7 @@ The installer doesn't move records. You do that, by copying the folders they're 
    | `.sales`, or an older one ending in `-sales` | Sales |
    | `.workflow` | Workflow |
    | `.maintenance-desk` | Maintenance |
-   | `Business Suite Data` | Compliance & Safety, and Training |
+   | `Business Suite Data` | Compliance & Safety, Training and Payroll |
 
 3. On the new PC, [run the installer](#1-run-the-installer), but don't open the apps yet.
 4. Put the folders in the same places, with the same names. Then choose [Connect the apps](#2-connect-the-apps), and give it the shared folder and the desk's ID. It keeps the business name and ID that are already there.

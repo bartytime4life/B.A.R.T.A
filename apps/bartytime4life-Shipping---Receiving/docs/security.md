@@ -45,7 +45,7 @@ The other apps have their own guides, and some of their options do send data out
 | `outbox\` | What the apps share, in plain text: names and addresses of customers and vendors, what was sold and at what price, tracking numbers. No phone numbers and no notes from the dock |
 | `snapshots\shipping` | Daily copies of the database |
 | `shipping\ups` and `shipping\fedex` | If you use them: names, addresses and phone numbers of boxes that haven't left yet |
-| `Central Storage Backups` in your user folder | Copies of all of that, and drafts of half-filled forms |
+| `Central Storage Backups` in your user folder | Copies of all of that, and drafts of half-filled forms. If you use Payroll, names, wages and tax details too |
 
 The other apps don't learn who made a change. They see only a number, such as `u-3`.
 

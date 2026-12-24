@@ -114,7 +114,7 @@ Each arrival and shipment shows who recorded it. An Admin sees the last 200 chan
 
 ### Do I need all the apps?
 
-No. Purchasing Manager is enough to receive, and the Production Demand Desk is enough to ship. The installer puts all ten on the PC, but you can leave the ones you don't need closed. Open the others when they'd save you work. [What each one adds](suite.md)
+No. Purchasing Manager is enough to receive, and the Production Demand Desk is enough to ship. The installer puts them all on the PC, but you can leave the ones you don't need closed. Open the others when they'd save you work. [What each one adds](suite.md)
 
 ### Does it work with QuickBooks or other software?
 
