@@ -43,3 +43,11 @@ See the [connection and recovery guide](docs/suite.md) for automatic assignment 
 ## Development
 
 Run `node --test` with Node 24 or later. The cross-app test uses a sibling Workflow checkout when present. CI supplies that checkout. Run `python test/central.py` with Python 3.14 to round-trip the bundled Central archive. The tests use disposable SQLite stores and a temporary loopback port. The server serves only the files listed in server.mjs. The data model and write transactions live in store.mjs. The browser and tests share the date, status, credit and export functions in public/domain.js.
+
+## Updates and draft recovery
+
+Save your work and relaunch once when upgrading from a version without restart support. After that, enrolled Business Suite installations restart automatically after updates when requests finish and open tabs are ready. Bring suspended tabs to the foreground if an update waits. Restart standalone servers manually.
+
+Sign in again after a restart with the same Training account and role on the same database. Drafts cover people, courses, assignments and training records. Account and password forms are excluded.
+
+Open **Central Storage Backup > Draft recovery** to mirror local drafts to a private Google Drive for desktop folder. Anyone with folder access can read these files. Offline edits retry when the folder returns. Use **Drafts** to resume or discard an edit. When saved data has changed, copy the draft text into a fresh form after reviewing the current record. Recovery never submits a form. Demo edits are excluded.
