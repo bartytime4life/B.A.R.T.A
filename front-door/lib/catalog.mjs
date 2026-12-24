@@ -24,13 +24,8 @@ export const catalog = [
   {
     id: 'desk', group: 'order', name: 'Production Demand Desk', about: 'What to build, and when',
     folders: ['Production-demand-desk', 'production-demand-desk'], entry: 'server.cjs', title: /Production Demand Desk/,
-    live: { args: ['server.cjs'], port: 4387 }, sample: { args: ['server.cjs'], port: 4386 },
+    live: { args: ['server.cjs'], port: 4387 }, sample: { args: ['server.cjs', '--demo'], port: 4386 },
     portSetting: 'PORT',
-    // Desk has no sample mode, so give it an empty private folder instead.
-    sampleSettings: folder => ({
-      DESK_DB: join(folder, 'desk.sqlite'), DESK_BACKUP_DIR: join(folder, 'backups'), DESK_FEED_DIR: join(folder, 'feeds'),
-    }),
-    sampleNote: 'Starts empty. Choose Create bicycle example inside.',
     blocked: ({ env, demo }) => !demo && env.LOCALAPPDATA &&
       existsSync(join(env.LOCALAPPDATA, 'ProductionDemandDesk', 'monitor-config.json')) &&
       'Its tray icon starts this app. Open it from Start > Business Suite.',
