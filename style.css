@@ -310,14 +310,12 @@ legend {
 }
 @media (max-width: 600px) {
   header {
-    position: relative;
     padding: 10px 14px;
   }
   header strong,
   header span {
     flex-basis: 100%;
     margin-right: 0;
-    padding-right: 144px;
   }
   header span {
     font-size: 14px;
@@ -327,12 +325,14 @@ legend {
   }
   nav:not(:empty) {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    /* Three tabs per row, then two equal cells for Help and Sign out. */
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     width: 100%;
     margin: 8px 0 0;
     gap: 4px;
   }
   nav button {
+    grid-column: span 2;
     margin: 0;
     padding: 0 4px;
     font-size: 15px;
@@ -340,16 +340,12 @@ legend {
   }
   nav button:last-child,
   nav a {
-    position: absolute;
-    right: 14px;
-    top: 8px;
+    grid-column: span 3;
+    justify-content: center;
     margin: 0;
     padding: 0 8px;
     font-size: 15px;
     border: 1px solid #536179;
-  }
-  nav a {
-    right: 100px;
   }
   .row > .end {
     margin-left: 6px;
