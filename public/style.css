@@ -13,6 +13,10 @@ button:disabled { cursor:default; opacity:.5 }
 a { text-decoration:none; color:var(--accent); font-weight:600 }
 button:focus-visible,a:focus-visible,input:focus,textarea:focus,select:focus { outline:3px solid #56b9a3; outline-offset:2px }
 input,textarea,select { width:100%; border:1px solid #cbd9d3; padding:10px 12px; border-radius:9px; background:white; min-width:0 }
+/* On iPads and iPhones Safari draws a date field as a button, wider than its column.
+   Without that look the date would still be centered, and an empty field would shrink. */
+input[type=date] { -webkit-appearance:none; appearance:none }
+input::-webkit-date-and-time-value { min-height:1lh; text-align:left }
 textarea { resize:vertical; min-height:70px }
 h1,h2,h3,h4 { line-height:1.22; letter-spacing:-.035em; font-weight:650 }
 h1 { font-size:clamp(26px,2.6vw,36px) }
