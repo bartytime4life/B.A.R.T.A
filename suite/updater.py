@@ -18,11 +18,13 @@ REPOS = {
     'Operations': 'Operations', 'Sales': 'Sales', 'Purchasing Manager': 'purchasing-manager',
     'Accounting': 'Accounting', 'Shipping & Receiving': 'bartytime4life-Shipping---Receiving',
     'Workflow': 'Workflow', 'Production-demand-desk': 'production-demand-desk',
-    'Compliance & Safety': 'compliance-safety', 'Maintenance': 'Maintenance',
+    'Compliance & Safety': 'compliance-safety', 'Continuing Education & Training': 'Continuing-Education-Training',
+    'Maintenance': 'Maintenance',
 }
 # Each shipped updater requires an exact manifest before it can replace itself.
 ORIGINAL = tuple(REPOS)[:8]
 SAFETY = ORIGINAL + ('Compliance & Safety',)
+TRAINING = SAFETY + ('Continuing Education & Training',)
 CENTRAL = 'Central-storage-backup'
 OWNER = 'bartytime4life'
 PROJECT = OWNER + '/' + REPOS[CENTRAL]
@@ -251,10 +253,12 @@ def latest():
 def update(directory, state, archive, tag, backup):
     bootstrap = json.loads(archive.read('versions.json'))
     safety = json.loads(archive.read('suite-versions.json'))
-    versions = json.loads(archive.read('all-versions.json'))
+    training = json.loads(archive.read('suite-versions-v2.json'))
+    versions = json.loads(archive.read('suite-versions-v3.json'))
     require(set(versions) == set(REPOS), 'Incomplete release manifest')
     require(bootstrap == {app: versions[app] for app in ORIGINAL} and
-            safety == {app: versions[app] for app in SAFETY}, 'Inconsistent bootstrap manifest')
+            safety == {app: versions[app] for app in SAFETY} and
+            training == {app: versions[app] for app in TRAINING}, 'Inconsistent bootstrap manifest')
     require(all(re.fullmatch('[a-f0-9]{40}', v) for v in versions.values())
             and digest(json.dumps(bootstrap, sort_keys=True).encode())[:10] == tag.split('-')[-1],
             'Release versions do not match the tag')

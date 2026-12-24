@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 from zipfile import ZipFile, ZIP_DEFLATED
 
-from updater import REPOS, ORIGINAL, SAFETY
+from updater import REPOS, ORIGINAL, SAFETY, TRAINING
 
 HERE = Path(__file__).resolve().parent
 BASE = HERE.parent
@@ -60,7 +60,8 @@ def build(output, transform=lambda name, data: data):
         # needs the old bootstrap manifest alongside the full revision set.
         with ZipFile(payload) as source, ZipFile(output.parent / 'BusinessSuiteUpdate.zip', 'w', ZIP_DEFLATED) as update:
             for name in source.namelist():
-                update.writestr('all-versions.json' if name == 'versions.json' else name, source.read(name))
+                update.writestr('suite-versions-v3.json' if name == 'versions.json' else name, source.read(name))
+            update.writestr('suite-versions-v2.json', json.dumps({app: revisions[app] for app in TRAINING}, sort_keys=True))
             update.writestr('suite-versions.json', json.dumps({app: revisions[app] for app in SAFETY}, sort_keys=True))
             update.writestr('versions.json', json.dumps(legacy_versions(revisions), sort_keys=True))
         digest = hashlib.sha256(payload.read_bytes()).hexdigest().upper()

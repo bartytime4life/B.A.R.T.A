@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="docs/tour.md"><img src="docs/images/central.png" width="100%" alt="Central Storage Backup for Windows. Back up nine business apps while they run. Check the archive and test recovery in a separate folder."></a>
+  <a href="docs/tour.md"><img src="docs/images/central.png" width="100%" alt="Central Storage Backup for Windows. Back up ten business apps while they run. Check the archive and test recovery in a separate folder."></a>
 </p>
 
 <p align="center">
@@ -42,9 +42,16 @@ Central saves a verified copy of the records on your Windows PC while your team 
 
 [**Download Business Suite for Windows**](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe) · [Release files and checksums](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest)
 
-The unsigned installer includes Central and nine business apps, including [Maintenance](https://github.com/bartytime4life/Maintenance). Run it online, then open **Start → Business Suite**. Already have a companion app? Check for Central before [installing it separately](#install-on-windows).
+The unsigned installer includes Central and ten business apps, including [Maintenance](https://github.com/bartytime4life/Maintenance). Run it online, then open **Start → Business Suite**. Already have a companion app? Check for Central before [installing it separately](#install-on-windows).
 
-Central covers [Maintenance](https://github.com/bartytime4life/Maintenance), [Operations](https://github.com/bartytime4life/Operations), [Sales](https://github.com/bartytime4life/Sales), [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager), [Accounting](https://github.com/bartytime4life/Accounting), [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving), [Workflow](https://github.com/bartytime4life/Workflow), [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) and [Compliance & Safety](https://github.com/bartytime4life/compliance-safety). Start with the apps you use and [check your first backup](docs/tour.md#pilot-checklist).
+**[Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training)**
+
+Update Central first, then rerun the current Windows installer to enroll Training. Standalone installations can run Training’s Install.cmd under the scheduled task account. Live backups discover the Training project and archive only training.sqlite from its private data folder, by default ~/Business Suite Data/Training. For a custom location, set TRAINING_HOME before registration and launch. The task remembers it in training-home.json in Central Storage Backups. Review that file and verify a backup before changing paths. Keep service passwords outside project folders.
+
+Check the ZIP for data/training/training.sqlite. Restore to a separate private folder, disable outbound connections and startup backups, and verify users, transcripts and pending tasks before recovery. Database copies include password hashes and task history. Protect archives and any configured cloud copies accordingly. Set TRAINING_HOME explicitly to include Training in a stopped-site backup.
+
+
+Central covers [Maintenance](https://github.com/bartytime4life/Maintenance), [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training), [Operations](https://github.com/bartytime4life/Operations), [Sales](https://github.com/bartytime4life/Sales), [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager), [Accounting](https://github.com/bartytime4life/Accounting), [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving), [Workflow](https://github.com/bartytime4life/Workflow), [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) and [Compliance & Safety](https://github.com/bartytime4life/compliance-safety). Start with the apps you use and [check your first backup](docs/tour.md#pilot-checklist).
 
 > [!IMPORTANT]
 > The daily task runs while the Windows user is signed in. ZIPs are unencrypted and kept until you remove them. Restrict access, monitor free space and keep a protected copy off the PC.

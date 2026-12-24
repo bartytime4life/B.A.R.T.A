@@ -18,13 +18,16 @@ from uuid import uuid4
 import suite_drafts
 
 from backup import MAINTENANCE, maintenance_source, validate_maintenance
+from backup import TRAINING_DB, TRAINING_TABLES
 from backup import SAFETY, safety_source, validate_safety
 from backup import DATABASES, ROOTS, absolute, digest, require, separate, inventory, check, tree
 
 CORE_PROJECTS = ("Operations", "Sales", "Purchasing Manager", "Accounting",
             "Shipping & Receiving", "Workflow", "Production-demand-desk")
-PROJECTS = CORE_PROJECTS + ("Maintenance", "Compliance & Safety")
-REPO_NAMES = {"Compliance & Safety": "compliance-safety",
+TRAINING = "Continuing Education & Training"
+PROJECTS = CORE_PROJECTS + ("Maintenance", "Compliance & Safety", TRAINING)
+REPO_NAMES = {TRAINING: "Continuing-Education-Training",
+              "Compliance & Safety": "compliance-safety",
               "Purchasing Manager": "purchasing-manager",
               "Shipping & Receiving": "bartytime4life-Shipping---Receiving",
               "Production-demand-desk": "production-demand-desk"}
@@ -63,6 +66,16 @@ def discover(base, home, env):
         if folder.is_dir() or name in registered:
             paths["projects/" + name] = folder
     require(paths, "No installed business apps found")
+    # Include only the private database, never unrelated files in its parent.
+    if "projects/" + TRAINING in paths:
+        saved = load(home / "Central Storage Backups" / "training-home.json").get("home")
+        configured = env.get("TRAINING_HOME")
+        folder = absolute(configured or saved or home / "Business Suite Data" / "Training")
+        require(not saved or absolute(saved) == folder, "TRAINING_HOME differs from the registered location")
+        training = folder / "training.sqlite"
+        if training.exists():
+            safe(training)
+            paths[TRAINING_DB] = training
     # A pre-suite Windows monitor can still be running a different checkout.
     # Include only its active SQLite file, never the rest of a synced folder.
     desk = paths.get("projects/Production-demand-desk")
@@ -106,6 +119,10 @@ def discover(base, home, env):
     for name, path in paths.items():
         require(path.is_file() if name.endswith((".csv", ".sqlite")) else path.is_dir(),
                 f"Missing {name} at {path}")
+    if TRAINING_DB in paths:
+        for key, source in paths.items():
+            if key != TRAINING_DB:
+                separate([paths[TRAINING_DB], source])
     return paths
 
 
@@ -139,6 +156,14 @@ def register_project(name, folder):
         require(not saved or absolute(saved) == directory, "Another Safety database is registered")
         if (directory / "safety.sqlite").is_file() and not saved:
             save(config_path, {"home": str(directory)})
+    if name == TRAINING:
+        location = HOME / "training-home.json"
+        folder_home = absolute(os.getenv("TRAINING_HOME") or Path.home() / "Business Suite Data" / "Training")
+        separate([HOME, folder, folder_home])
+        prior = load(location).get("home")
+        require(not prior or absolute(prior) == folder_home, "Review training-home.json before moving Training")
+        if not prior:
+            save(location, {"home": str(folder_home)})
     if name not in registered and old == folder:
         return  # Standard sibling, discover it automatically even after a rename.
     if registered.get(name) != str(folder):
@@ -290,6 +315,8 @@ def validate(data, info):
         require(MAINTENANCE in info["databases"], "Unlisted Maintenance database")
     if SAFETY in actual:
         require(SAFETY in info["databases"], "Unverified Safety database")
+    if TRAINING_DB in actual:
+        require(TRAINING_DB in info["databases"] and TRAINING in projects, "Unlisted training database")
     for name in info["databases"]:
         require(name in actual and DB.search(name), "Invalid database entry")
         with closing(sqlite3.connect((data / name).as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
@@ -299,6 +326,10 @@ def validate(data, info):
                 validate_maintenance(db)
             if name == SAFETY:
                 validate_safety(db)
+            if name == TRAINING_DB:
+                tables = {row[0] for row in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
+                require(TRAINING_TABLES <= tables, "Invalid training schema")
+                require(not db.execute("PRAGMA foreign_key_check").fetchone(), "Broken training references")
     operations = info.get("operations_site", False)
     if operations:
         require("site" in actual, "Missing Operations site")

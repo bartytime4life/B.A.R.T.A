@@ -191,6 +191,41 @@ class Online(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Another copy"):
                 live.register_project("Sales", other)
 
+    def test_training_online(self):
+        home = self.base / "custom training"
+        home.mkdir()
+        (home / "private.txt").write_text("omit")
+        folder = self.base / live.TRAINING
+        (folder / "server.mjs").touch()
+        with patch.object(live, "BASE", self.base), patch.object(live, "HOME", self.base / "Central Storage Backups"), \
+                patch.dict(live.os.environ, TRAINING_HOME=str(home)):
+            live.register_project(live.TRAINING, folder)
+        file = home / "training.sqlite"
+        with closing(sqlite3.connect(file)) as db:
+            for table in ("people", "courses", "assignments", "records", "revision", "users"):
+                db.execute(f"CREATE TABLE {table}(n)")
+            db.execute("INSERT INTO records VALUES(42)")
+            db.commit()
+            paths = live.discover(self.base, self.base, {})
+            package, info = live.archive(paths, self.store, False)
+        self.assertIn(live.TRAINING_DB, info["databases"])
+        recovered = self.base / "recovered"
+        live.unpack(package, recovered)
+        with closing(sqlite3.connect(recovered / "data" / live.TRAINING_DB)) as db:
+            self.assertEqual(db.execute("SELECT n FROM records").fetchone(), (42,))
+        self.assertFalse((recovered / "data/training/private.txt").exists())
+        file.unlink()
+        with self.assertRaisesRegex(ValueError, "Previously protected databases"):
+            live.archive(live.discover(self.base, self.base, {}), self.store, False, info["databases"])
+
+    def test_legacy_projects(self):
+        paths = {k:v for k,v in self.paths.items() if k in {"projects/" + app for app in live.CORE_PROJECTS}}
+        package, info = live.archive(paths, self.store, False)
+        dest = self.base / "old"
+        live.unpack(package, dest)
+        del info["projects"]
+        live.validate(dest / "data", info)
+
     def test_frozen_wal(self):
         with closing(sqlite3.connect(self.db)) as db:
             db.executescript("PRAGMA locking_mode=EXCLUSIVE; UPDATE counts SET n=17; BEGIN; UPDATE counts SET n=100;")

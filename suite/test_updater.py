@@ -67,7 +67,8 @@ class Updates(unittest.TestCase):
         with ZipFile(buf, 'w') as z:
             z.writestr('versions.json', encoded)
             z.writestr('suite-versions.json', json.dumps({k: versions[k] for k in u.SAFETY}))
-            z.writestr('all-versions.json', json.dumps(versions))
+            z.writestr('suite-versions-v2.json', json.dumps({k: versions[k] for k in u.TRAINING}))
+            z.writestr('suite-versions-v3.json', json.dumps(versions))
             z.writestr('updater.py', 'pass')
             z.writestr('Open-Desk.ps1', 'test')
             for app in u.REPOS:
@@ -82,6 +83,8 @@ class Updates(unittest.TestCase):
                 (root / 'desk.sqlite').write_bytes(b'original')
         if legacy:
             del state['apps']['Maintenance']
+        if legacy in ('original', 'safety'):
+            del state['apps']['Continuing Education & Training']
         if legacy == 'original':
             del state['apps']['Compliance & Safety']
         u.save(self.directory / 'installed.json', state)
@@ -91,7 +94,7 @@ class Updates(unittest.TestCase):
     def test_inconsistent_manifests(self):
         meta, blob = self.package()
         state = u.read(self.directory / 'installed.json')
-        for manifest in ('versions.json', 'suite-versions.json', 'all-versions.json'):
+        for manifest in ('versions.json', 'suite-versions.json', 'suite-versions-v2.json', 'suite-versions-v3.json'):
             with ZipFile(io.BytesIO(blob)) as source:
                 data = {name: source.read(name) for name in source.namelist()}
             revisions = json.loads(data[manifest])
@@ -110,16 +113,25 @@ class Updates(unittest.TestCase):
             lines, failed = u.check(self.directory)
         self.assertFalse(failed)
         self.assertTrue(any('latest installer' in line for line in lines))
+        self.assertFalse((self.base / 'Continuing Education & Training/Install.cmd').exists())
         self.assertFalse((self.base / 'Compliance & Safety/Install.cmd').exists())
         self.assertTrue((self.base / 'Sales/Install.cmd').exists())
 
     def test_pre_maintenance_enrollment(self):
-        meta, blob = self.package(legacy='safety')
+        meta, blob = self.package(legacy='training')
         with patch.object(u, 'latest', return_value=meta), patch.object(u, 'download', return_value=blob), patch.object(u, 'run'):
             lines, failed = u.check(self.directory)
         self.assertFalse(failed)
         self.assertTrue(any('Maintenance: run the latest installer' in line for line in lines))
         self.assertFalse((self.base / 'Maintenance/Install.cmd').exists())
+        self.assertTrue((self.base / 'Compliance & Safety/Install.cmd').exists())
+
+    def test_pre_training_enrollment(self):
+        meta, blob = self.package(legacy='safety')
+        with patch.object(u, 'latest', return_value=meta), patch.object(u, 'download', return_value=blob), patch.object(u, 'run'):
+            lines, failed = u.check(self.directory)
+        self.assertFalse(failed)
+        self.assertFalse((self.base / 'Continuing Education & Training/Install.cmd').exists())
         self.assertTrue((self.base / 'Compliance & Safety/Install.cmd').exists())
 
     def test_all_apps_then_no_op(self):

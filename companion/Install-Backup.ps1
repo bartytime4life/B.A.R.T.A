@@ -63,6 +63,9 @@ try {
     # Older Central Storage checkouts resolve python.exe from the process PATH.
     $env:Path = (Split-Path -Parent $python) + ';' + $env:Path
     $live = Join-Path $target 'live.py'
+    if ($app -eq 'Continuing Education & Training' -and !(Select-String -LiteralPath $live -SimpleMatch 'import TRAINING_DB' -Quiet)) {
+        throw "Update Central Storage Backup at $target for Training support, then rerun Install.cmd."
+    }
     if ($app -eq 'Maintenance' -and !(Select-String -LiteralPath $live -SimpleMatch 'maintenance_source(' -Quiet)) {
         throw "Update Central Storage Backup at $target for Maintenance support, then rerun Install.cmd."
     }
