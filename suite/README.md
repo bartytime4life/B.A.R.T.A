@@ -6,7 +6,7 @@ The [release workflow](https://github.com/bartytime4life/Business-Central-storag
 
 ## Maintenance
 
-Run the current installer once to add **Start > Business Suite > Maintenance** and enroll it for updates. Let Central update first if your installation predates Maintenance support. Keep the same CMMS_HOME when reusing an existing installation. Start Maintenance once, then confirm `maintenance/desk.sqlite` in the next verified backup. Save work and relaunch Maintenance after program updates. Unsaved Maintenance forms stay outside Drive draft sync.
+Run the current installer once to add **Start > Business Suite > Maintenance** and enroll it for updates. Let Central update first if your installation predates Maintenance support. Keep the same CMMS_HOME when reusing an existing installation. Start Maintenance once, then confirm `maintenance/desk.sqlite` in the next verified backup. Once the restart-enabled version has been launched, Maintenance restarts after enrolled updates. Sign back in as the same user on the same plant to recover unsaved forms. Use the Drafts list to select another edit or review a stale record. Connect Google Drive in Central to mirror drafts.
 
 ## Continuing Education & Training
 
@@ -38,7 +38,7 @@ Central keeps this PC's history and cached events from other computers in `%USER
 
 Select **All computers** or filter by computer. Remote names include a short identifier to distinguish similar machines. Only computers with recorded incidents appear in the remote filter. Remote events are read-only and do not trigger local retries or Windows alerts. Central retains cached events while offline and checks incoming files against online checksums when available. Disconnecting draft sync hides remote events and stops transfers without deleting files. Other computers need the updated app and the same connected Drive workspace.
 
-After a failure alert, Central remembers which drafts still need verification across restarts. It sends one **Google Drive draft sync restored** notification once all eight apps are clear and no unmatched online files remain. A blocked recovery notification is retried after the next successful check.
+After a failure alert, Central remembers which drafts still need verification across restarts. It sends one **Google Drive draft sync restored** notification once all participating apps are clear and no unmatched online files remain. A blocked recovery notification is retried after the next successful check.
 
 Open **Central Storage Backup > Google Drive draft sync**. Central compares the workspace marker, file sizes and SHA-256 checksums with Google's online metadata using the existing Demand Desk Google Drive connection. The API access is read-only. Central retries transfers through the connected Google Drive desktop folder. Connect Google Drive in Demand Desk under Purchasing if Central reports missing or expired access.
 

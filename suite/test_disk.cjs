@@ -8,6 +8,7 @@ const selector = {
   'Sales':'#quote [name=customer]', 'Workflow':'#create [name=title]',
   'Purchasing Manager':'dialog [name=project]', 'Shipping & Receiving':'input[type=search]',
   'Operations':'#query', 'Production-demand-desk':'input[aria-label="Business name"]',
+  'Maintenance':'form[data-action=asset] input[name=name]',
   'Accounting':'#editor [name=description]'
 }[app];
 let context, page;
@@ -20,6 +21,17 @@ async function launch(folder=profile) {
   await page.goto(url);
 }
 async function signIn(name='draftuser') {
+  if (app==='Maintenance') {
+    const user = page.locator('input[name=user]');
+    await page.locator('input[name=user],nav a').first().waitFor();
+    if (await user.isVisible()) {
+      await user.fill(name);
+      await page.locator('input[type=password]').fill('Disposable example 123!');
+      await page.locator('form[data-action=login] button').click();
+      await user.waitFor({state:'hidden'});
+    }
+    return;
+  }
   const login = page.locator('input[name=login]');
   if (!['Sales','Workflow','Purchasing Manager','Shipping & Receiving'].includes(app)) return;
   await page.locator('input[name=login],'+selector+',#network,[data-action=new]').first().waitFor({state:'attached'});
@@ -44,6 +56,10 @@ async function verify() {
   try {
     await launch();
     await signIn();
+    if (app==='Maintenance') {
+      await page.locator('nav a[href="#assets"]').click();
+      await page.locator('summary').first().click();
+    }
     if (app==='Sales') {
       await page.locator('[data-page=team]').click();
       await page.locator('[data-action=addMember]').click();
@@ -84,8 +100,43 @@ async function verify() {
       assert.equal(await page.locator(selector).count(),0,'Different account saw the first draft');
       await context.close();
     }
+    if (app==='Maintenance') {
+      await launch(profile+'-other');
+      await signIn('seconduser');
+      await page.waitForTimeout(450);
+      assert.equal(await page.locator('#drafts option').count(),1);
+      await context.close();
+      // Remove the disposable host cache from discovery to force Drive recovery.
+      const fs = require('node:fs'), path = require('node:path');
+      const local = path.resolve('..','Central Storage Backups','Drafts');
+      fs.renameSync(local,local+'-saved');
+    }
     await launch(profile+'-fresh');
     await verify();
+    if (app==='Maintenance') {
+      const other = await context.newPage();
+      await other.goto(url);
+      await other.locator('#drafts option').first().waitFor({state:'attached'});
+      assert.equal(await other.locator(selector).count(),0,'Second tab stole an active draft');
+      await other.close();
+      // A posted change advances the plant revision. Never refill a stale form silently.
+      await page.locator('nav a[href="#parts"]').click();
+      await page.locator('summary').first().click();
+      const part=page.locator('form[data-action=part]');
+      for (const [field,answer] of Object.entries({id:'BR1',name:'Bearing',qty:'5',min:'2',price:'200'})) {
+        await part.locator('[name='+field+']').fill(answer);
+      }
+      await part.locator('button').click();
+      await page.getByRole('heading',{name:'Bearing'}).waitFor();
+      await page.locator('#drafts select').selectOption({index:1});
+      assert.ok((await page.locator('#drafts textarea').inputValue()).includes(value));
+      assert.equal(await page.locator(selector).count(),0);
+      page.once('dialog', dialog=>dialog.accept());
+      await page.locator('#drafts button').click();
+      await page.reload();
+      await page.locator('#drafts option').first().waitFor({state:'attached'});
+      assert.equal(await page.locator('#drafts option').count(),1,'Discarded draft returned');
+    }
     if (app === 'Sales' || app === 'Workflow') {
       // Same account in a second tab must not steal an active editor.
       const other = await context.newPage();

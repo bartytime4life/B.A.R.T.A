@@ -14,6 +14,38 @@ const {chromium} = require(playwright);
     edited.setDefaultTimeout(12000);
     edited.on('pageerror', e => console.error(e.message));
     await Promise.all([edited.goto(url), idle.goto(url)]);
+    if (app==='Maintenance') {
+      async function login() {
+        await edited.locator('input[name=user]').fill('draftuser');
+        await edited.locator('input[type=password]').fill('Disposable example 123!');
+        await edited.locator('form[data-action=login] button').click();
+        await edited.locator('nav a').first().waitFor();
+      }
+      await login();
+      await edited.locator('nav a[href="#assets"]').click();
+      await edited.locator('summary').first().click();
+      const field = edited.locator('[name=name]');
+      for (const letter of ['b','c']) {
+        const value = 'Press '+letter;
+        await field.fill(value);
+        state.apps[app].version = letter.repeat(40);
+        fs.writeFileSync(control, JSON.stringify(state));
+        await edited.locator('input[name=user]').waitFor({timeout:18000});
+        await login();
+        await edited.waitForFunction(v=>document.querySelector('[name=name]')?.value===v,value);
+      }
+      await edited.fill('[name=id]','HP-01');
+      await edited.fill('[name=zone]','Forming');
+      await edited.fill('[name=plan]','Test inspection');
+      await edited.fill('[name=limit]','8');
+      await edited.locator('form[data-action=asset] button').click();
+      await edited.locator('a[href="#asset/HP-01"]').last().waitFor();
+      await edited.reload();
+      await edited.waitForSelector('#drafts option',{state:'attached'});
+      assert.equal(await edited.locator('#drafts option').count(),1);
+      console.log('PASS Maintenance two restarts, authenticated recovery and save');
+      return;
+    }
     if (!sales && app !== 'Workflow') {
       // Exercise the injected client against each real server without touching a ledger,
       // running a job or needing a business account. Clear controls while locked to
