@@ -1,11 +1,12 @@
 import {createServer} from 'node:http'
 import {readFileSync,mkdirSync} from 'node:fs'
-import {join} from 'node:path'
+import {isAbsolute,join,resolve} from 'node:path'
 import {homedir} from 'node:os'
 import {spawn} from 'node:child_process'
 import {pathToFileURL} from 'node:url'
 import {openStore, Invalid} from './store.mjs'
 import {seed} from './demo.mjs'
+import requestStartupBackup from './central-backup.cjs'
 
 const assets=new Map(['index.html','app.js','domain.js','style.css'].map(file=>[
   file==='index.html'?'/':'/'+file,
@@ -46,7 +47,17 @@ export function serve(store,demo) {
 
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
   const demo=process.argv.includes('--demo')
-  const home=process.env.SAFETY_HOME || join(homedir(),'Business Suite Data','Safety')
+  let home=process.env.SAFETY_HOME || join(homedir(),'Business Suite Data','Safety')
+  if(!demo && process.platform==='win32' && process.env.CENTRAL_BACKUP_ON_START!=='0' && process.env.CI!=='true') {
+    const config=join(homedir(),'Central Storage Backups','safety.json')
+    try {
+      const registered=JSON.parse(readFileSync(config,'utf8')).home
+      if(!isAbsolute(registered) || (process.env.SAFETY_HOME && resolve(home).toLowerCase()!==resolve(registered).toLowerCase()))
+        throw Error('Check SAFETY_HOME against the registered Central Storage Backup folder.')
+      home=registered
+    } catch(error) { if(error.code!=='ENOENT') throw error }
+  }
+  if(!demo && !isAbsolute(home)) throw Error('Use an absolute SAFETY_HOME.')
   if(!demo) mkdirSync(home,{recursive:true,mode:0o700})
   const store=openStore(demo?':memory:':join(home,'safety.sqlite'),demo?{}:process.env)
   if(demo) await seed(store)
@@ -55,6 +66,7 @@ if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
   server.listen(port,'127.0.0.1',()=>{
     const url='http://127.0.0.1:'+server.address().port
     console.log(demo?'Sample data • resets on exit':home,url)
+    if(!demo) requestStartupBackup()
     if(process.platform==='win32' && process.argv.includes('--open'))
       spawn('explorer.exe',[url],{windowsHide:true}).unref()
   })

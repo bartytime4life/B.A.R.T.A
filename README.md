@@ -6,7 +6,7 @@ A local register for incidents, near misses, hazards, inspections and ongoing ob
 
 ## Try it
 
-Use Node.js 24 or later. No package installation is required.
+Use Node.js 24 or later. Windows launchers can provision Node if needed. No npm packages are required.
 
 | Mode | Windows | Terminal | Browser |
 | --- | --- | --- | --- |
@@ -30,7 +30,15 @@ Stop the server before copying the entire data folder to protected backup storag
 
 ## Business Suite
 
-Use **Related reference** for a Maintenance equipment tag or work order, Training course, Sales order, Production schedule, Purchasing order, Shipping receipt, Ledger document or Operations finding. These are manual references. This app owns its register and leaves the shared site feeds and neighboring databases untouched. It is independent of the Central Storage Backup installer and daily backup jobs.
+Use **Related reference** for a Maintenance equipment tag or work order, Training course, Sales order, Production schedule, Purchasing order, Shipping receipt, Ledger document or Operations finding. These are manual references. This app owns its register and leaves the shared site feeds and neighboring databases untouched.
+
+### Business Suite installation and backup
+
+Run the [Windows suite installer](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe) once to add the Start menu shortcut and enroll in updates. If Central is already installed, let it update first. For a standalone copy run **Install.cmd**. An older Central installation without Safety support needs updating before registration.
+
+On Windows a normal start requests a Central Storage Backup in addition to scheduled backups. Demo mode skips registration and backup. Set CENTRAL_BACKUP_ON_START=0 to disable startup requests, including during recovery tests. Scheduled tasks run independently. Central archives may include sensitive notes and copy them to configured sync destinations. Check those destinations before entering real data.
+
+Use an absolute SAFETY_HOME for a custom location. On startup Central registers the location in **Central Storage Backups/safety.json** under your profile so scheduled tasks can find it. Check Central's **python live.py check** output for **safety/safety.sqlite** and verify a new archive. Recover into a new directory, then point SAFETY_HOME at a private copy of **data/safety** with startup backups disabled. Check the activity log before returning to service. Unsaved forms are excluded.
 
 ### Optional Workflow handoff
 
