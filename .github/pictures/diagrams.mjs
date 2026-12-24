@@ -525,7 +525,7 @@ const updates = () => `${flowCss}
       app: "On GitHub",
       icon: "box",
       heading: "A new version",
-      text: "All eight programs are packed into one download, with a fingerprint to check it by.",
+      text: "All the programs are packed into one download, with a fingerprint to check it by.",
     },
     {
       app: "Your PC",

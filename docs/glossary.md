@@ -24,7 +24,7 @@ The words and numbers you meet in the app and in these guides.
 | **Outbox** | The part of the shared folder where each app puts what the others may read |
 | **Fingerprint** | A long number worked out from a file's contents, also called SHA-256. If one letter in the file changes, so does the fingerprint |
 | **Draft** | A form you've started and not saved |
-| **Suite** | The seven apps and their backup |
+| **Suite** | The seven apps that pass an order along, three that keep separate records, and their backup |
 | **Admin** | Someone who can do everything, including adding people |
 
 ## Numbers

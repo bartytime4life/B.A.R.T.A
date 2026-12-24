@@ -4,7 +4,7 @@ There are three ways in. Pick one.
 
 | Way in | Good for | What you do |
 | --- | --- | --- |
-| **[The whole suite](#the-whole-suite)** | Running a business on it | Run one installer. All seven apps and their backup, with automatic updates |
+| **[The whole suite](#the-whole-suite)** | Running a business on it | Run one installer. All the suite apps and their backup, with automatic updates |
 | **[Only this app](#only-this-app)** | Adding the dock to apps you already have | Download a ZIP and double-click a file |
 | **[The sample dock](../README.md#try-it-in-two-minutes)** | Looking around | Double-click **Demo.cmd**. Made-up data, nothing to set up |
 
@@ -25,7 +25,7 @@ There are three ways in. Pick one.
 
 1. Download [BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe) and double-click it.
 2. If Windows says **Windows protected your PC**, choose **More info**, then **Run anyway**. It says so because the installer isn't signed.
-3. Wait for **All eight apps are ready**. It fetches Node.js and Python from their own sites if the PC doesn't have them, and leaves any copies you already have alone.
+3. Wait for **All suite apps are ready**. It fetches Node.js and Python from their own sites if the PC doesn't have them, and leaves any copies you already have alone.
 
 It installs for your Windows account and keeps app folders that are already there.
 
@@ -110,7 +110,7 @@ Open each app once from the same Start menu folder and create its first account.
 - [ ] Open **Start → Business Suite → Central Storage Backup** and choose **Back up now**. It ends with a verified backup.
 
 > [!TIP]
-> The backup looks for the records of every app you installed. Until each one has been opened with the shared folder set, it can report something missing. Do this check last, because [updates wait for a good backup](updates.md).
+> An app you haven't opened yet is listed as having no data, and doesn't stop the backup. An older backup app may report something missing instead. Open the app it names and back up again, because [updates wait for a good backup](updates.md).
 
 ## Only this app
 

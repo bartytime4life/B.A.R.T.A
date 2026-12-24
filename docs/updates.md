@@ -9,7 +9,7 @@ If you used the suite installer, updates arrive by themselves. Your records aren
 
 ## What happens
 
-1. **A new version is built** when any of the apps changes. All eight programs go into one download.
+1. **A new version is built** when any of the apps changes. All the programs go into one download.
 2. **Your PC looks for it** when you sign in to Windows, and every 15 minutes after that. The first look is about two minutes after the install.
 3. **It checks the download** against the fingerprint GitHub publishes with it.
 4. **It makes a full backup.** If the backup fails, nothing is changed, and it tries again later.
@@ -34,7 +34,7 @@ Paste this into the address bar of File Explorer:
 
 | It says | It means |
 | --- | --- |
-| **All eight apps current on suite-…** | You have the latest version |
+| **All enrolled apps current on suite-…** | You have the latest version |
 | **Shipping & Receiving: updated …** | The new version is in place |
 | **Shipping & Receiving: deferred - …** | That app was left alone. The reason follows, and the others carry on |
 | **No changes made because backup did not complete.** | Fix the [backup](backup-and-restore.md#if-a-backup-fails) first |

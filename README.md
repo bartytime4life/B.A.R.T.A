@@ -115,7 +115,7 @@ Because the files are plain, your own numbers are easy to use. This chart comes 
 
 ## Get started
 
-1. Download and run [BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe). It installs all seven apps and their backup for your Windows account. Windows may warn you first, because the installer isn't signed.
+1. Download and run [BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe). It installs all the suite apps and their backup for your Windows account. Windows may warn you first, because the installer isn't signed.
 2. Make one folder for your records, such as `C:\SiteData`, and tell each app where it is.
 3. Open **Start → Business Suite → Shipping & Receiving**, then <http://127.0.0.1:4340> in your browser, and create the first account.
 

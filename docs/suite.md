@@ -1,6 +1,6 @@
 # The suite
 
-Shipping & Receiving is one of seven apps for a small business that makes or sells things. Each one does one job, and they pass each other what they know. You can start with two and add the rest when you need them.
+Shipping & Receiving is one of seven apps for a small business that makes or sells things. Each one does one job, and they pass each other what they know. You can start with two and add the rest when you need them. The suite installer also adds Maintenance, Compliance & Safety, and Continuing Education & Training, which keep separate records.
 
 ![Map of the suite. Purchasing Manager sends orders to expect and gets back what arrived. Production Demand Desk sends sales to ship and gets back what left or returned. Accounting sends ship-to addresses and gets back what to invoice. Sales, Operations and Workflow read what happened.](images/suite-map.png)
 
