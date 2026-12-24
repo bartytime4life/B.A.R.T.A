@@ -1,0 +1,51 @@
+# The Business Suite
+
+![Central looks after ten apps: Sales, Production Demand Desk, Purchasing Manager, Shipping and Receiving, Accounting, Operations, Workflow, Maintenance, Compliance and Safety, and Continuing Education and Training](images/suite-map.png)
+
+Each app does one job, keeps its own records and works alone. Central doesn't read or change what is inside them. It installs, copies and updates them.
+
+## Where each app keeps its records
+
+These are the places unless you chose others. "Program folder" is the app's own folder, usually under `%LOCALAPPDATA%\Programs\Business Suite`.
+
+| App | Records | Setting that moves them | How to remove it |
+| --- | --- | --- | --- |
+| [Sales](https://github.com/bartytime4life/Sales) | `.sales` in your user folder, or an older folder whose name ends in `-sales` | `SALES_HOME` | [Guide](https://github.com/bartytime4life/Sales/blob/main/docs/uninstall.md) |
+| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | **Program folder**, or the shared folder | `DESK_DATA_ROOT`, `DESK_DB` | [Guide](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/uninstall.md) |
+| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | **Program folder**, or the shared folder | `PURCHASING_DATA_ROOT`, `PURCHASING_DB` | [Guide](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/help/uninstall.md) |
+| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | **Program folder**, or the shared folder | `SHIPPING_DATA_ROOT`, `SHIPPING_DB` | [Guide](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/blob/main/docs/uninstall.md) |
+| [Accounting](https://github.com/bartytime4life/Accounting) | **`data` in the program folder**, or the shared folder | `LEDGER_DATA_ROOT`, `LEDGER_DATA` | [Guide](https://github.com/bartytime4life/Accounting/blob/main/docs/uninstall.md) |
+| [Operations](https://github.com/bartytime4life/Operations) | None. It reads the others | | [Guide](https://github.com/bartytime4life/Operations/blob/main/docs/uninstall.md) |
+| [Workflow](https://github.com/bartytime4life/Workflow) | `.workflow` in your user folder | `WORKFLOW_HOME` | [Guide](https://github.com/bartytime4life/Workflow/blob/main/docs/uninstall.md) |
+| [Maintenance](https://github.com/bartytime4life/Maintenance) | `.maintenance-desk` in your user folder | `CMMS_HOME` | [Guide](https://github.com/bartytime4life/Maintenance/blob/main/docs/uninstall.md) |
+| [Compliance & Safety](https://github.com/bartytime4life/compliance-safety) | `Business Suite Data\Safety` in your user folder | `SAFETY_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
+| [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training) | `Business Suite Data\Training` in your user folder | `TRAINING_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
+
+> [!IMPORTANT]
+> Settings must be Windows user variables. One that you type into a PowerShell window is invisible to the daily backup.
+
+## How an order travels
+
+Sales sends a confirmed order to Demand Desk. Desk works out what to build and what is short. Purchasing buys it, Shipping & Receiving books it in and ships the result, and Accounting invoices. Operations checks that their records agree, and Workflow turns what is left into tasks. [Follow one with pictures](https://github.com/bartytime4life/Sales/blob/main/docs/suite.md).
+
+Maintenance, Compliance & Safety, and Training keep separate records. They can send a task to Workflow.
+
+## Apps that share a folder
+
+Demand Desk, Purchasing, Shipping and Accounting can share one folder, such as `C:\SiteData`. Sales, Operations and Workflow read it.
+
+**On a new PC, choose Start > Business Suite > Connect the apps** before you open the apps for the first time. It asks for a folder, the business name and the time zone, and points all seven apps at it. If an app already has records, it lists the files to move and changes nothing. [What to do next](../suite/README.md#connect-the-apps). No shortcut? Run the current installer once.
+
+To do it by hand, use the [connection guide](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md). Each app has a setting that ends in `_DATA_ROOT`, and they must all name the same folder.
+
+You don't have to open them all at once. An app has no database until its first start, and until then the panel lists it under **No data in the shared folder yet**. The backup still succeeds. **Once an app's records have been backed up, they must stay there**: if they go missing, the backup fails and says so.
+
+**Want a stricter check?** Set the user variable `CENTRAL_OPERATIONS_SITE` to `1`, and sign out and in. The backup then fails unless Demand Desk, Purchasing, Shipping and Accounting all have their data in the folder, from the first day on. Sales and Workflow stay optional.
+
+## Notes for the newer apps
+
+- **Maintenance.** Starting it tells Central where its database is. After you change `CMMS_HOME`, start it once.
+- **Compliance & Safety.** The register can hold sensitive notes about people. Check [who can read your copies](security.md). It has no sign-in, so keep it on one PC.
+- **Continuing Education & Training.** Backups contain transcripts and scrambled passwords. Central remembers the folder in `training-home.json`. Review that file before you move the data.
+
+**Next:** [install](install.md) or [remove an app](uninstall.md).

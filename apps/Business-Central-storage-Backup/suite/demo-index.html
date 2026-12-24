@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business Suite · Customer demos</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f0;color:#123534;font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+header{background:linear-gradient(110deg,#0b2b32,#0b5349);color:#fff}
+main,.intro,footer{width:min(1190px,92%);margin:auto}
+.intro{padding:40px 0}
+small{font-size:12px;font-weight:750;letter-spacing:1.6px;text-transform:uppercase;color:#156853}
+header small{color:#aaebbe}h1{font:normal clamp(34px,4vw,52px)/1.15 Georgia,serif;letter-spacing:-1px;margin:12px 0}
+p{margin:4px 0 18px}.intro p{margin-bottom:0;color:#d8f0e8}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,265px),1fr));gap:22px;padding:30px 0}
+article{background:white;border-radius:16px;border:1px solid #d5e1da;overflow:hidden;display:flex;flex-direction:column}
+article>a{display:block;background:#e2eee7;padding:16px 16px 0;border-bottom:1px solid #dce6dd}
+img{display:block;width:100%;aspect-ratio:1.85;object-fit:cover;object-position:top;border-radius:6px 6px 0 0;box-shadow:0 -1px 10px #18372a14}
+article div{padding:18px;display:flex;flex-direction:column;flex:1}
+h2{font-size:21px;line-height:1.2;letter-spacing:-.5px;margin:5px 0}
+nav{display:flex;align-items:center;gap:14px;margin-top:auto;flex-wrap:wrap}
+a{color:#075e51;font-size:14px;font-weight:650}
+nav a:first-child{background:#076559;color:white;text-decoration:none;border-radius:7px;padding:9px 13px}
+nav a:first-child:hover{background:#003d38}
+a:focus-visible{outline:3px solid #c56e27;outline-offset:-3px}
+footer{padding-bottom:26px;color:#43615a}
+[hidden]{display:none!important}
+.filters{width:min(1190px,92%);margin:24px auto 0;display:flex;gap:8px;flex-wrap:wrap}
+button{font:600 14px system-ui;color:#0b554a;padding:8px 15px;background:white;border:1px solid #aac9ba;border-radius:24px;cursor:pointer}
+button[aria-pressed=true]{background:#123534;color:#fff;border-color:#123534}
+button:focus-visible{outline:3px solid #c56e27;outline-offset:2px}
+</style>
+<header><div class="intro"><small>Business Suite &nbsp; / &nbsp; 11 interactive demos</small>
+<h1>What would you like to try?</h1>
+<p>Choose a business decision below. Click any picture for a closer look, or open a printable brief to share.</p>
+</div></header>
+<div class="filters" role="group" aria-label="Show demos by topic" hidden>
+<button data-apps="" aria-pressed="true">All 11 demos</button>
+<button data-apps="sales production purchasing shipping" aria-pressed="false">Orders &amp; supply</button>
+<button data-apps="maintenance safety training workflow" aria-pressed="false">Plant &amp; people</button>
+<button data-apps="operations ledger central" aria-pressed="false">Review &amp; recovery</button>
+</div>
+<main><article data-app="sales">
+    <a href="sales/screen.png" aria-label="View the full Sales screenshot"><img src="sales/screen.png" alt="Sales sample screen"></a>
+    <div><small>Customers</small><h2>Sales</h2><p>Answer three calls about orders and deliveries.</p>
+    <nav><a href="sales/demo.html">Try the demo →</a><a href="sales/brief.pdf">PDF brief</a></nav></div>
+    </article>
+<article data-app="production">
+    <a href="production/screen.png" aria-label="View the full Production Demand Desk screenshot"><img src="production/screen.png" alt="Production Demand Desk sample screen"></a>
+    <div><small>Planning</small><h2>Production Demand Desk</h2><p>See which production dates depend on new purchases.</p>
+    <nav><a href="production/demo.html">Try the demo →</a><a href="production/brief.pdf">PDF brief</a></nav></div>
+    </article>
+<article data-app="purchasing">
+    <a href="purchasing/screen.png" aria-label="View the full Purchasing Manager screenshot"><img src="purchasing/screen.png" alt="Purchasing Manager sample screen"></a>
+    <div><small>Buying</small><h2>Purchasing Manager</h2><p>Check how much is still due after a partial delivery.</p>
+    <nav><a href="purchasing/demo.html">Try the demo →</a><a href="purchasing/brief.pdf">PDF brief</a></nav></div>
+    </article>
+<article data-app="shipping">
+    <a href="shipping/screen.png" aria-label="View the full Shipping &amp; Receiving screenshot"><img src="shipping/screen.png" alt="Shipping &amp; Receiving sample screen"></a>
+    <div><small>Warehouse</small><h2>Shipping &amp; Receiving</h2><p>Count a tire shipment and separate damaged goods.</p>
+    <nav><a href="shipping/demo.html">Try the demo →</a><a href="shipping/brief.pdf">PDF brief</a></nav></div>
+    </article>
+<article data-app="maintenance">
+    <a href="maintenance/screen.png" aria-label="View the full Maintenance screenshot"><img src="maintenance/screen.png" alt="Maintenance sample screen"></a>
+    <div><small>Plant</small><h2>Maintenance</h2><p>Issue a bearing and check the repair cost and stock left.</p>
+    <nav><a href="maintenance/demo.html">Try the demo →</a><a href="maintenance/brief.pdf">PDF brief</a></nav></div>
+    </article>
+<article data-app="safety">
+    <a href="safety/screen.png" aria-label="View the full Compliance &amp; Safety screenshot"><img src="safety/screen.png" alt="Compliance &amp; Safety sample screen"></a>
+    <div><small>Follow-up</small><h2>Compliance &amp; Safety</h2><p>Trace an inspection from a progress note to its next due date.</p>
+    <nav><a href="safety/demo.html">Try the demo →</a><a href="safety/brief.pdf">PDF brief</a></nav></div>
+    </article>
+<article data-app="training">
+    <a href="training/screen.png" aria-label="View the full Continuing Education &amp; Training screenshot"><img src="training/screen.png" alt="Continuing Education &amp; Training sample screen"></a>
+    <div><small>People</small><h2>Continuing Education &amp; Training</h2><p>Compare a retry with a pass on a learner’s transcript.</p>
+    <nav><a href="training/demo.html">Try the demo →</a><a href="training/brief.pdf">PDF brief</a></nav></div>
+    </article>
+<article data-app="workflow">
+    <a href="workflow/screen.webp" aria-label="View the full Workflow screenshot"><img src="workflow/screen.webp" alt="Workflow sample screen"></a>
+    <div><small>Team</small><h2>Workflow</h2><p>Trace a late delivery from the first call to a closed task.</p>
+    <nav><a href="workflow/demo.html">Try the demo →</a><a href="workflow/brief.pdf">PDF brief</a></nav></div>
+    </article>
+<article data-app="operations">
+    <a href="operations/screen.png" aria-label="View the full Operations screenshot"><img src="operations/screen.png" alt="Operations sample screen"></a>
+    <div><small>Review</small><h2>Operations</h2><p>Find the $984 discrepancy in a wheel invoice.</p>
+    <nav><a href="operations/demo.html">Try the demo →</a><a href="operations/brief.pdf">PDF brief</a></nav></div>
+    </article>
+<article data-app="ledger">
+    <a href="ledger/screen.webp" aria-label="View the full Ledger screenshot"><img src="ledger/screen.webp" alt="Ledger sample screen"></a>
+    <div><small>Accounting</small><h2>Ledger</h2><p>Apply a deposit and see the remaining balance.</p>
+    <nav><a href="ledger/demo.html">Try the demo →</a><a href="ledger/brief.pdf">PDF brief</a></nav></div>
+    </article>
+<article data-app="central">
+    <a href="central/screen.png" aria-label="View the full Central Storage Backup screenshot"><img src="central/screen.png" alt="Central Storage Backup sample screen"></a>
+    <div><small>Recovery</small><h2>Central Storage Backup</h2><p>Find the original order without replacing today’s work.</p>
+    <nav><a href="central/demo.html">Try the demo →</a><a href="central/brief.pdf">PDF brief</a></nav></div>
+    </article></main>
+<footer>Each exercise uses fictional records and works offline. Use the back button to return here. Links to GitHub and online guides require internet access.</footer>
+<script>
+const filters = document.querySelector('.filters');
+filters.hidden = false;
+for (const button of filters.children) {
+  button.onclick = () => {
+    const selected = button.dataset.apps.split(' ');
+    for (const card of document.querySelectorAll('article')) {
+      card.hidden = Boolean(button.dataset.apps) && !selected.includes(card.dataset.app);
+    }
+    for (const other of filters.children) other.setAttribute('aria-pressed', other === button);
+  };
+}
+</script></html>

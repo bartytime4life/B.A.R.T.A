@@ -1,0 +1,22 @@
+__pycache__/
+*.sqlite*
+*.db
+*.csv
+site.json
+manifest.json
+.partial-*/
+data/
+*.zip
+*.db-*
+*.log
+*.pem
+*.key
+.env*
+.venv/
+cloud.json
+apps.json
+status.json
+running.lock
+Central Storage Backups/
+.publish/
+/dist/

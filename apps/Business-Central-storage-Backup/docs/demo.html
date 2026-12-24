@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Central Storage Backup · The missing order</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f2;color:#102f30;font:17px/1.52 "Segoe UI",Arial,sans-serif}
+main{max-width:1080px;margin:auto;padding:28px}
+header,.row,footer,.actions{display:flex;justify-content:space-between;align-items:center;gap:16px}
+header{margin-bottom:22px;font-weight:700}
+small,.kicker,dt{font:700 12px/1.5 "Segoe UI",sans-serif;letter-spacing:1.6px;text-transform:uppercase}
+small{color:#35635f}
+.hero{position:relative;isolation:isolate;background:radial-gradient(ellipse at 86% 45%,#17685c,transparent 53%),linear-gradient(130deg,#09252d,#073932);color:white;overflow:hidden;border-radius:24px;padding:5%;display:grid;grid-template-columns:56% 44%;align-items:center}
+.hero:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(#9de1bf39 1px,transparent 1.4px) 0 0/19px 19px;mask-image:linear-gradient(90deg,transparent 30%,black)}
+.kicker{color:#a3ebbc;letter-spacing:2px}
+h1{font-size:clamp(35px,4.8vw,56px);line-height:1.06;letter-spacing:-.045em;margin:18px 0}
+.hero p{color:#d0e9e4;max-width:420px;margin:0;font-size:18px}
+.art{position:relative;height:265px;width:335px;justify-self:center;transform:rotate(-7deg);font-family:"Segoe UI",sans-serif}
+.layer,.folder,.slip{position:absolute;border-radius:16px;box-shadow:0 18px 26px #001c253d}
+.layer{inset:34px 27px 19px;background:linear-gradient(135deg,#ffa83c,#ffc65e);transform:skewY(4deg)}
+.layer:before{content:"";display:block;width:42%;background:#ffaa40;height:35px;border-radius:16px 18px 0 0;margin-top:-18px}
+.slip{background:#d4e9df;width:245px;height:165px;left:48px;top:32px;transform:rotate(12deg)}
+.slip.front{transform:rotate(4deg);background:#fcfdf6;top:43px;left:42px;padding:15px 20px;color:#1d4244;font-size:17px;font-weight:700}
+.slip.front span{float:right;font:600 13px/2 monospace;color:#33705d}
+.folder{left:19px;right:19px;bottom:11px;height:158px;transform:skewX(-8deg);background:linear-gradient(140deg,#ffdf83,#ffb139);border-top:2px solid #fff4b3;padding:28px;color:#68410c}
+.folder b{font-size:29px;display:block;letter-spacing:-1px}
+.seal{position:absolute;bottom:0;right:0;border-radius:50%;width:94px;height:94px;background:#b1f2bf;color:#075e52;box-shadow:0 9px 18px #002b2844;transform:rotate(7deg);border:6px solid #f2ffdf;display:grid;place-items:center}
+.seal:after{content:"";width:36px;height:18px;border:solid currentColor;border-width:0 0 8px 8px;transform:translateY(-4px) rotate(-45deg)}
+nav{display:flex;margin:24px 0 14px;gap:10px}
+button{font:inherit;font-weight:650;font-size:15px;border:1px solid #c6d8cf;border-radius:12px;padding:13px 18px;color:#16433f;background:#fff;cursor:pointer}
+nav button{flex:1}
+button:hover{border-color:#087266;background:#e5f5ef}
+button:focus-visible{outline:3px solid #bd6712;outline-offset:3px}
+button[aria-current],#next{background:#075f54;color:white;border-color:#075f54}
+#next:hover{background:#00463f}
+section{border-radius:20px;background:white;border:1px solid #d9e4dc;padding:4%;display:grid;grid-template-columns:1fr 1fr;gap:6%;align-items:center}
+h2{font-size:32px;letter-spacing:-1px;line-height:1.13;margin:10px 0}
+p{margin:12px 0}
+aside{border:1px solid #cfddd5;border-radius:14px;overflow:hidden}
+.row{background:#e7f3eb;padding:16px 20px;color:#145447}
+dl{margin:0;padding:6px 20px}
+dl div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0}
+dl div+div{border-top:1px solid #e3ebe7}
+dt{color:#486560;letter-spacing:.6px}
+dd{margin:0;font-weight:650;text-align:right}
+.actions{margin-top:20px}
+footer{margin-top:24px;border-top:1px solid #cadad3;padding-top:15px;color:#49615f;font-size:14px}
+a{color:#005e50}
+.print{display:none}
+@media(max-width:810px){.art{display:none}.hero,section{grid-template-columns:1fr;gap:18px}.hero p{max-width:none}main{padding:14px}nav{display:grid;grid-template-columns:1fr 1fr}nav button{padding:10px 3px}header,footer{flex-wrap:wrap;gap:4px}section{padding:20px}h2{font-size:27px}.actions{flex-wrap:wrap}}
+@page{size:letter;margin:.46in}
+@media print{*{print-color-adjust:exact}body{background:white;font-size:15px}main{padding:0}header,section,nav,footer,.actions{display:none}.print{display:block}.hero{grid-template-columns:60% 40%;padding:24px 30px;height:242px}.art{display:block;transform:scale(.72) rotate(-7deg);margin:-35px}.hero p{font-size:15px}h1{font-size:36px}.kicker{font-size:10px}.print h2{font-size:25px;margin-top:24px}.print p{margin:8px 0}.line{display:grid;grid-template-columns:100px 1fr;padding:12px 0;border-bottom:1px solid #ccdad5}.line b{color:#075f54}.box{padding:16px 20px;background:#e8f5ef;border-radius:12px;margin:18px 0}}
+</style>
+<main>
+<header>Central Storage Backup <small>Interactive tour · Fictional data</small></header>
+<div class="hero">
+<div><div class="kicker">Business Suite &nbsp; / &nbsp; Windows</div>
+<h1>Central Storage<br>Backup</h1>
+<p>Back up your business apps while they run. Check the archive and test a recovery in a separate folder.</p></div>
+<div class="art" aria-hidden="true"><div class="layer"></div><div class="slip"></div><div class="slip front">Sales order <span>#1042</span></div><div class="folder"><small style="color:inherit">Verified archive</small><b>09:00 AM</b></div><div class="seal"></div></div>
+</div>
+<nav aria-label="Recovery stages"><button>1 · Back up</button><button>2 · Check copies</button><button>3 · Recover</button><button>4 · Compare</button></nav>
+<section aria-live="polite" aria-atomic="true">
+<div><small id="time"></small><h2 id="title"></h2><p id="story"></p></div>
+<aside><div class="row"><strong id="label"></strong><small>Sample</small></div><dl></dl></aside>
+</section>
+<div class="actions"><button onclick="window.print()">Print customer brief</button><button id="next"></button></div>
+<footer><span>Offline simulation. No files, accounts or cloud services are accessed.</span><a href="https://github.com/bartytime4life/Business-Central-storage-Backup">Setup and recovery guide</a></footer>
+<div class="print">
+<h2>Could you recover the original order?</h2>
+<p>At Prairie Cycle Works, a fictional bicycle shop, a customer ordered 24 wheels. Someone changed the quantity to 12 after the morning backup. The shipping team needs to confirm the original quantity before the truck leaves.</p>
+<div class="line"><b>9:00 AM</b><div><strong>Capture the morning records.</strong> Central creates a ZIP while the team works. It checks file contents against the archive inventory and runs SQLite integrity checks.</div></div>
+<div class="line"><b>9:05 AM</b><div><strong>Check the second copy.</strong> Central verifies the ZIP in the local OneDrive folder. The team checks OneDrive separately to confirm the upload.</div></div>
+<div class="line"><b>10:15 AM</b><div><strong>Recover to a new folder.</strong> The operator uses the recovery command to unpack the verified ZIP away from live records.</div></div>
+<div class="line"><b>10:20 AM</b><div><strong>Compare order #1042.</strong> The recovered copy shows 24 wheels. The current order still shows 12. The team checks with the customer before making a correction.</div></div>
+<div class="box"><strong>Try a pilot with one Windows account</strong><p>Pick a sample order. Run a backup, confirm the expected databases, then recover into a fresh folder. Ask a second person to locate the original quantity and record the time it took.</p></div>
+<p><strong>Plan for disk loss.</strong> Local ZIPs are unencrypted. Restrict access, keep a separate protected copy and plan for storage growth. The daily task requires the Windows user to be signed in.</p>
+<p><a href="https://github.com/bartytime4life/Business-Central-storage-Backup">View the setup guide and Windows download on GitHub</a> · Unsigned installer</p>
+</div>
+</main>
+<script>
+const stages = [
+ ['09:00 AM','Before the change','Prairie Cycle Works takes an order for 24 wheels. The morning backup captures the order while the team keeps working.','Sales order #1042',['Quantity','24 wheels'],['ZIP archive','Verified locally'],['Database check','Passed']],
+ ['09:05 AM','Is there a second copy?','The shop chose OneDrive. Central verifies the file in its sync folder. The operator still needs to confirm the upload in OneDrive before relying on that copy.','Backup locations',['Local ZIP','Verified'],['Sync folder','Verified'],['Online upload','Check provider']],
+ ['10:15 AM','The order now says 12','Shipping expected 24 wheels. The operator uses the recovery command on the trusted morning archive and chooses a new folder to keep live work intact.','Recovery trial',['Source','09:00 AM ZIP'],['Destination','New folder'],['Live order','12 wheels']],
+ ['10:20 AM','The original was 24','The operator checks the recovered order in isolation. The team can now ask the buyer whether the change was intentional before updating the live order.','Order #1042',['Recovered copy','24 wheels'],['Live order','12 wheels'],['Live data','Unchanged by trial']]
+];
+const buttons = [...document.querySelectorAll('nav button')];
+const next = document.querySelector('#next');
+function show(i) {
+  const [time,title,story,label,...rows] = stages[i];
+  for (const [id,value] of Object.entries({time,title,story,label})) document.getElementById(id).textContent=value;
+  document.querySelector('dl').replaceChildren(...rows.map(([name,value])=>{
+    const row=document.createElement('div');
+    const term=document.createElement('dt'), data=document.createElement('dd');
+    term.textContent=name;
+    data.textContent=value;
+    row.append(term,data);
+    return row;
+  }));
+  buttons.forEach((button,j)=>j===i ? button.setAttribute('aria-current','step') : button.removeAttribute('aria-current'));
+  next.textContent=['Check the second copy →','Try recovery →','Compare orders →','Restart tour ↻'][i];
+  next.onclick=()=>show((i+1)%stages.length);
+}
+buttons.forEach((button,i)=>button.onclick=()=>show(i));
+show(0);
+</script>
+</html>
