@@ -112,6 +112,8 @@ $python = Resolve-CentralPython
 
 ## Daily live backups on Windows
 
+When a startup backup overlaps a manual or pre-update backup, the second request waits up to two minutes for the archive lock. It then creates its own verified backup. If the lock remains unavailable, the updater leaves the apps unchanged. Let the active backup finish and run **Business Suite Updates** again or wait for the next scheduled check.
+
 The **Central Storage Backup** task runs daily at 9 AM local time while signed in. Windows queues overlapping requests, catches up after missed runs when available and retries failures twice at 15-minute intervals. Use Task Scheduler to change the time or disable the task.
 
 Each verified ZIP goes into **Central Storage Backups** under the Windows user profile. Keep space for the original, a working copy and a recovery check. Sets are never pruned automatically. The panel shows the latest attempt, the last verified ZIP, captured database names, empty project folders and any destination failures. See status.json in the backup folder for details. A failed run leaves previous archives intact.

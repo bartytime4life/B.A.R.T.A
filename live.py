@@ -445,11 +445,26 @@ def secondary(archive_path, options, paths):
     return results
 
 
-def run():
+def acquire_backup_lock(lock, timeout=120):
+    """Serialize startup and pre-update backups without accepting a stale archive."""
     import msvcrt
+    deadline = time.monotonic() + timeout
+    lock.seek(0)
+    while True:
+        try:
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            return
+        except PermissionError as exc:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("Central backup lock unavailable. Retry after the active backup finishes.") from exc
+            time.sleep(min(1, remaining))
+
+
+def run():
     HOME.mkdir(mode=0o700, exist_ok=True)
     with (HOME / "running.lock").open("a+b") as lock:
-        msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        acquire_backup_lock(lock)
         status = HOME / "status.json"
         state = load(status)
         state.update(attempt=datetime.now().astimezone().isoformat(timespec="seconds"), result="Running")

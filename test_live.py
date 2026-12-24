@@ -4,10 +4,42 @@ import unittest
 import threading
 from pathlib import Path
 from contextlib import closing
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from contextlib import nullcontext
 import live
 import test_backup
+
+
+class BackupLock(unittest.TestCase):
+    def setUp(self):
+        self.lock = self.enterContext(tempfile.TemporaryFile())
+        self.crt = Mock()
+        self.enterContext(patch.dict("sys.modules", msvcrt=self.crt))
+        self.sleep = self.enterContext(patch("live.time.sleep"))
+
+    def test_waits_for_startup_backup(self):
+        self.crt.locking.side_effect = [PermissionError(), None]
+        live.acquire_backup_lock(self.lock)
+        self.sleep.assert_called_once_with(1)
+        self.assertEqual(self.crt.locking.call_count, 2)
+
+    def test_busy_timeout_preserves_previous_status(self):
+        self.crt.locking.side_effect = PermissionError()
+        with tempfile.TemporaryDirectory() as tmp, patch.object(live, "HOME", Path(tmp)):
+            status = live.HOME / "status.json"
+            status.write_bytes(b'{"result":"previous"}')
+            with patch("live.time.monotonic", side_effect=[0, 120]), patch("live.archive") as archive:
+                with self.assertRaisesRegex(TimeoutError, "backup lock unavailable"):
+                    live.run()
+                archive.assert_not_called()
+            self.assertEqual(status.read_bytes(), b'{"result":"previous"}')
+        self.sleep.assert_not_called()
+
+    def test_other_io_errors_are_not_retried(self):
+        self.crt.locking.side_effect = OSError("disk failure")
+        with self.assertRaisesRegex(OSError, "disk failure"):
+            live.acquire_backup_lock(self.lock)
+        self.sleep.assert_not_called()
 
 
 class Online(unittest.TestCase):
