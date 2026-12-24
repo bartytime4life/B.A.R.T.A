@@ -5,6 +5,10 @@ on:
   pull_request:
 permissions:
   contents: read
+# A newer push replaces the run before it. GitHub has few Macs, and old runs kept them from new ones.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
 env:
   CENTRAL_BACKUP_ON_START: "0"
 jobs:
