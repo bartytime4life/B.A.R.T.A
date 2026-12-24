@@ -24,47 +24,52 @@ This needs Node.js 24 or newer and a full clone, not a shallow one.
 
 GitHub can't move pull requests between repositories, so merge or close them where they are. Then sync.
 
-| Pull request | Note |
-| --- | --- |
-| [compliance-safety 7](https://github.com/bartytime4life/compliance-safety/pull/7) | Contains 3, 4, 5 and 6. Merge it instead of them, with a merge commit |
-| [Accounting 79](https://github.com/bartytime4life/Accounting/pull/79) | |
-| [Maintenance 7](https://github.com/bartytime4life/Maintenance/pull/7) | |
-| [Shipping 22](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/pull/22) | |
+[List the open ones](https://github.com/pulls?q=is%3Aopen+is%3Apr+user%3Abartytime4life).
+[compliance-safety 7](https://github.com/bartytime4life/compliance-safety/pull/7) contains 3, 4, 5 and 6. Merge it instead of them, with a merge commit.
 
 Merging in an app's repository is also a release. PCs receive it once its checks pass.
 
-## 2. Make releases from here
+## 2. Check that releases can come from here
 
-This work is in `apps/Business-Central-storage-Backup/suite`. Nothing in this repository publishes a release yet.
+`release/publish.py` builds the same release files as the job in Business-Central-storage-Backup, using its own
+packaging code from `apps/`. It changes two things:
 
-| File | What has to change |
-| --- | --- |
-| `updater.py` | `PROJECT` is the repository PCs ask for updates. `git_plan` also expects each app to have its own repository, so PCs that run an app from a Git checkout need a decision: move them to the installed copy, or leave them on their last version |
-| `BusinessSuiteSetup.ps1` | `$project`, the same address for new installs |
-| `publish.py`, versions | Each app's version is its latest commit on its own main branch. Here one commit covers every app. The folder's tree ID (`git rev-parse HEAD:apps/Sales`) changes only when that app does, and has the 40 characters the updater requires |
-| `publish.py`, checks | It looks for a test run on the exact commit. The checks here run only for the apps a commit touched, and their file names differ from `CHECKS`. Look up the latest commit that touched the app or its checks |
-| `publish.py`, first run | It reads the previous release, and here there is none |
-| `build.py`, `demo_kit.py` | They read each app from its own checkout, in a folder with the installer's name, such as `Purchasing Manager`. Here they need the commit and the folder under `apps/` |
-| `.github/workflows` | Add `windows-suite.yml` and `install.yml` at the root. The ten-minute schedule exists because the apps are in other repositories. Here a push to main is enough |
+- The setup script and the updater in the package look for releases here.
+- An app's version is the commit on `main` that last changed its folder.
 
-Keep the installer's app names, the release tag format and the list of files in a release. Installed updaters check them.
+An app whose checks here fail, or don't finish within 20 minutes, keeps its last released version. Without Central's own checks nothing goes out.
 
-Only suite releases may be marked **latest** here, because that is the one PCs download.
+**It is switched off.** The **Suite release** workflow builds and tests the package, but publishes only while the
+repository variable `SUITE_RELEASES` is `on`. Before the switch, all of these should be true:
+
+- Every check on `main` is green, including Suite release.
+- `node tools/sync.mjs --check` finds no differences, and nobody is still changing the old repositories.
+
+Try the package yourself with `python release/publish.py`. It writes to `dist/` and publishes nothing.
 
 ## 3. Move the PCs
 
-The old repository has to send them, because that is the only place they look.
+The old repository has to send them, because that is the only place they look. Steps 1 and 2 reach no installed PC.
 
-1. Publish a release here and install it on a test PC.
-2. In the old repository, publish one last release whose `updater.py` and `BusinessSuiteSetup.ps1` point here. A PC that installs it replaces its own updater, and from then on asks this repository.
-3. Stop the release schedule in the old repository, so nothing replaces that last release.
-4. On a PC that had the earlier version, read `Updates\status.txt` in the Business Suite folder. Wait for it to name a release from here.
+1. Set the variable `SUITE_RELEASES` to `on` under **Settings > Secrets and variables > Actions > Variables**. Then run **Suite release** from the Actions tab. The first release needs every app's checks to have passed.
+2. Install that release on a test PC with its own `BusinessSuiteSetup.ps1`. Open every app and make a backup.
+3. In Business-Central-storage-Backup, change the address in two lines and merge it. Its release job then sends that to every PC, and each PC looks here from its next check on.
 
-The updater refuses a release whose GitHub ID is lower than the last one it installed. The first release here must therefore
-be published again after the last one in the old repository.
+   | File | New line |
+   | --- | --- |
+   | `suite/updater.py` | `PROJECT = OWNER + '/Mainspring'` |
+   | `suite/BusinessSuiteSetup.ps1` | `$project = 'bartytime4life/Mainspring'` |
 
-**To go back** before step 2, do nothing: PCs never left the old repository. After step 2, publish a release here whose
-`updater.py` points to the old repository again, then a newer one there.
+4. When that release is out, disable **Windows suite installer** in the old repository's Actions tab, so nothing replaces it.
+5. Run **Suite release** here once more, with **Publish even if no app changed** ticked. The updater refuses a release made before the last one it installed, so PCs wait for this one.
+6. On a PC that had the earlier version, read `Updates\status.txt` in the Business Suite folder. It should list every app as current, under a release from here. Open apps restart once, when their pages are idle.
+
+**To go back** before step 3, set the variable to `off`. PCs never left the old repository, except the test PC.
+After step 3, the way back is a release from here whose updater has the old address again, so `ADDRESS` in
+`release/publish.py` has to change first.
+
+**PCs that run an app from a Git checkout** stop updating that app and show it as **deferred**, because the updater
+expects the app's own repository. Their files stay as they are. Install the suite normally on those PCs.
 
 ## 4. Retire the old repositories
 
@@ -82,4 +87,4 @@ be published again after the last one in the old repository.
 ## Not included
 
 - **Maintenance-** is an earlier version of Maintenance. The installer uses Maintenance. Its open [pull request 3](https://github.com/bartytime4life/Maintenance-/pull/3) adds GoDaddy hosting, which Maintenance doesn't have.
-- **Payroll** and **Employee-portal** are in `apps/`, but the installer, updater, daily backup and demo kit don't know them yet.
+- **Payroll** and **Employee-portal** are in `apps/`, but the installer, updater, daily backup and demo kit don't know them yet, so they aren't part of a release.
