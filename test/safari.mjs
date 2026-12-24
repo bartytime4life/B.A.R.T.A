@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { test } from "node:test";
 import { Builder, By, until } from "selenium-webdriver";
+import { ServiceBuilder } from "selenium-webdriver/safari.js";
 import { createServer } from "../server.mjs";
 import { place } from "../snapshot.mjs";
 import { createStore } from "../store.mjs";
@@ -38,6 +39,7 @@ function bootSimulator(t) {
     t.after(() => simctl("shutdown", udid));
   }
   simctl("bootstatus", udid);
+  console.log("Simulator booted", name);
   return udid;
 }
 
@@ -61,6 +63,13 @@ test("Native Safari dock on " + device, async (t) => {
   });
   await once(server, "listening");
   if (mobile) {
+    // Start the loopback driver before first boot puts the runner under load.
+    const service = new ServiceBuilder("/usr/bin/safaridriver")
+      .setStdio("inherit")
+      .build();
+    t.after(() => service.kill());
+    builder.usingServer(await service.start(120000));
+    console.log("SafariDriver ready");
     udid = bootSimulator(t);
     builder.withCapabilities({
       browserName: "safari",
@@ -95,8 +104,8 @@ test("Native Safari dock on " + device, async (t) => {
   }
 
   async function find(locator) {
-    const element = await driver.wait(until.elementLocated(locator), 10000);
-    return driver.wait(until.elementIsVisible(element), 10000);
+    const element = await driver.wait(until.elementLocated(locator), 30000);
+    return driver.wait(until.elementIsVisible(element), 30000);
   }
   async function click(text, tag = "button") {
     const element = await find(
@@ -116,7 +125,7 @@ test("Native Safari dock on " + device, async (t) => {
           "return document.querySelector('main').innerText.includes(arguments[0])",
           text,
         ),
-      10000,
+      30000,
       "Missing text: " + text,
     );
     // Mobile Safari's toolbars change the available height while scrolling.
