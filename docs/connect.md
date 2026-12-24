@@ -174,7 +174,25 @@ This command uses the configured local site ID and checks the export independent
 
 Put the absolute path to the intake folder on one line in `operations-drive.txt` beside `server.mjs`, then restart Operations. The open dashboard checks every minute while visible and outside the details drawer. Every report request and nightly review checks the folder too. Manual refresh reads it immediately. The banner identifies the source. Remove this setting and restart to disconnect. An explicit `--root` reads local files only.
 
-Each export must contain all four nonempty feeds. If any feed is missing or damaged, a local feed fails verification, or the export omits or changes any local revision, Operations shows local data with a warning. Exit code 2 signals this fallback in report mode. The two sources are never merged. The folder is read-only to Operations. It does not copy databases, upload private data, post transactions to other apps or confirm cloud delivery. Arrange for the originating site to deliver current exports. A mounted folder can contain cached files while offline.
+All four manifests must verify. The dashboard accepts a zero-record feed only when its local counterpart is also verified and empty. It names empty publishers in the banner. The standalone export check still requires transactions in every feed. If a feed is missing or damaged, a local feed fails verification, or the export omits or changes any local revision, Operations shows local data with a warning. Exit code 2 signals this fallback in report mode. The two sources are never merged. The dashboard reads the folder without writing to it.
+
+### Automatic export from the source PC
+
+Install one publisher job on the computer that owns the four local outboxes. Leave every app's database on local disk. Use a private, dedicated Google Drive for desktop folder with one publishing PC. Anyone with access to it can read the exported business records and their revision history.
+
+1. Confirm the local site in `operations-root.txt` and the existing Drive intake in `operations-drive.txt`. This installer uses those two files, independent of environment overrides. Check the signed-in Drive account and folder access before enabling transfers.
+2. In PowerShell, from Operations, run `.\Install-DriveExport.ps1 -Site your-site-id` with the ID from the local site.json. This performs a live export before scheduling. The task uses the current Windows login and installed Node.js. You can close the dashboard.
+3. In Task Scheduler, check **Operations - Drive export - your-site-id**. It runs every minute while signed in. Result 0 means the mounted files matched, 1 means the configuration or folder was unavailable, and 2 means a publisher was blocked. A mounted folder can contain cached files while offline. Confirm cloud delivery separately in Drive.
+
+To check individual publishers or retry now, run the same export from the checkout with the actual site ID and paths.
+
+```powershell
+node scripts/publish-drive.mjs "C:\Business Suite Data" "G:\My Drive\Production Intake" your-site-id
+```
+
+The exporter copies only verified numbered batches and the original manifests, publishing each manifest last. Existing batches must match exactly. A conflict stops that publisher while the others continue. Check both histories before resolving a conflict. The job never deletes business history or copies databases, drafts, controls or credentials. Keep optional financial evidence current as exports change.
+
+**Disconnect or update** by disabling and removing the named task in Task Scheduler. Its pinned code lives under `%LOCALAPPDATA%\Operations\DriveExport\your-site-id`. Remove that installation after the task stops. Reinstall to pick up a new version or changed paths. Removing the dashboard setting alone does not stop exports. Existing Drive files remain available until you manage them in Drive.
 
 ### Optional financial evidence
 

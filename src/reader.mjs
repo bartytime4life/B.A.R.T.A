@@ -258,7 +258,7 @@ function listBatches(manifest, site, module, present) {
 
 const empty = state => ({ state, batches: 0, records: 0, latestAt: null, issues: [], types: [] });
 
-function readModule(root, site, module) {
+function readModule(root, site, module, capture) {
   const dir = join(root, 'outbox', module);
   const missing = { feed: empty('missing'), events: [] };
   for (const folder of [join(root, 'outbox'), dir]) {
@@ -284,6 +284,7 @@ function readModule(root, site, module) {
       const body = readFile(join(dir, batch.name));
       check(body.length === batch.bytes, 'Byte count mismatch.');
       check(hash('sha256', body) === batch.sha256, 'SHA-256 mismatch.');
+      capture?.set(batch.name, body);
       const source = decode(body);
       check(!source.includes('\r'), 'Expected LF line endings.');
       const lines = source.replace(/\n$/, '').split('\n');
@@ -301,11 +302,22 @@ function readModule(root, site, module) {
     }
   }
   check(raw.equals(readFile(path)), 'Manifest changed during read. Refresh after publication.');
+  capture?.set('manifest.json', raw);
   return {
     feed: { state: 'verified', batches: batches.length, records: revisions.size, latestAt, issues: [],
       types: [...new Set(batches.map(f => f.type))] },
     events,
   };
+}
+
+// Return only bytes that passed the normal report reader, in publish order.
+export function captureOutbox(root, expectedSite, module) {
+  const { site, path } = openSite(root);
+  check(site.site === expectedSite && ownership.modules.includes(module), 'Unexpected export site or publisher.');
+  const files = new Map();
+  const { feed } = readModule(path, site, module, files);
+  check(feed.state === 'verified', 'Missing local outbox.');
+  return { files, records: feed.records };
 }
 
 export function readSnapshot(root) {
@@ -315,12 +327,13 @@ export function readSnapshot(root) {
 
 // A portable export contains only outboxes. The local installation supplies
 // the trusted site identity. Never use a synced folder as a live data root.
-export function readExport(root, folder) {
+export function readExport(root, folder, localFeeds = {}) {
   const site = readSite(root);
   check(isAbsolute(folder) && stat(folder)?.isDirectory(), 'Choose an existing absolute export folder, not a link.');
   const snapshot = readFeeds(folder, site);
   const incomplete = Object.entries(snapshot.feeds)
-    .filter(([, f]) => f.state !== 'verified' || !f.records)
+    .filter(([name, f]) => f.state !== 'verified' || (!f.records &&
+      !(localFeeds[name]?.state === 'verified' && localFeeds[name].records === 0)))
     .map(([name, f]) => name + ' (' + (f.state === 'verified' ? 'empty' : f.state) + ')');
   check(!incomplete.length, 'Export incomplete: ' + incomplete.join(', '));
   const exportId = hash('sha256', JSON.stringify(snapshot.events));
@@ -360,13 +373,16 @@ export function readProduction(root, folder) {
   if (!folder) return local;
   try {
     check(!Object.values(local.feeds).some(f => f.state === 'invalid'), 'Local feed failed verification.');
-    const remote = readExport(root, folder);
+    const remote = readExport(root, folder, local.feeds);
     check(isDeepStrictEqual(local.site, remote.site), 'Local site changed during refresh.');
     const key = e => JSON.stringify([e.module, e.type, e.id, e.rev]);
     const revisions = new Map(remote.events.map(e => [key(e), e]));
     check(local.events.every(e => isDeepStrictEqual(e, revisions.get(key(e)))),
       'Drive is behind or conflicts with local records.');
-    return { ...remote, drive: { active: true, message: 'Reading all four feeds from Google Drive.' } };
+    const empty = Object.keys(remote.feeds).filter(name => !remote.feeds[name].records);
+    const message = 'Reading all four feeds from Google Drive.' +
+      (empty.length ? ' No records published by ' + empty.join(', ') + '.' : '');
+    return { ...remote, drive: { active: true, message } };
   } catch (error) {
     return { ...local, drive: { active: false, message: 'Using local feeds. ' + reason(error) } };
   }
