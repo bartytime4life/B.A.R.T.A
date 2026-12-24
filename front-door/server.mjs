@@ -1,0 +1,97 @@
+import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+import { groups } from './lib/catalog.mjs';
+import { connection } from './lib/connection.mjs';
+import { Refused, Supervisor } from './lib/supervisor.mjs';
+
+const files = new Map([
+  ['/', ['index.html', 'text/html; charset=utf-8']], ['/style.css', ['style.css', 'text/css']],
+  ['/app.js', ['app.js', 'text/javascript']], ['/mark.svg', ['mark.svg', 'image/svg+xml']],
+].map(([path, [name, type]]) => [path, { type, body: readFileSync(join(import.meta.dirname, 'public', name)) }]));
+
+const headers = {
+  'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
+  'Cross-Origin-Resource-Policy': 'same-origin', 'Cross-Origin-Opener-Policy': 'same-origin', 'X-Frame-Options': 'DENY',
+  'Content-Security-Policy': "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+};
+
+export function buildServer(supervisor, { env = process.env } = {}) {
+  return createServer(async (req, res) => {
+    const send = (code, value, type = 'application/json') => {
+      res.writeHead(code, { ...headers, 'Content-Type': type });
+      res.end(type === 'application/json' ? JSON.stringify(value) : value);
+    };
+    try {
+      // Only pages opened from this computer, at this address, may ask or act.
+      const { port } = req.socket.address();
+      if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(req.headers.host)) return send(421, { error: 'Open Mainspring at 127.0.0.1.' });
+      const site = req.headers['sec-fetch-site'];
+      if (req.method === 'GET') {
+        if (req.url === '/api/status') {
+          if (site && site !== 'same-origin' && site !== 'none') return send(403, { error: 'Not allowed from another page.' });
+          return send(200, {
+            demo: supervisor.demo, groups, apps: await supervisor.status(),
+            connection: supervisor.demo ? { state: 'sample' } : connection(env),
+          });
+        }
+        const file = files.get(req.url);
+        return file ? send(200, file.body, file.type) : send(404, { error: 'Not found.' });
+      }
+      if (req.method !== 'POST') return send(405, { error: 'Not allowed.' });
+      if (req.headers.origin !== `http://${req.headers.host}` || (site && site !== 'same-origin'))
+        return send(403, { error: 'Not allowed from another page.' });
+      const [, action, id] = /^\/api\/(start|stop)\/([a-z]+)$/.exec(req.url) ?? [];
+      if (!action) return send(404, { error: 'Not found.' });
+      if (id === 'all') await (action === 'start' ? supervisor.startAll() : supervisor.stopAll());
+      else await supervisor[action](id);
+      send(200, { ok: true });
+    } catch (error) {
+      if (error instanceof Refused) return send(409, { error: error.message });
+      console.error(error);
+      if (!res.headersSent) send(500, { error: 'Something went wrong in Mainspring. Its window has the details.' });
+    }
+  });
+}
+
+function show(url) {
+  const [program, ...args] = { win32: ['rundll32.exe', 'url.dll,FileProtocolHandler'], darwin: ['open'] }[process.platform] ?? ['xdg-open'];
+  spawn(program, [...args, url], { stdio: 'ignore' }).on('error', () => console.log('Open', url)).unref();
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { values } = parseArgs({ options: { demo: { type: 'boolean' }, open: { type: 'boolean' } } });
+  const demo = values.demo ?? false;
+  const port = Number(process.env.MAINSPRING_PORT ?? (demo ? 4301 : 4300));
+  const url = `http://127.0.0.1:${port}`;
+  const supervisor = new Supervisor({ demo });
+  const server = buildServer(supervisor);
+  server.on('error', async error => {
+    if (error.code !== 'EADDRINUSE') throw error;
+    const { probe } = await import('./lib/probe.mjs');
+    if (await probe(port, /^Mainspring$/) === 'app') {
+      console.log('Mainspring is already open at', url);
+      if (values.open) show(url);
+      return;
+    }
+    console.error(`Port ${port} is in use by another program. Close it, or set MAINSPRING_PORT to another number.`);
+    process.exitCode = 1;
+  });
+  server.listen(port, '127.0.0.1', () => {
+    console.log(`Mainspring${demo ? ' with sample data' : ''} is open at ${url}`);
+    console.log('Keep this window open. Closing it also closes the apps started from Mainspring.');
+    if (values.open) show(url);
+  });
+  let leaving = false;
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(signal, async () => {
+    if (leaving) return;
+    leaving = true;
+    server.close();
+    server.closeAllConnections();
+    await supervisor.close();
+    process.exit();
+  });
+}
