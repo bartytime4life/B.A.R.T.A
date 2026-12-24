@@ -17,7 +17,7 @@ import watchUpdates from './suite-restart.cjs'
 import drafts from './suite-drafts.cjs'
 import requestStartupBackup from './central-backup.cjs'
 
-const assets=new Map(['index.html','app.js','domain.js','style.css'].map(file=>[
+const assets=new Map(['index.html','app.js','domain.js','programs.js','style.css'].map(file=>[
   file==='index.html'?'/':'/'+file,
   [readFileSync(new URL('./public/'+file,import.meta.url)),file.endsWith('js')?'text/javascript':file.endsWith('css')?'text/css':'text/html']
 ]))

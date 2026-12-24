@@ -1,4 +1,5 @@
 import {status,earned,csv,qualified,everyone,managerActions} from './domain.js'
+import {types,programs} from './programs.js'
 const $=s=>document.querySelector(s)
 const dialog=$('dialog')
 let sessionTimer
@@ -13,6 +14,7 @@ const paths={
   Assignments:'M9 5H5v16h14V5h-4M9 3h6v4H9zM8 14l3 3 5-6',
   People:'M15 21v-2a6 5 0 0 0-12 0v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4q5 3 0 7M17 15q5 1 4 6',
   Courses:'M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15',
+  Library:'M4 3h4v18H4zM10 3h4v18h-4zM16 5l4-1 3 16-4 1z',
   Matrix:'M3 4h18v16H3zM3 9h18M9 4v16M12 14l2 2 4-4',
   History:'M3 11a9 9 0 1 1 2 7M3 4v7h6M12 7v6l4 2',
   Overdue:'M12 3 2 21h20zM12 10v4m0 3v.2',
@@ -21,7 +23,7 @@ const paths={
   plus:'M12 5v14M5 12h14',export:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5'
 }
 const icon=k=>`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`
-const entries=['record','assign','person','course','class']
+const entries=['record','assign','person','course','class','adopt']
 function allowed(action){
   const role=data?.user?.role
   return managerActions.includes(action)?role==='manager':role!=='viewer' || !entries.includes(action)
@@ -36,6 +38,9 @@ const progress=p=>{
   return `<span>${h}${p.goal?' / '+p.goal:''} h</span> ${p.goal?`<progress max="${p.goal}" value="${h}"></progress>`:'<small>No goal</small>'}`
 }
 function rows(){
+  if(page==='Library') return programs.filter(p=>(!filter || !p.types || p.types.includes(filter)) &&
+    [p.name,p.who,p.basis,...p.lessons.map(l=>l[0])].join(' ').toLowerCase().includes(query.toLowerCase().trim()))
+    .sort((a,b)=>filter?!a.types-!b.types:0)
   const set={Overview:'assignments',Assignments:'assignments',Courses:'courses',People:'people',Matrix:'people',History:'records'}[page]
   return data[set].filter(r=>{
     if(page==='Overview') return states.indexOf(status(r,data.today))<2
@@ -92,11 +97,33 @@ function requirements(){
     ${btn('require','Add requirement','outline')}</header>${table(['Role','Course','Time to finish',''],list.map(r=>[esc(r.role),esc(course(r.course).name)+(course(r.course).archived?'<small>Archived</small>':''),
       r.days+' days',btn('unrequire:'+r.id,'Remove','outline')]),'No required courses yet.')}</section>`
 }
+const renews=days=>days?'Every '+days+' days':'One time'
+// A program and its course are linked by title.
+const programCourse=p=>data.courses.find(c=>c.name.toLowerCase()===p.name.toLowerCase())
+const adopt=p=>{
+  const c=programCourse(p)
+  return c?`<span class="badge s${c.archived?4:3}">${c.archived?'Archived course':'In Courses'}</span>`:btn('adopt:'+programs.indexOf(p),'Add to Courses','outline')
+}
+function library(list){
+  return table(['Program','Basis','CE hours','Renewal',''],list.map(p=>[
+    btn('program:'+programs.indexOf(p),esc(p.name)+'<small>'+esc(p.who)+'</small>','plain title'),p.basis,p.hours,renews(p.days),adopt(p)
+  ]),'No programs match.')
+}
+function lesson(p){
+  return `<p>${esc(p.who)} · ${p.hours} h · ${renews(p.days)}</p>
+    <div class="actions">${adopt(p)}${btn('print','Print lesson','outline')}</div>
+    <div class="lesson"><p><b>${p.basis}.</b> ${esc(p.rule)}${p.url?` <a href="${esc(p.url)}" target="_blank" rel="noreferrer">Source ↗</a>`:''}</p>
+    ${p.lessons.map(([title,text],i)=>`<h3>${i+1}. ${esc(title)}</h3><p>${esc(text)}</p>`).join('')}
+    <h3>Practical check</h3><p>${esc(p.check)}</p>
+    <h3>Questions and answers</h3><ol>${p.quiz.map(([q,a])=>`<li>${esc(q)}<small>${esc(a)}</small></li>`).join('')}</ol>
+    <small>Starter content. Add your own procedures, contacts and state rules, and have someone qualified review it before use.</small></div>`
+}
 function results(){
+  if(page==='Library') return library(rows())
   if(page==='Matrix') return matrixTable()
   const list=rows()
   if(page==='People') return table(['Learner','Company',year()+' CE hours','Courses',''],list.map(p=>[name(p),esc(p.company)||'Employee',progress(p),data.assignments.filter(a=>!a.ended && a.person===p.id).length,btn('profile:'+p.id,'Transcript','outline')]))
-  if(page==='Courses') return table(['Course','CE hours','Renewal','Learners',''],list.map(c=>[btn('roster:'+c.id,esc(c.name),'plain title'),c.hours,c.days?'Every '+c.days+' days':'One time',active(c.id).length,c.archived?btn('restore:course-'+c.id,'Restore','outline'):'<span class="actions">'+btn('assign:'+c.id,'Assign','outline')+btn('class:'+c.id,'Record class','outline')+'</span>']))
+  if(page==='Courses') return table(['Course','CE hours','Renewal','Learners',''],list.map(c=>[btn('roster:'+c.id,esc(c.name),'plain title'),c.hours,renews(c.days),active(c.id).length,c.archived?btn('restore:course-'+c.id,'Restore','outline'):'<span class="actions">'+btn('assign:'+c.id,'Assign','outline')+btn('class:'+c.id,'Record class','outline')+'</span>']))
   if(page==='History') return history(list)
   return assignments(list)
 }
@@ -168,7 +195,7 @@ function account(){
 function filters(){
   const [label,all,options]={
     Assignments:['Filter status','All open',states],People:['Show','Active',['Archived']],Courses:['Show','Active',['Archived']],
-    Matrix:['Filter role','All roles',roles()]
+    Library:['Business type','All business types',types],Matrix:['Filter role','All roles',roles()]
   }[page] ?? []
   return options?`<select aria-label="${label}"><option value="">${all}</option>${options.map(s=>`<option ${filter===s?'selected':''}>${esc(s)}</option>`).join('')}</select>`:''
 }
@@ -188,10 +215,10 @@ function render(){
       ${credentials(data.setup?'setup':'login')}</section>`
     return
   }
-  $('nav').innerHTML=Object.keys(paths).slice(0,6).map(k=>btn(k,icon(k)+k,k===page?'active':'')).join('')
+  $('nav').innerHTML=Object.keys(paths).slice(0,7).map(k=>btn(k,icon(k)+k,k===page?'active':'')).join('')
   $('#mode').textContent=data.demo?'Sample data · resets on exit':'Signed in as '+data.user.login
   if(!data.demo) $('nav').innerHTML+=btn('account','Account')
-  const primary=!data.people.length||page==='People'?['person','Add person']:!data.courses.length||page==='Courses'?['course','Add course']:['assign','Assign training']
+  const primary=!data.people.length||page==='People'?['person','Add person']:!data.courses.length||['Courses','Library'].includes(page)?['course','Add course']:['assign','Assign training']
   $('main').innerHTML=`<header><div><div class="eyebrow">Continuing education &amp; training</div><h1>${page}</h1><small>${fmt(data.today,true)}</small></div>
   <div class="actions">${page==='Overview'?'':btn('export',icon('export')+'CSV','outline')}${page==='People'?btn('import','Import CSV','outline'):''}${btn(primary[0],icon('plus')+primary[1],'primary')}</div></header>
   ${page==='Overview'?overview():`<section class="panel"><header><input type="search" placeholder="Search ${page.toLowerCase()}…" aria-label="Search" value="${esc(query)}">
@@ -313,6 +340,7 @@ function download(){
     })]],
     Assignments:[['Learner ID','Name','Course','Due','Last pass','Status'],r=>[r.person,person(r.person).name,course(r.course).name,r.due,r.passed,status(r,data.today)]],
     People:[['ID','Name','Role','Contractor','Annual goal',year()+' hours'],p=>[p.id,p.name,p.role,p.company,p.goal,earned(data.records,p.id,year())]],
+    Library:[['Program','For','Basis','Hours','Renewal days','Rule','Source','Business types'],p=>[p.name,p.who,p.basis,p.hours,p.days,p.rule,p.url,(p.types||['All']).join('; ')]],
     Courses:[['ID','Course','Hours','Renewal days'],c=>[c.id,c.name,c.hours,c.days]],
     History:[['Date','Learner ID','Name','Course','Result','Hours','Instructor','Evidence','Renew by','Voided'],r=>[r.day,r.person,person(r.person).name,course(r.course).name,r.outcome,r.voided?0:r.hours,r.instructor,r.evidence,r.voided?'':r.renewal,r.voided]]
   }[page]
@@ -386,11 +414,30 @@ document.addEventListener('click',async e=>{
       ${btn('print','Print transcript','primary')}`)
     return
   }
-  if(action==='roster'){
-    const c=course(id),list=active(id)
+  if(action==='program'){
     dialog.classList.add('wide')
-    show(esc(c.name),`<p>${c.hours} h · ${c.days?'Renews every '+c.days+' days':'One time'} · ${list.filter(a=>qualified(a,data.today)).length} of ${list.length} qualified today${c.archived?' · Archived':''}</p>
-      <div class="actions">${c.archived?'':btn('class:'+id,'Record class','outline')+btn('assign:'+id,'Assign','outline')}${btn('course:'+id,'Edit','outline')}
+    return show(esc(programs[id].name),lesson(programs[id]))
+  }
+  if(action==='adopt'){
+    const {name,hours,days}=programs[id],button=e.target.closest('button')
+    button.disabled=true
+    try{
+      await request({action:'course',version:data.version,name,hours,days})
+      if(!data.user) return render()
+      if($('#results')) $('#results').innerHTML=results()
+      if(dialog.open) show(esc(name),lesson(programs[id]))
+      notify('Added to Courses')
+    }catch(err){
+      button.disabled=false
+      notify(err.message)
+    }
+    return
+  }
+  if(action==='roster'){
+    const c=course(id),list=active(id),program=programs.findIndex(p=>p.name.toLowerCase()===c.name.toLowerCase())
+    dialog.classList.add('wide')
+    show(esc(c.name),`<p>${c.hours} h · ${renews(c.days)} · ${list.filter(a=>qualified(a,data.today)).length} of ${list.length} qualified today${c.archived?' · Archived':''}</p>
+      <div class="actions">${program<0?'':btn('program:'+program,'Open lesson','outline')}${c.archived?'':btn('class:'+id,'Record class','outline')+btn('assign:'+id,'Assign','outline')}${btn('course:'+id,'Edit','outline')}
       ${btn((c.archived?'restore':'archive')+':course-'+id,c.archived?'Restore':'Archive','outline')}</div>${assignments(list,true)}`)
     return
   }
@@ -420,6 +467,11 @@ document.addEventListener('input',e=>{
   } else return
   $('#results').innerHTML=results()
 })
+function notify(text){
+  $('#notice').textContent=text
+  clearTimeout(timer)
+  timer=setTimeout(()=>$('#notice').textContent='',2400)
+}
 async function request(payload){
   const response=await fetch('/api',payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{})
   const result=await response.json()
@@ -450,9 +502,7 @@ document.addEventListener('submit',async e=>{
     if(!['change','end','void'].includes(payload.action)) query=filter=''
     render()
     if(payload.action==='invite') account()
-    $('#notice').textContent=payload.action==='import'?'People added: '+(data.people.length-before):'Saved'
-    clearTimeout(timer)
-    timer=setTimeout(()=>$('#notice').textContent='',2400)
+    notify(payload.action==='import'?'People added: '+(data.people.length-before):'Saved')
   }catch(err){
     if(form.isConnected) form.querySelector('[role=alert]').textContent=err.message
   }finally{save.disabled=false}

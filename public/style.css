@@ -174,3 +174,11 @@ td:has(.actions) .actions{width:100%}
 td:has(.actions) .outline{flex:1;white-space:nowrap}
 td:has(.actions):before{display:none}
 }
+.lesson{display:grid;gap:8px;max-width:76ch}
+.lesson h3{margin:12px 0 0;font-size:16px}
+.lesson a{color:var(--green)}
+.lesson ol{margin:0;padding-left:20px;display:grid;gap:10px}
+td .title{display:block}
+td[data-label="Program"]:before{display:none}
+td[data-label="Program"]{text-align:left}
+.outline{white-space:nowrap}
