@@ -124,7 +124,7 @@ The dock shares a folder with six other apps. These pictures come from one real 
 
 ![All work in Workflow, five open tasks: match a dock arrival, verify customer billing, pack and ship a sale, send a packed shipment, and pack and ship another sale whose parts are still open.](images/suite-workflow.png)
 
-Three more come with the suite: Maintenance, Compliance & Safety, and Continuing Education & Training. [What they're for](suite.md#three-more-in-the-suite)
+Four more come with the suite: Maintenance, Compliance & Safety, Continuing Education & Training, and Payroll. [What they're for](suite.md#four-more-in-the-suite)
 
 ---
 

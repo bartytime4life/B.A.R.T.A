@@ -1,12 +1,12 @@
 # The suite
 
-Shipping & Receiving belongs to a suite of ten apps for a small business that makes or sells things. Each one does one job. Seven of them share a folder and pass each other what they know. The other three keep to themselves. You can start with two and add the rest when you need them.
+Shipping & Receiving belongs to a suite of eleven apps for a small business that makes or sells things. Each one does one job. Seven of them share a folder and pass each other what they know. The other four keep their own records. You can start with two and add the rest when you need them.
 
-![Map of the suite. Purchasing Manager sends orders to expect and gets back what arrived. Production Demand Desk sends sales to ship and gets back what left or returned. Accounting sends ship-to addresses and gets back what to invoice. Sales, Operations and Workflow read what happened. Maintenance, Compliance & Safety, and Continuing Education & Training come with the suite and keep to themselves.](images/suite-map.png)
+![Map of the suite. Purchasing Manager sends orders to expect and gets back what arrived. Production Demand Desk sends sales to ship and gets back what left or returned. Accounting sends ship-to addresses and gets back what to invoice. Sales, Operations and Workflow read what happened. Maintenance, Compliance & Safety, Continuing Education & Training, and Payroll come with the suite and keep their own records.](images/suite-map.png)
 
 - [One order, start to finish](#one-order-start-to-finish)
 - [Connect them](#connect-them)
-- [Three more in the suite](#three-more-in-the-suite)
+- [Four more in the suite](#four-more-in-the-suite)
 - [The backup behind them all](#the-backup-behind-them-all)
 - [Who keeps what](#who-keeps-what)
 - [Phones and other computers](#phones-and-other-computers)
@@ -125,17 +125,20 @@ Under **Team**, choose who has which duty.
 
 [Its own guides](https://github.com/bartytime4life/Workflow/blob/main/docs/README.md) · [A tour of Workflow](https://github.com/bartytime4life/Workflow/blob/main/docs/tour.md)
 
-## Three more in the suite
+## Four more in the suite
 
-The installer brings these too. They keep their own records and don't use the shared folder, so there's nothing to connect. Each can also send tasks to Workflow, if you set that up as its own guide describes.
+The installer brings these too. They keep their own records and don't use the shared folder, so there's nothing to connect. If you like, each can send tasks to Workflow, and Maintenance can warn you when the person on a job isn't qualified in Training. Their own guides show how to set that up.
 
 | App | What it's for | Opens at |
 | --- | --- | --- |
 | [Maintenance](https://github.com/bartytime4life/Maintenance/blob/main/docs/README.md) | Equipment, work orders, spare parts and downtime | <http://127.0.0.1:4388> |
-| [Compliance & Safety](https://github.com/bartytime4life/compliance-safety#readme) | Incidents, hazards, inspections, and duties that come around again | <http://127.0.0.1:4410> |
+| [Compliance & Safety](https://github.com/bartytime4life/compliance-safety/blob/main/docs/README.md) | Incidents, hazards, inspections, and duties that come around again | <http://127.0.0.1:4410> |
 | [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training/blob/main/docs/README.md) | Who has passed what, and when it has to be renewed | <http://127.0.0.1:4400> |
+| [Payroll](https://github.com/bartytime4life/Payroll#readme) | Hours, pay and payroll taxes, approved by a second person | <http://127.0.0.1:4420> |
 
 At a dock, a door that won't close is a job for Maintenance. A blocked fire exit goes into Compliance & Safety. And Training knows whose lift truck evaluation is due.
+
+Payroll is the newest. It doesn't move money or file tax forms, and its own guide asks you to run it beside your current payroll first. If it isn't in your Start menu, [add it](updates.md#add-an-app-thats-new-in-the-suite).
 
 ## The backup behind them all
 
@@ -190,6 +193,6 @@ The apps don't lean on each other. If one is closed, late or not installed, the 
 | Production Demand Desk | Receives, and returns goods to vendors | No sales to ship. If its files are incomplete, packing and pickup for sales pause |
 | Accounting | Does everything | No customer list to choose from, and no invoices |
 | Sales, Operations or Workflow | Does everything | Nothing. They only read |
-| Maintenance, Compliance & Safety or Training | Does everything | Nothing. They don't use the shared folder |
+| Maintenance, Compliance & Safety, Training or Payroll | Does everything | Nothing. They don't use the shared folder |
 
 If a file in the shared folder is damaged, the app that reads it keeps the last good records on screen and names the file. [What to do then](troubleshooting.md#messages-at-the-top-of-the-page)

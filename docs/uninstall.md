@@ -5,7 +5,7 @@ There's no single uninstall button yet, and nothing appears under **Settings →
 ![Taking it off a PC. Make a last backup, close the apps, delete two scheduled tasks, delete the programs, clear the settings. Keep your records and your backups.](images/uninstall.png)
 
 > [!NOTE]
-> These steps come from what the installer's own scripts put in place. We haven't yet tried them from start to finish on a Windows PC.
+> On December 24, 2026, a script did steps 1 to 4 on a clean Windows machine at GitHub, signed in as an ordinary user. Nothing of the suite was left running, and the records and backups outside the program folders were still there. Nobody has done it by hand on an ordinary office PC yet, so look at each folder before you delete it.
 
 **Only want to stop using this app?** You don't need any of this. Close its window and leave it closed. To take away this app but keep the others, go to [Remove only this app](#remove-only-this-app).
 
@@ -57,11 +57,16 @@ Paste each of these into the address bar of File Explorer, check what's there, a
 
 If your apps were already in another folder when you ran the installer, it left them there. Delete that folder instead.
 
+Two more folders can be left over. Delete them too, unless you use Python or rclone for something else:
+
+- `%LOCALAPPDATA%\pip` holds parts that Python downloaded.
+- `%APPDATA%\rclone` holds the desk's sign-in to Google Drive, OneDrive or Dropbox, if you connected one.
+
 ## 5. Clear the settings
 
 1. Press **Start**, type **environment**, and open **Edit environment variables for your account**.
 2. Under **User variables**, delete the names ending in `_DATA_ROOT`: `SHIPPING`, `PURCHASING`, `DESK`, `LEDGER`, `SALES`, `OPERATIONS` and `WORKFLOW`.
-3. Delete `DESK_POS_TOKEN` and `SALES_DESK_ID` too. If they're there, also delete `PUBLIC_ORIGIN`, `SUITE_QWEN_MODEL`, and any name that starts with `CMMS_`, `SAFETY_`, `TRAINING_`, `WF_` or `CENTRAL_`.
+3. Delete `DESK_POS_TOKEN` and `SALES_DESK_ID` too. If they're there, also delete `PUBLIC_ORIGIN`, `SUITE_QWEN_MODEL`, and any name that starts with `CMMS_`, `SAFETY_`, `TRAINING_`, `PAYROLL_`, `WF_` or `CENTRAL_`.
 
 If phones used the apps, stop the [secure address](suite.md#phones-and-other-computers) too, and remove its certificate from them.
 
@@ -77,13 +82,15 @@ These are your business records. Many must be kept for years, so ask your accoun
 | `%USERPROFILE%\.sales`, or an older folder ending in `-sales` | Quotes and orders from Sales |
 | `%USERPROFILE%\.workflow` | Tasks and notes from Workflow |
 | `%USERPROFILE%\.maintenance-desk` | Equipment, work orders and spare parts from Maintenance |
-| `%USERPROFILE%\Business Suite Data` | Incidents and inspections from Compliance & Safety, and training records |
+| `%USERPROFILE%\Business Suite Data` | Incidents and inspections from Compliance & Safety, training records, and the wages and taxes in Payroll |
 
-To read them again one day, install the suite and point it at the same folder. What this app shared is also [readable without the app](your-data.md).
+What this app shared is [readable without the app](your-data.md).
+
+**Coming back one day?** Install the suite again and give **Connect the apps** the same shared folder. Records that you left in place are used again. If you deleted some, put back the records of every app before you open any, not only this one's. [Where each folder goes](backup-and-restore.md#open-a-backup-of-the-whole-suite)
 
 ## 7. Your backups
 
-`%USERPROFILE%\Central Storage Backups` holds a ZIP for each backup and the forms that weren't saved. They aren't encrypted, and each ZIP holds everything. Move one to a safe place. Delete the rest once you're sure, including any copies in Google Drive, OneDrive or Dropbox.
+`%USERPROFILE%\Central Storage Backups` holds a ZIP for each backup and the forms that weren't saved. They aren't encrypted, and each ZIP holds everything. Move one to a safe place. Delete the rest once you're sure. If you sent copies to Google Drive, OneDrive or Dropbox, they're in `Central Storage Backups` and `Business Suite Drafts` there.
 
 Each browser also kept unsaved forms. To clear them, open the browser's settings, search for **site data**, and remove what it holds for `127.0.0.1`.
 
@@ -102,7 +109,7 @@ If you only want it out of the way, leave the folder where it is and don't start
 
 Running the suite's installer again puts this app back.
 
-**Want to take off one of the others?** Follow its own guide: [Sales](https://github.com/bartytime4life/Sales/blob/main/docs/uninstall.md), [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/help/uninstall.md), [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/uninstall.md), [Accounting](https://github.com/bartytime4life/Accounting/blob/main/docs/uninstall.md), [Operations](https://github.com/bartytime4life/Operations/blob/main/docs/uninstall.md), [Workflow](https://github.com/bartytime4life/Workflow/blob/main/docs/uninstall.md), [Maintenance](https://github.com/bartytime4life/Maintenance/blob/main/docs/uninstall.md) or [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training/blob/main/docs/uninstall.md). For Compliance & Safety, follow [the steps in the backup's guide](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/uninstall.md#remove-one-app-completely).
+**Want to take off one of the others?** Follow its own guide: [Sales](https://github.com/bartytime4life/Sales/blob/main/docs/uninstall.md), [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/help/uninstall.md), [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/uninstall.md), [Accounting](https://github.com/bartytime4life/Accounting/blob/main/docs/uninstall.md), [Operations](https://github.com/bartytime4life/Operations/blob/main/docs/uninstall.md), [Workflow](https://github.com/bartytime4life/Workflow/blob/main/docs/uninstall.md), [Maintenance](https://github.com/bartytime4life/Maintenance/blob/main/docs/uninstall.md), [Compliance & Safety](https://github.com/bartytime4life/compliance-safety/blob/main/docs/uninstall.md) or [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training/blob/main/docs/uninstall.md). For Payroll, follow [the general steps](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/uninstall.md#remove-one-app-completely).
 
 **Did you install only this app from a ZIP?** Then delete its folder. If no other app on the PC uses Central Storage Backup, delete its task too, as in [step 3](#3-delete-the-scheduled-tasks), and the folder `Business-Central-storage-Backup` beside this app's. Your shared folder stays.
 
