@@ -1,5 +1,7 @@
 # Mainspring
 
+**B.A.R.T.A**: Business Automation, Reporting & Transformation Architecture
+
 Every Business Suite app in one repository.
 
 **[Try them all from one page](front-door/README.md)** with sample data.

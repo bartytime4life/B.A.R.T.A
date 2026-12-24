@@ -13,9 +13,11 @@
 body,h1,h2,h3,p,ul,pre { margin:0; padding:0 }
 [hidden] { display:none!important }
 header { background:var(--forest); color:#e6f3ed; padding:18px max(24px,calc(50vw - 480px)); display:flex; flex-wrap:wrap; gap:12px 24px; align-items:center }
-.brand { display:flex; align-items:center; gap:12px }
+.brand { flex:1 1 320px; display:flex; align-items:center; gap:12px }
 h1 { font-size:23px; font-weight:650; letter-spacing:-.035em; color:#fff }
-.mode { font-size:14px; color:#cdf58b }
+.maker { font-size:13px; color:#b9d3c9 }
+.maker b { margin-right:6px; font-weight:650; letter-spacing:.04em; color:#fff }
+.mode { order:1; flex-basis:100%; font-size:14px; color:#cdf58b }
 .all { margin-left:auto; display:flex; gap:10px }
 main { max-width:1008px; margin:0 auto; padding:26px 24px 60px }
 .summary { font-size:19px; font-weight:600; letter-spacing:-.015em }
