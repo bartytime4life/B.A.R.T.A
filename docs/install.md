@@ -16,7 +16,9 @@ Turn on disk encryption, such as BitLocker, on the computer that holds them.
 node backup.mjs "E:\Private backups"
 ```
 
-This makes a checked copy, also while Payroll is running. The copy holds names and wages and is **not encrypted**, so keep it on an encrypted drive. Central Storage Backup does not include Payroll yet.
+This makes a checked copy, also while Payroll is running. The copy holds names and wages and is **not encrypted**, so keep it on an encrypted drive.
+
+On a PC with the Business Suite, an up-to-date [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) also includes Payroll's records in its daily backup. Open Central, choose **Back up now**, and check that **Databases in last verified set** lists `payroll.sqlite` before you rely on it. Its ZIPs are **not encrypted** either, and neither is a second copy in a cloud folder, so check who can open them. If you set `PAYROLL_HOME`, make it a Windows user variable, or the daily backup won't see it.
 
 ## Restore or move
 
