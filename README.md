@@ -1,4 +1,27 @@
+<p align="center">
+  <a href="docs/tour.md"><img width="100%" src="docs/banner.png" alt="Continuing Education &amp; Training. Whose renewal is still open? Desktop and phone views with fictional records."></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/bartytime4life/Continuing-Education-Training/actions/workflows/checks.yml"><img src="https://github.com/bartytime4life/Continuing-Education-Training/actions/workflows/checks.yml/badge.svg?branch=main" alt="Continuing Education &amp; Training checks on main"></a>
+  <a href="docs/demo.html"><img src="https://img.shields.io/badge/interactive_demo-offline-07685c" alt="Offline interactive demo"></a>
+  <a href="docs/brief.pdf"><img src="https://img.shields.io/badge/customer_brief-PDF-225675" alt="Printable customer brief"></a>
+  <a href="#try-the-sample"><img src="https://img.shields.io/badge/Node.js-24%2B-24654b" alt="Node.js 24 or newer for the full app"></a>
+</p>
+
+<p align="center">
+  <b><a href="docs/tour.md">Take the tour</a></b> ·
+  <b><a href="docs/demo.html">Interactive example</a></b> ·
+  <b><a href="docs/brief.pdf">One-page PDF</a></b> ·
+  <b><a href="#try-the-sample">Run the sample app</a></b> ·
+  <b><a href="docs/compact.png">Phone view</a></b>
+</p>
+
 # Continuing Education & Training
+
+**Did the assessment move the deadline?** Compare a retry with a pass and see what changes on a learner’s transcript.
+
+[Try the offline example](docs/demo.html). Choose **Download raw file** on GitHub and open the saved HTML in your browser. It uses fictional records and needs no account or installation.
 
 A multi-user training register for a small business. See whose training is overdue, record a practical assessment, and print an individual transcript. Track employees and contractors in the same workspace.
 
