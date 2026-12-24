@@ -2,6 +2,18 @@
 
 This tour uses the built-in demo. Prairie Cycle Works, its customers and all its orders are fictional. To follow along, [start the demo](../README.md#try-it-in-two-minutes).
 
+## Take the customer call
+
+Choose **Start guided tour** in the sample workspace or [launch the eight chapters](http://127.0.0.1:4361/#tour) while the demo is running. Allow about three minutes. The simulations leave your orders untouched and contact no other apps.
+
+Replay the $9,200 booking, switch the calendar from dollars to orders and find Flint Hills. Follow the wheel sets through Purchasing. Then compare the dock’s count with production’s count before you answer the customer.
+
+<img src="images/guided-dispatch.png" width="860" alt="Four of ten bikes shipped. Demand Desk counted those same four, leaving six to deliver.">
+
+Compare the balance before and after a damaged return. Select each app in **The suite** to see who can confirm delivery, review an invoice or investigate a discrepancy.
+
+Use the chapter list or phone menu to jump ahead. The left and right arrow keys move between chapters. Press **Esc** to leave. After inspecting a sample order or reading the call guide, close the panel and choose **Resume tour** to return to your chapter in the same tab. Reloading resets your place.
+
 ## The day starts here
 
 <img src="images/orders.png" alt="Order list with booked value, open quotes and orders due within seven days above eight orders" width="860">

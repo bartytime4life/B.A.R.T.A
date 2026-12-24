@@ -12,6 +12,8 @@ The brief and interactive review illustrate the fictional Prairie Cycle Works de
 
 Start **Demo.cmd** or run `node server.mjs --demo`. Open [the local demo](http://127.0.0.1:4361/) and try these three conversations before changing the sample orders.
 
+For a guided first call, choose **Start guided tour** in the sample workspace. Replay the booking, check the wheel sets and compare the shipment with the production count. Exit at any time and choose **Resume tour** to continue in the same tab.
+
 ### Flint Hills Outfitters wants a delivery date
 
 **Look up SO-1008.** Match the ten Trail 29 bikes to production record **DS-0001** and shipment **SH-0001**. Four have shipped. Open **Materials & purchasing** and follow the two wheel sets from **MR-1001** through **PR-1001** to **PO-4001**.

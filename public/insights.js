@@ -71,12 +71,25 @@ export function summaryCards(model,{money,icon},selected) {
     </section>`;
 }
 
-export function insights(model,{money,esc,icon,date}) {
-  const {schedule,customers,sent,value,due}=model;
+export function calendar(model,{money,date},group='measure') {
+  const {schedule}=model;
   const max=Math.max(1,...schedule.map(d=>sum(d.rows)));
   const countMax=Math.max(1,...schedule.map(d=>d.rows.length));
   const bar=(ratio,mode)=>`<svg class="${mode}" viewBox="0 0 60 56" preserveAspectRatio="none" aria-hidden="true"><rect x="0" width="60" y="${54-ratio*52}" height="${2+ratio*52}" rx="3"/></svg>`;
   const compact=new Intl.NumberFormat('en-US',{notation:'compact',style:'currency',currency:'USD',maximumFractionDigits:1});
+  return `<div class="between wrap"><h2>Delivery calendar</h2><div class="chart-mode" role="group" aria-label="Chart measure">
+        <label><input type="radio" name="${group}" value="value" checked><span>Value</span></label>
+        <label><input type="radio" name="${group}" value="count"><span>Orders</span></label></div></div>
+      <p>Open bookings due through ${date(new Date(model.today+6*day).toISOString().slice(0,10))}, including overdue orders</p>
+      <div class="calendar">${schedule.map(({rows,label},i)=>`<button data-day="${i}" ${rows.length?'':'disabled'}
+        aria-pressed="false" aria-label="${label}, ${rows.length} orders, ${money(sum(rows))}" title="${rows.length} orders · ${money(sum(rows))}">
+        <b class="by-value">${rows.length?compact.format(sum(rows)/100):'—'}</b><b class="by-count">${rows.length}</b>
+        ${bar(sum(rows)/max,'by-value')}${bar(rows.length/countMax,'by-count')}
+        ${label}</button>`).join('')}</div>`;
+}
+
+export function insights(model,{money,esc,icon,date}) {
+  const {schedule,customers,sent,value,due}=model;
   const rank=c=>`<details class="rank"><summary>
     <span class="between"><b>${esc(c.name)}</b><strong>${money(c.total)}</strong></span>
     ${meter([[c.total,'#16765e']],customers[0].total)}
@@ -95,16 +108,8 @@ export function insights(model,{money,esc,icon,date}) {
           '<small>Balance unavailable until records agree.</small>'}`;
     }).join('')}</button>`;
   return `<section class="analytics">
-    <div class="card report week"><div class="between wrap"><h2>Delivery calendar</h2>
-      <div class="chart-mode" role="group" aria-label="Chart measure">
-        <label><input type="radio" name="measure" value="value" checked><span>Value</span></label>
-        <label><input type="radio" name="measure" value="count"><span>Orders</span></label></div></div>
-      <p>Open bookings due through ${date(new Date(model.today+6*day).toISOString().slice(0,10))}, including overdue orders</p>
-      <div class="calendar">${schedule.map(({rows,label},i)=>`<button data-day="${i}" ${rows.length?'':'disabled'}
-        aria-pressed="false" aria-label="${label}, ${rows.length} orders, ${money(sum(rows))}" title="${rows.length} orders · ${money(sum(rows))}">
-        <b class="by-value">${rows.length?compact.format(sum(rows)/100):'—'}</b><b class="by-count">${rows.length}</b>
-        ${bar(sum(rows)/max,'by-value')}${bar(rows.length/countMax,'by-count')}
-        ${label}</button>`).join('')}</div>
+    <div class="card report week">
+      ${calendar(model,{money,date})}
       <div class="between wrap"><div class="agenda">${due.length?'Select a day to see its orders.':'No outstanding orders due this week.'}</div>
       <button class="link" data-filter="due">View due orders ${icon('arrow')}</button></div>
       ${schedule.map(({rows},i)=>`<div hidden id="day-${i}">${rows.map(orderLink).join('')}</div>`).join('')}

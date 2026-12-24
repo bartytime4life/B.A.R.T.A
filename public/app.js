@@ -133,7 +133,30 @@ async function start() {
   const session = await api('session');
   if (!session.user) return auth(session.setup);
   await refresh();
+  if(data.demo && location.hash==='#tour') await launchTour();
 }
+
+let tourStep=0;
+async function launchTour() {
+  if(!data?.demo || drawer.open || $('#sales-tour')) return;
+  const {present}=await import('./tour.js');
+  const label=step=>{
+    tourStep=step;
+    const start=$('[data-action="walkthrough"]');
+    if(start) start.innerHTML=(step?'Resume tour':'Start guided tour')+' '+icon('arrow');
+  };
+  await present(data,{esc,icon,date,money},tourStep,(step,action)=>{
+    label(step);
+    if(location.hash==='#tour')history.replaceState(null,'',location.pathname+location.search);
+    if(action==='insights') {
+      page='insights'; filter='all'; query=''; render(); window.scrollTo(0,0);
+    } else if(action==='guide') guarded(()=>execute($('[data-action="tour"]')));
+    else if(action) guarded(()=>detail(action));
+  });
+}
+window.addEventListener('hashchange',()=>{
+  if(data?.demo && location.hash==='#tour') guarded(launchTour);
+});
 
 function startDrafts() {
   const owner = data.user.login;
@@ -199,7 +222,8 @@ function render() {
         ${page==='team'?button('addMember','Add member','primary','plus'):''}</div>
       </div>
       <div class="error" role="alert"></div>
-      ${demo?`<div class="demo-note">${icon('info')}<span>Fictional data resets on restart. Sending is off.</span><button data-action="tour">Demo guide ${icon('arrow')}</button></div>`:''}
+      ${demo?`<div class="demo-note sample-tour">${icon('info')}<span>Fictional data resets on restart. Sending is off.</span><button data-action="tour">Demo guide</button>
+        <button data-action="walkthrough">${tourStep?'Resume tour':'Start guided tour'} ${icon('arrow')}</button></div>`:''}
       ${page==='orders'||page==='insights'?overview():page==='connections'?connections():page==='team'?team():directory()}
     </main></div>`;
   if ($('#results')) showResults();
@@ -571,6 +595,7 @@ async function execute(target) {
     return;
   }
   switch(d.action) {
+    case 'walkthrough': return launchTour();
     case 'help':
     case 'tour': {
       const docs=await api('guides');

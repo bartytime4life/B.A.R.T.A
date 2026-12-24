@@ -103,6 +103,10 @@ export function buildServer(config) {
         req.headers['sec-fetch-site'] !== 'cross-site', 'Open the configured Sales address.', 403);
       const route = req.url;
       const post = req.method === 'POST';
+      if (demo && req.method === 'GET' && (route === '/tour.js' || route === '/tour.css')) {
+        const type = route === '/tour.js' ? 'text/javascript' : 'text/css';
+        return send(readFileSync(new URL('./public'+route, import.meta.url)), 200, type);
+      }
       requireThat(post || req.method === 'GET', 'Unsupported method.', 405);
       if (post) requireThat(req.headers.origin === expected, 'Use the Sales page for changes.', 403);
       if (!post && files.has(route)) {
