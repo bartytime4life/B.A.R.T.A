@@ -32,6 +32,7 @@ class Bundle(unittest.TestCase):
                 self.assertIn("$app = '" + app + "'", script)
                 with zipfile.ZipFile(folder / 'CentralStorage.zip') as z:
                     self.assertEqual(set(z.namelist()), set(bundle.FILES))
+                    self.assertEqual(z.read("local_qwen.py"), bundle.normalized(bundle.ROOT / "local_qwen.py"))
                     for file in bundle.FILES:
                         self.assertEqual(z.read(file), bundle.normalized(bundle.ROOT / file))
             self.assertEqual(len(checksums), 1)

@@ -5,7 +5,10 @@ import zipfile
 from pathlib import Path
 
 from live import PROJECTS
-from central_state import PROGRAM as FILES
+from central_state import PROGRAM
+
+# PROGRAM is also the minimum recovery set for legacy backups.
+FILES = PROGRAM + ("local_qwen.py",)
 
 ROOT = Path(__file__).resolve().parent
 

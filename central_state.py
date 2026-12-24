@@ -60,6 +60,8 @@ def snapshot(store, data, paths, copy_db, previous=(), *, env=None, exporter=exp
 
     for name in PROGRAM:
         copy(HERE, "program", name, mandatory=True)
+    # Record the helper in new manifests without invalidating pre-Qwen archives.
+    copy(HERE, "program", "local_qwen.py", retain=True)
     for name in CONFIG:
         copy(store, "config", name, retain=name in ("apps.json", "maintenance.json", "training-home.json", "safety.json"))
     for panel in store.glob("panel-*.json"):

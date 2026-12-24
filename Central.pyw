@@ -51,6 +51,7 @@ copies = tk.StringVar()
 settings = load(HOME / "cloud.json")
 rows = {}
 proc = None
+qwen_windows = set()
 in_dialog = False
 
 
@@ -163,7 +164,7 @@ def refresh():
     state = load(HOME / "status.json")
     current = installed_version()
     if initial_version and current and current != initial_version:
-        if not (in_dialog or proc or root.grab_current() or state.get("result") == "Running"):
+        if not (in_dialog or qwen_windows or proc or root.grab_current() or state.get("result") == "Running"):
             try:
                 restart_panel()
             except (ValueError, OSError):
@@ -234,6 +235,71 @@ def apply():
 
 run_button = ttk.Button(header, text="Back up now", style="Primary.TButton", command=run)
 run_button.pack(side="right")
+
+
+def open_qwen():
+    from queue import SimpleQueue
+    from threading import Thread
+    from tkinter.scrolledtext import ScrolledText
+    from local_qwen import ask
+
+    panel = tk.Toplevel(root)
+    qwen_windows.add(panel)
+
+    def closed(event):
+        if event.widget is panel:
+            qwen_windows.discard(panel)
+
+    panel.bind("<Destroy>", closed, add="+")
+    panel.title("Ask Qwen · Central Storage Backup")
+    panel.geometry("570x610")
+    panel.columnconfigure(0, weight=1)
+    panel.rowconfigure(7, weight=1)
+    panel.bind("<Escape>", lambda event: panel.destroy())
+    pad = {"sticky": "ew", "padx": 16, "pady": 5}
+    ttk.Label(panel, text="Local Qwen   /   Backup and recovery", style="Head.TLabel").grid(row=0, **pad)
+    ttk.Label(panel, text="Only these fields go to local Ollama. No files are opened or changed.").grid(row=1, **pad)
+    ttk.Label(panel, text="Optional excerpt · remove private details").grid(row=2, **pad)
+    excerpt = ScrolledText(panel, height=5, width=42, wrap="word")
+    excerpt.grid(row=3, **pad)
+    ttk.Label(panel, text="Question").grid(row=4, **pad)
+    question = tk.Text(panel, height=3, width=42, wrap="word")
+    question.insert("1.0", "How can I verify a backup without overwriting the live files?")
+    question.grid(row=5, **pad)
+    question.focus_set()
+    answer = ScrolledText(panel, height=10, width=42, wrap="word", state="disabled")
+    answer.grid(row=7, sticky="nsew", padx=16, pady=6)
+    results = SimpleQueue()
+
+    def display(text):
+        answer.configure(state="normal")
+        answer.delete("1.0", "end")
+        answer.insert("1.0", text)
+        answer.configure(state="disabled")
+
+    def poll():
+        if results.empty():
+            panel.after(150, poll)
+            return
+        result, code = results.get()
+        display(result["error"] if code != 200 else result["model"] + "\n\n" + result["answer"]
+                + ("\n[Answer shortened]" if result["truncated"] else ""))
+        submit.configure(state="normal")
+
+    def send():
+        data = {"question": question.get("1.0", "end-1c"), "excerpt": excerpt.get("1.0", "end-1c")}
+        submit.configure(state="disabled")
+        display("Waiting for local Qwen…")
+        Thread(target=lambda: results.put(ask(data)), daemon=True).start()
+        panel.after(150, poll)
+
+    submit = ttk.Button(panel, text="Ask locally", command=send)
+    submit.grid(row=6, **pad)
+    ttk.Label(panel, text="Verify the answer before acting. Close to clear.").grid(row=8, **pad)
+
+
+ttk.Button(header, text="Ask Qwen", command=open_qwen).pack(side="right", padx=8)
+
 ttk.Label(frame, textvariable=status, wraplength=710, style="Head.TLabel").grid(row=1, sticky="w", pady=(14, 4))
 ttk.Label(frame, textvariable=details, wraplength=710).grid(row=2, sticky="w")
 local = ttk.Frame(frame)

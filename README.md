@@ -286,3 +286,6 @@ python backup.py check
 Start each app locally from that shell. Trace a known Sales order through Desk, Purchasing and Shipping. Check a Ledger bill and receipt, Operations findings and Workflow history. Keep Shipping and its original outbox together. Before a real cutover, preserve the current installation, stop all writers, update each service's persistent configuration together and confirm the same checks before enabling outbound integrations.
 
 Run `python -m unittest -v` for synthetic recovery tests. They use temporary databases and do not launch the applications.
+
+
+[Ask Qwen locally with Ollama](QWEN.md)
