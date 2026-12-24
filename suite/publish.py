@@ -183,7 +183,8 @@ def main():
     title = f'Business Suite for Windows · Build {number}'
     changes = ''.join(f'- {app} [{published[app][:10]} to {sha[:10]}]'
                       f'(https://github.com/{OWNER}/{REPOS[app]}/compare/{published[app]}...{sha})\n'
-                      for app, sha in commits.items() if published.get(app, sha) != sha)
+                      if app in published else f'- {app}, new in this release\n'
+                      for app, sha in commits.items() if published.get(app) != sha)
     notes = dist / 'notes.md'
     notes.write_text(
         f'**[Download the customer demo kit (ZIP)](https://github.com/{CENTRAL}/releases/download/{tag}/{demo_kit.NAME})** '

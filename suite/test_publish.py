@@ -174,6 +174,12 @@ class Main(unittest.TestCase):
         self.assertEqual(notes.count('/compare/'), 1)
         self.assertIn('### Changed since Build 1', notes)
 
+    def test_notes_name_a_new_app(self):
+        published = {app: sha for app, sha in NEW.items() if app != APP}
+        _, (_, notes, _) = self.main(self.release(1, published, False), published)
+        self.assertIn(f'### Changed since Build 1\n\n- {APP}, new in this release\n\n###', notes)
+        self.assertNotIn('/compare/', notes)
+
     def test_unchanged_versions_use_the_latest_release(self):
         self.assertEqual(self.main(self.release(1, NEW, False), NEW), ([], None))
 
