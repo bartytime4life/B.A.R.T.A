@@ -97,6 +97,7 @@ function account(){
 }
 function render(){
   if(!data.user){
+    window.suiteDrafts?.stop()
     dialog.close()
     dialog.innerHTML=''
     $('nav').innerHTML=''
@@ -114,6 +115,21 @@ function render(){
   <div class="actions">${page==='Overview'?'':btn('export',icon('export')+'CSV','outline')}${btn(primary[0],icon('plus')+primary[1],'primary')}</div></header>
   ${page==='Overview'?overview():`<section class="panel"><header><input type="search" placeholder="Search ${page.toLowerCase()}…" aria-label="Search" value="${esc(query)}">
   ${page==='Assignments'?'<select aria-label="Filter status"><option value="">All statuses</option>'+states.map(s=>'<option '+(filter===s?'selected':'')+'>'+s+'</option>').join('')+'</select>':''}</header><div id="results">${results()}</div></section>`}`
+  if(!data.demo && data.user.role!=='viewer'){
+    window.suiteDrafts?.start(['Continuing Education & Training',data.user.login,data.user.role,data.workspace],data.version,{
+      actions:['person','course','assign','record'],
+      open({action,record}){
+        if(action==='record' && !data.assignments.some(a=>String(a.id)===record)) return false
+        if(action==='assign' && (!data.courses.length || !data.people.length)) return false
+        dialog.classList.remove('wide')
+        form(action,Number(record))
+        return true
+      },
+      after(editor){
+        if(editor.dataset.draft==='record') editor.elements.hours.disabled=editor.elements.outcome.value!=='Passed'
+      }
+    })
+  }else window.suiteDrafts?.stop()
 }
 function show(title,html){
   dialog.innerHTML=`<header><h2>${title}</h2>${btn('close','Close','link')}</header>${html}`
@@ -144,7 +160,7 @@ function form(action,id){
     <small>Retries earn no hours and keep the existing deadline. Saved assessments are permanent.</small>
     ${data.workflow.enabled?'<small>Workflow handoffs are automatic.</small>':btn('draft:'+id,'Prepare Workflow task','outline')}`
   }
-  show(title,`<form><input type="hidden" name="action" value="${action}">${html}<div role="alert"></div><button class="primary">Save</button></form>`)
+  show(title,`<form data-draft="${action}" data-record="${action==='record'?id:''}"><input type="hidden" name="action" value="${action}">${html}<div role="alert"></div><button class="primary">Save</button></form>`)
 }
 function download(){
   const list=rows()
@@ -217,6 +233,7 @@ document.addEventListener('click',async e=>{
   window.scrollTo(0,0)
 })
 document.addEventListener('input',e=>{
+  if(e.target.closest('#drafts')) return
   if(e.target.matches('main input[type=search]')) query=e.target.value
   else if(e.target.matches('main select')) filter=e.target.value
   else if(e.target.name==='outcome') {
@@ -243,6 +260,7 @@ document.addEventListener('submit',async e=>{
   try{
     const payload=Object.fromEntries(new FormData(form))
     await request({...payload,version:data.version})
+    window.suiteDrafts?.discard(form)
     dialog.close()
     page={assign:'Assignments',person:'People',course:'Courses',record:'History'}[payload.action]||'Overview'
     query=filter=''
@@ -255,6 +273,8 @@ document.addEventListener('submit',async e=>{
     if(form.isConnected) form.querySelector('[role=alert]').textContent=err.message
   }finally{save.disabled=false}
 })
+window.suiteEditor={busy:()=>!!document.querySelector('button:disabled.primary')}
+window.addEventListener('suite-reconnected',()=>location.reload())
 try{await request();render()}catch(e){$('main').textContent='Unable to load records. Check the server and reload.'}
 
 // Keep the session heartbeat, checking sooner while a handoff is in flight.

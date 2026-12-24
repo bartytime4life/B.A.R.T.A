@@ -106,7 +106,7 @@ export function workflow(db,config) {
     }).finally(()=>{running=null})
     return running
   }
-  return {sync,summary:()=>({enabled:true,url,duty,last,issue,syncing:!!running,pending:pending().length,
+  return {sync,busy:()=>!!running,summary:()=>({enabled:true,url,duty,last,issue,syncing:!!running,pending:pending().length,
     // An old closure can still be pending when the renewal has its own task.
     tasks:db.prepare(`SELECT h.assignment,h.task FROM handoffs h JOIN assignments a ON a.id=h.assignment
       WHERE h.finished=0 AND h.task IS NOT NULL AND h.cycle=coalesce(a.passed,'')`).all()})}

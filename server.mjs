@@ -11,6 +11,8 @@ import {backupStatus,suiteLinks} from './suite.mjs'
 import {Accounts} from './accounts.mjs'
 import {Problem,requireThat} from './problem.mjs'
 import {workflow,configuration} from './workflow.mjs'
+import watchUpdates from './suite-restart.cjs'
+import drafts from './suite-drafts.cjs'
 import requestStartupBackup from './central-backup.cjs'
 
 const assets=new Map(['index.html','app.js','domain.js','style.css'].map(file=>[
@@ -45,6 +47,12 @@ export function serve(store,demo,{origin,config,home,links={}}={}) {
       if(req.url==='/session' && req.method==='GET'){
         const user=accounts.current(key)
         return send(200,user?{user,workflow:bridge.summary()}:{user:null})
+      }
+      if(!demo && req.url==='/api/suite-drafts'){
+        const actor=accounts.current(key)
+        if(!actor) return send(401,{error:'Sign in again.'})
+        if(req.headers.origin!==expected || actor.role==='viewer') return send(403,{error:'No draft access.'})
+        return drafts(req,res,['Continuing Education & Training',actor.login,actor.role,store.workspace])
       }
       if(req.url!=='/api' || !['GET','POST'].includes(req.method)) return send(404,{error:'Unknown route.'})
       let x
@@ -94,7 +102,7 @@ export function serve(store,demo,{origin,config,home,links={}}={}) {
           void bridge.sync()
         }
       }
-      send(200,{...store.read(),demo,user,workflow:bridge.summary(),
+      send(200,{...store.read(),demo,user,workspace:demo?undefined:store.workspace,workflow:bridge.summary(),
         links:demo?{}:links,backup:user.role==='manager'?backupStatus(home):null,
         team:user.role==='manager'?accounts.list():[]})
     } catch(e) {
@@ -110,6 +118,7 @@ export function serve(store,demo,{origin,config,home,links={}}={}) {
     const timer=setInterval(()=>void bridge.sync(),60000).unref()
     server.once('close',()=>clearInterval(timer))
   })
+  server.suiteBusy=()=>bridge.busy?.() || false
   return server
 }
 
@@ -124,6 +133,8 @@ if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
   const port=Number(process.env.TRAINING_PORT || (demo?4401:4400))
   const origin=demo?null:process.env.TRAINING_ORIGIN
   const server=serve(store,demo,{origin,home,links:demo?{}:suiteLinks(process.env,origin),config:demo?null:configuration(process.env)})
+  if(!demo) watchUpdates('Continuing Education & Training',{busy:()=>server.suiteBusy()})(server)
+  server.once('close',()=>store.close())
   server.listen(port,'127.0.0.1',()=>{
     if(!demo) requestStartupBackup()
     const url=origin || 'http://127.0.0.1:'+server.address().port

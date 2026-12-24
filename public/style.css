@@ -126,3 +126,10 @@ article{display:block}
 .account h3{margin:12px 0 0}
 #mode{overflow-wrap:anywhere}
 @media(max-width:800px){nav{flex-wrap:wrap}#mode{max-width:45%;top:16px}nav button{justify-content:end}}
+
+#drafts:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 16px;padding:12px;background:white;border:1px solid var(--line);border-radius:12px}
+#drafts select{width:auto;max-width:100%;margin:0}
+#drafts button{color:#923719;border:1px solid #e9c3b3}
+#drafts textarea{width:100%}
+#drafts [hidden]{display:none}
+@media print{#drafts{display:none!important}}

@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { localDay, shift } from './public/domain.js'
 
@@ -24,6 +25,10 @@ function date(s) {
 
 export function openStore(path=':memory:') {
   const db=new DatabaseSync(path)
+  // Keep draft ownership stable across database restores and folder moves.
+  db.exec('CREATE TABLE IF NOT EXISTS draft_workspace (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL)')
+  db.prepare('INSERT OR IGNORE INTO draft_workspace VALUES(1,?)').run(randomUUID())
+  const workspace=db.prepare('SELECT value FROM draft_workspace WHERE id=1').get().value
   db.exec(`
     PRAGMA foreign_keys=ON;
     PRAGMA busy_timeout=3000;
@@ -91,5 +96,5 @@ export function openStore(path=':memory:') {
       throw e
     }
   }
-  return {db,read,write,close:()=>db.close()}
+  return {workspace,db,read,write,close:()=>db.close()}
 }
