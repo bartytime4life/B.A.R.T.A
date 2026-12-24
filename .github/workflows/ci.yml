@@ -45,7 +45,7 @@ jobs:
 
   safari:
     name: Native Safari (${{ matrix.device }})
-    runs-on: macos-latest
+    runs-on: ${{ matrix.device == 'macOS' && 'macos-latest' || 'macos-15' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -62,4 +62,9 @@ jobs:
       - run: npm ci
       - name: Enable Apple's Safari WebDriver
         run: sudo /usr/bin/safaridriver --enable
+      - name: Select Xcode 16.4 and its iOS 18.5 runtime
+        if: matrix.device != 'macOS'
+        run: |
+          sudo xcode-select --switch /Applications/Xcode_16.4.app
+          echo "SIMULATOR_RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-18-5" >> "$GITHUB_ENV"
       - run: npm run test:safari -- ${{ matrix.device }}

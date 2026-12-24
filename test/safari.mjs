@@ -24,9 +24,13 @@ function bootSimulator(t) {
   const { devices } = JSON.parse(
     simctl("list", "devices", "available", "--json"),
   );
-  // Use the newest installed iOS runtime with a matching device.
+  // Use the CI runtime when specified, otherwise the newest available locally.
   const runtime = Object.keys(devices)
     .filter((key) => key.includes(".iOS-"))
+    .filter(
+      (key) =>
+        !process.env.SIMULATOR_RUNTIME || key === process.env.SIMULATOR_RUNTIME,
+    )
     .sort((a, b) => b.localeCompare(a, "en", { numeric: true }))
     .find((key) => devices[key].some((d) => d.name.startsWith(device)));
   assert.ok(runtime, "Xcode has no available " + device + " simulator");
@@ -40,6 +44,8 @@ function bootSimulator(t) {
   }
   simctl("bootstatus", udid);
   console.log("Simulator booted", name);
+  // Cold-launch the browser outside SafariDriver's session creation deadline.
+  console.log(simctl("launch", udid, "com.apple.mobilesafari"));
   return udid;
 }
 
