@@ -28,7 +28,15 @@
 
 [Try the offline example](docs/demo.html). Choose **Download raw file** on GitHub and open the saved HTML in your browser. It uses fictional records and needs no account or installation.
 
-A local register for incidents, near misses, hazards, inspections and ongoing obligations. See who owns each follow-up, what is overdue and what evidence closed the record.
+A local register for incidents, near misses, hazards, inspections, corrective actions and ongoing obligations. See who owns each follow-up, what is overdue and what evidence closed the record.
+
+| Page | What it answers |
+| --- | --- |
+| Register | What is open, who has it and when is it due? |
+| Injury log | Was anyone hurt, does it go on the OSHA 300 log, and does OSHA have to be told? |
+| Training | Who is missing training, and whose training runs out soon? |
+| Chemicals | What hazardous products are here, and where is each safety data sheet? |
+| Activity log | What changed, and when? |
 
 ![Fictional sample register](docs/register.png)
 
@@ -48,9 +56,27 @@ The Windows launchers open the browser. Stop with Ctrl+C. Demo changes disappear
 3. Choose **New record** to assign a follow-up. The record date identifies the event or the day an obligation was entered. Due dates can be in the past for backlogs. The computer's local calendar determines overdue status. Refresh after midnight.
 4. Select **Reset** for all records, including closed ones. Search by ID, title, location, owner, reference or details. **Export CSV** downloads the current selection. Export from **Activity log** to include notes, changes and closure evidence.
 
+5. Open **Injury log**. Choose the incident that nobody has checked and answer **Was anyone hurt?** Then open the hand injury to see the OSHA deadline and its linked action.
+
+![Fictional injury log](docs/injuries.png)
+
+## Injuries, actions, training and chemicals
+
+**Injury check.** Every incident asks whether someone was hurt or made ill. The answers decide whether the case goes on the injury log under the federal rule, 29 CFR 1904. It goes on when it is work-related, a new case, and more serious than first aid. Check each incident within 7 days of hearing about it. Closed incidents can still be updated, because days away keep counting. Incidents recorded before this version show as not checked yet.
+
+**Telling OSHA.** Add a death, hospital stay, amputation or eye loss to see the deadline: 8 hours for a death and 24 hours for the others, counted from when you learned of it. An incident cannot close until the report is recorded or you note why none is needed. The app does not contact OSHA.
+
+**Log and totals.** The injury log shows one year with the totals needed for Form 300A, capped at 180 days a case. Enter the hours worked to see rates per 100 workers. Export or print it. It is a working list, not the official form. States with their own programs can have different rules, so check yours.
+
+**Corrective actions.** Choose **Add action** on any open record. The first record cannot close until its actions are closed.
+
+**Training.** Add people, then courses with the departments that need them and how many months they last. The table shows who is current, expiring within 30 days, expired or missing. This is a small safety list. The Continuing Education & Training app keeps its own records, and the two do not share data.
+
+**Chemicals.** List each product, its label warning and where its safety data sheet is kept.
+
 ## Local operation and recovery
 
-Use one server process and one trusted user on a private computer. There is no sign-in. Other users and programs on the same machine could access the register. Keep it on loopback. Avoid sensitive personal or medical information. Protect exports separately. This is a tracking tool with a local activity history. It does not determine reporting requirements, submit regulatory filings or provide tamper-proof audit storage.
+Use one server process and one trusted user on a private computer. There is no sign-in. Other users and programs on the same machine could access the register. Keep it on loopback. The injury log holds employee names and injuries, so limit who can use the computer, and keep medical details that the log does not need out of it. Protect exports and printed logs separately. This is a tracking tool with a local activity history. Its injury log applies the general federal rules to your answers. It does not replace advice on your case, submit regulatory filings or provide tamper-proof audit storage.
 
 The default file is **Business Suite Data/Safety/safety.sqlite** under the user's home folder. Set SAFETY_HOME to a dedicated local directory outside source control and sync folders. SAFETY_PORT overrides the default port. A version check rejects stale writes from another tab. Copy any unsaved note before reloading. The full register and activity history load together, so use this edition for a small site.
 
@@ -62,9 +88,9 @@ Use **Related reference** for a Maintenance equipment tag or work order, Trainin
 
 ### Business Suite installation and backup
 
-Run the [Windows suite installer](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe) once to add the Start menu shortcut and enroll in updates. If Central is already installed, let it update first. For a standalone copy run **Install.cmd**. An older Central installation without Safety support needs updating before registration.
+Download the [Windows suite setup script](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1), right-click it and choose **Run with PowerShell**. Do this once to add the Start menu shortcut and enroll in updates. If Central is already installed, let it update first. For a standalone copy run **Install.cmd**. An older Central installation without Safety support needs updating before registration.
 
-On Windows a normal start requests a Central Storage Backup in addition to scheduled backups. Demo mode skips registration and backup. Set CENTRAL_BACKUP_ON_START=0 to disable startup requests, including during recovery tests. Scheduled tasks run independently. Central archives may include sensitive notes and copy them to configured sync destinations. Check those destinations before entering real data.
+On Windows a normal start requests a Central Storage Backup in addition to scheduled backups. Demo mode skips registration and backup. Set CENTRAL_BACKUP_ON_START=0 to disable startup requests, including during recovery tests. Scheduled tasks run independently. Central archives include the injury log and any sensitive notes, and copy them to configured sync destinations. Check those destinations before entering real data.
 
 Use an absolute SAFETY_HOME for a custom location. On startup Central registers the location in **Central Storage Backups/safety.json** under your profile so scheduled tasks can find it. Check Central's **python live.py check** output for **safety/safety.sqlite** and verify a new archive. Recover into a new directory, then point SAFETY_HOME at a private copy of **data/safety** with startup backups disabled. Check the activity log before returning to service. Unsaved edits are stored separately from the posted register.
 
@@ -85,12 +111,12 @@ If delivery is uncertain, check Workflow for the CS reference before editing or 
 
 ## Development
 
-Run **node --test** for storage, validation, recurrence, HTTP and simulated Workflow tests. Run **node --check public/app.js** to check browser syntax. CI runs on Windows and Linux. The launcher, local HTTP serving pattern and date helpers follow Continuing Education & Training. The optional handoff follows Maintenance and Workflow's manual task contract.
+Run **node --test** for storage, upgrade, injury rule, training, recurrence, HTTP and simulated Workflow tests. Run **node scripts/layouts.mjs** to walk every page in a browser at three widths. It needs Playwright. Add **--screens** to renew the pictures. People, courses, chemicals and hours are stored in the library table beside the register, so an older version can open the same file without losing them. Run **node --check public/app.js** to check browser syntax. CI runs on Windows and Linux. The launcher, local HTTP serving pattern and date helpers follow Continuing Education & Training. The optional handoff follows Maintenance and Workflow's manual task contract.
 
 ## Updates and draft recovery
 
 Save your work and relaunch once when upgrading from a version without restart support. After that, enrolled Business Suite installations restart automatically after updates when requests finish and open tabs are ready. Bring suspended tabs to the foreground if an update waits. Restart standalone servers manually.
 
-New records, notes and revisions can be recovered in the same Safety register. Safety uses a shared local register without individual logins. Anyone using that register can see its drafts.
+New records, notes, revisions, people, courses and chemicals can be recovered in the same Safety register. Injury details are never kept as drafts, so finish those in one go. Safety uses a shared local register without individual logins. Anyone using that register can see its drafts.
 
 Open **Central Storage Backup > Draft recovery** to mirror local drafts to a private Google Drive for desktop folder. Anyone with folder access can read these files. Offline edits retry when the folder returns. Use **Drafts** to resume or discard an edit. When saved data has changed, copy the draft text into a fresh form after reviewing the current record. Recovery never submits a form. Demo edits are excluded.
