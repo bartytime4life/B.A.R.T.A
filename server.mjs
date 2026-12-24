@@ -194,7 +194,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   }
   const store = openStore(demo ? ':memory:' : join(home, 'portal.sqlite'));
   if (demo) store.write(() => seed(createEngine(store.tables), store.tables));
-  const port = Number(process.env.PORTAL_PORT || (demo ? 4421 : 4420)), origin = demo ? '' : process.env.PORTAL_ORIGIN;
+  const port = Number(process.env.PORTAL_PORT || (demo ? 4431 : 4430)), origin = demo ? '' : process.env.PORTAL_ORIGIN;
   const server = serve({ store, home, demo, origin });
   server.once('close', () => store.close());
   server.once('error', e => {
