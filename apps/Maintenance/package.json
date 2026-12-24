@@ -1,0 +1,12 @@
+{
+  "name":"maintenance-desk","private":true,"version":"0.1.0",
+  "engines":{"node":">=24.0.0"},
+  "scripts":{
+    "postinstall":"node install-backup.cjs",
+    "start":"node server.mjs",
+    "demo":"node server.mjs --demo",
+    "backup":"node backup.mjs",
+    "build":"node build.mjs",
+    "test":"node --test maintenance.test.mjs workflow.test.mjs training.test.mjs"
+  }
+}

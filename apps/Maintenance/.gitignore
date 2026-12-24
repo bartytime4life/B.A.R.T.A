@@ -1,0 +1,8 @@
+node_modules/
+*.sqlite*
+.env*
+*.pem
+*.key
+dist/
+*.csv
+__pycache__/
