@@ -280,6 +280,14 @@ aside { background:linear-gradient(165deg,#113e36,#0b302c 85%) }
 .demo-note button { margin-left:auto; white-space:nowrap; color:#16573e }
 .demo-note button svg,.guide a svg,.auth-link svg { width:16px }
 .demo-note button:hover,.guide a:hover,.auth-link:hover { text-decoration:underline }
+.sample-tour { flex-wrap:wrap; gap:12px }
+.sample-tour span { flex:1; min-width:155px }
+.sample-tour [data-action=walkthrough] { margin-left:0; padding:7px 13px; border-radius:8px; background:#10483c; color:white; box-shadow:0 2px 4px #0d3e3417 }
+.sample-tour [data-action=walkthrough]:hover { text-decoration:none; background:#17644f }
+@media(max-width:550px) {
+  .sample-tour span { flex-basis:100% }
+  .sample-tour [data-action=tour] { margin:0 auto 0 0 }
+}
 .mobile-help { display:none }
 .auth { background:radial-gradient(ellipse at 20% 10%,#226c59,transparent 64%),repeating-radial-gradient(ellipse at 100% 110%,transparent 0 36px,#ffffff0d 37px 38px),#092e29 }
 .auth-link { margin-top:22px; color:#ecfff6; font-size:13px }

@@ -1,5 +1,6 @@
 """Optional checks with Playwright and Chrome. Uses disposable in-memory Sales servers."""
 from contextlib import contextmanager
+from datetime import datetime, timedelta
 from pathlib import Path
 from subprocess import Popen, PIPE
 
@@ -28,6 +29,73 @@ def sample(mode="demo"):
         proc.wait(timeout=10)
 
 
+def guided_tour(page, url, capture):
+    page.goto(url + "#tour")
+    tour = page.locator("#sales-tour")
+    def press(selector):
+        tour.locator(f"[data-{selector}]").click()
+
+    expect(tour).to_be_visible()
+    page.evaluate("Promise.all(document.getAnimations().map(a=>a.finished))")
+    capture("tour-start")
+    press("next")
+    press("book")
+    press("book")
+    expect(tour.locator(".t-response")).to_contain_text("DS-0001")
+    press("visit='SO-1008'")
+    page.wait_for_selector("#history li")
+    page.locator('[data-action="close"]').click()
+    page.get_by_role("button", name="Resume tour").click()
+    expect(tour.locator(".t-response")).to_contain_text("DS-0001")
+    press("next")
+    tour.locator(".chart-mode").get_by_text("Orders", exact=True).click()
+    press("day='7'")
+    expect(tour.locator(".t-day")).to_contain_text("Flint Hills")
+    capture("tour-calendar")
+    press("back")
+    press("next")
+    expect(tour.locator(".t-day")).to_contain_text("Flint Hills")
+    expect(tour.locator('input[value="count"]')).to_be_checked()
+    press("next")
+    press("answer='0'")
+    expect(tour.locator(".retry")).to_be_visible()
+    press("answer='1'")
+    capture("tour-supply")
+    page.keyboard.press("ArrowRight")
+    press("answer='1'")
+    expect(tour.locator(".t-feedback")).to_contain_text("Six remain")
+    capture("tour-dispatch")
+    press("next")
+    for state, remaining in [(0, "10"), (1, "11")]:
+        press(f"return='{state}'")
+        expect(tour.locator(".t-facts strong").last).to_have_text(remaining)
+    press("next")
+    press("partner='4'")
+    expect(tour.locator(".t-partner")).to_contain_text("$3,680")
+    capture("tour-suite")
+    press("partner='7'")
+    press("next")
+    press("answer='1'")
+    press("reset")
+    expect(tour.locator("progress")).to_have_attribute("value", "1")
+    if tour.locator("select:visible").count():
+        tour.locator("select:visible").select_option("7")
+    else:
+        press("chapter='7'")
+    press("visit='guide'")
+    expect(page.locator(".guide summary").first).to_contain_text("Demo walkthrough")
+    page.locator('[data-action="close"]').click()
+    page.get_by_role("button", name="Resume tour").click()
+    press("next")
+    expect(page.locator(".dispatch")).to_have_count(3)
+    page.get_by_role("button", name="Start guided tour").click()
+    expect(tour).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(tour).to_have_count(0)
+    page.reload()
+    expect(page.locator("table.orders tbody tr")).to_have_count(8)
+
+
 def exercise(browser, width, height):
     errors = []
     page = browser.new_page(viewport={"width": width, "height": height})
@@ -37,7 +105,7 @@ def exercise(browser, width, height):
 
     def capture(view):
         page.screenshot(path=OUT / f"{view}-{width}.png")
-        overflow = page.evaluate("""() => ['html','main','dialog[open]','.panel'].flatMap(sel => {
+        overflow = page.evaluate("""() => ['html','main','dialog[open]','.panel','.t-scroll'].flatMap(sel => {
           const el = document.querySelector(sel);
           return el && el.scrollWidth > el.clientWidth + 1 ? [[sel,el.scrollWidth,el.clientWidth]] : [];
         })""")
@@ -48,9 +116,14 @@ def exercise(browser, width, height):
 
     with sample() as url:
         try:
+            # Keep relative dates stable even if Chicago midnight passes during a tour.
+            records = page.request.get(url + "api/state").json()["orders"]
+            due = next(o["dueDate"] for o in records if o["id"] == "SO-1008")
+            page.clock.set_fixed_time(datetime.fromisoformat(due + "T18:00:00+00:00") - timedelta(days=6))
             page.goto(url)
             expect(page.locator("table.orders tbody tr")).to_have_count(8)
             capture("orders")
+            guided_tour(page, url, capture)
             if width > 700:
                 page.locator('[data-sort="total"]').click()
                 page.locator('[data-sort="total"]').click()
@@ -154,6 +227,7 @@ def exercise(browser, width, height):
                         local.locator("#setup [name=password]").fill("Disposable local workspace")
                         local.locator("#setup button").click()
                         local.locator('[data-page="insights"]').click()
+                        expect(local.locator('[data-action="walkthrough"]')).to_have_count(0)
                         expect(local.locator(".analytics")).to_contain_text("No orders sent")
                         assert local.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
                         local.locator('[data-page="connections"]').click()

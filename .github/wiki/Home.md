@@ -44,7 +44,9 @@ Four have left the dock. Production has counted those same four. **Six are still
 
 1. [Download Sales](https://github.com/bartytime4life/Sales/archive/refs/heads/main.zip) and extract the ZIP.
 2. On Windows, double-click **Demo.cmd**. On Linux, run `node server.mjs --demo` with Node.js 24 or newer.
-3. Open [http://127.0.0.1:4361/](http://127.0.0.1:4361/) and select **SO-1008**.
+3. Choose **Start guided tour** or [open the local tour](http://127.0.0.1:4361/#tour). Follow **SO-1008** through eight chapters, from the quote to a customer asking when the remaining six bikes will arrive.
+
+<img src="../../docs/images/guided-tour.png" alt="The opening customer call in the Sales guided tour" width="860">
 
 The demo uses fictional records, saves nothing and cannot send orders. When you are ready, [install it for real](../../docs/install.md).
 

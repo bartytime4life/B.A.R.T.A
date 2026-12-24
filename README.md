@@ -65,8 +65,10 @@ You need no account, and nothing you do in the demo is saved.
 1. [Download Sales](https://github.com/bartytime4life/Sales/archive/refs/heads/main.zip) and extract the ZIP.
 2. On Windows, double-click **Demo.cmd**. If the PC has no suitable Node.js, this downloads a private copy first. On Linux, run `node server.mjs --demo` with Node.js 24 or newer.
 3. Open [the sample workspace](http://127.0.0.1:4361/) if it does not open by itself.
-4. Open **SO-1008**. Ten bikes were ordered and four have shipped. Scroll down to see the shipment and the wheels on order.
-5. Search for **AV-0001** to find the order with a damaged return.
+4. Choose **Start guided tour** or [open the tour directly](http://127.0.0.1:4361/#tour). A customer ordered ten bikes and received four. Can you promise the other six by the due date?
+5. Follow **SO-1008** from quote to shipment, compare a damaged return on **SO-1004**, and decide what to tell the buyer.
+
+<p align="center"><a href="docs/tour.md"><img src="docs/images/guided-tour.png" width="860" alt="The interactive Sales tour opens with a customer asking about ten Trail 29 bikes."></a></p>
 
 The [product tour](docs/tour.md) walks through each screen with pictures.
 
