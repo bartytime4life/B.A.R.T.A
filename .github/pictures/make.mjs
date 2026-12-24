@@ -18,6 +18,17 @@ const images = join(root, "docs/images");
 const style = readFileSync(join(import.meta.dirname, "style.css"), "utf8");
 mkdirSync(images, { recursive: true });
 
+// Every picture is from the same day, because the guides name dates such as "due December 24".
+const day = Date.parse("2026-12-23T16:00:00Z") - Date.now();
+globalThis.Date = class extends Date {
+  constructor(...given) {
+    super(...(given.length ? given : [Date.now()]));
+  }
+  static now() {
+    return super.now() + day;
+  }
+};
+
 const browser = await chromium.launch({ channel: "chrome" });
 const uri = (png) => "data:image/png;base64," + png.toString("base64");
 
@@ -88,13 +99,18 @@ const press = (page, text, button) =>
   card(page, text).getByRole("button", { name: button }).click();
 const unfold = (page, text, summary) =>
   card(page, text).locator("summary", { hasText: summary }).click();
+// Ask Qwen floats at the bottom of the window. Pictures that don't show that part leave it out.
+const alone = (page) =>
+  page.evaluate(() => document.querySelector("suite-qwen").remove());
 // Without the ring around the last field that was filled in.
 async function whole(page) {
+  await alone(page);
   await page.evaluate(() => document.activeElement.blur());
   return page.locator("main").screenshot();
 }
 // The page from its top to the end of one card.
 async function down(page, text) {
+  await alone(page);
   const [main, last] = await Promise.all([
     page.locator("main").boundingBox(),
     card(page, text).boundingBox(),
@@ -177,8 +193,22 @@ const screens = {
     await page.locator("summary", { hasText: /^Closed with/ }).click();
     return whole(page);
   },
+  async "screen-ask-qwen"(dock) {
+    const page = await dock.open(1000, 640);
+    await go(page, "Checks");
+    // What is selected on the page is filled in by itself.
+    await card(page, "AV-0004").evaluate((el) =>
+      getSelection().selectAllChildren(el.querySelector("p")),
+    );
+    await page.getByRole("button", { name: "Ask Qwen" }).click();
+    await page
+      .getByLabel("Question")
+      .fill("What could explain this difference, and what do I check first?");
+    return page.screenshot();
+  },
   async "screen-carriers"(dock) {
     const page = await dock.open(1000, 900);
+    await alone(page);
     await go(page, "Settings");
     // The sample's temporary folder has a long random name. Show the usual one.
     await page.locator(".path").evaluateAll((all) => {
@@ -212,10 +242,12 @@ const inside = {
   },
   async phoneExpected(dock) {
     const page = await dock.open(390, 800);
+    await alone(page);
     return page.screenshot();
   },
   async phoneArrival(dock) {
     const page = await dock.open(390, 800);
+    await alone(page);
     await press(page, "PO-4006", "Record arrival");
     await page.getByLabel("Quantity arrived").fill("2");
     await page.getByLabel("Serial numbers").fill("SMW-20431\nSMW-20432");
@@ -227,6 +259,7 @@ const inside = {
   },
   async phoneShip(dock) {
     const page = await dock.open(390, 800);
+    await alone(page);
     await go(page, "Shipments");
     await unfold(page, "SH-0008", "Mark as shipped");
     await card(page, "SH-0008").evaluate((el) =>
@@ -242,6 +275,7 @@ const areas = {
   checks: "Checks R15, R16 and R18",
   demo: "The sample dock",
   destination: "Ship-to addresses",
+  qwen: "Ask Qwen",
   reading: "Reading the other apps’ files",
   receiving: "Receiving, lots and serials",
   returns: "Returns from customers and to vendors",
@@ -250,12 +284,14 @@ const areas = {
 };
 const counts = () =>
   Object.fromEntries(
-    readdirSync(join(root, "test"))
-      .filter((f) => f.endsWith(".test.mjs"))
-      .map((f) => [
-        areas[f.replace(".test.mjs", "")] ?? f,
-        readFileSync(join(root, "test", f), "utf8").match(/^test\(/gm).length,
-      ]),
+    [root, join(root, "test")].flatMap((folder) =>
+      readdirSync(folder)
+        .filter((f) => /\.test\.[cm]js$/.test(f))
+        .map((f) => [
+          areas[f.split(".")[0]] ?? f,
+          readFileSync(join(folder, f), "utf8").match(/^test\(/gm).length,
+        ]),
+    ),
   );
 function days(dock) {
   const outbox = join(dock.root, "outbox/shipping");

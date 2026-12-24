@@ -65,7 +65,7 @@ Those two bars answer most of the questions people walk to the dock with. Is it 
 
 ## One dock, seven apps, no retyping
 
-![Map of the suite. Purchasing Manager sends orders to expect and gets back what arrived. Production Demand Desk sends sales to ship and gets back what left or returned. Accounting sends ship-to addresses and gets back what to invoice. Sales, Operations and Workflow read what happened.](docs/images/suite-map.png)
+![Map of the suite. Purchasing Manager sends orders to expect and gets back what arrived. Production Demand Desk sends sales to ship and gets back what left or returned. Accounting sends ship-to addresses and gets back what to invoice. Sales, Operations and Workflow read what happened. Maintenance, Compliance & Safety, and Continuing Education & Training come with the suite and keep to themselves.](docs/images/suite-map.png)
 
 Shipping & Receiving is one of seven apps that share one folder on your PC. Use it with Purchasing Manager alone, or with all of them.
 
@@ -77,6 +77,8 @@ Shipping & Receiving is one of seven apps that share one folder on your PC. Use 
 | [Sales](https://github.com/bartytime4life/Sales) | Its orders, by way of the desk | Shipment and tracking number on each order |
 | [Operations](https://github.com/bartytime4life/Operations) | Nothing. It only reads | Dock records to compare with everyone else's |
 | [Workflow](https://github.com/bartytime4life/Workflow) | Nothing. It only reads | Tasks for people, such as “Pack and ship sale” |
+
+Three more come with the suite and keep to themselves: [Maintenance](https://github.com/bartytime4life/Maintenance) for equipment and repairs, [Compliance & Safety](https://github.com/bartytime4life/compliance-safety) for incidents and inspections, and [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training) for who has passed what, and when it has to be renewed.
 
 Here is one order going through all of them. The numbers are from a real run with made-up data.
 
@@ -108,6 +110,7 @@ Phones and tablets use the same screens in their browser, with nothing to instal
 - **In plain files.** What it shares with the other apps is readable text, one line for each change. Old lines are never edited.
 - **Checked before they're believed.** Every shared file has a fingerprint. If one is damaged, changed or missing, the app says which one and keeps the last good copy on screen.
 - **Backed up by itself.** A checked copy each day for the last 14 days, and one ZIP of the whole suite each morning.
+- **AI only if you want it.** [Ask Qwen](docs/ask-qwen.md) can explain a mismatch or word a note to a vendor. It runs on your own PC, sees only what you put in its box, and changes nothing.
 
 Because the files are plain, your own numbers are easy to use. This chart comes from the sample dock, and [a script that comes with the app](docs/your-data.md) gives you the same from yours.
 
@@ -115,8 +118,8 @@ Because the files are plain, your own numbers are easy to use. This chart comes 
 
 ## Get started
 
-1. Download and run [BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe). It installs all the suite apps and their backup for your Windows account. Windows may warn you first, because the installer isn't signed.
-2. Make one folder for your records, such as `C:\SiteData`, and tell each app where it is.
+1. Download and run [BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe). It installs the ten apps and their backup for your Windows account. Windows may warn you first, because the installer isn't signed.
+2. Choose **Start → Business Suite → Connect the apps**. It asks for a folder, your business name and your time zone, and sets up every app that shares records.
 3. Open **Start → Business Suite → Shipping & Receiving**, then <http://127.0.0.1:4340> in your browser, and create the first account.
 
 The [install guide](docs/install.md) goes through each step, and covers using this app without the others.
@@ -127,12 +130,13 @@ The [install guide](docs/install.md) goes through each step, and covers using th
 
 | Start here | Every day | Look after it |
 | --- | --- | --- |
-| [Install](docs/install.md) | [Receive goods](docs/receiving.md) | [Updates](docs/updates.md) |
-| [Connect the suite](docs/suite.md) | [Ship goods](docs/shipping.md) | [Backup and restore](docs/backup-and-restore.md) |
-| [Settings and people](docs/settings.md) | [Returns](docs/returns.md) | [Security and privacy](docs/security.md) |
-| [How it works](docs/how-it-works.md) | [Checks](docs/checks.md) | [Troubleshooting](docs/troubleshooting.md) |
-| [Questions and answers](docs/faq.md) | [UPS and FedEx labels](docs/carriers.md) | [Uninstall](docs/uninstall.md) |
-| [Glossary](docs/glossary.md) | [Your data](docs/your-data.md) | [What changed](CHANGELOG.md) |
+| [A tour in pictures](docs/tour.md) | [Receive goods](docs/receiving.md) | [Updates](docs/updates.md) |
+| [Install](docs/install.md) | [Ship goods](docs/shipping.md) | [Backup and restore](docs/backup-and-restore.md) |
+| [Connect the suite](docs/suite.md) | [Returns](docs/returns.md) | [Security and privacy](docs/security.md) |
+| [Settings and people](docs/settings.md) | [Checks](docs/checks.md) | [Troubleshooting](docs/troubleshooting.md) |
+| [How it works](docs/how-it-works.md) | [UPS and FedEx labels](docs/carriers.md) | [Uninstall](docs/uninstall.md) |
+| [Questions and answers](docs/faq.md) | [Ask Qwen](docs/ask-qwen.md) | [Your data](docs/your-data.md) |
+| [Glossary](docs/glossary.md) | [Dock card to print](docs/dock-card.pdf) (PDF) | [What changed](CHANGELOG.md) |
 
 The same guides are in the [wiki](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/wiki), and the short version is under **Help** in the app.
 
@@ -148,10 +152,12 @@ This is young software, so here is what has been checked and what hasn't.
 
 | What | How far it's been checked |
 | --- | --- |
-| The app's own rules | About 80 automated tests, plus browser checks at phone, tablet and desktop sizes on every pull request and push to main |
-| All seven apps together | One made-up order followed from quote to invoice through the real apps, on Linux, on December 23, 2026 |
-| The Windows installer | Builds, unpacks and checks itself. We haven't yet tested a full install, an automatic update or an uninstall on a Windows PC |
+| The app's own rules | About 80 automated tests on Windows and Linux, plus browser checks at phone, tablet and desktop sizes, on every pull request and push to main |
+| The seven connected apps together | One made-up order followed from quote to invoice through the real apps, on Linux, on December 23, 2026 |
+| The Windows installer | Each change to it installs every app, twice, on one of GitHub's Windows machines. We haven't yet tried it on an ordinary office PC, or tested a real update from one release to the next, or an uninstall |
+| **Connect the apps** | Its settings and refusals are tested on one of GitHub's Windows machines. We haven't yet clicked through it by hand |
 | UPS WorldShip and FedEx Ship Manager | Tested with sample files, not with the real programs yet |
+| Ask Qwen | Its limits are tested with a stand-in for the model. We haven't measured how good a real model's answers are |
 | Installer signature | Not signed, so Windows may warn before running it |
 | Money and addresses | US dollars, and US addresses for carrier labels |
 
@@ -179,9 +185,8 @@ On a Mac, run `npm ci`. For desktop, enable Safari automation once with `safarid
 | [How it works](docs/how-it-works.md) | The parts, the files they exchange and the rules |
 | [Shared rules, version 0.2.3](docs/alignment/README.md) | The contract the apps share. The copy must stay the same in every app |
 | [Integration plan](docs/integration-plan.md) | Why it's built this way |
+| [Map of the suite's repositories](BUSINESS-SUITE.md) | Who owns which record, and the checks to run for each app |
+| [Ask Qwen](QWEN.md) | What goes to the model, and the limits on it |
 | [Pictures](.github/pictures/README.md) and [wiki](.github/wiki/README.md) | Remaking the pictures and the wiki after a change |
 
 The files in `test/fixtures` were written by the other apps' own code and hold made-up records.
-
-
-[Ask Qwen locally with Ollama](QWEN.md)

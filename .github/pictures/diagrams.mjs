@@ -83,7 +83,7 @@ const suiteMap = () => {
     .hub li{display:flex;gap:9px;align-items:center;margin:9px 0}.hub li svg{width:20px;height:20px;color:#5fd0bf}
     .links{display:grid;gap:12px;padding:0 6px}
     .base{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
-    .base .card{display:flex;gap:14px;align-items:center;padding:14px 18px}
+    .base .card{display:flex;gap:14px;align-items:center;padding:14px 18px}.base .rest{grid-column:1/3}
     .base p{font-size:16px}`)}
     ${title("One dock, seven apps, no retyping", "What passes between Shipping &amp; Receiving and the rest of the suite")}
     <div class="map">
@@ -105,6 +105,7 @@ const suiteMap = () => {
     <div class="base">
       <div class="card">${badge("folder", "sand")}<p><b>Every arrow is a small checked file</b> in one shared folder. No app opens another’s database.</p></div>
       <div class="card">${badge("archive", "sand")}<p><b>Central Storage Backup</b> copies every app’s records each morning and at each start.</p></div>
+      <div class="card rest">${badge("wrench", "sky")}<p><b>Three more come with the suite</b> and keep to themselves: Maintenance, Compliance &amp; Safety, and Continuing Education &amp; Training. They can send tasks to Workflow.</p></div>
     </div>`;
 };
 
@@ -457,7 +458,7 @@ const onYourPc = () => {
       "%LOCALAPPDATA%\\Programs\\Business Suite",
       [
         ["Shipping &amp; Receiving", "this app"],
-        ["Six sister apps", "one folder each"],
+        ["Nine sister apps", "one folder each"],
         ["Updates", "the updater and its status"],
       ],
     )}
@@ -495,7 +496,7 @@ const onYourPc = () => {
       ],
     )}
     </div>
-    <p class="note">Sales and Workflow keep their own records in your user folder, in <code>.sales</code> and <code>.workflow</code>.</p>`;
+    <p class="note">Five apps keep their records in your user folder instead: Sales in <code>.sales</code>, Workflow in <code>.workflow</code>, Maintenance in <code>.maintenance-desk</code>, and Compliance &amp; Safety and Training in <code>Business Suite Data</code>.</p>`;
 };
 
 const uninstall = () => {
@@ -513,7 +514,7 @@ const uninstall = () => {
     ${step("rose", "clock", "3. Delete the two scheduled tasks", "Central Storage Backup and Business Suite Updates, in Task Scheduler.", go)}
     ${step("rose", "trash", "4. Delete the programs", "The Business Suite folder, the Start menu folder and the private Node.js and Python.", go)}
     ${step("rose", "wrench", "5. Clear the settings", "The variables you added for your account, such as SHIPPING_DATA_ROOT.", go)}
-    ${step("", "folder", "6. Your records", "The shared folder, and the two folders Sales and Workflow keep in your user folder.", keep)}
+    ${step("", "folder", "6. Your records", "The shared folder, and the folders that five of the apps keep in your user folder.", keep)}
     ${step("", "archive", "7. Your backups", "Not encrypted. Keep them safe, or delete them once you’re sure.", keep)}
     </div>`;
 };
@@ -525,7 +526,7 @@ const updates = () => `${flowCss}
       app: "On GitHub",
       icon: "box",
       heading: "A new version",
-      text: "All the programs are packed into one download, with a fingerprint to check it by.",
+      text: "Once an app’s tests pass, it’s packed with the others into one download, with a fingerprint to check it by.",
     },
     {
       app: "Your PC",
@@ -610,7 +611,7 @@ const tests = ({ counts }) => {
           `<div class="line"><span>${name}</span><div class="track"><i style="width:${(n / most) * 430}px"></i><b>${n}</b></div></div>`,
       )
       .join("")}</div>
-    <p class="note">A browser test also opens every screen at desktop and phone sizes, and signs in, receives, ships and returns goods.</p>`;
+    <p class="note">Browser tests also receive, ship and return goods in Chrome, Edge, Firefox and Safari, from phone to desktop.</p>`;
 };
 
 // Units by day, added up from the sample dock's own shared files.

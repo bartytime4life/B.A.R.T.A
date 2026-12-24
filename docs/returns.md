@@ -41,6 +41,8 @@ After it leaves, **Purchasing Manager** lists it under **Receiving → Vendor re
 
 The order keeps its received quantity, so if you want replacements, order them again.
 
+If you use Workflow, it also asks someone to check that the stock is right and that the vendor's credit has come in.
+
 ### Good to know
 
 - Post or link the arrival's receipt in Purchasing Manager first. Until then it can't tell what was in stock.

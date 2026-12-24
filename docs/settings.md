@@ -57,15 +57,18 @@ The app reads these when it starts. To set one, press the Windows key, type **en
 
 | Name | What it's for | If it isn't set |
 | --- | --- | --- |
-| `SHIPPING_DATA_ROOT` | The [shared folder](install.md#2-make-a-folder-for-your-records) | You can look around, but not save arrivals or shipments |
+| `SHIPPING_DATA_ROOT` | The shared folder. [Connect the apps](install.md#2-connect-the-apps) sets it | You can look around, but not save arrivals or shipments |
 | `PORT` | Another port, if 4340 is taken. Links from Purchasing Manager, Sales and Workflow keep pointing to 4340 | `4340` |
 | `PUBLIC_ORIGIN` | The `https` address [phones and other computers](suite.md#phones-and-other-computers) use | Only this PC can open the app |
 | `SHIPPING_DB` | The full path of the database file, to keep it somewhere else | `shipping\shipping.sqlite` in the shared folder |
 | `SHIPPING_BACKUPS` | The folder for daily backups | `snapshots\shipping` in the shared folder |
 | `CENTRAL_BACKUP_ON_START` | `0` turns off the full backup that runs when the app starts | The backup runs |
+| `SUITE_QWEN_MODEL` | The model for [Ask Qwen](ask-qwen.md): `qwen4:latest`, `qwen2.5-coder:latest`, or `off` | `qwen4:latest` |
 
 > [!WARNING]
 > `PORT` and `PUBLIC_ORIGIN` are also read by other apps in the suite. Set them for one app at a time, in its own window, and not for your whole account. The [suite guide](suite.md#phones-and-other-computers) shows how.
+>
+> `CENTRAL_BACKUP_ON_START` and `SUITE_QWEN_MODEL` are read by the other apps as well, and mean the same there.
 
 ### site.json
 

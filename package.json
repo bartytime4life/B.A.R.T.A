@@ -12,7 +12,7 @@
     "start": "node server.mjs",
     "demo": "node demo.mjs --open",
     "backup": "node backup.mjs",
-    "test": "node --test test/*.test.mjs",
+    "test": "node --test test/*.test.mjs qwen.test.cjs",
     "test:browser": "node test/browser.mjs",
     "test:safari": "node test/safari.mjs"
   },

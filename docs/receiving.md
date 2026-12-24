@@ -33,7 +33,7 @@ An order leaves the list once Purchasing Manager marks it received, closed or ca
 
 ## Damaged units, lots and serial numbers
 
-**Damaged units** are part of the quantity that arrived. If 60 came and 2 are broken, enter 60 arrived and 2 damaged. Purchasing Manager then suggests a receipt for 58, and someone there can still choose to keep the other two.
+**Damaged units** are part of the quantity that arrived. If 60 came and 2 are broken, enter 60 arrived and 2 damaged. Purchasing Manager then suggests a receipt for 58, and someone there can still choose to keep the other two. To send them back, use [Return to vendor](returns.md#you-send-goods-back-to-a-vendor). If you use Workflow, it gives the buyer a task to settle it with the vendor.
 
 **Lots.** If the item is tracked by lot, the form asks for one. If one delivery holds two lots, record two arrivals.
 

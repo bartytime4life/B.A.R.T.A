@@ -20,11 +20,12 @@ The words and numbers you meet in the app and in these guides.
 | **Customer** | Who you sell to |
 | **The desk** | Short for the Production Demand Desk. It plans what to build and keeps finished goods |
 | **Check** | Two apps' numbers that should agree and don't. See [Checks](checks.md) |
-| **Shared folder** | The one folder that holds the records of all the apps, such as `C:\SiteData`. The settings call it the *data root* |
+| **Shared folder** | The one folder that the connected apps use together, such as `C:\SiteData`. It holds what they pass each other, and this app's records. The settings call it the *data root* |
 | **Outbox** | The part of the shared folder where each app puts what the others may read |
 | **Fingerprint** | A long number worked out from a file's contents, also called SHA-256. If one letter in the file changes, so does the fingerprint |
 | **Draft** | A form you've started and not saved |
-| **Suite** | The seven apps that pass an order along, three that keep separate records, and their backup |
+| **Suite** | The ten business apps and their backup. Seven of the apps share a folder |
+| **Ask Qwen** | An optional AI helper that runs on your own PC. [How it works](ask-qwen.md) |
 | **Admin** | Someone who can do everything, including adding people |
 
 ## Numbers

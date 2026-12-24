@@ -2,6 +2,18 @@
 
 The newest first. The suite updates itself, so you don't need to do anything for these. [How updates work](docs/updates.md)
 
+## December 24, 2026
+
+- **Ask Qwen.** An optional AI helper that runs on your own PC. Select some text, ask about it, and check the answer against the records. It can't change anything. [How to set it up](docs/ask-qwen.md)
+- **Connect the apps.** One new entry in the Start menu makes the shared folder and points the apps at it. It used to take a text file and seven settings. [Install](docs/install.md#2-connect-the-apps)
+- **Three more apps in the suite:** Maintenance, Compliance & Safety, and Continuing Education & Training. If you already have the suite, [run the installer once more](docs/updates.md#add-an-app-thats-new-in-the-suite) to add them.
+- **Updates wait for the tests.** An app whose tests fail stays at its last good version, and the others still update.
+- **A clearer menu on phones.** The six pages come first, and **Help** and **Sign out** sit below them.
+- **Half-filled forms are kept with only this app too**, not only with the whole suite.
+- **A newer backup program comes with the app.** It doesn't stop at an app that nobody has opened yet, and it finds the records of Sales in their new folder.
+- **Tested on Windows too.** Every change now runs the app's own tests on one of GitHub's Windows machines, as well as on Linux.
+- **Something to try before you install.** [Count a delivery](docs/dock-count.html) is one small example that works offline. The [demo kit](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip) has one for each app.
+
 ## December 23, 2026
 
 ### Try it, and find your way

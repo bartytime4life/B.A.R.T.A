@@ -1,11 +1,13 @@
 # The suite
 
-Shipping & Receiving is one of seven apps for a small business that makes or sells things. Each one does one job, and they pass each other what they know. You can start with two and add the rest when you need them. The suite installer also adds Maintenance, Compliance & Safety, and Continuing Education & Training, which keep separate records.
+Shipping & Receiving belongs to a suite of ten apps for a small business that makes or sells things. Each one does one job. Seven of them share a folder and pass each other what they know. The other three keep to themselves. You can start with two and add the rest when you need them.
 
-![Map of the suite. Purchasing Manager sends orders to expect and gets back what arrived. Production Demand Desk sends sales to ship and gets back what left or returned. Accounting sends ship-to addresses and gets back what to invoice. Sales, Operations and Workflow read what happened.](images/suite-map.png)
+![Map of the suite. Purchasing Manager sends orders to expect and gets back what arrived. Production Demand Desk sends sales to ship and gets back what left or returned. Accounting sends ship-to addresses and gets back what to invoice. Sales, Operations and Workflow read what happened. Maintenance, Compliance & Safety, and Continuing Education & Training come with the suite and keep to themselves.](images/suite-map.png)
 
 - [One order, start to finish](#one-order-start-to-finish)
 - [Connect them](#connect-them)
+- [Three more in the suite](#three-more-in-the-suite)
+- [The backup behind them all](#the-backup-behind-them-all)
 - [Who keeps what](#who-keeps-what)
 - [Phones and other computers](#phones-and-other-computers)
 - [When one is missing](#when-one-is-missing)
@@ -20,7 +22,7 @@ We ran this order through all seven apps with made-up data on December 23, 2026.
 
 ## Connect them
 
-First give every app [the same shared folder](install.md#2-make-a-folder-for-your-records). Then go through the ones you use, in this order.
+First give every app the same shared folder. **Start → Business Suite → Connect the apps** [does that for you](install.md#2-connect-the-apps), or you can [do it by hand](install.md#set-up-the-shared-folder-by-hand). Then go through the ones you use, in this order.
 
 | Order | App | What to switch on | Opens at |
 | --- | --- | --- | --- |
@@ -28,7 +30,7 @@ First give every app [the same shared folder](install.md#2-make-a-folder-for-you
 | 2 | [Purchasing Manager](#purchasing-manager) | Nothing. It shares its orders once the folder is set | <http://127.0.0.1:4320> |
 | 3 | [Production Demand Desk](#production-demand-desk) | **Settings → Export files → Turn on** | <http://127.0.0.1:4387> |
 | 4 | [Accounting](#accounting) | **Settings → Shipping & Receiving → Share customers and read shipments** | <http://127.0.0.1:8766> |
-| 5 | [Sales](#sales) | The desk's ID and a shared token | <http://127.0.0.1:4360> |
+| 5 | [Sales](#sales) | The desk's ID, in **Connect the apps** | <http://127.0.0.1:4360> |
 | 6 | [Operations](#operations) | Nothing. It only reads | <http://127.0.0.1:4350> |
 | 7 | [Workflow](#workflow) | Who does which duties | <http://127.0.0.1:4370> |
 
@@ -48,7 +50,7 @@ What you save here reaches Purchasing Manager and the desk within about a minute
 
 If the delivery already has a receipt, choose **Link receipt** there instead of posting a second one. Goods you return to a vendor appear under **Receiving → Vendor returns**, where **Take out of stock** finishes the job.
 
-[Purchasing Manager's own guides](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/guide/Home.md) · [Receiving there](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/guide/Receiving.md)
+[Purchasing Manager's own guides](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/README.md) · [Receiving there](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/help/receiving-and-quality.md)
 
 ### Production Demand Desk
 
@@ -62,6 +64,8 @@ If the delivery already has a receipt, choose **Link receipt** there instead of 
 2. Open **Settings → Export files** and choose **Turn on**. **One desk can share for a business, and that choice is permanent**, so pick the real one.
 3. If you use Purchasing Manager, give each part you buy the same item ID as there, under **Settings → Item policies**. Then open **Purchasing** and choose **Use Purchasing Manager**, so that both work from the same stock.
 
+Was the desk open while you connected the apps? Then right-click its icon near the clock and choose **Restart desk**, so that it sees the folder.
+
 Now and then a shipment waits under **Sales & POS** because the desk can't tell where the goods came from. Choose **Count shipment** and the location, or **Already recorded here** if someone had taken those units out by hand.
 
 [The desk's own guides](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/README.md) · [Its connections](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/connect-apps.md)
@@ -74,7 +78,7 @@ Now and then a shipment waits under **Sales & POS** because the desk can't tell 
 
 **You get** the customer list with addresses. **It gets** every shipment to invoice and every return to credit.
 
-1. Use the online edition, which is the one that opens at port 8766. Once `LEDGER_DATA_ROOT` is set, its **Launch.cmd** starts that one.
+1. Use the online edition, which is the one that opens at port 8766. Once the apps are connected, the Start menu opens that one. Books you kept in the single-user edition stay where they are. To open those, run `Launch.cmd single` in the Accounting folder.
 2. An owner opens **Settings → Shipping & Receiving** and chooses **Share customers and read shipments**. It's off until then, because it puts every customer's name and address in the shared folder.
 3. After a shipment leaves, open **Invoices → Shipments** and choose **Create invoice**. The customer, units and prices are filled in. A person adds the invoice number, checks it and posts it.
 4. To enter vendor bills from the same orders you receive, open **Settings → Purchasing Manager** and choose **Read orders**.
@@ -93,7 +97,7 @@ If your Accounting holds several companies, whoever runs it [chooses the one tha
 
 **You get** its orders by way of the desk, under the number the customer knows, such as SO-1001. **It gets** the shipment, the carrier and the tracking number on each order, so the person on the phone can answer without walking to the dock.
 
-It needs the desk's ID in `SALES_DESK_ID`, and the same private token in `DESK_POS_TOKEN` for both apps. [How to set both](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#enable-the-feeds)
+It has to know which desk to send orders to. Once you've made your desk, choose **Connect the apps** again and enter the desk's ID, which is shown after the desk's name. Then close Sales and open it again. Without the suite, [set the ID and the private token by hand](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#enable-the-feeds).
 
 [Sales' own guides](https://github.com/bartytime4life/Sales/blob/main/docs/README.md) · [A tour of Sales](https://github.com/bartytime4life/Sales/blob/main/docs/tour.md)
 
@@ -113,15 +117,31 @@ It compares the records of all the apps and points out where they disagree. It c
 
 ![The task list in Workflow: match a dock arrival, verify customer billing, pack and ship a sale, send a packed shipment. Each has a due date, a duty and the record it's about.](images/suite-workflow.png)
 
-It turns open work into tasks. For the dock, those are **Match a dock arrival**, **Pack and ship sale**, **Send packed shipment** and **Review customer return**. A task closes when the records show that the work is done, so nobody has to tick it off. Tasks about invoices and credits are the exception. A person confirms those, because Accounting keeps its invoices private.
+It turns open work into tasks. For the dock, those are **Match a dock arrival**, **Pack and ship sale**, **Send packed shipment** and **Review customer return**. When something arrives damaged, the buyer gets **Decide what to do with damaged goods**.
+
+A task closes when the records show that the work is done, so nobody has to tick it off. The exceptions are about things no app shares, such as an invoice or what you agreed with a vendor. A person confirms those.
 
 Under **Team**, choose who has which duty.
 
 [Its own guides](https://github.com/bartytime4life/Workflow/blob/main/docs/README.md) · [A tour of Workflow](https://github.com/bartytime4life/Workflow/blob/main/docs/tour.md)
 
-### Central Storage Backup
+## Three more in the suite
 
-*The safety net.* It copies the records of every app each morning at 9, and each time an app starts. See [Backup and restore](backup-and-restore.md), or [its own tour](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/tour.md).
+The installer brings these too. They keep their own records and don't use the shared folder, so there's nothing to connect. Each can also send tasks to Workflow, if you set that up as its own guide describes.
+
+| App | What it's for | Opens at |
+| --- | --- | --- |
+| [Maintenance](https://github.com/bartytime4life/Maintenance/blob/main/docs/README.md) | Equipment, work orders, spare parts and downtime | <http://127.0.0.1:4388> |
+| [Compliance & Safety](https://github.com/bartytime4life/compliance-safety#readme) | Incidents, hazards, inspections, and duties that come around again | <http://127.0.0.1:4410> |
+| [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training#readme) | Who has passed what, and when it has to be renewed | <http://127.0.0.1:4400> |
+
+At a dock, a door that won't close is a job for Maintenance. A blocked fire exit goes into Compliance & Safety. And Training knows whose lift truck evaluation is due.
+
+## The backup behind them all
+
+*Central Storage Backup, the safety net.* It copies the records of every app each morning at 9, and each time an app starts. See [Backup and restore](backup-and-restore.md).
+
+[Its own guides](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/README.md) · [A tour of the backup](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/tour.md)
 
 ## Who keeps what
 
@@ -170,5 +190,6 @@ The apps don't lean on each other. If one is closed, late or not installed, the 
 | Production Demand Desk | Receives, and returns goods to vendors | No sales to ship. If its files are incomplete, packing and pickup for sales pause |
 | Accounting | Does everything | No customer list to choose from, and no invoices |
 | Sales, Operations or Workflow | Does everything | Nothing. They only read |
+| Maintenance, Compliance & Safety or Training | Does everything | Nothing. They don't use the shared folder |
 
 If a file in the shared folder is damaged, the app that reads it keeps the last good records on screen and names the file. [What to do then](troubleshooting.md#messages-at-the-top-of-the-page)

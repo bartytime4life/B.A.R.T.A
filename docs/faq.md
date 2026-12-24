@@ -20,6 +20,8 @@ It already knows what's on order and what's been sold, so people count instead o
 
 Yes. [The sample dock](../README.md#try-it-in-two-minutes) takes about two minutes, needs no account and touches nothing else on the PC.
 
+To look at the whole suite, get the [demo kit](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip) (ZIP). Extract it and open **Start here.html**. It has a small example for each app, and works without installing anything.
+
 ### What does it need?
 
 A 64-bit PC with Windows 10 or later that stays on while people work. Phones, tablets and other computers only need a browser. The app itself also runs on a Mac or Linux, without the suite's installer and automatic updates. [Details](install.md#on-a-mac-or-linux)
@@ -27,6 +29,10 @@ A 64-bit PC with Windows 10 or later that stays on while people work. Phones, ta
 ### Does it need the internet?
 
 Only to install and update. Receiving, shipping and everything else carry on without it.
+
+### Does it use AI?
+
+Only if you want it to. **Ask Qwen** answers questions about text you give it, with a model that runs on your own PC. It doesn't see your records or change them. You set it up yourself, and everything else works without it. [Ask Qwen](ask-qwen.md)
 
 ### What does it cost?
 
@@ -106,9 +112,9 @@ Each arrival and shipment shows who recorded it. An Admin sees the last 200 chan
 
 ## The suite
 
-### Do I need all seven apps?
+### Do I need all the apps?
 
-No. Purchasing Manager is enough to receive, and the Production Demand Desk is enough to ship. Add the others when they'd save you work. [What each one adds](suite.md)
+No. Purchasing Manager is enough to receive, and the Production Demand Desk is enough to ship. The installer puts all ten on the PC, but you can leave the ones you don't need closed. Open the others when they'd save you work. [What each one adds](suite.md)
 
 ### Does it work with QuickBooks or other software?
 

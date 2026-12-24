@@ -7,7 +7,8 @@ A day at the dock of Smoky Hill Cycles, a bike maker we made up. Every screen is
 - [Something comes back](#something-comes-back)
 - [Does it add up?](#does-it-add-up)
 - [In your pocket](#in-your-pocket)
-- [The other six apps](#the-other-six-apps)
+- [Ask about it](#ask-about-it)
+- [The other apps](#the-other-apps)
 
 ## Goods in
 
@@ -85,9 +86,17 @@ Stuck? **Help** is on every page.
 
 ![The Help page in the app, with short steps for goods that arrive and goods that leave.](images/screen-help.png)
 
-## The other six apps
+## Ask about it
 
-The dock is one of seven. These pictures come from one real run through all of them on December 23, 2026: an order for four bikes, from the quote to the invoice.
+Not sure what a difference means? Select it and choose **Ask Qwen**. It's an optional AI helper that runs on your own PC. It sees only what's in the box, and it can't change a record.
+
+![The Ask Qwen box over the Checks page. The excerpt says that AV-0004 and GR-6003 disagree, 22 arrived and 24 posted. The question is: What could explain this difference, and what do I check first?](images/screen-ask-qwen.png)
+
+[How to set it up](ask-qwen.md)
+
+## The other apps
+
+The dock shares a folder with six other apps. These pictures come from one real run through all seven on December 23, 2026: an order for four bikes, from the quote to the invoice.
 
 ![One order in nine steps. Sales takes SO-1001 for 4 bikes. The desk plans it and asks for 6 wheels. Purchasing orders them on PO-1002. The dock counts them in as AV-0001. Purchasing posts receipt GR-1003. The desk builds 4 bikes. The dock ships them as SH-0001. The desk counts 4 of 4. Accounting invoices $4,600.00 on INV-1001.](images/order-journey.png)
 
@@ -114,6 +123,8 @@ The dock is one of seven. These pictures come from one real run through all of t
 **Workflow** tells people what to do next.
 
 ![All work in Workflow, five open tasks: match a dock arrival, verify customer billing, pack and ship a sale, send a packed shipment, and pack and ship another sale whose parts are still open.](images/suite-workflow.png)
+
+Three more come with the suite: Maintenance, Compliance & Safety, and Continuing Education & Training. [What they're for](suite.md#three-more-in-the-suite)
 
 ---
 

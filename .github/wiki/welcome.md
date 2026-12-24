@@ -9,5 +9,7 @@
   <img src="../../docs/images/ship.gif" width="410" alt="Animation on a phone. Goods out: open the sale, pack 4 of the 7 bikes, add the UPS tracking number at pickup, and the bikes are taken out of stock.">
 </p>
 
-**[See every screen](../../docs/tour.md)** · **[Try it in two minutes](../../README.md#try-it-in-two-minutes)** · **[Install it](../../docs/install.md)** · **[See how the seven apps fit together](../../docs/suite.md)**
+**[See every screen](../../docs/tour.md)** · **[Try it in two minutes](../../README.md#try-it-in-two-minutes)** · **[Install it](../../docs/install.md)** · **[See how the apps fit together](../../docs/suite.md)**
+
+**Want to look without installing?** Get the [demo kit for the whole suite](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip) (ZIP), extract it and open **Start here.html**. Or print the [one-page brief](../../docs/brief.pdf).
 

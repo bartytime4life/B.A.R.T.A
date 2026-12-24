@@ -88,7 +88,7 @@ Notes from the dock, phone numbers, people's names, and the list of who changed 
 
 ## Take it with you
 
-There's nothing to export before you leave. Copy the shared folder, and you have all of it: the database, every shared file and the daily copies. Sales and Workflow keep their own records elsewhere. The [uninstall guide](uninstall.md#6-your-records) lists every place.
+There's nothing to export before you leave. Copy the shared folder, and you have all of it: the database, every shared file and the daily copies. Sales, Workflow and the three newer apps keep their own records elsewhere. The [uninstall guide](uninstall.md#6-your-records) lists every place.
 
 ---
 

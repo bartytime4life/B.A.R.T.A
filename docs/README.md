@@ -8,11 +8,11 @@ Everything about Shipping & Receiving, from the first install to taking it off a
 
 | I want to… | Guides |
 | --- | --- |
-| **Get going** | [Install the suite](install.md) · [Use this app without the others](install.md#only-this-app) · [Connect the other apps](suite.md) · [Let a phone in](suite.md#phones-and-other-computers) |
+| **Get going** | [Install the suite](install.md) · [Connect the apps](install.md#2-connect-the-apps) · [Switch on what they share](suite.md#connect-them) · [Use this app without the others](install.md#only-this-app) · [Let a phone in](suite.md#phones-and-other-computers) |
 | **Receive** | [Record a delivery](receiving.md) · [Handle damage, lots and serial numbers](receiving.md#damaged-units-lots-and-serial-numbers) · [Correct an arrival](receiving.md#fix-a-mistake) |
 | **Ship** | [Send an order](shipping.md) · [Send it in several boxes](shipping.md#send-part-of-an-order) · [Print a UPS or FedEx label](carriers.md) · [Correct a shipment](shipping.md#fix-a-mistake) |
 | **Deal with returns** | [A customer sent something back](returns.md#a-customer-sends-goods-back) · [Send something back to a vendor](returns.md#you-send-goods-back-to-a-vendor) |
-| **Find out why numbers differ** | [What the checks mean](checks.md) |
+| **Find out why numbers differ** | [What the checks mean](checks.md) · [Ask an AI on my own PC](ask-qwen.md) |
 | **Manage people** | [Add someone, change a role or reset a password](settings.md#people) |
 | **Look after it** | [Updates](updates.md) · [Backup and restore](backup-and-restore.md) · [Move to another PC](install.md#move-to-another-pc) · [Uninstall](uninstall.md) |
 | **Use my own numbers** | [Open the shared files in a spreadsheet](your-data.md) |
@@ -34,11 +34,13 @@ Everything about Shipping & Receiving, from the first install to taking it off a
 - [A tour in pictures](tour.md): every screen, in the order of a day at the dock
 - [Questions and answers](faq.md): what people ask before they start, and after
 - [The brief](brief.pdf): one page to pass on to someone who hasn't seen it (PDF)
+- [Count a delivery](dock-count.html): a small example that works offline. Choose **Download raw file** on GitHub, then open it
+- [Demo kit for the whole suite](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip): an example for each app, with nothing to install (ZIP). Extract it and open **Start here.html**
 
 **Set it up**
 
 - [Install](install.md): the whole suite or only this app, the shared folder, the first account
-- [The suite](suite.md): what passes between the seven apps, and what to switch on in each
+- [The suite](suite.md): what passes between the apps, and what to switch on in each
 - [Settings and people](settings.md): every setting, and who can do what
 
 **Use it every day**
@@ -49,6 +51,7 @@ Everything about Shipping & Receiving, from the first install to taking it off a
 - [Returns](returns.md): from customers, and to vendors
 - [Checks](checks.md): when two apps don't agree
 - [UPS and FedEx labels](carriers.md): without typing the address again
+- [Ask Qwen](ask-qwen.md): an AI helper that runs on your own PC, if you want one
 
 **Look after it**
 
@@ -64,6 +67,6 @@ Everything about Shipping & Receiving, from the first install to taking it off a
 - [Your data](your-data.md): the same records in a spreadsheet
 - [Glossary](glossary.md): the words, and what AV-, SH- and the other letters mean
 - [What changed](../CHANGELOG.md)
-- [Integration plan](integration-plan.md): for developers, with the [shared rules](alignment/README.md)
+- [Integration plan](integration-plan.md): for developers, with the [shared rules](alignment/README.md) and a [map of the repositories](../BUSINESS-SUITE.md)
 
 The app has a short version of all this under **Help**, which works without the internet.

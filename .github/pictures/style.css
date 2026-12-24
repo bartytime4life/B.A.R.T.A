@@ -168,6 +168,9 @@ svg.icon {
   color: var(--muted);
   font-size: 15px;
 }
+.note code {
+  white-space: nowrap;
+}
 /* Arrows with a label above the line. */
 .arrow {
   text-align: center;

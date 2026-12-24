@@ -2,18 +2,36 @@
 
 Find the words you see on the screen, and what to do about them.
 
+- [Connect the apps](#connect-the-apps)
 - [It won't start](#it-wont-start)
 - [Signing in](#signing-in)
 - [Messages at the top of the page](#messages-at-the-top-of-the-page)
 - [Messages when you save](#messages-when-you-save)
 - [Something is missing](#something-is-missing)
 - [UPS and FedEx](#ups-and-fedex)
+- [Ask Qwen](#ask-qwen)
 - [Backups and updates](#backups-and-updates)
 - [Stop an app that has no window](#stop-an-app-that-has-no-window)
 - [Ask for help](#ask-for-help)
 
 > [!TIP]
 > Red messages on a form mean that nothing was saved and nothing you typed is lost. Put right what it says and save again.
+
+## Connect the apps
+
+When **Connect the apps** stops, it has changed nothing. Put right what it says, and choose it again from **Start → Business Suite**.
+
+| It says | Do this |
+| --- | --- |
+| **Use a full path on this PC, such as C:\SiteData** | Start with the drive letter |
+| **Use a folder, not a whole drive** | Add a folder name after `C:\` |
+| **Choose a folder that Dropbox, OneDrive and Google Drive don't sync** | Pick another place. On many PCs, Desktop and Documents are inside OneDrive |
+| **Use a folder on this PC's own disk** | A network drive won't do. The databases need a disk in this PC |
+| **The apps already use …** | They're connected to that folder already. Choose the same one, or [move the records](install.md#move-to-another-pc) first |
+| **The apps already use different folders** | Give every `…_DATA_ROOT` setting [the same folder](install.md#tell-the-apps-where-it-is), then try again |
+| **These apps already have records** | It lists each file and where it goes. Close the apps, make a backup, move the files, then try again |
+| **Enter a time zone such as America/Chicago** | Write it like that, with the capitals and the slash |
+| **A desk ID has only small letters, digits, hyphens and underscores** | Copy the ID that's shown after the desk's name in the Production Demand Desk |
 
 ## It won't start
 
@@ -26,7 +44,7 @@ Find the words you see on the screen, and what to do about them.
 | **address already in use** | The app is already running, so just open the page. After an update it runs [without a window](#stop-an-app-that-has-no-window). If it's another program, close that one, or [choose another port](settings.md#settings-in-windows) |
 | **The data root must be a full path** | Set `SHIPPING_DATA_ROOT` to the whole path, such as `C:\SiteData` |
 | **is inside a synced folder** | Move the shared folder out of Dropbox, OneDrive or Google Drive. On many PCs, Desktop and Documents are inside OneDrive. Then correct the setting for every app |
-| **site.json is not valid** | The rest of the line says which value is wrong. Compare it with [the example](install.md#2-make-a-folder-for-your-records) |
+| **site.json is not valid** | The rest of the line says which value is wrong. Compare it with [the example](install.md#make-the-folder) |
 | **Existing data was found at … and none at …** | You have records from before the shared folder. Move that file to the place it names, then start again. [How to move](alignment/data-root.md#moving-an-existing-installation-into-a-data-root) |
 | **PUBLIC_ORIGIN must be an https address** | Write it like `https://dock.example.internal`, without a slash at the end |
 | **Node.js download checksum mismatch**, or it can't be downloaded | Check the internet connection and start again. If your company blocks downloads, install Node.js 24 from [nodejs.org](https://nodejs.org) yourself |
@@ -51,8 +69,8 @@ A yellow box means that the app can work, but something around it can't.
 
 | It says | What it means and what to do |
 | --- | --- |
-| **Set SHIPPING_DATA_ROOT to the folder Purchasing Manager uses, then restart** | The app doesn't know the shared folder yet. [Set it](install.md#3-tell-the-apps-where-it-is) |
-| **Add site.json to the shared folder, then restart** | The folder is there, but not the file that names your business. Notepad may have called it `site.json.txt`. [Make it](install.md#2-make-a-folder-for-your-records) |
+| **Set SHIPPING_DATA_ROOT to the folder Purchasing Manager uses, then restart** | The app doesn't know the shared folder yet. Choose [Connect the apps](install.md#2-connect-the-apps), or [set it by hand](install.md#tell-the-apps-where-it-is). Then close the app and start it again |
+| **Add site.json to the shared folder, then restart** | The folder is there, but not the file that names your business. Notepad may have called it `site.json.txt`. [Make it](install.md#make-the-folder) |
 | **Purchasing Manager hasn't shared any files yet** | Open Purchasing Manager and check that `PURCHASING_DATA_ROOT` is the same folder. It shares by itself once that's set |
 | **Production Demand Desk hasn't shared any files yet** | In the desk, open **Settings → Export files** and choose **Turn on** |
 | **Accounting hasn't shared any files yet** | In Accounting, open **Settings → Shipping & Receiving** and share customers. If you don't use it, you can ignore this |
@@ -151,6 +169,10 @@ If it happens again, check the disk, and ask who or what else opens that folder.
 
 [The whole setup, step by step](carriers.md)
 
+## Ask Qwen
+
+**No local answer.** Ollama isn't running on the PC, or it doesn't have the model yet. It isn't needed for anything else, so you can also leave it. [All its messages](ask-qwen.md#what-the-messages-mean)
+
 ## Backups and updates
 
 **Settings says the last backup failed.** The message says why, and it's usually a full disk. The app tries again every minute.
@@ -164,6 +186,10 @@ If it happens again, check the disk, and ask who or what else opens that folder.
 **“Applying update. Your work will reopen automatically.”** Leave the page open. What you typed was kept, and comes back in a few seconds. If the page stays like that for more than a few minutes, start the app from the Start menu.
 
 **“Draft storage unavailable or full.”** The browser can't keep half-filled forms right now. Finish and save what you're doing before you close the tab.
+
+**“Central draft backup unavailable. Keeping this browser copy and retrying.”** or **“Google Drive is unavailable. Using local drafts.”** Your half-filled form is safe in this browser. Only its second copy has to wait. Carry on, and it catches up by itself.
+
+**“Recovered draft — the original editor or record changed.”** You left a form half-filled, and the record or the page has changed since. The box shows what you had typed. Copy what you still need, then choose **Discard recovered draft**.
 
 ## Stop an app that has no window
 

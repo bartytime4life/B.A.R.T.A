@@ -11,7 +11,7 @@ What protects your records, what doesn't, and what only you can do.
 
 ## What leaves the PC
 
-**From this app: nothing.** It has no cloud account, no tracking and no usage reports. It doesn't contact UPS or FedEx. Tracking numbers are links, and the carrier's page opens only when you click one.
+**From this app: nothing.** It has no cloud account, no tracking and no usage reports. It doesn't contact UPS or FedEx. Tracking numbers are links, and the carrier's page opens only when you click one. If you set up [Ask Qwen](ask-qwen.md#what-it-sees), your question goes to a program on this same PC.
 
 Three things that come with the suite do use the internet. Only the last one sends your records, and only after you connect it:
 
@@ -21,7 +21,7 @@ Three things that come with the suite do use the internet. Only the last one sen
 | Setup | nodejs.org, and python.org and pypi.org for Accounting | Requests for the programs it needs |
 | A copy in the cloud, if you connect one in Central Storage Backup | Your own Google Drive, OneDrive or Dropbox | Your backups, and unsaved forms if you connect Google Drive |
 
-The other six apps have their own guides, and some of their options do send data out when you turn them on.
+The other apps have their own guides, and some of their options do send data out when you turn them on.
 
 ## What protects the app
 

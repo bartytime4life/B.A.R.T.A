@@ -2,6 +2,8 @@
 
 Every picture in `docs/images`, and the two printed pages in `docs`, are made, not drawn by hand. The screens come from the app running on its [sample dock](../../README.md#try-it-in-two-minutes), so no picture shows a real customer. When a screen changes, make its picture again.
 
+Every picture is from December 23, 2026, whenever you make it, because the guides name the dates in them. To move all of them to another day, change `day` in `make.mjs` and the dates in the guides.
+
 ```sh
 npm ci
 node .github/pictures/make.mjs                     # all of them, in about a minute

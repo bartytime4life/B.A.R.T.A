@@ -105,7 +105,7 @@ const brief = ({ screens }) => {
         "Add the other apps when you need them",
       ])}
     </section>
-    <p class="honest">The business and numbers are made up. The order ran through all seven real apps on December 23, 2026. This is young software: a full Windows install, and labels in the real UPS and FedEx programs, aren’t tested yet. US dollars only. <a href="${repo}#where-it-stands">What has been tested</a></p>
+    <p class="honest">The business and numbers are made up. The order ran through the seven real apps on December 23, 2026. This is young software: installing on an office PC, and labels in the real UPS and FedEx programs, aren’t tested yet. US dollars only. <a href="${repo}#where-it-stands">What has been tested</a></p>
   </main>
   <footer><div><b>Barta AI Solutions</b><p>Tour and guides: <a href="${repo}">${repo.slice(8)}</a></p></div>
     <a class="call" href="${contact}">bartaaisolutions.com</a></footer>`;

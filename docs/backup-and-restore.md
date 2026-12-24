@@ -72,14 +72,20 @@ $set = Get-ChildItem "$HOME\Central Storage Backups" -Filter 'Central-*.zip' |
 
 It makes a new folder and changes nothing else.
 
-| In the backup | What it was |
+| In the backup | Where it belongs on a PC |
 | --- | --- |
-| `data\site` | The shared folder, with this app's records in `shipping` and what it shared in `outbox\shipping` |
-| `data\sales`, `data\workflow` | The records of Sales and Workflow |
-| `data\projects` | The program folder of each app |
-| `data\drafts` | Forms that weren't saved yet |
+| `data\site` | Where your shared folder is, such as `C:\SiteData`. This app's records are in `shipping`, and what it shared is in `outbox\shipping` |
+| `data\sales` | `.sales` in your user folder, or the older folder ending in `-sales` if there is one |
+| `data\workflow` | `.workflow` in your user folder |
+| `data\maintenance` | `.maintenance-desk` in your user folder |
+| `data\safety` | `Business Suite Data\Safety` in your user folder |
+| `data\training` | `Business Suite Data\Training` in your user folder |
 
-To replace a lost PC, [install the suite](install.md) on the new one. Before you open the apps, copy `data\site` to where the shared folder goes, and `data\sales` and `data\workflow` to `.sales` and `.workflow` in your user folder. Then follow [Move to another PC](install.md#move-to-another-pc) from step 4.
+Apps you don't use have no folder in it. The other three aren't records: `data\projects` holds the programs, `data\drafts` the forms that weren't saved yet, and `data\central` the backup's own settings and a list of where everything was.
+
+To replace a lost PC, [install the suite](install.md) on the new one. Before you open the apps, copy each folder to the place in the table. Then follow [Move to another PC](install.md#move-to-another-pc) from **Connect the apps** on.
+
+The backup has a [recovery guide](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/recovery.md) of its own. It shows how to practice this, and how to look up one old value.
 
 ## If a backup fails
 
@@ -87,10 +93,18 @@ Open **Central Storage Backup** and read the result. Nothing is lost when one fa
 
 | It says | What to do |
 | --- | --- |
-| **Configured site.json is missing** | Put [site.json](install.md#2-make-a-folder-for-your-records) in the shared folder |
-| **Configured site roots disagree** | The apps point at different folders. Give every `…_DATA_ROOT` setting [the same one](install.md#3-tell-the-apps-where-it-is) |
-| **Missing** and a name | An app hasn't made its records in the shared folder yet, or they were moved. Open that app once with its setting in place, or put the folder back |
+| **Configured site.json is missing** | Put `site.json` back in the shared folder. Your last good backup has it in `data\site` |
+| **Configured site roots disagree** | The apps point at different folders. Give every `…_DATA_ROOT` setting [the same one](install.md#tell-the-apps-where-it-is) |
+| **Missing** and a name | A file or folder that the backup counts on was moved or deleted. Put it back. If you took an app off on purpose, [tell the backup too](uninstall.md#remove-only-this-app) |
+| **Missing site/…** or **Missing sales/…** | A backup program from before December 24, 2026 stops at an app that nobody has opened yet. Open that app once and choose **Back up now**. Then an update can bring the newer program, which doesn't mind |
 | **Previously protected databases missing** | Records that were backed up before are gone. Find out why before you do anything else |
+| **Previously protected projects missing** | The same, for an app's program folder |
+| **Previously protected Central registration or task is missing** | Someone deleted the update task or one of the backup's own lists. [Run the installer](install.md#1-run-the-installer) again, then **Back up now** |
+| **Finish the interrupted suite update first** | An update stopped halfway. The next look puts that right by itself, within 15 minutes, while you're signed in to Windows |
+| **Central backup lock unavailable** | Another backup is still running. Try again when it's done |
+| **More than one Sales folder** | Two folders in your user folder hold orders from Sales. Add `-old` to the name of the one you no longer use, with Sales closed |
 | **Multiple folders for …** | There are two copies of an app side by side. Keep one, and move the other away |
 
-The full guide to the suite's backup is in [its own repository](https://github.com/bartytime4life/Business-Central-storage-Backup#readme).
+**No data in the shared folder yet** isn't a failure. It lists the apps that nobody has opened so far. The rest is backed up.
+
+Another message? [The backup's own list](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/troubleshooting.md) has them all.

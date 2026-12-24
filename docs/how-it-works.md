@@ -136,6 +136,7 @@ Knowing where the edges are saves you looking for a button that isn't there.
 | Buy postage or compare rates | That stays in UPS WorldShip or FedEx Ship Manager, with your own account |
 | Ask UPS or FedEx whether something was delivered | Someone marks it as delivered. The tracking number is a link to the carrier's page |
 | Send email | Copy the tracking number from the shipment. It also shows on the order in Sales |
+| Let an AI read or change records | [Ask Qwen](ask-qwen.md) sees only what someone puts in its box, and can't save anything |
 | Handle fractions of a unit | Quantities are whole numbers. An order for 2.5 yards is received in Purchasing Manager itself |
 
 ## For developers
@@ -153,12 +154,13 @@ Node.js 24 with its built-in SQLite, and plain JavaScript in the browser. There 
 | `carriers.mjs` | The files for UPS WorldShip and FedEx Ship Manager |
 | `dataroot.mjs`, `snapshot.mjs`, `backup.mjs` | Finding the shared folder, and backups |
 | `app.mjs`, `index.html`, `style.css`, `help.html` | What people see |
+| `local-qwen.cjs`, `qwen.js`, `qwen.css` | [Ask Qwen](ask-qwen.md): the box on the page, and the one call to Ollama on `127.0.0.1` |
 | `demo.mjs` | The [sample dock](../README.md#try-it-in-two-minutes) |
 | `suite-*.cjs`, `*-drafts.js`, `restart-client.js`, `central-backup.cjs`, `CentralStorage.zip` | Shared copies from [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) for updates, drafts and the full backup. Change them there first |
 
-![Bar chart of the automated tests by what they cover. 16 for UPS and FedEx files, 13 for shipping, 11 for receiving, 10 for returns, 9 for the checks, 9 for reading other apps' files, 6 for addresses, 3 for the shared rules and 3 for the sample dock.](images/tests.png)
+![Bar chart of the automated tests by what they cover. 16 for UPS and FedEx files, 13 for shipping, 11 for receiving, 10 for returns, 9 for the checks, 9 for reading other apps' files, 6 for addresses, 3 for the shared rules, 3 for the sample dock and 1 for Ask Qwen.](images/tests.png)
 
-The tests run on every change, and a browser test opens each screen at desktop and phone sizes. `test/fixtures` holds files that the other apps' own code wrote, so a change that would stop the apps understanding each other is caught here.
+The tests run on every change, on Windows and on Linux. Browser tests also open each screen in Chrome, Edge, Firefox and Safari, at phone, tablet and desktop sizes. `test/fixtures` holds files that the other apps' own code wrote, so a change that would stop the apps understanding each other is caught here.
 
 The exact file format, the record fields and the numbering are in the [shared rules](alignment/README.md). The reasons behind the design are in the [integration plan](integration-plan.md).
 

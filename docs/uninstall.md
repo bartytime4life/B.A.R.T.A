@@ -61,9 +61,11 @@ If your apps were already in another folder when you ran the installer, it left 
 
 1. Press **Start**, type **environment**, and open **Edit environment variables for your account**.
 2. Under **User variables**, delete the names ending in `_DATA_ROOT`: `SHIPPING`, `PURCHASING`, `DESK`, `LEDGER`, `SALES`, `OPERATIONS` and `WORKFLOW`.
-3. Delete any others you added for these apps, such as `PUBLIC_ORIGIN`, `SALES_DESK_ID` or `DESK_POS_TOKEN`.
+3. Delete `DESK_POS_TOKEN` and `SALES_DESK_ID` too. If they're there, also delete `PUBLIC_ORIGIN`, `SUITE_QWEN_MODEL`, and any name that starts with `CMMS_`, `SAFETY_`, `TRAINING_`, `WF_` or `CENTRAL_`.
 
 If phones used the apps, stop the [secure address](suite.md#phones-and-other-computers) too, and remove its certificate from them.
+
+Did someone install Ollama for **Ask Qwen**? It's a separate program with large files of its own. [Take it off](ask-qwen.md#turn-it-off-or-remove-it), unless something else uses it.
 
 ## 6. Your records
 
@@ -74,6 +76,8 @@ These are your business records. Many must be kept for years, so ask your accoun
 | Your shared folder, such as `C:\SiteData` | Orders, stock, arrivals, shipments, sales to ship and the books |
 | `%USERPROFILE%\.sales`, or an older folder ending in `-sales` | Quotes and orders from Sales |
 | `%USERPROFILE%\.workflow` | Tasks and notes from Workflow |
+| `%USERPROFILE%\.maintenance-desk` | Equipment, work orders and spare parts from Maintenance |
+| `%USERPROFILE%\Business Suite Data` | Incidents and inspections from Compliance & Safety, and training records |
 
 To read them again one day, install the suite and point it at the same folder. What this app shared is also [readable without the app](your-data.md).
 
@@ -96,7 +100,9 @@ If you skip steps 3 and 4, every backup fails with **Previously protected projec
 
 If you only want it out of the way, leave the folder where it is and don't start the app. Then there's nothing to clear up.
 
-**Want to take off one of the others?** Follow its own guide: [Sales](https://github.com/bartytime4life/Sales/blob/main/docs/uninstall.md), [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/guide/Uninstall.md), [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/uninstall.md), [Accounting](https://github.com/bartytime4life/Accounting/blob/main/docs/uninstall.md), [Operations](https://github.com/bartytime4life/Operations/blob/main/docs/uninstall.md) or [Workflow](https://github.com/bartytime4life/Workflow/blob/main/docs/uninstall.md).
+Running the suite's installer again puts this app back.
+
+**Want to take off one of the others?** Follow its own guide: [Sales](https://github.com/bartytime4life/Sales/blob/main/docs/uninstall.md), [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/help/uninstall.md), [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/uninstall.md), [Accounting](https://github.com/bartytime4life/Accounting/blob/main/docs/uninstall.md), [Operations](https://github.com/bartytime4life/Operations/blob/main/docs/uninstall.md), [Workflow](https://github.com/bartytime4life/Workflow/blob/main/docs/uninstall.md) or [Maintenance](https://github.com/bartytime4life/Maintenance/blob/main/docs/uninstall.md). For Compliance & Safety, and for Continuing Education & Training, follow [the steps in the backup's guide](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/uninstall.md#remove-one-app-completely).
 
 **Did you install only this app from a ZIP?** Then delete its folder. If no other app on the PC uses Central Storage Backup, delete its task too, as in [step 3](#3-delete-the-scheduled-tasks), and the folder `Business-Central-storage-Backup` beside this app's. Your shared folder stays.
 
