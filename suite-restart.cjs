@@ -85,8 +85,9 @@ function watch(app, { busy = () => false, closeStreams = () => {} } = {}) {
   const timer = setInterval(() => {
     if (!initial) return;
     const current = version(app, __dirname);
-    if (!current || current === initial || stopping) return;
-    pending = true;
+    // Release prepared tabs if the update is rolled back or still being written.
+    pending = !!current && current !== initial;
+    if (!pending || stopping) return;
     if (active.size || busy() || [...pages.values()].some(v => v !== 'locked')) return;
     stopping = true;
     clearInterval(timer);
