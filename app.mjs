@@ -284,13 +284,16 @@ const keep = (e) => Object.assign(e, { keep: true });
 async function change(command, follow = false) {
   if (busy) return;
   busy = true;
+  const shown = modal.open;
   try {
     const state = await save(command);
     globalThis.suiteDrafts?.discard();
+    // A window that was closed while this was being saved stays closed.
+    const left = shown && !modal.open;
     modal.close();
     accept(state);
     toast(state.message);
-    if (follow)
+    if (follow && !left)
       detail(
         [...db.orders, ...db.requests].find(
           (o) => o.id === (state.result || command.order || command.id),
