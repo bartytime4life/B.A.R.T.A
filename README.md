@@ -58,6 +58,16 @@ npm run backup -- "E:\Plant backups"
 
 Each run writes a new folder with a consistent SQLite snapshot, even while the app is running. Use only copies reported as verified. Keep the server configuration separately. Follow the drill above using the snapshot folder as CMMS_HOME. Stop both servers before switching the live CMMS_HOME to a verified copy. Preserve the old folder and reconcile any outstanding Workflow handoffs before resuming sends.
 
+## Automatic restarts and draft recovery
+
+The [Windows Business Suite installer](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe) enrolls Maintenance for updates. If Maintenance was already running before this feature was installed, save your work and relaunch once. Subsequent revisions restart the enrolled server after requests finish and open tabs acknowledge the update. A suspended tab can delay that restart. Closed apps stay closed. The demo and standalone copies outside the enrolled folder do not restart automatically.
+
+After a restart, sign back in with the same username on the same plant database. Open **Drafts** to review unsaved work orders, repair notes, equipment, readings, stock movements or handoff selections. If the plant revision or form changed, copy the recovered values into a current form after reviewing them. Nothing is submitted automatically. Saving the form or discarding its draft clears that copy.
+
+Drafts use browser storage and Central’s local Drafts folder. To mirror them, open **Central Storage Backup → Draft recovery → Connect Google Drive** and select the private My Drive folder managed by Google Drive for desktop. Use **Google Drive draft sync → Check now** to confirm upload. For recovery on a different host, connect the same Drive workspace and use the same plant database and username. A new empty plant has a different ID. Drive drafts do not move posted records or provision accounts.
+
+Use a private Windows account and browser profile. Draft files contain readable form data. Login fields, passwords, hidden inputs, local AI prompts and the demo are excluded. Keep secrets out of notes. When Drive is offline the app keeps local drafts and retries. Select **Use local drafts only** in Central to stop future mirroring.
+
 ## Connect Workflow
 
 Configure [Workflow](https://github.com/bartytime4life/Workflow/blob/main/docs/setup.md) with its shared site folder and optional Sales export first. Use a dedicated non-viewer Workflow account with permission to create manual tasks. Supply these environment values to Maintenance before starting.

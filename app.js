@@ -124,7 +124,7 @@ function matchingOrders() {
 document.oninput=e=>{
   if(['search','status'].includes(e.target.id)) $('#results').innerHTML=matchingOrders();
 };
-function history() {
+function maintenanceHistory() {
   return heading('Maintenance history','All time','<a class="button" href="/orders.csv" download>Export all orders · CSV</a>')+box('Cost and downtime by asset',s.assets.map(a=>{
     const list=s.jobs.filter(j=>j.asset===a.id);
     return row(link('asset/'+a.id,a.name),sum(list,j=>j.minutes)+' min down · '+list.length+' orders',usd(sum(list,cost)));
@@ -149,7 +149,7 @@ function render() {
           <div id="results" aria-live="polite" class="space">${jobs(s.jobs.filter(j=>!j.done))||'No active orders.'}</div>`);break;
     case 'parts':main.innerHTML=inventory();break;
     case 'suite':main.innerHTML=hub();break;
-    case 'history':main.innerHTML=history();break;
+    case 'history':main.innerHTML=maintenanceHistory();break;
     default:main.innerHTML=dashboard();
   }
 }
@@ -160,6 +160,7 @@ async function api(path,data) {
   const r=await fetch('/'+path,data?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)}:{});
   const result=await r.json();
   if(r.status===401) {
+    window.suiteDrafts?.stop();
     s=suite=null;$('nav').textContent=$('#user').textContent='';
     main.innerHTML='<section class="login"><h2>Plant sign in</h2>'+form('login',field('user','Username')+field('password','Password','password'),'Sign in')+'</section>';
     if(path==='state') return null;
@@ -168,7 +169,11 @@ async function api(path,data) {
   return result;
 }
 async function load() {
-  s=await api('state');if(s) render();
+  s=await api('state');
+  if(s) {
+    render();
+    if(!s.demo) window.suiteDrafts?.start(['Maintenance',s.actor,s.site],s.rev,render);
+  }
 }
 document.onsubmit=async e=>{
   e.preventDefault();message();
@@ -184,6 +189,7 @@ document.onsubmit=async e=>{
       return;
     } else {
       await api('change',{action,rev:s.rev,...p});
+      window.suiteDrafts?.discard(f);
       if(action==='prepare') location.hash='suite';
       if(action==='send') suite=null;
       if(action==='job') location.hash='orders';
@@ -196,7 +202,7 @@ document.onsubmit=async e=>{
 document.onclick=async e=>{
   try {
     if(e.target.id==='print') window.print();
-    if(e.target.id==='logout'){await api('logout',{});location.reload();}
+    if(e.target.id==='logout'){window.suiteDrafts?.stop();await api('logout',{});location.reload();}
     if(e.target.id==='refresh'){
       suite=null;render();message('Checking Workflow…');
       suite=await api('suite',{});message();render();
@@ -204,4 +210,9 @@ document.onclick=async e=>{
   } catch(err){message(err.message);}
 };
 window.onhashchange=()=>{message();if(s)render();window.scrollTo(0,0);};
+window.suiteEditor={busy:()=>!!$('form button:disabled')};
+window.addEventListener?.('suite-reconnected',()=>{
+  // Authentication is process-local. Reopen the draft only after sign-in.
+  load().catch(err=>message(err.message));
+});
 load().catch(err=>message(err.message));

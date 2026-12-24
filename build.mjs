@@ -10,6 +10,7 @@ if(!setup.includes("$hash = '"+hash+"'") || !setup.includes("$app = 'Maintenance
 
 const files=['README.md','QR-LICENSE.txt','package.json','Demo.cmd','Launch.cmd',
   'Install.cmd','Ensure-Node.ps1','Ensure-Python.ps1','Install-Backup.ps1','CentralStorage.zip',
+  'suite-restart.cjs','restart-client.js','disk-drafts.js','suite-drafts.cjs',
   'install-backup.cjs','central-backup.cjs','test_central.py',
   'server.mjs','bridge.mjs','model.mjs','report.mjs','backup.mjs','qr.cjs',
   'index.html','style.css','app.js','maintenance.test.mjs','workflow.test.mjs','build.mjs'];

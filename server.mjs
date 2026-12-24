@@ -1,6 +1,8 @@
 import {createServer} from 'node:http';
 import {readFileSync,mkdirSync} from 'node:fs';
 import {join,resolve} from 'node:path';
+import watchUpdates from './suite-restart.cjs';
+import drafts from './suite-drafts.cjs';
 import requestStartupBackup from './central-backup.cjs';
 import {homedir} from 'node:os';
 import {DatabaseSync} from 'node:sqlite';
@@ -71,7 +73,7 @@ export function build(env,demo=false) {
         return send(readFileSync(new URL('./'+file,import.meta.url)),200,type);
       }
       let p={};
-      if(post) {
+      if(post && route!=='/api/suite-drafts') {
         let raw='';
         req.setEncoding('utf8');
         for await(const chunk of req) {raw+=chunk;check(raw.length<10000,'Request too large.');}
@@ -95,6 +97,8 @@ export function build(env,demo=false) {
       const actor=demo?'Demo':sessions.get(key)?.actor;
       if(!actor) return send({error:'Sign in again.'},401);
       const {s,rev}=load(),today=day();
+      if(post && route==='/api/suite-drafts' && !demo)
+        return drafts(req,res,actor,s.site);
       if(!post && route==='/orders.csv') {
         res.setHeader('Content-Disposition','attachment; filename="maintenance-'+today+'.csv"');
         return send(ordersCSV(s),200,'text/csv');
@@ -145,6 +149,7 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const port=demo?4389:Number(process.env.CMMS_PORT||4388);
   if(!demo) process.env.CMMS_HOME=resolve(process.env.CMMS_HOME||join(homedir(),'.maintenance-desk'));
   const server=build(process.env,demo);
+  if(!demo) watchUpdates('Maintenance')(server);
   server.listen(port,'127.0.0.1',()=>{
     if(!demo) requestStartupBackup();
     console.log(demo?'Temporary sample':'Maintenance',

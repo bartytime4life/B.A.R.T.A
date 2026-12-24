@@ -36,3 +36,8 @@ textarea,.wide{grid-column:1/-1}summary{cursor:pointer;font-weight:700}img{width
 pre{white-space:pre-wrap;font:inherit}.login{max-width:430px;margin:10vh auto}
 @media(max-width:800px){.split{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr;gap:8px}.metric,section,details{padding:14px}.metric b{font-size:23px}nav{gap:15px}header div{padding:10px 0}.heading{margin:18px 0}nav a{font-size:14px}}
 @media print{header,.heading,main>*:not(.split),.split>div,section:not(.label),button,details{display:none!important}.split{display:block}.label{border:0}}
+#drafts:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:10px;width:min(1160px,94%);margin:14px auto}
+#drafts select{width:auto;max-width:100%;margin:0}
+#drafts button{background:#80401c}
+#drafts textarea{width:100%}
+#drafts [hidden]{display:none}
