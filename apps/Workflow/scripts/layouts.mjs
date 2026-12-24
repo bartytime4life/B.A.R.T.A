@@ -1,0 +1,164 @@
+// Optional browser check of the sample workspace at phone, tablet and desktop
+// widths. Needs Playwright and Chrome: npm install --no-save playwright
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { buildServer } from '../server.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const out = fileURLToPath(new URL('../dist/layouts/', import.meta.url));
+mkdirSync(out, { recursive:true });
+const browser = await chromium.launch(process.env.BROWSER_EXE ? { executablePath:process.env.BROWSER_EXE }
+  : process.env.CI ? { channel:'chrome' } : {});
+
+async function exercise(width, height) {
+  const server = buildServer({ demo:true, links:{ purchasing:'http://127.0.0.1:4320' } });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const page = await browser.newPage({ viewport:{ width, height } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('dialog', d => d.accept());
+  page.setDefaultTimeout(7000);
+  const click = action => page.locator(`[data-action="${action}"]`).click();
+  const view = async name => {
+    await page.locator(`[data-page="${name}"].nav`).click();
+    await page.waitForSelector(`[data-page="${name}"].active`);
+  };
+  async function capture(name) {
+    await page.screenshot({ path:`${out}${name}-${width}.png` });
+    const wide = await page.evaluate(() => ['html','main','dialog[open]','.panel','.help table'].flatMap(s =>
+      [...document.querySelectorAll(s)].filter(el => el.scrollWidth > el.clientWidth + 1).map(el => [s, el.scrollWidth, el.clientWidth])));
+    assert.deepEqual(wide, [], `${name} is wider than the ${width} pixel screen`);
+    // The Ask Qwen button floats above the page. At the end of a page it must not cover anything.
+    const covered = await page.evaluate(() => {
+      const button = document.querySelector('suite-qwen')?.shadowRoot.querySelector('.launch'), before = scrollY;
+      if (!button || document.querySelector('dialog[open]')) return [];
+      scrollTo({ top:document.documentElement.scrollHeight, behavior:'instant' });
+      const a = button.getBoundingClientRect();
+      const under = [...document.querySelectorAll('main *')].filter(el => {
+        const b = el.getBoundingClientRect();
+        return !el.children.length && b.width && b.right > a.left && b.left < a.right && b.bottom > a.top && b.top < a.bottom;
+      }).map(el => el.textContent.trim().slice(0, 40));
+      scrollTo({ top:before, behavior:'instant' });
+      return under;
+    });
+    assert.deepEqual(covered, [], `Ask Qwen covers part of ${name} on the ${width} pixel screen`);
+  }
+  try {
+    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.waitForSelector('.task');
+    await capture('mine');
+    // Take a step, leave a note and hand it to someone else.
+    await page.getByRole('button', { name:'Request parts' }).click();
+    await page.waitForSelector('#history li');
+    await capture('task');
+    await click('take');
+    await page.locator('#history', { hasText:'Took this task' }).waitFor();
+    await page.locator('#note textarea').fill('Called the vendor. Quote due tomorrow.');
+    await page.getByRole('button', { name:'Add note' }).click();
+    await page.getByText('Called the vendor. Quote due tomorrow.').waitFor();
+    await page.locator('#assign select').selectOption('casey');
+    await page.getByRole('button', { name:'Hand over' }).click();
+    await page.getByText('Gave this task to casey').waitFor();
+    // Confirm a customer invoice, which no app can report.
+    await click('close');
+    await view('all');
+    await capture('all');
+    // The calendar shows the same tasks. A square explains itself and opens its task.
+    await page.locator('[data-view=calendar]').click();
+    const squares = page.locator('.calendar .square'), cell = (row, column) =>
+      page.locator('.calendar tbody tr', { hasText:row }).locator('td').nth(column).locator('.square');
+    assert.equal(await squares.count(), 22);
+    assert.deepEqual(await page.locator('.legend b').allInnerTexts(), ['5','7','4','6']);
+    assert.deepEqual(await page.locator('.calendar thead b').allInnerTexts(), ['22','23','24','25','26','27','28','29']);
+    assert.deepEqual(await Promise.all([0,1,5,10].map(n => cell('Payables clerk', n).count())), [1,0,1,3]);
+    await capture('calendar');
+    await cell('Buyer', 0).first().hover();
+    assert.match(await page.locator('#tip').innerText(), /Chase late delivery[^]*4 days late[^]*PO-4002[^]*Nobody yet/);
+    await page.locator('[data-rows=person]').click();
+    assert.deepEqual(await page.locator('.calendar tbody th small').allInnerTexts(), ['21','1']);
+    await page.getByRole('button', { name:'Request parts, MR-1004, 8 days late, casey' }).click();
+    await page.locator('dialog h2', { hasText:'Request parts' }).waitFor();
+    assert.equal(await page.locator('#tip').isVisible(), false);
+    await click('close');
+    await page.locator('[data-filter=late]').first().click();
+    assert.equal(await squares.count(), 5);
+    await page.locator('[data-view=list]').click();
+    assert.equal(await page.locator('.task').count(), 5);
+    await page.locator('[data-filter=open]').click();
+    await page.locator('#search').fill('SH-8005');
+    const [download] = await Promise.all([page.waitForEvent('download'), click('export')]);
+    assert.equal(download.suggestedFilename(), 'Sample-Workflow-2026-12-22.csv');
+    const csv = readFileSync(await download.path(), 'utf8').replace(/^\uFEFF/, '');
+    assert.equal(csv.split(/\r?\n/)[0].replaceAll('"', ''), 'Task,Department,Duty,Owner,Due,Status,References,Blocked because');
+    assert.match(csv, /SH-8005/);
+    assert.doesNotMatch(csv, /Called the vendor|Request parts/);
+    await page.getByRole('button', { name:'Verify customer billing' }).click();
+    await click('take');
+    await page.locator('#history', { hasText:'Took this task' }).waitFor();
+    await page.locator('#note textarea').fill('Invoice posted.');
+    await page.getByRole('button', { name:'Mark done' }).click();
+    await page.getByText('Marked done').first().waitFor();
+    await click('close');
+    // Block a task, find it again and export the reason as text, not a formula.
+    await page.locator('#search').fill('');
+    await page.getByRole('button', { name:'Chase late delivery' }).click();
+    await click('take');
+    await page.locator('#history', { hasText:'Took this task' }).waitFor();
+    await page.locator('#note textarea').fill('=1+1 waiting on the vendor');
+    await page.getByRole('button', { name:'Mark blocked' }).click();
+    await page.locator('#history', { hasText:'Marked blocked' }).waitFor();
+    await capture('blocked');
+    await click('close');
+    await page.locator('[data-filter="blocked"]').click();
+    assert.equal(await page.locator('.task').count(), 1);
+    const [blocked] = await Promise.all([page.waitForEvent('download'), click('export')]);
+    assert.match(readFileSync(await blocked.path(), 'utf8'), /"blocked","[^"]*PO-4002[^"]*","'=1\+1 waiting on the vendor"\r\n$/);
+    await click('new');
+    await page.locator('[name=title]').fill('Count finished bikes');
+    await page.locator('[name=duty]').selectOption('shipper');
+    await page.locator('[name=ref]').fill('DS-2002');
+    // A repeating task asks for its first due date, and can stop.
+    await page.locator('[name=repeat]').selectOption('monthly');
+    assert.equal(await page.locator('[name=due]').evaluate(field => field.required), true);
+    await page.locator('[name=due]').fill('2026-12-31');
+    await capture('new');
+    await page.getByRole('button', { name:'Add task' }).click();
+    await page.locator('#notice', { hasText:'Task added' }).waitFor();
+    await page.locator('[data-filter="open"]').click();
+    await page.getByRole('button', { name:'Count finished bikes' }).click();
+    await page.getByText('When this one is done, the next is due Jan 31, 2027').waitFor();
+    await capture('repeat');
+    await click('stop');
+    await page.locator('#history', { hasText:'Stopped repeating' }).waitFor();
+    await click('close');
+    await view('orders');
+    assert.equal(await page.locator('.sale').count(), 4);
+    await capture('orders');
+    await page.locator('[data-sale="DS-2002"]').click();
+    await page.getByText('Linked records').waitFor();
+    await page.getByRole('button', { name:'Count finished bikes' }).waitFor();
+    await capture('sale');
+    await click('close');
+    await view('connections');
+    assert.equal(await page.locator('.connect .info-card').count(), 6);
+    await page.locator('.connect .info-card h3').filter({ hasText:'Sales' }).waitFor();
+    await capture('connections');
+    // The question mark opens the help at the topic of the page, in one tab.
+    const [help] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', { name:'Help' }).click()]);
+    await help.waitForLoadState();
+    assert.match(help.url(), /\/help#connections$/);
+    await help.close();
+    await page.goto(`http://127.0.0.1:${server.address().port}/help`);
+    await page.getByRole('heading', { name:'Help', exact:true }).waitFor();
+    await capture('help');
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); server.close(); server.closeAllConnections(); }
+}
+try { for (const [w, h] of [[1440,900],[1024,768],[768,1024],[390,844],[320,740]]) await exercise(w, h); }
+finally { await browser.close(); }
+console.log('Layouts passed. Screenshots are in dist/layouts.');

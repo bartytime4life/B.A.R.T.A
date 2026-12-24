@@ -1,0 +1,344 @@
+<!doctype html>
+<!-- The app serves this page at /help. Every link is relative, so the page also
+     opens straight from the folder when the server is not running (Help.cmd). -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Workflow help</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="help.css">
+</head>
+<body class="help">
+<header class="top">
+  <div class="wrap">
+    <div class="between">
+      <div class="brand"><img src="mark.svg" alt="">Workflow</div>
+      <a class="button" href="https://github.com/bartytime4life/Workflow/tree/main/docs#readme" target="_blank" rel="noopener noreferrer">All guides online</a>
+    </div>
+    <h1>Help</h1>
+    <p>How to use the list, what every label means, and what to do when something looks wrong.</p>
+    <ul class="quick">
+      <li><a href="#start"><b>I am new here</b><span>Four steps to get going</span></a></li>
+      <li><a href="#fix"><b>Something is wrong</b><span>Messages and what they mean</span></a></li>
+      <li><a href="#labels"><b>What does this label mean?</b><span>Every badge explained</span></a></li>
+      <li><a href="#host"><b>I look after Workflow</b><span>Start, back up, uninstall</span></a></li>
+    </ul>
+  </div>
+</header>
+
+<div class="wrap layout">
+<nav aria-label="Help topics">
+  <b>On this page</b>
+  <a href="#start">Start here</a>
+  <a href="#mine">My work</a>
+  <a href="#tasks">Work on a task</a>
+  <a href="#finish">How tasks finish</a>
+  <a href="#all">All work</a>
+  <a href="#orders">Order progress</a>
+  <a href="#connections">Connections</a>
+  <a href="#team">Team</a>
+  <a href="#ask-qwen">Ask Qwen</a>
+  <a href="#labels">Labels</a>
+  <a href="#records">Record numbers</a>
+  <a href="#sign-in">Signing in</a>
+  <a href="#fix">Fix a problem</a>
+  <a href="#host">Look after Workflow</a>
+  <a href="#privacy">Who can see what</a>
+</nav>
+
+<main>
+<section id="start">
+  <h2>Start here</h2>
+  <p>Workflow is one to-do list for the whole team. It reads the records your other business apps already keep, works out what has to happen next, and shows it to the people whose job it is.</p>
+  <ol class="steps">
+    <li><h3>Open My work</h3><p>The lower list holds tasks that match your duties and that nobody has taken.</p></li>
+    <li><h3>Select Take</h3><p>Your name appears next to the task, so nobody does the same job twice.</p></li>
+    <li><h3>Do the work in its own app</h3><p>The task names the record to look at. Orders are still placed in Purchasing, and goods are still shipped in Shipping.</p></li>
+    <li><h3>Move on</h3><p>When that app shares the change, the task finishes by itself.</p></li>
+  </ol>
+  <figure><img src="../docs/art/life-light.svg" width="920" height="430" alt="A record changes, a task appears, someone takes it, the work is done in the app that owns the record, and the task finishes itself."></figure>
+</section>
+
+<section id="mine">
+  <h2>My work</h2>
+  <p>This is the page to keep open. It shows what you have and what is waiting for someone like you.</p>
+  <figure><img src="../docs/screens/my-work-guide.webp" width="2560" height="1680" alt="The My work page with six numbered marks. The list below explains each one."></figure>
+  <ol class="keys">
+    <li><b>Team counts.</b> Late, Due in 7 days and Nobody yet count the whole team. Select one to see those tasks.</li>
+    <li><b>Help, Refresh and New task.</b> The question mark opens this page. The round arrow checks the other apps right away. New task adds a job that no app knows about.</li>
+    <li><b>Assigned to me.</b> Tasks you took or were given. Late ones come first.</li>
+    <li><b>Labels.</b> How late it is, which record it is about, whose duty it is, and whether it is blocked.</li>
+    <li><b>Ready for someone with your duties.</b> Nobody has these yet.</li>
+    <li><b>Take.</b> Puts your name on the task.</li>
+  </ol>
+  <p class="tip">Is this page empty when it should not be? Ask a manager which duties you have. They set them on the Team page.</p>
+</section>
+
+<section id="tasks">
+  <h2>Work on a task</h2>
+  <p>Select a task to open it. You see what to do, the records behind it, and everything that has happened to it.</p>
+  <table>
+    <thead><tr><th>You want to</th><th>Do this</th><th>What happens</th></tr></thead>
+    <tbody>
+      <tr><td>Say you are on it</td><td><b>Take this task</b></td><td>Your name shows on the list for everyone.</td></tr>
+      <tr><td>Write down what happened</td><td>Type a note, then <b>Add note</b></td><td>It stays in the activity with your name and the time.</td></tr>
+      <tr><td>Give it to someone else</td><td>Choose a name, then <b>Hand over</b></td><td>It moves to their My work page.</td></tr>
+      <tr><td>Put it back</td><td><b>Release</b></td><td>Anyone with that duty can take it.</td></tr>
+      <tr><td>Say you are waiting for something</td><td>Type what for, then <b>Mark blocked</b></td><td>It stays open and is listed under Blocked. Use <b>No longer blocked</b> to clear it.</td></tr>
+      <tr><td>Finish a task only a person can confirm</td><td>Type how it was done, then <b>Mark done</b></td><td>It moves to Finished.</td></tr>
+      <tr><td>Remove a task that does not apply</td><td>Type why, then <b>Close anyway</b></td><td>It moves to Finished, and comes back if the records change.</td></tr>
+      <tr><td>Undo a close</td><td>Open it under Finished, then <b>Reopen</b></td><td>It is open again.</td></tr>
+    </tbody>
+  </table>
+  <p>Use <b>New task</b> for work that no app knows about. Choose <b>Repeat</b> for routine work. After you mark it done, the next one appears 14 days before it is due. <b>Stop repeating</b> ends it.</p>
+  <p>Take a task before you hand it over, block it or close it. Managers can do these for anyone’s task. Accounts marked Read only can look but not change anything.</p>
+</section>
+
+<section id="finish">
+  <h2>How tasks finish</h2>
+  <p><b>Most tasks finish by themselves.</b> Workflow checks the shared files every five minutes, when someone opens a page, and when you select Refresh. If the records show that the job is done, the task moves to Finished.</p>
+  <p><b>Some need a person.</b> Ledger keeps customer invoices and credits private, so Workflow cannot see them. Booking, delivery and return reviews, tasks from Maintenance or Compliance &amp; Safety, and tasks you typed in yourself work the same way. These tasks have a green <b>Mark done</b> button. A training task finishes by itself when the learner passes.</p>
+  <p><b>A quiet list never hides a problem.</b> If an app’s files are missing or damaged, its tasks stay open and say <span class="badge late">Cannot be checked now</span>.</p>
+  <p class="tip">Closing a task here changes nothing in the other apps. Workflow cannot approve, order, ship or pay for anything.</p>
+</section>
+
+<section id="all">
+  <h2>All work</h2>
+  <p>Every task for the whole team. Choose a filter, pick a duty, or search for a title, a name or a record number such as PO-4002.</p>
+  <table>
+    <thead><tr><th>Filter</th><th>Shows</th></tr></thead>
+    <tbody>
+      <tr><td><b>All open</b></td><td>Everything that still needs doing</td></tr>
+      <tr><td><b>Late</b></td><td>Past the due date</td></tr>
+      <tr><td><b>Due in 7 days</b></td><td>Due today or within a week</td></tr>
+      <tr><td><b>Nobody yet</b></td><td>Not taken by anyone</td></tr>
+      <tr><td><b>Blocked</b></td><td>Waiting for something. Open the task to see what</td></tr>
+      <tr><td><b>Problems</b></td><td>Records that disagree, or an app that has stopped sharing files</td></tr>
+      <tr><td><b>Unavailable</b></td><td>Tasks whose records cannot be checked right now</td></tr>
+      <tr><td><b>Finished</b></td><td>The latest 200 finished or closed tasks</td></tr>
+    </tbody>
+  </table>
+  <p>Select <b>Calendar</b> to see the tasks by day. Every square is one task. Point at it to read what it is, or select it to open it. Red is late, orange is due within 7 days, green is due later and gray has no date. A dark ring means blocked. A dashed outline means the records cannot be checked right now. <b>Person</b> shows who has what, with a row for tasks nobody has taken.</p>
+  <p><b>Export CSV</b> saves the tasks you are looking at as a spreadsheet file. It leaves out the notes and activity.</p>
+</section>
+
+<section id="orders">
+  <h2>Order progress</h2>
+  <p>Each row is one sale from Demand Desk. The four bars show how far it has got: parts requested, parts ordered, parts received and units shipped.</p>
+  <p>Select the number, such as DS-2002, to see how many units have shipped, how many are packed and how many are left. Below that are the open tasks and every record linked to the sale.</p>
+  <table>
+    <thead><tr><th>Label</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><span class="badge late">Late</span></td><td>The due date has passed and the sale is not complete.</td></tr>
+      <tr><td><span class="badge soon">3 open tasks</span></td><td>There is work to do before this sale can finish.</td></tr>
+      <tr><td><span class="badge soon">Check data</span></td><td>Workflow cannot verify every stage. Look at Connections.</td></tr>
+      <tr><td><span class="badge good">On track</span></td><td>Nothing is late and no task is open.</td></tr>
+    </tbody>
+  </table>
+  <p><b>None listed</b> under a bar means the sale has no parts linked to it. <b>Unknown</b> means an app has not shared that information.</p>
+</section>
+
+<section id="connections">
+  <h2>Connections</h2>
+  <p>Shows whether each of the other apps is sharing its files. <b>Open</b> takes you to the app if its address is set up.</p>
+  <table>
+    <thead><tr><th>Label</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><span class="badge verified">Files verified</span></td><td>The files are complete and unchanged. The date is the latest one published.</td></tr>
+      <tr><td><span class="badge linked">Linked via Desk</span></td><td>Sales orders reach Workflow through Demand Desk.</td></tr>
+      <tr><td><span class="badge exported">Export loaded</span></td><td>An order list from Sales is loaded as well.</td></tr>
+      <tr><td><span class="badge verified">Computed here</span></td><td>Workflow ran the Operations checks itself, so there was no need for a saved report.</td></tr>
+      <tr><td><span class="badge missing">No files</span></td><td>This app has not shared anything yet. That is fine if you do not use it.</td></tr>
+      <tr><td><span class="badge invalid">Check files</span></td><td>A file is damaged, missing or changed. Fix it in the app that wrote it. Never edit shared files by hand.</td></tr>
+      <tr><td><span class="badge">Not connected</span></td><td>Workflow has not been pointed at a shared folder yet.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="team">
+  <h2>Team</h2>
+  <p>Only managers see this page. Use <b>Add member</b> to create an account, then share the first password privately.</p>
+  <table>
+    <thead><tr><th>Access</th><th>Can do</th></tr></thead>
+    <tbody>
+      <tr><td><b>Read only</b></td><td>See tasks, sales and notes</td></tr>
+      <tr><td><b>Member</b></td><td>Take tasks, add tasks and notes, and hand over, block, release or close their own</td></tr>
+      <tr><td><b>Manager</b></td><td>All of that for anyone’s tasks, plus accounts and duties</td></tr>
+    </tbody>
+  </table>
+  <p>Duties decide what appears on someone’s My work page. They give no rights in the other apps.</p>
+  <table>
+    <thead><tr><th>Duty</th><th>Typical tasks</th></tr></thead>
+    <tbody>
+      <tr><td><b>Planner</b></td><td>Count goods customers sent back, check a requirement that changed after it was ordered</td></tr>
+      <tr><td><b>Sales / requester</b></td><td>Check a booking or a delivery promise, confirm what a customer wants after a return</td></tr>
+      <tr><td><b>Buyer</b></td><td>Request parts, create orders, chase late deliveries, decide about damaged goods</td></tr>
+      <tr><td><b>Purchase approver</b></td><td>Review purchase requests and orders</td></tr>
+      <tr><td><b>Receiver</b></td><td>Match goods at the dock to a receipt, take goods returned to a vendor out of stock</td></tr>
+      <tr><td><b>Shipper</b></td><td>Pack sales and send packed shipments</td></tr>
+      <tr><td><b>Payables clerk</b></td><td>Find missing vendor bills, look into bills that do not match, check vendor credits, confirm customer billing</td></tr>
+      <tr><td><b>Payment approver</b></td><td>Review matched bills and what is still owed</td></tr>
+      <tr><td><b>Site admin</b></td><td>Look into an app whose files are missing or damaged, review safety records, arrange training that is due</td></tr>
+    </tbody>
+  </table>
+  <p><b>Disable</b> signs a person out at once and returns their open tasks to the team. Their notes and history stay. Accounts are never deleted.</p>
+</section>
+
+<section id="ask-qwen">
+  <h2>Ask Qwen</h2>
+  <p>The button at the bottom right opens an assistant for text. It can turn a long note into a checklist, draft a message to a vendor or put a question in order. It runs on the same computer as Workflow and sends nothing to the internet.</p>
+  <ol class="steps three">
+    <li><h3>Give it the text</h3><p>Select the text on the page that your question is about, then select <b>Ask Qwen</b>. Leave out names and private details it does not need.</p></li>
+    <li><h3>Ask</h3><p>Type your question and select <b>Ask locally</b>. The answer can take a few minutes.</p></li>
+    <li><h3>Check the answer</h3><p>It can be wrong. Compare it with the records before you act on it, then copy what you need.</p></li>
+  </ol>
+  <p>An open task covers the button. Copy the text you need, close the task, then paste it into the window.</p>
+  <p class="tip">The assistant sees only the two fields in its window. It cannot look up a task or an order, and it never changes anything.</p>
+</section>
+
+<section id="labels">
+  <h2>Labels</h2>
+  <table>
+    <thead><tr><th>Label</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><span class="badge late">4 days late</span></td><td>The due date has passed.</td></tr>
+      <tr><td><span class="badge soon">Due today</span></td><td>Due today or within the next seven days.</td></tr>
+      <tr><td><span class="badge">Due Jan 20, 2027</span></td><td>Due later than that.</td></tr>
+      <tr><td><span class="badge late">High priority</span></td><td>Look at this one first, even if it has no due date.</td></tr>
+      <tr><td><span class="badge id">PO-4002</span></td><td>The record the task is about. Use this number to find it in its own app.</td></tr>
+      <tr><td><span class="badge plain">Buyer</span></td><td>Whose duty it is.</td></tr>
+      <tr><td><span class="badge late">Blocked</span></td><td>Someone is waiting for something. The task says what.</td></tr>
+      <tr><td><span class="badge soon">Parts still open · MR-1001</span></td><td>Some parts for this sale are not covered yet. Some units may still be ready to go.</td></tr>
+      <tr><td><span class="badge late">Cannot be checked now</span></td><td>The records behind it are missing or damaged. Check its own app before you act.</td></tr>
+      <tr><td><span class="badge good">Finished</span></td><td>The records show the job is done.</td></tr>
+      <tr><td><span class="badge">Marked done</span></td><td>A person confirmed it.</td></tr>
+      <tr><td><span class="badge">Closed</span></td><td>A person closed it and gave a reason.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="records">
+  <h2>Record numbers</h2>
+  <p>The letters tell you which app to open.</p>
+  <table>
+    <thead><tr><th>Starts with</th><th>Is a</th><th>Kept in</th></tr></thead>
+    <tbody>
+      <tr><td><b>SO</b></td><td>Customer order</td><td>Sales</td></tr>
+      <tr><td><b>DS</b></td><td>Sale to fulfill</td><td>Demand Desk</td></tr>
+      <tr><td><b>MR</b></td><td>Parts a sale needs</td><td>Demand Desk</td></tr>
+      <tr><td><b>PR</b></td><td>Purchase request</td><td>Purchasing</td></tr>
+      <tr><td><b>PO</b></td><td>Purchase order</td><td>Purchasing</td></tr>
+      <tr><td><b>AV</b></td><td>Arrival at the dock</td><td>Shipping</td></tr>
+      <tr><td><b>GR</b></td><td>Receipt into stock</td><td>Purchasing</td></tr>
+      <tr><td><b>SH</b></td><td>Shipment</td><td>Shipping</td></tr>
+      <tr><td><b>VI</b></td><td>Vendor bill</td><td>Ledger</td></tr>
+      <tr><td><b>PAY</b></td><td>Payment to a vendor</td><td>Ledger</td></tr>
+      <tr><td><b>WO</b></td><td>Work order for a machine</td><td>Maintenance</td></tr>
+      <tr><td><b>MRQ</b></td><td>Request to look at a spare part</td><td>Maintenance</td></tr>
+      <tr><td><b>CS</b></td><td>Safety record</td><td>Compliance &amp; Safety</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="sign-in">
+  <h2>Signing in</h2>
+  <p>A Workflow manager creates your account. It is separate from your sign-in for the other apps. Capital letters do not matter in the username, but they do in the password.</p>
+  <ul>
+    <li><b>Change your password:</b> select your name at the bottom left, or at the top on a phone. You are then signed out on every device.</li>
+    <li><b>Forgot your password:</b> nobody can look it up or reset it. Ask a manager to disable the old account and add a new one with a different username.</li>
+    <li><b>Signed out:</b> you stay signed in for eight hours, or until Workflow restarts. If you were writing a note, it reopens after you sign in again.</li>
+  </ul>
+</section>
+
+<section id="fix">
+  <h2>Fix a problem</h2>
+  <details>
+    <summary>The page does not open</summary>
+    <p>Workflow runs on one computer. Check that the computer is on and that Workflow is running there: <b>Start &gt; Business Suite &gt; Workflow</b>. On that computer the address is <code>http://127.0.0.1:4370</code>. Everywhere else, use the address your manager gave you.</p>
+  </details>
+  <details>
+    <summary>“Open the configured Workflow address.”</summary>
+    <p>The address is close, but not the exact one. On the computer that runs Workflow, use <code>http://127.0.0.1:4370</code>. The name <code>localhost</code> does not work.</p>
+  </details>
+  <details>
+    <summary>“Wait a minute before signing in again.”</summary>
+    <p>There were too many tries in a row. Wait one minute, then check the username and type the password slowly.</p>
+  </details>
+  <details>
+    <summary>A task will not go away</summary>
+    <p>The app that owns the record has not shared the change yet. Open the record there, check its status, then select Refresh here. Customer invoice and credit tasks never finish by themselves. Use <b>Mark done</b>.</p>
+  </details>
+  <details>
+    <summary>A task came back after someone closed it</summary>
+    <p>The facts behind it changed, so the old reason may no longer hold. The activity in the task shows what changed.</p>
+  </details>
+  <details>
+    <summary>“This task or its shared records changed. Refresh and check it.”</summary>
+    <p>Someone else changed it, or new records arrived, while you had it open. Workflow shows the latest version. Read it, then try again.</p>
+  </details>
+  <details>
+    <summary>“Cannot close this task until the shared records can be verified.”</summary>
+    <p>The files behind this task are missing or damaged. You can still add a note. Check Connections, or ask the person who looks after Workflow.</p>
+  </details>
+  <details>
+    <summary>“… files could not be verified. Its tasks may be out of date.”</summary>
+    <p>One of the other apps has a problem with its shared files. Open <b>Connections</b> to see which one, then open that app and check its export. Never edit the shared files by hand.</p>
+  </details>
+  <details>
+    <summary>“Not connected to the other apps yet.”</summary>
+    <p>Workflow works on its own for tasks you type in. To see the other apps’ work, the person who looks after it has to <a href="https://github.com/bartytime4life/Workflow/blob/main/docs/setup.md" target="_blank" rel="noopener noreferrer">connect the shared folder</a>.</p>
+  </details>
+  <details>
+    <summary>An <b>Open</b> link goes nowhere</summary>
+    <p>The other app is not running, or its address has not been set up for your computer. Demand Desk and Operations only open on the computer that runs them.</p>
+  </details>
+  <details>
+    <summary>A task from Maintenance, Compliance &amp; Safety or Training does not arrive</summary>
+    <p>Nothing is lost. The task waits in the other app until it can be sent. Check that Workflow is running, then send it again there. If that does not help, ask the person who looks after Workflow. The <a href="https://github.com/bartytime4life/Workflow/blob/main/docs/troubleshooting.md#tasks-from-other-apps" target="_blank" rel="noopener noreferrer">troubleshooting guide</a> explains each message.</p>
+  </details>
+  <details>
+    <summary>“No local answer. Check Ollama …”</summary>
+    <p>Ask Qwen is optional and has to be <a href="https://github.com/bartytime4life/Workflow/blob/main/docs/setup.md#set-up-ask-qwen" target="_blank" rel="noopener noreferrer">set up once</a> on the computer that runs Workflow. If it worked before, Ollama may have stopped, or the answer took longer than three minutes.</p>
+  </details>
+  <p>There is more in the <a href="https://github.com/bartytime4life/Workflow/blob/main/docs/troubleshooting.md" target="_blank" rel="noopener noreferrer">troubleshooting guide</a>, including messages you see when Workflow starts.</p>
+</section>
+
+<section id="host">
+  <h2>Look after Workflow</h2>
+  <p>This part is for the person whose computer runs it.</p>
+  <dl>
+    <dt>Start</dt>
+    <dd>Open <b>Start &gt; Business Suite &gt; Workflow</b>, or double-click <b>Launch.cmd</b> in the program folder. On Linux, run <code>node server.mjs</code>.</dd>
+    <dt>Connect</dt>
+    <dd>To share records between the apps on Windows, open <b>Start &gt; Business Suite &gt; Connect the apps</b>, best before anyone uses them. The <a href="https://github.com/bartytime4life/Workflow/blob/main/docs/setup.md" target="_blank" rel="noopener noreferrer">setup guide</a> explains what it asks.</dd>
+    <dt>Stop</dt>
+    <dd>Close the black window that opened with it. After an automatic update there is no window, so restart the computer or use the steps in the <a href="https://github.com/bartytime4life/Workflow/blob/main/docs/uninstall.md#stop-workflow" target="_blank" rel="noopener noreferrer">uninstall guide</a>.</dd>
+    <dt>Back up</dt>
+    <dd>On Windows, Central Storage Backup copies the records each time the app starts and every morning at 9. Find the copies in the <b>Central Storage Backups</b> folder in your user folder, and keep one on another drive.</dd>
+    <dt>Update</dt>
+    <dd>The Business Suite for Windows updates every app by itself. It backs up first.</dd>
+    <dt>Uninstall</dt>
+    <dd>Follow the <a href="https://github.com/bartytime4life/Workflow/blob/main/docs/uninstall.md" target="_blank" rel="noopener noreferrer">uninstall guide</a>. Do not just delete the folders. That stops the backups of every other app.</dd>
+  </dl>
+  <table>
+    <thead><tr><th>What</th><th>Where on Windows</th></tr></thead>
+    <tbody>
+      <tr><td><b>The program</b></td><td><code>%LOCALAPPDATA%\Programs\Business Suite\Workflow</code></td></tr>
+      <tr><td><b>Accounts, tasks and history</b></td><td><code>%USERPROFILE%\.workflow</code></td></tr>
+      <tr><td><b>Files the apps share</b></td><td>The folder in the <code>WORKFLOW_DATA_ROOT</code> setting</td></tr>
+      <tr><td><b>Backups</b></td><td><code>%USERPROFILE%\Central Storage Backups</code></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="privacy">
+  <h2>Who can see what</h2>
+  <p>Everyone who signs in sees all tasks, notes, sales, quantities, and vendor and customer names. Customer invoices and credits never leave Ledger. Prices from a Sales export are never shown.</p>
+  <p>Workflow runs on your own computer. It has no cloud service, no tracking and no advertising. Ask Qwen runs there too, and Workflow keeps neither the questions nor the answers.</p>
+</section>
+</main>
+</div>
+</body>
+</html>

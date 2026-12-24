@@ -1,0 +1,27 @@
+{
+  "name": "workflow",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared to-do list for the team, built from the records the other business apps publish",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "postinstall": "node install-backup.cjs",
+    "start": "node server.mjs",
+    "demo": "node server.mjs --demo",
+    "test": "node --test",
+    "check": "node --check server.mjs && node --check public/app.js && node --test",
+    "test:team": "node scripts/team-smoke.mjs",
+    "test:layouts": "node scripts/layouts.mjs",
+    "test:operations": "node scripts/operations-smoke.mjs",
+    "test:dock": "node scripts/dock-smoke.mjs",
+    "test:purchasing": "node scripts/purchasing-smoke.mjs",
+    "test:purchase-cycle": "node scripts/suite-smoke.mjs",
+    "test:suite": "node scripts/network-smoke.mjs",
+    "art": "node scripts/art.mjs",
+    "screens": "node scripts/screens.mjs",
+    "walkthrough": "node scripts/walkthrough.mjs",
+    "brief": "node scripts/brief.mjs",
+    "wiki": "node scripts/wiki.mjs"
+  }
+}
