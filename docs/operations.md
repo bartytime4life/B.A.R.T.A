@@ -2,7 +2,7 @@
 
 Workflow notices when two apps disagree because it carries the same checks as [Operations](https://github.com/bartytime4life/Operations). You do not need Operations for that. [What creates a task](tasks.md) explains the tasks they lead to. This page is for developers who refresh the copy.
 
-The files come from [bartytime4life/Operations at 1f18f3af626717122ee94f2eae56bcdb04f0d69d](https://github.com/bartytime4life/Operations/tree/1f18f3af626717122ee94f2eae56bcdb04f0d69d). Workflow includes the six unchanged modules needed to read and reconcile published outboxes and the complete [0.2.3 alignment contract](alignment/README.md).
+The files come from [bartytime4life/Operations at 2aa03c008aa9c693b4637213f9deadf6c6a8934c](https://github.com/bartytime4life/Operations/tree/2aa03c008aa9c693b4637213f9deadf6c6a8934c). Workflow includes the six unchanged modules needed to read and reconcile published outboxes and the complete [0.2.3 alignment contract](alignment/README.md).
 
 - `reader.mjs` verifies the site and its published batches.
 - `report.mjs` builds the report using `reconcile.mjs`, `returns.mjs`, `dispatch.mjs` and `sales.mjs`.

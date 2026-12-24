@@ -57,37 +57,37 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: bartytime4life/Operations
-          ref: 1f18f3af626717122ee94f2eae56bcdb04f0d69d
+          ref: 2aa03c008aa9c693b4637213f9deadf6c6a8934c
           path: companions/Operations
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: bartytime4life/production-demand-desk
-          ref: ab0ae4862a66003427bff36cec1c047080bd51c5
+          ref: 918680ce0de43beabb5fb12a7ae3443f26b3898f
           path: companions/production-demand-desk
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: bartytime4life/Sales
-          ref: 025140d5e85867b00e7a29aaf522b124cfebb440
+          ref: f064083e4da6fb772bc73bb7e33d44c9f6ab976a
           path: companions/Sales
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: bartytime4life/purchasing-manager
-          ref: f2b12706ff4199a1ad17033b36a7cb53aa0cfe88
+          ref: 28b5fb8a6bcc2721997b9e7bbd4a324d497fdf45
           path: companions/purchasing-manager
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: bartytime4life/Accounting
-          ref: 736c3027b8dba87d0a5a1dddbfbb3d42571973a5
+          ref: ee50ee6c91cf9addf321f0dc9306f06444d4e6de
           path: companions/Accounting
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: bartytime4life/bartytime4life-Shipping---Receiving
-          ref: dd43bdea4c257a98962f8ebf1fa64f2cfb308c6a
+          ref: 718bef7b26c230b0d30c6d03f6b2b94c1af02c89
           path: companions/bartytime4life-Shipping---Receiving
           persist-credentials: false
       - run: python -m pip install -r companions/Accounting/requirements.txt
