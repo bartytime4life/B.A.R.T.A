@@ -22,6 +22,7 @@ from backup import MAINTENANCE, maintenance_source, validate_maintenance
 from backup import TRAINING_DB, TRAINING_TABLES
 from backup import SAFETY, safety_source, validate_safety
 from backup import PAYROLL_DB, payroll_source, validate_payroll
+from backup import SUPPORT_DB, support_source, validate_support
 from backup import sales_home
 from backup import DATABASES, ROOTS, absolute, digest, require, separate, inventory, check, tree
 
@@ -123,6 +124,12 @@ def discover(base, home, env):
         for existing in paths.values():
             separate([existing, payroll])
         paths[PAYROLL_DB] = payroll
+    # The suite doesn't install Product Support yet, so only its records are copied, not the program.
+    support = support_source(home, env)
+    if support:
+        for existing in paths.values():
+            separate([existing, support])
+        paths[SUPPORT_DB] = support
     roots = {absolute(env[k + "_DATA_ROOT"]) for k in ROOTS if env.get(k + "_DATA_ROOT")}
     require(len(roots) <= 1, "Configured site roots disagree")
     if roots:
@@ -134,6 +141,8 @@ def discover(base, home, env):
             separate([root, safety])
         if payroll:
             separate([root, payroll])
+        if support:
+            separate([root, support])
         paths["site"] = root
     for key, dest in (("LEDGER_DATA", "overrides/ledger"), ("WORKFLOW_SALES_CSV", "inputs/sales.csv"),
                       ("DESK_DB", "overrides/desk.sqlite"), ("PURCHASING_DB", "overrides/purchasing.sqlite"),
@@ -342,6 +351,8 @@ def validate(data, info):
         require(SAFETY in info["databases"], "Unverified Safety database")
     if PAYROLL_DB in actual:
         require(PAYROLL_DB in info["databases"], "Unverified Payroll database")
+    if SUPPORT_DB in actual:
+        require(SUPPORT_DB in info["databases"], "Unverified Product Support database")
     if TRAINING_DB in actual:
         require(TRAINING_DB in info["databases"] and TRAINING in projects, "Unlisted training database")
     for name in info["databases"]:
@@ -355,6 +366,8 @@ def validate(data, info):
                 validate_safety(db)
             if name == PAYROLL_DB:
                 validate_payroll(db)
+            if name == SUPPORT_DB:
+                validate_support(db)
             if name == TRAINING_DB:
                 tables = {row[0] for row in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
                 require(TRAINING_TABLES <= tables, "Invalid training schema")
