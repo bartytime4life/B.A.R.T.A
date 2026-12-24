@@ -11,6 +11,7 @@ The newest first. The suite updates itself, so you don't need to do anything for
 - **A setup you can read.** The suite's installer is now a short script, so you can look at it in Notepad before you run it. [Install](docs/install.md#1-run-the-installer)
 - **A clearer menu on phones.** The six pages come first, and **Help** and **Sign out** sit below them.
 - **Nothing hides under Ask Qwen.** On a phone its button covered part of the last item on a page. Pages now end above it, and short messages use the whole width.
+- **Date fields fit on iPads and iPhones.** Safari drew them wider than their column, so on an iPad they ran into the next field.
 - **Half-filled forms are kept with only this app too**, not only with the whole suite.
 - **A newer backup program comes with the app.** It doesn't stop at an app that nobody has opened yet, and it finds the records of Sales in their new folder.
 - **Tested on Windows too.** Every change now runs the app's own tests on one of GitHub's Windows machines, as well as on Linux.
