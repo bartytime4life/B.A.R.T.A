@@ -1,5 +1,6 @@
-# Builds and checks the Windows release. It publishes only from main, and only while the repository variable
+# Builds and checks the Windows release. It makes a draft only from main, and only while the repository variable
 # SUITE_RELEASES is "on". Set that when the switch in docs/switch-over.md starts, not before.
+# PCs get nothing until someone publishes the draft on GitHub.
 name: Suite release
 on:
   push:
@@ -14,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       again:
-        description: Publish even if no app changed
+        description: Make a draft even if no app changed
         type: boolean
         default: false
 permissions:
