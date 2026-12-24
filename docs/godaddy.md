@@ -1,0 +1,33 @@
+# Put it on GoDaddy
+
+This runs the app on [GoDaddy Node.js Hosting](https://www.godaddy.com/hosting/nodejs), so your team can open it over the internet. Records go in GoDaddy's MySQL database, because files saved on the host can be lost in an update.
+
+1. In the [Node.js Hosting dashboard](https://setup.godaddy.com/nodejs), add an app. Connect this GitHub repository, or upload a ZIP of it without `node_modules`.
+2. Turn on the MySQL database. GoDaddy passes its details to the app.
+3. Add these secrets. The app doesn't start without the first one.
+
+   | Secret | Value |
+   | --- | --- |
+   | `CMMS_USERS` | Each user and a password of 14 or more characters, such as `{"pat":"a long password only Pat knows"}` |
+   | `CMMS_ZONE` | Your time zone, if it isn't America/Chicago |
+   | `CMMS_ORIGIN` | The published https address without a slash at the end. Set it before you print QR labels |
+
+4. Deploy, then open the preview address and sign in. If the app doesn't start and its log asks for the database's public key, run this in GoDaddy's database page, save the result as a secret named `DB_PUBLIC_KEY`, and deploy again:
+
+   ```sql
+   SHOW STATUS LIKE 'Caching_sha2_password_rsa_public_key';
+   ```
+
+5. Publish when you are happy with it. That needs a free app slot in a GoDaddy Web Hosting plan. Previews are removed after 30 days.
+
+## Before you rely on it
+
+- The preview and the published app share one database. A change in the preview is a change to the real records.
+- Anyone on the internet can reach the sign-in page. Use long, unique passwords. Everyone who signs in can change every record.
+- A restart or update signs everyone out. The records stay, but unfinished forms aren't kept.
+- **Central Storage Backup doesn't cover the hosted copy.** Export the database from GoDaddy regularly. That is your backup.
+- The hosted copy starts empty. Records from your own computer aren't moved across.
+- [Workflow](suite.md) and [Training](suite.md#check-training) must be reachable from the host over https. Ones on your own computer can't be.
+- Local AI, including **Ask Qwen**, needs Ollama on the same computer, so it doesn't answer there.
+
+Another host works the same way if it uses https and sets `PORT` and the `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` values.

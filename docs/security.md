@@ -29,6 +29,8 @@ Maintenance is for one plant and a small team who trust each other.
 
 Off unless you set `CMMS_MODEL`. When someone chooses **Ask local model**, the app sends the machine's name, the symptoms they typed, its last five readings and the titles and notes of up to five finished jobs to Ollama **on the same computer**. Names that contain "cloud" are refused, but turn off cloud features in Ollama too.
 
+**Ask Qwen** is a separate button for general questions. It sends only your question and the text you put in the excerpt box to Ollama on the same computer. Closing it clears both. Set `SUITE_QWEN_MODEL=off` to turn it off.
+
 The answer is only text. It never changes a record and can be wrong. A qualified person decides, using your own procedures and the manufacturer's guidance.
 
 ## Not a safety system
