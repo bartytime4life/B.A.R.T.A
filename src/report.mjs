@@ -132,12 +132,13 @@ function history(events) {
   return [...records.values()].sort((a, b) => b.versions[0].at.slice(0,-1).localeCompare(a.versions[0].at.slice(0,-1)) || a.id.localeCompare(b.id));
 }
 
-export function buildReport(snapshot, { demo = false, now = new Date() } = {}) {
+export function buildReport(snapshot, { demo = false, now = new Date(), audit } = {}) {
   const { site: { site, name, currency, time_zone, spec }, feeds, events } = snapshot;
   const today = demo ? '2026-12-22' : siteDate(time_zone, now);
   const data = latest(events);
   const has = (m, type) => feeds[m].state === 'verified' && feeds[m].types.includes(type);
-  const { checks, findings, returns, cancelledVendorLines, dispatch } = reconcile(snapshot, today);
+  if (audit && (audit.snapshot !== snapshot || audit.today !== today)) throw Error('Source review does not match this snapshot.');
+  const { checks, findings, returns, cancelledVendorLines, dispatch } = reconcile(snapshot, today, audit);
   const rows = findings.map(f => ({
     ...f, resolver: checks.find(c => c.code === f.code).resolver,
     key: fingerprint([site, f.code, [...f.refs].sort(), f.detail, f.title])
@@ -154,11 +155,19 @@ export function buildReport(snapshot, { demo = false, now = new Date() } = {}) {
     balance: has('ledger', 'vendor_invoice') ? openBalance(data.vendor_invoice, currency) : null
   };
   const soleOperator = events.some(e => e.record.sole_operator === true || e.record.sole_operator_mode === true)
-    ? 'Sole-operator mode observed' : 'Sole-operator status unverified';
+    ? 'Sole-operator mode observed' : audit?.checks.R14?.complete
+      ? 'Purchasing self-review disabled at review time' : 'Sole-operator status unverified';
   return {
     schema: 'operations.report/1', demo, today, site: { site, name, currency, time_zone, spec },
-    soleOperator, feeds, metrics, orders, dispatch, sales: salesOrders(data, dispatch, orders), returns: returns.rows,
+    soleOperator, feeds, metrics, orders, dispatch, sales: salesOrders(data, dispatch, orders, events), returns: returns.rows,
     checks, findings: rows, records: history(events),
-    digest: fingerprint([site, today, feeds, events])
+    // Workflow can independently reproduce this part without the optional
+    // financial evidence or access to this machine's Drive configuration.
+    ...((snapshot.drive || snapshot.controls || audit) && { sourceDigest: fingerprint([site, today, feeds, events]) }),
+    ...(audit && { sourceReview: true }),
+    ...(snapshot.drive && { drive: snapshot.drive }),
+    ...(snapshot.exportId && { exportId: snapshot.exportId, controlsAsOf: snapshot.controls?.asOf ?? null }),
+    digest: fingerprint([site, today, feeds, events, ...(snapshot.drive ? [snapshot.drive] : []),
+      ...(snapshot.controls ? [snapshot.controls] : []), ...(audit ? [checks, rows] : [])])
   };
 }

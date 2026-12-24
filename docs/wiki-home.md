@@ -35,10 +35,10 @@ Set it up, keep it safe and, if you must, remove it cleanly.<br><br>
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/morning-dark.svg">
-  <img src="art/morning-light.svg" width="100%" alt="A calendar with one square for each of 21 tasks, in rows by duty. Five are late, seven are due within a week, four are due later and five have no date. The payables clerk has the most, with eight.">
+  <img src="art/morning-light.svg" width="100%" alt="A calendar with one square for each of 22 tasks, in rows by duty. Five are late, seven are due within a week, four are due later and six have no date. The payables clerk has the most, with nine.">
 </picture></p>
 
-21 jobs, each for the right person and most with a date. Nobody typed them in. They come from the records of four different apps at a made-up bicycle maker. In the app, this is the **Calendar** under **All work**. [See how to read it](gallery.md#who-has-to-do-what-and-when).
+22 jobs, each for the right person and most with a date. Nobody typed them in. They come from the records of four different apps at a made-up bicycle maker. In the app, this is the **Calendar** under **All work**. [See how to read it](gallery.md#who-has-to-do-what-and-when).
 
 ## What each person sees
 

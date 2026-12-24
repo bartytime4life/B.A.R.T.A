@@ -77,11 +77,14 @@ Use **New task** for work that no app knows about, such as calling a customer or
 | **What needs doing** | One clear line, up to 120 characters |
 | **Details** | Optional, up to 1,200 characters |
 | **Who should do it** | A duty, not a person. Everyone with that duty sees it |
-| **Due date** | Optional |
+| **Due date** | Optional, but needed for a task that repeats |
+| **Repeat** | Every week, month or year, for routine work such as stock counts, bank reconciliation or sales tax |
 | **Record number** | Optional, such as `PO-4002`. A sale’s number also shows the task on that sale |
 | **High priority** | Moves it up the list |
 
 To give it to one person, open the new task, take it and hand it over.
+
+**A task that repeats** comes back after you mark it done. The next one appears 14 days before it is due and goes to the same person. Dates follow the plan, not the day you finished, so nothing is skipped when you are late. A task planned for the 31st falls on the last day of a shorter month. Select **Stop repeating** in the task to end it.
 
 ## Find anything in All work
 

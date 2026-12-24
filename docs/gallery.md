@@ -10,7 +10,7 @@ What Workflow knows, in pictures. The numbers come from the built-in sample, a m
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/morning-dark.svg">
-  <img src="art/morning-light.svg" width="100%" alt="A calendar with one square for each of 21 tasks, in rows by duty. Five are late, seven are due within a week, four are due later and five have no date. The payables clerk has the most, with eight.">
+  <img src="art/morning-light.svg" width="100%" alt="A calendar with one square for each of 22 tasks, in rows by duty. Five are late, seven are due within a week, four are due later and six have no date. The payables clerk has the most, with nine.">
 </picture></p>
 
 **Read it like this.** Each row is a duty and each square is one task. The letters say what kind of record is behind it. Everything in the red area should have happened already.
@@ -24,13 +24,13 @@ What Workflow knows, in pictures. The numbers come from the built-in sample, a m
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Planner | 0 | 1 | 0 | 1 | 2 |
 | Sales / requester | 0 | 0 | 0 | 1 | 1 |
-| Buyer | 2 | 0 | 0 | 1 | 3 |
+| Buyer | 2 | 0 | 0 | 0 | 2 |
 | Purchase approver | 1 | 0 | 0 | 0 | 1 |
-| Receiver | 1 | 0 | 0 | 0 | 1 |
+| Receiver | 1 | 0 | 0 | 1 | 2 |
 | Shipper | 0 | 1 | 3 | 0 | 4 |
-| Payables clerk | 1 | 5 | 0 | 2 | 8 |
+| Payables clerk | 1 | 5 | 0 | 3 | 9 |
 | Payment approver | 0 | 0 | 1 | 0 | 1 |
-| **Everyone** | **5** | **7** | **4** | **5** | **21** |
+| **Everyone** | **5** | **7** | **4** | **6** | **22** |
 
 </details>
 
@@ -123,7 +123,7 @@ Good to know before you [install](install.md) or [uninstall](uninstall.md) it.
 <tr>
 <td width="50%" valign="top"><a href="tour.md#my-work"><img src="screens/my-work.webp" alt="My work, with Sam’s tasks and what Sam can take next."></a><br>
 <b>My work.</b> What is yours, and what is waiting for someone like you</td>
-<td width="50%" valign="top"><a href="tour.md#all-work"><img src="screens/all-work.webp" alt="All work, with 21 tasks and filters."></a><br>
+<td width="50%" valign="top"><a href="tour.md#all-work"><img src="screens/all-work.webp" alt="All work, with 22 tasks and filters."></a><br>
 <b>All work.</b> Everything, with filters and export</td>
 </tr>
 <tr>

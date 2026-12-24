@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { Accounts } from '../lib/accounts.mjs';
-import { Board } from '../lib/board.mjs';
+import { Board, nextDue } from '../lib/board.mjs';
 
 const lead = { login:'lead', role:'manager' }, ann = { login:'ann', role:'member' }, bob = { login:'bob', role:'member' };
 const step = extra => ({ key:'review:PR-0001', source:'step', kind:'review', title:'Review purchase request', detail:'5 × TUBE requested.',
@@ -278,4 +278,75 @@ test('a database made before tasks could be blocked is upgraded and keeps its ta
   board.db.exec('ALTER TABLE tasks DROP COLUMN blocked');
   new Board(board.db); new Board(board.db);
   assert.deepEqual([task().title, task().blocked], ['Review purchase request', null]);
+});
+
+test('work that is too early waits, unless somebody is already on it', t => {
+  const { board, sync, task, act } = setup(t);
+  const early = step({ early:true });
+  sync([early]);
+  assert.equal(board.list().length, 0);
+  // A list from an earlier version drops what nobody touched.
+  sync([step()]); sync([early]);
+  assert.equal(board.list().length, 0);
+  sync([step()]);
+  act(ann, 'take');
+  sync([{ ...early, detail:'6 × TUBE requested.' }]);
+  assert.deepEqual([task().state, task().assignee, task().detail], ['open', 'ann', '6 × TUBE requested.']);
+  act(ann, 'close', { note:'Bought early' });
+  sync([early]);
+  assert.equal(task().state, 'closed');
+});
+
+test('splitting a vendor return keeps what a buyer already decided', t => {
+  const { board, sync, act } = setup(t);
+  const stock = step({ key:'return:SH-0001:1', kind:'vendor_return', duty:'buyer', confirm:true });
+  const credit = step({ key:'return-credit:SH-0001:1', kind:'vendor_credit', duty:'payables_clerk', confirm:true, splitFrom:stock.key });
+  sync([stock]);
+  act(lead, 'close', { note:'Credit received' });
+  for (let i = 0; i < 2; i++) sync([{ ...stock, duty:'receiver' }, credit]);
+  assert.deepEqual(board.list().map(x => [x.state, x.reason]), Array(2).fill(['closed', 'Credit received']));
+  // A return decided after the split still needs its credit checked.
+  const next = { ...stock, key:'return:SH-0002:1', duty:'receiver' };
+  sync([next, { ...credit, key:'return-credit:SH-0002:1', splitFrom:next.key }]);
+  assert.equal(board.list().filter(x => x.state === 'open').length, 2);
+});
+
+test('a repeating task returns 14 days before its next date, once, for the same person', t => {
+  let now = '2026-12-30T12:00:00Z';
+  const { board, accounts, task, act } = setup(t, () => new Date(now));
+  const input = { request:'request-1', title:'Reconcile the bank', duty:'payables_clerk', due:'2026-12-31', repeat:'monthly' };
+  board.create(input, ann);
+  assert.equal(task().next, '2027-01-31');
+  act(ann, 'take');
+  act(ann, 'close', { note:'Done' });
+  assert.equal(board.list().length, 1);
+  now = '2027-01-17T12:00:00Z';
+  for (let i = 0; i < 2; i++) assert.equal(board.list().length, 2);
+  assert.deepEqual([task().state, task().due, task().next, task().assignee], ['open', '2027-01-31', '2027-02-28', 'ann']);
+  // The day returns after a shorter month.
+  now = '2027-02-20T12:00:00Z';
+  act(ann, 'close', { note:'Done' });
+  assert.deepEqual([task().due, task().next], ['2027-02-28', '2027-03-31']);
+  assert.throws(() => act(bob, 'stop'), status(403));
+  act(ann, 'stop');
+  assert.throws(() => act(ann, 'stop'), status(409));
+  act(ann, 'close', { note:'Done' });
+  now = '2027-06-01T12:00:00Z';
+  assert.equal(board.list().filter(x => x.state === 'open').length, 0);
+  for (const bad of [{ due:'' }, { repeat:'daily' }, { repeat:'constructor' }]) {
+    assert.throws(() => board.create({ ...input, request:'request-2', ...bad }, ann), status(400));
+  }
+  // Nobody gets work while their account is off.
+  now = '2027-06-02T12:00:00Z';
+  board.create({ ...input, request:'request-3', due:'2027-06-04', repeat:'weekly' }, bob);
+  act(bob, 'take');
+  act(bob, 'close', { note:'Done' });
+  accounts.toggle({ login:'bob', active:false }, lead);
+  assert.deepEqual([task().due, task().assignee], ['2027-06-11', null]);
+});
+
+test('yearly dates survive a leap day', () => {
+  assert.equal(nextDue('2028-02-29', 'yearly', 29), '2029-02-28');
+  assert.equal(nextDue('2031-02-28', 'yearly', 29), '2032-02-29');
+  assert.equal(nextDue('2026-12-28', 'weekly', 28), '2027-01-04');
 });

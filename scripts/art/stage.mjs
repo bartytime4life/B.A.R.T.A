@@ -13,7 +13,7 @@ import { buildServer } from '../../server.mjs';
 
 // The sample ends on this day, so everyone's morning looks the same every time.
 const morning = Date.parse('2026-12-22T14:40:00Z');
-const team = { sam:['buyer'], lee:['receiver'], casey:['shipper', 'planner'], jordan:['payables_clerk'], riley:['purchase_approver', 'payment_approver'] };
+const team = { sam:['buyer', 'receiver'], lee:['receiver'], casey:['shipper', 'planner'], jordan:['payables_clerk'], riley:['purchase_approver', 'payment_approver'] };
 
 export async function stage() {
   const { chromium } = createRequire(import.meta.url)('playwright');

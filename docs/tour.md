@@ -33,7 +33,7 @@ Each of these facts is in an app somewhere. Nobody has all of them. This is what
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/morning-dark.svg">
-  <img src="art/morning-light.svg" width="100%" alt="A calendar with one square for each of 21 tasks, in rows by duty. Five are late, seven are due within a week, four are due later and five have no date. The payables clerk has the most, with eight.">
+  <img src="art/morning-light.svg" width="100%" alt="A calendar with one square for each of 22 tasks, in rows by duty. Five are late, seven are due within a week, four are due later and six have no date. The payables clerk has the most, with nine.">
 </picture></p>
 
 <details>
@@ -43,13 +43,13 @@ Each of these facts is in an app somewhere. Nobody has all of them. This is what
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Planner | 0 | 1 | 0 | 1 | 2 |
 | Sales / requester | 0 | 0 | 0 | 1 | 1 |
-| Buyer | 2 | 0 | 0 | 1 | 3 |
+| Buyer | 2 | 0 | 0 | 0 | 2 |
 | Purchase approver | 1 | 0 | 0 | 0 | 1 |
-| Receiver | 1 | 0 | 0 | 0 | 1 |
+| Receiver | 1 | 0 | 0 | 1 | 2 |
 | Shipper | 0 | 1 | 3 | 0 | 4 |
-| Payables clerk | 1 | 5 | 0 | 2 | 8 |
+| Payables clerk | 1 | 5 | 0 | 3 | 9 |
 | Payment approver | 0 | 0 | 1 | 0 | 1 |
-| **Everyone** | **5** | **7** | **4** | **5** | **21** |
+| **Everyone** | **5** | **7** | **4** | **6** | **22** |
 
 </details>
 
@@ -59,13 +59,13 @@ Nobody had to call a meeting or keep a spreadsheet to get this list.
 
 ![The My work page with six numbered marks. The list below explains each one.](screens/my-work-guide.webp)
 
-This is what Sam, a buyer, sees first.
+This is what Sam sees first. Sam buys parts and helps out at the dock.
 
 1. **Team counts.** What is late, what is due this week and what nobody has taken. Select one to see the list.
 2. **Help, Refresh and New task.** Refresh checks the other apps right away. New task adds a job that no app knows about.
 3. **Assigned to me.** What Sam has taken or been given, late ones first.
 4. **Labels.** How late it is, which record it is about, whose duty it is and whether it is blocked.
-5. **Ready for someone with your duties.** Jobs for a buyer that nobody has yet.
+5. **Ready for someone with your duties.** Jobs for a buyer or receiver that nobody has yet.
 6. **Take.** One click, and the team knows Sam is on it.
 
 ## One task
@@ -78,17 +78,17 @@ Here Sam has called the vendor and marked the task **Blocked**, with the reason 
 
 ## All work
 
-![The All work page with 21 open tasks, filter buttons for late, due soon, nobody yet, blocked, problems, unavailable and finished, a duty menu, a search box, a switch between list and calendar and an Export CSV button.](screens/all-work.webp)
+![The All work page with 22 open tasks, filter buttons for late, due soon, nobody yet, blocked, problems, unavailable and finished, a duty menu, a search box, a switch between list and calendar and an Export CSV button.](screens/all-work.webp)
 
 A manager’s view. Filter by what is late, what is blocked or what nobody has. Narrow it to one duty, or search for a vendor, a person or a record number. **Export CSV** saves exactly what is on the screen for a meeting or a spreadsheet.
 
 Select **Calendar**, and the same tasks line up by day. Every square is one task. Point at it to read what it is, or select it to open it.
 
-![The same 21 tasks as a calendar, with one row for each duty. Five red squares are late, seven orange ones are due within a week, four green ones later and five gray ones have no date. A small card describes the task for sale DS-2002.](screens/calendar.webp)
+![The same 22 tasks as a calendar, with one row for each duty. Five red squares are late, seven orange ones are due within a week, four green ones later and six gray ones have no date. A small card describes the task for sale DS-2002.](screens/calendar.webp)
 
 Select **Person** to see who has what, and what nobody has taken:
 
-![The calendar with one row for each person. Nobody has taken 15 of the 21 tasks. One of the two tasks that Sam has carries a dark ring, because it is blocked.](screens/calendar-person.webp)
+![The calendar with one row for each person. Nobody has taken 16 of the 22 tasks. One of the two tasks that Sam has carries a dark ring, because it is blocked.](screens/calendar-person.webp)
 
 ## Order progress
 

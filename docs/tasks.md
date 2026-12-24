@@ -10,31 +10,34 @@ Nobody types these tasks in, and nobody has to tick them off. The exceptions are
 
 | Task | Appears when | Finishes when | Due |
 | --- | --- | --- | --- |
-| **Request parts** | Demand Desk needs parts, and no purchase request or order names them | A request or order names them, or the need is covered or cancelled | The day the order has to go out |
-| **Review parts coverage** | The same, but a purchase line names a different item, or Purchasing’s history is incomplete | The same | The same |
+| **Request parts** | Demand Desk needs parts, no purchase request or order names them, and the order has to go out within 14 days | A request or order names them, or the need is covered or cancelled | The day the order has to go out |
+| **Review parts coverage** | The same, but Purchasing’s history is incomplete. If a purchase line names a different item, the task appears at once | The same | The same |
 | **Create purchase order** | A purchase request is approved but not ordered | The request becomes an order | The day the order has to go out |
-| **Submit draft order** | A purchase order is still a draft | It is submitted or cancelled | The day the order has to go out |
-| **Check order approval and issue status** | An order has at least one review but has not been issued | It is issued, rejected or cancelled | The day the order has to go out |
+| **Submit draft order** | A purchase order is still a draft | It is submitted or cancelled | The day the order has to go out, or its delivery date |
+| **Check order approval and issue status** | An order has at least one review but has not been issued | It is issued, rejected or cancelled | The day the order has to go out, or its delivery date |
 | **Chase late delivery** | An order is past its date and units are still missing. Undamaged goods already at the dock count as arrived | Everything arrived, the date moved, or the order was closed or cancelled | The order’s due date |
 | **Review the delivery balance** | The same, but some goods arrived damaged or the receipts are incomplete | The same | The same |
-| **Verify a vendor return** | Goods went back to a vendor | **You confirm** that stock and any credit are right | None |
+| **Decide what to do with damaged goods** | Goods arrived damaged and no return to the vendor covers them | All the damaged units went back, or **you confirm** what was agreed | None |
 | **Order line lacks a production link** | An open order line does not say which requirement it is for | The line is linked, or marked as not for production | None |
 | **Check stock for a cancelled vendor return** | A return left the dock and was then cancelled | It stays until someone closes it | None |
 
-The day an order has to go out comes from Demand Desk’s plan. A request that is not linked to a planned need has no due date.
+The day an order has to go out comes from Demand Desk’s plan. An order that is not linked to a planned need is due by its delivery date instead. A purchase request without a planned need has no due date, because Purchasing does not share one.
+
+Demand Desk plans many weeks ahead. Needs further away than 14 days are not on the list yet, but they already count as open parts under **Order progress**. If somebody has taken a request and its date then moves later, the task stays.
 
 ## Purchase approver
 
 | Task | Appears when | Finishes when | Due |
 | --- | --- | --- | --- |
 | **Review purchase request** | A purchase request waits for a decision | It is approved, rejected or withdrawn | The day the order has to go out |
-| **Review purchase order** | An order waits for its first review | Somebody reviews it. If it is still not issued, the buyer gets the next task | The day the order has to go out |
+| **Review purchase order** | An order waits for its first review | Somebody reviews it. If it is still not issued, the buyer gets the next task | The day the order has to go out, or its delivery date |
 
 ## Receiver
 
 | Task | Appears when | Finishes when | Due |
 | --- | --- | --- | --- |
 | **Match a dock arrival** | Goods arrived for an order and no receipt in Purchasing matches them | A posted receipt is linked to the arrival | Two days after they arrived |
+| **Take returned goods out of stock** | Goods went back to a vendor | **You confirm** that stock is right in Purchasing | None |
 | **Arrival and receipt differ** | The receipt shows more than arrived, or less than the undamaged goods | The numbers agree | None |
 | **Closed order quantity differs** | A finished order shows a different quantity received than ordered or receipted | The numbers agree, or someone closes it with the reason | None |
 | **Review return links** | A return does not match the shipment, item or order it names | The records agree | None |
@@ -82,10 +85,19 @@ These need [a Sales export](setup.md#add-a-sales-export):
 | **Bill lacks a known order** | A shared bill names no order, or one that does not exist | The bill is linked | None |
 | **Verify customer billing** | A sale shipped | **You confirm** that the customer was billed | Five days after it shipped |
 | **Check the customer credit decision** | A customer sent goods back | **You confirm** what was decided about the credit | Five days after they came back |
+| **Check the vendor’s credit** | Goods went back to a vendor | **You confirm** that the credit is in Ledger, or that a replacement is coming | None |
 | **Check billing for a cancelled shipment** | A shipment left and was then cancelled | It stays until someone closes it | None |
 | **Check credits for a cancelled return** | A customer return was recorded and then cancelled | It stays until someone closes it | None |
 
 Customer invoices and credits are private to Ledger, so Workflow cannot see whether you made one. That is why it asks.
+
+These come only from a report that [Operations](operations.md) saved with extra evidence for the same day, such as control totals from Ledger:
+
+| Task | Appears when | Finishes when |
+| --- | --- | --- |
+| **Payables control differs from unpaid bills** | The payables account and the unpaid bills have different totals | A later report shows they agree |
+| **Inventory control differs from stock valuation** | The inventory account and the value of the stock differ | The same |
+| **Sale shipment has no invoice** | A sale shipped more than five days ago and the evidence says it was not invoiced | A later report shows the invoice |
 
 ## Payment approver
 
@@ -121,7 +133,7 @@ A bill is flagged when its unit price is off by more than 1% **and** more than $
 
 ### Old shipments do not flood the list
 
-Billing and credit tasks only cover goods that moved from 30 days before you connected the apps. **Connections** shows the exact date.
+Billing, customer credit and damaged goods tasks only cover goods that moved from 30 days before you connected the apps. **Connections** shows the exact date.
 
 ### What Workflow cannot see
 

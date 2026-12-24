@@ -438,6 +438,7 @@ async function detail(id) {
     ${open(t) && !t.listed ? '<div class="message warn">The records behind this task are missing or damaged right now. Check the source app before you act.</div>' : ''}
     ${t.app ? link(t.app, 'Open ' + apps[t.app], data.pages[t.kind]) : ''}
     <div class="grid"><div><small>Who has it</small><h4>${esc(t.assignee ?? 'Nobody yet')}</h4></div><div><small>Due</small><h4>${t.due ? date(t.due) : 'No date'}</h4></div></div>
+    ${t.repeat ? `<div class="between"><small>Repeats ${t.repeat}. ${open(t) ? 'When this one is done, the next is' : 'The next one is'} due ${date(t.next)}. It appears 14 days before.</small>${canWrite() && (manager || own) ? button('stop', 'Stop repeating', 'ghost') : ''}</div>` : ''}
     ${t.reason ? `<div class="stack small"><small>Reason for closing</small><p>${esc(t.reason)}</p></div>` : ''}
     ${t.refs.length ? `<section class="stack small segment"><h3>Records</h3><div class="row wrap">${t.refs.map(r => badge('id', r)).join('')}</div>
       ${sales.map(s => `<button class="link" data-sale="${s}">Follow sale ${s} ${icon('arrow')}</button>`).join('')}</section>` : ''}
@@ -481,6 +482,7 @@ function taskForm() {
     <label>Details<textarea name="detail" rows="3" maxlength="1200" placeholder="Optional"></textarea></label>
     <div class="grid"><label>Who should do it<select name="duty" required><option value="">Choose a duty</option>${Object.entries(data.duties).map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select></label>
       <label>Due date<input type="date" name="due"></label></div>
+    <label>Repeat<select name="repeat"><option value="">Does not repeat</option><option value="weekly">Every week</option><option value="monthly">Every month</option><option value="yearly">Every year</option></select></label>
     <label>Record number<input name="ref" maxlength="20" placeholder="Optional, for example PO-4002"></label>
     <label class="check"><input type="checkbox" name="urgent" value="1">High priority</label>
     <input type="hidden" name="request" value="${crypto.randomUUID?.() ?? Date.now() + '-' + Math.random().toString(36).slice(2)}">`,
@@ -547,6 +549,7 @@ async function execute(target) {
     case 'take': return change(active, { action:'take' }, 'This task is yours');
     case 'release': return change(active, { action:'release' }, 'Task released');
     case 'unblock': return change(active, { action:'unblock' }, 'Task unblocked');
+    case 'stop': return change(active, { action:'stop' }, 'This task no longer repeats');
     case 'reopen': return change(active, { action:'reopen' }, 'Task reopened');
   }
 }
@@ -567,6 +570,8 @@ drawer.addEventListener('cancel', e => {
 document.addEventListener('input', e => {
   if (e.target.id === 'search') { query = e.target.value; showResults(); }
   else if (e.target.closest('dialog form')) editing = true;
+  // A repeating task needs a first due date.
+  if (e.target.name === 'repeat') e.target.form.due.required = !!e.target.value;
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'duty') { duty = e.target.value; showResults(); }

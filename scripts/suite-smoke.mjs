@@ -8,6 +8,7 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { mock } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { buildServer } from '../server.mjs';
 
@@ -28,6 +29,10 @@ const set = dir => JSON.parse(text(join(dir, 'docs/alignment/CHECKSUMS.json'))).
 for (const dir of [purchasing, operations, shipping, folder('Accounting', 'accounting'), folder('production-demand-desk')]) {
   assert.equal(set(dir), set(join(import.meta.dirname, '..')), 'Contract differs in ' + dir);
 }
+
+// The recorded need has to be ordered by January 11, 2027. Requests appear
+// 14 days before, so the cycle starts a week ahead of it.
+mock.timers.enable({ apis:['Date'], now:Date.parse('2027-01-04T15:00:00Z') });
 
 const { initial, apply, reconcile } = await load(purchasing, 'workflow.mjs');
 const { createOutbox, numberSuppliers } = await load(purchasing, 'outbox.mjs');

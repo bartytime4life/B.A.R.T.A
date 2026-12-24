@@ -57,6 +57,7 @@ test('0.2.3 replay keeps gross shipments, acknowledged customer returns and vend
   assert.equal(tasks.find(s => s.id === 'return:AV-0002:1')?.app, 'sales');
   const vendor = tasks.find(s => s.id === 'return:SH-0003:1');
   assert.equal(vendor.app, 'purchasing');
+  assert.equal(tasks.find(s => s.id === 'return-credit:SH-0003:1')?.app, 'ledger');
   assert.ok(vendor.refs.includes('AV-0001') && vendor.refs.includes('PO-1002'));
   assert.ok(!tasks.some(s => s.id === 'billing:SH-0003'));
 });

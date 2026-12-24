@@ -264,3 +264,50 @@ test('rolling back a single record cannot close work while other records remain 
     assert.equal(work.settled({...task,refs:[]}),false);
   }
 });
+
+test('damaged goods stay with the buyer until they go back, whatever the receipt says', () => {
+  const s = demoSnapshot(), key = 'damaged:AV-5005';
+  assert.equal(find(read(s),key),undefined);
+  line(s,'AV-5005',{damaged_qty:3}); // already posted to stock
+  const first = read(s), task = find(first,key);
+  assert.deepEqual([task.duty,task.confirm,task.due],['buyer',true,null]);
+  assert.match(task.detail,/^3 × GEAR-8 arrived damaged/);
+  assert.ok(task.refs.includes('PO-4005'));
+  // Unreadable dock files prove nothing.
+  const lost = structuredClone(s);
+  lost.feeds.shipping.state = 'invalid';
+  assert.equal(find(read(lost),key),undefined);
+  assert.equal(read(lost).settled(task),false);
+  const sent = current(s,'SH-8006'), back = qty => ({...sent.record,id:'SH-9001',arrival:'AV-5005',
+    lines:[{...sent.record.lines[0],item:'GEAR-8',po_line:1,purchase_order:'PO-4005',qty}]});
+  s.events.push({...sent,id:'SH-9001',rev:1,record:back(1)});
+  const part = find(read(s),key);
+  assert.match(part.detail,/^2 × GEAR-8/);
+  assert.equal(part.basis,task.basis); // a decision already made still stands
+  revise(s,'SH-9001',back(3));
+  assert.equal(find(read(s),key),undefined);
+  assert.equal(read(s).settled(task),true);
+  revise(s,'SH-9001',{status:'cancelled'});
+  assert.ok(find(read(s),key));
+});
+
+test('parts requests wait until 14 days before the order has to go out', () => {
+  const s = demoSnapshot(), key = 'request:MR-1004';
+  for (const [release_date,early] of [['2026-12-01',false],['2027-01-05',false],['2027-01-06',true]]) {
+    revise(s,'MR-1004',{release_date});
+    assert.equal(find(read(s),key).early,early,release_date);
+  }
+  // A wrong item on an order is a mistake to correct now.
+  revise(s,'MR-1003',{release_date:'2027-03-01'});
+  for (const id of ['PR-3003','PO-4003']) line(s,id,{item:'OTHER'});
+  assert.equal(find(read(s),'request:MR-1003').early,false);
+});
+
+test('an order without a planned need is due by its delivery date', () => {
+  const s = demoSnapshot();
+  for (const [status,approvers,kind] of [['draft',[],'submit'],['pending_approval',[],'approve'],['pending_approval',['u-1'],'issue']]) {
+    revise(s,'PO-4008',{status,approvers,due_date:'2027-01-09'});
+    line(s,'PO-4008',{mr:null});
+    assert.equal(find(read(s),kind + ':PO-4008').due,'2027-01-09');
+  }
+});

@@ -58,15 +58,15 @@ async function exercise(width, height) {
     await page.locator('[data-view=calendar]').click();
     const squares = page.locator('.calendar .square'), cell = (row, column) =>
       page.locator('.calendar tbody tr', { hasText:row }).locator('td').nth(column).locator('.square');
-    assert.equal(await squares.count(), 21);
-    assert.deepEqual(await page.locator('.legend b').allInnerTexts(), ['5','7','4','5']);
+    assert.equal(await squares.count(), 22);
+    assert.deepEqual(await page.locator('.legend b').allInnerTexts(), ['5','7','4','6']);
     assert.deepEqual(await page.locator('.calendar thead b').allInnerTexts(), ['22','23','24','25','26','27','28','29']);
-    assert.deepEqual(await Promise.all([0,1,5,10].map(n => cell('Payables clerk', n).count())), [1,0,1,2]);
+    assert.deepEqual(await Promise.all([0,1,5,10].map(n => cell('Payables clerk', n).count())), [1,0,1,3]);
     await capture('calendar');
     await cell('Buyer', 0).first().hover();
     assert.match(await page.locator('#tip').innerText(), /Chase late delivery[^]*4 days late[^]*PO-4002[^]*Nobody yet/);
     await page.locator('[data-rows=person]').click();
-    assert.deepEqual(await page.locator('.calendar tbody th small').allInnerTexts(), ['20','1']);
+    assert.deepEqual(await page.locator('.calendar tbody th small').allInnerTexts(), ['21','1']);
     await page.getByRole('button', { name:'Request parts, MR-1004, 8 days late, casey' }).click();
     await page.locator('dialog h2', { hasText:'Request parts' }).waitFor();
     assert.equal(await page.locator('#tip').isVisible(), false);
@@ -108,9 +108,20 @@ async function exercise(width, height) {
     await page.locator('[name=title]').fill('Count finished bikes');
     await page.locator('[name=duty]').selectOption('shipper');
     await page.locator('[name=ref]').fill('DS-2002');
+    // A repeating task asks for its first due date, and can stop.
+    await page.locator('[name=repeat]').selectOption('monthly');
+    assert.equal(await page.locator('[name=due]').evaluate(field => field.required), true);
+    await page.locator('[name=due]').fill('2026-12-31');
     await capture('new');
     await page.getByRole('button', { name:'Add task' }).click();
     await page.locator('#notice', { hasText:'Task added' }).waitFor();
+    await page.locator('[data-filter="open"]').click();
+    await page.getByRole('button', { name:'Count finished bikes' }).click();
+    await page.getByText('When this one is done, the next is due Jan 31, 2027').waitFor();
+    await capture('repeat');
+    await click('stop');
+    await page.locator('#history', { hasText:'Stopped repeating' }).waitFor();
+    await click('close');
     await view('orders');
     assert.equal(await page.locator('.sale').count(), 4);
     await capture('orders');

@@ -71,11 +71,11 @@ Everything runs on your own computer. Nothing is sent to a cloud service.</td>
 
 The pictures below show the built-in sample, a made-up bicycle maker called Smoky Hill Cycles. The company is fictional. The rules are the ones the app uses, so you can look up every number in [the sample](#try-it-in-two-minutes) yourself.
 
-### 21 jobs, already sorted by duty and by day
+### 22 jobs, already sorted by duty and by day
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/art/morning-dark.svg">
-  <img src="docs/art/morning-light.svg" width="100%" alt="A calendar with one square for each of 21 tasks, in rows by duty. Five are late, seven are due within a week, four are due later and five have no date. The payables clerk has the most, with eight.">
+  <img src="docs/art/morning-light.svg" width="100%" alt="A calendar with one square for each of 22 tasks, in rows by duty. Five are late, seven are due within a week, four are due later and six have no date. The payables clerk has the most, with nine.">
 </picture></p>
 
 Nobody typed these in. Workflow found them in the records of four apps and gave each one to the right duty, with a due date wherever the records allow it. In the app, this is the **Calendar** under **All work**, and every square opens its task.
@@ -87,13 +87,13 @@ Nobody typed these in. Workflow found them in the records of four apps and gave 
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Planner | 0 | 1 | 0 | 1 | 2 |
 | Sales / requester | 0 | 0 | 0 | 1 | 1 |
-| Buyer | 2 | 0 | 0 | 1 | 3 |
+| Buyer | 2 | 0 | 0 | 0 | 2 |
 | Purchase approver | 1 | 0 | 0 | 0 | 1 |
-| Receiver | 1 | 0 | 0 | 0 | 1 |
+| Receiver | 1 | 0 | 0 | 1 | 2 |
 | Shipper | 0 | 1 | 3 | 0 | 4 |
-| Payables clerk | 1 | 5 | 0 | 2 | 8 |
+| Payables clerk | 1 | 5 | 0 | 3 | 9 |
 | Payment approver | 0 | 0 | 1 | 0 | 1 |
-| **Everyone** | **5** | **7** | **4** | **5** | **21** |
+| **Everyone** | **5** | **7** | **4** | **6** | **22** |
 
 </details>
 

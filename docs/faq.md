@@ -92,7 +92,7 @@ The app that owns the record has not shared it yet, or the record is not in its 
 
 ### Can I add my own tasks?
 
-Yes. Select **New task**. You can add a due date, a duty and a record number. These tasks wait for you to select **Mark done**.
+Yes. Select **New task**. You can add a due date, a duty and a record number, and repeat it every week, month or year. These tasks wait for you to select **Mark done**.
 
 ### What happens when somebody is ill or leaves?
 

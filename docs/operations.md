@@ -4,7 +4,7 @@ When Operations saves a Drive-backed report, Workflow compares its optional `sou
 
 Workflow notices when two apps disagree because it carries the same checks as [Operations](https://github.com/bartytime4life/Operations). You do not need Operations for that. [What creates a task](tasks.md) explains the tasks they lead to. This page is for developers who refresh the copy.
 
-The files come from [bartytime4life/Operations at 29af8058266793918bf54cf5b066cef7a583e257](https://github.com/bartytime4life/Operations/tree/29af8058266793918bf54cf5b066cef7a583e257). Workflow includes the six unchanged modules needed to read and reconcile published outboxes and the complete [0.2.3 alignment contract](alignment/README.md).
+The files come from [bartytime4life/Operations at 45649b5a43d6d9c8836d550dae1adb2eb3510782](https://github.com/bartytime4life/Operations/tree/45649b5a43d6d9c8836d550dae1adb2eb3510782). Workflow includes the six unchanged modules needed to read and reconcile published outboxes and the complete [0.2.3 alignment contract](alignment/README.md).
 
 - `reader.mjs` verifies the site and its published batches.
 - `report.mjs` builds the report using `reconcile.mjs`, `returns.mjs`, `dispatch.mjs` and `sales.mjs`.

@@ -51,19 +51,24 @@ for (const mode of ['vendor', 'customer', 'pickup']) {
       const arrival = act('arrival', {
         order:'PO-1001', date, lines:[{ po_line:1, qty:12, damaged_qty:2 }]
       }).id;
+      const damaged = work => work.steps.some(t => t.kind === 'damaged' && t.refs[0] === arrival);
+      assert.ok(damaged(view()));
       const id = act('vendorReturn', {
         arrival, ship_to:'1 Rim Road', sent:true, date, lines:[{ line:1, qty:2 }]
       }).id;
       const key = 'return:' + id + ':1';
       const sent = view();
       assert.equal(sent.tasks.find(t => t.id === key)?.app, 'purchasing');
-      assert.ok(sent.steps.some(t => t.kind === 'vendor_return' && t.refs.includes(id)));
+      assert.deepEqual(sent.steps.filter(t => ['vendor_return','vendor_credit'].includes(t.kind) && t.refs.includes(id))
+        .map(t => t.duty).sort(), ['payables_clerk','receiver']);
+      assert.ok(!damaged(sent));
       act('unship', { id, reason:'Vendor retained the stock.' });
       const { tasks, steps } = view();
+      assert.ok(damaged({ steps }));
       assert.ok(!tasks.some(t => t.id === key));
       finding(tasks, 'OPS04', 'purchasing', [id, arrival, 'PO-1001']);
       assert.equal(steps.filter(t => t.kind === 'OPS04' && t.refs.includes(id)).length, 1);
-      assert.ok(!steps.some(t => t.kind === 'vendor_return' && t.refs.includes(id)));
+      assert.ok(!steps.some(t => ['vendor_return','vendor_credit'].includes(t.kind) && t.refs.includes(id)));
       console.log('PASS • Cancelled vendor return requires one Purchasing review.');
       continue;
     }

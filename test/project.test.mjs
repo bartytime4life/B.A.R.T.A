@@ -140,7 +140,7 @@ test('customer and vendor return lines go to the appropriate teams without infer
     report.returns.push({ id: state === 'sent' ? 'SH-3003' : 'AV-5001', line: i + 1, kind: state === 'sent' ? 'vendor' : 'customer',
       item: 'TUBE', date: '2026-12-22', qty: 1, damaged: 0, state, source: 'SH-3001', note: 'Check status.', refs: ['SH-3001'] });
   }
-  assert.deepEqual(result().tasks.map(t => t.app), ['desk', 'sales', 'purchasing']);
+  assert.deepEqual(result().tasks.map(t => t.app), ['desk', 'sales', 'purchasing', 'ledger']);
 });
 
 test('a first arrival and first order prompt coverage checks when the corresponding streams are empty', () => {
