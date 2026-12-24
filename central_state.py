@@ -19,8 +19,8 @@ CONFIG = ("apps.json", "cloud.json", "maintenance.json", "training-home.json", "
 LAUNCHERS = ("Start-Suite.ps1", "Open.ps1", "Operations.ps1", "Refresh.ps1", "SignIns.ps1",
              "Sync.ps1", "Publish.mjs")
 ENV_KEYS = tuple(k + "_DATA_ROOT" for k in ROOTS) + (
-    "TRAINING_HOME", "SAFETY_HOME", "PAYROLL_HOME", "CMMS_HOME", "SALES_HOME", "WORKFLOW_HOME", "LEDGER_DATA",
-    "WORKFLOW_SALES_CSV", "DESK_DB", "PURCHASING_DB", "SHIPPING_DB", "CENTRAL_OPERATIONS_SITE")
+    "TRAINING_HOME", "SAFETY_HOME", "PAYROLL_HOME", "SUPPORT_HOME", "CMMS_HOME",
+    "SALES_HOME", "WORKFLOW_HOME", "LEDGER_DATA", "WORKFLOW_SALES_CSV", "DESK_DB", "PURCHASING_DB", "SHIPPING_DB", "CENTRAL_OPERATIONS_SITE")
 HISTORY = "central/config/draft-history.sqlite3"
 TASKS = {"backup": "live.py", "updates": "updater.py", "startup": "Start-Suite.ps1"}
 HERE = Path(__file__).resolve().parent
