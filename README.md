@@ -1,4 +1,57 @@
+<p align="center">
+  <a href="docs/tour.md"><img src="docs/images/central.png" width="100%" alt="Central Storage Backup for Windows. Back up seven business apps while they run. Check the archive and test recovery in a separate folder."></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/bartytime4life/Business-Central-storage-Backup/actions/workflows/windows-suite.yml"><img src="https://github.com/bartytime4life/Business-Central-storage-Backup/actions/workflows/windows-suite.yml/badge.svg?branch=main" alt="Windows suite installer build status"></a>
+  <a href="https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest"><img src="https://img.shields.io/github/v/release/bartytime4life/Business-Central-storage-Backup?label=release&amp;color=07685c" alt="Latest release"></a>
+  <a href="#daily-live-backups-on-windows"><img src="https://img.shields.io/badge/schedule-daily%20at%209%20AM-126855" alt="Default daily backup at 9 AM"></a>
+  <a href="#verify-and-recover-a-live-zip"><img src="https://img.shields.io/badge/recovery-verified%20ZIP-155464" alt="Verified ZIP recovery"></a>
+</p>
+
+<p align="center">
+  <b><a href="docs/tour.md">Take the tour</a></b> ·
+  <b><a href="docs/customer-brief.pdf">One-page overview</a></b> ·
+  <b><a href="suite/README.md">Windows setup</a></b> ·
+  <b><a href="#verify-and-recover-a-live-zip">Test a restore</a></b> ·
+  <b><a href="#draft-recovery">Recover a draft</a></b>
+</p>
+
 # Business Central Storage Backup
+
+**An order said 24 wheels this morning. Now it says 12. Which number did the customer approve?**
+
+Central saves a verified copy of the records on your Windows PC while your team keeps working. Recover the morning copy to a separate folder, compare it with the current order and check with the customer before changing anything.
+
+**[Download the interactive demo](https://github.com/bartytime4life/Business-Central-storage-Backup/raw/refs/heads/main/docs/demo.html)** and open `demo.html` in a browser. Follow order #1042 from backup to recovery with fictional data. No installation, account or cloud connection required. Prefer to read along? [See the illustrated walkthrough](docs/tour.md).
+
+## What the operator sees
+
+![Windows control panel showing a verified local backup of Sales, Purchasing and Shipping, with a second copy in the OneDrive sync folder](docs/images/backups.png)
+
+*Windows control panel with sample records. The ZIP is verified locally. Check OneDrive separately for upload confirmation.*
+
+| When you need to… | Where to look |
+| --- | --- |
+| Check what was saved before the morning rush | **Backups** lists the archive, databases and projects captured. |
+| Keep another copy away from the computer | [Choose a sync folder](#optional-cloud-copies) for Dropbox, Google Drive or OneDrive, then confirm the upload with the provider. |
+| Find unsaved work after a restart | [Draft recovery](#draft-recovery) handles supported edits separately from full backups. |
+| Practice recovering a record | [Run the sample recovery](docs/tour.md#run-a-real-recovery-with-sample-data) using the same archive and recovery code as Central. |
+
+## Start with one Windows PC
+
+[**Download Business Suite for Windows**](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe) · [Release files and checksums](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest)
+
+The unsigned installer includes Central and all seven business apps. Run it online, then open **Start → Business Suite**. Already have a companion app? Check for Central before [installing it separately](#install-on-windows).
+
+Central covers [Operations](https://github.com/bartytime4life/Operations), [Sales](https://github.com/bartytime4life/Sales), [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager), [Accounting](https://github.com/bartytime4life/Accounting), [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving), [Workflow](https://github.com/bartytime4life/Workflow) and [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk). Start with the apps you use and [check your first backup](docs/tour.md#pilot-checklist).
+
+> [!IMPORTANT]
+> The daily task runs while the Windows user is signed in. ZIPs are unencrypted and kept until you remove them. Restrict access, monitor free space and keep a protected copy off the PC.
+
+## Operator guide
+
+[Daily backups](#daily-live-backups-on-windows) · [Cloud copies](#optional-cloud-copies) · [Recovery commands](#verify-and-recover-a-live-zip) · [Legacy archives](#legacy-offline-recovery-sets)
 
 ## Draft recovery
 
@@ -13,10 +66,6 @@ The **Google Drive draft sync** tab shows all eight apps, their active draft cou
 Open **Central Storage Backup > Draft recovery** to connect your private Google Drive for desktop folder or switch back to local drafts. Sign in to the same app and workspace on another browser to resume supported drafts. For separate PCs, use the same Google Drive account and wait for the folder to sync. Drafts do not copy the underlying business databases, accounts or sign-in sessions. Keep the folder private. Anyone with access can read the files. Full ZIP uploads have separate settings.
 
 **Already installed?** Run the [current Windows installer](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe) once per PC and Windows account to enable [automatic updates for all eight apps](suite/README.md#automatic-updates). Updates are checked at sign-in and every 15 minutes.
-
-**[Download BusinessSuiteSetup.exe for Windows](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe)** to install Central Storage Backup and all seven business apps. Run it while online, then open **Start > Business Suite**. The installer is unsigned. It preserves existing app folders. See the [setup guide](suite/README.md) and [release checksums and versions](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest).
-
-Back up any of the seven business apps on one Windows PC while they are running. The control panel shows the last verified local archive and optional Dropbox, Google Drive and OneDrive copies.
 
 ## Automatic setup from a business app
 
