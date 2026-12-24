@@ -230,3 +230,6 @@ Node.js 24, no packages to install, one SQLite database. Run `npm run check` for
 Built by [Barta AI Solutions](https://bartaaisolutions.com). Get in touch there about setup or a version for your business.
 
 Smoky Hill Cycles is a made-up company. So are the people and the records in every picture.
+
+
+[Ask Qwen locally with Ollama](QWEN.md)

@@ -20,6 +20,7 @@ import { digestOf, readReport, siteDate } from './lib/report.mjs';
 import { duties, kinds } from './lib/steps.mjs';
 
 const files = new Map([['/', ['index.html','text/html']], ['/style.css',['style.css','text/css']],
+  ['/qwen.js',['qwen.js','text/javascript']], ['/qwen.css',['qwen.css','text/css']],
   ['/app.js',['app.js','text/javascript']], ['/mark.svg',['mark.svg','image/svg+xml']],
   // The help page also opens from disk, so its pictures keep the paths they have there.
   ['/help',['help.html','text/html']], ['/help.css',['help.css','text/css']],
@@ -166,6 +167,7 @@ export function buildServer(config) {
         return send({ ok:true });
       }
       requireThat(user, 'Sign in again.', 401);
+      if (post && route === '/api/qwen') return (await import('./local-qwen.cjs')).default(req,res,input);
       const testing = route.startsWith('/api/training-test/');
       if (testing) {
         requireThat(!demo && site && user.role !== 'viewer', 'A configured site and write access are required.', 403);
