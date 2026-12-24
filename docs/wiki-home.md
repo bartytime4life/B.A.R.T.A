@@ -57,6 +57,8 @@ A late delivery, from “four days late” to done, in 40 seconds. [Read what ha
 
 It is a complete little company with fictional records. Click on anything. Everything resets when you close it. When you are ready, [install it for real](install.md).
 
+You would rather not start a program yet? The [customer demo kit](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip) shows an example of every app in the suite. Extract the ZIP and open **Start here.html** in your browser.
+
 ## Part of a suite
 
 <p><picture>

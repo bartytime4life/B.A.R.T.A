@@ -76,7 +76,7 @@ Yes, through your company’s VPN. [Do not open it to the internet](security.md#
 
 ### Why does Windows warn about the installer?
 
-Because it is not signed with a paid certificate yet. [Compare its checksum](install.md#check-the-download) to be sure that you have the original.
+Because the setup script is not signed with a paid certificate yet. It is short enough to read in Notepad. [Compare its checksum](install.md#check-the-download) to be sure that you have the original.
 
 ### Does it slow down the other apps?
 

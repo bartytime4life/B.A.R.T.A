@@ -104,7 +104,7 @@ When everything works, [remove Workflow](uninstall.md) from the old computer.
 
 ### With the suite installer
 
-You have nothing to do. A task named **Business Suite Updates** looks for new versions when you sign in and every 15 minutes. For each update it:
+You have nothing to do. A task named **Business Suite Updates** looks for new versions when you sign in and every 15 minutes. A new version is offered only after its own tests have passed. For each update it:
 
 1. checks that the download is genuine and complete,
 2. makes a verified backup, and changes nothing if that fails,

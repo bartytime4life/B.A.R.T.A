@@ -21,7 +21,7 @@ Workflow is one of the apps that run a small manufacturer or workshop together. 
 | **Operations** | Compares the records and lists what disagrees | The same checks, which are built into Workflow | [Operations wiki](https://github.com/bartytime4life/Operations/wiki) |
 | **Maintenance** | Machines, work orders, spare parts and downtime | A task for each work order or low part that somebody sends over | [Maintenance guides](https://github.com/bartytime4life/Maintenance/blob/main/docs/README.md) |
 | **Compliance & Safety** | Inspections, incidents, hazards and obligations | A task to review a record. Names, places and notes stay there | [Compliance & Safety](https://github.com/bartytime4life/compliance-safety#readme) |
-| **Continuing Education & Training** | Courses, renewals and who has passed what | A task for each training that is due. It finishes by itself | [Training](https://github.com/bartytime4life/Continuing-Education-Training#readme) |
+| **Continuing Education & Training** | Courses, renewals and who has passed what | A task for each training that is due. It finishes by itself | [Training guides](https://github.com/bartytime4life/Continuing-Education-Training/blob/main/docs/README.md) |
 | **Workflow** | Who has to do what next | | You are here |
 | **Central Storage Backup** | Installs, updates and backs up all of them | Nothing. It protects Workflow’s data | [Backup guides](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/README.md) |
 

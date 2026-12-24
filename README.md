@@ -188,14 +188,14 @@ You can start with one or two apps and add the rest later. Workflow also works a
 
 | You have | Do this | Guide |
 | --- | --- | --- |
-| Windows, and you want every app | Run the setup file from the [newest release of the suite](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest), then open **Start > Business Suite > Workflow** | [Windows, the whole suite](docs/install.md#windows-the-whole-suite) |
+| Windows, and you want every app | Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1), right-click it and choose **Run with PowerShell**. Then open **Start > Business Suite > Workflow** | [Windows, the whole suite](docs/install.md#windows-the-whole-suite) |
 | Windows, and you want only Workflow | [Download the ZIP](https://github.com/bartytime4life/Workflow/archive/refs/heads/main.zip), unblock it, extract it to a folder you will keep, and double-click **Launch.cmd** | [Windows, only Workflow](docs/install.md#windows-only-workflow) |
 | Linux | Install Node.js 24, download Workflow and run `node server.mjs` | [Linux](docs/install.md#linux) |
 
 Then open [Workflow](http://127.0.0.1:4370/) on that computer and create the first manager account. Next, [connect the other apps and share it with the team](docs/setup.md). With the whole suite on Windows, one shortcut connects all the apps that share records.
 
 > [!NOTE]
-> The setup file is not signed yet, so Windows may ask you to confirm it. The [install guide](docs/install.md#check-the-download) shows how to check the download first.
+> The setup script is not signed yet, so Windows may ask whether you trust it. You can read it in Notepad, and the [install guide](docs/install.md#check-the-download) shows how to check the download.
 
 ## Uninstall
 
@@ -225,7 +225,7 @@ Workflow never changes the other apps’ records, so removing it loses nothing b
 | [Data gallery](docs/gallery.md) | [Connect and share](docs/setup.md) | [What creates a task](docs/tasks.md) | [The Business Suite](docs/suite.md) |
 | [Questions and answers](docs/faq.md) | [Settings](docs/settings.md) | [Troubleshooting](docs/troubleshooting.md) | [Security and privacy](docs/security.md) |
 | [History](docs/history.md) | [Backups and updates](docs/backup-and-updates.md) | [Words we use](docs/glossary.md) | [Development](docs/development.md) |
-| | [Uninstall](docs/uninstall.md) | [Ask Qwen](QWEN.md), a local assistant | [Bundled Operations checks](docs/operations.md) |
+| [One page to print](docs/workflow-brief.pdf) | [Uninstall](docs/uninstall.md) | [Ask Qwen](QWEN.md), a local assistant | [Bundled Operations checks](docs/operations.md) |
 
 The same guides are on the [wiki](https://github.com/bartytime4life/Workflow/wiki), which is easier to browse. Help is also inside the app. Select the question mark on any page, or double-click **Help.cmd** in the program folder when Workflow is not running.
 

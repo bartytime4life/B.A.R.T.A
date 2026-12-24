@@ -216,6 +216,8 @@ First [connect the shared folder](#connect-the-other-apps), because these apps c
 
 On Linux, add the same variables to the service file of each app.
 
+The guides of [Maintenance](https://github.com/bartytime4life/Maintenance/blob/main/docs/suite.md#connect-workflow), [Compliance & Safety](https://github.com/bartytime4life/compliance-safety#optional-workflow-handoff) and [Training](https://github.com/bartytime4life/Continuing-Education-Training/blob/main/docs/suite.md#automatic-workflow-handoffs) describe the same step from their side.
+
 ### Training integration test
 
 Training checks the connection by itself after each update, and a manager can check it at any time. Workflow gives each check a separate list in memory, which works by the same rules as the real one. Its tasks never appear on the shared list, and their numbers mean nothing outside the check. The list is deleted when the check ends, or after two minutes if it was interrupted. There is nothing to clean up. If Training says that Workflow has to be updated first, [update Workflow](backup-and-updates.md#updates) and try again.
@@ -244,7 +246,7 @@ Sales orders reach Workflow by themselves once they are sent to Demand Desk. An 
    | Computer | Command | Download |
    | --- | --- | ---: |
    | Ordinary office computer | `ollama pull qwen2.5-coder:latest` | 4.7 GB |
-   | At least 32 GB of memory, better with a strong graphics card | `ollama pull qwen4:latest` | About 37 GB |
+   | At least 32 GB of memory, better with a strong graphics card | `ollama pull qwen4:latest` | 37 GB |
 
 3. Workflow uses `qwen4:latest` unless you say otherwise. For the smaller model, set `SUITE_QWEN_MODEL` to `qwen2.5-coder:latest` and restart Workflow. [Make a setting stick](settings.md#make-a-setting-stick) shows how.
 4. Open **Ask Qwen**, select **Use example**, then **Ask locally**. The first answer can take a few minutes.

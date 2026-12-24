@@ -23,25 +23,26 @@ Sign in to Windows as the person who will run the apps every day. Everything is 
 
 ## Windows, the whole suite
 
-1. Open the [newest release of the suite](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest) and download the setup file. It is in the list under **Assets**, and its name starts with **BusinessSuiteSetup**.
-2. Start it as the text on that page describes. It is not signed yet, so Windows may stop it first. If you see **Windows protected your PC**, choose **More info**, then **Run anyway**. [Check the download](#check-the-download) before that if you want to be sure.
-3. Wait until it says **All suite apps are ready**.
+1. Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1). It is a short script, so you can read it in Notepad first.
+2. Right-click the file and choose **Run with PowerShell**. On Windows 11 it may be under **Show more options**. The script is not signed yet, so Windows may ask whether you trust it. [Check the download](#check-the-download) before you agree if you want to be sure.
+3. Stay online and wait until it says **All suite apps are ready**. If it stops before that, [the setup stops](troubleshooting.md#the-setup-stops) explains the message.
 4. If the apps are going to share their records, open **Start > Business Suite > Connect the apps** now, before you open any of them. [Connect the other apps](setup.md#on-windows-with-one-shortcut) explains the three questions it asks. You can also do this later, but it is easiest while the apps are still empty.
 5. Open **Start > Business Suite > Workflow**.
 6. Continue with [the first start](#the-first-start).
 
-This installs Workflow, [every other app in the suite](suite.md) and a daily backup, and it turns on automatic updates. Use the apps you need and leave the others closed. Folders of apps you already have are kept as they are. The [suite guide](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/suite/README.md) covers the installer in detail.
+This installs Workflow, [every other app in the suite](suite.md) and a daily backup, and it turns on automatic updates. Use the apps you need and leave the others closed. Folders of apps you already have are kept as they are. The [guide of the backup app](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/install.md) covers the setup in detail.
 
 ### Check the download
 
-Download [SHA256SUMS.txt](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/SHA256SUMS.txt) to the same folder. Open PowerShell there and compare the two values. Capital letters do not matter.
+1. Download [SHA256SUMS.txt](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/SHA256SUMS.txt) to the same folder.
+2. Open that folder in File Explorer, type `powershell` into the address bar and press **Enter**.
+3. Paste this line. It answers **True** if you have the original:
 
-```powershell
-(Get-FileHash .\BusinessSuiteSetup.*).Hash
-Select-String 'BusinessSuiteSetup' .\SHA256SUMS.txt
-```
+   ```powershell
+   (Get-FileHash .\BusinessSuiteSetup.ps1).Hash -in (-split (Get-Content .\SHA256SUMS.txt))
+   ```
 
-If they differ, delete the file and download it again.
+If it answers **False**, delete the script and download it again.
 
 ## Windows, only Workflow
 

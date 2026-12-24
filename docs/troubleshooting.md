@@ -4,6 +4,7 @@ Find what you see, then follow the steps. Nothing here can harm your records.
 
 | Where is the problem? | Go to |
 | --- | --- |
+| The setup of the whole suite stops | [The setup stops](#the-setup-stops) |
 | Workflow does not start, or its black window shows an error | [It does not start](#it-does-not-start) |
 | The browser shows an error or nothing at all | [The page does not open](#the-page-does-not-open) |
 | You cannot sign in | [Signing in](#signing-in) |
@@ -13,6 +14,21 @@ Find what you see, then follow the steps. Nothing here can harm your records.
 | Maintenance, Compliance & Safety or Training cannot send a task | [Tasks from other apps](#tasks-from-other-apps) |
 | **Ask Qwen** gives no answer | [Ask Qwen](#ask-qwen) |
 | The backup says **Failed** | [Backup messages](#backup-messages) |
+
+## The setup stops
+
+This is about **BusinessSuiteSetup.ps1**, the [setup of the whole suite](install.md#windows-the-whole-suite). It never replaces a folder that may hold your records.
+
+| You see | What to do |
+| --- | --- |
+| The file opens in Notepad | That is what a double-click does. Right-click the file and choose **Run with PowerShell**. On Windows 11 it may be under **Show more options** |
+| **Setup incomplete.** … | The reason is in the lines above it. Correct it and run the setup again. What is already installed stays |
+| **The download is damaged.** … | Run the setup again |
+| **Backup setup is disabled in this environment.** … | `CENTRAL_BACKUP_ON_START` is set to `0`, and the suite needs the backup. [Remove that setting](settings.md#make-a-setting-stick), then run the setup again |
+| **Incomplete installation at** … | Files are missing in the folder it names. Put them back from a [backup](backup-and-updates.md#restore-a-backup), or move the folder aside if it holds no records |
+| **Registered folder missing at** … | An app was there before and is gone. Put its folder back. If you removed Workflow on purpose, look for **Missing projects/Workflow** in the [uninstall guide](uninstall.md#if-the-backup-complains) |
+
+The [guide of the backup app](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/troubleshooting.md#the-installer) explains the other messages.
 
 ## It does not start
 
@@ -170,7 +186,7 @@ You cannot select the button while a task is open. Copy the text you need and cl
 
 ## Backup messages
 
-Open **Central Storage Backup** on Windows. It shows the result of the last backup.
+Open **Central Storage Backup** on Windows. It shows the result of the last backup. These are the common messages. [Its own guide](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/troubleshooting.md) has them all.
 
 | The message says | What to do |
 | --- | --- |
@@ -179,6 +195,7 @@ Open **Central Storage Backup** on Windows. It shows the result of the last back
 | **Configured site.json is missing** | The shared folder was moved, or a setting has a wrong path |
 | **No data in the shared folder yet:** … | This is not an error. Nobody has opened these apps yet, so they have no records to copy |
 | **Missing sales/sales.sqlite**, **Missing outbox** and similar | The backup app is from before December 24, 2026, and waits until every installed app has been opened once. Open the app it names, then select **Back up now**. [More about this](backup-and-updates.md#when-the-apps-share-a-folder) |
+| **More than one Sales folder:** … | Sales has an old and a new data folder. Set `SALES_HOME` to the one it uses, as the message says |
 | **Multiple folders for Workflow** | There are two copies of the program next to each other. Move the old one away |
 | **Workflow did not answer** | Restart Workflow and select **Back up now** |
 | **Files changed during capture, retrying is required** | An app was busy. Select **Back up now** again |

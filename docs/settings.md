@@ -2,13 +2,7 @@
 
 Workflow works without any settings. You need them to connect the other apps, to share Workflow with the team, or to keep its data somewhere else. Each one is an environment variable, read when Workflow starts.
 
-- [Make a setting stick](#make-a-setting-stick)
-- [Connect the other apps](#connect-the-other-apps)
-- [Share it with the team](#share-it-with-the-team)
-- [Links to the other apps](#links-to-the-other-apps)
-- [Where the data is kept](#where-the-data-is-kept)
-- [The local assistant](#the-local-assistant)
-- [What cannot be changed](#what-cannot-be-changed)
+**On this page:** [Make a setting stick](#make-a-setting-stick) · [Connect the other apps](#connect-the-other-apps) · [Share it with the team](#share-it-with-the-team) · [Links to the other apps](#links-to-the-other-apps) · [Where the data is kept](#where-the-data-is-kept) · [The local assistant](#the-local-assistant) · [What cannot be changed](#what-cannot-be-changed)
 
 ## Make a setting stick
 

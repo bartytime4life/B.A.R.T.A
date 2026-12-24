@@ -25,7 +25,7 @@ To show it to somebody who is not at a computer, print the [one-page summary](wo
 | 12:15 | The order shows what comes next for the customer. |
 | 12:16 | The calendar shows the whole week, for everyone. |
 
-Would you rather click through it? [Follow the missing wheels](late-delivery.html) tells the same story step by step. On GitHub, choose **Download raw file**, then open the saved file in your browser. It needs no installation and no internet.
+Would you rather click through it? [Follow the missing wheels](late-delivery.html) tells the same story step by step. On GitHub, choose **Download raw file**, then open the saved file in your browser. It needs no installation and no internet. The [customer demo kit](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip) has it too, together with an example of every other app in the suite.
 
 ## The morning problem
 
