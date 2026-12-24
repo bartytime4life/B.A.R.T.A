@@ -1,5 +1,7 @@
 # Mainspring front door
 
+**B.A.R.T.A**: Business Automation, Reporting & Transformation Architecture
+
 **One front door to the Business Suite.** Start, open and stop every app from a single page, and see at a glance what is running.
 
 ![Mainspring's home page with ten of eleven sample apps running](docs/home.png)
