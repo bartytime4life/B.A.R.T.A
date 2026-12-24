@@ -27,6 +27,10 @@
     "commit": "e6f0da1c6e5d27118a990caafe83cb1f9a38083c",
     "history": 63
   },
+  "Employee-portal": {
+    "commit": "120cdfd982c57cefa77c4ba6fb19ac57e7f7d441",
+    "history": 1
+  },
   "Maintenance": {
     "commit": "cdf4cc85bfa37ed4e77dbb3f073ed27eb5a3f15f",
     "history": 11

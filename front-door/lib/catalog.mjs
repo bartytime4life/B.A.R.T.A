@@ -8,7 +8,7 @@ const github = 'https://github.com/bartytime4life/';
 export const groups = [
   { id: 'order', name: 'Follow an order', about: 'From the customer’s yes to the paid invoice.' },
   { id: 'overview', name: 'See the whole business', about: 'What is left to do, and where the records disagree.' },
-  { id: 'plant', name: 'Look after people and plant', about: 'Machines, inspections and training.' },
+  { id: 'plant', name: 'Look after people and plant', about: 'Machines, inspections, training and pay.' },
 ];
 
 // folders: the installed name first, then the GitHub checkout name.
@@ -92,6 +92,12 @@ export const catalog = [
     folders: ['Continuing Education & Training', 'Continuing-Education-Training'], entry: 'server.mjs', title: /^Training/,
     live: { args: ['server.mjs'], port: 4400 }, sample: { args: ['server.mjs', '--demo'], port: 4401 },
     portSetting: 'TRAINING_PORT', originSetting: 'TRAINING_ORIGIN',
+  },
+  {
+    id: 'payroll', group: 'plant', name: 'Payroll', about: 'Hours, pay and the taxes due on it',
+    folders: ['Payroll'], entry: 'server.mjs', title: /^Payroll/,
+    live: { args: ['server.mjs'], port: 4420 }, sample: { args: ['server.mjs', '--demo'], port: 4421 },
+    portSetting: 'PAYROLL_PORT', originSetting: 'PAYROLL_ORIGIN',
   },
 ];
 

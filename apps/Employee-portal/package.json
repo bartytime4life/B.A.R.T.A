@@ -1,0 +1,16 @@
+{
+  "name": "employee-portal",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "demo": "node server.mjs --demo",
+    "test": "node --test",
+    "build": "node scripts/build.mjs",
+    "test:browser": "node scripts/browser.mjs"
+  }
+}

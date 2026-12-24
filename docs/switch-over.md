@@ -87,5 +87,4 @@ expects the app's own repository. Their files stay as they are. Install the suit
 ## Not included
 
 - **Maintenance-** is an earlier version of Maintenance. The installer uses Maintenance. Its open [pull request 3](https://github.com/bartytime4life/Maintenance-/pull/3) adds GoDaddy hosting, which Maintenance doesn't have.
-- **Payroll** is in `apps/`, but the installer, updater and backup don't know it yet, so it isn't part of a release.
-- **Employee-portal** is empty. New apps can start here, in `apps/`.
+- **Payroll** and **Employee-portal** are in `apps/`, but the installer, updater, daily backup and demo kit don't know them yet, so they aren't part of a release.
