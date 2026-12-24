@@ -24,11 +24,13 @@ import { defaults, twin } from "./assets/twin.mjs";
 import { modelNetwork, emptyNetwork } from "./assets/cascade.mjs";
 import { calculate, shift } from "./desk/planning.mjs";
 import { lists, readList, template } from "./intake.mjs";
+import * as chart from "./assets/charts.mjs";
 const $ = (s) => document.querySelector(s),
   modal = $("dialog"),
   key = "purchasing-v1";
 let backup = null,
   shared = null,
+  tour = null,
   db = null,
   needs = null,
   arrivals = null,
@@ -61,11 +63,55 @@ const date = (v) =>
     day: "numeric",
     year: "numeric",
   });
+const rounded = (n) => money(n, 0);
+const brief = (n) =>
+  Number(n).toLocaleString("en-US", {
+    style: "currency",
+    currency: db.currency,
+    notation: "compact",
+    maximumFractionDigits: 1,
+  });
+// A moment in local words. Exports write the exact time instead.
+const moment = (v) =>
+  '<time datetime="' +
+  esc(v) +
+  '">' +
+  new Date(v).toLocaleString("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }) +
+  "</time>";
+const dated = (v) => '<time datetime="' + esc(v) + '">' + date(v) + "</time>";
+const when = (v) => (v ? dated(v) : "—");
+// The day something was recorded, by the clock on this computer.
+const made = ({ time }) =>
+  new Date(time).toLocaleDateString("en-US", { dateStyle: "medium" });
+// Sentences the server wrote hold plain dates.
+const friendly = (text) =>
+  String(text).replace(/\b\d{4}-\d{2}-\d{2}\b/g, (v) => date(v));
+const near = (n) => '<data value="' + money(n) + '">' + rounded(n) + "</data>";
+const some = (list, limit = 2) =>
+  '<data value="' +
+  esc(list.join(", ")) +
+  '">' +
+  esc(list.slice(0, limit).join(", ")) +
+  (list.length > limit
+    ? " <small>+ " + (list.length - limit) + " more</small>"
+    : "") +
+  "</data>";
+// What a number was and is. A number that did not change is written once.
+const became = (from, to) => (from === to ? to : from + " → " + to);
+const count = (n) => Number(n).toLocaleString("en-US");
+// A day and month, for places where the year is clear.
+const soon = (v) => date(v).split(",")[0];
 const sum = (a) => a.reduce((s, o) => s + total(o), 0);
+const logo =
+  '<svg class="logo" viewBox="0 0 36 39" aria-hidden="true"><path fill="#36d6bc" d="M1 10 18 1l17 9-17 9z"/><path fill="#14ad9d" d="M1 14l17 9 17-9v6l-17 9-17-9z"/><path fill="#83f1d6" d="M1 24l17 9 17-9v5l-17 9-17-9z"/></svg>';
 const icon = (n) => '<i data-lucide="' + n + '"></i>',
   icons = () => lucide.createIcons();
 let actions = [],
   page;
+chart.readByKeys(document);
 function act(fn) {
   return 'data-click="' + (actions.push(fn) - 1) + '"';
 }
@@ -238,13 +284,16 @@ const keep = (e) => Object.assign(e, { keep: true });
 async function change(command, follow = false) {
   if (busy) return;
   busy = true;
+  const shown = modal.open;
   try {
     const state = await save(command);
     globalThis.suiteDrafts?.discard();
+    // A window that was closed while this was being saved stays closed.
+    const left = shown && !modal.open;
     modal.close();
     accept(state);
     toast(state.message);
-    if (follow)
+    if (follow && !left)
       detail(
         [...db.orders, ...db.requests].find(
           (o) => o.id === (state.result || command.order || command.id),
@@ -273,7 +322,7 @@ function sharing() {
     "<p>" +
     (shared.time
       ? "Records last shared " +
-        esc(new Date(shared.time).toLocaleString()) +
+        moment(shared.time) +
         " · " +
         shared.files +
         (shared.files === 1 ? " file" : " files")
@@ -340,7 +389,7 @@ function lock(setup) {
   const hasLegacy = setup && localStorage.getItem(key);
   $("main").innerHTML =
     '<section class="card auth"><div class="authbrand">' +
-    icon("layers") +
+    logo +
     " Purchasing Manager</div><h1>" +
     (setup ? "Set up your workspace" : "Welcome back") +
     "</h1><p>" +
@@ -396,10 +445,60 @@ function lock(setup) {
     }
   };
 }
+// In the sample company, a person is chosen instead of a login typed in.
+function seats() {
+  const initials = (name) => name.replace(/[^A-Z]/g, "");
+  return (
+    '<div class="seats">' +
+    tour.people
+      .map(
+        (p) =>
+          '<button class="seat' +
+          (p.login === user?.login ? " here" : "") +
+          '" ' +
+          act(() => sit(p)) +
+          '><span class="avatar">' +
+          esc(initials(p.name)) +
+          "</span><span><strong>" +
+          esc(p.name) +
+          "</strong><em>" +
+          esc(p.role) +
+          "</em><small>" +
+          esc(p.tip) +
+          "</small></span></button>",
+      )
+      .join("") +
+    "</div>"
+  );
+}
+async function sit({ login, page = "" }) {
+  try {
+    if (user) await api("logout", {});
+    user = null;
+    await api("login", { login, password: tour.password });
+    history.replaceState({}, "", "#" + encodeURIComponent(page));
+    location.reload();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+function welcome() {
+  document.body.classList.add("locked");
+  $("main").innerHTML =
+    '<section class="card auth visit"><div class="authbrand">' +
+    logo +
+    " Purchasing Manager</div><h1>Welcome to " +
+    esc(tour.company) +
+    "</h1><p>A sample bike maker with a year of purchasing behind it. Choose whose desk to sit at. You can switch at any time.</p>" +
+    seats() +
+    "<p><small>Every name and number here is invented. Try anything: changes are gone when the sample stops.</small></p></section>";
+}
 async function start() {
   try {
     const status = await api("session");
+    tour = status.tour;
     if (status.user) accept(await api("state"));
+    else if (tour) welcome();
     else lock(status.setup);
     setInterval(refresh, 1300);
   } catch {
@@ -660,7 +759,7 @@ function alerts() {
       ? [
           [
             "shield-alert",
-            "Active supply disruptions or responses",
+            "Active supply disruptions",
             db.exposure.filter((r) => r.incidents || r.active).length,
             "Continuity",
             "",
@@ -785,6 +884,19 @@ function alerts() {
 // Vendor bills and payments are recorded in Ledger, and shown here.
 function ledgerBills() {
   const rows = bills?.rows ?? [];
+  const left = (b) =>
+    b.status === "Void" ? 0 : Math.max(0, b.total - b.paid - b.credited);
+  const unpaid = rows.filter(left),
+    late = unpaid.filter((b) => b.due < day()),
+    soonDue = unpaid.filter((b) => b.due >= day() && b.due <= day(7));
+  const owed = (name, list) => [
+    name,
+    money(
+      list.reduce((n, b) => n + left(b), 0),
+      0,
+    ),
+    list.length + (list.length === 1 ? " bill" : " bills"),
+  ];
   return (
     '<section class="card table needs"><div class="toolbar"><h2>Bills in Ledger</h2></div>' +
     (bills?.error
@@ -795,22 +907,37 @@ function ledgerBills() {
     (!bills
       ? "<p>Vendor bills and payments are recorded in Ledger, so nothing is entered twice. To see them here, give both apps the same shared data folder. Then in Ledger choose <b>Settings → Purchasing Manager → Read orders</b>.</p>"
       : rows.length
-        ? table([
-            ["Bill", "Supplier", "Order", "Amount", "Due", "Status"],
-            rows.map((b) =>
-              row(
-                [
-                  esc(b.number),
-                  esc(b.supplier),
-                  esc(b.orders.join(", ")),
-                  money(b.total),
-                  date(b.due),
-                  badge(b.status),
-                ],
-                () => billDetail(b),
+        ? chart.stats([
+            owed("Unpaid", unpaid),
+            owed("Overdue", late),
+            owed("Due within 7 days", soonDue),
+            [
+              "Paid",
+              rounded(rows.reduce((n, b) => n + b.paid, 0)),
+              "On " + rows.length + " bills for orders here",
+            ],
+          ]) +
+          shortlist(
+            "bills",
+            [
+              ["Bill", "Supplier", "Order", "Amount", "Due", "Status"],
+              rows.map((b) =>
+                row(
+                  [
+                    esc(b.number),
+                    esc(b.supplier),
+                    esc(b.orders.join(", ")),
+                    money(b.total),
+                    date(b.due),
+                    badge(b.status),
+                  ],
+                  () => billDetail(b),
+                ),
               ),
-            ),
-          ])
+            ],
+            12,
+            render,
+          )
         : '<p class="empty">Ledger has no bills for these orders yet. Enter one there under Bills → Orders.</p>') +
     "</section>"
   );
@@ -1282,37 +1409,68 @@ function needDetail(r) {
         : ""),
   );
 }
-function attention() {
-  return alerts()
-    .map(
-      ([ic, s, n, p, f, c]) =>
-        '<button class="alert" ' +
-        act(() =>
-          p === "Twin"
-            ? showTwin()
-            : p === "Network"
-              ? supplierNetwork()
-              : p === "Continuity"
-                ? continuityList()
-                : p === "Intelligence"
-                  ? intelligence()
-                  : go(p, f),
-        ) +
-        '><span class="tile ' +
-        c +
-        '">' +
-        icon(ic) +
-        "</span>" +
-        s +
-        '<b class="' +
-        c +
-        '">' +
-        n +
-        "</b>" +
-        icon("chevron-right") +
-        "</button>",
-    )
-    .join("");
+// Says that this is the sample, and lets a visitor look from another desk.
+function sampleTag() {
+  return tour
+    ? '<button class="sample" title="Sit at another desk" ' +
+        act(() => show("Whose desk next?", seats())) +
+        ">" +
+        icon("users-round") +
+        "<span>Sample company</span></button>"
+    : "";
+}
+// What needs someone, the most urgent first. Checks that found nothing are only counted.
+function attention(limit = Infinity) {
+  const checks = alerts(),
+    found = checks.filter((a) => a[2]),
+    clear = checks.length - found.length;
+  const order = ["red", "orange", "purple", "blue"];
+  found.sort((a, b) => order.indexOf(a[5]) - order.indexOf(b[5]));
+  const more = found.length > limit ? found.splice(limit - 1).length : 0;
+  const open = {
+    Twin: showTwin,
+    Network: supplierNetwork,
+    Continuity: continuityList,
+    Intelligence: intelligence,
+  };
+  return (
+    found
+      .map(
+        ([ic, s, n, p, f, c]) =>
+          '<button class="alert" ' +
+          act(() => (open[p] ? open[p]() : go(p, f))) +
+          '><span class="tile ' +
+          c +
+          '">' +
+          icon(ic) +
+          '</span><span class="what">' +
+          s +
+          '</span><b class="' +
+          c +
+          '">' +
+          n +
+          "</b>" +
+          icon("chevron-right") +
+          "</button>",
+      )
+      .join("") +
+    (more
+      ? btn(
+          "Show " + more + " more",
+          () => show("Needs attention", attention()),
+          "chevron-down",
+          "link more",
+        )
+      : "") +
+    (clear && !more
+      ? '<p class="clear">' +
+        icon("circle-check") +
+        (found.length
+          ? clear + (clear === 1 ? " other check is" : " other checks are")
+          : "All " + clear + " checks are") +
+        " clear</p>"
+      : "")
+  );
 }
 function render() {
   if (!user) return;
@@ -1329,7 +1487,9 @@ function render() {
   const title = labels[page] || page;
   document.title = title + " · Purchasing Manager";
   $("aside").innerHTML =
-    `<div class="brand"><svg width="36" height="39" viewBox="0 0 36 39"><path fill="#36d6bc" d="M1 10 18 1l17 9-17 9z"/><path fill="#14ad9d" d="M1 14l17 9 17-9v6l-17 9-17-9z"/><path fill="#83f1d6" d="M1 24l17 9 17-9v5l-17 9-17-9z"/></svg><strong>Purchasing<small>MANAGER</small></strong></div><nav>` +
+    '<div class="brand">' +
+    logo +
+    "<strong>Purchasing<small>MANAGER</small></strong></div><nav>" +
     Object.entries(nav)
       .filter(
         ([k]) =>
@@ -1369,7 +1529,11 @@ function render() {
     "<span>" +
     esc(db.company) +
     "<small>" +
-    (db.demo ? "Demo workspace" : esc(user.role)) +
+    (tour
+      ? "Sample company"
+      : db.demo
+        ? "Demo workspace"
+        : esc(user.role)) +
     "</small></span>" +
     icon("chevrons-up-down") +
     "</button></div>";
@@ -1381,6 +1545,7 @@ function render() {
     icon("chevron-right") +
     "</span>" +
     title +
+    sampleTag() +
     '<button class="search" ' +
     act(search) +
     ">" +
@@ -1405,7 +1570,8 @@ function render() {
     ) +
     "</button>";
   if (page === "Settings")
-    $("main").innerHTML = "<h1>Settings</h1>" + settingsBody();
+    $("main").innerHTML =
+      '<div class="heading"><h1>Settings</h1></div>' + settingsBody();
   else if (page === "Forecast") forecastDashboard();
   else if (page === "Control tower") towerDashboard();
   else if (page === "Overview") dashboard();
@@ -1413,66 +1579,120 @@ function render() {
   else listing();
   icons();
 }
-function curve(vals, w, h, max) {
-  let prev = 0;
-  return vals
-    .map((v, i) => {
-      const x = (w * i) / (vals.length - 1),
-        y = h - (h * v) / max,
-        mid = x - w / (vals.length - 1) / 2;
-      const d = i
-        ? " C" + mid + " " + prev + " " + mid + " " + y + " " + x + " " + y
-        : "M0 " + y;
-      prev = y;
-      return d;
-    })
-    .join("");
+// Spend by day of order. `ago` counts back whole periods, so 1 is the one before.
+function spending(days, ago = 0) {
+  const first = day(1 - days * (ago + 1)),
+    last = day(-days * ago);
+  return db.orders.filter(
+    (o) => committed(o) && o.date >= first && o.date <= last,
+  );
 }
-function series(vals, c, id, w, h, max, prev) {
-  const d = curve(vals, w, h, max);
-  return `<svg class="series" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${c}" stop-opacity=".2"/><stop offset="1" stop-color="${c}" stop-opacity=".01"/></linearGradient></defs><path d="${d} L${w} ${h} H0Z" fill="url(#${id})"/>${prev ? '<path d="' + curve(prev, w, h, max) + '" fill="none" stroke="#a3b2c6" stroke-dasharray="5 5" stroke-width="2"/>' : ""}<path d="${d}" fill="none" stroke="${c}" stroke-width="${prev ? 2.8 : 2}" stroke-linecap="round"/></svg>`;
+function spendChart(days) {
+  const now = spending(days),
+    then = spending(days, 1);
+  const between = (list, a, b) =>
+    sum(list.filter((o) => o.date >= day(a) && o.date <= day(b)));
+  const list = chart.spans(days).map(([a, b]) => {
+    const from = 1 - days + a,
+      to = 1 - days + b;
+    return {
+      name: soon(day(from)) + (a < b ? " – " + soon(day(to)) : ""),
+      label: soon(day(from)),
+      value: between(now, from, to),
+      ...(then.length && { before: between(then, from - days, to - days) }),
+    };
+  });
+  return now.length || then.length
+    ? chart.columns(list, {
+        title: "Spend over the last " + days + " days",
+        names: then.length ? [["This period"], ["Period before", "was"]] : [],
+        format: rounded,
+        short: brief,
+      })
+    : '<p class="empty">No orders were issued in this period or the one before.</p>';
+}
+// How this period compares with the one before, in words.
+function versus(now, then) {
+  if (!then) return "Nothing in the period before";
+  const n = (now / then - 1) * 100;
+  return (
+    (Math.abs(n) < 0.05
+      ? "Same as"
+      : (n > 0 ? "↗ " : "↘ ") +
+        Math.abs(n).toFixed(1) +
+        "% " +
+        (n > 0 ? "more" : "less") +
+        " than") + " the period before"
+  );
+}
+// The next deliveries, with the late ones first.
+// How far off a day is, in words and a tone.
+function wait(due) {
+  const days = Math.round((Date.parse(due) - Date.parse(day())) / 864e5);
+  if (days < 0)
+    return [-days + (days === -1 ? " day late" : " days late"), "red"];
+  if (days < 2) return [days ? "Tomorrow" : "Today", "teal"];
+  return ["In " + days + " days", "gray"];
+}
+function arriving() {
+  const dock = new Set((arrivals?.rows || []).map((a) => a.po));
+  const list = db.orders
+    .filter(open)
+    .sort((a, b) => a.due.localeCompare(b.due))
+    .slice(0, 5);
+  return list.length
+    ? '<div class="arriving">' +
+        list
+          .map((o) => {
+            const [text, tone] = dock.has(o.id)
+              ? ["At the dock", "blue"]
+              : wait(o.due);
+            const due = new Date(o.due + "T12:00");
+            const items = o.lines.map((l) => l.item).join(", ");
+            return (
+              '<button class="arrival" ' +
+              act(() => detail(o)) +
+              "><time><b>" +
+              due.getDate() +
+              "</b>" +
+              due.toLocaleDateString("en-US", { month: "short" }) +
+              "</time><span><strong>" +
+              esc(o.supplier) +
+              "</strong><small>" +
+              esc(o.id + " · " + items) +
+              '</small></span><em class="' +
+              tone +
+              '">' +
+              text +
+              "</em></button>"
+            );
+          })
+          .join("") +
+        "</div>"
+    : '<p class="empty">No open deliveries.</p>';
 }
 function dashboard() {
-  const orders = db.orders.filter(committed);
-  const buckets = Array.from({ length: period * 2 }, (_, i) =>
-    orders.filter((o) => o.date === day(i - period * 2 + 1)),
-  );
-  const curr = buckets.slice(period).flat(),
-    past = buckets.slice(0, period).flat();
-  const group = period >= 90 ? 5 : period === 30 ? 2 : 1;
-  function amounts(start) {
-    return Array.from({ length: period / group }, (_, i) =>
-      sum(buckets.slice(start + i * group, start + (i + 1) * group).flat()),
-    );
-  }
-  const vals = amounts(period),
-    prev = amounts(0),
-    raw = Math.max(1, ...vals, ...prev);
-  const unit = 10 ** Math.floor(Math.log10(raw / 4)),
-    max = Math.ceil(raw / 4 / unit) * unit * 4;
-  const change =
-    past.length && sum(past) ? (sum(curr) / sum(past) - 1) * 100 : null;
+  const now = sum(spending(period)),
+    then = sum(spending(period, 1));
+  const overdue = db.orders.filter(late).length;
+  const soonDue = db.orders.filter(
+    (o) => open(o) && o.due >= day() && o.due <= day(7),
+  ).length;
   const metrics = [
     [
       "wallet",
       "Total spend",
-      money(sum(curr), 0),
+      rounded(now),
       "teal",
-      change === null
-        ? "No previous spend"
-        : (change >= 0 ? "↗ +" : "↘ ") +
-          change.toFixed(1) +
-          "% vs prior period",
+      versus(now, then),
       "Reports",
-      "",
     ],
     [
       "shopping-cart",
       "Open orders",
       db.orders.filter(open).length,
       "blue",
-      db.orders.filter((o) => open(o) && o.due >= day() && o.due <= day(7))
-        .length + " due in 7 days",
+      soonDue + " due in 7 days",
       "Purchase orders",
       "Open",
     ],
@@ -1481,87 +1701,154 @@ function dashboard() {
       "Pending approvals",
       pendingTotal(),
       "orange",
-      money(sum(pending()), 0) + " awaiting review",
+      rounded(sum(pending())) + " in requests and orders",
       "Approvals",
-      "",
     ],
     [
       "truck",
       "Overdue deliveries",
-      db.orders.filter(late).length,
-      "red",
-      db.orders.filter(late).length ? "Requires follow-up" : "All on schedule",
+      overdue,
+      overdue ? "red" : "green",
+      overdue ? "Needs a follow-up" : "All on schedule",
       "Receiving",
       "Overdue",
+      overdue ? "bad" : "good",
     ],
   ];
+  const at = (list, ...states) => list.filter((o) => states.includes(o.status));
+  const left = (o) =>
+    o.lines.reduce((n, l) => n + Math.max(0, l.qty - l.received) * l.price, 0);
+  const stage = (name, list, page, filter, value = total) => ({
+    name,
+    count: list.length,
+    value: list.reduce((n, o) => n + value(o), 0),
+    attrs: act(() => go(page, filter)),
+  });
+  const pipeline = [
+    stage("Requested", at(db.requests, "Requested"), "Requisitions", "Requested"),
+    stage(
+      "Ready to order",
+      at(db.requests, "Approved", "Sourcing"),
+      "Sourcing",
+      "",
+    ),
+    ...["Draft", "Pending approval", "Approved", "Issued", "In transit"].map(
+      (s) => stage(s, at(db.orders, s), "Purchase orders", s),
+    ),
+    stage(
+      "Partly received",
+      at(db.orders, "Partial"),
+      "Purchase orders",
+      "Partial",
+      left,
+    ),
+  ];
+  const categories = Object.entries(
+    Object.groupBy(spending(period), (o) => o.category || "No category"),
+  ).map(([name, list]) => ({ name, value: sum(list) }));
   $("main").innerHTML =
-    `<div class="heading"><h1>Purchasing overview</h1><div class="tools"><label class="picker">${icon("calendar-days")}<select id="period">${[7, 30, 90, 365].map((n) => '<option value="' + n + '" ' + (period === n ? "selected" : "") + ">Last " + n + " days</option>").join("")}</select>${icon("chevron-down")}</label>${btn("New purchase order", () => editor("PO"), "plus", "primary")}</div></div>${firstSteps()}
- <div class="metrics">${metrics.map(([ic, label, n, c, note, p, f]) => `<button class="card metric" ${act(() => go(p, f))}><div><span class="tile ${c}">${icon(ic)}</span>${label}</div><strong>${n}</strong><small>${esc(note)}</small></button>`).join("")}</div>
- <div class="charts"><section class="card"><div class="split"><h2>Spend trend</h2>${btn("View report", () => go("Reports"), "arrow-up-right", "link")}</div><div class="legend"><span>Current period</span><span>Previous period</span></div>
- <div class="plot">${Array.from({ length: 5 }, (_, i) => '<div class="gridline" style="top:' + 25 * i + '%"><small>' + new Intl.NumberFormat("en-US", { notation: "compact", currency: db.currency, style: "currency", maximumFractionDigits: 2 }).format((max * (4 - i)) / 4) + "</small></div>").join("")}
- ${series(vals, "#079987", "area", 600, 165, max, prev)}
- <div class="axis">${Array.from({ length: 6 }, (_, i) => "<small>" + date(day(1 - period + Math.round((i * (period - 1)) / 5))).split(",")[0] + "</small>").join("")}</div>
- <div id="tip"></div></div></section>
- <section class="card attention"><h2>Needs attention</h2>${attention()}</section></div>
- <section class="card table"><div class="split"><h2>Recent purchase orders</h2>${btn("View all", () => go("Purchase orders"), "arrow-right", "link")}</div>${table(orderRows(db.orders.slice(0, 6)))}</section>`;
+    '<div class="heading"><h1>Purchasing overview</h1><div class="tools"><label class="picker">' +
+    icon("calendar-days") +
+    '<select id="period">' +
+    [7, 30, 90, 365]
+      .map(
+        (n) =>
+          '<option value="' +
+          n +
+          '" ' +
+          (period === n ? "selected" : "") +
+          ">Last " +
+          n +
+          " days</option>",
+      )
+      .join("") +
+    "</select>" +
+    icon("chevron-down") +
+    "</label>" +
+    btn("New purchase order", () => editor("PO"), "plus", "primary") +
+    "</div></div>" +
+    firstSteps() +
+    metricTiles(metrics) +
+    '<div class="charts"><section class="card"><div class="split"><h2>Spend trend</h2>' +
+    btn("View report", () => go("Reports"), "arrow-up-right", "link") +
+    "</div>" +
+    spendChart(period) +
+    '</section><section class="card attention"><h2>Needs attention</h2>' +
+    attention(7) +
+    '</section></div><section class="card pipeline"><div class="split"><h2>Open work by stage</h2>' +
+    btn("All orders", () => go("Purchase orders", "Open"), "arrow-right", "link") +
+    "</div>" +
+    chart.stages(pipeline, rounded) +
+    '</section><div class="halves"><section class="card"><div class="split"><h2>Spend by category</h2><small>Last ' +
+    period +
+    " days</small></div>" +
+    (categories.length
+      ? chart.ranked(categories, { format: rounded, limit: 7 })
+      : '<p class="empty">No orders were issued in this period.</p>') +
+    '</section><section class="card"><div class="split"><h2>Arriving next</h2>' +
+    btn("Receiving", () => go("Receiving", "Open"), "arrow-right", "link") +
+    "</div>" +
+    arriving() +
+    '</section></div><section class="card table"><div class="split"><h2>Recent purchase orders</h2>' +
+    btn("View all", () => go("Purchase orders"), "arrow-right", "link") +
+    "</div>" +
+    table(orderRows(db.orders.slice(0, 6))) +
+    "</section>";
   $("#period").onchange = (e) => {
     period = +e.target.value;
     render();
   };
-  $(".plot").onmousemove = (e) => {
-    const i = Math.max(
-      0,
-      Math.min(
-        vals.length - 1,
-        Math.round(
-          ((e.clientX - e.currentTarget.getBoundingClientRect().left) /
-            e.currentTarget.clientWidth) *
-            (vals.length - 1),
-        ),
-      ),
-    );
-    $("#tip").style.left = Math.min(65, (i * 100) / (vals.length - 1)) + "%";
-    $("#tip").textContent =
-      date(day(1 - period + i * group)).split(",")[0] +
-      (group > 1
-        ? " – " + date(day(-period + (i + 1) * group)).split(",")[0]
-        : "") +
-      " · " +
-      money(vals[i], 0) +
-      " / " +
-      money(prev[i], 0);
-  };
 }
-function badge(s) {
-  const c = [
-    "Reviewed",
-    "Received",
-    "Paid",
-    "Matched",
-    "Active",
-    "Approved",
-    "Converted",
-  ].includes(s)
-    ? "green"
-    : ["In transit", "Sourcing"].includes(s)
-      ? "blue"
-      : ["Issued", "Requested"].includes(s)
-        ? "purple"
-        : [
-              "High",
-              "Overdue",
-              "On hold",
-              "Expired",
-              "Rejected",
-              "Revised",
-            ].includes(s)
-          ? "red"
-          : ["Unreviewed", "Draft", "Cancelled", "Withdrawn"].includes(s)
-            ? "gray"
-            : "orange";
-  return '<span class="badge ' + c + '">' + esc(s) + "</span>";
+// Headline numbers that lead to the records behind them: icon, label, number, colour,
+// note, page, filter, and whether the note is good or bad news.
+function metricTiles(list) {
+  return (
+    '<div class="metrics">' +
+    list
+      .map(
+        ([ic, label, n, c, note, p, f = "", tone = ""]) =>
+          '<button class="card metric" ' +
+          act(() => go(p, f)) +
+          '><div><span class="tile ' +
+          c +
+          '">' +
+          icon(ic) +
+          "</span>" +
+          label +
+          "</div><strong>" +
+          n +
+          '</strong><small class="' +
+          tone +
+          '">' +
+          esc(note) +
+          "</small></button>",
+      )
+      .join("") +
+    "</div>"
+  );
 }
+// What a status means at a glance. Anything not listed is waiting for someone.
+const tones = {
+  green: [
+    ...["Accepted", "Active", "Approved", "Available", "Awarded", "Converted"],
+    ...["Covered", "Credited", "Matched", "Paid", "Received", "Recorded"],
+    ...["Reviewed", "Signed"],
+  ],
+  blue: [
+    ...["Counting", "In progress", "In transit", "Open", "Partly paid"],
+    ...["Scheduled", "Sourcing"],
+  ],
+  purple: ["Issued", "Requested"],
+  red: ["Expired", "High", "On hold", "Overdue", "Rejected", "Revised"],
+  gray: [
+    ...["Cancelled", "Depleted", "Disabled", "Draft", "Terminated"],
+    ...["Unreviewed", "Void", "Withdrawn"],
+  ],
+};
+const tone = (s) =>
+  Object.keys(tones).find((t) => tones[t].includes(s)) ?? "orange";
+const badge = (s) =>
+  '<span class="badge ' + tone(s) + '">' + esc(s) + "</span>";
 function supplier(s) {
   const i =
     Math.max(
@@ -1617,7 +1904,9 @@ function orderRows(list) {
 }
 function table([head, rows]) {
   return (
-    '<div class="scroll"><table><thead><tr>' +
+    '<div class="scroll"><table' +
+    (head.length > 8 ? ' class="dense"' : "") +
+    "><thead><tr>" +
     head.map((s) => "<th>" + esc(s) + "</th>").join("") +
     "<th></th></tr></thead><tbody>" +
     rows
@@ -1643,6 +1932,26 @@ function table([head, rows]) {
       .join("") +
     "</tbody></table></div>" +
     (!rows.length ? '<p class="empty">No records to show.</p>' : "")
+  );
+}
+// The first rows of a long list, and a button for the rest.
+const unfolded = new Set();
+function shortlist(name, [head, rows], limit, redraw) {
+  const all = unfolded.has(name) || rows.length <= limit;
+  return (
+    table([head, all ? rows : rows.slice(0, limit)]) +
+    (all
+      ? ""
+      : '<div class="rest">' +
+        limit +
+        " of " +
+        rows.length +
+        " shown" +
+        btn("Show all", () => {
+          unfolded.add(name);
+          redraw();
+        }) +
+        "</div>")
   );
 }
 const reqRows = (list) => [
@@ -1822,7 +2131,9 @@ function scanner(onCode = lookup) {
 const tracked = (x) => x?.tracking && x.tracking !== "Quantity";
 const traces = () => db.inventory.flatMap((x) => x.lots.map((l) => ({ x, l })));
 const traceLabel = (l) =>
-  [l.id, l.lot, l.serial, l.expiry].filter(Boolean).join(" · ");
+  [l.id, l.lot, l.serial, l.expiry && date(l.expiry)]
+    .filter(Boolean)
+    .join(" · ");
 function lookup(value) {
   const eq = (s) => s && s.toUpperCase() === value.toUpperCase();
   const matches = traces().filter(({ l }) =>
@@ -1937,7 +2248,7 @@ function traceDetail(x, l) {
     ["When", "Bin", "Change", "Event", "Reference", "Work order", "By"],
     moves.map((m) =>
       row([
-        esc(new Date(m.time).toLocaleString()),
+        moment(m.time),
         esc(m.bin),
         m.assigned ? "Assigned " + m.assigned : m.delta,
         esc(m.reason),
@@ -2193,7 +2504,7 @@ function costRows(item) {
     for (const m of events)
       rows.push(
         row([
-          esc(m.time),
+          moment(m.time),
           esc(x.id),
           esc(m.reason),
           esc(m.receipt || m.reference),
@@ -2238,13 +2549,11 @@ function valuationOverview() {
   const average = sum("average"),
     fifo = sum("fifo");
   return (
-    '<div class="count-summary"><strong>Weighted average ' +
-    valueAmount(average) +
-    "</strong><strong>FIFO " +
-    valueAmount(fifo) +
-    "</strong><strong>FIFO less average " +
-    valueAmount(fifo - average) +
-    "</strong></div>" +
+    chart.stats([
+      ["Weighted average", valueAmount(average)],
+      ["FIFO", valueAmount(fifo)],
+      ["FIFO less average", valueAmount(fifo - average)],
+    ]) +
     "<p>All warehouses, including held and expired stock. Choose a SKU to review cost layers and movement values. Zero-cost units can understate both totals. Physical picking follows each item’s rotation rule.</p>"
   );
 }
@@ -2291,7 +2600,7 @@ function valueDetail(x) {
   const [head, events] = costRows(x);
   const layers = c.layers.map((l) =>
     row([
-      esc(l.time.slice(0, 10)),
+      esc(made(l)),
       esc(l.source),
       l.qty,
       money(l.value / 100 / l.qty, 4),
@@ -2300,21 +2609,17 @@ function valueDetail(x) {
   );
   show(
     x.id + " · " + x.name,
-    '<div class="count-summary"><strong>On hand ' +
-      x.onHand +
-      " " +
-      esc(x.unit) +
-      "</strong><strong>Weighted average " +
-      valueAmount(c.average) +
-      "</strong><strong>FIFO " +
-      valueAmount(c.fifo) +
-      "</strong></div>" +
+    chart.stats([
+      ["On hand", x.onHand + " " + esc(x.unit)],
+      ["Weighted average", valueAmount(c.average)],
+      ["FIFO", valueAmount(c.fifo)],
+    ]) +
       "<h3>Remaining FIFO layers</h3>" +
       table([["Date", "Source", "Units", "Cost per unit", "Value"], layers]) +
       "<h3>Value movements · " +
       esc(db.currency) +
       "</h3>" +
-      table([head, events]) +
+      table([["Time", ...head.slice(1)], events]) +
       '<div class="controls">' +
       btn(
         "Export cost ledger",
@@ -2376,7 +2681,14 @@ function stockOverview() {
           "</strong></section>",
       )
       .join("") +
-    "</div><p>Choose an item to record a movement or set replenishment rules. Suggestions use the base production plan. Open Valuation to compare weighted average and FIFO costs.</p>"
+    "</div><p>Choose an item to record a movement or set replenishment rules. Suggestions use the base production plan. Open Valuation to compare weighted average and FIFO costs.</p>" +
+    (items.length
+      ? chart.key([
+          ["On hand"],
+          ["On order", "coming"],
+          ["Reorder point", "mark"],
+        ])
+      : "")
   );
 }
 const whole = (title, name, value, min = 0, max = 1000000) =>
@@ -2554,7 +2866,7 @@ function stockDetail(x, path = x.defaultBin) {
     ],
     moves.map((m) =>
       row([
-        esc(new Date(m.time).toLocaleString()),
+        moment(m.time),
         esc(m.bin),
         (m.delta > 0 ? "+" : "") + m.delta,
         m.binBalance ?? "—",
@@ -2772,7 +3084,7 @@ function traceRows(item) {
             esc(x.id),
             esc(l.lot || "—"),
             esc(l.serial || "—"),
-            esc(l.expiry || "—"),
+            l.expiry ? dated(l.expiry) : "—",
             Object.values(l.bins).reduce((s, n) => s + n, 0),
             badge(l.status),
             esc(
@@ -2780,7 +3092,7 @@ function traceRows(item) {
                 .filter(Boolean)
                 .join(" · ") || l.source.kind,
             ),
-            esc([...new Set(jobs.get(l.id))].join(", ")),
+            some([...new Set(jobs.get(l.id))]),
           ],
           () => traceDetail(x, l),
           l.status,
@@ -2956,7 +3268,7 @@ function budgetForm(prior) {
   };
   select.onchange();
 }
-const budgetFigures = (s) =>
+const budgetFigures = (s, show = valueAmount) =>
   [
     s.limit,
     s.reserved,
@@ -2966,7 +3278,7 @@ const budgetFigures = (s) =>
     s.base,
     s.scenario,
     s.free - s.scenario,
-  ].map(valueAmount);
+  ].map((n) => show(n));
 const budgetHeads = [
   "Limit",
   "Reserved",
@@ -2975,7 +3287,7 @@ const budgetHeads = [
   "Available",
   "Base needs",
   "Scenario needs",
-  "Projected balance",
+  "Projected",
 ];
 function budgetRows() {
   return [
@@ -2986,10 +3298,10 @@ function budgetRows() {
         [
           esc(b.id),
           esc(b.department),
-          esc(b.start + " → " + b.end),
+          soon(b.start) + " – " + date(b.end),
           ...(s
-            ? budgetFigures(s)
-            : [valueAmount(b.limit), ...Array(7).fill("—")]),
+            ? budgetFigures(s, (n) => near(n / 100))
+            : [near(b.limit / 100), ...Array(7).fill("—")]),
           badge(b.status),
         ],
         () => budgetDetail(b),
@@ -3008,7 +3320,7 @@ function fundingRows(list) {
           esc(e.id),
           esc(e.center || "Unassigned"),
           esc(e.supplier),
-          esc(e.due),
+          dated(e.due),
           esc(e.stage),
           valueAmount(e.amount),
         ],
@@ -3043,13 +3355,12 @@ function budgetDetail(b) {
   );
   show(
     b.id + " · " + b.department,
-    '<div class="count-summary">' +
-      badge(b.status) +
-      "<strong>" +
-      valueAmount(b.limit) +
-      "</strong>" +
-      esc(b.start + " → " + b.end) +
-      "</div><p>" +
+    chart.stats([
+      ["Limit", valueAmount(b.limit)],
+      ["Period", soon(b.start) + " – " + date(b.end)],
+      ["Status", badge(b.status)],
+    ]) +
+      "<p>" +
       esc(b.author.by + " · " + b.reason) +
       (b.prior ? " · Revises " + esc(b.prior) : "") +
       "</p>" +
@@ -3060,7 +3371,7 @@ function budgetDetail(b) {
               " · " +
               b.review.reason +
               " · " +
-              b.review.time.slice(0, 10),
+              made(b.review),
           ) +
           "</p>"
         : "") +
@@ -3113,6 +3424,23 @@ function budgetForecast() {
   }
   entries.forEach((e) => add(e, e.stage));
   forecast.forEach((e) => add(e, e.mode));
+  const month = (m, size) =>
+    new Date(m + "-15T12:00").toLocaleDateString("en-US", {
+      month: size,
+      year: "numeric",
+    });
+  const scenario = [...months.values()].some((e) => e.base !== e.scenario);
+  const columns = [...months.keys()].sort().map((m) => {
+    const e = months.get(m),
+      funded = e.reserved + e.committed + e.paid;
+    return {
+      name: month(m, "long"),
+      label: month(m, "short").split(" ")[0],
+      value: (funded + e.scenario) / 100,
+      part: funded / 100,
+      ...(scenario && { before: (funded + e.base) / 100 }),
+    };
+  });
   const monthly = [
     [
       "Delivery month",
@@ -3126,7 +3454,7 @@ function budgetForecast() {
       const e = months.get(m),
         funded = e.reserved + e.committed + e.paid;
       return row([
-        m,
+        '<data value="' + m + '">' + month(m, "short") + "</data>",
         ...[
           e.reserved,
           e.committed,
@@ -3151,7 +3479,7 @@ function budgetForecast() {
     forecast.map((e) =>
       row([
         e.mode,
-        e.due,
+        dated(e.due),
         esc(e.sku),
         esc(e.center || "Unassigned"),
         esc(e.budget || "Unfunded"),
@@ -3164,6 +3492,16 @@ function budgetForecast() {
   show(
     "Financial forecast",
     "<p>All delivery months, including unassigned documents. Each total combines documents with the remaining production needs for that scenario. Missing prices contribute zero.</p>" +
+      chart.columns(columns, {
+        title: "Spend by delivery month",
+        names: [
+          ["Production needs still to order", "coming"],
+          ["On requests and orders"],
+          ...(scenario ? [["Without the scenario", "was"]] : []),
+        ],
+        format: rounded,
+        short: brief,
+      }) +
       table(monthly) +
       '<div class="controls">' +
       btn(
@@ -3213,20 +3551,63 @@ function budgetOverview() {
     "<p>Cost centers are " +
     (db.enforceBudgets ? "required" : "optional") +
     ". Open a department budget for center balances and source documents. Available funds exclude reservations, commitments and payments.</p>" +
-    '<div class="count-summary"><strong>Approved periods ' +
-    balances.length +
-    "</strong><strong>At risk " +
-    risk.length +
-    "</strong><strong>Unfunded scenario needs " +
-    valueAmount(
-      forecast
-        .filter((e) => e.mode === "scenario" && !e.budget)
-        .reduce((s, e) => s + e.amount, 0),
-    ) +
-    "</strong><strong>Missing prices " +
-    new Set(forecast.filter((e) => !e.price).map((e) => e.sku)).size +
-    "</strong></div>"
+    chart.stats([
+      ["Approved periods", balances.length],
+      ["At risk", risk.length],
+      [
+        "Unfunded scenario needs",
+        valueAmount(
+          forecast
+            .filter((e) => e.mode === "scenario" && !e.budget)
+            .reduce((s, e) => s + e.amount, 0),
+        ),
+      ],
+      [
+        "Missing prices",
+        new Set(forecast.filter((e) => !e.price).map((e) => e.sku)).size,
+      ],
+    ]) +
+    budgetUse(balances)
   );
+}
+// How much of each budget that runs today is spoken for, with its cost centers.
+function budgetUse(balances) {
+  const running = balances.filter((b) => b.start <= day() && day() <= b.end);
+  const line = (name, b) =>
+    "<li><span>" +
+    esc(name) +
+    "</span>" +
+    chart.level({
+      used: b.committed + b.paid,
+      coming: b.reserved,
+      top: b.limit,
+    }) +
+    "<strong>" +
+    chart.share(b.committed + b.paid + b.reserved, b.limit) +
+    "</strong><small>" +
+    brief(b.free / 100) +
+    " left</small></li>";
+  return running.length
+    ? '<section class="card"><div class="split"><h2>In use now</h2></div>' +
+        chart.key([["Committed"], ["Reserved", "coming"]]) +
+        '<div class="uses">' +
+        running
+          .map(
+            (b) =>
+              "<div><h3>" +
+              esc(b.department) +
+              "<small>" +
+              rounded(b.limit / 100) +
+              " through " +
+              soon(b.end) +
+              '</small></h3><ul class="use">' +
+              line("All centers", b) +
+              b.allocations.map((a) => line(a.code, a)).join("") +
+              "</ul></div>",
+          )
+          .join("") +
+        "</div></section>"
+    : "";
 }
 const counts = () => db.counts || [];
 const pendingCounts = () =>
@@ -3322,7 +3703,7 @@ function countRows() {
           esc(a.id),
           esc(a.kind + " · " + scopeName(a)),
           esc(a.owner.name),
-          date(a.owner.time.slice(0, 10)),
+          made(a.owner),
           a.lines.filter((l) => l.actual != null).length +
             " / " +
             a.lines.length,
@@ -3483,19 +3864,24 @@ function countDetail(a) {
       (a.submitted
         ? "<p>" +
           esc(a.reason) +
-          '</p><div class="count-summary"><strong>Shortage ' +
-          countMoney(
-            a,
-            variance(a, (l) => l.delta < 0),
-          ) +
-          "</strong><strong>Overage " +
-          countMoney(
-            a,
-            variance(a, (l) => l.delta > 0),
-          ) +
-          "</strong><strong>Net " +
-          countMoney(a, variance(a)) +
-          "</strong></div>"
+          "</p>" +
+          chart.stats([
+            [
+              "Shortage",
+              countMoney(
+                a,
+                variance(a, (l) => l.delta < 0),
+              ),
+            ],
+            [
+              "Overage",
+              countMoney(
+                a,
+                variance(a, (l) => l.delta > 0),
+              ),
+            ],
+            ["Net", countMoney(a, variance(a))],
+          ])
         : "") +
       table(report) +
       (a.review
@@ -3570,7 +3956,7 @@ function scoreRows() {
       "On time",
       "Late",
       "Overdue",
-      "Open corrective actions",
+      "Actions",
       "Net PPV",
       "Follow-up",
       "Risk",
@@ -3582,16 +3968,17 @@ function scoreRows() {
         [
           esc(s.name),
           s.orders.length,
-          valueAmount(s.spend),
-          onTime(s),
+          near(s.spend / 100),
+          onTime(s) +
+            (s.rate == null ? "" : chart.level({ used: s.rate, top: 100 })),
           s.late,
           s.overdue,
           s.corrective,
-          s.priced ? valueAmount(s.ppv) : "—",
+          s.priced ? near(s.ppv / 100) : "—",
           s.review?.due ? date(s.review.due) : "—",
           badge(s.risk),
           esc(s.qualification.status),
-          esc(s.qualification.next || "—"),
+          s.qualification.next ? date(s.qualification.next) : "—",
         ],
         () => scoreDetail(s),
         s.risk,
@@ -3612,17 +3999,20 @@ function scoreOverview() {
   const sum = (k) => cards.reduce((t, s) => t + s[k], 0);
   const measured = sum("onTime") + sum("late") + sum("overdue");
   return (
-    '<div class="count-summary"><strong>On time ' +
-    sum("onTime") +
-    " / " +
-    measured +
-    "</strong><strong>Overdue " +
-    sum("overdue") +
-    "</strong><strong>Net price variance " +
-    (sum("priced") ? valueAmount(sum("ppv")) : "—") +
-    "</strong><strong>Lines without benchmark " +
-    sum("missing") +
-    "</strong></div>" +
+    chart.stats([
+      [
+        "On-time deliveries",
+        chart.share(sum("onTime"), measured),
+        sum("onTime") + " of " + measured + " orders",
+      ],
+      ["Overdue now", sum("overdue")],
+      [
+        "Net price variance",
+        sum("priced") ? valueAmount(sum("ppv")) : "—",
+        sum("ppv") > 0 ? "Paid above benchmark" : "At or below benchmark",
+      ],
+      ["Lines without benchmark", sum("missing")],
+    ]) +
     "<p>All committed POs. On-time delivery requires full receipt by the due date. Open overdue orders count as misses. Positive purchase price variance (PPV) means PO prices exceeded the benchmark. Choose a supplier to inspect the source orders.</p>" +
     '<div class="tools">' +
     ["High", "Watch", "Follow-up due"]
@@ -3705,8 +4095,8 @@ function scoreDetail(s) {
       row(
         [
           esc(o.id),
-          esc(o.due),
-          esc(o.completed || "—"),
+          dated(o.due),
+          when(o.completed),
           esc(o.outcome),
           money(total(orders.get(o.id))),
         ],
@@ -3716,15 +4106,12 @@ function scoreDetail(s) {
   ];
   show(
     s.name,
-    '<div class="count-summary">' +
-      badge(s.risk) +
-      "<strong>On time " +
-      onTime(s) +
-      "</strong><strong>Overdue " +
-      s.overdue +
-      "</strong><strong>Net PPV " +
-      (s.priced ? valueAmount(s.ppv) : "—") +
-      "</strong></div>" +
+    chart.stats([
+      ["On time", onTime(s)],
+      ["Overdue", s.overdue],
+      ["Net price variance", s.priced ? valueAmount(s.ppv) : "—"],
+      ["Risk", badge(s.risk)],
+    ]) +
       "<p>" +
       s.onTime +
       " on time · " +
@@ -3770,8 +4157,8 @@ function scoreDetail(s) {
             " " +
             esc(h.by) +
             " · " +
-            esc(h.time.slice(0, 10)) +
-            (h.due ? " · Follow-up " + esc(h.due) : "") +
+            esc(made(h)) +
+            (h.due ? " · Follow-up " + date(h.due) : "") +
             "<br>" +
             esc(h.reason) +
             "</p>",
@@ -3821,7 +4208,7 @@ function qualityRows() {
           badge(q.status),
           esc(q.rtv || "—"),
           q.scar ? esc(q.scar.id + " · " + q.scar.status) : "—",
-          esc(q.scar?.due || "—"),
+          q.scar?.due ? dated(q.scar.due) : "—",
         ],
         () => qualityDetail(q),
         q.status,
@@ -3888,7 +4275,7 @@ function qualityDetail(q) {
       row([
         label,
         esc(v.by),
-        esc(v.time.slice(0, 10)),
+        esc(made(v)),
         esc(
           [v.reference, v.findings, v.cause, v.action, v.evidence]
             .filter(Boolean)
@@ -3898,14 +4285,20 @@ function qualityDetail(q) {
     );
   show(
     q.id + " · " + q.sku,
-    '<div class="count-summary">' +
-      badge(q.status) +
-      "<strong>" +
+    '<div class="split"><h3>' +
       esc(q.supplier) +
-      "</strong>" +
-      esc(q.po + " · " + q.receipt) +
-      "</div><p>" +
-      esc([q.trace, q.lot, q.serial].filter(Boolean).join(" · ")) +
+      "</h3>" +
+      badge(q.status) +
+      "</div>" +
+      (q.rtv
+        ? chart.steps(
+            ["Received", "Inspected", "Return agreed", "Shipped back", "Credited"],
+            [q.received, q.inspected, q.authorization, q.shipment, q.credit]
+              .filter(Boolean).length - 1,
+          )
+        : "") +
+      "<p>" +
+      esc([q.po, q.receipt, q.trace, q.lot, q.serial].filter(Boolean).join(" · ")) +
       "</p><p>" +
       esc(q.path + " → " + q.destination) +
       " · " +
@@ -4059,7 +4452,15 @@ function records(p) {
             [
               esc(x.id),
               esc(x.name),
-              x.onHand + " " + esc(x.unit),
+              x.onHand +
+                " " +
+                esc(x.unit) +
+                chart.level({
+                  used: x.onHand,
+                  coming: s.incoming,
+                  top: Math.max(x.target, 1),
+                  mark: x.point,
+                }),
               x.available,
               s.incoming,
               x.point,
@@ -4226,8 +4627,8 @@ function records(p) {
       return invoiceRows();
     case "Activity":
       return [
-        ["Event", "Buyer", "Recorded"],
-        db.history.map((a) => row([esc(a.event), esc(a.by), esc(a.time)])),
+        ["Event", "By", "Recorded"],
+        db.history.map((a) => row([esc(a.event), esc(a.by), moment(a.time)])),
       ];
     case "Demand":
       return [
@@ -4464,9 +4865,24 @@ function listing() {
           .includes(query.toLowerCase()),
     );
   const offset = actions.length;
+  let shown = 100;
   function refresh() {
     actions.length = offset;
-    $("#rows").innerHTML = table([head, filtered()]);
+    const found = filtered();
+    $("#rows").innerHTML =
+      table([head, found.slice(0, shown)]) +
+      (found.length > shown
+        ? '<div class="rest">' +
+          shown +
+          " of " +
+          found.length +
+          " shown" +
+          btn("Show 100 more", () => {
+            shown += 100;
+            refresh();
+          }) +
+          "</div>"
+        : "");
     icons();
   }
   if ($("#siteFilter")) $("#siteFilter").onchange = refresh;
@@ -4494,6 +4910,10 @@ function listing() {
 function plain(html) {
   const el = document.createElement("div");
   el.innerHTML = html;
+  // Screens show a time in local words, a round amount or the start of a long list. A
+  // file keeps the whole thing.
+  for (const t of el.querySelectorAll("time, data"))
+    t.textContent = t.dateTime ?? t.value;
   return el.textContent;
 }
 function download(name, content, type = "text/csv") {
@@ -4903,6 +5323,22 @@ function editor(kind, source = {}, edit = false) {
   $("dialog form").oninput = update;
   update();
 }
+// How far a request or order has come. Nothing is shown once it has been stopped.
+function progress(o) {
+  const [names, states] = o.id.startsWith("PO-")
+    ? [
+        ["Draft", "In review", "Approved", "Issued", "In transit", "Received"],
+        ["Draft", "Pending approval", "Approved", "Issued", "In transit", "Received"],
+      ]
+    : [
+        ["Requested", "Approved", "Sourcing", "Ordered"],
+        ["Requested", "Approved", "Sourcing", "Converted"],
+      ];
+  const at = states.indexOf(o.status === "Partial" ? "In transit" : o.status);
+  if (at < 0) return "";
+  if (o.status === "Partial") names[4] = "Partly received";
+  return chart.steps(names, at);
+}
 function detail(o) {
   const po = o.id.startsWith("PO-"),
     s = o.status;
@@ -5089,7 +5525,9 @@ function detail(o) {
         : "") +
       "</h3>" +
       badge(s) +
-      "</div><p>" +
+      "</div>" +
+      progress(o) +
+      "<p>" +
       esc(db.company) +
       " · " +
       esc(o.category) +
@@ -5099,8 +5537,7 @@ function detail(o) {
       date(o.due) +
       " · " +
       esc(o.requester) +
-      " " +
-      esc(o.project) +
+      (o.project ? " · " + esc(o.project) : "") +
       (o.center ? " · Center " + esc(o.center) : "") +
       "<br>" +
       esc(o.notes) +
@@ -5201,7 +5638,7 @@ function detail(o) {
             " · " +
             esc(r.name) +
             " · " +
-            esc(new Date(r.time).toLocaleString()) +
+            moment(r.time) +
             "</p>",
         )
         .join("") +
@@ -5226,7 +5663,7 @@ function detail(o) {
         ? "<p>Closed short · " +
           esc(o.closedShort.name) +
           " · " +
-          esc(new Date(o.closedShort.time).toLocaleString()) +
+          moment(o.closedShort.time) +
           " · " +
           esc(o.closedShort.reason) +
           "</p>"
@@ -5536,7 +5973,7 @@ function intelligence(offset = 0) {
               o.rate == null ? "Insufficient history" : o.rate + "%",
               o.normal ?? "—",
               o.shock ?? "—",
-              o.first || "—",
+              when(o.first),
               o.weighted ?? "—",
             ],
             () => continuityFile(r),
@@ -5859,10 +6296,10 @@ function supplierNetwork(simulation = null) {
             .filter((e) => e.site === id)
             .map((e) =>
               row([
-                e.start,
+                dated(e.start),
                 esc(e.reason),
                 e.percent + "%",
-                e.due,
+                dated(e.due),
                 esc(e.closed?.notes || "Open"),
               ]),
             ),
@@ -5956,7 +6393,7 @@ function supplierNetwork(simulation = null) {
                   "Missed receipts",
                   "Revised balance",
                 ],
-                r.weeks.map((w) => row([w.date, w.base, w.lost, w.balance])),
+                r.weeks.map((w) => row([soon(w.date), w.base, w.lost, w.balance])),
               ]) +
               "<h3>Ready alternates</h3>" +
               table([
@@ -5983,16 +6420,11 @@ function supplierNetwork(simulation = null) {
   const productCount = new Set(affectedRows.flatMap((r) => r.products)).size;
   show(
     simulation ? "Outage simulation" : "Supplier network",
-    '<div class="count-summary"><strong>' +
-      report.sites.length +
-      (report.sites.length === 1 ? " facility" : " facilities") +
-      "</strong><strong>" +
-      affectedRows.length +
-      (affectedRows.length === 1 ? " exposed material" : " exposed materials") +
-      "</strong><strong>" +
-      productCount +
-      (productCount === 1 ? " linked product" : " linked products") +
-      "</strong></div>" +
+    chart.stats([
+      ["Facilities", report.sites.length],
+      ["Exposed materials", affectedRows.length],
+      ["Linked products", productCount],
+    ]) +
       (simulation
         ? "<p>" +
           esc(
@@ -6073,11 +6505,11 @@ function towerDetail(c) {
   show(
     id + " · " + c.kind + " · " + c.ref,
     "<p>" +
-      esc(c.detail) +
+      esc(friendly(c.detail)) +
       "</p><p><strong>" +
-      esc(c.status + " · " + (owner?.name || c.team) + " · due " + c.due) +
+      esc(c.status + " · " + (owner?.name || c.team) + " · due " + date(c.due)) +
       "</strong></p><h3>Recommended response</h3><p>" +
-      esc(c.next) +
+      esc(friendly(c.next)) +
       "</p>" +
       '<div class="tools">' +
       (!c.closed ? btn("Inspect source", source, "arrow-up-right") : "") +
@@ -6103,10 +6535,10 @@ function towerDetail(c) {
         ["When", "By", "Event", "Notes"],
         c.log.map((e) =>
           row([
-            esc(new Date(e.time).toLocaleString()),
+            moment(e.time),
             esc(e.by),
             esc(e.event),
-            esc(e.notes),
+            esc(friendly(e.notes)),
           ]),
         ),
       ]),
@@ -6300,7 +6732,7 @@ function towerExecutive() {
       .reverse()
       .map((d) =>
         row([
-          d.date,
+          dated(d.date),
           d.active,
           d.critical,
           d.escalated,
@@ -6411,49 +6843,48 @@ function forecastPolicy() {
   );
 }
 const forecastTotal = (xs) => xs.reduce((a, b) => a + b, 0);
+// Completed weeks first, then the weeks of the plan: firm orders at the foot and the
+// forecast on top. A completed week counts only when every product reported it.
 function forecastChart(t) {
-  const rows = t.dates.map((d, i) => ({
-    d,
-    base: forecastTotal(
+  const past = t.products
+    .map((p) => db.prediction?.history?.[p.id] || [])
+    .filter((weeks) => weeks.length);
+  const done = (past[0] || [])
+    .map(({ week }) => ({
+      week,
+      found: past.map((weeks) => weeks.find((w) => w.week === week)),
+    }))
+    .filter((w) => w.week < t.dates[0] && w.found.every(Boolean))
+    .sort((a, b) => a.week.localeCompare(b.week))
+    .slice(-12)
+    .map(({ week, found }) => ({
+      name: "Week of " + date(week),
+      label: soon(week),
+      value: forecastTotal(found.map((w) => w.qty)),
+      kind: "past",
+      note: "Completed demand",
+    }));
+  const plan = t.dates.map((d, i) => ({
+    name: "Week of " + date(d),
+    label: soon(d),
+    value: forecastTotal(t.products.map((p) => p.forecast[i])),
+    part: forecastTotal(t.products.map((p) => p.orders[i])),
+    before: forecastTotal(
       t.products.map((p) => Math.max(p.base[i], p.orders[i])),
     ),
-    forecast: forecastTotal(t.products.map((p) => p.forecast[i])),
-    orders: forecastTotal(t.products.map((p) => p.orders[i])),
   }));
-  const high = Math.max(1, ...rows.flatMap((x) => [x.base, x.forecast]));
-  return (
-    '<div class="networkKey"><span style="--mark:#64748b">Original with firm orders</span><span style="--mark:#00856d">Proposed</span><span style="--mark:#c47710">Firm orders</span></div><div class="twinWeeks">' +
-    rows
-      .map(
-        (x) =>
-          "<div><strong>" +
-          x.base +
-          " → " +
-          x.forecast +
-          '</strong><div class="twinBars">' +
-          [
-            [x.base, "#64748b"],
-            [x.forecast, "#00856d"],
-            [x.orders, "#c47710"],
-          ]
-            .map(
-              ([n, color]) =>
-                '<span title="' +
-                n +
-                ' units" style="background:' +
-                color +
-                ";height:" +
-                (100 * n) / high +
-                '%"></span>',
-            )
-            .join("") +
-          "</div><small>" +
-          x.d +
-          "</small></div>",
-      )
-      .join("") +
-    "</div>"
-  );
+  return chart.columns([...done, ...plan], {
+    title: "Weekly demand in units",
+    names: [
+      ["Forecast", "coming"],
+      ["Firm orders"],
+      ["Original plan", "was"],
+      ...(done.length ? [["Completed demand", "past"]] : []),
+    ],
+    format: (n) => count(n) + (n === 1 ? " unit" : " units"),
+    short: count,
+    whole: true,
+  });
 }
 function productForecast(p, t) {
   const scores = p.scores.map((x) => row([esc(x.name), x.mae]));
@@ -6466,17 +6897,18 @@ function productForecast(p, t) {
             " · " +
             p.count +
             " consecutive weeks through " +
-            p.last +
+            date(p.last) +
             " · " +
             p.gap +
             " intervening weeks",
       ) +
       "</p><p>Recent shift compares the last two completed weeks with the prior six. The capped adjustment decays each week. Firm orders set the minimum.</p>" +
+      forecastChart({ ...t, products: [p] }) +
       table([
         ["Week", "Original", "Orders", "Signal", "Proposed"],
         t.dates.map((d, i) =>
           row([
-            d,
+            soon(d),
             p.base[i],
             p.orders[i],
             p.signals.find((s) => s.week === d)?.delta ?? "—",
@@ -6491,7 +6923,7 @@ function productForecast(p, t) {
           table([["Candidate", "Mean absolute error · units"], scores]) +
           table([
             ["Week", "Actual minus model"],
-            p.errors.map((e) => row([e.week, e.delta])),
+            p.errors.map((e) => row([dated(e.week), e.delta])),
           ])
         : ""),
   );
@@ -6568,13 +7000,13 @@ function materialForecast(m, t) {
         ],
         m.weeks.map((w) =>
           row([
-            w.date,
+            soon(w.date),
             w.demand,
             w.receipt,
             w.expired,
             w.baseline,
             w.proposed,
-            w.proposed ? w.release : "—",
+            w.proposed ? soon(w.release) : "—",
           ]),
         ),
       ]) +
@@ -6595,7 +7027,7 @@ function capacityEditor(t, c) {
     '">';
   const weekly = t.dates.map((d, i) =>
     row([
-      d,
+      soon(d),
       number("regular" + i, c?.regular[i] ?? 2400),
       number("downtime" + i, c?.downtime[i] ?? 0),
       number("overtime" + i, c?.overtime[i] ?? 0),
@@ -6667,7 +7099,7 @@ function capacitySection(t, editable = false) {
       .map((w) =>
         row([
           esc(c.name),
-          w.date,
+          soon(w.date),
           w.firm,
           w.limit,
           w.over,
@@ -6680,7 +7112,7 @@ function capacitySection(t, editable = false) {
   const changes = (cap.changes || []).map((x) =>
     row([
       esc(x.id),
-      x.week,
+      dated(x.week),
       x.original + " → " + x.demand,
       x.priorLot + " → " + x.lot,
       x.lot ? x.release : "—",
@@ -6706,34 +7138,28 @@ function capacitySection(t, editable = false) {
     row(
       [
         esc(c.name),
-        ...c.weeks.map((w) => {
-          const color = w.closed
-            ? "#788698"
-            : w.over
-              ? "#be3e29"
-              : w.extra
-                ? "#b17413"
-                : "#078575";
-          return (
-            '<div class="capacityCell" style="--load:' +
-            color +
-            '"><b>' +
-            w.used +
+        ...c.weeks.map(
+          (w) =>
+            '<div class="load"><strong>' +
+            count(w.used) +
             " / " +
-            w.limit +
-            '</b><span><i style="width:' +
-            Math.min(100, (100 * w.used) / (w.limit || 1)) +
-            '%"></i></span><small>' +
+            count(w.limit) +
+            '</strong><span class="' +
+            (w.closed ? "" : w.over ? "over" : w.extra ? "warn" : "") +
+            '">' +
+            chart.bar(w.used, w.limit || 1) +
+            "</span><small" +
+            (!w.closed && w.over ? ' class="bad"' : "") +
+            ">" +
             (w.closed
               ? "Closed"
               : w.over
-                ? w.over + " min over"
+                ? count(w.over) + " min over"
                 : w.extra
-                  ? w.extra + " min overtime"
-                  : w.regular - w.used + " min free") +
-            "</small></div>"
-          );
-        }),
+                  ? count(w.extra) + " min overtime"
+                  : count(w.regular - w.used) + " min free") +
+            "</small></div>",
+        ),
       ],
       editable
         ? () => capacityEditor(t, c)
@@ -6786,7 +7212,7 @@ function capacitySection(t, editable = false) {
       ? "<p>Unconstrained products · " + esc(cap.unmapped.join(", ")) + "</p>"
       : "") +
     "<p>Minutes used / available after downtime, including allowed overtime. Select a center for its routing.</p>" +
-    table([["Work center", ...t.dates], load]) +
+    table([["Work center", ...t.dates.map(soon)], load]) +
     (issues.length
       ? "<h3>Capacity exceptions</h3>" +
         table([
@@ -6796,7 +7222,7 @@ function capacitySection(t, editable = false) {
       : "") +
     "<h3>Scheduled production · units</h3>" +
     table([
-      ["Product", ...t.dates],
+      ["Product", ...t.dates.map(soon)],
       cap.schedule.map((s) => row([esc(s.id), ...s.build])),
     ]) +
     (changes.length
@@ -6838,8 +7264,8 @@ function capacitySection(t, editable = false) {
           cap.moves.map((m) =>
             row([
               esc(m.id),
-              t.dates[m.from],
-              t.dates[m.to],
+              soon(t.dates[m.from]),
+              soon(t.dates[m.to]),
               m.qty,
               m.frozen ? "Prior schedule" : "Advanced",
             ]),
@@ -6852,7 +7278,7 @@ function capacitySection(t, editable = false) {
 function forecastTables(t, editable = false) {
   const signals = t.products.flatMap((p) =>
     p.signals.map((s) =>
-      row([esc(s.id), s.week, s.delta, esc(s.by), esc(s.notes)]),
+      row([esc(s.id), dated(s.week), s.delta, esc(s.by), esc(s.notes)]),
     ),
   );
   const products = [
@@ -6897,10 +7323,10 @@ function forecastTables(t, editable = false) {
           [
             esc(m.id),
             esc(m.supplier),
-            m.base + " → " + m.safety,
-            m.previous + " → " + m.qty,
-            m.release || "—",
-            m.due || "—",
+            became(m.base, m.safety),
+            became(m.previous, m.qty),
+            m.release ? soon(m.release) : "—",
+            m.due ? soon(m.due) : "—",
             esc(m.advice),
           ],
           () => materialForecast(m, t),
@@ -6972,7 +7398,7 @@ function forecastRun(r) {
       esc(
         t.title +
           " · " +
-          t.start +
+          date(t.start) +
           " · " +
           r.by +
           " · " +
@@ -7073,7 +7499,7 @@ function forecastDashboard() {
         r.id,
         esc(r.result.title),
         esc(r.by),
-        esc(new Date(r.time).toLocaleString()),
+        moment(r.time),
         r.status + (r.id === state.live?.id ? " · Live" : ""),
       ],
       () => forecastRun(r),
@@ -7123,8 +7549,8 @@ function forecastDashboard() {
     '<p class="towerStamp">' +
     esc(
       t.title +
-        " · " +
-        t.start +
+        " · starts " +
+        date(t.start) +
         " · Live basis " +
         (state?.live?.id || "original plan"),
     ) +
@@ -7190,9 +7616,9 @@ function towerDashboard() {
             c.severity +
             "</span>",
           esc(c.kind + " · " + c.ref),
-          esc(c.detail),
+          esc(friendly(c.detail)),
           esc(c.owner?.name || c.team),
-          c.due,
+          dated(c.due),
           esc(c.status + (!c.closed && escalated(c) ? " · Escalated" : "")),
         ],
         () => towerDetail(c),
@@ -7208,6 +7634,7 @@ function towerDashboard() {
       stats.critical + " critical · " + stats.escalated + " escalated",
       "Active",
       "",
+      stats.critical || stats.escalated ? "bad" : "good",
     ],
     [
       "boxes",
@@ -7243,8 +7670,7 @@ function towerDashboard() {
     .map((k) => [k, active.filter((c) => c.kind === k).length])
     .filter((x) => x[1])
     .sort((a, b) => b[1] - a[1]);
-  const history = daily.slice(-14),
-    max = Math.max(1, ...history.map((d) => d.active));
+  const history = daily.slice(-14);
   $("main").innerHTML =
     '<div class="heading"><h1>Control tower</h1><div class="tools">' +
     btn("Digital twin", () => showTwin(), "layers") +
@@ -7257,16 +7683,17 @@ function towerDashboard() {
     '<p class="towerStamp">' +
     esc(
       (db.sync?.plan?.title || "No shared plan") +
-        " · Live operations · revision " +
-        revision +
-        " · " +
-        new Date().toLocaleString(),
+        " · Checked " +
+        new Date().toLocaleString("en-US", {
+          dateStyle: "medium",
+          timeStyle: "short",
+        }),
     ) +
     "</p>" +
     '<div class="metrics">' +
     metrics
       .map(
-        ([ic, label, n, color, note, view, kind]) =>
+        ([ic, label, n, color, note, view, kind, tone = ""]) =>
           '<button class="card metric" ' +
           act(() => select(view, kind)) +
           '><div><span class="tile ' +
@@ -7277,7 +7704,9 @@ function towerDashboard() {
           label +
           "</div><strong>" +
           n +
-          "</strong><small>" +
+          '</strong><small class="' +
+          tone +
+          '">' +
           note +
           "</small></button>",
       )
@@ -7292,33 +7721,28 @@ function towerDashboard() {
           ">" +
           esc(k) +
           '<span><i style="width:' +
-          (100 * n) / stats.active +
-          '%"></i></span>' +
+          (100 * n) / bars[0][1] +
+          '%"></i></span><strong>' +
           n +
-          "</button>",
+          "</strong></button>",
       )
       .join("") || "<p>No open exceptions.</p>") +
-    '</section><section class="card"><h2>Daily workload</h2><p>Active cases · critical in red</p><div class="towerTrend">' +
-    history
-      .map(
-        (d) =>
-          '<div title="' +
-          d.date +
-          " · " +
-          d.critical +
-          ' critical"><strong>' +
-          d.active +
-          '</strong><i style="height:' +
-          Math.round((d.active / max) * 80) +
-          'px"><b style="height:' +
-          (100 * d.critical) / (d.active || 1) +
-          '%"></b></i><small>' +
-          d.date.slice(5) +
-          "</small></div>",
-      )
-      .join("") +
-    "</div></section></div>" +
-    '<section class="card towerList"><div class="split"><h2>Exception queue</h2><select aria-label="Exception source" id="towerKind"><option value="">All sources</option>' +
+    '</section><section class="card trend"><h2>Daily workload</h2>' +
+    chart.columns(
+      history.map((d) => ({
+        name: date(d.date),
+        label: soon(d.date),
+        value: d.active,
+        part: d.critical,
+      })),
+      {
+        title: "Active exceptions by day",
+        names: [["Active"], ["Critical", "hot"]],
+        whole: true,
+      },
+    ) +
+    "</section></div>" +
+    '<section class="card towerList cases"><div class="split"><h2>Exception queue</h2><select aria-label="Exception source" id="towerKind"><option value="">All sources</option>' +
     kinds
       .map(
         (k) =>
@@ -7342,39 +7766,21 @@ function towerDashboard() {
 }
 function twinChart(weeks) {
   if (!weeks) return "";
-  const high = Math.max(
-    1,
-    ...weeks.map((w) => Math.max(w.base, w.stress, w.recovery)),
-  );
-  const bar = (count, color, label) =>
-    '<span title="' +
-    label +
-    " · " +
-    count +
-    ' units" style="height:' +
-    (count / high) * 100 +
-    "%;background:" +
-    color +
-    '"></span>';
   return (
-    '<h3>Weekly shortages · units</h3><div class="networkKey"><span style="--mark:#64748b">Base</span><span style="--mark:#c47710">Scenario</span><span style="--mark:#00856d">With recovery</span></div><div class="twinWeeks">' +
-    weeks
-      .map(
-        (w) =>
-          "<div><strong>" +
-          w.stress +
-          " → " +
-          w.recovery +
-          '</strong><div class="twinBars">' +
-          bar(w.base, "#64748b", "Base") +
-          bar(w.stress, "#c47710", "Scenario") +
-          bar(w.recovery, "#00856d", "With recovery") +
-          "</div><small>" +
-          esc(w.date) +
-          "</small></div>",
-      )
-      .join("") +
-    "</div>"
+    "<h3>Weekly shortages · units</h3>" +
+    chart.groups(
+      weeks.map((w) => ({
+        name: "Week of " + date(w.date),
+        label: soon(w.date),
+        values: [w.base, w.stress, w.recovery],
+      })),
+      {
+        title: "Units short by week",
+        names: [["Base", "past"], ["Scenario", "risk"], ["With recovery"]],
+        format: count,
+        whole: true,
+      },
+    )
   );
 }
 function twinGrid(settings) {
@@ -7519,9 +7925,9 @@ function showTwin(settings = db.scenario, saved = null) {
     title +
     "</span><strong>" +
     m.score +
-    '<small> / 100</small></strong><meter min="0" max="100" value="' +
-    m.score +
-    '"></meter><span>' +
+    "<small> / 100</small></strong>" +
+    chart.level({ used: m.score, top: 100 }) +
+    "<span>" +
     m.service +
     "% covered · " +
     m.peak +
@@ -7532,8 +7938,8 @@ function showTwin(settings = db.scenario, saved = null) {
       const done = saved?.done.find((d) => d.index === i);
       return row([
         esc(x.sku),
-        x.due,
-        esc(x.action),
+        dated(x.due),
+        esc(friendly(x.action)),
         done
           ? esc("Done · " + done.by + " · " + done.notes)
           : saved?.status === "Approved" && edit
@@ -7554,6 +7960,7 @@ function showTwin(settings = db.scenario, saved = null) {
       ]);
     }),
   ];
+  const first = (r) => r.first || r.weeks?.find((w) => w.balance < 0)?.date;
   const materials = [
     [
       "Material",
@@ -7567,7 +7974,7 @@ function showTwin(settings = db.scenario, saved = null) {
         [
           esc(r.id),
           esc(r.products.join(", ")),
-          r.first || r.weeks?.find((w) => w.balance < 0)?.date || "—",
+          first(r) ? soon(first(r)) : "—",
           r.gap ?? Math.max(0, ...r.weeks.map((w) => -w.recovered)),
           esc(
             r.allocations.map((a) => a.supplier + " × " + a.qty).join(", ") ||
@@ -7599,7 +8006,7 @@ function showTwin(settings = db.scenario, saved = null) {
                     ],
                     r.weeks.map((w) =>
                       row([
-                        w.date,
+                        soon(w.date),
                         w.demand,
                         w.receipt,
                         w.expired,
@@ -7617,8 +8024,8 @@ function showTwin(settings = db.scenario, saved = null) {
                 r.allocations.map((a) =>
                   row([
                     esc(a.supplier),
-                    a.deadline,
-                    a.date,
+                    soon(a.deadline),
+                    soon(a.date),
                     a.qty,
                     a.cents
                       ? money((a.qty * a.cents) / 100, 2, t.currency)
@@ -7631,8 +8038,8 @@ function showTwin(settings = db.scenario, saved = null) {
     ),
   ];
   const changes = [
-    "Demand +" + s.uplift + "%",
-    "Delay " + s.delay + "w",
+    s.uplift && "Demand +" + s.uplift + "%",
+    s.delay && "Receipts " + s.delay + (s.delay === 1 ? " week" : " weeks") + " late",
     s.blocked && "Unavailable · " + s.blocked,
     s.site &&
       (s.regional ? "Regional" : "Facility") +
@@ -7646,7 +8053,7 @@ function showTwin(settings = db.scenario, saved = null) {
           s.site),
     s.budget != null && "Limit " + money(s.budget / 100, 2, t.currency),
     s.cap && s.cap + " units per supplier",
-    "Premium " + s.premium + "%",
+    s.premium && "Premium " + s.premium + "%",
     s.buffer && "Include safety stock",
   ].filter(Boolean);
   show(
@@ -7655,12 +8062,13 @@ function showTwin(settings = db.scenario, saved = null) {
       esc(
         t.title +
           " · " +
-          t.start +
+          "starts " +
+          date(t.start) +
           " · " +
-          (saved ? "Snapshot " + t.today : "Live inputs"),
+          (saved ? "snapshot of " + date(t.today) : "live inputs"),
       ) +
       "</p><p>" +
-      esc(changes.join(" · ")) +
+      esc(changes.join(" · ") || "The plan as it stands, with no changes") +
       "</p>" +
       '<div class="twinScores">' +
       metric("Base resilience", t.base) +
@@ -7799,7 +8207,7 @@ function continuityList() {
           r.regions,
           r.state,
           esc(r.active || "—"),
-          r.next || "—",
+          when(r.next),
           esc(r.signals.join(" · ") || "—"),
         ],
         () => continuityFile(r),
@@ -7808,13 +8216,12 @@ function continuityList() {
   ];
   show(
     "Supply continuity",
-    '<div class="count-summary"><strong>' +
-      risks.filter((r) => r.risk === "High").length +
-      " high risk</strong><strong>" +
-      risks.filter((r) => !r.ready).length +
-      " without backup</strong><strong>" +
-      risks.reduce((n, r) => n + r.incidents, 0) +
-      " open disruptions</strong></div><p>Select a material to review risk and plan recovery. Supplier shares use ordered units over 365 days. Regions count distinct locations among ready alternates.</p>" +
+    chart.stats([
+      ["High risk", risks.filter((r) => r.risk === "High").length],
+      ["Without backup", risks.filter((r) => !r.ready).length],
+      ["Open disruptions", risks.reduce((n, r) => n + r.incidents, 0)],
+    ]) +
+      "<p>Select a material to review risk and plan recovery. Supplier shares use ordered units over 365 days. Regions count distinct locations among ready alternates.</p>" +
       btn("Supplier network", () => supplierNetwork(), "network") +
       btn("Risk intelligence", intelligence, "radio") +
       btn(
@@ -7861,11 +8268,13 @@ function simulateDelay(r, plan) {
               " · " +
               plan.qty +
               " units · " +
-              (delayed[arrival]?.date || "arrival outside forecast")
+              (delayed[arrival]
+                ? date(delayed[arrival].date)
+                : "arrival outside forecast")
             : "No backup supply") +
           "</p><p>" +
           (shortage
-            ? "First shortage · " + shortage.date
+            ? "First shortage · " + date(shortage.date)
             : "No shortage in forecast") +
           " · Peak deficit " +
           Math.max(0, -Math.min(...balances)) +
@@ -7880,7 +8289,7 @@ function simulateDelay(r, plan) {
             ],
             delayed.map((b, i) =>
               row([
-                b.date,
+                soon(b.date),
                 b.demand,
                 original[i].baseline,
                 b.baseline,
@@ -7921,7 +8330,7 @@ function continuityFile(r) {
   const line = (label, v) =>
     v == null ? "" : "<p><strong>" + label + "</strong> · " + esc(v) + "</p>";
   const stamp = (e) =>
-    [e.time.slice(0, 10), e.by, e.status, e.result, e.notes]
+    [made(e), e.by, e.status, e.result, e.notes]
       .filter(Boolean)
       .join(" · ");
   const names = [
@@ -8013,13 +8422,13 @@ function continuityFile(r) {
     ["Incident", "Source", "Impact", "Severity", "Expected", "Status"],
     f.incidents.map((i) =>
       row(
-        [i.id, esc(i.supplier), esc(i.title), i.severity, i.due, i.status],
+        [i.id, esc(i.supplier), esc(i.title), i.severity, dated(i.due), i.status],
         () =>
           show(
             i.id + " · " + i.supplier,
             line("Reported", stamp(i)) +
               line("Impact", i.title) +
-              line("Expected recovery", i.due) +
+              line("Expected recovery", date(i.due)) +
               i.updates.map((e) => line("Update", stamp(e))).join("") +
               (i.status !== "Resolved" && report
                 ? action(
@@ -8061,7 +8470,7 @@ function continuityFile(r) {
           esc(a.region),
           a.lead,
           a.capacity + " " + esc(a.unit),
-          a.until,
+          dated(a.until),
           status,
         ],
         () =>
@@ -8138,7 +8547,7 @@ function continuityFile(r) {
             " in " +
             p.days +
             " days · review by " +
-            p.review,
+            date(p.review),
         ) +
         line("Trigger", p.trigger) +
         line("Steps", p.steps) +
@@ -8170,7 +8579,7 @@ function continuityFile(r) {
   const response = f.responses
     .map(
       (a) =>
-        line(a.id + " · " + a.plan, a.supplier + " · target " + a.deadline) +
+        line(a.id + " · " + a.plan, a.supplier + " · target " + date(a.deadline)) +
         line("Activated", stamp(a)) +
         line("Requisition", a.request) +
         line("Closed", a.closed && stamp(a.closed)),
@@ -8235,7 +8644,7 @@ function continuityFile(r) {
         ? "<h3>Active response · " +
           esc(active.supplier) +
           "</h3>" +
-          line("Deadline", active.deadline) +
+          line("Deadline", date(active.deadline)) +
           line("Current purchasing document", x.summary?.waiting) +
           (active.request
             ? btn("View " + active.request, () =>
@@ -8278,7 +8687,7 @@ function developmentList() {
         d.plans,
         d.achieved + "/" + d.goals,
         d.overdue,
-        d.next || "—",
+        when(d.next),
         card.risk,
       ],
       () => developmentFile(name),
@@ -8336,7 +8745,7 @@ function developmentFile(name) {
         ? "—"
         : x.status === "Follow-up"
           ? "See plan"
-          : x.due;
+          : dated(x.due);
     return row(
       [
         x.id,
@@ -8360,13 +8769,11 @@ function developmentFile(name) {
     name + " · " + (external ? "Improvement actions" : "Supplier development"),
     (external
       ? "<p>Open a plan to respond or a goal to record progress. Provide evidence for independent review.</p>"
-      : '<div class="count-summary"><strong>On time · ' +
-        (card.rate == null ? "—" : card.rate + "%") +
-        "</strong><strong>" +
-        card.corrective +
-        " corrective actions</strong><strong>" +
-        card.development.overdue +
-        " overdue follow-ups</strong></div>") +
+      : chart.stats([
+          ["On time", card.rate == null ? "—" : card.rate + "%"],
+          ["Corrective actions", card.corrective],
+          ["Overdue follow-ups", card.development.overdue],
+        ])) +
       '<div class="tools">' +
       (!external
         ? btn("All suppliers", developmentList) +
@@ -8381,7 +8788,7 @@ function developmentFile(name) {
             ["Date", "Risk", "Signals"],
             history.map((e) =>
               row([
-                e.date,
+                dated(e.date),
                 e.item.risk,
                 esc(e.item.signals.join(" · ") || "Clear"),
               ]),
@@ -8513,7 +8920,7 @@ function developmentRecord(name, x) {
     x.id + " · " + x.title,
     badge(x.status) +
       line("Owner", x.owner || x.by) +
-      line("Created", x.time?.slice(0, 10)) +
+      line("Created", x.time && made(x)) +
       line(x.kind === "Evaluation" ? "Next evaluation" : "Due", x.due) +
       line("Source", x.source) +
       line("Severity", x.severity) +
@@ -8545,7 +8952,7 @@ function developmentRecord(name, x) {
           (e) =>
             "<h3>" +
             esc(
-              [e.time.slice(0, 10), e.by, e.status].filter(Boolean).join(" · "),
+              [made(e), e.by, e.status].filter(Boolean).join(" · "),
             ) +
             "</h3>" +
             line("Plan", e.plan) +
@@ -8580,7 +8987,7 @@ function qualificationList() {
           esc(q.status),
           q.blocked ? "Hold" : "Allowed",
           q.checks.filter((c) => c.pending).length,
-          esc(q.next || "—"),
+          when(q.next),
           esc(card.risk),
         ],
         () => qualificationFile(name),
@@ -8589,11 +8996,14 @@ function qualificationList() {
   ];
   show(
     "Supplier qualification",
-    '<div class="count-summary"><strong>' +
-      records.filter((r) => r.card.qualification.blocked).length +
-      " on hold</strong><strong>" +
-      records.filter((r) => r.card.qualification.warning).length +
-      " due within 30 days</strong></div><p>Qualification required for " +
+    chart.stats([
+      ["On hold", records.filter((r) => r.card.qualification.blocked).length],
+      [
+        "Due within 30 days",
+        records.filter((r) => r.card.qualification.warning).length,
+      ],
+    ]) +
+      "<p>Qualification required for " +
       (db.requireQualification ? "all" : "enrolled") +
       ' suppliers. Select a supplier to manage onboarding.</p><div class="tools">' +
       (can()
@@ -8746,9 +9156,9 @@ function qualificationFile(name) {
         [
           q.blocked
             ? "New commitments on hold"
-            : "Qualified through " + q.until,
+            : "Qualified through " + date(q.until),
           ...q.reasons,
-          q.warning ? "Renewal due " + q.next : "",
+          q.warning ? "Renewal due " + date(q.next) : "",
         ]
           .filter(Boolean)
           .join(" · "),
@@ -8813,8 +9223,8 @@ function qualificationFile(name) {
                       d.state,
                       d.issuer,
                       d.reference,
-                      d.start,
-                      d.expiry || "No expiry",
+                      date(d.start),
+                      d.expiry ? date(d.expiry) : "No expiry",
                       d.feedback,
                     ]
                       .filter(Boolean)
@@ -8830,7 +9240,7 @@ function qualificationFile(name) {
                           [
                             h.state,
                             h.by,
-                            h.time.slice(0, 10),
+                            made(h),
                             h.checked,
                             h.confirmation,
                             h.feedback,
@@ -8858,7 +9268,7 @@ function qualificationFile(name) {
         ? "<h3>Updates</h3>" +
           file.notices
             .map(
-              (n) => "<p>" + esc(n.time.slice(0, 10) + " · " + n.body) + "</p>",
+              (n) => "<p>" + esc(made(n) + " · " + n.body) + "</p>",
             )
             .join("")
         : "<h3>Risk history</h3>" +
@@ -8867,7 +9277,7 @@ function qualificationFile(name) {
             (file.riskLog || []).map((h) =>
               row(
                 [
-                  h.date,
+                  date(h.date),
                   h.item.risk,
                   h.item.status,
                   h.item.signals.join(" · ") || "Clear",
@@ -8883,8 +9293,8 @@ function qualificationFile(name) {
                 [
                   d.status,
                   d.by,
-                  d.time.slice(0, 10),
-                  d.until || "—",
+                  made(d),
+                  d.until ? date(d.until) : "—",
                   d.reason,
                   d.evidence?.join(", ") || "—",
                 ].map(esc),
@@ -8898,18 +9308,25 @@ function renderSupplier() {
   document.body.classList.add("supplierPortal");
   $("aside").innerHTML = "";
   $("header").innerHTML =
-    icon("layers") +
+    logo +
     " Supplier portal · " +
     esc(db.company) +
+    sampleTag() +
     '<span id="network">Live</span>' +
     btn("Sign out", logout, "log-out");
+  const billed = (o) => o.invoice || portalBill(o);
+  const invoices = booksHere() || db.orders.some(billed);
   const views = {
     "All orders": () => true,
     "Awaiting response": (o) => open(o) && !o.portal?.ack,
     "In transit": (o) => transit(o).length,
-    Invoices: (o) => o.invoice || portalBill(o),
+    ...(invoices ? { Invoices: billed } : {}),
   };
-  const orders = db.orders.filter(views[supplierFilter]);
+  const orders = db.orders
+    .filter(views[supplierFilter] || views["All orders"])
+    .sort((a, b) => open(b) - open(a));
+  const running = db.orders.filter(open);
+  const next = running.map((o) => o.due).sort()[0];
   const messages = db.orders
     .flatMap((o) => (o.portal?.messages || []).map((m) => ({ o, m })))
     .sort((a, b) => b.m.time.localeCompare(a.m.time))
@@ -8944,7 +9361,22 @@ function renderSupplier() {
         esc(db.compliance.notices[0]?.body) +
         "</p></section><div>"
       : "") +
-    '</div><div class="tools">' +
+    "</div>" +
+    chart.stats([
+      [
+        "Waiting for your answer",
+        running.filter(views["Awaiting response"]).length,
+        "Confirm or suggest a date",
+      ],
+      [
+        "Open orders",
+        running.length,
+        money(sum(running), 0, running[0]?.currency) + " in total",
+      ],
+      ["On the way", running.filter(views["In transit"]).length, "Announced"],
+      ["Next delivery due", next ? soon(next) : "—", next && wait(next)[0]],
+    ]) +
+    '<div class="tools">' +
     Object.entries(views)
       .map(([label, select]) =>
         btn(
@@ -8959,37 +9391,46 @@ function renderSupplier() {
       )
       .join("") +
     '</div><section class="card table"><div class="split"><h2>Purchase orders</h2></div>' +
-    table([
+    shortlist(
+      "portal",
       [
-        "Order",
-        "Due",
-        "Value",
-        "Status",
-        "Response",
-        "Open shipments",
-        "Invoice",
-      ],
-      orders.map((o) =>
-        row(
-          [
-            esc(o.id),
-            date(o.due),
-            money(total(o), 2, o.currency),
-            badge(o.status),
-            esc(o.portal?.ack?.status || (open(o) ? "Awaiting response" : "—")),
-            transit(o).length,
-            esc(o.invoice?.status || portalBill(o)?.status || "—"),
-          ],
-          () => exchange(o),
+        [
+          "Order",
+          "Due",
+          "Value",
+          "Status",
+          "Response",
+          "Open shipments",
+          ...(invoices ? ["Invoice"] : []),
+        ],
+        orders.map((o) =>
+          row(
+            [
+              esc(o.id),
+              date(o.due),
+              money(total(o), 2, o.currency),
+              badge(o.status),
+              esc(
+                o.portal?.ack?.status || (open(o) ? "Awaiting response" : "—"),
+              ),
+              transit(o).length,
+              ...(invoices
+                ? [esc(o.invoice?.status || portalBill(o)?.status || "—")]
+                : []),
+            ],
+            () => exchange(o),
+          ),
         ),
-      ),
-    ]) +
+      ],
+      15,
+      render,
+    ) +
     '</section><section class="card table"><div class="split"><h2>Latest messages</h2></div>' +
     table([
       ["Order", "Date", "From", "Message"],
       messages.map(({ o, m }) =>
         row(
-          [esc(o.id), date(m.time.slice(0, 10)), esc(m.from), esc(m.body)],
+          [esc(o.id), made(m), esc(m.from), esc(friendly(m.body))],
           () => exchange(o),
         ),
       ),
@@ -9015,22 +9456,27 @@ function supplierInbox() {
             : "Portal messages only · external notifications off") +
           "</p>"
         : "") +
-      table([
-        ["Order", "Supplier", "Response", "Shipments", "Invoice", "Latest"],
-        orders.map((o) =>
-          row(
-            [
-              esc(o.id),
-              esc(o.supplier),
-              esc(o.portal?.ack?.status || o.status),
-              transit(o).length,
-              esc(portalBill(o)?.status || "—"),
-              esc(o.portal?.messages[0]?.body || "—"),
-            ],
-            () => exchange(o),
+      shortlist(
+        "inbox",
+        [
+          ["Order", "Supplier", "Response", "Shipments", "Invoice", "Latest"],
+          orders.map((o) =>
+            row(
+              [
+                esc(o.id),
+                esc(o.supplier),
+                esc(o.portal?.ack?.status || o.status),
+                transit(o).length,
+                esc(portalBill(o)?.status || "—"),
+                esc(friendly(o.portal?.messages[0]?.body || "—")),
+              ],
+              () => exchange(o),
+            ),
           ),
-        ),
-      ]),
+        ],
+        30,
+        supplierInbox,
+      ),
   );
 }
 function exchange(o) {
@@ -9127,7 +9573,7 @@ function exchange(o) {
         () =>
           form(
             "Confirm " + o.id,
-            "<p>Confirm all quantities and delivery by " + esc(o.due) + ".</p>",
+            "<p>Confirm all quantities and delivery by " + date(o.due) + ".</p>",
             "Confirm delivery",
             () => send("acknowledge")({ status: "Confirmed" }),
           ),
@@ -9179,13 +9625,13 @@ function exchange(o) {
     o.id + " · " + (external ? db.company : o.supplier),
     badge(o.status) +
       " · Due " +
-      esc(o.due) +
+      date(o.due) +
       " · " +
       esc(currency) +
       "<p>" +
       esc(
         ack
-          ? [ack.status, ack.date, ack.reason].filter(Boolean).join(" · ")
+          ? [ack.status, ack.date && date(ack.date), ack.reason].filter(Boolean).join(" · ")
           : "",
       ) +
       '</p><div class="tools">' +
@@ -9213,7 +9659,7 @@ function exchange(o) {
             "<h3>" +
             esc(s.id + " · " + s.status) +
             "</h3><p>" +
-            esc(s.carrier + " · " + s.tracking + " · ETA " + s.eta) +
+            esc(s.carrier + " · " + s.tracking + " · due " + date(s.eta)) +
             "</p>" +
             table([
               ["Item", "Shipped", "Outstanding"],
@@ -9244,7 +9690,7 @@ function exchange(o) {
             "<h3>" +
             esc(b.id + " · " + b.status) +
             "</h3><p>" +
-            esc(b.invoiceDate + " · Due " + b.due) +
+            esc(date(b.invoiceDate) + " · Due " + date(b.due)) +
             " · " +
             money(b.amount, 2, currency) +
             " · Tax " +
@@ -9271,7 +9717,7 @@ function exchange(o) {
             '<p class="orderNote"><strong>' +
             esc(m.from + " · " + m.by) +
             "</strong> · " +
-            esc(new Date(m.time).toLocaleString()) +
+            moment(m.time) +
             "<br>" +
             esc(m.body) +
             "</p>",
@@ -9472,24 +9918,31 @@ function contractDetail(c) {
   const linked = db.orders.filter((o) => o.contract === id);
   show(
     id + " · " + c.name,
-    '<div class="count-summary">' +
-      badge(summary.status) +
-      "<strong>" +
+    '<div class="split"><h3>' +
       esc(c.supplier) +
-      "</strong>" +
-      esc((c.start || "Existing term") + " → " + c.due) +
-      "</div>" +
-      "<p>" +
+      "</h3>" +
+      badge(summary.status) +
+      "</div><p>" +
+      (c.start ? date(c.start) : "Existing term") +
+      " – " +
+      date(c.due) +
+      "<br>" +
       esc(c.notes || "No terms recorded") +
-      "</p><p>Ceiling " +
-      money(c.value) +
-      " · Reserved " +
-      valueAmount(summary.reserved) +
-      " · Committed " +
-      valueAmount(summary.used) +
-      " · Remaining " +
-      valueAmount(summary.remaining) +
       "</p>" +
+      chart.stats([
+        ["Ceiling", money(c.value)],
+        ["Committed", valueAmount(summary.used)],
+        ["Reserved", valueAmount(summary.reserved)],
+        ["Remaining", valueAmount(summary.remaining)],
+      ]) +
+      chart.key([["Committed"], ["Reserved", "coming"]]) +
+      '<div class="wideLevel">' +
+      chart.level({
+        used: summary.used,
+        coming: summary.reserved,
+        top: Math.round(c.value * 100),
+      }) +
+      "</div>" +
       '<div class="tools">' +
       (buyer && c.status === "Draft"
         ? btn("Edit agreement", () => contractForm(c), "pencil") +
@@ -9552,7 +10005,7 @@ function contractDetail(c) {
         ["Date", "By", "Stage", "Reference / terms"],
         (c.history || []).map((h) =>
           row([
-            esc(h.time.slice(0, 10)),
+            esc(made(h)),
             esc(h.by),
             esc(h.status),
             esc(
@@ -9560,8 +10013,8 @@ function contractDetail(c) {
                 ? [
                     h.terms.name,
                     h.terms.supplier,
-                    h.terms.start,
-                    h.terms.due,
+                    date(h.terms.start),
+                    date(h.terms.due),
                     money(h.terms.value),
                     h.terms.notes,
                   ].join(" · ")
@@ -9615,15 +10068,13 @@ function sourcingOverview() {
   const orders = db.orders.filter((o) => o.award && o.status !== "Cancelled");
   const estimate = sum(awarded);
   return (
-    '<div class="count-summary"><strong>Open RFQs ' +
-    events.filter((o) => o.rfq.status === "Open").length +
-    "</strong><strong>Awaiting award " +
-    events.filter((o) => o.rfq.status === "Closed").length +
-    "</strong><strong>Awarded " +
-    money(sum(orders)) +
-    "</strong><strong>Estimate less awards " +
-    money(estimate - sum(orders)) +
-    '</strong></div><p>Award totals include draft orders and quoted freight. Choose an approved request to invite suppliers or compare offers.</p><div class="tools">' +
+    chart.stats([
+      ["Open RFQs", events.filter((o) => o.rfq.status === "Open").length],
+      ["Awaiting award", events.filter((o) => o.rfq.status === "Closed").length],
+      ["Awarded", money(sum(orders))],
+      ["Estimate less awards", money(estimate - sum(orders))],
+    ]) +
+    '<p>Award totals include draft orders and quoted freight. Choose an approved request to invite suppliers or compare offers.</p><div class="tools">' +
     btn(
       "Ready to close · " + events.filter(readyToClose).length,
       () => go("Sourcing", "Ready to close"),
@@ -9905,7 +10356,7 @@ function bidPanel(o) {
               esc(b.id),
               esc(b.supplier),
               esc(b.reference),
-              esc(b.time.slice(0, 10)),
+              esc(made(b)),
               valueAmount(bidTotal(b)),
               esc(b.replaced || "—"),
             ]),
@@ -10032,9 +10483,9 @@ function cashFlow() {
   ];
   show(
     "Purchasing cash forecast",
-    '<div class="count-summary">Projected outflows · ' +
+    "<p>Projected outflows · " +
       esc(db.currency) +
-      "</div><p>Scheduled and matched invoices, uninvoiced POs, reservations and remaining production needs. Paid and held amounts are shown separately. Past-due unpaid amounts roll into the current month.</p>" +
+      "</p><p>Scheduled and matched invoices, uninvoiced POs, reservations and remaining production needs. Paid and held amounts are shown separately. Past-due unpaid amounts roll into the current month.</p>" +
       table(monthly) +
       '<div class="tools">' +
       btn("Export months", () => csv(...monthly, "Cash-forecast"), "download") +
@@ -10193,7 +10644,7 @@ function statementsScreen() {
               s.ref,
               s.supplier,
               s.currency,
-              s.time.slice(0, 10),
+              made(s),
               s.exceptions,
             ].map(esc),
             () => view(s),
@@ -11268,7 +11719,7 @@ function invoiceForm(i, order) {
         ["Date", "By", "Action", "Reference"],
         i.history.map((h) =>
           row([
-            esc(h.time.slice(0, 10)),
+            esc(made(h)),
             esc(h.by),
             esc(h.event),
             esc(h.reference),
@@ -11722,18 +12173,52 @@ function review(list, demo, csv) {
   );
 }
 function reports() {
-  const list = db.orders.filter(
-    (o) => committed(o) && o.date >= day(1 - period) && o.date <= day(),
-  );
+  const list = spending(period),
+    before = spending(period, 1);
+  const spent = sum(list),
+    orders = list.length;
   const group = (k) =>
     [...new Set(list.map((o) => o[k]))]
       .map((v) => {
         const entries = list.filter((o) => o[k] === v);
-        return [v, entries.length, sum(entries)];
+        return [v || "No " + k, entries.length, sum(entries)];
       })
       .sort((a, b) => b[2] - a[2]);
-  const head = ["Group", "Orders", "Spend"],
-    rows = (k) => group(k).map(([v, n, t]) => row([esc(v), n, money(t)]));
+  const head = ["Group", "Orders", "Spend"];
+  const average = (l) => (l.length ? sum(l) / l.length : 0);
+  const [leader] = group("supplier");
+  const card = (k) => {
+    const groups = group(k),
+      top = groups[0]?.[2] ?? 0;
+    return (
+      '<section class="card table"><div class="split"><h2>By ' +
+      k +
+      "</h2>" +
+      btn(
+        "Export",
+        () =>
+          csv(
+            head,
+            groups.map(([v, n, t]) => row([esc(v), n, money(t)])),
+          ),
+        "download",
+      ) +
+      "</div>" +
+      table([
+        ["Group", "Spend", "Share", "Orders", "Average order"],
+        groups.map(([v, n, t]) =>
+          row([
+            esc(v),
+            chart.bar(t, top) + money(t),
+            chart.share(t, spent),
+            n,
+            money(t / n),
+          ]),
+        ),
+      ]) +
+      "</section>"
+    );
+  };
   $("main").innerHTML =
     '<div class="heading"><h1>Spend reports</h1><div class="tools">' +
     [7, 30, 90, 365]
@@ -11750,25 +12235,29 @@ function reports() {
         ),
       )
       .join("") +
-    "</div></div><p>Issued through received · " +
+    "</div></div><p>Orders issued through received · " +
     date(day(1 - period)) +
     " – " +
     date(day()) +
-    "</p><h2>" +
-    money(sum(list)) +
-    " committed</h2>" +
-    ["supplier", "category", "project"]
-      .map(
-        (k) =>
-          '<section class="card table"><div class="split"><h2>By ' +
-          k +
-          "</h2>" +
-          btn("Export", () => csv(head, rows(k)), "download") +
-          "</div>" +
-          table([head, rows(k)]) +
-          "</section>",
-      )
-      .join("");
+    "</p>" +
+    chart.stats([
+      ["Committed spend", money(spent), versus(spent, sum(before))],
+      ["Orders", orders, versus(orders, before.length)],
+      [
+        "Average order",
+        orders ? money(average(list)) : "—",
+        before.length ? money(average(before)) + " the period before" : "",
+      ],
+      [
+        "Largest supplier",
+        leader ? chart.share(leader[2], spent) : "—",
+        leader?.[0],
+      ],
+    ]) +
+    '<section class="card trend"><div class="split"><h2>Spend trend</h2></div>' +
+    spendChart(period) +
+    "</section>" +
+    ["supplier", "category", "project"].map(card).join("");
 }
 function policyForm() {
   const opts = 'min="0.01" max="10000000000" step="0.01"';
@@ -11892,7 +12381,7 @@ function settingsBody() {
         "</p>"
       : backup
         ? "<p>Last automatic backup " +
-          esc(new Date(backup.time).toLocaleString()) +
+          moment(backup.time) +
           "<br><small>" +
           esc(backup.file) +
           "</small></p>"

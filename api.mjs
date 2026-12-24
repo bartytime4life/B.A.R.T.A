@@ -132,6 +132,9 @@ function audit(u, event) {
     new Date().toISOString(),
   );
 }
+// A browser keeps one sign-in for 127.0.0.1, whatever the port. The sample company needs
+// a name of its own, or opening it would sign you out of the real app.
+const cookie = () => (tour ? "pm_sample" : "pm_session");
 function session(res, user, secure) {
   const secret = randomBytes(32).toString("hex");
   run("DELETE FROM sessions WHERE expires<=?", Date.now());
@@ -143,7 +146,8 @@ function session(res, user, secure) {
   );
   res.setHeader(
     "Set-Cookie",
-    "pm_session=" +
+    cookie() +
+      "=" +
       secret +
       "; Path=/api; HttpOnly; SameSite=Strict; Max-Age=28800" +
       (secure ? "; Secure" : ""),
@@ -249,6 +253,48 @@ function catchUp() {
   share(true);
 }
 const attempts = new Map();
+// Puts the sample company into an empty database. Only demo.mjs calls this, in its own
+// process, so a real workspace never offers these sign-ins.
+let tour = null;
+export function openSample({ db, log, evidence }, people, password) {
+  check(!get("SELECT revision FROM workspace"), "This database is in use.");
+  transact(() => {
+    for (const p of people) addUser({ ...p, password }, p.role);
+    for (const { id, supplier, filename, bytes } of evidence)
+      run(
+        "INSERT INTO evidence VALUES(?,?,?,?)",
+        id,
+        supplier,
+        filename,
+        bytes,
+      );
+    for (const { uid, actor, event, stamp } of log)
+      run(
+        "INSERT INTO audit(uid,actor,event,stamp) VALUES(?,?,?,?)",
+        uid,
+        actor,
+        event,
+        stamp,
+      );
+    run("INSERT INTO workspace VALUES(1,1,?)", serializeWorkspace(db));
+    stage(db, { id: 0 });
+  });
+  share();
+  saveBackup();
+  tour = {
+    company: db.company,
+    password,
+    people: people.map(({ name, login, role, page, tip }) => ({
+      name,
+      login,
+      role,
+      page,
+      tip,
+    })),
+  };
+  // Windows can't remove the sample's folder while its database is open.
+  process.on("exit", () => sql.close());
+}
 import { accuracy, outlook as forecastOutlook } from "./forecast.mjs";
 import { monitorTower } from "./tower.mjs";
 function serializeWorkspace(db) {
@@ -744,7 +790,7 @@ function snapshot(user, desk = false) {
     bills: bills && !db.demo ? bills.view(db) : null,
     apps:
       needs && !db.demo
-        ? siblings(links, {
+        ? siblings(tour ? {} : links, {
             desk: [needs, needs.demand],
             shipping: [arrivals, returns],
             ledger: [bills],
@@ -811,8 +857,9 @@ export async function api(req, res, path) {
       check(v && typeof v === "object");
     }
     const token = digest(
-      req.headers.cookie?.match(/(?:^|; *)pm_session=([a-f0-9]{64})/)?.[1] ||
-        "",
+      req.headers.cookie?.match(
+        new RegExp("(?:^|; *)" + cookie() + "=([a-f0-9]{64})"),
+      )?.[1] || "",
     );
     const user = get(
       "SELECT u.* FROM users u JOIN sessions s ON u.id=s.uid WHERE s.token=? AND s.expires>? AND u.active=1",
@@ -820,12 +867,12 @@ export async function api(req, res, path) {
       Date.now(),
     );
     if (user) delete user.hash;
-    if (post && !cross && path === "/api/suite-drafts")
+    if (post && !cross && !tour && path === "/api/suite-drafts")
       return (await import("./suite-drafts.cjs")).default(req,res,"Purchasing",user,v);
     refreshExpiry();
     const exists = get("SELECT revision FROM workspace");
     if (!post && path === "/api/session")
-      return send(200, { setup: !exists, user });
+      return send(200, { setup: !exists, user, tour });
     if (post && path === "/api/setup") {
       check(
         !exists &&
@@ -912,7 +959,7 @@ export async function api(req, res, path) {
       run("DELETE FROM sessions WHERE token=?", token);
       res.setHeader(
         "Set-Cookie",
-        "pm_session=; Path=/api; Max-Age=0; HttpOnly; SameSite=Strict",
+        cookie() + "=; Path=/api; Max-Age=0; HttpOnly; SameSite=Strict",
       );
       return send(200, {});
     }

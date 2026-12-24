@@ -38,7 +38,8 @@ const category = (db, o) =>
       : "committed";
 const active = (db) =>
   [...db.requests, ...db.orders].filter(
-    (o) => !["Converted", "Rejected", "Cancelled"].includes(o.status),
+    (o) =>
+      !["Converted", "Rejected", "Withdrawn", "Cancelled"].includes(o.status),
   );
 const value = (db, o) =>
   committed(o)

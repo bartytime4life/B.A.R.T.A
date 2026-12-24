@@ -58,6 +58,15 @@ const fill = (p, n, v) =>
     .fill(v);
 const wait = (p, s) =>
   p.getByText(s, { exact: true }).filter({ visible: true }).first().waitFor();
+// The steps at the top of a request or order always name every stage, so "Approved" is
+// there before the decision is. The button goes away once it has been saved.
+async function approve(p) {
+  await click(p, "Approve");
+  await p
+    .getByRole("button", { name: "Approve", exact: true })
+    .first()
+    .waitFor({ state: "hidden" });
+}
 async function post(p, x) {
   const status = await p.evaluate(
     async (body) =>
@@ -115,6 +124,60 @@ try {
     assert.equal(current.revision, first.revision + 2);
     assert.deepEqual(current.db.receipts, first.db.receipts);
     assert.deepEqual(current.db.inventory, first.db.inventory);
+  });
+  await test("show a first month with nothing before it", async (t) => {
+    const { base, password } = await arrivalWorkspace(t);
+    const p = watch(await browser.newPage());
+    t.after(() => p.close());
+    // The day the workspace above is set to.
+    await p.clock.setFixedTime("2026-12-23T12:00Z");
+    await p.goto(base);
+    await fill(p, "login", "pat");
+    await fill(p, "password", password);
+    await click(p, "Sign in");
+    await p
+      .getByRole("group", { name: "Spend over the last 30 days" })
+      .waitFor();
+    await wait(p, "Nothing in the period before");
+    assert.equal(
+      await p.getByText("Period before", { exact: true }).count(),
+      0,
+    );
+  });
+  await test("leave a window closed that was closed while it was saving", async (t) => {
+    const { base, change, password } = await arrivalWorkspace(t);
+    const line = { sku: "", item: "Bench", unit: "ea", qty: 1, price: 90 };
+    const { db } = await change({
+      ...{ type: "document", kind: "PO" },
+      data: {
+        ...{ supplier: "Example Rim Co.", category: "Parts", requester: "Pat" },
+        ...{ due: "2027-01-10", lines: [line] },
+      },
+    });
+    const { id } = db.orders[0];
+    const p = watch(await browser.newPage());
+    t.after(() => p.close());
+    await p.goto(base + "/#Purchase%20orders");
+    await fill(p, "login", "pat");
+    await fill(p, "password", password);
+    await click(p, "Sign in");
+    await click(p, id);
+    const asked = p.waitForRequest("**/api/change");
+    let answer;
+    const held = new Promise((ok) => (answer = ok));
+    await p.route("**/api/change", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await click(p, "Place order");
+    await asked;
+    await p.keyboard.press("Escape");
+    answer();
+    await p
+      .locator("main tbody tr", { hasText: id })
+      .getByText("Issued", { exact: true })
+      .waitFor();
+    assert.equal(await p.locator("dialog").evaluate((d) => d.open), false);
   });
   await test("mark an order that production does not use", async (t) => {
     const { base, po, password } = await arrivalWorkspace(t);
@@ -582,7 +645,11 @@ try {
   await fill(p, "days", "56");
   await click(p, "Run simulation");
   await wait(p, "Outage simulation");
-  await wait(p, "2 linked products");
+  await p
+    .locator("dialog .stats > div")
+    .filter({ hasText: "Linked products" })
+    .getByText("2", { exact: true })
+    .waitFor();
   assert.equal((await state(p)).db.network.events.length, 0);
   await p.keyboard.press("Escape");
   await desk.waitForFunction(() =>
@@ -761,8 +828,7 @@ try {
     403,
   );
   await click(r, req);
-  await click(r, "Approve");
-  await wait(r, "Approved");
+  await approve(r);
   await r.keyboard.press("Escape");
   assert.equal((await post(p, self)).status(), 409);
   await p.keyboard.press("Escape");
@@ -832,8 +898,7 @@ try {
     s.db.orders[0].lines[0].qty * 1200,
   );
   await click(r, id);
-  await click(r, "Approve");
-  await wait(r, "Approved");
+  await approve(r);
   await r.keyboard.press("Escape");
   await p.keyboard.press("Escape");
   await click(p, "Purchase orders");

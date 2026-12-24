@@ -20,6 +20,7 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 | forecast.mjs | Actuals, model fitting, rolling evaluation, planner signals, buffer sizing, net requirements, publication and forecast accuracy |
 | capacity.mjs | Work-center calendars, product routings, weekly load balancing, frozen advances and scheduling comparisons |
 | assets/land.svg | Offline map derived from Natural Earth 1:110m land polygons |
+| assets/charts.mjs, charts.test.mjs | Columns, ranked bars, levels and stat blocks as plain HTML, with every value also written as text |
 | intelligence.mjs | External feeds, alert history, review permissions, freshness checks and material delay forecasts |
 | inventory.mjs | SKU and bin balances, transfers, warehouse eligibility, incoming supply and replenishment calculations |
 | counts.mjs | Count snapshots, saved sheets, stale checks, variance valuation and independent posting |
@@ -39,6 +40,7 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 | trace.mjs | Lot and serial identities, receipt metadata, holds and rotation |
 | model.mjs | Shared calculations, CSV handling and synthetic data |
 | index.html, app.mjs, style.css | Purchasing interface |
+| sample.mjs, demo.mjs, Demo.cmd, sample.test.mjs | The sample company: a year of invented records built through the app's own rules, and how to open it on its own port |
 | desk/ | Bundled Demand Desk client and planning logic |
 | connect-desk.mjs | Installs the optional connector into a separate checkout |
 | assets/ | Offline font, icons and ZXing barcode decoder with their licenses |
