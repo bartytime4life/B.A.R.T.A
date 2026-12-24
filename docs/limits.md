@@ -1,0 +1,32 @@
+# What Payroll does not do
+
+Read this before you rely on it.
+
+## Money and forms
+
+- It does not move money. You pay people and agencies yourself, or your service does.
+- It does not file Forms 941, 940, W-2 or W-4, new-hire reports or state returns. It gives you figures to check.
+- It does not store Social Security or bank account numbers.
+- It does not send pay stubs to employees. Print them, or save them as PDF.
+
+## Taxes
+
+- Federal tables cover paydays in **2026 and 2027** only. Payroll refuses other years.
+- There are no state or local tax tables. You enter a percent, a fixed amount or none for each person. If your state uses brackets, this needs care or a payroll service.
+- The federal unemployment rate is one setting. In a state with a federal credit reduction, the true rate is higher and you have to enter it.
+- Forms W-4 from before 2020 are not supported.
+- People who are exempt from Social Security and Medicare, nonresident aliens, tips, household and farm workers are not supported.
+- A bonus over $1 million is refused.
+
+## Pay rules
+
+- It knows hourly employees who get overtime and salaried employees who don't. It does not decide who qualifies as exempt.
+- Overtime is federal: over 40 hours in a workweek, at 1.5 times. For daily overtime, double time or other state rules, enter state overtime by hand. Double time itself is not supported.
+- It does not track paid time off balances, calculate garnishment limits or check state minimum wages.
+- Contractors and Form 1099 are not covered.
+
+## Testing
+
+- The tests cover the calculations, approvals, sign-in, imports, exports and the Workflow connection.
+- Nobody has paid real employees from it, and no tax professional has reviewed it.
+- No file has been tried in a real service or accounting account. See [Work with other systems](compatibility.md).
