@@ -17,6 +17,8 @@ Central is a small Windows app. A scheduled task runs it, so its window can stay
 
 A backup that quietly saves less is worse than one that complains. Central remembers which apps and databases were in the last good set. If one is gone, it makes no new ZIP and names what is missing. The older ZIPs stay as they are.
 
+The dated copies that some apps keep in their own `backups` folder are the exception. The apps delete the oldest of those themselves, so Central doesn't miss them.
+
 That is why [removing an app takes a few extra steps](uninstall.md).
 
 ## What it does not copy

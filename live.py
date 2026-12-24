@@ -45,6 +45,8 @@ BASE = Path(__file__).resolve().parent.parent
 HOME = Path.home() / "Central Storage Backups"
 IGNORE = {".git", ".venv", "__pycache__", "node_modules", ".pytest_cache"}
 DB = re.compile(r"\.(sqlite3?|db)$", re.I)
+# The apps keep dated copies of their databases in backups and delete the oldest ones themselves.
+DATED = re.compile(r"/backups/(?:[^/]+/)*[^/]*\d{4}-?\d\d-?\d\d[^/]*$")
 SIDE = re.compile(r"\.(sqlite3?|db)-(shm|journal|wal)$", re.I)
 
 
@@ -426,7 +428,7 @@ def archive(paths, store, frozen, previous=(), previous_projects=(), *, operatio
             protected = central_state.snapshot(store, data, paths, copy_db, central_previous)
             if (data / central_state.HISTORY).is_file():
                 databases.append(central_state.HISTORY)
-        missing = set(previous) - set(databases)
+        missing = {name for name in set(previous) - set(databases) if not DATED.search(name)}
         require(not missing, f"Previously protected databases missing: {sorted(missing)}")
         if central_previous is not None:
             central_state.baseline(data, projects, databases, protected)

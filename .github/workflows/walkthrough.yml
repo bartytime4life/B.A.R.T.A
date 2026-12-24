@@ -1,0 +1,33 @@
+name: Install and uninstall walkthrough
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: walkthrough-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  walk:
+    strategy:
+      fail-fast: false
+      matrix:
+        release: [latest, suite-37-1-fd8f5b123d, single-app]
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: ./suite/walkthrough/Run.ps1 -Release ${{ matrix.release }}
+        shell: pwsh
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: walk-${{ matrix.release }}
+          path: |
+            C:\Walk\*.log
+            C:\Walk\*.txt
+            C:\Walk\*.png
