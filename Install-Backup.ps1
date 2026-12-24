@@ -3,7 +3,7 @@ param([switch]$StartBackup)
 $ErrorActionPreference = 'Stop'
 if ($env:CENTRAL_BACKUP_ON_START -eq '0' -or $env:CI -eq 'true') { return }
 $app = 'Maintenance'
-$hash = 'c62899b241dc39e3602aab2c4c869f115622224dbaf6c53fb25b75358697baae'
+$hash = 'a076b85d115ffcd2d3701e7da2545381ab082789571a61b5a525a83b5a27325e'
 $taskName = 'Central Storage Backup'
 $parent = Split-Path -Parent $PSScriptRoot
 $account = [Security.Principal.WindowsIdentity]::GetCurrent()
