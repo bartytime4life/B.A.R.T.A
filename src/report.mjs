@@ -157,8 +157,11 @@ export function buildReport(snapshot, { demo = false, now = new Date() } = {}) {
     ? 'Sole-operator mode observed' : 'Sole-operator status unverified';
   return {
     schema: 'operations.report/1', demo, today, site: { site, name, currency, time_zone, spec },
-    soleOperator, feeds, metrics, orders, dispatch, sales: salesOrders(data, dispatch, orders), returns: returns.rows,
+    soleOperator, feeds, metrics, orders, dispatch, sales: salesOrders(data, dispatch, orders, events), returns: returns.rows,
     checks, findings: rows, records: history(events),
+    // Workflow can independently reproduce this part without the optional
+    // financial evidence or access to this machine's Drive configuration.
+    ...((snapshot.drive || snapshot.controls) && { sourceDigest: fingerprint([site, today, feeds, events]) }),
     ...(snapshot.drive && { drive: snapshot.drive }),
     ...(snapshot.exportId && { exportId: snapshot.exportId, controlsAsOf: snapshot.controls?.asOf ?? null }),
     digest: fingerprint([site, today, feeds, events, ...(snapshot.drive ? [snapshot.drive] : []),
