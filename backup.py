@@ -185,23 +185,23 @@ def sources(env):
         result["inputs/sales.csv"] = absolute(env["WORKFLOW_SALES_CSV"])
     if env.get("TRAINING_HOME"):
         training = absolute(env["TRAINING_HOME"]) / "training.sqlite"
-        require(not training.is_relative_to(root), "Keep Training outside the shared site")
+        outside(root, training, Path.home(), "Keep Training outside the shared site")
         result[TRAINING_DB] = training
     safety = safety_source(Path.home(), env) if env.get("SAFETY_HOME") else None
     if safety:
-        require(not safety.is_relative_to(root), "Keep Safety outside the shared site")
+        outside(root, safety, Path.home(), "Keep Safety outside the shared site")
         result[SAFETY] = safety
     payroll = payroll_source(Path.home(), env) if env.get("PAYROLL_HOME") else None
     if payroll:
-        require(not payroll.is_relative_to(root), "Keep Payroll outside the shared site")
+        outside(root, payroll, Path.home(), "Keep Payroll outside the shared site")
         result[PAYROLL_DB] = payroll
     support = support_source(Path.home(), env) if env.get("SUPPORT_HOME") else None
     if support:
-        require(not support.is_relative_to(root), "Keep Product Support outside the shared site")
+        outside(root, support, Path.home(), "Keep Product Support outside the shared site")
         result[SUPPORT_DB] = support
     if env.get("PORTAL_HOME"):
         for name, path in portal_paths(Path.home(), env).items():
-            require(not path.is_relative_to(root), "Keep Employee Portal outside the shared site")
+            outside(root, path, Path.home(), "Keep Employee Portal outside the shared site")
             result[name] = path
     for name, path in result.items():
         file = name.endswith((".sqlite", ".csv", ".json"))
@@ -210,6 +210,18 @@ def sources(env):
         require(not result[name].is_relative_to(root), f"Keep {name} outside the shared site")
     separate([path for key, path in result.items() if key != "inputs/sales.csv"])
     return root, result
+
+
+# Records that have their own place in a backup, and the folder each app uses unless told otherwise.
+OWN_FOLDERS = {TRAINING_DB: "Training", SAFETY: "Safety", PAYROLL_DB: "Payroll",
+               SUPPORT_DB: "Support", PORTAL_DB: "Portal"}
+
+
+def outside(root, source, home, message=None):
+    """Those default folders may sit in the shared folder. Their records are still copied only once."""
+    shared = home / "Business Suite Data"
+    if root != shared or source.parent not in {shared / name for name in OWN_FOLDERS.values()}:
+        require(not source.is_relative_to(root), message or f"Overlapping paths: {root} and {source}")
 
 
 def separate(paths):

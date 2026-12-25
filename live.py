@@ -24,7 +24,7 @@ from backup import SAFETY, safety_source, validate_safety
 from backup import PAYROLL_DB, payroll_source, validate_payroll
 from backup import SUPPORT_DB, support_source, validate_support
 from backup import PORTAL_DB, PORTAL_FILES, portal_paths, validate_portal
-from backup import sales_home
+from backup import OWN_FOLDERS, outside, sales_home
 from backup import DATABASES, ROOTS, absolute, digest, require, separate, inventory, check, tree
 
 CORE_PROJECTS = ("Operations", "Sales", "Purchasing Manager", "Accounting",
@@ -148,13 +148,13 @@ def discover(base, home, env):
         if maintenance:
             separate([root, maintenance])
         if safety:
-            separate([root, safety])
+            outside(root, safety, home)
         if payroll:
-            separate([root, payroll])
+            outside(root, payroll, home)
         if support:
-            separate([root, support])
+            outside(root, support, home)
         for source in portal.values():
-            separate([root, source])
+            outside(root, source, home)
         paths["site"] = root
     for key, dest in (("LEDGER_DATA", "overrides/ledger"), ("WORKFLOW_SALES_CSV", "inputs/sales.csv"),
                       ("DESK_DB", "overrides/desk.sqlite"), ("PURCHASING_DB", "overrides/purchasing.sqlite"),
@@ -166,7 +166,9 @@ def discover(base, home, env):
                 f"Missing {name} at {path}")
     if TRAINING_DB in paths:
         for key, source in paths.items():
-            if key != TRAINING_DB:
+            if key == "site":
+                outside(source, paths[TRAINING_DB], home)
+            elif key != TRAINING_DB:
                 separate([paths[TRAINING_DB], source])
     return paths
 
@@ -221,12 +223,18 @@ def safe(path):
 
 
 def files(paths):
+    # An app's own folder inside the shared one is copied under its own name, not a second time here.
+    own = {paths[name].parent for name in OWN_FOLDERS if name in paths}
+
     def walk(name, path):
         safe(path)
         if path.is_dir():
             yield name, path, True
             for child in sorted(path.iterdir()):
                 if name in {"sales", "workflow"} and re.fullmatch(r"\.central-request-[a-f0-9]{32}", child.name):
+                    continue
+                if name == "site" and child in own:
+                    safe(child)
                     continue
                 if child.name in IGNORE or (name, child.name) in {
                         ("site", "snapshots"), ("site/ledger", "backups"), ("overrides/ledger", "backups")}:
