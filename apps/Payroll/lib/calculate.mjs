@@ -32,10 +32,12 @@ export function calculate({payday,frequency,regular,pay,tax,entry,weeks,deductio
   let qualified=0, worked=0, overtimeHours=0, federalOvertime=0
 
   if(pay.kind==='salary') {
-    need(!weeks.some(w=>w.hours) && !Object.keys(timeOff).some(k=>entry[k]),'A salary already covers hours and time off. Clear them.')
+    need(!weeks.some(w=>w.hours),'A salary already covers the hours worked. Clear them.')
     const full=divide(pay.rate,perYear)
     const amount=entry.salary??(regular?full:0)
     line(amount===full?'Salary':'Salary, adjusted',amount)
+    // Time off is part of the salary. It is listed only to keep the balance right.
+    for(const [key,label] of Object.entries(timeOff)) if(entry[key]) line(label+', in the salary',0,entry[key])
     if(divide(pay.rate,52)<exemptWeekly) warnings.push('This salary is under $684 a week, the usual federal floor for overtime-exempt work. Check whether overtime is owed.')
   } else {
     need(entry.salary===undefined,'Hourly pay has no salary amount.')

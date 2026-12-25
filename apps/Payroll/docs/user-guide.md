@@ -16,6 +16,8 @@
 4. **People.** Add each employee, then use **Change pay** and **Change taxes**. Copy the tax details from a 2020 or later Form W-4.
 5. **Amounts from before.** If you start partway through a year, enter what each person was paid and had withheld earlier in that year. Without it, the yearly tax limits are wrong.
 
+6. **Time off plan** (optional), on each person's page. Enter the hours they have left, how many they earn for each regular payroll or for hours worked, and the most they can keep. Leave the balance empty in a later plan to carry it on.
+
 If you work alone, an owner can turn on **Sole-operator mode**. Payroll then lets one person prepare and approve, and records it on the payroll.
 
 If two people share the work, let the preparer enter pay and tax changes. An owner who enters a raise can't approve the first payroll that uses it.
@@ -23,13 +25,19 @@ If two people share the work, let the preparer enter pay and tax changes. An own
 ## Run a payroll
 
 1. **Payrolls, Start payroll.** Check the period and payday.
-2. Enter all hours worked in each workweek, or use **Import hours**. Hours over 40 in a week become overtime. A workweek belongs to the period in which it ends.
+2. Enter all hours worked in each workweek, or use **Import hours** with the file from [Employee Portal](files.md#from-employee-portal) or a time clock. Hours over 40 in a week become overtime. A workweek belongs to the period in which it ends.
 3. Fix everything under **Fix before you submit** and read **Worth a second look**.
 4. **Submit for approval.** The amounts are now frozen.
 5. Someone else opens the payroll, reads **Changed since the last approved payroll**, compares each change with the signed letter or form, and chooses **Approve**. It can't be anyone who helped prepare this payroll, or who entered a pay rate, tax details or a deduction that it uses for the first time.
 6. Pay people through your bank, by check or through your service. Then choose **Mark as paid** and enter the check numbers or bank reference.
 7. Download the journal file and enter it in your accounting program. In Ledger, choose **Journal**, **New entry**, **Fill in from Payroll**.
 8. **Taxes** lists what is due and when. Pay on the agency's site, then record the confirmation number.
+
+## Time off
+
+Enter paid time off and sick hours in the payroll. The balance changes when the payroll is approved, and the pay stub shows hours before, earned, used and left. **Reports** lists what everyone has left. Payroll warns when somebody takes more than they have, but doesn't stop you.
+
+For somebody on a salary, time off lowers the balance and changes no pay. A reversed payroll gives the hours back. A new plan has to start after the last approved period, so balances on old pay stubs stay the same.
 
 ## When a service pays
 

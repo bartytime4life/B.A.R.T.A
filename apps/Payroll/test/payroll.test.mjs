@@ -165,8 +165,47 @@ test('hours import adds days into weeks and refuses what it can’t place',()=>{
   const split=act('hours',{run,text:'Employee name,Week start,Regular hours,Overtime hours\nann hourly,2027-01-04,40,5'}).runs[0].entries[1]
   assert.deepEqual(split.weeks,[{start:'2027-01-04',hours:4500,overtime:500}])
   for(const [text,why] of [['Employee number,Date,Hours\n99,2027-01-04,8',/nobody is 99/],['Employee number,Date,Hours\n11,2027-01-18,8',/doesn’t end in this period/],
-    ['Employee number,Hours\n11,8',/date/],['Employee number,Date,Hours\n11,2027-02-30,8',/check the date/],['Employee number,Date,Hours\n11,2027-01-04,eight',/line 2/],['Employee number,Date,Hours\n22,2027-01-04,8',/no hourly rate/]])
+    ['Employee number,Hours\n11,8',/date/],['Employee number,Date,Hours\n11,2027-02-30,8',/check the date/],['Employee number,Date,Hours\n11,2027-01-04,eight',/line 2/]])
     assert.throws(()=>act('hours',{run,text}),why)
+})
+test('time off balances follow the plan and the approved payrolls',()=>{
+  const {store,act,start,finish}=shop()
+  const plan=(employee,x,starts='2027-01-04')=>act('leave',{employee,starts,...x})
+  plan(1,{pto:'on',pto_balance:'10',pto_every:'payroll',pto_earn:'3.5',pto_limit:'12',sick:'on',sick_every:'worked',sick_earn:'1',sick_worked:'30'})
+  plan(2,{pto:'on',pto_balance:'40',pto_every:'payroll',pto_earn:'4'})
+  const left=id=>store.read().employees.find(e=>e.id===id).leave
+  const run=start()
+  act('entry',{run,employee:1,weeks:[{start:'2027-01-04',hours:'40'},{start:'2027-01-11',hours:'35'}],pto:'8'})
+  // Time off on a salary lowers the balance and changes no amount.
+  act('entry',{run,employee:2,pto:'16'})
+  const draft=store.read().runs[0]
+  assert.deepEqual(draft.leave[1],{pto:{before:1000,used:800,earned:350,left:550},sick:{before:0,used:0,earned:250,left:250}})
+  assert.deepEqual(left(1),{pto:1000,sick:0},'a draft changes nothing yet')
+  const paid=finish(run)
+  assert.equal(paid.result.find(r=>r.employee===2).gross,200000)
+  assert.deepEqual([left(1),left(2)],[{pto:550,sick:250},{pto:2800}])
+  assert.deepEqual(parseCsv(exportRun(paid,'hours',store.settings()).text).slice(1).map(r=>[r[0],r[6]]),[['11','8.00']],'a service never pays a salary’s time off twice')
+  assert.throws(()=>plan(1,{pto:'on',pto_every:'payroll'},'2027-01-17'),/through 2027-01-17 is approved/)
+  // A new plan without a balance carries on. The limit stops earning.
+  plan(1,{pto:'on',pto_every:'payroll',pto_earn:'9',pto_limit:'12'},'2027-01-18')
+  const second=start({start:'2027-01-18',end:'2027-01-31',payday:'2027-02-05'})
+  act('entry',{run:second,employee:1,weeks:[{start:'2027-01-18',hours:'40'}]})
+  act('entry',{run:second,employee:2,pto:'60'})
+  assert.match(store.read().runs[0].preview.warnings.join(),/Sam Salary: this uses 28.00 more hours of paid time off/)
+  finish(second)
+  assert.deepEqual([left(1),left(2)],[{pto:1200},{pto:-2800}])
+  assert.deepEqual(store.read().runs.find(r=>r.id===run).leave[1].pto.left,550,'an old stub keeps its balance')
+  const back=act('reverse',{run:second,payday:'2027-02-08',note:'Wrong days'}).runs[0].id
+  act('approve',{run:back},'boss')
+  assert.deepEqual([left(1),left(2)],[{pto:550},{pto:2800}])
+})
+test('a time sheet from somebody on a salary counts for the days off only',()=>{
+  const {act,start}=shop()
+  const run=start(), send=text=>act('hours',{run,text:'Employee number,Date,Hours,Type\n'+text}).runs[0].entries
+  assert.deepEqual(send('22,2027-01-04,8,Regular\n22,2027-01-05,8,PTO')[2],{pto:800})
+  assert.deepEqual(send('22,2027-01-04,8,Regular')[2],{},'a corrected file clears the time off')
+  act('employee',{name:'New Person',number:'33'})
+  assert.throws(()=>send('33,2027-01-04,8,'),/no hourly rate/)
 })
 test('files for ADP, Paychex, Gusto and the accounting programs',()=>{
   const {store,act,start,finish}=shop()

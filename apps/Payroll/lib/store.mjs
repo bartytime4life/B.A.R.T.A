@@ -4,6 +4,7 @@ import {Problem,need} from './problem.mjs'
 import {text,date,choice,whole,decimal} from './fields.mjs'
 import {calculate,zeros,add,amounts,withheld,employerTax} from './calculate.mjs'
 import {liabilities} from './deposits.mjs'
+import {balances,leaveKinds} from './leave.mjs'
 import {readHours,readRegister,registerFields} from './imports.mjs'
 import {localDay,shift,weekday,monthEnd,weeksIn,periods,frequencies,filingStatuses,deductionKinds,timeOff} from '../public/domain.js'
 import {supported} from './tax.mjs'
@@ -110,6 +111,18 @@ export function openStore(file=':memory:',{today=localDay,sample=false}={}) {
     return {total,taken}
   }
 
+  // Time off balances for one person. An open payroll counts as the next one.
+  function leave(id,list,open) {
+    const plans=all("SELECT starts,data FROM terms WHERE employee=? AND kind='leave' ORDER BY starts,id",id).map(t=>({starts:t.starts,data:JSON.parse(t.data)}))
+    if(!plans.length) return {now:{},byRun:{}}
+    const skip=undone(list)
+    const done=list.filter(r=>final(r) && !skip.has(r.id)).sort((a,b)=>a.approved_at<b.approved_at?-1:a.approved_at>b.approved_at?1:a.id-b.id)
+    return balances(plans,[...done,...(open?[open]:[])].map(r=>{
+      const row=r.result?.find(x=>x.employee===id)
+      return {id:r.id,end:r.end,regular:r.kind==='regular',paid:!!row,worked:row?.hours??0,used:r.entries[id]??{}}
+    }),today())
+  }
+
   // Works out a draft without saving it.
   function preview(r,list=runs()) {
     const s=settings(), rows=[], problems=[], warnings=[]
@@ -140,6 +153,9 @@ export function openStore(file=':memory:',{today=localDay,sample=false}={}) {
         const before=last?.result.find(x=>x.employee===e.id)
         if(before?.net>0 && r.kind==='regular' && Math.abs(row.net-before.net)*4>before.net)
           warnings.push(e.name+': take-home pay changed by more than a quarter since the last payroll.')
+        const left=leave(e.id,list,{...r,result:[{...row,employee:e.id}]}).byRun[r.id]??{}
+        for(const kind of leaveKinds) if(left[kind]?.used && left[kind].left<0)
+          warnings.push(e.name+': this uses '+show(-left[kind].left)+' more hours of '+timeOff[kind].toLowerCase()+' than the balance.')
         if(row.gross || row.reimbursement) rows.push({employee:e.id,name:e.name,number:e.number,...amountsOf})
       } catch(error) {
         if(!(error instanceof Problem)) throw error
@@ -155,7 +171,7 @@ export function openStore(file=':memory:',{today=localDay,sample=false}={}) {
     const found=[]
     for(const t of all('SELECT t.*,e.name FROM terms t JOIN employees e ON e.id=t.employee WHERE t.at>? ORDER BY t.id',since)) {
       const earlier=one('SELECT data FROM terms WHERE employee=? AND kind=? AND id<? ORDER BY starts DESC,id DESC LIMIT 1',t.employee,t.kind,t.id)
-      found.push({name:t.name,what:t.kind==='pay'?(earlier?'pay':'new'):(earlier?'tax':'newTax'),from:earlier && JSON.parse(earlier.data),to:JSON.parse(t.data),starts:t.starts,actor:t.actor})
+      found.push({name:t.name,what:t.kind==='leave'?'leave':t.kind==='pay'?(earlier?'pay':'new'):(earlier?'tax':'newTax'),from:earlier && JSON.parse(earlier.data),to:JSON.parse(t.data),starts:t.starts,actor:t.actor})
     }
     for(const d of all('SELECT d.*,e.name FROM deductions d JOIN employees e ON e.id=d.employee WHERE d.at>? OR d.ended>? ORDER BY d.id',since,since))
       found.push({name:d.name,what:d.ended?'deductionEnded':'deduction',to:JSON.parse(d.data),actor:d.actor})
@@ -287,6 +303,27 @@ export function openStore(file=':memory:',{today=localDay,sample=false}={}) {
       run('INSERT INTO terms(employee,kind,starts,data,at,actor) VALUES(?,?,?,?,?,?)',e.id,'tax',starts,JSON.stringify(data),new Date().toISOString(),actor)
       return 'Tax details for '+e.name+' from '+starts
     },
+    leave(x,actor) {
+      const e=employee(x.employee), starts=date(x.starts,'the start day'), list=runs(), skip=undone(list)
+      const last=list.filter(r=>final(r) && !skip.has(r.id) && r.result.some(row=>row.employee===e.id)).map(r=>r.end).sort().at(-1)
+      need(!last || starts>last,'A payroll through '+last+' is approved. Start on a later day, so balances on old pay stubs stay the same.')
+      const data={}
+      for(const kind of leaveKinds) {
+        const name=timeOff[kind].toLowerCase(), read=(key,max)=>decimal(x[kind+'_'+key],'the hours of '+name,{max})
+        if(!['on',true].includes(x[kind])) continue
+        const p={earn:read('earn',40000)}
+        if(String(x[kind+'_balance']??'').trim()!=='') p.balance=read('balance',1000000)
+        if(choice(x[kind+'_every'],{payroll:1,worked:1},'how '+name+' is earned')==='worked') {
+          p.worked=read('worked',1000000)
+          need(p.worked>0 && p.earn>0,'Enter how many hours of '+name+' are earned, and for how many hours worked.')
+        }
+        const limit=read('limit',1000000)
+        if(limit) p.limit=limit
+        data[kind]=p
+      }
+      run('INSERT INTO terms(employee,kind,starts,data,at,actor) VALUES(?,?,?,?,?,?)',e.id,'leave',starts,JSON.stringify(data),new Date().toISOString(),actor)
+      return (Object.keys(data).length?'Time off plan for ':'No time off balances for ')+e.name+' from '+starts
+    },
     deduction(x,actor) {
       const e=employee(x.employee)
       const data={name:text(x.name,'the deduction name',40),kind:choice(x.kind,deductionKinds,'when it is taken')}
@@ -337,7 +374,9 @@ export function openStore(file=':memory:',{today=localDay,sample=false}={}) {
       const found=readHours(x.text,people,weeksIn(r.start,r.end,s.weekStart),s.weekStart)
       const entries={...r.entries}
       for(const [id,value] of found) {
-        need(term(id,'pay',r.end)?.kind==='hourly',people.find(p=>p.id===id).name+' has no hourly rate, so hours can’t be imported.')
+        // A time sheet from somebody on a salary counts for the days off only.
+        if(term(id,'pay',r.end)?.kind==='salary') value.weeks=[]
+        else need(term(id,'pay',r.end),people.find(p=>p.id===id).name+' has no hourly rate, so hours can’t be imported.')
         entries[id]=entryFrom({...rawEntry(entries[id]),...value,employee:id},r,s)
       }
       saveEntries(r,entries,actor)
@@ -473,14 +512,23 @@ export function openStore(file=':memory:',{today=localDay,sample=false}={}) {
   function read() {
     db.exec('BEGIN')
     try {
-      const list=runs(), skip=undone(list)
-      return {version:version(),today:today(),settings:settings(),supported:supported(),
-        employees:all('SELECT * FROM employees ORDER BY archived,name,id').map(e=>({...e,
+      const list=runs(), skip=undone(list), s=settings()
+      const people=all('SELECT * FROM employees ORDER BY archived,name,id').map(e=>({...e,leave:leave(e.id,list)}))
+      const shown=list.map(r=>{
+        const extra=r.status==='draft'?{preview:preview(r,list)}:r.status==='review' && r.kind!=='reversal'?{preview:{...preview(r,list),rows:undefined},setters:setters(r,list)}:{}
+        const open=!final(r) && r.kind!=='reversal' && {...r,result:r.result??extra.preview.rows}
+        const left=Object.fromEntries(people.flatMap(e=>{
+          const found=(open?leave(e.id,list,open):e.leave).byRun[r.id]
+          return found && Object.keys(found).length?[[e.id,found]]:[]
+        }))
+        return {...r,undone:skip.has(r.id),weeks:weeksIn(r.start,r.end,s.weekStart),leave:left,...extra}
+      })
+      return {version:version(),today:today(),settings:s,supported:supported(),
+        employees:people.map(e=>({...e,leave:e.leave.now,
           terms:all('SELECT id,kind,starts,data,at,actor FROM terms WHERE employee=? ORDER BY starts DESC,id DESC',e.id).map(t=>({...t,data:JSON.parse(t.data)})),
           deductions:all('SELECT * FROM deductions WHERE employee=? ORDER BY id',e.id).map(({data,...d})=>({...d,...JSON.parse(data)})),
           openings:Object.fromEntries(all('SELECT year,data FROM openings WHERE employee=?',e.id).map(o=>[o.year,JSON.parse(o.data)]))})),
-        runs:list.map(r=>({...r,undone:skip.has(r.id),weeks:weeksIn(r.start,r.end,settings().weekStart),
-          ...(r.status==='draft'?{preview:preview(r,list)}:r.status==='review' && r.kind!=='reversal'?{preview:{...preview(r,list),rows:undefined},setters:setters(r,list)}:{})})).toReversed(),
+        runs:shown.toReversed(),
         deposits:owed(list),reports:reports(list),
         tasks:Object.fromEntries(all('SELECT ref,task FROM handoffs WHERE task IS NOT NULL').map(h=>[h.ref,h.task])),
         activity:all('SELECT * FROM activity ORDER BY version DESC LIMIT 500')}

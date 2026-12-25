@@ -22,11 +22,12 @@ Read this before you rely on it.
 
 - It knows hourly employees who get overtime and salaried employees who don't. It does not decide who qualifies as exempt.
 - Overtime is federal: over 40 hours in a workweek, at 1.5 times. For daily overtime, double time or other state rules, enter state overtime by hand. Double time itself is not supported.
-- It does not track paid time off balances, calculate garnishment limits or check state minimum wages.
+- Time off balances follow the plan you enter. It does not check them against state sick leave laws, pay out unused hours or clear them at year end. Enter a new plan for that.
+- It does not calculate garnishment limits or check state minimum wages.
 - Contractors and Form 1099 are not covered.
 
 ## Testing
 
-- The tests cover the calculations, approvals, sign-in, imports, exports and the Workflow connection.
+- The tests cover the calculations, time off balances, approvals, sign-in, imports, exports and the Workflow connection.
 - Nobody has paid real employees from it, and no tax professional has reviewed it.
 - No file has been tried in a real service or accounting account. See [Work with other systems](compatibility.md).
