@@ -65,7 +65,7 @@ Update Central, then run the installer once for the Training shortcut and enroll
 
 ## Compliance & Safety
 
-Run the current installer once to add Compliance & Safety to Start and enroll it for updates. Existing updaters continue servicing previously enrolled apps. Let the automatic updater bring Central current before rerunning setup. For standalone installations update Central first. Launch the restart-enabled version once. Safety then restarts after enrolled updates. Drafts belong to the shared Safety register. Use the Central Draft recovery settings to connect a private Google Drive folder.
+Run the current installer once to add Compliance & Safety to Start and enroll it for updates. Existing updaters continue servicing previously enrolled apps. Let the automatic updater bring Central current before rerunning setup. For standalone installations update Central first. Launch the restart-enabled version once. Safety then restarts after enrolled updates. The first person to open it creates the owner account. Sign back in with the same account to recover drafts. Injury forms are never kept as drafts. Use the Central Draft recovery settings to connect a private Google Drive folder.
 
 The public versions.json lists all apps. BusinessSuiteUpdate.zip carries the full list as suite-versions-v6.json, a thirteen-component suite-versions-v5.json, a twelve-component suite-versions-v4.json, an eleven-component suite-versions-v3.json, a ten-component suite-versions-v2.json, a nine-app suite-versions.json and a bootstrap versions.json for the original eight-app updater. The tag suffix identifies the bootstrap manifest. The release marker tracks every revision and GitHub's asset digest covers the complete update.
 

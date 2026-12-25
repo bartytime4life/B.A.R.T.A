@@ -48,7 +48,7 @@ You don't have to open them all at once. An app has no database until its first 
 ## Notes for the newer apps
 
 - **Maintenance.** Starting it tells Central where its database is. After you change `CMMS_HOME`, start it once.
-- **Compliance & Safety.** The register can hold sensitive notes about people. Check [who can read your copies](security.md). It has no sign-in, so keep it on one PC.
+- **Compliance & Safety.** Backups contain injuries, notes about people and scrambled passwords, and are not encrypted, so check [who can read them](security.md) first. Open the app yourself first after setup or the update that adds sign-in, because the first person to open it creates the owner account.
 - **Continuing Education & Training.** Backups contain transcripts and scrambled passwords. Central remembers the folder in `training-home.json`. Review that file before you move the data.
 - **Payroll.** Backups contain names, wages and tax details, and are not encrypted. That includes every second copy, so check [who can read them](security.md) first. If you set `PAYROLL_HOME`, make it a Windows user variable. It keeps no drafts.
 - **Employee Portal.** Central copies its database and the pictures and files people uploaded. The portal also keeps 14 daily copies of its own, which stay out of the ZIP. Backups contain staff contact details, requests, reports and scrambled passwords, and are not encrypted, so check [who can read them](security.md) first. If you set `PORTAL_HOME`, make it a Windows user variable. It keeps no drafts.
