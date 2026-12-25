@@ -40,7 +40,7 @@ There is no built-in limit on accounts. It is made for the team of one business 
 - It follows one business at a time. For a second one, run a second Workflow.
 - It has no Gantt chart, no time tracking and no chat.
 - Its rules cannot be changed on a settings page. They are [written down](tasks.md) and part of the program.
-- It cannot see [facts that no app shares](tasks.md#what-workflow-cannot-see), such as customer invoices or finished stock.
+- It cannot see [facts that no app shares](tasks.md#what-workflow-cannot-see), such as customer credits or finished stock.
 
 ### Does it use artificial intelligence?
 

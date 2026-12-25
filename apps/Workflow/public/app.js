@@ -172,7 +172,7 @@ function render() {
   const { user, site, demo } = data;
   const manager = user.role === 'manager';
   if (page === 'team' && (!manager || demo)) page = 'mine';
-  const loaded = Object.values(data.feeds).filter(f => ['verified','exported','linked'].includes(f.state) || f.computed).length;
+  const loaded = Object.values(data.feeds).filter(f => ['verified','shared','exported','linked'].includes(f.state) || f.computed).length;
   const nav = Object.entries(pages).filter(([id]) => id !== 'team' || (manager && !demo)).map(([id, label]) =>
     `${id === 'connections' ? '<span class="eyebrow extra">Settings</span>' : ''}
     <button data-page="${id}" class="nav ${id === page ? 'active' : ''}" ${id === page ? 'aria-current="page"' : ''}>${icon(id)}${label}</button>`).join('');
@@ -384,7 +384,7 @@ function connections() {
   const about = {
     sales:`${data.feeds.sales?.references ?? 0} distinct order references in Demand Desk. ${data.feeds.sales?.waiting != null ? data.feeds.sales.waiting + ' confirmed in Sales and waiting to be sent.' : data.feeds.sales?.records != null ? data.feeds.sales.records + ' rows in the optional export. Check its site and date in Sales.' : 'Orders that were not sent yet appear when Sales shares its list or you add an export.'}`,
     desk:'Sales, returns and the parts each sale needs.', purchasing:'Purchase requests, orders, receipts and vendors.',
-    shipping:'Arrivals at the dock and shipments that left.', ledger:'Vendor bills for shared orders. Customer invoices and credits stay private to Ledger, so people confirm those here.',
+    shipping:'Arrivals at the dock and shipments that left.', ledger:'Vendor bills for shared orders. Customer invoices and credits stay private to Ledger. It can say whether a shipment still needs an invoice. Otherwise people confirm that here.',
     operations:data.feeds.operations?.computed ? 'Workflow ran the included Operations checks on the latest shared files. No summary was written.' : 'Problems from the latest saved Operations check. Run Operations with --watch to save one each night.'
   };
   const more = { maintenance:'Machines, repairs and spare parts. Sends a task when somebody hands over a work order.',
