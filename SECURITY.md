@@ -4,6 +4,7 @@ Product Support holds names, contact details and what customers wrote. Never put
 
 - **Local by default:** the server listens on 127.0.0.1 only.
 - **Accounts:** passwords are hashed with scrypt, sign-in tries are limited, and roles are checked on the server for every change. Everyone with an account can read all cases and customers.
+- **Recovery codes:** an owner can make one, and has to enter the password to do so. Only a SHA-256 fingerprint is stored. A code works once, ends every open session of that owner and is recorded in the history. Turning an owner off cancels it.
 - **Requests from other sites** are refused, and a strict content policy blocks outside scripts.
 - **Other apps:** it only reads the shared folder, and leaves out addresses, prices and costs. Workflow gets a case number and a date, never a customer. The Workflow password is a setting on this computer and is never shown.
 - **No lost work:** if two people edit the same record, the second is told instead of overwriting the first.
