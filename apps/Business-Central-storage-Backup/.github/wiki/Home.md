@@ -24,7 +24,7 @@ Recovery opens the old copy in a new folder. Nobody's work is rolled back. [Foll
 
 ## Before you decide
 
-- [Download the demo kit](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip): eleven examples that run offline, with fictional records.
+- [Download the demo kit](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip): 13 examples that run offline, with fictional records.
 - Backups are not encrypted, and run only while you are signed in. [Security and privacy](../../docs/security.md).
 - A recovery of all thirteen apps together has not been signed off yet. [What is still open](../../docs/suite-recovery-acceptance.md).
 - [How to remove an app, or everything](../../docs/uninstall.md).

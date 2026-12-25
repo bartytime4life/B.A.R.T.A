@@ -31,6 +31,8 @@ TRAINING = SAFETY + ('Continuing Education & Training',)
 MAINTENANCE = TRAINING + ('Maintenance',)
 PAYROLL = MAINTENANCE + ('Payroll',)
 PORTAL = PAYROLL + ('Employee Portal',)
+# One page that opens every app. Only packages built in the B.A.R.T.A repository have it. It keeps no records.
+FRONT_DOOR = 'B.A.R.T.A'
 CENTRAL = 'Central-storage-backup'
 OWNER = 'bartytime4life'
 PROJECT = OWNER + '/' + REPOS[CENTRAL]
@@ -104,15 +106,26 @@ def files(archive, app):
                 result[name] = archive.read(entry)
     marker = {CENTRAL: 'live.py', 'Accounting': 'src/app.py',
               'Production-demand-desk': 'server.cjs'}.get(app, 'server.mjs')
-    require(marker in result and 'Install.cmd' in result, f'Incomplete package for {app}')
+    setup = 'Launch.cmd' if app == FRONT_DOOR else 'Install.cmd'
+    require(marker in result and setup in result, f'Incomplete package for {app}')
     return result
 
 
+def front_door_version(data):
+    # It isn't in the manifests, which older updaters compare exactly. Its content identifies it.
+    return digest(json.dumps({name: digest(content) for name, content in data.items()}, sort_keys=True).encode())[:40]
+
+
 def enroll(directory, paths, source):
-    require(set(paths) == set(REPOS), 'Incomplete app list')
+    require(set(paths) - {FRONT_DOOR} == set(REPOS), 'Incomplete app list')
     state = read(directory / 'installed.json', {'apps': {}, 'release': 0})
     legacy = read(source / 'legacy.json')
     versions = read(source / 'suite-versions-v6.json')  # versions.json lists only the original apps.
+    if FRONT_DOOR in paths:
+        folder = source / FRONT_DOOR
+        versions[FRONT_DOOR] = front_door_version({
+            path.relative_to(folder).as_posix(): path.read_bytes() for path in folder.rglob('*')
+            if path.is_file() and not protected(path.relative_to(folder).as_posix())})
     state.pop('complete', None)
     for app, folder in paths.items():
         root = Path(folder).resolve(strict=True)
@@ -208,6 +221,7 @@ def run(args, root, timeout=300):
 
 
 def git_plan(app, root, revision):
+    require(app in REPOS, 'Git checkout preserved')
     def git(*args):
         return run(['git', *args], root)
     url = 'https://github.com/' + OWNER + '/' + REPOS[app]
@@ -300,6 +314,8 @@ def update(directory, state, archive, tag, backup):
             and digest(json.dumps(bootstrap, sort_keys=True).encode())[:10] == tag.split('-')[-1],
             'Release versions do not match the tag')
     require(sum(item.file_size for item in archive.infolist()) < 250_000_000, 'Oversized update')
+    if any(name.startswith(FRONT_DOOR + '/') for name in archive.namelist()):
+        versions[FRONT_DOOR] = front_door_version(files(archive, FRONT_DOOR))
     messages = []
     backed_up = False
     backup_failed = False
@@ -313,7 +329,9 @@ def update(directory, state, archive, tag, backup):
                 backup_failed = True
                 raise
             backed_up = True
-    for app in REPOS:
+    for app in (*REPOS, FRONT_DOOR):
+        if app not in versions:
+            continue
         if app not in ORIGINAL and app not in state['apps']:
             messages.append(f'{app}: run the latest installer once to add this app.')
             continue
