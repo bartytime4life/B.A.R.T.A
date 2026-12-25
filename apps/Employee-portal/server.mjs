@@ -9,6 +9,7 @@ import { openStore } from './store.mjs';
 import { Accounts } from './accounts.mjs';
 import { backUp, backups } from './backup.mjs';
 import { seed } from './public/sample.js';
+import { joinSuite } from './suite.mjs';
 
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const assets = new Map(readdirSync(new URL('./public/', import.meta.url)).filter(n => mime[extname(n)]).map(n =>
@@ -196,6 +197,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   if (demo) store.write(() => seed(createEngine(store.tables), store.tables));
   const port = Number(process.env.PORTAL_PORT || (demo ? 4431 : 4430)), origin = demo ? '' : process.env.PORTAL_ORIGIN;
   const server = serve({ store, home, demo, origin });
+  if (!demo) joinSuite(server);
   server.once('close', () => store.close());
   server.once('error', e => {
     console.error(e.code === 'EADDRINUSE' ? 'Port ' + port + ' is in use. The portal may already be running. Otherwise set PORTAL_PORT.' : e.message);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createEngine, memoryTables, addDays, daysBetween } from '../public/engine.js';
-import { types, typeById, blueprints, layouts, groups, abilities, fieldTypes, looks } from '../public/catalog.js';
+import { types, typeById, blueprints, layouts, groups, abilities, fieldTypes, ownFieldTypes, looks } from '../public/catalog.js';
 import { iconNames } from '../public/icons.js';
 import { seed } from '../public/sample.js';
 
@@ -27,7 +27,7 @@ test('the catalog is complete and every reference resolves', () => {
     assert.ok(groups.some(g => g[0] === t.group) && iconNames.includes(t.icon), t.id);
     assert.ok(!t.layout || layouts[t.layout], t.id);
     for (const a of t.acts ?? []) assert.ok(abilities[a], t.id + ' ' + a);
-    for (const f of t.fields) assert.ok(fieldTypes[f.type], t.id + ' ' + f.key);
+    for (const f of t.fields) assert.ok(fieldTypes[f.type] ?? ownFieldTypes[f.type], t.id + ' ' + f.key);
   }
   for (const b of blueprints) { assert.ok(looks[b.look]); for (const id of b.on) assert.ok(typeById[id], b.id + ' ' + id); }
 });
@@ -99,6 +99,31 @@ test('a second editor does not overwrite the first', () => {
   const id = post('ed', 'news', { title: 'One', body: 'x' }), was = sees('ed', id).edited;
   act('ada', 'save', { id, was, data: { title: 'Two', body: 'x' } });
   refuses(() => act('ed', 'save', { id, was, data: { title: 'Three', body: 'x' } }), /Somebody else changed/, 409);
+});
+
+test('a time sheet is approved by someone else and becomes rows for Payroll', () => {
+  const { act, sees } = portal(); // Today is Monday, June 15, 2026.
+  act('ada', 'section', { id: 'timesheets', section: { owners: ['hal'], statuses: 'Any\nThing' } });
+  act('ada', 'person', { login: 'may', person: { number: '0042' } });
+  const send = (login, start, days) => act(login, 'save', { section: 'timesheets', data: { title: 'ignored', week: { start, days: Array.from({ length: 7 }, (_, n) => days[n] ?? {}) } } }).id;
+  const id = send('may', '2026-06-08', [{ work: '8.25' }, { work: '8', off: '' }, { off: '8', kind: 'PTO' }, { work: '4', off: '4', kind: 'Sick' }]);
+  assert.equal(sees('may', id).data.title, 'Week of Jun 8, 2026'); assert.equal(sees('may', id).status, 'Waiting');
+  assert.deepEqual(sees('may', id).data.week.days.slice(0, 5), [{ work: 825 }, { work: 800 }, { off: 800, kind: 'PTO' }, { work: 400, off: 400, kind: 'Sick' }, {}]);
+  assert.equal(sees('sol', id), undefined); assert.equal(sees('ed', id), undefined, 'an editor who does not handle hours cannot read them');
+  refuses(() => send('may', '2026-06-08', [{ work: '8' }]), /already a time sheet/, 409);
+  for (const [start, days, why] of [['2026-06-09', [{ work: '8' }], /from the list/], ['2026-06-22', [{ work: '8' }], /this week/], ['2026-03-02', [{ work: '8' }], /this week/], ['2026-06-15', [{}, { work: '8' }], /Tuesday has not come/],
+    ['2026-06-01', [{ work: '20', off: '5', kind: 'PTO' }], /more than 24/], ['2026-06-01', [{ work: '-1' }], /hours on Monday/], ['2026-06-01', [{ work: '7.125' }], /hours on Monday/], ['2026-06-01', [{ off: '8', kind: 'toString' }], /kind of time off/], ['2026-06-01', [], /at least one day/]]) refuses(() => send('may', start, days), why);
+  const file = (who = 'hal', from = '2026-06-01', to = '2026-06-14') => act(who, 'hours-file', { id: 'timesheets', from, to });
+  refuses(() => file(), /Still waiting: May Member/); refuses(() => file('may'), /handle time sheets/, 403); refuses(() => file('ed'), /handle time sheets/, 403);
+  refuses(() => act('may', 'reply', { id, status: 'Approved' }), /handle these/, 403);
+  act('hal', 'reply', { id, status: 'Returned', text: 'Wednesday?' });
+  const again = send('may', '2026-06-08', [{ work: '8.25' }]);
+  refuses(() => act('hal', 'reply', { id, status: 'Approved' }), /already a time sheet/, 409);
+  act('hal', 'reply', { id: again, status: 'Approved' }); assert.equal(sees('may', again).decided.by, 'hal');
+  const own = send('hal', '2026-06-08', [{ work: '8' }]);
+  refuses(() => act('hal', 'reply', { id: own, status: 'Approved' }), /Someone else/, 403);
+  assert.deepEqual(file(), { rows: [['Employee number', 'Employee name', 'Date', 'Hours', 'Type'], ['0042', 'May Member', '2026-06-08', '8.25', 'Regular']], people: 1, waiting: ['Hal Handler'] });
+  refuses(() => file('hal', '2026-06-01', '2026-06-13'), /No approved time sheets/); // The week ends on the 14th.
 });
 
 test('requests stay between the sender and the handlers', () => {

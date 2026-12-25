@@ -103,6 +103,5 @@ Tell anyone who already runs a Ledger server, because an archived repository can
 ## Not included
 
 - **Maintenance-** is an earlier version of Maintenance. The installer uses Maintenance, which now has its GoDaddy hosting and Ask Qwen.
-- **Employee-portal** is in `apps/`, but the installer, updater and demo kit don't know it yet, so it isn't part of a release. The daily backup doesn't include it, but it makes its own.
-- **Product Support** (`product-line-customer-support-`) is in `apps/` and in the daily backup, but not in the installer or updater yet, so it isn't part of a release.
+- **Employee Portal and Product Support** are in the installer and the updater, but not in the customer demo kit yet.
 - The daily backup includes Payroll's records, with names and wages, and is not encrypted.

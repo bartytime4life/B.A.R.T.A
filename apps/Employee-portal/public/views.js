@@ -1,8 +1,8 @@
 // Everything an employee sees: home, section pages, entries, directory.
 import { esc, rich, plain, day, clock, clocks, initials, number } from './ui.js';
 import { icon } from './icons.js';
-import { groups } from './catalog.js';
-import { reactions, daysBetween, addDays } from './engine.js';
+import { groups, offKinds } from './catalog.js';
+import { reactions, daysBetween, addDays, weekHours } from './engine.js';
 
 /** Shared by every view. app.js fills it after each load. */
 export const app = { S: null, fileUrl: id => '/files/' + encodeURIComponent(id), filter: {}, tab: {}, comments: {}, find: '' };
@@ -53,10 +53,13 @@ export function show(f, v, table) {
     case 'image': return '<img src="' + esc(app.fileUrl(v)) + '" alt="">';
     case 'person': return '<button type="button" class="person" data-do="person" data-id="' + esc(v) + '">' + avatar(v, 'tiny') + esc(nameOf(v)) + '</button>';
     case 'site': return esc(placeName('sites', v));
+    case 'week': return weekTable(v);
     case 'select': return badge(v, toneOf(v));
     default: return esc(v);
   }
 }
+const hoursLine = week => { const [work, off] = weekHours(week); return number(work) + ' hours worked' + (off ? ', ' + number(off) + ' off' : ''); };
+const weekTable = week => '<table class="week"><thead><tr><th>Day</th><th>Worked</th><th>Time off</th></tr></thead><tbody>' + week.days.map((d, n) => '<tr><td>' + esc(day(addDays(week.start, n))) + '</td><td>' + (d.work ? number(d.work / 100) : '–') + '</td><td>' + (d.off ? number(d.off / 100) + ' ' + esc(offKinds[d.kind]) : '–') + '</td></tr>').join('') + '</tbody><tfoot><tr><th>Total</th><td>' + weekHours(week).map(n => '<b>' + number(n) + '</b>').join('</td><td>') + '</td></tr></tfoot></table>';
 const picture = i => i.data.image && !i.sealed ? '<img class="pic" src="' + esc(app.fileUrl(i.data.image)) + '" alt="" loading="lazy">' : '';
 const excerpt = (i, n) => i.sealed ? 'Sealed until ' + day(i.data.opens, { year: 'numeric' }) : plain(i.data.body ?? i.data.note ?? '', n);
 const byline = (s, i) => [i.anon ? 'No name' : i.by ? nameOf(i.by) : '', i.anon ? '' : new Date(i.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })].filter(Boolean).map(esc).join(' · ');
@@ -119,7 +122,7 @@ export function entry(s, i, compact) {
       (d.phone ? '<p><b>' + esc(d.phone) + '</b></p>' : '') + (i.done && d.steps ? progress(i) : '') + '<p class="meta">' + sel + '<span>' + byline(s, i) + '</span>' + counts(s, i) + '</p>' + extra + '</div></article>';
   }
   // Compact rows, lists and requests
-  const note = s.type === 'kudos' ? nameOf(d.who) + (d.value ? ' · ' + d.value : '') : busy(s) ? [nameOf(i.by), d.date && day(d.date) + (d.last && d.last !== d.date ? ' to ' + day(d.last) : '')].filter(Boolean).join(' · ') : excerpt(i, compact ? 80 : 160);
+  const note = s.type === 'kudos' ? nameOf(d.who) + (d.value ? ' · ' + d.value : '') : busy(s) ? [nameOf(i.by), d.week && hoursLine(d.week), d.date && day(d.date) + (d.last && d.last !== d.date ? ' to ' + day(d.last) : '')].filter(Boolean).join(' · ') : excerpt(i, compact ? 80 : 160);
   return '<article class="entry row">' + (compact && d.image && !i.sealed ? picture(i) : s.type === 'kudos' ? avatar(d.who) : '') + '<div>' + link('<strong>' + esc(d.title) + '</strong>', 'title') + '<small>' + esc(note) + '</small>' + (compact ? '' : '<p class="meta">' + sel + (busy(s) ? '' : '<span>' + byline(s, i) + '</span>') + counts(s, i) + '</p>') + '</div>' + (busy(s) ? badge(i.status, toneOf(i.status)) : '') + '<div class="flags">' + extra + '</div></article>';
 }
 const progress = i => { const n = i.done.filter(d => i.data.steps.includes(d)).length; return '<div class="meter" role="img" aria-label="' + n + ' of ' + i.data.steps.length + ' steps done"><i class="ok" data-css="width:' + Math.round(n / i.data.steps.length * 100) + '%"></i></div><small>' + n + ' of ' + i.data.steps.length + ' done</small>'; };
@@ -150,7 +153,7 @@ export function toHandle() {
     const s = sectionOf(i.section);
     if (!s?.on) continue;
     if (i.state === 'pending') out.pending.push(i);
-    if (busy(s) && i.status !== s.statuses.at(-1) && !['Approved', 'Declined', 'Paid'].includes(i.status)) out.requests.push(i);
+    if (busy(s) && i.status !== s.statuses.at(-1) && !['Approved', 'Declined', 'Paid', 'Returned'].includes(i.status)) out.requests.push(i);
     if (i.live && i.reviewBy && i.reviewBy <= app.S.today) out.stale.push(i);
     if (i.live && i.must) out.chase.push(i);
   }
@@ -213,7 +216,7 @@ function homeCard(s) {
   const pinned = (app.S.me.prefs.pins ?? []).includes(s.id);
   return '<section class="panel ' + (s.wide ? 'wide ' : '') + 'as-' + s.layout + '"><header><h2><a href="#s-' + s.id + '">' + icon(s.icon) + esc(s.name) + '</a></h2><details class="menu"><summary aria-label="Card options for ' + esc(s.name) + '">⋯</summary><div>' +
     button(pinned ? 'Stop keeping on top' : 'Keep on top', 'pin', { v: s.id }) + button('Hide from my home page', 'hide', { v: s.id }) + '</div></details></header><div class="inside">' +
-    (inside || '<p class="hint">' + (app.S.items.some(i => i.section === s.id && i.live) ? 'Nothing for your ' + esc(app.S.settings.words.team.toLowerCase()) + ' or ' + esc(app.S.settings.words.site.toLowerCase()) + ' right now.' : s.canPost ? 'Nothing here yet. Be the first.' : 'Nothing right now.') + '</p>') + '</div><footer><a href="#s-' + s.id + '">' + (count > s.homeCount ? 'See all ' + count : 'Open') + '</a>' + (s.canPost ? button(busy(s) ? 'New request' : 'Add', 'new', { v: s.id, ic: 'plus' }) : '') + '</footer></section>';
+    (inside || '<p class="hint">' + (app.S.items.some(i => i.section === s.id && i.live) ? 'Nothing for your ' + esc(app.S.settings.words.team.toLowerCase()) + ' or ' + esc(app.S.settings.words.site.toLowerCase()) + ' right now.' : s.canPost ? 'Nothing here yet. Be the first.' : 'Nothing right now.') + '</p>') + '</div><footer><a href="#s-' + s.id + '">' + (count > s.homeCount ? 'See all ' + count : 'Open') + '</a>' + (s.canPost ? button(s.type === 'timesheets' ? 'Enter hours' : busy(s) ? 'New request' : 'Add', 'new', { v: s.id, ic: 'plus' }) : '') + '</footer></section>';
 }
 export function homeView() {
   const { S } = app, set = S.settings, h = new Date().getHours(), first = S.me.name.split(' ')[0];
@@ -236,7 +239,7 @@ export function sectionView(s) {
   if (s.mode === 'people') return peopleView(s);
   const { S } = app;
   const head = '<header class="page"><div><h1>' + icon(s.icon) + esc(s.name) + '</h1>' + (s.intro ? '<div class="intro">' + rich(s.intro) + '</div>' : '') + (s.on ? '' : '<p class="hint">Switched off. Only administrators see this page.</p>') + '</div><div class="tools">' +
-    (S.me.role === 'admin' && !S.preview ? button('Options', 'section-edit', { v: s.id, ic: 'gear' }) : '') + (s.canPost ? button(busy(s) ? 'New request' : 'Add', 'new', { v: s.id, ic: 'plus', cls: 'main' }) : '') + '</div></header>';
+    (s.type === 'timesheets' && s.manage && !S.preview ? button('File for Payroll', 'hours-file', { v: s.id, ic: 'file' }) : '') + (S.me.role === 'admin' && !S.preview ? button('Options', 'section-edit', { v: s.id, ic: 'gear' }) : '') + (s.canPost ? button(s.type === 'timesheets' ? 'Enter hours' : busy(s) ? 'New request' : 'Add', 'new', { v: s.id, ic: 'plus', cls: 'main' }) : '') + '</div></header>';
   if (s.mode === 'celebrations') return head + '<section class="panel"><div class="inside">' + (S.celebrations.map(party).join('') || '<p class="hint">Nothing in the next 45 days. People can share their birthday under their name.</p>') + '</div></section>';
   const all = S.items.filter(i => i.section === s.id), manage = s.manage && !S.preview;
   const past = i => s.layout === 'dates' && i.data.date && i.data.date < S.today;
@@ -279,8 +282,8 @@ export function personView(login) {
 export function itemView(i) {
   const s = sectionOf(i.section), { S } = app, d = i.data, act = !S.preview, id = ' data-id="' + i.id + '"';
   const skip = new Set(['steps', 'options', 'correct', 'low', 'high', ...(s.acts.includes('quiz') ? ['answer'] : [])]);
-  const small = s.fields.filter(f => !skip.has(f.key) && d[f.key] !== undefined && !['long', 'image', 'lines', 'file'].includes(f.type));
-  const large = s.fields.filter(f => d[f.key] !== undefined && (['long', 'file'].includes(f.type) || (f.type === 'lines' && f.key !== 'options' && !i.done)) && !(skip.has(f.key) && f.type !== 'lines'));
+  const small = s.fields.filter(f => !skip.has(f.key) && d[f.key] !== undefined && !['long', 'image', 'lines', 'file', 'week'].includes(f.type));
+  const large = s.fields.filter(f => d[f.key] !== undefined && (['long', 'file', 'week'].includes(f.type) || (f.type === 'lines' && f.key !== 'options' && !i.done)) && !(skip.has(f.key) && f.type !== 'lines'));
   const talkList = (list) => '<div class="talk">' + list.map(n => '<div class="' + (n.side === 'staff' ? 'staff' : '') + '"><b>' + esc(n.by ? nameOf(n.by) : n.side === 'staff' ? 'Reply' : 'Sender') + '</b> <small>' + esc(day(n.day)) + '</small>' + rich(n.text) + '</div>').join('') + '</div>';
   let out = '<header><p class="crumb">' + icon(s.icon) + esc(s.name) + '</p><h2 id="item-title">' + esc(d.title) + '</h2><p class="meta"><span>' + byline(s, i) + '</span>' + flags(i) + (busy(s) ? badge(i.status, toneOf(i.status)) : '') + '</p></header>' +
     (d.image && !i.sealed ? '<img class="full" src="' + esc(app.fileUrl(d.image)) + '" alt="">' : '') +
@@ -290,7 +293,7 @@ export function itemView(i) {
   if (i.done && d.steps) out += '<h3>Steps</h3><div class="steps">' + d.steps.map((t, n) => '<label><input type="checkbox" data-step="' + n + '"' + id + (i.done.includes(t) ? ' checked' : '') + (act ? '' : ' disabled') + '><span>' + rich(t) + '</span></label>').join('') + '</div><p class="hint">Only you see your check marks.</p>';
   if (i.books) out += '<h3>Reserved</h3>' + (i.books.length ? '<ul class="books">' + i.books.map(b => '<li><span><b>' + esc(day(b.day)) + '</b> ' + esc(clocks(b.from, b.to)) + ' · ' + esc(nameOf(b.login)) + (b.note ? ' · ' + esc(b.note) : '') + '</span>' + ((b.login === S.me.login || i.manage) && act ? button('Cancel', 'unbook', { v: b.id }) : '') + '</li>').join('') + '</ul>' : '<p class="hint">Nothing reserved. It’s all yours.</p>') +
     (act && i.live ? '<form data-form="book"' + id + ' class="fields three"><label>Day<input type="date" name="day" required min="' + S.today + '" value="' + S.today + '"></label><label>From<input type="time" name="from" required value="09:00"></label><label>To<input type="time" name="to" required value="10:00"></label><label class="all">What for (optional)<input name="note" maxlength="120"></label><button class="main">Reserve</button></form>' : '');
-  if (busy(s)) out += (i.talk.length ? '<h3>Conversation</h3>' + talkList(i.talk) : '') + '<form data-form="reply"' + id + ' class="fields">' + (i.manage ? '<label>Status<select name="status">' + s.statuses.map(o => '<option' + (o === i.status ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></label>' : '') + '<label class="all">Message<textarea name="text" rows="3" maxlength="4000"></textarea></label><button class="main">' + (i.manage ? 'Save' : 'Send') + '</button></form>';
+  if (busy(s)) out += (i.decided ? '<p class="hint">' + esc(i.status) + ' by ' + esc(nameOf(i.decided.by)) + ', ' + esc(new Date(i.decided.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + '.</p>' : '') + (i.talk.length ? '<h3>Conversation</h3>' + talkList(i.talk) : '') + '<form data-form="reply"' + id + ' class="fields">' + (i.manage ? '<label>Status<select name="status">' + s.statuses.map(o => '<option' + (o === i.status ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></label>' : '') + '<label class="all">Message<textarea name="text" rows="3" maxlength="4000"></textarea></label><button class="main">' + (i.manage ? 'Save' : 'Send') + '</button></form>';
   if (act && i.live && !busy(s)) {
     out += '<div class="acts">' + (i.must && i.forMe ? i.confirmed ? '<span class="badge ok">' + 'You confirmed this</span>' : on(i, 'I’ve read this', 'confirm', { cls: 'main', ic: 'check' }) : '') +
       (i.joined ? on(i, i.myJoin ? 'Signed up. Leave' : esc(s.joinLabel), 'join', { cls: i.myJoin ? '' : 'main', disabled: !i.myJoin && !!d.places && i.joined.length >= d.places }) : '') +

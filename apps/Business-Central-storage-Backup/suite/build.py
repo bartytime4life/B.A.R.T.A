@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 from zipfile import ZipFile, ZIP_DEFLATED
 
-from updater import MAINTENANCE, ORIGINAL, REPOS, SAFETY, TRAINING, files
+from updater import MAINTENANCE, ORIGINAL, PAYROLL, PORTAL, REPOS, SAFETY, TRAINING, files
 
 HERE = Path(__file__).resolve().parent
 BASE = HERE.parent
@@ -50,7 +50,9 @@ def build(output, transform=lambda name, data: data):
         for name in ('Install-Suite.ps1', 'Open-Desk.ps1', 'Connect-Apps.ps1', 'Register-Updates.ps1', 'updater.py', 'legacy.json'):
             archive.writestr(name, transform(name, (HERE / name).read_bytes()))
         # The complete list, then the shorter lists that older updaters require.
-        archive.writestr('suite-versions-v4.json', json.dumps(revisions, sort_keys=True))
+        archive.writestr('suite-versions-v6.json', json.dumps(revisions, sort_keys=True))
+        archive.writestr('suite-versions-v5.json', json.dumps({app: revisions[app] for app in PORTAL}, sort_keys=True))
+        archive.writestr('suite-versions-v4.json', json.dumps({app: revisions[app] for app in PAYROLL}, sort_keys=True))
         archive.writestr('suite-versions-v3.json', json.dumps({app: revisions[app] for app in MAINTENANCE}, sort_keys=True))
         archive.writestr('suite-versions-v2.json', json.dumps({app: revisions[app] for app in TRAINING}, sort_keys=True))
         archive.writestr('suite-versions.json', json.dumps({app: revisions[app] for app in SAFETY}, sort_keys=True))

@@ -2,7 +2,7 @@
 
 <!-- Written by scripts/build.mjs from public/catalog.js. Change that file and run: npm run build -->
 
-This is the result of the research behind the portal: 59 kinds of content in 9 groups. Every one is a section you can switch on. Nobody needs all of them. Start with a template and add a section when somebody asks for it twice.
+This is the result of the research behind the portal: 60 kinds of content in 9 groups. Every one is a section you can switch on. Nobody needs all of them. Start with a template and add a section when somebody asks for it twice.
 
 ## What the research said
 
@@ -72,6 +72,7 @@ Money, time off, health and perks.
 | **Company holidays** | Days you close, and who still works. | Families plan around it. | Enter next year’s dates before December. | Editors post. Calendar list. Checked every 12 months. |
 | **Benefits guide** | Health, dental, retirement, leave: who qualifies, what it costs and how to enroll. | Benefits nobody understands are money nobody values. | Put the enrollment deadline and the provider’s phone number at the top. | Editors post. Cards. Checked every 12 months. |
 | **Time off requests** | Ask for days off and see the answer. Only the person and the approvers can see it. | The request has a date, an answer and no lost paper slip. | It does not track balances. Keep those in payroll. Don’t ask for medical details here. | Private between sender and handlers. |
+| **Time sheets** | Hours for each day of a week, approved by someone else and saved as a file for Payroll. | Hours are entered once, by the person who worked them. | Set the first day of the week under Options to match Payroll. Choose handlers who know who worked when. | Private between sender and handlers. |
 | **Perks and discounts** | Gym rates, phone plans, local shops and tickets. | Small savings are remembered. | Add an end date. A dead discount code costs trust. | Editors post. Cards. Checked every 6 months. |
 | **Wellbeing** | Assistance program, crisis lines, money help and healthy habits. | Someone in trouble should find a number in ten seconds, without asking. | Say plainly what is confidential. Check phone numbers twice a year. | Editors post. Cards. Checked every 6 months. |
 | **Expenses and travel** | Send in a cost with its receipt and follow it to payment. | Nobody should lend the company money and wonder when it comes back. | Record the payment itself in Ledger. | Private between sender and handlers. |
@@ -153,4 +154,4 @@ The human side of work.
 | **Clinics and care** | Handover, policies with proof, wellbeing | 31: Announcements, Urgent alerts, Events, Apps and links, Directory, Kudos, Birthdays and anniversaries, Paydays and deadlines, Company holidays, Policies and handbook, Forms and documents, Common questions, Ask for help, First weeks, Life moments, Shift board, Shift notes, Safety talks, Emergency plan, Speak up, Required notices, Wellbeing, Benefits guide, Time off requests, Learning, Find a mentor, Pulse check, Ask leadership, Company dictionary, How we do it, Lunch menu |
 | **Nonprofits and schools** | Volunteers, stories and visitors | 29: Announcements, Urgent alerts, Events, Apps and links, Directory, Kudos, Birthdays and anniversaries, Paydays and deadlines, Company holidays, Policies and handbook, Forms and documents, Common questions, Ask for help, First weeks, Life moments, From leadership, Volunteering, Visitors expected, Rooms and equipment, In the news, Meet the teams, Time off requests, Expenses and travel, Wellbeing, Quick polls, Ask leadership, Photo wall, Clubs and groups, Speak up |
 | **Small team** | The six pages everybody uses | 6: Announcements, Urgent alerts, Events, Apps and links, Directory, Policies and handbook |
-| **Everything** | Every section switched on, to explore | All 59 |
+| **Everything** | Every section switched on, to explore | All 60 |

@@ -28,8 +28,8 @@
     "history": 66
   },
   "Employee-portal": {
-    "commit": "f6a3a84cc17d64c0bd691749d762d9bae3d6c5ed",
-    "history": 3
+    "commit": "b8f8234d22fa6225c61edc47f470f20fe62d5c6c",
+    "history": 10
   },
   "Maintenance": {
     "commit": "7d4f30ee0ea3751e412c7af494d5cb2631074208",
@@ -44,15 +44,15 @@
     "history": 21
   },
   "Business-Central-storage-Backup": {
-    "commit": "f59ce7ca485985ab507048fd86332647d97a413c",
-    "history": 59
+    "commit": "80fe4a27ea2ff2bd725c779be63c35fc4d011d25",
+    "history": 62
   },
   "Payroll": {
     "commit": "0e5b85a37a4c1b1c6e967e3c3a0e505b146afb11",
     "history": 16
   },
   "product-line-customer-support-": {
-    "commit": "f6e632a63b4e257cc8221f81d08e8079bcb28ceb",
-    "history": 4
+    "commit": "50d982c82e3a347e7f8653a6d37f295cb831fd67",
+    "history": 5
   }
 }

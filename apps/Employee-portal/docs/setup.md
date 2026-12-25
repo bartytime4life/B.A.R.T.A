@@ -37,6 +37,19 @@ Choose **Ask each person to confirm they read it** on an entry. **See who** list
 
 Time off, expenses, help and reports are private between the sender and the handlers. Choose handlers under **Options**. With none, only administrators see them. The steps are yours to name. The first is the start and the last means finished.
 
+## Time sheets
+
+Employees enter hours worked and hours off for each day of a week. Someone else approves them, and Payroll from the Business Suite imports the approved hours.
+
+1. In a new portal, switch on **Time sheets** under **Setup, Sections**. In an older one, choose **Add a section** and then **Time sheets**.
+2. Under **Options**, choose who handles them and the first day of the week. Use the same day as in Payroll.
+3. Under **People**, enter the employee number that Payroll has. Without one, Payroll matches the name, which then has to be the same in both.
+4. Employees choose **Enter hours**, for this week or one of the last eight. There is one time sheet for each week.
+5. A handler sets each one to **Approved** or **Returned**. Nobody can approve their own hours, not even an administrator. A returned one comes back filled in when the employee enters hours again.
+6. After the period ends, a handler chooses **File for Payroll**. It holds the approved weeks that end in the period, and the page names anyone still waiting. In Payroll, open the draft and choose **Import hours**.
+
+The portal doesn't know what Payroll has already paid. If hours are approved late, enter them in an extra payroll.
+
 ## Copy the setup
 
 **Backup and transfer, Get the setup file** saves look, sections, options, sites and teams, without people, entries, pictures or passwords. Load it in another portal.

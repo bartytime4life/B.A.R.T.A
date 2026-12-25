@@ -1,7 +1,7 @@
-# Points the seven apps that share records at one folder. Checks everything first, so a refusal changes nothing.
+# Points the eight apps that share or read records at one folder. Checks everything first, so a refusal changes nothing.
 param([string]$Folder, [string]$Name, [string]$TimeZone, [string]$DeskId, [switch]$Quiet)
 $ErrorActionPreference = 'Stop'
-$apps = 'SALES','DESK','PURCHASING','SHIPPING','OPERATIONS','WORKFLOW','LEDGER'
+$apps = 'SALES','DESK','PURCHASING','SHIPPING','OPERATIONS','WORKFLOW','LEDGER','SUPPORT'
 
 function Get-Saved($variable) {
     foreach ($scope in 'User','Machine') {
@@ -118,7 +118,7 @@ try {
     }
     if ($DeskId) { Save 'SALES_DESK_ID' $DeskId }
 
-    Write-Host "Operations, Sales, Purchasing Manager, Accounting, Shipping & Receiving, Workflow and Demand Desk will share $Folder. Close any that are open and start them again. In Demand Desk, use Restart desk in the tray menu."
+    Write-Host "Operations, Sales, Purchasing Manager, Accounting, Shipping & Receiving, Workflow, Demand Desk and Product Support will share $Folder. Close any that are open and start them again. In Demand Desk, use Restart desk in the tray menu."
     if ($roots['Accounting'] -and (Test-Path -LiteralPath (Join-Path $roots['Accounting'] 'data\ledger.sqlite3'))) {
         Write-Host "Accounting now opens the edition that connects. Books from the single-user app open with 'Launch.cmd single' in $($roots['Accounting'])."
     }

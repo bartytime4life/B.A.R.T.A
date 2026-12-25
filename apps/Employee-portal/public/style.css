@@ -194,6 +194,8 @@ fieldset { border: 0; } legend { font-weight: 600; margin-bottom: 6px; } .form {
 .publish { border: 1px solid var(--line); border-radius: var(--r); padding: 4px 16px; margin-top: 16px; } .publish summary { cursor: pointer; font-weight: 600; padding: 9px 0; }
 .note { display: flex; gap: 12px; padding: 12px 14px; background: var(--soft); border-radius: var(--r); margin-bottom: 14px; } .bigcode { font: 700 clamp(1.2rem, 5vw, 1.8rem) ui-monospace, Consolas, monospace; letter-spacing: .04em; text-align: center; padding: 18px; margin: 14px 0; background: var(--soft); border-radius: var(--r); user-select: all; } form.track { position: static; padding: 18px; margin-top: var(--gap); } form.track .inline { margin-top: 10px; max-width: 480px; }
 
+.weekdays p { display: grid; grid-template-columns: minmax(5.5rem, 1.2fr) 1fr 1fr 1.7fr; gap: 6px 10px; align-items: center; margin: 0 0 6px; } .weekdays [aria-hidden] { font-size: .88rem; color: var(--muted); } .weekdays input, .weekdays select { width: 100%; min-width: 0; margin: 0; } .week tr > :not(:first-child) { text-align: right; } .week th, .week td { padding: 7px 10px; }
+
 /* Setup */
 .looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px; margin-top: 12px; } .looks label { position: relative; cursor: pointer; text-align: center; } .looks input { position: absolute; opacity: 0; } .looks span { display: grid; grid-template-columns: 34% 1fr; height: 76px; margin-bottom: 5px; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; } .looks i { display: flex; align-items: end; gap: 5px; padding: 8px; } .looks b { width: 22px; height: 22px; border-radius: 50%; } .looks :checked + span { outline: 3px solid var(--button); outline-offset: 2px; } .looks :focus-visible + span { outline: 3px dashed var(--button); outline-offset: 2px; }
 .bar { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; margin-bottom: 16px; } .bar p { flex: 1 1 280px; max-width: 70ch; }
@@ -223,6 +225,7 @@ fieldset { border: 0; } legend { font-weight: 600; margin-bottom: 6px; } .form {
   .hero { border: 0; } #notice:not(:empty) { bottom: 78px; }
 }
 @media (max-width: 720px) {
+  .weekdays p { grid-template-columns: 1fr 1fr 2fr; } .weekdays p span:first-child { grid-column: 1 / -1; font-weight: 600; } .weekdays [aria-hidden] span:first-child { display: none; }
   .home, .home[data-columns] { columns: 1; } .two, .three { grid-template-columns: 1fr; } #sheet { padding: 20px 16px; } .form { padding: 16px; } h1 { font-size: 1.75rem; } .page { padding-top: 22px; }
   dialog, dialog.wide { width: 100vw; max-width: none; max-height: 100dvh; height: 100dvh; border-radius: 0; margin: 0; }
   .track { height: auto !important; border: 0; display: grid; gap: 6px; } .hour, .shift, .now { display: none; } .mark { position: static; width: 100% !important; height: 42px; line-height: 40px; font-size: 1rem; }

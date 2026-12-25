@@ -6,13 +6,13 @@
 
 *Made-up company and people, from the built-in sample.*
 
-A company intranet that you set up by clicking. It comes with **59 kinds of sections**, from announcements and policies to shift swaps, anonymous reports and a tool library. Switch on what you need, rename it, decide who sees and posts it, and give it your colors. It runs on your own computer, needs no cloud account, and has no dependencies besides Node.js.
+A company intranet that you set up by clicking. It comes with **60 kinds of sections**, from announcements and policies to shift swaps, anonymous reports and a tool library. Switch on what you need, rename it, decide who sees and posts it, and give it your colors. It runs on your own computer, needs no cloud account, and has no dependencies besides Node.js.
 
 [What belongs in a portal](docs/content.md) · [Setup guide](docs/setup.md) · [Install](docs/install.md) · [Security and privacy](docs/security.md) · [Development](docs/development.md)
 
 ## Try it
 
-**Without installing anything:** download [docs/demo.html](docs/demo.html) (choose **Download raw file**) and open it. Pick another person at the top to see the portal through their eyes.
+**Without installing anything:** read the [one-page brief](docs/brief.pdf), or download [docs/demo.html](docs/demo.html) (choose **Download raw file**) and open it. Pick another person at the top to see the portal through their eyes.
 
 **The real app with the same sample:** install [Node.js 24](https://nodejs.org/) or newer, then run **Demo.cmd** on Windows, or `node server.mjs --demo` anywhere. Open <http://127.0.0.1:4431>. Everything resets when it stops.
 
@@ -46,12 +46,12 @@ Each person can also keep cards on top, hide others, and choose a text size and 
 
 ## With the Business Suite
 
-It works alone. The sample shows the other apps as tiles under **Apps and links**: enter the address of each one you use. The portal is the front door, and each app stays the owner of its records: courses in Continuing Education & Training, incidents in Compliance & Safety, tasks in Workflow. There is no single sign-on and no automatic exchange of records yet, and Central Storage Backup does not include the portal. It makes [its own daily backups](docs/install.md#backups).
+It works alone. The sample shows the other apps as tiles under **Apps and links**: enter the address of each one you use. The portal is the front door, and each app stays the owner of its records: courses in Continuing Education & Training, incidents in Compliance & Safety, tasks in Workflow. Approved [time sheets](docs/setup.md#time-sheets) go to Payroll as a file. There is no single sign-on and no automatic exchange of records yet. The suite's setup can install and update the portal, and its daily backup then includes the portal's records and uploads. [How to install it that way](docs/install.md#with-the-business-suite). The portal also makes [its own daily backups](docs/install.md#backups).
 
 ## Know before you rely on it
 
 - **Administrators can read requests and reports**, also in sections with other owners. [What anonymous means here](docs/security.md#what-anonymous-means-here).
 - **An alert is a page, not a siren.** It sends no text message, e-mail or phone call.
-- **Not a payroll or HR record.** It tracks no leave balances. Keep pay stubs, bank details and medical details out of it.
+- **Not a payroll or HR record.** It takes hours in, but works out no pay and tracks no leave balances. [Payroll](https://github.com/bartytime4life/Payroll) does both. Keep pay stubs, bank details and medical details out of it.
 - **English only**, though you can write entries in any language.
 - **Built for one company of up to a few hundred people.** It loads everything a person may see at once.

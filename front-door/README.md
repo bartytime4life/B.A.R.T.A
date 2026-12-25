@@ -46,7 +46,6 @@ Each app keeps its own records and still works alone. The front door stores noth
   - Maintenance asks for a user name and password at startup. Open it with its own `Launch.cmd`, or set `CMMS_USERS`.
   - Operations needs the [shared folder](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/suite.md#apps-that-share-a-folder). The foot of the page says whether your apps share one.
   - Accounting needs its `Launch.cmd` run once to set up Python.
-  - Employee Portal and Product Support aren't part of Business Suite setup yet. Put their folders beside this repository, or use `BARTA_APPS`.
   - Demand Desk is left to its own tray icon if you installed that.
 - **It answers only on this computer.** There is no sign-in, so anyone using this computer while B.A.R.T.A is open can start and stop apps. Each app keeps its own sign-in.
 

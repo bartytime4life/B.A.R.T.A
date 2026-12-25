@@ -42,7 +42,8 @@ CHECKS = {
     'Shipping & Receiving': ('shipping-ci.yml',), 'Workflow': ('workflow-checks.yml',),
     'Production-demand-desk': ('desk-ci.yml',), 'Compliance & Safety': ('safety-check.yml',),
     'Continuing Education & Training': ('training-checks.yml',), 'Maintenance': ('maintenance-checks.yml',),
-    'Payroll': ('payroll-checks.yml',),
+    'Payroll': ('payroll-checks.yml',), 'Employee Portal': ('portal-checks.yml',),
+    'Product Support': ('support-checks.yml',),
 }
 # The address of the releases, as written in the old repository and as it has to be here.
 ADDRESS = {
@@ -221,7 +222,7 @@ def notes(versions, tag, published={}):
                       for app, version in versions.items() if published.get(app) != version)
     changed = f'### New or changed since the last release\n\n{changed}\n' if published and changed else ''
     return (f'**[Download the customer demo kit (ZIP)]({kit})**. Extract the ZIP and open **Start here.html** for '
-            f'{len(APPS)} offline demos, screenshots and printable briefs. No installation required.\n\n'
+            f'{len(demo_kit.SOURCES)} offline demos, screenshots and printable briefs. No installation required.\n\n'
             f'To install, download **{SETUP}** below, right-click it and choose **Run with PowerShell**. It downloads '
             'this release and anything missing, so stay online. The script is unsigned. Then open **Start > Business '
             f'Suite**. PCs that already have the suite update on their own. {PACKAGE} is what the script and the '

@@ -28,7 +28,7 @@ You need Windows and an internet connection for the setup. Use the Windows accou
 
 | What | Where |
 | --- | --- |
-| Central and eleven apps | `%LOCALAPPDATA%\Programs\Business Suite` |
+| Central and thirteen apps | `%LOCALAPPDATA%\Programs\Business Suite` |
 | Shortcuts | **Start > Business Suite** |
 | Backups, drafts and settings | `Central Storage Backups` in your user folder |
 | Daily backup | The scheduled task **Central Storage Backup** |
@@ -39,12 +39,12 @@ Other versions of Node.js and Python, and the system PATH, are left alone. Folde
 
 ## Add the newer apps
 
-Older installations have fewer than eleven apps. Updates look after the ones you have, but don't add new ones.
+Older installations have fewer than thirteen apps. Updates look after the ones you have, but don't add new ones.
 
 1. Let [updates](updates.md#is-it-up-to-date) bring Central up to date.
 2. Run the current installer again.
 
-This adds Payroll, Maintenance, Compliance & Safety, and Continuing Education & Training if they are missing. A Payroll copy that you unpacked yourself stays where it is. Close it before you open the new one. Both use the same records.
+This adds Product Support, Employee Portal, Payroll, Maintenance, Compliance & Safety, and Continuing Education & Training if they are missing. A copy of Payroll, Employee Portal or Product Support that you unpacked yourself stays where it is. Close it before you open the new one. Both use the same records.
 
 ## One app
 
