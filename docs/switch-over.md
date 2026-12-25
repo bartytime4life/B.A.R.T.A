@@ -71,8 +71,11 @@ The old repository has to send them, because that is the only place they look. S
 After step 3, the way back is a release from here whose updater has the old address again, so `ADDRESS` in
 `release/publish.py` has to change first.
 
-**PCs that run an app from a Git checkout** stop updating that app and show it as **deferred**, because the updater
-expects the app's own repository. Their files stay as they are. Install the suite normally on those PCs.
+**PCs that run an app from a Git checkout** stop updating that app after the move and show it as **deferred**, because
+the updater expects the app's own repository. Its files and records stay as they are. Move those PCs off Git before
+step 3: let the PC finish an update, close the apps, and run [`release/leave_git.py`](../release/leave_git.py) there. Without
+`--go` it only checks. With `--go` it makes a backup and moves each `.git` folder to `Business Suite Git folders` in the
+user folder. Branches with unfinished work are still in there.
 
 ## 4. Move the copies the updater doesn't reach
 
