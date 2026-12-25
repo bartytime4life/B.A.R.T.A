@@ -2,7 +2,7 @@
 
 ![Ten sample deadlines on a time line. Two are overdue and five are due within 30 days.](images/deadlines.png)
 
-- [Start the day](#start-the-day) · [Start from the library](#start-from-the-library) · [Assign training](#assign-training) · [Record a result](#record-a-result) · [Sign off a class](#sign-off-a-class)
+- [Start the day](#start-the-day) · [Start from the library](#start-from-the-library) · [Assign training](#assign-training) · [Record a result](#record-a-result) · [Sign off a class](#sign-off-a-class) · [Review a learner's answers](#review-a-learners-answers)
 - [Courses for a role](#courses-for-a-role) · [Who is qualified today](#who-is-qualified-today) · [Transcripts and hours](#transcripts-and-hours)
 - [People who leave](#people-who-leave) · [Fix a mistake](#fix-a-mistake) · [Export](#export) · [Unsaved work](#unsaved-work)
 
@@ -57,6 +57,22 @@ Two people with the same name? Use the number after it.
 **Courses > Record class** records a pass for everyone you tick, up to 200 people. Anyone who didn't have the course yet gets it. If one entry is wrong, nobody is saved, so you never have half a class.
 
 Record people who need a retry one at a time.
+
+## Review a learner's answers
+
+![The review form with a learner's three answers, the model answers, the practical check and the result](images/review.png)
+
+Someone with [their own sign-in](security.md#learners) can open the lesson for a course and answer its three questions in their own words. It works for courses that came from the [Library](#start-from-the-library) and kept their title.
+
+1. **Overview > Answers to review** lists what came in. Choose **Review**.
+2. Compare each answer with the model answer under it.
+3. Do the practical check with the person, then record **Passed** or **Needs retry** as usual. Add a note if it helps them.
+
+Answers alone never count as a pass. After **Needs retry** they see your note and can answer again. They see the model answers after a pass. A course opens for answers again 30 days before its renewal.
+
+If you record the pass another way, the waiting answers are cleared. All answers stay on the transcript page under **Lesson answers**.
+
+Treat the questions as practice and a start for a conversation, not as an exam. The Library's text is part of the app's page, so someone who knows where to look can find the model answers.
 
 ## Courses for a role
 

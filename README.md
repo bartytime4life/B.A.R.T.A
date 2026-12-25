@@ -47,6 +47,7 @@ This is a training register for a small business. It keeps courses, deadlines, r
 | Fix a wrong entry without losing the history | **History → Void** |
 | Move a deadline or excuse someone | **Assignments → Change** |
 | Let someone see their own training and nothing else | **People → Transcript → Add sign-in** |
+| Let them read a lesson and answer its questions | They choose **Open lesson**. You review under **Overview → Answers to review** |
 | Stop deadlines for someone who left and keep their transcript | **People → Transcript → Archive** |
 
 ## Start from the library

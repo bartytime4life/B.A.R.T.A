@@ -16,9 +16,9 @@ Training is for one business and people who trust each other.
 
 | Can | Learner | Viewer | Member | Manager |
 | --- | --- | --- | --- | --- |
-| Read and print their own transcript | ✓ | | | |
+| Read and print their own transcript, answer their lessons | ✓ | | | |
 | Read, print transcripts, export CSV | | ✓ | ✓ | ✓ |
-| Add and edit people and courses, assign, record results and classes | | | ✓ | ✓ |
+| Add and edit people and courses, assign, record results and classes, review answers | | | ✓ | ✓ |
 | Void, change or end assignments, archive, import, set requirements | | | | ✓ |
 | Add, disable and reset accounts, see backup status, run the Workflow test | | | | ✓ |
 
@@ -28,7 +28,7 @@ A role is set when you add the account. To change it, add a new account and disa
 
 ![A learner's page with their hours, courses, due dates and history](images/my-training.png)
 
-A learner account belongs to one person in **People**. It opens **My training**: their hours, courses, due dates, history and the lessons for their courses. It shows no other person, and changes nothing but its own password.
+A learner account belongs to one person in **People**. It opens **My training**: their hours, courses, due dates, history and the lessons for their courses. It shows no other person. A learner can change their password and [answer a lesson's questions](user-guide.md#review-a-learners-answers), and nothing else.
 
 1. **People > Transcript > Add sign-in.** Choose a username and a first password.
 2. Give them the password in person. They have to choose their own before anything opens.
