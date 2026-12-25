@@ -213,7 +213,7 @@ Workflow never changes the other apps’ records, so removing it loses nothing b
 
 - It never approves, orders, ships or pays for anything. The app that owns the record still decides.
 - It never changes another app’s files or opens another app’s database.
-- It cannot see customer invoices or credits, because Ledger keeps them private. A person confirms those tasks.
+- It cannot see customer invoices or credits, because Ledger keeps them private. Ledger can say whether a shipment still needs an invoice. Otherwise a person confirms those tasks.
 - It does not know about finished stock, work on the shop floor or anything an app has not shared.
 - It is not a hosted service. One computer runs it, and the team reaches it over your own network or VPN.
 

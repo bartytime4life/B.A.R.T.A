@@ -95,21 +95,23 @@ An older Sales does not keep that list. [A Sales export](setup.md#add-a-sales-ex
 | **Reconcile bill and payment evidence** | The bill’s amounts, status and payments do not add up | They agree | The bill’s due date |
 | **Bill needs a three-way review** | A bill differs from what was ordered and received. See [the limits](#how-much-difference-is-allowed) | The records agree | None |
 | **Bill lacks a known order** | A shared bill names no order, or one that does not exist | The bill is linked | None |
-| **Verify customer billing** | A sale shipped | **You confirm** that the customer was billed | Five days after it shipped |
+| **Invoice the shipment** | A sale shipped and Ledger says there are units left to invoice. High priority after five days | Everything on it is invoiced, or somebody closed the shipment in Ledger with a reason | Five days after it shipped |
+| **Verify customer billing** | A sale shipped and Ledger does not say whether it was invoiced | **You confirm** that the customer was billed, or Ledger says it is settled | Five days after it shipped |
 | **Check the customer credit decision** | A customer sent goods back | **You confirm** what was decided about the credit | Five days after they came back |
 | **Check the vendor’s credit** | Goods went back to a vendor | **You confirm** that the credit is in Ledger, or that a replacement is coming | None |
 | **Check billing for a cancelled shipment** | A shipment left and was then cancelled | It stays until someone closes it | None |
 | **Check credits for a cancelled return** | A customer return was recorded and then cancelled | It stays until someone closes it | None |
 
-Customer invoices and credits are private to Ledger, so Workflow cannot see whether you made one. That is why it asks.
+Customer invoices and credits are private to Ledger. Since December 2026 Ledger does say, for each shipment, whether it still needs an invoice. That takes **Settings → Shipping & Receiving → Share customers and read shipments** in Ledger. Without it, Workflow asks you.
 
-These come only from a report that [Operations](operations.md) saved with extra evidence for the same day, such as control totals from Ledger:
+These come from Ledger’s summary of its own books, which it shares after somebody chooses **Read orders** there. They can also come from a report that [Operations](operations.md) saved with extra evidence for the same day:
 
 | Task | Appears when | Finishes when |
 | --- | --- | --- |
-| **Payables control differs from unpaid bills** | The payables account and the unpaid bills have different totals | A later report shows they agree |
-| **Inventory control differs from stock valuation** | The inventory account and the value of the stock differ | The same |
-| **Sale shipment has no invoice** | A sale shipped more than five days ago and the evidence says it was not invoiced | A later report shows the invoice |
+| **Payables control differs from unpaid bills** | The payables account and the unpaid bills have different totals | They agree |
+| **Stock value differs from the books** | Purchasing’s stock, at its item costs, and the inventory account differ by more than both 1% and $5 | The difference is within that limit |
+| **Inventory control differs from stock valuation** | The extra evidence shows the two differ | A later report shows they agree |
+| **Sale shipment has no invoice** | The same as **Invoice the shipment**, for a sale that shipped before you began to use Workflow | It is invoiced or closed in Ledger |
 
 ## Payment approver
 
@@ -161,7 +163,7 @@ Billing, customer credit and damaged goods tasks only cover goods that moved fro
 
 ### What Workflow cannot see
 
-Some facts are not shared by any app, so no task can be based on them: customer invoices and credits, finished stock on the shelf, and builds that only refill safety stock. Workflow says so instead of guessing.
+Some facts are not shared by any app, so no task can be based on them: what is on customer invoices, credits, finished stock on the shelf, and builds that only refill safety stock. Workflow says so instead of guessing.
 
 ### The same facts, one task
 

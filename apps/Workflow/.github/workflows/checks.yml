@@ -57,7 +57,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: bartytime4life/Operations
-          ref: 2aa03c008aa9c693b4637213f9deadf6c6a8934c
+          ref: 712726c83595e48f722140fa4480e01bf3dbe464
           path: companions/Operations
           persist-credentials: false
       - uses: actions/checkout@v4
