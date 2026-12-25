@@ -91,15 +91,17 @@ Run **Install.cmd** while the computer is online. It downloads what is missing i
 
 Nobody can look up a password, and there is no reset link. That also means nobody can use one to get in.
 
+**If you are a manager with a recovery code,** select **Forgot your password?** on the sign-in page, then enter your username, the code and a new password. A code works once, so [make a new one](user-guide.md#for-managers) afterwards.
+
 **If there is another manager,** they open **Team**, select **Disable** next to your old name and **Add member** with a new username. Your old notes keep your old name. Your open tasks go back to the team, so take them again.
 
-**If you are the only manager,** you need to begin with a new list:
+**If you are the only manager and have no code,** you need to begin with a new list:
 
 1. [Stop Workflow](uninstall.md#stop-workflow).
 2. Rename the folder `.workflow` in your user folder to `.workflow old`. Do not delete it.
 3. Start Workflow and create a new manager account.
 
-Every task that comes from the other apps returns by itself. Notes, hand-overs, typed-in tasks and the other accounts do not. Afterwards, add a second person with **Manager** access, so that this cannot happen again.
+Every task that comes from the other apps returns by itself. Notes, hand-overs, typed-in tasks and the other accounts do not. Afterwards, make a recovery code or add a second person with **Manager** access, so that this cannot happen again.
 
 ## Tasks
 

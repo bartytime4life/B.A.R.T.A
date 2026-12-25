@@ -36,6 +36,7 @@ If Maintenance [sends tasks](setup.md#let-other-apps-send-tasks), everyone who c
 - People stay signed in for 8 hours at most. A restart of Workflow signs everyone out.
 - A manager can disable an account, which signs the person out at once.
 - Changing a password signs that person out on every device.
+- A manager can make a recovery code by entering the password. Workflow stores only a SHA-256 fingerprint of it. The code works once and signs that manager out everywhere else. Disabling the account cancels it.
 
 There is no two-step sign-in and no single sign-on. That is one more reason to keep Workflow inside your network.
 
