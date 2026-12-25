@@ -62,9 +62,10 @@ export function serve(store,demo,{origin,config=null}={}) {
       }
       let user=demo?{login:'demo',role:'owner'}:accounts.current(key)
       if(!demo && x?.action==='logout') { session(null); return send(200,{user:null}) }
-      if(!demo && ['setup','login'].includes(x?.action)) {
+      if(!demo && ['setup','login','recover'].includes(x?.action)) {
         if(x.action==='setup') need(!origin && accounts.empty(),'Setup already finished.',409)
-        user=x.action==='setup'?await accounts.create(x,true):await accounts.verify(x)
+        user=x.action==='setup'?await accounts.create(x,true):x.action==='recover'?await accounts.recover(x):await accounts.verify(x)
+        if(x.action==='recover') store.note(user.login,'recover','Signed in with a recovery code and chose a new password')
         session(user)
         x=undefined
       }
@@ -77,6 +78,7 @@ export function serve(store,demo,{origin,config=null}={}) {
       let reply={}
       if(x) {
         need(allowed(user.role,x.action),'Your account can’t do that. Ask an owner.',403)
+        if(x.action==='recovery') need(!demo,'The sample has no passwords.')
         if(['invite','toggle'].includes(x.action)) {
           need(!demo,'The sample has one account.')
           if(x.action==='invite') {
@@ -86,6 +88,9 @@ export function serve(store,demo,{origin,config=null}={}) {
             accounts.toggle(x,user)
             store.note(user.login,'toggle','Account '+x.login+(x.active?' enabled':' disabled'))
           }
+        } else if(x.action==='recovery') {
+          reply.code=await accounts.recoveryCode(x,user)
+          store.note(user.login,'recovery','Made a recovery code')
         } else if(x.action==='export') {
           reply.file=x.year?exportYear(store.read().reports.people[x.year],String(x.year)):exportRun(store.findRun(x.run),x.type,store.settings())
           store.note(user.login,'export',reply.file.name+(x.run?' from payroll #'+Number(x.run):''))
@@ -95,7 +100,7 @@ export function serve(store,demo,{origin,config=null}={}) {
         } else store.write(x,user.login)
       }
       send(200,{...store.read(),...reply,demo:!!demo,user,can:user.role==='owner'?null:permitted[user.role],workflow:config?{url:config.url}:null,
-        team:user.role==='owner' && !demo?accounts.list():[]})
+        team:user.role==='owner' && !demo?accounts.list():[],recovery:user.role==='owner' && !demo?accounts.recovery(user.login):null})
     } catch(e) {
       if(e instanceof Problem) return send(e.status,{error:e.message})
       if(e instanceof SyntaxError) return send(400,{error:'Invalid request.'})
