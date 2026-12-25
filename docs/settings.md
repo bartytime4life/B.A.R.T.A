@@ -70,7 +70,7 @@ The backup app has [one setting of its own](backups.md#if-you-do-not-use-sales-o
 
 **Other apps** opens each app at its usual address on this PC. If one is somewhere else, set its variable to an HTTPS address, or to one on this PC, with no slash at the end. For example, `OPERATIONS_LEDGER_URL=https://ledger.example.com`.
 
-The names are `OPERATIONS_` + `BARTA`, `SALES`, `DESK`, `PURCHASING`, `SHIPPING`, `LEDGER`, `WORKFLOW`, `MAINTENANCE`, `SAFETY`, `TRAINING`, `PAYROLL` or `PORTAL` + `_URL`.
+The names are `OPERATIONS_` + `BARTA`, `SALES`, `DESK`, `PURCHASING`, `SHIPPING`, `LEDGER`, `SUPPORT`, `WORKFLOW`, `MAINTENANCE`, `SAFETY`, `TRAINING`, `PAYROLL` or `PORTAL` + `_URL`.
 
 ## Files and folders
 

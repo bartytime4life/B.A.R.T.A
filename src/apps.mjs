@@ -9,6 +9,7 @@ const known = [
   ['purchasing', 'Purchasing', 4320, 'Requests, purchase orders and receipts'],
   ['shipping', 'Shipping & Receiving', 4340, 'Arrivals, shipments and returns'],
   ['ledger', 'Ledger', 8766, 'Bills, invoices, payments and the books'],
+  ['support', 'Product Support', 4440, 'Warranties, known issues and customer cases'],
   ['workflow', 'Workflow', 4370, 'Tasks for the team, findings included'],
   ['maintenance', 'Maintenance', 4388, 'Machines, repairs and spare parts'],
   ['safety', 'Compliance & Safety', 4410, 'Inspections and what is due'],
