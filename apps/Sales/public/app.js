@@ -385,7 +385,8 @@ function connections() {
       <div class="card info-card"><div class="between"><div class="pair"><span class="symbol">${icon('connections')}</span><h3>Workflow</h3></div>
         ${openApp('workflow')}</div>
         <div class="row status">${badge('optional',data.links.workflow?'Launch link':'Optional')}</div>
-        <p class="muted">Copy a sent order’s reference into Order progress in Workflow to follow tasks across the team. Workflow reads the same published files.</p>
+        <p class="muted">Copy a sent order’s reference into Order progress in Workflow to follow tasks across the team. Workflow reads the same published files and reminds the team of confirmed orders that were not sent.</p>
+        ${data.sharingIssue?`<div class="message warn">${esc(data.sharingIssue)}</div>`:''}
         ${!data.demo&&!data.links.workflow?'<p class="check-note">Set SALES_WORKFLOW_URL on the host to add a private link.</p>':''}</div>
     </section>`;
 }
