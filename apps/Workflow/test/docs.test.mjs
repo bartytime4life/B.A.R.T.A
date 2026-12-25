@@ -40,7 +40,7 @@ test('every guide is on the wiki and in the list of guides', () => {
 test('the settings guide names every setting and invents none', () => {
   const code = ['server.mjs', 'lib/config.mjs', 'lib/central-backup.mjs', 'local-qwen.cjs'].map(read).join('\n');
   const settings = new Set([...code.matchAll(/env\.((?:WORKFLOW|CENTRAL|SUITE)_[A-Z_]+)/g)].map(m => m[1]));
-  for (const app of ['SALES', 'DESK', 'PURCHASING', 'SHIPPING', 'LEDGER', 'OPERATIONS']) settings.add(`WORKFLOW_${app}_URL`);
+  for (const app of ['SALES', 'DESK', 'PURCHASING', 'SHIPPING', 'LEDGER', 'OPERATIONS', 'MAINTENANCE', 'SAFETY', 'TRAINING', 'PAYROLL', 'PORTAL', 'BARTA']) settings.add(`WORKFLOW_${app}_URL`);
   const described = new Set([...read('docs/settings.md').matchAll(/`((?:WORKFLOW|CENTRAL|SUITE)_[A-Z_]+)`/g)].map(m => m[1]));
   assert.deepEqual([...described].sort(), [...settings].sort());
 });
@@ -51,7 +51,7 @@ test('the task guide describes every task', () => {
   const unseen = new Set(['Release date passed', 'Receipt awaits a bill', 'Arrival lacks a published receipt link',
     kinds.bill.title, kinds.bill_hold.title]);
   const names = new Set([
-    ...['lib/steps.mjs', 'lib/payables.mjs', 'lib/sales.mjs'].flatMap(file => [...read(file).matchAll(/\btitle ?[:=] ?([^,;]+)/g)]
+    ...['lib/steps.mjs', 'lib/payables.mjs', 'lib/sales.mjs', 'lib/waiting.mjs'].flatMap(file => [...read(file).matchAll(/\btitle ?[:=] ?([^,;]+)/g)]
       .flatMap(([, value]) => [...value.matchAll(/'([A-Z][^']+)'/g)].map(m => m[1].trim()))),
     ...[...read('src/reconcile.mjs').matchAll(/flag\('\w+', '([^']+)'/g)].map(m => m[1]),
     ...[...read('lib/project.mjs').matchAll(/id: 'coverage:\w+'[^}]*?title: '([^']+)'/g)].map(m => m[1])

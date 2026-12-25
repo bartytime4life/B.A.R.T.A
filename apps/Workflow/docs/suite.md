@@ -13,9 +13,9 @@ Workflow is one of the apps that run a small manufacturer or workshop together. 
 
 | App | Its job | What Workflow gets from it | Its guide |
 | --- | --- | --- | --- |
-| **Sales** | Quotes and customer orders | The order number on each sale, through Demand Desk. [An export](setup.md#add-a-sales-export) adds orders that were not sent yet | [Sales wiki](https://github.com/bartytime4life/Sales/wiki) |
-| **Production Demand Desk** | Plans production and works out which parts are needed | Sales, needed parts and counted returns | [Demand Desk wiki](https://github.com/bartytime4life/production-demand-desk/wiki) |
-| **Purchasing Manager** | Requests, approvals, orders, receipts and stock | Requests, orders, receipts and vendor names | [Purchasing wiki](https://github.com/bartytime4life/purchasing-manager/wiki) |
+| **Sales** | Quotes and customer orders | The order number on each sale, through Demand Desk, and a list of confirmed orders that were not sent yet | [Sales wiki](https://github.com/bartytime4life/Sales/wiki) |
+| **Production Demand Desk** | Plans production and works out which parts are needed | Sales, needed parts, what is left to build and counted returns | [Demand Desk wiki](https://github.com/bartytime4life/production-demand-desk/wiki) |
+| **Purchasing Manager** | Requests, approvals, orders, receipts and stock | Requests, orders, approvals still needed, stock counts to approve, receipts and vendor names | [Purchasing wiki](https://github.com/bartytime4life/purchasing-manager/wiki) |
 | **Shipping & Receiving** | What arrives at the dock and what leaves it | Arrivals, returns and shipments | [Shipping wiki](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/wiki) |
 | **Ledger**, in the Accounting repository | Bills, invoices and payments | Vendor bills for shared orders, payments, and customer names if you choose | [Ledger guides](https://github.com/bartytime4life/Accounting/blob/main/docs/README.md) |
 | **Operations** | Compares the records and lists what disagrees | The same checks, which are built into Workflow | [Operations wiki](https://github.com/bartytime4life/Operations/wiki) |
@@ -44,11 +44,11 @@ Start with what you have. When another app starts sharing, its tasks appear by t
 
 | Step | Record | App | Task in Workflow while it waits |
 | ---: | --- | --- | --- |
-| 1 | `SO-` Customer order | Sales | Check booking, with a Sales export |
-| 2 | `DS-` Sale to fulfill | Demand Desk | Pack and ship sale |
+| 1 | `SO-` Customer order | Sales | Send order to Demand Desk |
+| 2 | `DS-` Sale to fulfill | Demand Desk | Build finished goods, then Pack and ship sale |
 | 3 | `MR-` Parts needed | Demand Desk | Request parts |
 | 4 | `PR-` Purchase request | Purchasing | Review purchase request, then Create purchase order |
-| 5 | `PO-` Purchase order | Purchasing | Submit draft order, Review purchase order, Chase late delivery |
+| 5 | `PO-` Purchase order | Purchasing | Submit draft order, Review purchase order, Issue approved order, Chase late delivery |
 | 6 | `AV-` Arrival | Shipping | Match a dock arrival |
 | 7 | `GR-` Receipt into stock | Purchasing | Check the receipt for an unlinked bill |
 | 8 | `VI-` Vendor bill | Ledger | Review the vendor bill match, Verify the vendor bill balance |
@@ -63,7 +63,7 @@ There are four kinds of connection, and each one works without the others.
 
 ### The shared folder
 
-This is the one that matters most. Four apps publish their records into one folder on your computer. Workflow and Operations read them.
+This is the one that matters most. Four apps publish their records into one folder on your computer, and Sales adds a list of orders that wait to be sent. Workflow and Operations read them.
 
 ```text
 C:\SiteData
@@ -73,6 +73,7 @@ C:\SiteData
 │   ├── purchasing       published by Purchasing Manager
 │   ├── shipping         published by Shipping & Receiving
 │   └── ledger           published by Ledger
+├── sales                orders waiting to be sent, listed by Sales
 └── reconcile            reports saved by Operations
 ```
 
@@ -118,7 +119,12 @@ A link opens the other app in a new tab. It carries no data, and people sign in 
 | Shipping & Receiving | None | `WORKFLOW_SHIPPING_URL` |
 | Ledger | None | `WORKFLOW_LEDGER_URL` |
 | Operations | None | `WORKFLOW_OPERATIONS_URL` |
-| Continuing Education & Training | `TRAINING_WORKFLOW_URL` | None |
+| Maintenance | None | `WORKFLOW_MAINTENANCE_URL` |
+| Compliance & Safety | None | `WORKFLOW_SAFETY_URL` |
+| Continuing Education & Training | `TRAINING_WORKFLOW_URL` | `WORKFLOW_TRAINING_URL` |
+| Payroll | None | `WORKFLOW_PAYROLL_URL` |
+| Employee Portal | None | `WORKFLOW_PORTAL_URL` |
+| B.A.R.T.A | None | `WORKFLOW_BARTA_URL` |
 
 On the computer that runs everything, the links work without any settings. Once people use a private web address, only the links you set are shown. [Link the apps to each other](setup.md#link-the-apps-to-each-other) explains when to set them.
 

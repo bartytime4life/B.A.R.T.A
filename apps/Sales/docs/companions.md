@@ -13,7 +13,7 @@ Run one copy of each service on the same computer. Keep the databases and shared
 1. Reuse the existing site folder. For a new installation create a folder such as `C:\SiteData` or `/srv/site-data` outside every checkout, web root and synced folder. Copy the [site example](https://github.com/bartytime4life/Operations/blob/main/docs/alignment/site.example.json) to `site.json` there. Set a unique site ID, business name, USD and the business time zone. Use the same settings in each app.
 2. Before moving existing records, stop the apps, take backups and follow the [migration guide](https://github.com/bartytime4life/Operations/blob/main/docs/alignment/data-root.md#moving-an-existing-installation-into-a-data-root). Check for older database overrides. Avoid starting a second empty set of books or changing the site ID of existing feeds.
 3. Set each folder variable below to the **same absolute path** in the corresponding server process. Use a separate terminal or service configuration for each app. Start each from its own repository with Node 24 or, for Ledger, its Python 3.11+ virtual environment and installed requirements. The Ledger command runs the online edition directly on the host.
-4. Keep `SALES_HOME` and `WORKFLOW_HOME` separate from one another and from the shared folder. They default to `.sales` and `.workflow` under the server user's home directory. Both apps remember the first connected site ID. Give them read access to the site file, published outboxes and saved reports. Keep data, credentials and backups outside the web root.
+4. Keep `SALES_HOME` and `WORKFLOW_HOME` separate from one another and from the shared folder. They default to `.sales` and `.workflow` under the server user's home directory. Both apps remember the first connected site ID. Give them read access to the site file, published outboxes and saved reports, and let Sales write to the folder `sales` in the site folder. Keep data, credentials and backups outside the web root.
 
 | Service | Folder variable | Start command | Local port |
 | --- | --- | --- | --- |
@@ -97,7 +97,9 @@ Leave out `SALES_DESK_ID` to read the other apps without sending orders. **Conne
 
 ### Optional checks before Desk publishes
 
-For booking reminders in a recent Workflow installation, export the order list from Sales. Save the original CSV in a private local folder outside the repositories, shared site and web root. Set `WORKFLOW_SALES_CSV` to that file’s absolute path in the Workflow process. It contains customer details and prices. Limit access to the appropriate users and use only the matching site’s export.
+Workflow reminds the team of confirmed orders and interrupted handoffs by itself when both apps use the same site folder. Sales [lists those orders](how-it-works.md#what-sales-shares) in the folder `sales` there, so its account needs permission to write to that folder.
+
+The CSV described here is only for a Workflow that cannot read that file, such as one on an older version. Export the order list from Sales. Save the original CSV in a private local folder outside the repositories, shared site and web root. Set `WORKFLOW_SALES_CSV` to that file’s absolute path in the Workflow process. It contains customer details and prices. Limit access to the appropriate users and use only the matching site’s export.
 
 Workflow can flag confirmed orders and interrupted handoffs from this snapshot. Export again after changes and refresh Workflow. A filtered export can leave orders out, so verify each order in Sales and Desk before sending or retrying. Shared order progress after publication works without a CSV.
 

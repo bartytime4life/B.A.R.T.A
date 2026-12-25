@@ -106,7 +106,7 @@ export function buildServer(config) {
     // Use saved Operations findings only for matching inputs. A missing or
     // outdated summary can be recomputed locally without writing to the site.
     const checkedReport = found.state === 'invalid' ? null : stale || !report ? current : report;
-    const work = integrate(snapshot,current,{today,since,checkedReport,salesFile:config.salesFile});
+    const work = integrate(snapshot,current,{today,since,checkedReport,salesFile:config.salesFile,root:demo ? null : root});
     board.sync(work);
     const { name, time_zone } = snapshot.site;
     const feeds = Object.fromEntries(Object.entries(snapshot.feeds).map(([m, f]) =>
@@ -114,11 +114,12 @@ export function buildServer(config) {
     feeds.operations = { state:found.state, records:report?.findings.length ?? 0, latestAt:report?.today ?? null, issue:found.issue, types:[],
       // Say so when the other apps have published since Operations last looked.
       stale, computed:checkedReport === current };
-    const csv = work.salesExport;
-    feeds.sales = {state:demo ? 'sample' : csv?.state === 'invalid' ? 'invalid' :
-        csv ? 'exported' : work.salesCount ? 'linked' : 'missing',
-      references:work.salesCount, records:csv?.count ?? null, types:[],
-      issue:csv?.state === 'invalid' ? 'Replace the Sales CSV with an original export for this site.' : null};
+    const csv = work.salesExport, { waiting } = work;
+    feeds.sales = {state:demo ? 'sample' : [csv?.state,waiting?.state].includes('invalid') ? 'invalid' :
+        waiting ? 'shared' : csv ? 'exported' : work.salesCount ? 'linked' : 'missing',
+      references:work.salesCount, records:csv?.count ?? null, waiting:waiting?.count ?? null, types:[],
+      issue:waiting?.state === 'invalid' ? 'Workflow cannot read the list of waiting orders. Open Sales to write it again.' :
+        csv?.state === 'invalid' ? 'Replace the Sales CSV with an original export for this site.' : null};
     cache = { site:{ site:site.site, name, time_zone }, today, feeds, sales:work.sales };
     cachedAt = Date.now();
     return cache;

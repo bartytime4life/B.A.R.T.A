@@ -10,6 +10,7 @@ This page is for the person who decides whether Sales can hold your customer and
 | --- | --- | --- |
 | Quotes, orders, accounts | In the database on your host | You export, print or back up |
 | Confirmed order lines | Go to Demand Desk **on the same computer** | You press **Send to Desk** |
+| Reference, stage and due date of orders that wait to be sent | In the shared site folder, for Workflow | An app or person on the host reads that folder |
 | Backups | On the host | You turn on a cloud folder or copy them |
 | Unsaved drafts | In the browser, and on the host in suite installs | You connect Google Drive for drafts |
 

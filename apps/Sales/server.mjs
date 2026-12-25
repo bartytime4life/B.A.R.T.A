@@ -14,6 +14,7 @@ import { configuration } from './lib/config.mjs';
 import { setupSummary } from './lib/setup.mjs';
 import { readFeeds, readSite } from './lib/feeds.mjs';
 import { seed } from './lib/demo.mjs';
+import { shareWaiting } from './lib/waiting.mjs';
 
 const files = new Map([['/', ['index.html','text/html']], ['/style.css',['style.css','text/css']],
   ['/insights.js',['insights.js','text/javascript']], ['/help.js',['help.js','text/javascript']],
@@ -76,6 +77,9 @@ export function buildServer(config) {
     orders = new Orders(db);
     if (demo) sample = seed(orders);
   } catch (error) { db.close(); throw error; }
+
+  const share = () => site && !demo ? shareWaiting(root, site, orders.list()) : null;
+  share();
 
   let cache, cachedAt = 0;
   function snapshot(fresh = false) {
@@ -140,7 +144,7 @@ export function buildServer(config) {
         const data = snapshot(route === '/api/refresh');
         const { sales, shipments, customerReturns, requirements, purchases, ...publicData } = data;
         return send({ ...publicData, user, demo:!!demo, links:config.links ?? {}, setup:setupSummary(config,data),
-          deskId: desk?.deskId || null, orders:orders.list().map(o => tracked(o,data)),
+          sharingIssue:share(), deskId: desk?.deskId || null, orders:orders.list().map(o => tracked(o,data)),
           team:user.role === 'manager' ? accounts.list() : [] });
       }
       if (!post && /^\/api\/history\/SO-\d+$/.test(route)) return send(orders.history(route.split('/').pop()));
@@ -159,9 +163,11 @@ export function buildServer(config) {
         requireThat(user.role !== 'viewer', 'Read-only access.', 403);
         const data = snapshot(true);
         let order;
-        if (input.action === 'create') order = orders.create(input, user.login, data);
-        else if (input.action === 'send') order = await orders.send(input, user.login, data, desk);
-        else order = orders.change(input, user.login, data);
+        try {
+          if (input.action === 'create') order = orders.create(input, user.login, data);
+          else if (input.action === 'send') order = await orders.send(input, user.login, data, desk);
+          else order = orders.change(input, user.login, data);
+        } finally { share(); }
         return send({ id:order.id, version:order.version, stage:order.stage, issue:order.issue });
       }
       throw new Problem('Not found.', 404);

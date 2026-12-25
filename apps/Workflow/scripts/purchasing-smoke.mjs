@@ -7,6 +7,8 @@ import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { sourceFor } from '../lib/source.mjs';
+import { integrate } from '../lib/integration.mjs';
+import { buildReport } from '../src/report.mjs';
 
 const parent = resolve(process.argv[2] ?? join(import.meta.dirname, '../..'));
 const operations = join(parent, 'Operations');
@@ -92,15 +94,29 @@ async function run(root, sql) {
     }
   }
 
+  // What the team sees. An older Purchasing does not say how many approvals are needed.
+  function step(title, detail) {
+    const snapshot = readSnapshot(root), live = buildReport(snapshot);
+    const po = snapshot.events.findLast(e => e.id === id).record;
+    if (!Object.hasOwn(po, 'approvals_required')) return;
+    const steps = integrate(snapshot, live, { today:live.today, since:'2000-01-01' }).steps
+      .filter(s => ['approve','issue'].includes(s.kind) && s.refs.includes(id));
+    assert.deepEqual(steps.map(s => s.title), [title]);
+    assert.match(steps[0].detail, detail);
+  }
+
   verify('Draft', 'draft', 0, 0, 'approval');
   transition(buyer, 'Pending approval');
   verify('Pending approval', 'pending_approval', 0, 0, 'approval');
+  step('Review purchase order', /0 of 2 approvals/);
   transition(first, 'Approved');
   verify('Pending approval', 'pending_approval', 1, 0, 'approval');
+  step('Give the next approval', /1 of 2 approvals/);
   assert.throws(() => transition(first, 'Approved'), { status: 403 });
   transition(second, 'Approved');
-  // The published contract does not distinguish approved from pending until issue.
+  // The published status stays the same until issue. Newer files also say that it is approved.
   verify('Approved', 'pending_approval', 2, 0, 'approval');
+  step('Issue approved order', /not issued/);
   transition(buyer, 'Issued');
   verify('Issued', 'issued', 2, 0, 'inbound');
   receive(4);

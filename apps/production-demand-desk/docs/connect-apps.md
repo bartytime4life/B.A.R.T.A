@@ -39,6 +39,7 @@ The desk plans production. Each of the other apps does its own part, and they sh
 | [Ledger](https://github.com/bartytime4life/Accounting) | The customer list and a [purchasing budget](#budget-from-ledger) | Agreed prices, for invoices |
 | [Operations](https://github.com/bartytime4life/Operations) | Nothing. It only checks the shared files | Sales and requirements to compare with the other apps |
 | [Workflow](https://github.com/bartytime4life/Workflow) | Reads the shared files without changing the plan | Shared records for team tasks |
+| [Product Support](https://github.com/bartytime4life/product-line-customer-support-) | Nothing. It only reads the shared files | Orders to show beside a customer's case |
 
 These apps belong to the suite but share nothing with the desk directly. Each keeps its own records.
 
@@ -135,6 +136,8 @@ After that, saved changes are published within a minute, or right away with **Pu
 | Sale | `confirmed`, `fulfilled` when every unit is out, or `cancelled` |
 | Forecast | `draft` while it is only a forecast, `fulfilled` when sales reach it, or `cancelled` when it is removed or its week passes |
 | Material requirement | `open`, `covered` by stock and purchase orders, or `cancelled` |
+
+A sale or forecast that still has something to build lists it in `builds`: the quantity, and the Mondays of the weeks it should start and be ready. Finished stock above the safety level goes to the earliest demand first. Units the plan has no room for, or that are on engineering hold, have no dates. The list goes away once the finished units are recorded. Builds that only refill safety stock, and subassemblies, are not listed. Workflow turns the lists into tasks for the planner.
 
 Each requirement says in `stock_from` whose stock and orders were already subtracted: `purchasing` when the desk [uses Purchasing Manager's](#stock-and-orders-from-purchasing-manager), otherwise `desk`. It lists the `DS-` numbers it is for. The list is empty when only safety stock or a locked production order needs the item. Every version names the account that made the change. It says `desk` for changes made without a signed-in person, such as register sales.
 

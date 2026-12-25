@@ -51,7 +51,7 @@ Without a service, put the setting in front of the command: `WORKFLOW_DATA_ROOT=
 | Setting | Usual value | What it does |
 | --- | --- | --- |
 | `WORKFLOW_DATA_ROOT` | Not set | The full path of the shared site folder. Without it, Workflow only has the tasks you type in |
-| `WORKFLOW_SALES_CSV` | Not set | The full path of an order list exported from Sales. It needs `WORKFLOW_DATA_ROOT` as well. See [add a Sales export](setup.md#add-a-sales-export) |
+| `WORKFLOW_SALES_CSV` | Not set | The full path of an order list exported from Sales. It needs `WORKFLOW_DATA_ROOT` as well. Only for an older Sales that does not share its own list. See [add a Sales export](setup.md#add-a-sales-export) |
 
 On Windows, **Connect the apps** in the Start menu [saves `WORKFLOW_DATA_ROOT` for you](setup.md#on-windows-with-one-shortcut), together with the matching setting of every other app.
 
@@ -88,6 +88,12 @@ These decide where the **Open** links lead. Without `WORKFLOW_ORIGIN`, they lead
 | `WORKFLOW_SHIPPING_URL` | Shipping & Receiving | `http://127.0.0.1:4340` |
 | `WORKFLOW_LEDGER_URL` | Ledger | `http://127.0.0.1:8766` |
 | `WORKFLOW_OPERATIONS_URL` | Operations | `http://127.0.0.1:4350` |
+| `WORKFLOW_MAINTENANCE_URL` | Maintenance | `http://127.0.0.1:4388` |
+| `WORKFLOW_SAFETY_URL` | Compliance & Safety | `http://127.0.0.1:4410` |
+| `WORKFLOW_TRAINING_URL` | Continuing Education & Training | `http://127.0.0.1:4400` |
+| `WORKFLOW_PAYROLL_URL` | Payroll | `http://127.0.0.1:4420` |
+| `WORKFLOW_PORTAL_URL` | Employee Portal | `http://127.0.0.1:4430` |
+| `WORKFLOW_BARTA_URL` | B.A.R.T.A, the page that starts every app | `http://127.0.0.1:4300` |
 
 A value has to be an HTTPS address without a path or a slash at the end.
 
