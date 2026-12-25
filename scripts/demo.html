@@ -1,0 +1,106 @@
+<!doctype html>
+<!-- docs/demo.html is written by scripts/demo.mjs. Change scripts/demo.html and run: node scripts/demo.mjs -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payroll · Who may approve Friday’s payroll?</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#103c34;--accent:#10674f;--wash:#e3f4e4}
+body{margin:0;background:#f4f6f5;color:var(--ink);font:17px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1010px;margin:auto;padding:32px}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{font-size:21px;font-weight:700;margin-bottom:22px}
+small{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;font-weight:700}
+article{background:white;border-radius:22px;overflow:hidden;box-shadow:0 10px 40px #183e3810;border:1px solid #dce5e2}
+.hero{background:var(--ink);color:white;padding:36px 5%}
+.hero small{color:var(--wash)}
+h1{font-size:clamp(32px,5vw,49px);letter-spacing:-.04em;line-height:1.08;max-width:700px;margin:12px 0}
+h2{font-size:20px;margin:0 0 6px}
+p{margin:8px 0 0}
+.hero p{max-width:680px;color:#eef5f4}
+.split{padding:5%;display:grid;grid-template-columns:1fr 1.05fr;gap:6%;align-items:start}
+label{display:block;font-weight:650;margin:16px 0 4px}
+.tick{display:flex;gap:10px;align-items:start;cursor:pointer}
+.tick input{width:20px;height:20px;margin:3px 0 0;accent-color:var(--accent)}
+input[type=range]{width:100%;height:30px;accent-color:var(--accent);cursor:pointer;margin:0}
+button,a{font:inherit;font-weight:650;color:var(--accent)}
+button{border:1px solid #bed0cb;background:white;padding:10px 16px;border-radius:10px;cursor:pointer;font-size:15px}
+button:hover{color:white;background:var(--accent);border-color:var(--accent)}
+:focus-visible{outline:3px solid #c2701a;outline-offset:3px}
+aside{background:var(--wash);padding:22px;border-radius:16px}
+output{display:block}
+#net{font-size:42px;letter-spacing:-.04em;font-weight:700;line-height:1.2;margin:4px 0 10px}
+.row{padding:5px 0;font-size:15px;border-top:1px solid #c5dfcd;font-variant-numeric:tabular-nums}
+.approve{border-top:1px solid #dce5e2;padding:24px 5% 30px}
+.approve>div{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+#answer{padding:14px 18px;border-radius:12px;background:#eef2f1;min-height:56px}
+#answer.no{background:#fceae7;color:#8a231b}
+#answer.yes{background:#ddf5e9;color:#0d553e}
+footer{margin:20px 0;font-size:14px;color:#465c62}
+footer p{max-width:62ch}
+@media(max-width:720px){main{padding:16px}.split{grid-template-columns:1fr;gap:24px;padding-block:24px}.hero{padding-block:24px}aside{padding:16px}#net{font-size:34px}header{margin-bottom:12px}}
+</style>
+<main>
+<header>Payroll <small>Interactive sample</small></header>
+<article>
+<div class="hero">
+<small>Smoky Hill Cycles · payday December 18, 2026</small>
+<h1>Who may approve Friday’s payroll?</h1>
+<p>Jordan entered the hours of Theo Grant, an assembler paid by the hour. Change the second week and the pay rate, then try to approve it.</p>
+</div>
+<div class="split">
+<div>
+<h2>What Jordan enters</h2>
+<label for="hours">Week of December 7: <span id="shown"></span> hours</label>
+<input id="hours" type="range" min="30" max="55" step="0.5" value="44">
+<p>The week of November 30 stays at 40 hours.</p>
+<label class="tick"><input id="raise" type="checkbox" checked><span>A raise from $19.75 to $20.50 an hour starts with this payroll</span></label>
+</div>
+<aside aria-live="polite" aria-atomic="true">
+<small>Take-home pay</small>
+<output id="net"></output>
+<div id="lines"></div>
+</aside>
+</div>
+<div class="approve">
+<h2>Approve it</h2>
+<div><button data-who="Jordan">Approve as Jordan, who prepared it</button><button data-who="Morgan">Approve as Morgan, who did not</button></div>
+<output id="answer" aria-live="polite">Nobody has approved this payroll yet.</output>
+</div>
+</article>
+<footer><p>Made-up people. The page works offline and does its arithmetic with the app’s own code. Here the state tax is a sample 4.5%. Payroll holds no state tables, moves no money and files no forms.</p><a href="https://github.com/bartytime4life/Payroll">About Payroll</a></footer>
+</main>
+<script type="module">
+/*CODE*/
+
+const $=s=>document.querySelector(s)
+const settings={futa:600,suta:1750,sutaBase:1400000}
+const tax={status:'single',step2:false,exempt:false,credits:0,other:0,deductions:0,extra:0,state:{method:'percent',name:'Sample state',percent:4500}}
+let row
+function show() {
+  const hours=Math.round($('#hours').value*100), rate=$('#raise').checked?2050:1975
+  row=calculate({payday:'2026-12-18',frequency:'biweekly',regular:true,pay:{kind:'hourly',rate},tax,entry:{},deductions:[],taken:{},settings,
+    weeks:[{start:'2026-11-30',hours:4000,rate},{start:'2026-12-07',hours,rate}],ytd:{...zeros(),fit:1}})
+  $('#shown').textContent=hours/100
+  $('#net').textContent=money(row.net)
+  $('#lines').replaceChildren(...[...row.lines.map(l=>[l.label+', '+l.hours/100+' hours',money(l.amount)]),['Gross pay',money(row.gross)],['Federal income tax',money(-row.fit)],
+    ['Social Security and Medicare',money(-row.ss-row.medicare)],['State income tax',money(-row.state)]].map(cells=>{
+    const line=document.createElement('div')
+    line.className='row'
+    line.append(...cells.map(text=>Object.assign(document.createElement('span'),{textContent:text})))
+    return line
+  }))
+  $('#answer').className=''
+  $('#answer').textContent='Nobody has approved this payroll yet.'
+}
+$('#hours').oninput=$('#raise').onchange=show
+for(const button of document.querySelectorAll('[data-who]')) button.onclick=()=>{
+  const own=button.dataset.who==='Jordan', raise=$('#raise').checked
+  $('#answer').className=own?'no':'yes'
+  $('#answer').textContent=own?'Refused. Jordan helped prepare this payroll, so someone else has to approve it.'
+    :(raise?'Payroll first shows Morgan: “Theo Grant: pay from $19.75 to $20.50 an hour, entered by jordan.” Morgan checks the signed letter. ':'')+'Approved. It can’t be changed now, only reversed.'
+}
+show()
+</script>
+</html>

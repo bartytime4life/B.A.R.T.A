@@ -1,0 +1,396 @@
+<!doctype html>
+<!-- docs/demo.html is written by scripts/demo.mjs. Change scripts/demo.html and run: node scripts/demo.mjs -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payroll · Who may approve Friday’s payroll?</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#103c34;--accent:#10674f;--wash:#e3f4e4}
+body{margin:0;background:#f4f6f5;color:var(--ink);font:17px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1010px;margin:auto;padding:32px}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{font-size:21px;font-weight:700;margin-bottom:22px}
+small{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;font-weight:700}
+article{background:white;border-radius:22px;overflow:hidden;box-shadow:0 10px 40px #183e3810;border:1px solid #dce5e2}
+.hero{background:var(--ink);color:white;padding:36px 5%}
+.hero small{color:var(--wash)}
+h1{font-size:clamp(32px,5vw,49px);letter-spacing:-.04em;line-height:1.08;max-width:700px;margin:12px 0}
+h2{font-size:20px;margin:0 0 6px}
+p{margin:8px 0 0}
+.hero p{max-width:680px;color:#eef5f4}
+.split{padding:5%;display:grid;grid-template-columns:1fr 1.05fr;gap:6%;align-items:start}
+label{display:block;font-weight:650;margin:16px 0 4px}
+.tick{display:flex;gap:10px;align-items:start;cursor:pointer}
+.tick input{width:20px;height:20px;margin:3px 0 0;accent-color:var(--accent)}
+input[type=range]{width:100%;height:30px;accent-color:var(--accent);cursor:pointer;margin:0}
+button,a{font:inherit;font-weight:650;color:var(--accent)}
+button{border:1px solid #bed0cb;background:white;padding:10px 16px;border-radius:10px;cursor:pointer;font-size:15px}
+button:hover{color:white;background:var(--accent);border-color:var(--accent)}
+:focus-visible{outline:3px solid #c2701a;outline-offset:3px}
+aside{background:var(--wash);padding:22px;border-radius:16px}
+output{display:block}
+#net{font-size:42px;letter-spacing:-.04em;font-weight:700;line-height:1.2;margin:4px 0 10px}
+.row{padding:5px 0;font-size:15px;border-top:1px solid #c5dfcd;font-variant-numeric:tabular-nums}
+.approve{border-top:1px solid #dce5e2;padding:24px 5% 30px}
+.approve>div{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+#answer{padding:14px 18px;border-radius:12px;background:#eef2f1;min-height:56px}
+#answer.no{background:#fceae7;color:#8a231b}
+#answer.yes{background:#ddf5e9;color:#0d553e}
+footer{margin:20px 0;font-size:14px;color:#465c62}
+footer p{max-width:62ch}
+@media(max-width:720px){main{padding:16px}.split{grid-template-columns:1fr;gap:24px;padding-block:24px}.hero{padding-block:24px}aside{padding:16px}#net{font-size:34px}header{margin-bottom:12px}}
+</style>
+<main>
+<header>Payroll <small>Interactive sample</small></header>
+<article>
+<div class="hero">
+<small>Smoky Hill Cycles · payday December 18, 2026</small>
+<h1>Who may approve Friday’s payroll?</h1>
+<p>Jordan entered the hours of Theo Grant, an assembler paid by the hour. Change the second week and the pay rate, then try to approve it.</p>
+</div>
+<div class="split">
+<div>
+<h2>What Jordan enters</h2>
+<label for="hours">Week of December 7: <span id="shown"></span> hours</label>
+<input id="hours" type="range" min="30" max="55" step="0.5" value="44">
+<p>The week of November 30 stays at 40 hours.</p>
+<label class="tick"><input id="raise" type="checkbox" checked><span>A raise from $19.75 to $20.50 an hour starts with this payroll</span></label>
+</div>
+<aside aria-live="polite" aria-atomic="true">
+<small>Take-home pay</small>
+<output id="net"></output>
+<div id="lines"></div>
+</aside>
+</div>
+<div class="approve">
+<h2>Approve it</h2>
+<div><button data-who="Jordan">Approve as Jordan, who prepared it</button><button data-who="Morgan">Approve as Morgan, who did not</button></div>
+<output id="answer" aria-live="polite">Nobody has approved this payroll yet.</output>
+</div>
+</article>
+<footer><p>Made-up people. The page works offline and does its arithmetic with the app’s own code. Here the state tax is a sample 4.5%. Payroll holds no state tables, moves no money and files no forms.</p><a href="https://github.com/bartytime4life/Payroll">About Payroll</a></footer>
+</main>
+<script type="module">
+// lib/problem.mjs
+// An error whose message is safe to show to the person who made the request.
+class Problem extends Error {
+  constructor(message,status=400) { super(message); this.status=status }
+}
+function need(ok,message,status) {
+  if(!ok) throw new Problem(message,status)
+}
+
+// public/domain.js
+// Shared by the server and the browser. Money is whole cents and hours are
+// hundredths of an hour, so nothing here adds up fractions.
+function localDay(date=new Date()) {
+  return new Date(date-date.getTimezoneOffset()*60000).toISOString().slice(0,10)
+}
+function shift(day,days) {
+  const date=new Date(day+'T00:00:00Z')
+  date.setUTCDate(date.getUTCDate()+days)
+  return date.toISOString().slice(0,10)
+}
+const weekday=day=>new Date(day+'T00:00:00Z').getUTCDay()
+const monthEnd=day=>new Date(Date.UTC(+day.slice(0,4),+day.slice(5,7),0)).toISOString().slice(0,10)
+const daysBetween=(from,to)=>Math.round((Date.parse(to)-Date.parse(from))/86400000)
+
+const periods={weekly:52,biweekly:26,semimonthly:24,monthly:12}
+const frequencies={weekly:'Every week',biweekly:'Every two weeks',semimonthly:'Twice a month',monthly:'Once a month'}
+const filingStatuses={single:'Single or married filing separately',joint:'Married filing jointly',head:'Head of household'}
+const deductionKinds={
+  cafeteria:'Before all taxes (Section 125 health, HSA)',
+  deferral:'Before income tax only (401(k), 403(b))',
+  after:'After taxes (Roth, garnishment, loan)'
+}
+const roles={
+  owner:'Everything, including settings and accounts',
+  preparer:'People, hours and submitting payroll',
+  approver:'Reviews and approves payroll',
+  viewer:'Reads and exports, for an accountant'
+}
+const runStates={draft:'Draft',review:'Waiting for approval',approved:'Approved',paid:'Paid'}
+const timeOff={pto:'Paid time off',sick:'Sick',holiday:'Holiday'}
+
+const money=cents=>(cents<0?'−':'')+'$'+(Math.abs(cents)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
+const plain=cents=>(cents/100).toFixed(2)
+
+// The workweeks that end inside a pay period. Overtime belongs to a whole
+// workweek, so a week split by a pay period is paid when it ends.
+function weeksIn(start,end,weekStart) {
+  const weeks=[]
+  let day=shift(start,-6)
+  while(weekday(day)!==weekStart) day=shift(day,1)
+  for(;shift(day,6)<=end;day=shift(day,7)) weeks.push(day)
+  return weeks
+}
+
+function csv(rows) {
+  return rows.map(row=>row.map(value=>{
+    if(typeof value==='number') return String(value)
+    const s=String(value??'')
+    // Text that a spreadsheet would run as a formula is kept as text.
+    const safe=/^\s*[=+@-]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s) ? "'"+s : s
+    return /[",\r\n]|^\s|\s$/.test(safe) ? '"'+safe.replaceAll('"','""')+'"' : safe
+  }).join(',')).join('\r\n')+'\r\n'
+}
+function parseCsv(text) {
+  const rows=[[]]
+  let rest=String(text??'').replace(/^\uFEFF/,'')
+  while(rest) {
+    const [all,quoted,bare,end]=rest.match(/^(?:"((?:[^"]|"")*)"[ \t]*|([^",\r\n][^,\r\n]*|))(,|\r?\n|\r|$)/) ?? []
+    if(all===undefined) throw Error('Check the quotation marks on line '+rows.length+'.')
+    rows.at(-1).push((quoted?.replaceAll('""','"') ?? bare).trim())
+    rest=rest.slice(all.length)
+    if(end===',' && !rest) rows.at(-1).push('')
+    if(end && end!==',') rows.push([])
+  }
+  return rows.filter(row=>row.some(Boolean))
+}
+
+// lib/tax.mjs
+// Federal payroll tax rules for each supported year. A payday in any other year
+// is refused rather than worked out with old numbers.
+//
+// Income tax is Worksheet 1A of IRS Publication 15-T with the annual Percentage
+// Method Tables for Automated Payroll Systems. Each row is the wage where it
+// starts, the tax up to there and the rate above it, as printed by the IRS.
+//   2027 https://www.irs.gov/pub/irs-pdf/p15t.pdf
+//   2026 https://www.irs.gov/pub/irs-prior/p15t--2026.pdf
+// Social Security, Medicare and supplemental rates are in Publication 15.
+
+const rates=[0,10,12,22,24,32,35,37]
+const schedule=(starts,bases)=>starts.map((start,i)=>({start:start*100,base:Math.round(bases[i]*100),rate:rates[i]}))
+
+const years={
+  2026:{
+    ssBase:18450000,
+    standard:{
+      joint:schedule([0,19300,44100,120100,230700,422850,531750,788000],[0,0,2480,11600,35932,82048,116896,206583.5]),
+      single:schedule([0,7500,19900,57900,113200,209275,263725,648100],[0,0,1240,5800,17966,41024,58448,192979.25]),
+      head:schedule([0,15550,33250,83000,121250,217300,271750,656150],[0,0,1770,7740,16155,39207,56631,191171])
+    },
+    checkbox:{
+      joint:schedule([0,16100,28500,66500,121800,217875,272325,400450],[0,0,1240,5800,17966,41024,58448,103291.75]),
+      single:schedule([0,8050,14250,33250,60900,108938,136163,328350],[0,0,620,2900,8983,20512,29224,96489.63]),
+      head:schedule([0,12075,20925,45800,64925,112950,140175,332375],[0,0,885,3870,8077.5,19603.5,28315.5,95585.5])
+    }
+  },
+  2027:{
+    ssBase:19230000,
+    standard:{
+      joint:schedule([0,20300,45900,124350,238550,436950,549400,813950],[0,0,2560,11974,37098,84714,120698,213290.5]),
+      single:schedule([0,8000,20800,60025,117125,216325,272550,669375],[0,0,1280,5987,18549,42357,60349,199237.75]),
+      head:schedule([0,16325,34575,85975,125425,224625,280875,677675],[0,0,1825,7993,16672,40480,58480,197360])
+    },
+    checkbox:{
+      joint:schedule([0,16600,29400,68625,125725,224925,281150,413425],[0,0,1280,5987,18549,42357,60349,106645.25]),
+      single:schedule([0,8300,14700,34313,62863,112463,140575,338988],[0,0,640,2993.5,9274.5,21178.5,30174.5,99618.88]),
+      head:schedule([0,12463,21588,47288,67013,116613,144738,343138],[0,0,912.5,3996.5,8336,20240,29240,98680])
+    }
+  }
+}
+// Rates below are thousandths of a percent, so 100000 is all of it.
+const rate={ss:6200,medicare:1450,additional:900,supplemental:22000}
+const additionalOver=20000000
+const futaBase=700000
+const lineOneG={joint:1290000,single:860000,head:860000}
+
+const supported=()=>Object.keys(years).map(Number)
+function rules(payday) {
+  const year=years[payday.slice(0,4)]
+  need(year,'This version has tax tables for '+supported().join(' and ')+' only. Update Payroll before paying in '+payday.slice(0,4)+'.')
+  return year
+}
+// Half a cent rounds up, as in the suite's shared conventions.
+function divide(value,by) {
+  return Math.sign(value)*Math.floor((2*Math.abs(value)+by)/(2*by))
+}
+const share=(cents,thousandths)=>divide(cents*thousandths,100000)
+
+// w4 amounts are yearly cents, except extra, which is per payday.
+function incomeTax(payday,wages,perYear,w4) {
+  if(w4.exempt) return 0
+  const annual=Math.max(0,wages*perYear+w4.other-w4.deductions-(w4.step2?0:lineOneG[w4.status]))
+  const table=rules(payday)[w4.step2?'checkbox':'standard'][w4.status]
+  const row=table.findLast(r=>annual>=r.start)
+  const tentative=divide(row.base*100+(annual-row.start)*row.rate,100*perYear)
+  return Math.max(0,tentative-divide(w4.credits,perYear))+w4.extra
+}
+
+// District of Columbia legal holidays, which are the ones that move an IRS due date.
+function holidays(year) {
+  const nth=(month,day,n)=>{
+    const first=year+'-'+String(month).padStart(2,'0')+'-01'
+    return shift(first,(day-weekday(first)+7)%7+7*(n-1))
+  }
+  const lastMonday=shift(year+'-05-31',-((weekday(year+'-05-31')+6)%7))
+  const fixed=['01-01','04-16','06-19','07-04','11-11','12-25'].map(d=>year+'-'+d)
+    .map(d=>weekday(d)===6?shift(d,-1):weekday(d)===0?shift(d,1):d)
+  return new Set([...fixed,nth(1,1,3),nth(2,1,3),lastMonday,nth(9,1,1),nth(10,1,2),nth(11,4,4)])
+}
+function businessDay(day) {
+  const year=+day.slice(0,4)
+  return ![0,6].includes(weekday(day)) && !holidays(year).has(day) && !holidays(year+1).has(day)
+}
+function nextBusinessDay(day) {
+  while(!businessDay(day)) day=shift(day,1)
+  return day
+}
+function addBusinessDays(day,count) {
+  while(count>0) {
+    day=shift(day,1)
+    if(businessDay(day)) count--
+  }
+  return day
+}
+
+// lib/calculate.mjs
+// One employee's pay for one run, from hours to take-home. Pure arithmetic: no
+// database, no clock. Returns the amounts, or throws a Problem that stops the run.
+
+const fullWeek=4000
+const minimumWage=725
+const exemptWeekly=68400
+
+// Every amount that adds up over a year, a quarter or a run.
+const amounts=['gross','reimbursement','cafeteria','deferral','after','fitWages','ssWages','medicareWages',
+  'additionalWages','futaWages','sutaWages','fit','ss','medicare','additional','state','net',
+  'employerSs','employerMedicare','futa','suta','qualified','hours']
+const zeros=()=>Object.fromEntries(amounts.map(k=>[k,0]))
+function add(total,row,sign=1) {
+  for(const k of amounts) total[k]+=sign*(row[k]??0)
+  return total
+}
+const withheld=r=>r.fit+r.ss+r.medicare+r.additional+r.state
+const employerTax=r=>r.employerSs+r.employerMedicare+r.futa+r.suta
+const federalDeposit=r=>r.fit+r.ss+r.medicare+r.additional+r.employerSs+r.employerMedicare
+
+// weeks: [{start, hours, overtime, rate, prior}]. prior is hours already paid
+// for that week, so late hours still earn overtime.
+function calculate({payday,frequency,regular,pay,tax,entry,weeks,deductions,ytd,taken,settings}) {
+  const year=rules(payday), perYear=periods[frequency]
+  need(pay,'Add pay details that start on or before this period.')
+  need(tax,'Add Form W-4 details that start on or before the payday.')
+  const lines=[], warnings=[]
+  const line=(label,amount,hours,per)=>{ if(amount || hours) lines.push({label,amount,hours,rate:per}) }
+  let qualified=0, worked=0, overtimeHours=0, federalOvertime=0
+
+  if(pay.kind==='salary') {
+    need(!weeks.some(w=>w.hours),'A salary already covers the hours worked. Clear them.')
+    const full=divide(pay.rate,perYear)
+    const amount=entry.salary??(regular?full:0)
+    line(amount===full?'Salary':'Salary, adjusted',amount)
+    // Time off is part of the salary. It is listed only to keep the balance right.
+    for(const [key,label] of Object.entries(timeOff)) if(entry[key]) line(label+', in the salary',0,entry[key])
+    if(divide(pay.rate,52)<exemptWeekly) warnings.push('This salary is under $684 a week, the usual federal floor for overtime-exempt work. Check whether overtime is owed.')
+  } else {
+    need(entry.salary===undefined,'Hourly pay has no salary amount.')
+    for(const w of weeks) {
+      if(!w.hours) continue
+      const before=w.prior??0
+      const federal=Math.max(0,before+w.hours-fullWeek)-Math.max(0,before-fullWeek)
+      const overtime=Math.max(federal,w.overtime??0)
+      need(overtime<=w.hours,'Overtime can’t be more than the hours worked.')
+      line('Regular',divide((w.hours-overtime)*w.rate,100),w.hours-overtime,w.rate)
+      line('Overtime at 1.5',divide(overtime*w.rate*3,200),overtime,divide(w.rate*3,2))
+      qualified+=divide(federal*w.rate,200)
+      worked+=w.hours
+      overtimeHours+=overtime
+      federalOvertime+=federal
+      if(before+w.hours>8000) warnings.push('More than 80 hours in the week of '+w.start+'.')
+    }
+    for(const [key,label] of Object.entries(timeOff)) if(entry[key]) line(label,divide(entry[key]*pay.rate,100),entry[key],pay.rate)
+    if(pay.rate<minimumWage || weeks.some(w=>w.hours && w.rate<minimumWage)) warnings.push('The rate is under the federal minimum wage of $7.25.')
+  }
+
+  // A bonus promised for work raises the regular rate, so it adds half-time on
+  // overtime hours. It is spread by hours over the weeks in the run.
+  line('Bonus',entry.bonus??0)
+  line('Bonus for work',entry.workBonus??0)
+  if(entry.workBonus && overtimeHours) {
+    line('Overtime on bonus',divide(entry.workBonus*overtimeHours,2*worked))
+    qualified+=divide(entry.workBonus*federalOvertime,2*worked)
+  }
+  const merged=[]
+  for(const l of lines) {
+    const same=merged.find(m=>m.label===l.label && m.rate===l.rate)
+    if(same) { same.amount+=l.amount; same.hours=(same.hours??0)+(l.hours??0) } else merged.push({...l})
+  }
+  const gross=lines.reduce((n,l)=>n+l.amount,0)
+  const bonus=lines.filter(l=>/bonus/i.test(l.label)).reduce((n,l)=>n+l.amount,0)
+  const reimbursement=entry.reimbursement??0
+
+  const held=deductions.map(d=>{
+    let amount=d.percent?share(gross,d.percent):gross?d.amount:0
+    if(d.limit) amount=Math.min(amount,Math.max(0,d.limit-(taken[d.id]??0)))
+    return {id:d.id,name:d.name,kind:d.kind,amount}
+  }).filter(d=>d.amount)
+  const total=kind=>held.filter(d=>d.kind===kind).reduce((n,d)=>n+d.amount,0)
+  const cafeteria=total('cafeteria'), deferral=total('deferral'), after=total('after')
+  need(cafeteria+deferral<=gross,'Deductions before tax are more than the pay. Lower them for this run.')
+
+  const covered=gross-cafeteria, fitWages=covered-deferral
+  const ssWages=Math.min(covered,Math.max(0,year.ssBase-ytd.ssWages))
+  const additionalWages=Math.max(0,ytd.medicareWages+covered-additionalOver)-Math.max(0,ytd.medicareWages-additionalOver)
+  const futaWages=settings.futa?Math.min(covered,Math.max(0,futaBase-ytd.futaWages)):0
+  const sutaWages=settings.suta?Math.min(covered,Math.max(0,settings.sutaBase-ytd.sutaWages)):0
+
+  // The flat 22% needs income tax held from regular pay before. Otherwise a bonus
+  // is taxed together with the regular pay beside it.
+  const bonusWages=Math.min(bonus,fitWages)
+  need(bonus<=100000000,'A bonus over $1 million has its own tax rule. Ask your accountant.')
+  let fit=incomeTax(payday,fitWages-bonusWages,perYear,tax)
+  if(bonusWages && !tax.exempt) {
+    if(fit>0 || ytd.fit>0) fit+=share(bonusWages,rate.supplemental)
+    else {
+      need(fitWages>bonusWages,'No income tax has been held for this person this year. Pay the bonus in a regular payroll.')
+      fit=incomeTax(payday,fitWages,perYear,tax)
+    }
+  }
+  if(!gross) fit=0
+  const ss=share(ssWages,rate.ss), medicare=share(covered,rate.medicare), additional=share(additionalWages,rate.additional)
+  const state=!gross || tax.state.method==='none'?0:tax.state.method==='percent'?share(fitWages,tax.state.percent):tax.state.amount
+
+  const disposable=gross-fit-ss-medicare-additional-state
+  const net=disposable-cafeteria-deferral-after+reimbursement
+  need(net>=0,'Taxes and deductions are more than the pay. Lower a deduction for this run.')
+  if(after*4>disposable && after) warnings.push('Deductions after tax are over a quarter of disposable pay. Check the legal limit if any is a garnishment.')
+
+  return {lines:merged,deductions:held,warnings,gross,reimbursement,cafeteria,deferral,after,fitWages,ssWages,
+    medicareWages:covered,additionalWages,futaWages,sutaWages,fit,ss,medicare,additional,state,stateName:tax.state.name??'',net,
+    employerSs:ss,employerMedicare:medicare,futa:share(futaWages,settings.futa),suta:share(sutaWages,settings.suta),
+    qualified,hours:worked}
+}
+
+const $=s=>document.querySelector(s)
+const settings={futa:600,suta:1750,sutaBase:1400000}
+const tax={status:'single',step2:false,exempt:false,credits:0,other:0,deductions:0,extra:0,state:{method:'percent',name:'Sample state',percent:4500}}
+let row
+function show() {
+  const hours=Math.round($('#hours').value*100), rate=$('#raise').checked?2050:1975
+  row=calculate({payday:'2026-12-18',frequency:'biweekly',regular:true,pay:{kind:'hourly',rate},tax,entry:{},deductions:[],taken:{},settings,
+    weeks:[{start:'2026-11-30',hours:4000,rate},{start:'2026-12-07',hours,rate}],ytd:{...zeros(),fit:1}})
+  $('#shown').textContent=hours/100
+  $('#net').textContent=money(row.net)
+  $('#lines').replaceChildren(...[...row.lines.map(l=>[l.label+', '+l.hours/100+' hours',money(l.amount)]),['Gross pay',money(row.gross)],['Federal income tax',money(-row.fit)],
+    ['Social Security and Medicare',money(-row.ss-row.medicare)],['State income tax',money(-row.state)]].map(cells=>{
+    const line=document.createElement('div')
+    line.className='row'
+    line.append(...cells.map(text=>Object.assign(document.createElement('span'),{textContent:text})))
+    return line
+  }))
+  $('#answer').className=''
+  $('#answer').textContent='Nobody has approved this payroll yet.'
+}
+$('#hours').oninput=$('#raise').onchange=show
+for(const button of document.querySelectorAll('[data-who]')) button.onclick=()=>{
+  const own=button.dataset.who==='Jordan', raise=$('#raise').checked
+  $('#answer').className=own?'no':'yes'
+  $('#answer').textContent=own?'Refused. Jordan helped prepare this payroll, so someone else has to approve it.'
+    :(raise?'Payroll first shows Morgan: “Theo Grant: pay from $19.75 to $20.50 an hour, entered by jordan.” Morgan checks the signed letter. ':'')+'Approved. It can’t be changed now, only reversed.'
+}
+show()
+</script>
+</html>
