@@ -3,6 +3,7 @@ import { esc, dress, applyCss } from './ui.js';
 import { icon } from './icons.js';
 import { app, button, avatar, sectionOf, itemOf, who, homeView, homeSections, alertsView, sectionView, itemView, personView, searchView, navGroups, todo, toHandle, busy, placeName } from './views.js';
 import { setupView, tabs, personForm, blueprintForm, blueprintCards, galleryView, sectionForm, fieldRow, entryForm, handleView, chaseView, chaseCsv, select, csv } from './setup.js';
+import { addDays, weekStarting } from './engine.js';
 import { mountScreen } from './screen.js';
 
 const $ = (q, root = document) => root.querySelector(q);
@@ -124,8 +125,8 @@ async function loadComments(id) {
 const codesView = codes => '<header><h2>' + (codes.length === 1 ? 'Start code for ' + esc(codes[0].name) : codes.length + ' start codes') + '</h2></header><p>Give each person their username and code, on paper or in person. They open the portal, choose “I have a start code” and pick a password. A code works once, for two weeks. It is not shown again.</p><div class="scroll"><table><thead><tr><th>Name</th><th>Username</th><th>Start code</th></tr></thead><tbody>' +
   codes.map(c => '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.login) + '</td><td><code>' + esc(c.code) + '</code></td></tr>').join('') + '</tbody></table></div><footer>' + (local ? '' : button('Print', 'print', { cls: 'main' })) + '</footer>';
 /** Text that somebody takes along: a copy field everywhere, and a download where the browser allows it. */
-function handOver(title, text, name) {
-  openSheet(() => '<header><h2>' + esc(title) + '</h2></header><textarea id="handover" rows="12" readonly aria-label="' + esc(title) + '">' + esc(text) + '</textarea><footer>' + button('Copy', 'copy', { v: 'handover', cls: 'main' }) + (local ? '' : button('Download', 'download', { v: name })) + '</footer>', true);
+function handOver(title, text, name, note = '') {
+  openSheet(() => '<header><h2>' + esc(title) + '</h2></header>' + (note && '<p>' + esc(note) + '</p>') + '<textarea id="handover" rows="12" readonly aria-label="' + esc(title) + '">' + esc(text) + '</textarea><footer>' + button('Copy', 'copy', { v: 'handover', cls: 'main' }) + (local ? '' : button('Download', 'download', { v: name })) + '</footer>', true);
 }
 const meView = () => {
   const m = app.S.me, S = app.S;
@@ -193,9 +194,10 @@ const clicks = {
   move(d) { const s = sectionOf(d.v), all = app.S.sections, mates = all.filter(x => x.group === s.group).map(x => x.id), next = swap(mates, d.v, d.by); let n = 0; act({ action: 'order', ids: all.map(x => x.group === s.group ? next[n++] : x.id) }); },
   'home-move'(d) { const rank = s => { const o = app.S.settings.homeOrder; return o.includes(s.id) ? o.indexOf(s.id) : 1000 + s.order; }; const ids = app.S.sections.filter(s => s.on && s.home && s.type !== 'alerts').sort((a, b) => rank(a) - rank(b)).map(s => s.id); act({ action: 'settings', settings: { homeOrder: swap(ids, d.v, d.by) } }); },
   patch: d => act({ action: 'section', id: d.v, section: { [d.key]: !!d.to } }), 'group-name': d => openSheet(() => '<form data-form="group" data-id="' + d.v + '" class="fields"><header><h2>Rename the group</h2></header><label>Name<input name="name" required maxlength="40" value="' + esc(app.S.settings.groups[d.v]) + '"></label><footer><button class="main">Save</button></footer></form>'),
+  'hours-file': d => openSheet(() => { const s = sectionOf(d.v), last = addDays(weekStarting(app.S.today, s.weekStart), -1); return '<form data-form="hours-file" data-id="' + d.v + '" class="fields two"><header class="all"><h2>File for Payroll</h2></header><p class="all">Enter the period of the payroll. The file has each approved week that ends in it. In Payroll, open the draft and choose <b>Import hours</b>.</p><label>First day<input type="date" name="from" required value="' + addDays(last, -13) + '"></label><label>Last day<input type="date" name="to" required value="' + last + '"></label><footer class="all"><button class="main">Make the file</button></footer></form>'; }),
   unset: d => act({ action: 'settings', settings: { [d.v]: '' } }), 'person-new': () => openSheet(() => personForm()), 'person-edit': d => openSheet(() => personForm(who(d.id))),
   async code(d) { const r = await act({ action: 'code', login: d.id }); if (r) openSheet(() => codesView(r.codes)); },
-  'people-import': () => openSheet(() => '<form data-form="people" class="fields"><header><h2>Bring in a list</h2></header><p>Save your staff list as CSV with the headings <b>Name</b>, <b>Username</b>, <b>Title</b>, <b>Team</b>, <b>Site</b>, <b>Phone</b>, <b>E-mail</b>, <b>Start</b>. Only Name is required. Usernames are made from names if you leave them out. If one row is wrong, nobody is added.</p><label class="filebutton">Choose a CSV file<input type="file" accept=".csv,text/csv" data-csv></label><label>Or paste it here<textarea name="csv" rows="8" required placeholder="Name,Title,Team&#10;Ana Ortiz,Shift lead,Assembly"></textarea></label><footer><button class="main">Add everyone</button></footer></form>', true),
+  'people-import': () => openSheet(() => '<form data-form="people" class="fields"><header><h2>Bring in a list</h2></header><p>Save your staff list as CSV with the headings <b>Name</b>, <b>Username</b>, <b>Title</b>, <b>Team</b>, <b>Site</b>, <b>Phone</b>, <b>E-mail</b>, <b>Start</b>, <b>Employee number</b>. Only Name is required. Usernames are made from names if you leave them out. If one row is wrong, nobody is added.</p><label class="filebutton">Choose a CSV file<input type="file" accept=".csv,text/csv" data-csv></label><label>Or paste it here<textarea name="csv" rows="8" required placeholder="Name,Title,Team&#10;Ana Ortiz,Shift lead,Assembly"></textarea></label><footer><button class="main">Add everyone</button></footer></form>', true),
   'row-remove'(d, el) { const row = el.closest('.fieldrow') ?? el.parentElement; row.remove(); dirty = !!el.closest('dialog') || dirty; say('Taken off the list. Save to keep that.'); },
   'field-add'() { $('#fieldrows').insertAdjacentHTML('beforeend', fieldRow()); $('#fieldrows .fieldrow:last-child input').focus(); dirty = true; },
   'file-clear'(d, el) { const box = el.closest('.upload'); $('[type=hidden]', box).value = ''; $('.state', box).textContent = ''; el.hidden = true; dirty = true; },
@@ -234,7 +236,7 @@ export function parseCsv(source) {
   return rows.filter(r => r.some(Boolean));
 }
 export function peopleRows(source, set, taken) {
-  const [head, ...rows] = parseCsv(source), names = { name: 'name', username: 'login', title: 'title', team: 'team', site: 'site', phone: 'phone', 'e-mail': 'email', email: 'email', start: 'start' };
+  const [head, ...rows] = parseCsv(source), names = { name: 'name', username: 'login', title: 'title', team: 'team', site: 'site', phone: 'phone', 'e-mail': 'email', email: 'email', start: 'start', 'employee number': 'number', number: 'number' };
   const cols = (head ?? []).map(h => names[h.toLowerCase()] ?? (h.toLowerCase() === set.words.team.toLowerCase() ? 'team' : h.toLowerCase() === set.words.site.toLowerCase() ? 'site' : null));
   if (!cols.includes('name')) throw Error('The first row needs a heading called Name.');
   const used = new Set(taken);
@@ -264,6 +266,10 @@ const forms = {
   async entry(f, submitter) {
     const v = values(f), s = sectionOf(f.dataset.section), data = {}, x = { action: 'save', section: s.id, id: f.dataset.id || undefined, was: f.dataset.was, data };
     for (const [k, value] of Object.entries(v)) if (k.startsWith('d.')) data[k.slice(2)] = value;
+    if (s.type === 'timesheets') {
+      data.week = { start: data['week.start'], days: Array.from({ length: 7 }, () => ({})) };
+      for (const el of f.querySelectorAll('[data-day]')) data.week.days[el.dataset.day][el.dataset.key] = el.value;
+    }
     x.until = v.until; x.anon = !!v.anon;
     if (s.manage && !busy(s)) Object.assign(x, { from: v.from, audience: audience(f), pin: !!v.pin, again: !!v.again, state: submitter?.value ?? 'live' }, s.ack === 'choose' ? { must: !!v.must } : {});
     const r = await act(x);
@@ -272,6 +278,10 @@ const forms = {
     if (r.code) return openSheet(() => '<header><h2>Sent without your name</h2></header><p>Write down this code. It is the only way to read the reply, and it cannot be shown again.</p><p class="bigcode">' + r.code.match(/.{4}/g).join(' ') + '</p><p class="hint">Enter it on this page, or on the sign-in page under “Follow up on a report”.</p>');
     close(true);
     say(r.state === 'pending' ? 'Sent. It appears after an editor approves it.' : r.state === 'draft' ? 'Saved as a draft.' : busy(s) ? 'Sent.' : 'Saved.');
+  },
+  async 'hours-file'(f) {
+    const v = values(f), r = await act({ action: 'hours-file', id: f.dataset.id, ...v });
+    if (r) { dirty = false; handOver('Hours for Payroll', csv(r.rows), 'hours-' + v.to + '.csv', 'Approved hours of ' + r.people + (r.people === 1 ? ' person.' : ' people.') + (r.waiting.length ? ' Not in the file, because they are still waiting: ' + r.waiting.join(', ') + '.' : '')); }
   },
   pulse: f => act({ action: 'pulse', id: f.dataset.id, value: Number(values(f).value), note: values(f).note }, 'Thank you. Your name is not stored with it.'),
   book: f => act({ action: 'book', id: f.dataset.id, ...values(f) }, 'Reserved.'),
@@ -282,7 +292,7 @@ const forms = {
   async group(f) { if (await act({ action: 'settings', settings: { groups: { ...app.S.settings.groups, [f.dataset.id]: values(f).name } } }, 'Saved.')) close(true); },
   async section(f) {
     const v = values(f), s = sectionOf(f.dataset.id), x = { on: !!v.on, home: !!v.home, wide: !!v.wide, audience: audience(f) };
-    for (const k of ['name', 'group', 'intro', 'icon', 'layout', 'joinLabel', 'post', 'anon', 'statuses', 'ack', 'review', 'homeCount', 'titleLabel']) if (v[k] !== undefined) x[k] = v[k];
+    for (const k of ['name', 'group', 'intro', 'icon', 'layout', 'joinLabel', 'post', 'anon', 'statuses', 'ack', 'review', 'homeCount', 'titleLabel', 'weekStart']) if (v[k] !== undefined) x[k] = v[k];
     if (s.mode === 'posts') Object.assign(x, { acts: many(f, 'acts'), approve: !!v.approve, screen: !!v.screen });
     if (f.querySelector('[name=owners]')) x.owners = many(f, 'owners');
     if (s.type === 'custom') x.fields = [...f.querySelectorAll('.fieldrow')].map(r => ({ key: r.dataset.key || undefined, label: $('[data-part=label]', r).value, type: $('[data-part=type]', r).value, need: $('[data-part=need]', r).checked, options: $('[data-part=options]', r).value }));
