@@ -13,7 +13,7 @@ export function inSuite(folder, env = process.env) {
   } catch { return false; }
 }
 /** On its own, the portal never sets up unencrypted copies of staff records without being asked. */
-export function joinSuite(server) {
-  watch(name)(server);
+export function joinSuite(server, options) {
+  watch(name, options)(server);
   if (inSuite(import.meta.dirname)) server.once('listening', requestStartupBackup);
 }

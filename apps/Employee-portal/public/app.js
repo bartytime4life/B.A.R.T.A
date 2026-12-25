@@ -1,7 +1,7 @@
 // Loads the portal, draws the current page and sends what people do.
 import { esc, dress, applyCss } from './ui.js';
 import { icon } from './icons.js';
-import { app, button, avatar, sectionOf, itemOf, who, homeView, homeSections, alertsView, sectionView, itemView, personView, searchView, navGroups, todo, toHandle, busy, placeName } from './views.js';
+import { app, button, avatar, sectionOf, itemOf, who, homeView, homeSections, alertsView, sameApp, sectionView, itemView, personView, searchView, navGroups, todo, ownTasks, toHandle, busy, placeName } from './views.js';
 import { setupView, tabs, personForm, blueprintForm, blueprintCards, galleryView, sectionForm, fieldRow, entryForm, handleView, chaseView, chaseCsv, select, csv } from './setup.js';
 import { addDays, weekStarting } from './engine.js';
 import { mountScreen } from './screen.js';
@@ -46,6 +46,12 @@ function say(text, bad) {
   noticeTimer = setTimeout(() => { notice.textContent = ''; }, bad ? 8000 : 3500);
 }
 
+/** Which of the suite's apps are running. The page is drawn first and does not wait for this. */
+async function look() {
+  if (local || !app.S) return;
+  try { const next = await call('/api/suite'); if (JSON.stringify(next) !== JSON.stringify(app.suite)) { app.suite = next; if (!dialog.open) render(); } } catch { /* The tiles work without it. */ }
+}
+
 // ---- Drawing
 const route = () => decodeURIComponent(location.hash.slice(1)) || 'home';
 const keyOf = el => el?.id && el.id !== 'dialog' ? '#' + CSS.escape(el.id) : el?.dataset?.do ? '[data-do="' + el.dataset.do + '"]' + ['id', 'v', 'by', 's'].filter(k => el.dataset[k] !== undefined).map(k => '[data-' + k + '="' + CSS.escape(el.dataset[k]) + '"]').join('')
@@ -61,7 +67,7 @@ function draw(el, html) {
 function render() {
   const S = app.S;
   if (!S) return;
-  const set = S.settings, here = route(), wait = todo().length, h = toHandle(), handle = h.pending.length + h.requests.length + h.stale.length;
+  const set = S.settings, here = route(), wait = todo().length + ownTasks().length, h = toHandle(), handle = h.pending.length + h.requests.length + h.stale.length;
   dress(document.documentElement, set, S.me.prefs.tone || (set.tone === 'auto' ? '' : set.tone));
   document.documentElement.dataset.size = S.me.prefs.size ?? 'normal';
   document.title = set.name + ' · ' + set.company;
@@ -136,7 +142,7 @@ const meView = () => {
     '<label>Phone<input name="phone" maxlength="40" value="' + esc(m.phone) + '"></label><label>E-mail<input name="email" type="email" maxlength="120" value="' + esc(m.email) + '"></label><label class="all">Ask me about<input name="askme" maxlength="200" placeholder="Forklifts, Spanish, sourdough" value="' + esc(m.askme) + '"></label>' +
     '<label>Birthday, month and day<span class="inline">' + select('bmonth', [['', '–'], ...Array.from({ length: 12 }, (_, n) => [String(n + 1).padStart(2, '0'), new Date(2024, n, 1).toLocaleDateString(undefined, { month: 'long' })])], m.birthday?.slice(0, 2)) + select('bday', [['', '–'], ...Array.from({ length: 31 }, (_, n) => [String(n + 1).padStart(2, '0'), n + 1])], m.birthday?.slice(3), 'aria-label="Day"') + '</span></label><label class="switch"><input type="checkbox" name="shareBirthday"' + (m.shareBirthday ? ' checked' : '') + '><span>Show my birthday to coworkers<small>Never the year. Off until you switch it on.</small></span></label>' +
     '<div class="upload all"><span><b>Photo</b></span><input type="hidden" name="photo" value="' + esc(m.photo) + '"><span class="state"></span>' + button('Remove', 'file-clear', m.photo ? {} : { hidden: true }) + '<label class="filebutton">Upload<input type="file" accept="image/png,image/jpeg,image/webp" data-upload="photo"></label></div>' +
-    '<label>Text size' + select('size', [['normal', 'Normal'], ['large', 'Large'], ['larger', 'Larger']], m.prefs.size) + '</label><label>Light or dark' + select('tone', [['', 'As the portal sets it'], ['light', 'Light'], ['dark', 'Dark']], m.prefs.tone) + '</label><footer class="all"><button class="main">Save</button>' + (S.demo ? '' : button('Change password', 'password') + button('Sign out', 'logout')) + '</footer></form>';
+    '<label>Text size' + select('size', [['normal', 'Normal'], ['large', 'Large'], ['larger', 'Larger']], m.prefs.size) + '</label><label>Light or dark' + select('tone', [['', 'As the portal sets it'], ['light', 'Light'], ['dark', 'Dark']], m.prefs.tone) + '</label><label class="switch all"><input type="checkbox" name="mail"' + (m.prefs.noMail ? '' : ' checked') + '><span>E-mail me when something is waiting or answered<small>If your company switched e-mail on. An emergency always reaches you.</small></span></label><footer class="all"><button class="main">Save</button>' + (S.demo ? '' : button('Change password', 'password') + button('Sign out', 'logout')) + '</footer></form>';
 };
 
 // ---- Signing in
@@ -160,11 +166,12 @@ async function start() {
       if (brand.setup) return gate('begin');
       if (brand.setup === false) return draw(root, '<main class="gate"><p>This portal is not set up yet.</p></main>');
       const res = await fetch('/api');
-      if (res.status === 401) return brand.demo ? (app.S = await post({ action: 'demo-as', login: 'ana' }), render()) : gate();
+      if (res.status === 401) return brand.demo ? (app.S = await post({ action: 'demo-as', login: 'ana' }), render(), look()) : gate();
       if (!res.ok) throw Error('The portal could not open. Try again.');
       app.S = await res.json();
     } else app.S = await load();
     render();
+    look();
   } catch (e) { draw(root, '<main class="gate"><p>' + esc(e.message) + '</p>' + button('Try again', 'retry', { cls: 'main' }) + '</main>'); }
 }
 const trackView = (code, r) => () => '<header><p class="crumb">' + esc(r.section) + '</p><h2>' + esc(r.title) + '</h2><p><span class="badge">' + esc(r.status) + '</span></p></header><div class="talk">' + (r.talk.map(n => '<div class="' + (n.side === 'staff' ? 'staff' : '') + '"><b>' + (n.side === 'staff' ? 'Reply' : 'You') + '</b> <small>' + esc(n.day) + '</small><p>' + esc(n.text) + '</p></div>').join('') || '<p class="hint">No reply yet.</p>') + '</div><form data-form="track" class="fields"><input type="hidden" name="code" value="' + esc(code) + '"><label>Add something, still without your name<textarea name="text" rows="3" required maxlength="4000"></textarea></label><button class="main">Send</button></form>';
@@ -191,6 +198,8 @@ const clicks = {
   // Setup
   blueprints: () => openSheet(blueprintForm, true), gallery: () => openSheet(galleryView, true), 'section-edit': d => openSheet(() => sectionForm(sectionOf(d.v)), true),
   async 'section-add'(d) { const r = await act({ action: 'section-add', type: d.v }); if (r) { openSheet(() => sectionForm(sectionOf(r.id)), true); say('Added. Set it up here.'); } },
+  async 'suite-tiles'() { await act({ action: 'suite-tiles', apps: app.suite.filter(a => !app.S.items.some(i => i.section === 'apps' && i.data.link && sameApp(a.url, i.data.link))).map(a => ({ title: a.title, link: a.url, note: a.name })) }, 'The tiles are on the home page.'); },
+  'mail-test': () => act({ action: 'mail-test' }, 'Sent. The line above says if the mail server refused it.'),
   async 'section-remove'(d) { if (await act({ action: 'section-remove', id: d.v }, 'Removed.')) close(true); },
   move(d) { const s = sectionOf(d.v), all = app.S.sections, mates = all.filter(x => x.group === s.group).map(x => x.id), next = swap(mates, d.v, d.by); let n = 0; act({ action: 'order', ids: all.map(x => x.group === s.group ? next[n++] : x.id) }); },
   'home-move'(d) { const rank = s => { const o = app.S.settings.homeOrder; return o.includes(s.id) ? o.indexOf(s.id) : 1000 + s.order; }; const ids = app.S.sections.filter(s => s.on && s.home && s.type !== 'alerts').sort((a, b) => rank(a) - rank(b)).map(s => s.id); act({ action: 'settings', settings: { homeOrder: swap(ids, d.v, d.by) } }); },
@@ -209,7 +218,7 @@ const clicks = {
   async copy(d) { const el = document.getElementById(d.v); el.select(); try { await navigator.clipboard.writeText(el.value); say('Copied.'); } catch { say('Press Ctrl+C or Command+C to copy.'); } },
   download(d) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$('#handover').value], { type: 'text/plain' })); a.download = d.v; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, print: () => print(),
 };
-const reload = async () => { try { app.S = await load(); render(); } catch (e) { say(e.message, true); } };
+const reload = async () => { try { app.S = await load(); render(); look(); } catch (e) { say(e.message, true); } };
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-do]');
   if (el && clicks[el.dataset.do]) { if (el.tagName === 'A') e.preventDefault(); clicks[el.dataset.do](el.dataset, el); }
@@ -259,11 +268,11 @@ export function peopleRows(source, set, taken) {
   });
 }
 const forms = {
-  async begin(f) { app.S = await post({ action: 'begin', ...values(f) }); location.hash = 'setup-look'; render(); say('Your portal is ready. Start with how it looks.'); },
-  async login(f) { app.S = await post({ action: 'login', ...values(f) }); render(); }, async redeem(f) { app.S = await post({ action: 'redeem', ...values(f) }); render(); clicks.me(); },
+  async begin(f) { app.S = await post({ action: 'begin', ...values(f) }); location.hash = 'setup-look'; render(); look(); say('Your portal is ready. Start with how it looks.'); },
+  async login(f) { app.S = await post({ action: 'login', ...values(f) }); render(); look(); }, async redeem(f) { app.S = await post({ action: 'redeem', ...values(f) }); render(); look(); clicks.me(); },
   async track(f) { const v = values(f), r = await post({ action: 'track', ...v }); openSheet(trackView(v.code, r.reply.report)); if (v.text) say('Added.'); },
   async password(f) { if (await act({ action: 'password', ...values(f) }, 'Password changed. Other devices are signed out.')) close(true); },
-  async me(f) { const v = values(f); if ((v.bmonth === '') !== (v.bday === '')) return say('Choose both a month and a day.', true); if (await act({ action: 'me', person: { phone: v.phone, email: v.email, askme: v.askme, photo: v.photo, birthday: v.bmonth ? v.bmonth + '-' + v.bday : '', shareBirthday: !!v.shareBirthday }, prefs: { ...app.S.me.prefs, size: v.size, tone: v.tone } }, 'Saved.')) close(true); },
+  async me(f) { const v = values(f); if ((v.bmonth === '') !== (v.bday === '')) return say('Choose both a month and a day.', true); if (await act({ action: 'me', person: { phone: v.phone, email: v.email, askme: v.askme, photo: v.photo, birthday: v.bmonth ? v.bmonth + '-' + v.bday : '', shareBirthday: !!v.shareBirthday }, prefs: { ...app.S.me.prefs, size: v.size, tone: v.tone, noMail: !v.mail } }, 'Saved.')) close(true); },
   async entry(f, submitter) {
     const v = values(f), s = sectionOf(f.dataset.section), data = {}, x = { action: 'save', section: s.id, id: f.dataset.id || undefined, was: f.dataset.was, data };
     for (const [k, value] of Object.entries(v)) if (k.startsWith('d.')) data[k.slice(2)] = value;
@@ -296,6 +305,7 @@ const forms = {
     for (const k of ['name', 'group', 'intro', 'icon', 'layout', 'joinLabel', 'post', 'anon', 'statuses', 'ack', 'review', 'homeCount', 'titleLabel', 'weekStart']) if (v[k] !== undefined) x[k] = v[k];
     if (s.mode === 'posts') Object.assign(x, { acts: many(f, 'acts'), approve: !!v.approve, screen: !!v.screen });
     if (f.querySelector('[name=owners]')) x.owners = many(f, 'owners');
+    if (f.querySelector('[name=tasks]')) x.tasks = !!v.tasks;
     if (s.type === 'custom') x.fields = [...f.querySelectorAll('.fieldrow')].map(r => ({ key: r.dataset.key || undefined, label: $('[data-part=label]', r).value, type: $('[data-part=type]', r).value, need: $('[data-part=need]', r).checked, options: $('[data-part=options]', r).value }));
     if (await act({ action: 'section', id: s.id, section: x }, 'Saved.')) close(true);
   },

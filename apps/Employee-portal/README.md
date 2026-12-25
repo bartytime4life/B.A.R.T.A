@@ -44,14 +44,27 @@ A company intranet that you set up by clicking. It comes with **60 kinds of sect
 
 Each person can also keep cards on top, hide others, and choose a text size and light or dark.
 
-## With the Business Suite
+## With B.A.R.T.A, the business suite
 
-It works alone. The sample shows the other apps as tiles under **Apps and links**: enter the address of each one you use. The portal is the front door, and each app stays the owner of its records: courses in Continuing Education & Training, incidents in Compliance & Safety, tasks in Workflow. Approved [time sheets](docs/setup.md#time-sheets) go to Payroll as a file. There is no single sign-on and no automatic exchange of records yet. The suite's setup can install and update the portal, and its daily backup then includes the portal's records and uploads. [How to install it that way](docs/install.md#with-the-business-suite). The portal also makes [its own daily backups](docs/install.md#backups).
+It works alone. Inside [B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A) it is the page people open first. **Setup, B.A.R.T.A** connects it:
+
+| | |
+| --- | --- |
+| **App tiles** | One click adds a tile for each of the other apps. A tile says when its app isn't running. |
+| **Requests become tasks** | Switch it on for time off, expenses or help. Each open request puts one task into Workflow, and answering it closes the task. |
+| **Your Workflow tasks** | People see their own open tasks under “things that need you”. |
+| **Time sheets** | Approved hours go to Payroll as a file. [How it works](docs/setup.md#time-sheets) |
+| **E-mail** | Alerts, and news that a request is waiting or answered, through your own mail server. |
+| **Backups and updates** | The [suite's setup](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/install.md) installs the portal, backs it up daily and keeps it up to date. [How to add it](docs/install.md#with-the-business-suite). |
+
+A task or a request e-mail names the section and nothing else. Reports without a name never send either. [How to connect it](docs/setup.md#connect-it-to-barta)
+
+Each app stays the owner of its records: courses in Continuing Education & Training, incidents in Compliance & Safety, tasks in Workflow. **There is no single sign-on.** People sign in to each app with the account they have there.
 
 ## Know before you rely on it
 
 - **Administrators can read requests and reports**, also in sections with other owners. [What anonymous means here](docs/security.md#what-anonymous-means-here).
-- **An alert is a page, not a siren.** It sends no text message, e-mail or phone call.
+- **An alert is a page, not a siren.** It can send an e-mail if you connect a mail server, but no text message and no phone call.
 - **Not a payroll or HR record.** It takes hours in, but works out no pay and tracks no leave balances. [Payroll](https://github.com/bartytime4life/Payroll) does both. Keep pay stubs, bank details and medical details out of it.
 - **English only**, though you can write entries in any language.
 - **Built for one company of up to a few hundred people.** It loads everything a person may see at once.

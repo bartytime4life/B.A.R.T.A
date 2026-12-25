@@ -47,6 +47,9 @@ Environment variables for the account that runs the portal. Restart after a chan
 | `PORTAL_HOME` | `Business Suite Data/Portal` in your user folder | Where records live. A full path on a local disk, not in Dropbox, OneDrive or Google Drive |
 | `PORTAL_PORT` | `4430`, sample `4431` | The local port |
 | `PORTAL_ORIGIN` | None | The HTTPS address people use |
+| `WF_URL`, `WF_LOGIN`, `WF_PASSWORD`, `WF_SITE`, `WF_DUTY` | None | [Workflow tasks](setup.md#workflow) |
+| `PORTAL_SMTP_URL`, `PORTAL_MAIL_FROM` | None | [E-mail](setup.md#e-mail) |
+| `PORTAL_WORKFLOW_URL`, `PORTAL_SALES_URL` and so on | The app's own local address | [Addresses of the other apps](setup.md#tiles-for-the-other-apps) |
 
 ## Backups
 

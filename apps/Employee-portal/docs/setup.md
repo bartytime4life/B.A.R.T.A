@@ -50,6 +50,34 @@ Employees enter hours worked and hours off for each day of a week. Someone else 
 
 The portal doesn't know what Payroll has already paid. If hours are approved late, enter them in an extra payroll.
 
+## Connect it to B.A.R.T.A
+
+Everything is under **Setup, B.A.R.T.A**. The settings below are [environment variables](install.md#settings) on the computer that runs the portal. Restart the portal after a change.
+
+### Tiles for the other apps
+
+**Add a tile for each** puts the other apps under **Apps and links**. Rename them, aim them at a team, or remove the ones you don't use. Each app keeps its own accounts.
+
+If phones and other computers use the portal, they can't open an address that starts with `127.0.0.1`. Give each app its own HTTPS address, then tell the portal, for example `PORTAL_WORKFLOW_URL=https://workflow.example.internal`. The names are `WORKFLOW`, `TRAINING`, `MAINTENANCE`, `SAFETY`, `PAYROLL`, `SALES`, `DESK`, `PURCHASING`, `SHIPPING`, `ACCOUNTING` and `OPERATIONS`.
+
+### Workflow
+
+1. In Workflow, add a person for the portal, such as `portal`, with a password of its own.
+2. Set all four: `WF_URL` (`http://127.0.0.1:4370`, or Workflow's HTTPS address), `WF_LOGIN`, `WF_PASSWORD` and `WF_SITE` (the site's code in Workflow). New tasks go to the duty `site_admin`. Set `WF_DUTY` for another one.
+3. Restart the portal. **Setup, B.A.R.T.A** says whether it is connected.
+4. Under **Sections, Options**, tick **Make a task in Workflow for each open request** where you want it.
+5. To show people their own tasks, enter their Workflow username under **People, Change**.
+
+A task closes by itself when the request reaches its last step, or is approved, declined or paid. If a colleague took the task and the portal's account isn't a manager in Workflow, that colleague has to close it. If Workflow is off, tasks wait and are sent later. Keep the same site and account: with another one, the portal stops instead of making every task twice.
+
+### E-mail
+
+1. Ask your mail provider for SMTP access. Many want an app password.
+2. Set `PORTAL_SMTP_URL`, such as `smtps://portal%40example.com:password@mail.example.com`, and `PORTAL_MAIL_FROM`, such as `portal@example.com`. Write `@` in a username as `%40`. `smtp://` with port 587 works too, if the server offers encryption.
+3. Restart the portal, choose **Send me a test**, then switch on what you want.
+
+An alert goes to everyone it is for who has an address in their profile. People can switch request e-mail and ordinary alerts off under their name. An emergency reaches them anyway. Mail that can't be delivered is tried again for a day. Don't rely on it alone in an emergency.
+
 ## Copy the setup
 
 **Backup and transfer, Get the setup file** saves look, sections, options, sites and teams, without people, entries, pictures or passwords. Load it in another portal.
