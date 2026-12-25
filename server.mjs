@@ -9,13 +9,14 @@ import {withoutInjuries} from './library.mjs'
 import {seed} from './demo.mjs'
 import watchUpdates from './suite-restart.cjs'
 import drafts from './suite-drafts.cjs'
+import {training} from './training.mjs'
 import requestStartupBackup from './central-backup.cjs'
 
 const assets=new Map(['index.html','app.js','domain.js','rules.js','pages.js','style.css'].map(file=>[
   file==='index.html'?'/':'/'+file,
   [readFileSync(new URL('./public/'+file,import.meta.url)),file.endsWith('js')?'text/javascript':file.endsWith('css')?'text/css':'text/html']
 ]))
-export function serve(store,demo) {
+export function serve(store,demo,outside=null) {
   const {accounts}=store
   // A username can't hold a colon, so nobody can sign up for the drafts under 'local'.
   const draftOwner=user=>['Compliance & Safety',accounts.first(user.login)?'local':'user:'+user.login,store.workspace]
@@ -43,6 +44,8 @@ export function serve(store,demo) {
         if(!user) return send(401,{error:'Sign in again.'})
         return drafts(req,res,draftOwner(user))
       }
+      if(outside && req.method==='GET' && req.url==='/api/training')
+        return who()?send(200,await outside()):send(401,{error:'Sign in again.'})
       if(req.url!=='/api' || !['GET','POST'].includes(req.method)) return send(404,{error:'Unknown route.'})
       let user=who()
       if(req.method==='POST') {
@@ -75,7 +78,7 @@ export function serve(store,demo) {
       }
       if(!user) return send(200,{user:null,setup:accounts.empty()})
       const state=store.read()
-      send(200,{...(user.injuries?state:withoutInjuries(state)),demo,user,
+      send(200,{...(user.injuries?state:withoutInjuries(state)),demo,user,linked:Boolean(outside),
         ...(!demo && {drafts:draftOwner(user),team:user.role==='owner'?accounts.team():[]})})
     } catch(e) {
       if(e instanceof Invalid) return send(e.status,{error:e.message})
@@ -111,7 +114,7 @@ if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
     process.exit()
   }
   const port=Number(process.env.SAFETY_PORT || (demo?4411:4410))
-  const server=serve(store,demo)
+  const server=serve(store,demo,demo?null:training(process.env))
   if(!demo) watchUpdates('Compliance & Safety',{busy:()=>server.suiteBusy()})(server)
   server.once('close',()=>store.close())
   server.listen(port,'127.0.0.1',()=>{

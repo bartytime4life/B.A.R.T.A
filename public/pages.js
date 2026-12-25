@@ -1,6 +1,6 @@
 // Injury log, training and chemical pages, and the forms that belong to them.
-import {caseTypes,categories,logFor,outcomes,recordable,severeKinds,severeStatus,signals,summaryFor,
-  trainingStatus,unchecked} from './rules.js'
+import {caseTypes,categories,logFor,outcomes,outsideStatus,recordable,results,severeKinds,severeStatus,signals,summaryFor,
+  tally,trainingStatus,unchecked} from './rules.js'
 import {roles} from './domain.js'
 
 export const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -67,9 +67,42 @@ export function caseSection(row,state) {
     ${c.severe.length<4?`<button data-form="severe" data-record="${row.id}">Add death, hospital stay, amputation or eye loss</button>`:''}`
 }
 
+// ---- Inspection checklists
+export function checklistSection(row) {
+  if(row.kind!=='Inspection') return ''
+  const items=row.items??[], active=row.status!=='Closed'
+  if(!active) return items.length?`<h3>Checklist</h3><dl class="results">${items.map(i=>`<dt><em class="${i.result}">${results[i.result]}</em></dt>
+    <dd>${esc(i.text)}${i.note?`<small>${esc(i.note)}</small>`:''}</dd>`).join('')}</dl>`:''
+  return `${items.length?`<h3>Checklist</h3><small>${tally(items)}</small><form data-draft="marks" data-record="${row.id}" data-id-record="${row.id}">
+    ${items.map((item,i)=>`<fieldset class="wide check"><legend>${esc(item.text)}</legend>
+      <select name="result-${i}" aria-label="Answer for ${esc(item.text)}">${pairs(results,item.result,'Choose')}</select>
+      <input name="note-${i}" maxlength="200" value="${esc(item.note)}" placeholder="Note" aria-label="Note for ${esc(item.text)}">
+      ${item.result==='problem'?`<button type="button" data-source="${row.id}" data-title="${esc(item.text)}">Add action</button>`:''}</fieldset>`).join('')}
+    <button class="wide" value="marks">Save checklist</button></form>`:''}
+    <details><summary>${items.length?'Change the checklist':'Add a checklist'}</summary><form data-draft="items" data-record="${row.id}" data-id-record="${row.id}">
+    <label class="wide">One item per line<textarea name="items" maxlength="5000" rows="6" required>${esc(items.map(i=>i.text).join('\n'))}</textarea></label>
+    <button class="wide" value="items">Save items</button></form></details>`
+}
+
 // ---- Training
 const trainingLabel={current:'Current',expiring:'Expires',expired:'Expired',missing:'Missing',none:'Not needed'}
-export function training({library,today}) {
+// The Training app's own list, read only, in place of the one kept here.
+function trainingApp({outside,today}) {
+  if(!outside) return '<section><p class="empty">Reading the Training app…</p></section>'
+  if(outside.issue) return `<section><p class="empty">${esc(outside.issue)} The records kept here are not shown while the Training app is connected.</p></section>`
+  const {url,courses}=outside, people=[...outside.people].sort((a,b)=>a.name.localeCompare(b.name))
+  return `<section><div class="tools"><span class="inline">From Continuing Education &amp; Training</span><a href="${esc(url)}" target="_blank" rel="noreferrer">Open Training</a></div>
+  ${people.length&&courses.length?`<div class="scroll"><table><thead><tr><th>Person</th>${courses.map(c=>`<th>${esc(c.name)}</th>`).join('')}</tr></thead><tbody>
+    ${people.map(p=>`<tr><td>${esc(p.name)}</td>${courses.map(c=>{
+      const s=outsideStatus(p,c.id,today)
+      return `<td><em class="${s.state}">${trainingLabel[s.state]}</em>${s.date?`<small>${fmt(s.expires??s.date)}</small>`:''}</td>`
+    }).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="empty">The Training app has no people or courses yet.</p>'}
+  <p class="empty">Change courses and record training there. People you add here are only for the injury log.
+    <button data-form="person">Add person</button></p></section>`
+}
+export function training(state) {
+  if(state.linked) return trainingApp(state)
+  const {library,today}=state
   const people=active(library.people).sort((a,b)=>a.department.localeCompare(b.department)||a.name.localeCompare(b.name))
   const courses=active(library.courses)
   return `<section><div class="tools"><button class="primary" data-form="certificate">＋ Record training</button>

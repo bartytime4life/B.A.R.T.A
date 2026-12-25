@@ -44,5 +44,5 @@ Installed PCs get this app through Central, which reads this repository's `main`
 ## Decisions
 
 1. **Who may see injuries? Decided December 24, 2026: only people the owner chooses.** The app has [its own accounts](../docs/security.md#accounts), and an owner gives injury access. It still answers only `127.0.0.1`, so it refuses a request passed on under another address. Keep that.
-2. **Which training record counts?** This app has Training pages, and Continuing Education & Training is a full training register that Maintenance already reads. Nothing keeps the two in step.
+2. **Which training record counts?** This app has Training pages, and Continuing Education & Training is a full training register that Maintenance already reads. This app can show Training's records instead of its own, with three settings. Making Training the one list is still the owner's choice.
 3. **One list of employees?** This app, Training and any payroll or employee portal would each keep names. There is no shared employee number yet.

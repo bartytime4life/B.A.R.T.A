@@ -37,7 +37,8 @@ Compliance & Safety keeps that list for one site: incidents, near misses, hazard
 | The question | Where the answer is |
 | --- | --- |
 | What is late, and who has it? | **Register** sorts open work by due date and counts what is overdue. |
-| When is the next inspection? | Closing one [books the next](docs/user-guide.md#reviews-that-repeat), 7, 30, 90 or 365 days later. |
+| When is the next inspection? | Closing one [books the next](docs/user-guide.md#reviews-that-repeat), a number of days later or on the same day of the month. |
+| What did the inspector check? | An inspection can have a [checklist](docs/user-guide.md#checklists). A problem needs a note and can start an action. |
 | Does this injury go on the log? | A few questions apply the [federal rule](docs/injuries.md), and **Injury log** adds up the year. |
 | Do we have to tell OSHA, and by when? | The record shows the deadline, and can't close until the report is settled. |
 | Was the cause fixed? | A **corrective action** has its own owner. The incident stays open until it is done. |
@@ -53,7 +54,7 @@ Compliance & Safety keeps that list for one site: incidents, near misses, hazard
 **The real app, with a sample site.** Get [the ZIP](https://github.com/bartytime4life/compliance-safety/archive/refs/heads/main.zip), extract it, and with [Node.js 24](https://nodejs.org/) or newer run **Demo.cmd**, or `node server.mjs --demo` on any system. Then open [http://127.0.0.1:4411/](http://127.0.0.1:4411/).
 
 1. Choose **Overdue** and open the press guard inspection. Add a progress note. It is still overdue.
-2. Close it with a note about the evidence, then follow the related record. The next one is due in 30 days.
+2. Answer the last checklist item and save the checklist. Close the record with a note about the evidence, then follow the related record. The next one is due in 30 days.
 3. Open **Injury log**. Answer **Was anyone hurt?** for the incident nobody has checked.
 4. Open the hand injury. See the OSHA deadline and the action that has to close first.
 5. Open **Training** and find who is missing hazard communication.
@@ -74,7 +75,7 @@ The [installation guide](docs/install.md) has each step, including setting up yo
 
 ![A browser on the same computer connects to one server, which keeps one database. Workflow and Central Storage Backup are optional.](docs/images/how-it-works.png)
 
-It works alone. In the [Business Suite](docs/suite.md) it can also give a review to the site admin in Workflow. Only the record number, due date and urgency go along.
+It works alone. In the [Business Suite](docs/suite.md) it can also give a review to the site admin in Workflow. Only the record number, due date and urgency go along. It can show who is trained from Continuing Education & Training.
 
 ## All the guides
 

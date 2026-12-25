@@ -44,7 +44,7 @@ Open [http://127.0.0.1:4410/](http://127.0.0.1:4410/). There is no automatic bac
 2. **Training > Add person.** Give each employee a name, job title and department. The injury log needs them too.
 3. **Training > Add course.** Say how many months it lasts and which departments need it. Then **Record training** for what people already have.
 4. **Chemicals > Add chemical.** List each hazardous product and where its safety data sheet is.
-5. **Register > New record.** Add the inspections and obligations you already have, with a repeat of 7, 30, 90 or 365 days. Due dates may be in the past, so you can enter a backlog as it is.
+5. **Register > New record.** Add the inspections and obligations you already have, with a repeat if they come back. Due dates may be in the past, so you can enter a backlog as it is.
 6. **Injury log > Hours worked.** Enter the year's hours and average number of employees to see rates.
 
 Keep the black window open while you work. Closing it stops the app.

@@ -33,7 +33,7 @@ For injuries, the activity log says that details changed, never what they are.
 ## Dates
 
 - **Overdue** means that the due date is before today on this computer's calendar. Something due today isn't overdue.
-- A repeating review is next due on the closing day plus the interval.
+- A review that repeats after a number of days counts from the closing day. Monthly and yearly ones keep to the day of the due date.
 - Training expires a number of calendar months after the training date.
 - OSHA deadlines count hours from when you learned of the event, in this computer's time zone.
 

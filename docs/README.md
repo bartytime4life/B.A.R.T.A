@@ -22,6 +22,7 @@ Find what you need by what you are trying to do.
 **Who can see injuries?** Owners, and the people an owner chooses. [Accounts](security.md#accounts).
 
 **I forgot my password.** An owner can set a new one. [If no owner can sign in](security.md#forgotten-passwords).
+
 **Do I need the other apps?** No. It works alone. [What the others add](suite.md).
 
 **Do I need the internet?** Only to download it, and to fetch Node.js and Python the first time on Windows if they are missing. After that it runs offline.

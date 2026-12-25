@@ -2,13 +2,14 @@
 
 ![Workflow gets the record number, due date and urgency. Names, places, notes, injuries, training and chemicals stay in the register.](images/suite-link.png)
 
-It works alone. The suite adds daily backups, automatic updates and an optional task in [Workflow](https://github.com/bartytime4life/Workflow).
+It works alone. The suite adds daily backups, automatic updates, an optional task in [Workflow](https://github.com/bartytime4life/Workflow) and an optional view of [Training](https://github.com/bartytime4life/Continuing-Education-Training). [B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A) starts and opens it with the other apps from one page.
 
 ## What passes between them
 
 | Direction | What | When |
 | --- | --- | --- |
 | Compliance & Safety → Workflow | One task: "Review safety record CS-0002", its due date, and urgent if the priority is High | When someone chooses **Send review to Workflow** |
+| Compliance & Safety ← Training | Names, courses, and the dates people passed and must renew | When the app opens and when you open **Training**, if connected |
 | Central Storage Backup ← Compliance & Safety | A copy of the database and program folder | Each day at 9 AM, and when the app starts. Windows only |
 
 It adds nothing to the suite's shared folder and doesn't open another app's database. **Related reference** is only text, so it isn't checked against the other apps.
@@ -38,6 +39,20 @@ The sample never contacts Workflow.
 A record can be sent once. If the due date or owner changes later, change the task too. Closing one doesn't close the other.
 
 If you see **Task unconfirmed**, look for the CS number in Workflow, then send the same record again without changing it. Workflow recognizes it and doesn't make a second task.
+
+## Show training from the Training app
+
+[Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training) can be the one place where training is kept. The **Training** page here then shows its people and courses, read only, and the notices count its gaps.
+
+1. In Training, make an account just for this app, with the **viewer** role.
+2. Give Compliance & Safety these settings, then restart it.
+
+   | Setting | Value |
+   | --- | --- |
+   | `SAFETY_TRAINING_URL` | `http://127.0.0.1:4400` on the same computer, or Training's exact HTTPS address. No slash at the end |
+   | `SAFETY_TRAINING_LOGIN` and `SAFETY_TRAINING_PASSWORD` | The account from step 1 |
+
+Courses and certificates you entered here are kept but not shown while it is connected. Remove the settings to see them again. The injury log still uses the people entered here. The sample never contacts Training.
 
 ## The rest of the suite
 

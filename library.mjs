@@ -1,5 +1,5 @@
 // Injury details on incidents, plus people, training, chemicals and hours worked.
-import {caseTypes,categories,localTime,outcomes,severeKinds,severeStatus,signals} from './public/rules.js'
+import {caseTypes,categories,localTime,outcomes,results,severeKinds,severeStatus,signals,tally} from './public/rules.js'
 
 export class Invalid extends Error {
   constructor(message,status=400) { super(message); this.status=status }
@@ -190,7 +190,39 @@ export function withoutInjuries(state) {
     events:state.events.filter(e=>!injuryEvents.includes(e.label))}
 }
 
+// Inspection checklists. One line of text is one item.
+export function checklist(text,old=[]) {
+  const names=[...new Set(field(text??'','the checklist',5000,true).split('\n').map(i=>i.trim()).filter(Boolean))]
+  check(names.length<=40 && names.every(n=>n.length<=120),'Use up to 40 checklist items of up to 120 characters.')
+  return names.map(text=>old.find(i=>i.text===text)??{text,result:'',note:''})
+}
+const lists={
+  items(p,row,log) {
+    const items=checklist(p.items,row.items)
+    check(items.length || row.items?.length,'Enter at least one item.')
+    row.items=items
+    log(row,'Checklist changed',items.length+(items.length===1?' item':' items'))
+  },
+  marks(p,row,log) {
+    check(row.items?.length && Array.isArray(p.marks) && p.marks.length===row.items.length,'Reload the checklist.')
+    row.items=row.items.map(({text},i)=>{
+      const result=p.marks[i]?.result||'', note=field(p.marks[i]?.note??'','the checklist notes',200,true)
+      check(!result || Object.hasOwn(results,result))
+      check(result!=='problem' || note,'Say what is wrong with "'+text+'".')
+      return {text,result,note}
+    })
+    log(row,'Checklist saved',tally(row.items))
+  }
+}
+export function changeList(p,row,log) {
+  if(!Object.hasOwn(lists,p.action)) return false
+  check(row.kind==='Inspection','Select an inspection.')
+  lists[p.action](p,row,log)
+  return true
+}
+
 export function checkClosure(row,rows,injuries=true) {
+  check(!row.items?.some(i=>!i.result),'Answer every checklist item and save the checklist first.')
   const open=rows.filter(r=>r.source===row.id && r.status!=='Closed').map(r=>r.id)
   check(!open.length,'Close '+open.join(', ')+' first.')
   check((row.case?.severe??[]).every(s=>!['open','late'].includes(severeStatus(row.case,s).state)),

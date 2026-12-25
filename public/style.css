@@ -101,6 +101,12 @@ fieldset{border:1px solid var(--line);border-radius:8px;display:grid;grid-templa
 legend{font-weight:600;font-size:14px}
 .tick{display:flex;align-items:center;font-weight:400;padding:4px 0}
 .tick input{width:auto}
+.check{grid-template-columns:150px 1fr;gap:8px}
+.check>button{grid-column:1/-1;justify-self:start}
+.results{grid-template-columns:110px 1fr}
+.ok{color:#007663;background:#def6ec}
+.problem{color:#b3342b;background:#ffebe9}
+em.na{color:#53667a;background:#ecf0f5}
 #panel>button{margin:0 4px 8px 0}
 @media(max-width:1180px){
 nav{margin-left:0}

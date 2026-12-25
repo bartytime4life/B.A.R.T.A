@@ -24,7 +24,7 @@ Add a fictional progress note. The activity log keeps the update while the inspe
 
 ### 3. Check the next date
 
-Close the sample record with a note identifying the evidence. Follow the related record to confirm a new due date 30 days after closure.
+Answer the last checklist item and choose **Save checklist**. Close the sample record with a note identifying the evidence. Follow the related record to confirm a new due date 30 days after closure.
 
 ### 4. Check an injury
 

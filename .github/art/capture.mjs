@@ -11,12 +11,13 @@ const store=await sample(), server=serve(store,true)
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
 const browser=await chromium.launch()
 const page=await browser.newPage({viewport:{width:1240,height:860},deviceScaleFactor:2})
+page.setDefaultTimeout(8000)
 await page.goto('http://127.0.0.1:'+server.address().port)
 await page.locator('button.row').first().waitFor()
 const save=async(name,target=page)=>{await target.screenshot({path:join(images,name+'.png')});console.log('Saved',name)}
 // A dialog scrolls inside itself, so give the window enough height to show all of it.
 const dialog=async(name,open)=>{
-  await page.setViewportSize({width:1240,height:1500})
+  await page.setViewportSize({width:1240,height:2400})
   await open()
   await page.evaluate(()=>{document.querySelector('dialog').style.maxHeight='none';document.activeElement.blur()})
   await save(name,page.locator('dialog:not(#gate)'))
