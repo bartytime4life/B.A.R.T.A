@@ -2,7 +2,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { localDay, shift, kinds, priorities } from './public/domain.js'
 import { send } from './workflow.mjs'
-import { Invalid, change, check, checkClosure, date, emptyLibrary, field } from './library.mjs'
+import { Invalid, change, check, checkClosure, date, emptyLibrary, field, injuryActions } from './library.mjs'
+import { openAccounts } from './accounts.mjs'
 
 export {Invalid}
 
@@ -19,6 +20,7 @@ export function openStore(file,env={}) {
   // rewrites only rows and events, cannot drop people, training or chemicals.
   db.exec('CREATE TABLE IF NOT EXISTS library (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)')
   db.prepare('INSERT OR IGNORE INTO library VALUES(1,?)').run(JSON.stringify(emptyLibrary()))
+  const accounts=openAccounts(db)
   const connected=Boolean(env.WF_URL && env.WF_LOGIN && env.WF_PASSWORD && env.WF_SITE)
   function read() {
     const {version,data,library}=db.prepare(
@@ -27,16 +29,19 @@ export function openStore(file,env={}) {
   }
   const conflict=()=>new Invalid('Register changed. Reload and review before retrying.',409)
   let writing=false
-  async function write(p) {
+  // The user is missing only in the sample and its setup.
+  async function write(p,user) {
     if(writing) throw new Invalid('Another save is pending. Try again shortly.',409)
     writing=true
-    try { await apply(p) } finally { writing=false }
+    try { await apply(p,user) } finally { writing=false }
   }
-  async function apply(p) {
+  async function apply(p,user) {
+    if(user && !user.injuries && injuryActions.includes(p.action))
+      throw new Invalid('Ask an owner for injury access.',403)
     const {rows,events,library,version,today}=read()
     if(version!==p.version) throw conflict()
     function log(row,label,note) {
-      events.unshift({id:row.id,label,note,at:new Date().toISOString()})
+      events.unshift({id:row.id,label,note,at:new Date().toISOString(),...(user && {by:user.login})})
     }
     function create(data,previous=null) {
       const row={...data,previous,id:'CS-'+String(rows.length+1).padStart(4,'0'),
@@ -77,7 +82,7 @@ export function openStore(file,env={}) {
           check(row.status==='Open')
           row.status='In progress'
         } else if(p.action==='close') {
-          checkClosure(row,rows)
+          checkClosure(row,rows,user?.injuries)
           row.status='Closed'
           row.closed=today
           if(row.repeat) {
@@ -99,5 +104,5 @@ export function openStore(file,env={}) {
       db.exec('COMMIT')
     } catch(error) { db.exec('ROLLBACK'); throw error }
   }
-  return {workspace,busy:()=>writing,read,write,close:()=>db.close()}
+  return {workspace,accounts,busy:()=>writing,read,write,close:()=>db.close()}
 }

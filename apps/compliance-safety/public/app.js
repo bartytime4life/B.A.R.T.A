@@ -1,11 +1,11 @@
 import {kinds,priorities,shift} from './domain.js'
-import {caseSection,chemicals,esc,fmt,forms,injuries,logCsv,training} from './pages.js'
+import {account,caseSection,chemicals,esc,fmt,forms,injuries,logCsv,signIn,training} from './pages.js'
 import {notices} from './rules.js'
 
 const $=s=>document.querySelector(s)
 const options=values=>values.map(v=>`<option>${esc(v)}</option>`).join('')
 let state,filter=0,visible=[],page='register',year,busy=false
-const modal=$('dialog')
+const modal=$('dialog'), gate=$('#gate')
 const titles={register:'Safety register',injuries:'Injury log',training:'Training',chemicals:'Chemicals',log:'Activity log'}
 $('#kind').innerHTML='<option value="">All types</option>'+options(kinds)
 
@@ -13,6 +13,7 @@ async function api(change) {
   const res=await fetch('/api',change?{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({...change,version:state.version})}:{})
   const data=await res.json()
+  if(data.signedOut) askSignIn()
   if(!res.ok) throw Error(data.error)
   state=data
 }
@@ -26,10 +27,14 @@ const stats=[
 ]
 function timeline(events) {
   return events.map(e=>`<article><button data-id="${e.id}">${e.id}</button> <b>${esc(e.label)}</b>
-    <small>${new Date(e.at).toLocaleString()}</small><p>${esc(e.note)}</p></article>`).join('')||'<p>No activity yet.</p>'
+    <small>${new Date(e.at).toLocaleString()}${e.by?' · '+esc(e.by):''}</small><p>${esc(e.note)}</p></article>`).join('')||'<p>No activity yet.</p>'
 }
 function render(){
-  $('#mode').textContent=state.demo?'Demo · resets on exit':'Local workspace'
+  $('#mode').textContent='Demo · resets on exit'
+  $('#mode').hidden=!state.demo
+  $('#account').textContent=state.user.login
+  $('#account').hidden=state.demo
+  $('nav [data-page=injuries]').hidden=!state.user.injuries
   $('#today').textContent=fmt(state.today,true)
   $('h1').textContent=titles[page]
   for(const button of document.querySelectorAll('nav button')) button.setAttribute('aria-pressed',button.dataset.page===page)
@@ -99,6 +104,7 @@ function newRecord(source=''){
   <option value="0">Once</option>${[7,30,90,365].map(n=>`<option value="${n}">Every ${n} days</option>`).join('')}</select></label>
   <label class="wide">Related reference (optional)<input name="ref" placeholder="Equipment, order or document ID" maxlength="80"></label>
   <label class="wide">Details and follow-up<textarea name="description" required maxlength="1200"></textarea></label>
+  <small class="wide" data-when="kind=Incident">Everyone who signs in can read this. Leave out who was hurt and how. That goes in the injury check.</small>
   <button class="wide primary">Save record</button></form>`)
   if(from) {
     $('#new [name=kind]').value='Action'
@@ -109,6 +115,7 @@ function newRecord(source=''){
     $('#repeat').hidden=!['Obligation','Inspection'].includes(e.target.value)
     $('#repeat select').value='0'
   }
+  conditions()
 }
 $('#add').onclick=()=>newRecord()
 function detail(id){
@@ -158,6 +165,8 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button')
   if(!b) return
   if(b.dataset.page) return show(b.dataset.page)
+  if(b.id==='account') return panel(account(state))
+  if(b.dataset.account) return manage({action:b.dataset.account,login:b.dataset.login,active:b.dataset.active==='yes'})
   if(b.dataset.source) return newRecord(b.dataset.source)
   if(b.dataset.form) return openForm(b.dataset.form,b.dataset.form==='year'?year:b.dataset.record,b.dataset.severe)
   if(b.dataset.id) {
@@ -175,11 +184,56 @@ $('#page').onchange=e=>{
 modal.onsubmit=e=>{
   e.preventDefault()
   const fields=new FormData(e.target), data=Object.fromEntries(fields)
+  if(e.target.dataset.account) return manage({login:e.target.dataset.login,...data,action:e.target.dataset.account})
   if(e.target.id==='new') save({...data,repeat:+data.repeat,source:e.target.dataset.record,action:'create'},e.target)
   else {
     if(fields.has('people')) data.people=fields.getAll('people')
     save({...data,id:e.target.dataset.idRecord,action:e.submitter.value},e.target)
   }
+}
+// Opens over whatever is on the page, so that a form someone is filling in survives.
+function askSignIn(setup=false){
+  if(gate.open) return
+  gate.innerHTML=signIn(setup,state?.user?.login)
+  gate.showModal()
+}
+// Browsers let a second Escape close any dialog, so open it again until someone signs in.
+gate.onclose=()=>{if(gate.innerHTML) gate.showModal()}
+gate.onsubmit=async e=>{
+  e.preventDefault()
+  if(busy) return
+  const {login,password,again}=Object.fromEntries(new FormData(e.target)), action=e.submitter.value
+  const alert=gate.querySelector('[role=alert]')
+  if(action==='setup' && password!==again) return alert.textContent='The two passwords differ.'
+  busy=true
+  alert.textContent='Signing in…'
+  try{
+    const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,login,password})})
+    const data=await res.json()
+    if(!res.ok) throw Error(data.error)
+    // Keep the old version number, so a save still notices changes made meanwhile.
+    if(data.user.login!==state.user?.login || data.user.role!==state.user.role) return location.reload()
+    gate.innerHTML=''
+    gate.close()
+    $('#warning').textContent='Signed in. Save again.'
+  }catch(e){alert.textContent=e.message}
+  finally{busy=false}
+}
+async function manage(change){
+  if(busy) return
+  busy=true
+  $('#warning').textContent='Saving…'
+  try{
+    await api(change)
+    if(!state.user) {
+      window.suiteDrafts?.stop()
+      return location.reload()
+    }
+    render()
+    panel(account(state))
+    $('#warning').textContent='Saved.'
+  }catch(e){$('#warning').textContent=e.message}
+  finally{busy=false}
 }
 async function save(change,form){
   if(busy) return
@@ -209,13 +263,13 @@ function download(name,rows){
 }
 $('#export').onclick=()=>{
   const log=page==='log', rows=log?state.events:visible
-  const fields=log?['id','at','label','note']:['id','kind','title','area','priority','owner','occurred','due','status','closed','ref','description','repeat','task','source']
+  const fields=log?['id','at','by','label','note']:['id','kind','title','area','priority','owner','occurred','due','status','closed','ref','description','repeat','task','source']
   download('safety-'+(log?'activity':'register')+'-'+state.today+'.csv',[fields,...rows.map(r=>fields.map(k=>r[k]))])
 }
 window.suiteEditor={busy:()=>busy}
 function startDrafts(){
   if(state.demo) return
-  window.suiteDrafts?.start(['Compliance & Safety','local',state.workspace],state.version,{
+  window.suiteDrafts?.start(state.drafts,state.version,{
     actions:['new','note','revise','person','course','chemical'],
     open({action,record}){
       const lists={person:'people',course:'courses',chemical:'chemicals'}
@@ -233,7 +287,13 @@ function startDrafts(){
     },
     after(form){
       if(form.id==='new') $('#repeat').hidden=!['Obligation','Inspection'].includes(form.elements.kind.value)
+      conditions()
     }
   })
 }
-try{await api();render();startDrafts()}catch(e){$('#error').textContent=e.message}
+try{
+  await api()
+  $('main').hidden=$('nav').hidden=!state.user
+  if(state.user){render();startDrafts()}
+  else askSignIn(state.setup)
+}catch(e){$('#error').textContent=e.message}

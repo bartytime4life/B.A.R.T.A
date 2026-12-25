@@ -1,6 +1,7 @@
 // Injury log, training and chemical pages, and the forms that belong to them.
 import {caseTypes,categories,logFor,outcomes,recordable,severeKinds,severeStatus,signals,summaryFor,
   trainingStatus,unchecked} from './rules.js'
+import {roles} from './domain.js'
 
 export const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 export const fmt=(d,full=false)=>new Date(d+'T12:00:00').toLocaleDateString('en-US',
@@ -47,6 +48,7 @@ export function logCsv(state,year) {
 }
 // The injury part of one incident record.
 export function caseSection(row,state) {
+  if(!state.user.injuries) return '<h3>Injury check</h3><p>Only people an owner chose can see whether someone was hurt.</p>'
   const c=row.case
   if(!c?.hurt) return `<h3>Injury check</h3><p>${c?'Nobody was hurt or made ill.':'Nobody has recorded yet whether someone was hurt.'}</p>
     <button data-form="case" data-record="${row.id}">${c?'Change':'Was anyone hurt?'}</button>`
@@ -95,6 +97,34 @@ export function chemicals({library}) {
     :'<p class="empty">List the hazardous products on site and where each safety data sheet is kept.</p>'}</section>`
 }
 
+// ---- Accounts
+export function signIn(setup,login='') {
+  return `<h2 id="gateTitle">${setup?'Create the owner account':'Sign in'}</h2>
+    ${setup?'<p>The owner sees everything and decides who else can sign in, and who can see injuries. Your records stay as they are.</p>':''}
+    <form><label class="wide">Username<input name="login" value="${esc(login)}" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="48" required></label>
+    <label class="wide">Password<input name="password" type="password" autocomplete="${setup?'new-password':'current-password'}" maxlength="256" ${setup?'minlength="12" ':''}required></label>
+    ${setup?`<label class="wide">Password again<input name="again" type="password" autocomplete="new-password" maxlength="256" required></label>
+    <small class="wide">At least 12 characters. Then make a second owner, who can help if you forget it.</small>`:''}
+    <button class="wide primary" value="${setup?'setup':'login'}">${setup?'Create account':'Sign in'}</button></form><p role="alert"></p>`
+}
+const newPassword=label=>`<label>${label}<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>`
+export function account({user,team}) {
+  return heading('Account')+`<dl><dt>Signed in</dt><dd>${esc(user.login)}</dd><dt>Can see</dt><dd>${roles[user.role]}</dd></dl>
+    <button data-account="logout">Sign out</button>
+    <details><summary>Change my password</summary><form data-account="password">
+    <label>Current password<input name="current" type="password" autocomplete="current-password" maxlength="256" required></label>
+    ${newPassword('New password')}<button class="wide primary">Change password</button></form></details>
+    ${user.role==='owner'?`<h3>People</h3>${team.map(p=>`<article><b>${esc(p.login)}</b><small>${p.active?roles[p.role]:'Switched off'}</small>
+      ${p.login===user.login?'':`<details><summary>Change ${esc(p.login)}</summary>
+      <form data-account="access" data-login="${esc(p.login)}">${pickOne('Can see','role',pairs(roles,p.role))}<button>Save access</button></form>
+      <form data-account="reset" data-login="${esc(p.login)}">${newPassword('New password')}<button>Set password</button></form>
+      <button data-account="toggle" data-login="${esc(p.login)}" data-active="${p.active?'':'yes'}">${p.active?'Switch off':'Switch on'}</button></details>`}</article>`).join('')}
+    <details><summary>Add someone</summary><form data-account="invite">
+    <label>Username<input name="login" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="48" required></label>
+    ${newPassword('First password')}${pickOne('Can see','role',pairs(roles,'member'),'class="wide"')}
+    <button class="wide primary">Add account</button></form></details>`:''}`
+}
+
 // ---- Forms. Injury forms have no data-draft, so health details stay out of draft storage.
 const input=(label,name,value='',extra='')=>`<label>${label}<input name="${name}" value="${esc(value)}" ${extra}></label>`
 const area=(label,name,value='',extra='')=>`<label class="wide">${label}<textarea name="${name}" ${extra}>${esc(value)}</textarea></label>`
@@ -124,7 +154,7 @@ export const forms={
     ${pickOne('Hide the name on the log?','private',yesNo(c.private??false),'class="wide"')}
     <small class="wide">OSHA requires this for some cases, such as sexual assault, mental illness and needlestick injuries, and when an employee with an illness asks for it.</small></div>
     ${row.case?.hurt?`<label class="wide" data-when="hurt=no">Why this changed<input name="reason" maxlength="500"></label>`:''}
-    <small class="wide">Anyone who can use this computer can read this. Leave out medical details the log does not need.</small>
+    <small class="wide">Only people with injury access see this in the app. Leave out medical details the log does not need.</small>
     ${buttons('case','Save injury check')}</form>`
   },
   severe(state,id) {

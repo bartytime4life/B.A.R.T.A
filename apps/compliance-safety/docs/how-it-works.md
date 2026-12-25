@@ -26,7 +26,7 @@ The sample keeps everything in memory and writes none of these.
 
 Every page knows which version of the register it was made from. If another tab saved first, your save is refused with **Register changed. Reload and review before retrying.** Nothing is overwritten without you seeing it.
 
-Every change is also added to the activity log with its time and note. It doesn't say **who**, because there is no sign-in. Someone with access to the file could alter it, so it is not a tamper-proof audit log.
+Every change is also added to the activity log with its time, its note and who made it. Someone with access to the file could alter it, so it is not a tamper-proof audit log.
 
 For injuries, the activity log says that details changed, never what they are.
 
