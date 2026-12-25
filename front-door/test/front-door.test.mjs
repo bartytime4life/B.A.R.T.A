@@ -70,7 +70,7 @@ test('an app starts, is recognised and stops', async () => {
 test('a sample never sees the settings for real records', async () => {
   const app = await pretend(good.replace("'<title>", "JSON.stringify(process.env) + '<title>"));
   const env = { ...process.env, SALES_DATA_ROOT: '/real', DESK_DB: '/real', PAYROLL_HOME: '/real',
-    PORTAL_HOME: '/real', WF_URL: '/real', SUITE_HOME: '/real', CENTRAL_HOME: '/real', DB_HOST: '/real', PUBLIC_ORIGIN: 'https://real.example', PORT: '1' };
+    PORTAL_HOME: '/real', SUPPORT_HOME: '/real', WF_URL: '/real', SUITE_HOME: '/real', CENTRAL_HOME: '/real', DB_HOST: '/real', PUBLIC_ORIGIN: 'https://real.example', PORT: '1' };
   const supervisor = new Supervisor({ demo: true, env, apps: [app], parents: [work] });
   await supervisor.start(app.id);
   await until(async () => (await state(supervisor, app.id)).state === 'running');

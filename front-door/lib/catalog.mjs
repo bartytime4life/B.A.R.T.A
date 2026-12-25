@@ -6,7 +6,7 @@ import { join } from 'node:path';
 const github = 'https://github.com/bartytime4life/';
 
 export const groups = [
-  { id: 'order', name: 'Follow an order', about: 'From the customer’s yes to the paid invoice.' },
+  { id: 'order', name: 'Follow an order', about: 'From the customer’s yes to the paid invoice, and help after that.' },
   { id: 'overview', name: 'See the whole business', about: 'What is left to do, and where the records disagree.' },
   { id: 'plant', name: 'Look after people and plant', about: 'Machines, inspections, training and pay.' },
 ];
@@ -50,6 +50,12 @@ export const catalog = [
       ? { args: [join('src', 'online.py')], port: 8766, portSetting: 'PORT', originSetting: 'LEDGER_URL' }
       : { args: [join('src', 'app.py')], port: 8765 },
     sample: { args: [join('tools', 'demo.py'), '--no-browser'], port: 8770, path: '/demo' },
+  },
+  {
+    id: 'support', group: 'order', name: 'Product Support', about: 'Warranties, known issues and customer questions',
+    folders: ['Product Support', 'product-line-customer-support-'], entry: 'server.mjs', title: /Product Support/,
+    live: { args: ['server.mjs'], port: 4440 }, sample: { args: ['server.mjs', '--demo'], port: 4441 },
+    portSetting: 'SUPPORT_PORT', originSetting: 'SUPPORT_ORIGIN',
   },
   {
     id: 'workflow', group: 'overview', name: 'Workflow', about: 'One to-do list for the whole team',
@@ -105,5 +111,6 @@ export const catalog = [
 const repositories = {
   desk: 'production-demand-desk', purchasing: 'purchasing-manager', shipping: 'bartytime4life-Shipping---Receiving',
   portal: 'Employee-portal', safety: 'compliance-safety', training: 'Continuing-Education-Training',
+  support: 'product-line-customer-support-',
 };
 export const repository = app => github + (repositories[app.id] ?? app.name);
