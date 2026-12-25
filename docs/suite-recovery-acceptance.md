@@ -2,7 +2,7 @@
 
 Status: HOLD — acceptance evidence required. This is a review checklist, not a release certificate.
 
-Central is the infrastructure product; twelve departmental applications have separate recovery obligations. The README's seven-app shared-site drill is not sufficient to establish full-suite recovery.
+Central is the infrastructure product; thirteen departmental applications have separate recovery obligations. The README's seven-app shared-site drill is not sufficient to establish full-suite recovery.
 
 | Product | Recovery acceptance |
 |---|---|
@@ -28,7 +28,7 @@ Central is the infrastructure product; twelve departmental applications have sep
 3. Compare `python live.py check` output with the expected persistent application inventory. Record absent databases explicitly; do not silently count them as protected. Inspect archive database entries and verification results.
 4. Restore into a new private directory using the documented archive-specific restore command. Do not reuse existing destinations or redirect live services. Consult each application's recovery guide for its data-home overrides; ensure all resolved paths point to the isolated copy before launching.
 5. Verify each row above, then exercise interrupted backup, duplicate retry, retention and repeated launch scenarios. Preserve original backups. Record expected versus observed results, source commit, artifact hash, archive identifier, timestamps and failures.
-6. Verify desktop and server Ledger separately. Verify Maintenance, Safety, Training, Payroll and Employee Portal enrollment and restore independently of the seven-app shared-site drill. Keep Safety loopback-only until authenticated deployment is accepted.
+6. Verify desktop and server Ledger separately. Verify Maintenance, Safety, Training, Payroll, Employee Portal and Product Support enrollment and restore independently of the seven-app shared-site drill. Keep Safety loopback-only until authenticated deployment is accepted.
 7. Keep HOLD if any coverage, integrity, recovery or isolation gate is missing. No automatic promotion or production cutover.
 
 ## Source references

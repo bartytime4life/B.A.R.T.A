@@ -32,8 +32,10 @@ CORE_PROJECTS = ("Operations", "Sales", "Purchasing Manager", "Accounting",
 TRAINING = "Continuing Education & Training"
 PAYROLL = "Payroll"
 PORTAL = "Employee Portal"
-PROJECTS = CORE_PROJECTS + ("Maintenance", "Compliance & Safety", TRAINING, PAYROLL, PORTAL)
-REPO_NAMES = {PORTAL: "Employee-portal",
+SUPPORT = "Product Support"
+PROJECTS = CORE_PROJECTS + ("Maintenance", "Compliance & Safety", TRAINING, PAYROLL, PORTAL, SUPPORT)
+REPO_NAMES = {SUPPORT: "product-line-customer-support-",
+              PORTAL: "Employee-portal",
               TRAINING: "Continuing-Education-Training",
               "Compliance & Safety": "compliance-safety",
               "Purchasing Manager": "purchasing-manager",

@@ -45,7 +45,7 @@ def exercise(case):
         with socket.socket() as sock:
             sock.bind(('127.0.0.1', 0))
             port = sock.getsockname()[1]
-        env = {k: v for k, v in os.environ.items() if not k.startswith(('SAFETY_', 'TRAINING_', 'CMMS_', 'PAYROLL_', 'PORTAL_', 'WF_', 'DESK_', 'LEDGER_', 'OPERATIONS_', 'WORKFLOW_', 'PURCHASING_', 'SALES_', 'SHIPPING_', 'TLS_'))
+        env = {k: v for k, v in os.environ.items() if not k.startswith(('SAFETY_', 'TRAINING_', 'CMMS_', 'PAYROLL_', 'PORTAL_', 'SUPPORT_', 'WF_', 'DESK_', 'LEDGER_', 'OPERATIONS_', 'WORKFLOW_', 'PURCHASING_', 'SALES_', 'SHIPPING_', 'TLS_'))
                and k not in ('PUBLIC_ORIGIN', 'TEAM_IP')}
         env.update(LOCALAPPDATA=tmp, USERPROFILE=tmp, CENTRAL_BACKUP_ON_START='0', PORT=str(port),
                    SALES_PORT=str(port), WORKFLOW_PORT=str(port), OPERATIONS_PORT=str(port),
@@ -62,6 +62,8 @@ def exercise(case):
             env.update(PAYROLL_PORT=str(port), PAYROLL_HOME=str(home/'pay'))
         if app == 'Employee Portal':
             env.update(PORTAL_PORT=str(port), PORTAL_HOME=str(home/'staff'))
+        if app == 'Product Support':
+            env.update(SUPPORT_PORT=str(port), SUPPORT_HOME=str(home/'support'))
         control = home / 'Programs/Business Suite/Updates/installed.json'
         control.parent.mkdir(parents=True)
         def version(letter):
@@ -218,7 +220,7 @@ if __name__ == '__main__':
     if '--disk' in sys.argv:
         cases = [case for case in cases if not os.environ.get('DRAFT_TEST') or
                  case[0] in os.environ['DRAFT_TEST'].split(',')]
-        cases = [case for case in cases if case[0] not in ('Payroll', 'Employee Portal')]  # They keep no drafts.
+        cases = [case for case in cases if case[0] not in ('Payroll', 'Employee Portal', 'Product Support')]  # They keep no drafts.
     if os.environ.get('RESTART_TEST'):
         cases = [case for case in cases if case[0] in os.environ['RESTART_TEST'].split(',')]
         assert cases, 'No matching restart cases'

@@ -21,7 +21,7 @@ SOURCES = (
     ('Payroll', 'payroll', 'demo.html', 'brief.pdf', 'workspace.png'),
     ('Central-storage-backup', 'central', 'demo.html', 'customer-brief.pdf', 'images/backups.png'),
 )
-NO_DEMO = {'Employee Portal'}  # It has its own sample, but no brief for customers yet.
+NO_DEMO = {'Employee Portal', 'Product Support'}  # They have their own samples, but no brief for customers yet.
 
 
 def build_kit(destination, commits, folders):

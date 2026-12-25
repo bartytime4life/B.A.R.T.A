@@ -128,6 +128,33 @@ const {chromium} = require(playwright);
       console.log('PASS Employee Portal two restarts, each after its form was saved');
       return;
     }
+    if (app==='Product Support') {
+      async function login() {
+        await edited.fill('main input[name=login]','draftuser');
+        await edited.fill('main input[type=password]','Disposable example 123!');
+        await edited.click('main form button');
+        await edited.locator('nav a').first().waitFor();
+      }
+      await login();
+      for (const letter of ['b','c']) {
+        await edited.click('nav a:has-text("Customers")');
+        await edited.click('main [data-form=customer]');
+        await edited.fill('dialog [name=name]','Person '+letter);
+        const before = fs.readFileSync('starts','utf8');
+        state.apps[app].version = letter.repeat(40);
+        fs.writeFileSync(control, JSON.stringify(state));
+        await edited.waitForTimeout(5000);
+        // Unsaved customer details are never stored, so the open form holds up the restart.
+        assert.equal(fs.readFileSync('starts','utf8'), before);
+        await edited.click('dialog form button.primary');
+        await edited.locator('main input[name=login]').waitFor({timeout:18000});
+        await login();
+        await edited.click('nav a:has-text("Customers")');
+        await edited.locator('td').filter({hasText:'Person '+letter}).waitFor();
+      }
+      console.log('PASS Product Support two restarts, each after its form was saved');
+      return;
+    }
     if (!sales && app !== 'Workflow') {
       // Exercise the injected client against each real server without touching a ledger,
       // running a job or needing a business account. Clear controls while locked to

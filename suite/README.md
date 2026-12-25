@@ -2,7 +2,7 @@
 
 [Download the latest Windows setup script](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1) or [view the release and checksums](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest).
 
-The [release workflow](https://github.com/bartytime4life/Business-Central-storage-Backup/actions/workflows/windows-suite.yml) runs on Central Storage main pushes and checks all thirteen main branches every ten minutes. GitHub can delay scheduled runs. A manual **Run workflow** checks for changes immediately. Unchanged versions reuse the existing download.
+The [release workflow](https://github.com/bartytime4life/Business-Central-storage-Backup/actions/workflows/windows-suite.yml) runs on Central Storage main pushes and checks all fourteen main branches every ten minutes. GitHub can delay scheduled runs. A manual **Run workflow** checks for changes immediately. Unchanged versions reuse the existing download.
 
 The workflow only prepares a draft. PCs, the setup script and the download links keep using the published release until you [publish the draft](#publish-a-release).
 
@@ -29,9 +29,15 @@ Don't make a release by hand. PCs accept only releases made by the workflow. The
 
 ## Customer demo kit
 
-[Download BusinessSuiteDemoKit.zip](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip), extract the entire ZIP and open **Start here.html** in a browser. All twelve examples, for every component except Employee Portal, work offline. BusinessSuiteUpdate.zip is the separate update package.
+[Download BusinessSuiteDemoKit.zip](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip), extract the entire ZIP and open **Start here.html** in a browser. All twelve examples, for every component except Employee Portal and Product Support, work offline. BusinessSuiteUpdate.zip is the separate update package.
 
 The publisher reads the HTML demos, screenshots and PDF briefs from the commits listed in versions.json. If an asset moves, update the paths in `suite/demo_kit.py` and the matching links in `suite/demo-index.html`. The release checksum file covers both ZIPs.
+
+## Product Support
+
+Let Central update first, then run the current installer once to add **Start > Business Suite > Product Support** and enroll it for updates. It uses the records in `Business Suite Data\Support` or SUPPORT_HOME, so an earlier copy's records carry over. Close that copy before opening the new one. To show orders and deliveries beside a case, run **Connect the apps** once more.
+
+It stores no drafts. An open form holds up a restart until it is saved or closed.
 
 ## Payroll
 
@@ -51,13 +57,13 @@ Run the current installer once to add **Start > Business Suite > Maintenance** a
 
 ## Continuing Education & Training
 
-Update Central, then run the installer once for the Training shortcut and enrollment. Launch the restart-enabled version once. Training then restarts after enrolled updates. Sign back in with the same account and role on the same database to recover drafts. The update ZIP includes version lists for eight, nine, ten, eleven, twelve and thirteen components so older updaters can upgrade without enrolling new apps automatically. The public versions.json always contains the full list.
+Update Central, then run the installer once for the Training shortcut and enrollment. Launch the restart-enabled version once. Training then restarts after enrolled updates. Sign back in with the same account and role on the same database to recover drafts. The update ZIP includes version lists for eight, nine, ten, eleven, twelve, thirteen and fourteen components so older updaters can upgrade without enrolling new apps automatically. The public versions.json always contains the full list.
 
 ## Compliance & Safety
 
 Run the current installer once to add Compliance & Safety to Start and enroll it for updates. Existing updaters continue servicing previously enrolled apps. Let the automatic updater bring Central current before rerunning setup. For standalone installations update Central first. Launch the restart-enabled version once. Safety then restarts after enrolled updates. Drafts belong to the shared Safety register. Use the Central Draft recovery settings to connect a private Google Drive folder.
 
-The public versions.json lists all apps. BusinessSuiteUpdate.zip carries the full list as suite-versions-v5.json, a twelve-component suite-versions-v4.json, an eleven-component suite-versions-v3.json, a ten-component suite-versions-v2.json, a nine-app suite-versions.json and a bootstrap versions.json for the original eight-app updater. The tag suffix identifies the bootstrap manifest. The release marker tracks every revision and GitHub's asset digest covers the complete update.
+The public versions.json lists all apps. BusinessSuiteUpdate.zip carries the full list as suite-versions-v6.json, a thirteen-component suite-versions-v5.json, a twelve-component suite-versions-v4.json, an eleven-component suite-versions-v3.json, a ten-component suite-versions-v2.json, a nine-app suite-versions.json and a bootstrap versions.json for the original eight-app updater. The tag suffix identifies the bootstrap manifest. The release marker tracks every revision and GitHub's asset digest covers the complete update.
 
 ## Automatic updates
 
@@ -125,7 +131,7 @@ New installations use **%LOCALAPPDATA%\Programs\Business Suite**. Setup reuses t
 
 ## Connect the apps
 
-Choose **Start > Business Suite > Connect the apps** before opening the apps for the first time. It asks for a folder, the business name and the time zone, then points Operations, Sales, Purchasing Manager, Accounting, Shipping & Receiving, Workflow and Demand Desk at that folder and makes the private token Sales uses to send orders to Demand Desk. If an app already has records, it lists the files to move and changes nothing. A site that is already set up is kept. Compliance & Safety, Training, Maintenance, Payroll and Employee Portal keep their own folders and aren't changed.
+Choose **Start > Business Suite > Connect the apps** before opening the apps for the first time. It asks for a folder, the business name and the time zone, then points Operations, Sales, Purchasing Manager, Accounting, Shipping & Receiving, Workflow, Demand Desk and Product Support at that folder and makes the private token Sales uses to send orders to Demand Desk. If an app already has records, it lists the files to move and changes nothing. A site that is already set up is kept. Compliance & Safety, Training, Maintenance, Payroll and Employee Portal keep their own folders and aren't changed.
 
 On a PC that already has the suite, run the new installer once to add this shortcut.
 
@@ -137,7 +143,7 @@ The folder's ID and the publishing desk can't be changed later, so practice on a
 
 ## Build and test
 
-On Windows with Git and Python, place the twelve companion repositories alongside Central Storage with the folder names in build.py. Fetch each companion's origin/main and review the revisions. Run these commands from Central Storage.
+On Windows with Git and Python, place the thirteen companion repositories alongside Central Storage with the folder names in build.py. Fetch each companion's origin/main and review the revisions. Run these commands from Central Storage.
 
 ~~~powershell
 python suite/build.py
@@ -148,8 +154,8 @@ python suite/test_restarts.py --disk
 python suite/test_restarts.py --disk --standalone
 ~~~
 
-The build uses committed Central Storage HEAD, the local suite scripts and each companion's origin/main. It prints the commit IDs and the package's SHA-256 digest. The resulting **dist/BusinessSuiteUpdate.zip** contains source from all thirteen public repositories. No Git history or local working data is packaged.
+The build uses committed Central Storage HEAD, the local suite scripts and each companion's origin/main. It prints the commit IDs and the package's SHA-256 digest. The resulting **dist/BusinessSuiteUpdate.zip** contains source from all fourteen public repositories. No Git history or local working data is packaged.
 
 The integration test builds a separate package with a temporary task name and shortcut directory, uses an isolated profile, installs twice and checks incomplete-folder handling. The optional fresh-runtimes flag forces real verified runtime downloads. Omitting it tests reuse of installed runtimes.
 
-The restart tests use temporary profiles, temporary ports and the enrolled Accounting virtual environment. The disk tests remove the host cache before recovery in a fresh browser. The standalone run starts without enrollment or Drive, then connects a simulated Drive folder. Payroll and Employee Portal are left out of the disk tests, because they keep no drafts. The browser test uses Chrome and Purchasing Manager's Playwright development dependency.
+The restart tests use temporary profiles, temporary ports and the enrolled Accounting virtual environment. The disk tests remove the host cache before recovery in a fresh browser. The standalone run starts without enrollment or Drive, then connects a simulated Drive folder. Payroll, Employee Portal and Product Support are left out of the disk tests, because they keep no drafts. The browser test uses Chrome and Purchasing Manager's Playwright development dependency.
