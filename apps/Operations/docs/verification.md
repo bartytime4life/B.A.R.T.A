@@ -2,7 +2,7 @@
 
 This is the test record behind the guides. It names the exact versions of the apps, what each run did and what it showed. It is written for a technical reader. [Project history](history.md) has the short version.
 
-[Four apps](#four-apps) · [Repeat the checks](#repeat-the-checks) · [Returns](#returns-and-mixed-version-sites) · [With Sales](#six-app-check-with-sales) · [Pickup](#pickup-and-cancellation-checks) · [With Workflow](#merged-apps-payments-and-workflow) · [Payments](#vendor-payments-and-corrections) · [Setup and removal](#setup-and-removal) · [Size](#size-test)
+[Four apps](#four-apps) · [Repeat the checks](#repeat-the-checks) · [Returns](#returns-and-mixed-version-sites) · [With Sales](#six-app-check-with-sales) · [Pickup](#pickup-and-cancellation-checks) · [With Workflow](#merged-apps-payments-and-workflow) · [Payments](#vendor-payments-and-corrections) · [Setup and removal](#setup-and-removal) · [Ledger's books](#ledgers-summary-and-barta) · [Size](#size-test)
 
 ## Four apps
 
@@ -112,6 +112,17 @@ On December 23, 2026, the steps in the guides were run against the current main 
 - **The seven-app Sales test** passed with this version of Operations. It passed again later that day with newer versions of three apps: Sales [b4ae0eb](https://github.com/bartytime4life/Sales/commit/b4ae0eb), Demand Desk [8257f89](https://github.com/bartytime4life/production-demand-desk/commit/8257f89) and Purchasing [340f5d5](https://github.com/bartytime4life/purchasing-manager/commit/340f5d5).
 
 The backup app, its scheduled tasks and the installer are made for Windows. These runs used the real backup code with the Windows parts replaced, so they do not show that every step works on a given PC.
+
+## Ledger's summary and B.A.R.T.A
+
+On December 25, 2026, this version ran on Linux with the Ledger version that first shares [a summary of its books](checks.md#what-ledger-says-about-its-books), and the current main branch of the other apps.
+
+- **Ledger to Operations.** Ledger's online app connected to a test site with one shipment. R12 and R17 became full checks, and R17 flagged the shipment. After Ledger invoiced it, the finding went away. The Workflow copy of the checks gave the same answers. R13 read **Unavailable**, because that site has no inventory account in use.
+- **An older Ledger, a damaged summary and an old one.** The three checks read **Unavailable** and say why. Every other check is unaffected.
+- **The seven-app Sales test** passed.
+- **B.A.R.T.A.** With these versions copied into it, all 12 apps started from its page with sample data and stopped again.
+
+Ledger itself was not run on Windows for this.
 
 ## Size test
 

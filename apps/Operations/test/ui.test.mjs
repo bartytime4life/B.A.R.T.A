@@ -101,7 +101,7 @@ test('filter orders by linked ID, paginate records and inspect coverage',()=>{
   assert.doesNotMatch(el('list').innerHTML,/GR-6002/);
   route('checks');
   input('filter','unavailable');
-  assert.match(el('list').innerHTML,/R12/);
+  assert.match(el('list').innerHTML,/R14/);
   assert.doesNotMatch(el('list').innerHTML,/R11/);
   click('feed','shipping');
   assert.match(el('drawer').innerHTML,/outbox\/shipping\/manifest\.json/);

@@ -20,12 +20,18 @@ writeDemo(root);
 const captured = writeReplay(join(root, 'captured'), 'payments');
 const report = () => buildReport(readSnapshot(root), {demo:true});
 const server = serverFor(report).listen(0, '127.0.0.1');
-const replay = serverFor(() => buildReport(readSnapshot(captured), {demo:true}));
+const links = [
+  {app:'ledger',name:'Ledger',about:'Bills, invoices, payments and the books',url:null}, // Its address is set below.
+  {app:'training',name:'Continuing Education & Training',about:'Courses and renewals',url:'http://127.0.0.1:1'},
+  {app:'sales',name:'Sales',about:'Quotes and customer orders',url:null,problem:'OPERATIONS_SALES_URL must be an HTTPS address, or one on this computer, with no slash at the end.'}
+];
+const replay = serverFor(() => buildReport(readSnapshot(captured), {demo:true}), links);
 await once(server, 'listening');
 const url = 'http://127.0.0.1:' + server.address().port;
 replay.listen(0, '127.0.0.1');
 await once(replay,'listening');
 const replayUrl = 'http://127.0.0.1:' + replay.address().port;
+links[0].url = replayUrl;
 const failures = [];
 const profiles = [[1440,900], [1024,768], [768,1024], [390,844], [320,640]];
 let browser;
@@ -195,6 +201,11 @@ async function exercise(width, height) {
 
     await page.goto(replayUrl);
     await page.getByRole('heading',{name:'Shift overview'}).waitFor();
+    await click(button('Other apps'));
+    assert.equal(await drawer.getByRole('link',{name:/Ledger/}).getAttribute('href'),replayUrl);
+    assert.equal(await drawer.locator('.appRow').count(),3);
+    await fit('other-apps');
+    await close();
     assert.equal(await page.locator('.feeds .verified').count(),4);
     assert.equal(await page.locator('.balance strong').innerText(),'$0.00');
     await Promise.all([page.waitForResponse(response=>response.url()===replayUrl+'/api/report'), click(button('Refresh'))]);

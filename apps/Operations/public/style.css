@@ -29,6 +29,7 @@ nav a[aria-current=page]::after {content:"";position:absolute;height:3px;bottom:
 #mode {display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;padding:5px 11px;border:1px solid #47606d;border-radius:6px}
 #mode::before,.dot,.legend i,.badge::before {content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#50ceb2;flex-shrink:0}
 #mode.sample::before {background:#ffae69}
+#apps {width:44px;height:44px;flex:none;display:grid;place-items:center;color:#c1d4de}
 #help {position:relative;width:44px;height:44px;flex:none;border-radius:50%;text-align:center;color:#c1d4de;font-weight:700}
 #help::after {content:"";position:absolute;inset:10px;border-radius:50%;border:1.6px solid}
 #status:not(:empty) {padding-top:20px}
@@ -145,6 +146,8 @@ article .owner {display:none}
 .advice p,.lineCard p {margin:4px 0 0}
 .chips {gap:8px;flex-wrap:wrap}
 .chips+.chips {margin-top:8px}
+.appRow {display:flex;align-items:center;gap:12px;padding:14px 1px;border-top:1px solid #e7ecee;color:var(--ink)}
+a.appRow:hover {background:#f4f9f9}
 .chips button {gap:6px;padding:6px 9px;border:1px solid #bcdad7;color:#006b65;border-radius:6px;font-size:13px}
 .chips button:hover {background:#def6ee}
 dt .chips button {min-width:0;overflow-wrap:anywhere;max-width:100%}

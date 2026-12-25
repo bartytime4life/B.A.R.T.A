@@ -41,14 +41,9 @@ Each step was run against the real apps, with fictional records in a temporary s
 
 ## What is still missing
 
-Four checks wait for data that no app shares yet:
+One check waits for data that no app shares yet. **R14**, requester approved payment, needs to know who approved each payment, and Ledger has no approval step.
 
-| Check | It needs |
-| --- | --- |
-| **R12** Unpaid bills against the books | Ledger's payables balance and its other unpaid bills |
-| **R13** Stock value against the books | Inventory balances from Ledger with matching dates |
-| **R14** Requester approved payment | Who approved each payment |
-| **R17** Shipped but not invoiced | Customer invoices, which stay private to Ledger |
+R12, R13 and R17 waited too, until Ledger began to share [a summary of its books](checks.md#what-ledger-says-about-its-books) in December 2026.
 
 Other known limits: US dollars only, one computer, and no import from systems outside the suite. None of these has a promised date.
 
