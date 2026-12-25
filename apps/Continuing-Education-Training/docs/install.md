@@ -44,9 +44,9 @@ The first visit asks for a user name and password. Do this right away, because w
 - The password has 12 to 256 characters.
 
 > [!IMPORTANT]
-> Then open **Account > Add account** and make a **second manager**. A forgotten password can't be reset, and only another manager can add accounts.
+> Then open **Account > Add account** and make a **second manager**. Only a manager can reset a forgotten password in the app or add accounts.
 
-![Viewers read everything, members do the daily work, and managers also correct, import, archive and run accounts](images/roles.png)
+![Viewers read everything, members do the daily work, and managers also correct, import, archive and run accounts. Learners see only their own record](images/roles.png)
 
 Keep the black window open. Closing it stops the app.
 

@@ -78,6 +78,15 @@ export function openStore(path=':memory:') {
         changes:all('SELECT * FROM changes ORDER BY id DESC')}
     } finally { db.exec('COMMIT') }
   }
+  // One learner's own part of the register.
+  function readPerson(id) {
+    const all=read(),mine=r=>r.person===id
+    const assignments=all.assignments.filter(mine)
+    const taken=new Set(assignments.map(a=>a.course)),held=new Set(assignments.map(a=>a.id))
+    return {version:all.version,today:all.today,people:all.people.filter(p=>p.id===id),
+      courses:all.courses.filter(c=>taken.has(c.id)),assignments,records:all.records.filter(mine),
+      requirements:[],changes:all.changes.filter(c=>held.has(c.assignment)).map(({actor,...c})=>c)}
+  }
   const run=(sql,...args)=>db.prepare(sql).run(...args)
   const one=(sql,...args)=>db.prepare(sql).get(...args)
   const key=value=>number(value,1e9,true)
@@ -241,5 +250,5 @@ export function openStore(path=':memory:') {
       throw e
     }
   }
-  return {workspace,db,read,write,close:()=>db.close()}
+  return {workspace,db,read,readPerson,write,close:()=>db.close()}
 }

@@ -182,3 +182,10 @@ td .title{display:block}
 td[data-label="Program"]:before{display:none}
 td[data-label="Program"]{text-align:left}
 .outline{white-space:nowrap}
+
+[hidden]{display:none!important}
+.own{padding:8px 24px 24px}
+.own>p{padding-top:14px}
+.own .scroll{margin-inline:-24px}
+.own>.primary{margin-top:18px}
+.account a small{margin:0}
