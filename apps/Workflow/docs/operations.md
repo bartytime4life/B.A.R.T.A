@@ -2,7 +2,7 @@
 
 Workflow notices when two apps disagree because it carries the same checks as [Operations](https://github.com/bartytime4life/Operations). You do not need Operations for that. [What creates a task](tasks.md) explains the tasks they lead to. This page is for developers who refresh the copy.
 
-The files come from [bartytime4life/Operations at 2aa03c008aa9c693b4637213f9deadf6c6a8934c](https://github.com/bartytime4life/Operations/tree/2aa03c008aa9c693b4637213f9deadf6c6a8934c). Workflow includes the six unchanged modules needed to read and reconcile published outboxes and the complete [0.2.3 alignment contract](alignment/README.md).
+The files come from [bartytime4life/Operations at 712726c83595e48f722140fa4480e01bf3dbe464](https://github.com/bartytime4life/Operations/tree/712726c83595e48f722140fa4480e01bf3dbe464). Workflow includes the six unchanged modules needed to read and reconcile published outboxes and the complete [0.2.3 alignment contract](alignment/README.md).
 
 - `reader.mjs` verifies the site and its published batches.
 - `report.mjs` builds the report using `reconcile.mjs`, `returns.mjs`, `dispatch.mjs` and `sales.mjs`.
@@ -11,7 +11,7 @@ The Operations server, user interface, demo and scheduled report writer remain u
 
 ## Reports that Operations saved
 
-Operations can save a report together with a Drive review or extra financial evidence. To see whether such a report is still current, Workflow compares its `sourceDigest` with the four outboxes. The full `digest` also covers the extra evidence. Older reports have only the `digest`, which then serves both purposes.
+Operations can save a report together with a Drive review or extra financial evidence. To see whether such a report is still current, Workflow compares its `sourceDigest` with the four outboxes, and its `booksDigest` with [Ledger’s summary of its books](tasks.md#payables-clerk), the file `outbox/ledger/books.json`. The full `digest` also covers the extra evidence. Older reports have only the `digest`, which then serves both purposes.
 
 If the shared files have changed, or dated evidence has expired, Workflow runs the checks itself on the local records. It never fetches anything from Drive.
 

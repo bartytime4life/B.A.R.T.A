@@ -34,7 +34,7 @@ People forget to tick boxes, and they tick them too early. Workflow closes a tas
 
 ### Ask a person when nobody shares the fact
 
-Ledger keeps customer invoices private, for good reason. Workflow could guess that an invoice exists, but a wrong guess would cost money. It asks someone to confirm it instead.
+Ledger keeps customer invoices private, for good reason. Workflow could guess that an invoice exists, but a wrong guess would cost money. It asks someone to confirm it instead. Later that month Ledger began to answer one question itself, for each shipment: does it still need an invoice? Workflow uses that answer when it is there.
 
 ### An outage must not look like a finished day
 

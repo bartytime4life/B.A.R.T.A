@@ -69,7 +69,7 @@ Take purchase order `PO-4002`. It was due on December 18, 12 wheels are missing,
 
 **With proof.** A task finishes when current, verified records show that the step is done. A record that has only disappeared proves nothing, so its task stays.
 
-**By a person.** Some facts are never shared, such as customer invoices. Those tasks wait for **Mark done**.
+**By a person.** Some facts are never shared, such as customer credits. Those tasks wait for **Mark done**.
 
 **With a reason.** A person can close a task that does not apply. Workflow remembers the facts that were true at that moment. If a quantity, a date or an amount changes later, the task comes back.
 
