@@ -169,11 +169,13 @@ tfoot td{font-weight:650;background:#f8faf9}
 .facts dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .facts .sum{font-weight:650;color:inherit;border-top:1px solid var(--line);padding-top:6px}
 .stub{display:grid;gap:18px}
+.stub .two{align-items:start}
 .stub h3{margin:0;font-size:15px}
 dialog h3{margin:6px 0 0;font-size:15px}
 details summary{cursor:pointer;color:var(--green);font-weight:600;font-size:14px;padding:4px 0}
 details>*+*{margin-top:12px}
 .check{padding:2px 0}
+.plan{max-height:none;display:grid;gap:12px;padding-block:8px 14px}
 input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #7cc5a8;outline-offset:1px}
 @media screen and (max-width:800px){
 .two{grid-template-columns:1fr}

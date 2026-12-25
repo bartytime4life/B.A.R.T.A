@@ -20,7 +20,17 @@ Employee number,Date,Hours,Type
 
 If the column is called **Regular hours**, Payroll adds the overtime column to it. Rows for the same week add up. The weeks in the file replace all the weeks entered before for that person. Bonuses and other entries stay.
 
-A time clock, or a future Employee Portal, only needs to produce these columns.
+A **Type** column covers time off completely, so a corrected file also clears time off that is no longer in it. For somebody on a salary, only the days off count.
+
+A time clock only needs to produce these columns.
+
+### From Employee Portal
+
+1. In Employee Portal, employees fill in **Time sheets** each week and someone else approves them.
+2. A handler chooses **File for Payroll**, enters the first and last day of the payroll's period, and downloads the file. It holds approved weeks only, and the portal names anyone still waiting.
+3. In Payroll, open the draft and choose **Import hours**.
+
+Use the same employee numbers in both apps, or leave them out and use the same names. The week has to start on the same day in both.
 
 ## A service's payroll register
 

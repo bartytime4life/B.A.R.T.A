@@ -2,7 +2,7 @@
 
 **Who gets paid what on Friday, who approved it, and which taxes are due because of it?**
 
-Payroll is the Business Suite app for paying employees. It turns hours and salaries into gross pay, federal taxes, deductions and take-home pay, asks a second person to approve, and makes the files that payroll services and accounting programs take. It runs on your own computer with Node.js 24 and nothing else to install.
+Payroll is the Business Suite app for paying employees. It turns hours and salaries into gross pay, federal taxes, deductions and take-home pay, keeps time off balances, asks a second person to approve, and makes the files that payroll services and accounting programs take. It runs on your own computer with Node.js 24 and nothing else to install.
 
 ![A payroll waiting for approval, with one changed pay rate shown above the totals](docs/images/payroll.png)
 
@@ -22,6 +22,10 @@ Payroll is the Business Suite app for paying employees. It turns hours and salar
 The second way is the safer start, because the service stays responsible for payments and filings.
 
 ## Try the sample
+
+**Without installing anything:** download [docs/demo.html](docs/demo.html) (choose **Download raw file**) and open it. There is also a [one-page brief](docs/brief.pdf) to print.
+
+**The app itself:**
 
 Double-click `Demo.cmd` on Windows, or run:
 
