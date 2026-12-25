@@ -1,4 +1,6 @@
-import {stages,issueStates,severities,answerStates,kinds,channels,priorities,statuses,resolutions,silent,entryKinds,roles,allowed,caseNumber,money,localDay,shift,daysBetween,alike} from './domain.js'
+import {stages,issueStates,severities,answerStates,kinds,channels,priorities,statuses,resolutions,silent,entryKinds,roles,allowed,caseNumber,money,localDay,shift,daysBetween} from './domain.js'
+import {caseFacts,listFacts,helpful} from './facts.js'
+import {openAssistant,isOpen} from './assistant.js'
 
 const $=s=>document.querySelector(s)
 const dialog=$('dialog'), main=$('main')
@@ -27,6 +29,7 @@ const can=action=>allowed(data.user.role,action)
 // A form button names its form and, after that, the record it is about.
 const btn=(form,label,cls='outline',need=form.split(' ')[0])=>!need || can(need)?`<button type="button" class="${cls}" data-form="${esc(form)}">${label}</button>`:''
 const go=(hash,label,cls='link')=>`<a class="${cls}" href="#${hash}">${label}</a>`
+const askButton=what=>`<button type="button" class="outline" data-do="${what}">Ask AI</button>`
 const num=html=>({html,num:true})
 function table(heads,rows,empty='Nothing here yet.') {
   if(!rows.length) return `<p class="empty">${empty}</p>`
@@ -91,7 +94,7 @@ function today() {
 function cases() {
   const list=extra.cases ?? sorted(active()).filter(c=>(filter.status==='open' || filter.status==='late' && late(c) || c.status===filter.status) && (!filter.owner || (filter.owner==='-'?!c.owner:c.owner===filter.owner)))
   const pick=(name,options,value)=>`<select data-filter="${name}">${options.map(([v,l])=>`<option value="${esc(v)}"${v===value?' selected':''}>${esc(l)}</option>`).join('')}</select>`
-  return head('Cases',plural(active().length,'open case'),(can('export')?`<button type="button" class="outline" data-do="export cases">Download</button>`:'')+btn('case','New case','primary'))+
+  return head('Cases',plural(active().length,'open case'),askButton('asklist')+(can('export')?`<button type="button" class="outline" data-do="export cases">Download</button>`:'')+btn('case','New case','primary'))+
   `<form class="filters" id="search" role="search"><label>Search all cases<input type="search" name="q" value="${esc(filter.q)}" maxlength="100" placeholder="Name, serial number, words or CS-1001"></label><button class="outline">Search</button>
   <label>Show${pick('status',[['open','All open cases'],['late','Late replies'],...Object.entries(statuses).filter(([k])=>k!=='open').map(([k,l])=>[k,l])],filter.status)}</label>
   <label>Owner${pick('owner',[['','Anyone'],['-','Nobody'],...data.team.map(t=>[t,t])],filter.owner)}</label></form>`+
@@ -128,9 +131,7 @@ function orderPanel(c) {
 }
 function casePage() {
   const c=extra.case, p=product(c.product), k=customer(c.customer), known=issue(c.issue)
-  const about=c.subject+' '+c.entries.filter(e=>e.kind==='customer').map(e=>e.body).join(' ')
-  const near=list=>list.map(x=>[alike(about,[x.title,x.symptom,x.body].join(' ')),x]).filter(([n,x])=>n>1 || n && x.product===c.product && c.product).sort((a,b)=>b[0]-a[0]).slice(0,4).map(([,x])=>x)
-  const issues=known?[known]:near(data.issues.filter(i=>i.product===c.product)), answers=near(data.answers.filter(a=>a.status==='approved' && (!a.product || a.product===c.product)))
+  const {issues,answers}=helpful(c,data)
   const ended=p?.ends && p.ends<localDay(new Date(c.opened))
   const otherOwner=c.unit && c.unitCustomer && c.unitCustomer!==c.customer
   const boxes=(c.safety?c.decision?`<div class="box info"><b>Safety review</b> by ${esc(c.decider)}, ${at(c.decided)}<p class="pre">${esc(c.decision)}</p>${btn('safety','Change')}</div>`
@@ -153,7 +154,7 @@ function casePage() {
   const help=(issues.length?`<h3>${known?'Known issue':'Could be a known issue'}</h3>`+issues.map(i=>`<details${known?' open':''}><summary>${esc(i.title)}</summary><p>${issueBadge(i)} ${badge(severities[i.severity],i.severity==='safety'?0:4)}</p><p class="pre">${esc(i.symptom)}</p>${i.affected?`<p><b>Affected:</b> ${esc(i.affected)}</p>`:''}${i.fix?`<p class="pre"><b>Fix:</b> ${esc(i.fix)}</p>`:i.workaround?`<p class="pre"><b>Workaround:</b> ${esc(i.workaround)}</p>`:''}
       <div class="actions">${known?'':can('edit')?`<button type="button" class="outline" data-do="link ${i.id}">This is it</button>`:''}${(i.fix||i.workaround) && can('entry') && c.status!=='solved'?`<button type="button" class="outline" data-do="useissue ${i.id}">Put in reply</button>`:''}</div></details>`).join(''):'')+
     (answers.length?'<h3>Answers that may fit</h3>'+answers.map(a=>`<details><summary>${esc(a.title)}</summary><p class="pre">${esc(a.body)}</p>${can('entry') && c.status!=='solved'?`<button type="button" class="outline" data-do="use ${a.id}">Put in reply</button>`:''}</details>`).join(''):'')
-  return head(esc(c.subject),statusBadge(c)+flags(c),btn('edit','Edit')+(data.workflow && can('remind') && c.status!=='solved'?`<button type="button" class="outline" data-do="remind ${c.id}">Put in Workflow</button>`:'')+(c.status==='solved'?btn('reopen','Reopen'):btn('solve','Solve','primary')),caseNumber(c.id))+boxes+
+  return head(esc(c.subject),statusBadge(c)+flags(c),askButton('askcase')+btn('edit','Edit')+(data.workflow && can('remind') && c.status!=='solved'?`<button type="button" class="outline" data-do="remind ${c.id}">Put in Workflow</button>`:'')+(c.status==='solved'?btn('reopen','Reopen'):btn('solve','Solve','primary')),caseNumber(c.id))+boxes+
   `<div class="split"><div>${panel('What happened',`<ol class="talk">${c.entries.map(e=>`<li class="${e.kind}"><div><b>${entryKinds[e.kind]}</b><small>${e.kind==='customer'?'written down by ':''}${esc(e.actor)} · ${at(e.at)}</small></div><p class="pre">${esc(e.body)}</p></li>`).join('')}</ol>${composer}`)}</div>
   <div>${panel('Details',`<dl class="facts">${facts.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`)}${orderPanel(c)}${help?panel('What could help',`<div class="inside">${help}</div>`):''}</div></div>`
 }
@@ -429,6 +430,20 @@ const doing={
   async bring(type) { extra.offer=await get('/api/offer'); openForm('bring '+type) },
   use(id) { putInReply(data.answers.find(a=>a.id===Number(id)).body,id) },
   useissue(id) { const i=issue(id); putInReply(i.fix||i.workaround) },
+  askcase() {
+    const c=extra.case, reply=can('entry') && c.status!=='solved'
+    // Until a manager has looked at a safety report, nobody gets a ready-made reply.
+    const held=c.safety && !c.decision
+    openAssistant({title:'Ask AI about '+caseNumber(c.id),facts:caseFacts(c,data),
+      note:'Private notes, email addresses and phone numbers are left out.'+(held?' A manager has to review this safety report before the assistant drafts a reply.':''),
+      prompts:[...(reply && !held?[['Draft a reply','Write a reply to the customer’s last message, using the known issue and the approved answers if they fit. If something is missing, ask the customer for it. Leave out the greeting and the signature.']]:[]),
+        ['Sum up the case','Sum up this case in at most five sentences: what the customer needs, what we told them, and what is still open.']],
+      use:reply && !held?['Put in reply',text=>putInReply(text)]:undefined})
+  },
+  asklist() {
+    openAssistant({title:'Ask AI about open cases',facts:listFacts(active(),data),note:'Customer names and messages are left out.',
+      prompts:[['What comes first?','Which cases need attention first, and why? Name at most five.'],['Which products cause trouble?','Which products or problems come up more than once in these cases?']]})
+  },
   async copy() {
     const box=main.querySelector('.compose textarea')
     try { await navigator.clipboard.writeText(box.value); notice('Copied') } catch { box.select(); throw Error('Press Ctrl+C to copy the selected text.') }
@@ -489,10 +504,10 @@ addEventListener('hashchange',()=>{
 })
 addEventListener('beforeunload',event=>{ if(edited || dialog.open && dialog.querySelector('textarea')?.value) event.preventDefault() })
 // After an update the suite restarts this app, which signs everyone out. Unsaved text is never stored, so an open form makes it wait.
-window.suiteEditor={busy:()=>edited || dialog.open && !!dialog.querySelector('form')}
+window.suiteEditor={busy:()=>edited || isOpen() || dialog.open && !!dialog.querySelector('form')}
 window.addEventListener('suite-reconnected',()=>location.reload())
 // Someone else may have changed things while this page was in the background.
-addEventListener('focus',()=>{ if(data?.user && !edited && !dialog.open && Date.now()-refreshed>20000) start().catch(()=>{}) })
+addEventListener('focus',()=>{ if(data?.user && !edited && !isOpen() && !dialog.open && Date.now()-refreshed>20000) start().catch(()=>{}) })
 let refreshed=0
 async function start() {
   refreshed=Date.now()

@@ -1,4 +1,5 @@
 import watchUpdates from "./suite-restart.cjs";
+import assistant from './assistant.cjs';
 import { enableBackup, requestStartupBackup } from './lib/central-backup.mjs';
 import { createServer } from 'node:http';
 import { createServer as createTLS } from 'node:https';
@@ -19,13 +20,14 @@ import { shareWaiting } from './lib/waiting.mjs';
 const files = new Map([['/', ['index.html','text/html']], ['/style.css',['style.css','text/css']],
   ['/insights.js',['insights.js','text/javascript']], ['/help.js',['help.js','text/javascript']],
   ['/orders-csv.js',['orders-csv.js','text/javascript']],
-  ['/qwen.js',['qwen.js','text/javascript']], ['/qwen.css',['qwen.css','text/css']],
+  ['/facts.js',['facts.js','text/javascript']],
+  ['/assistant.js',['assistant.js','text/javascript']], ['/assistant.css',['assistant.css','text/css']],
   ['/app.js',['app.js','text/javascript']], ['/mark.svg',['mark.svg','image/svg+xml']]]);
 const guideFiles = {
   'Quick-Reference':'quick-help','User-Guide':'user-guide',Troubleshooting:'troubleshooting',
   'Order-Review':'order-review',Installation:'install','Connect-the-Apps':'companions',
   'Backup-and-Restore':'backup',Uninstall:'uninstall',Settings:'configuration',
-  'Security-and-Privacy':'security','Pilot-Checklist':'pilot'
+  'Ask-AI':'assistant','Security-and-Privacy':'security','Pilot-Checklist':'pilot'
 };
 let guides;
 function localGuides() {
@@ -142,7 +144,9 @@ export function buildServer(config) {
         return send({ ok:true });
       }
       requireThat(user, 'Sign in again.', 401);
-      if (post && route === '/api/qwen') return (await import('./local-qwen.cjs')).default(req,res,input);
+      if (route === '/api/assistant') return post ? await assistant.ask(res,input,
+        'The app is Sales. Orders are followed by the numbers of units dispatched, packed and remaining. Keep promised, dispatched and returned apart.') :
+        send(await assistant.status());
       if (!post && route === '/api/guides') return send(localGuides());
       if (post && !demo && route === '/api/suite-drafts')
         return (await import('./suite-drafts.cjs')).default(req,res,'Sales',user,input);

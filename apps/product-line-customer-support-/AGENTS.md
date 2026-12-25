@@ -12,6 +12,7 @@
 - Nothing is sent to a customer without a person sending it.
 - Use made-up people, `example.com` addresses and 555-01xx numbers. This repository is public.
 - Other apps' files are read in `lib/feeds.mjs` only. The contract is in Operations' `docs/alignment`. Never write to the shared folder, and leave out prices and addresses.
+- `assistant.cjs`, `assistant.test.cjs`, `public/assistant.js` and `public/assistant.css` are the same in every app that has them. A test compares them. What the model may read is decided in `public/facts.js`.
 - `CentralStorage.zip`, `Install.cmd`, `Install-Backup.ps1`, `Ensure-*.ps1`, `install-backup.cjs`, `central-backup.cjs`, `suite-restart.cjs` and `restart-client.js` are copies from Business-Central-storage-Backup. Change them there.
 - Keep `docs/limits.md` true. Say what was not tested.
 

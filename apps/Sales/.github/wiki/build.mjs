@@ -12,7 +12,7 @@ const titles = {
   'order-review':'Order-Review', pilot:'Pilot-Checklist', 'quick-help':'Quick-Reference', history:'Project-History',
   tour:'Product-Tour', install:'Installation', 'user-guide':'User-Guide', 'how-it-works':'How-It-Works',
   suite:'The-Business-Suite', companions:'Connect-the-Apps', configuration:'Settings', backup:'Backup-and-Restore',
-  security:'Security-and-Privacy', troubleshooting:'Troubleshooting', uninstall:'Uninstall', development:'Development'
+  assistant:'Ask-AI', security:'Security-and-Privacy', troubleshooting:'Troubleshooting', uninstall:'Uninstall', development:'Development'
 };
 
 const pages = new Map(Object.entries(titles).map(([file, title]) => [join(root, 'docs', file + '.md'), title]));

@@ -9,6 +9,18 @@ import {seed,sampleSuite} from '../lib/demo.mjs'
 import {addresses} from '../lib/apps.mjs'
 const {chromium}=createRequire(import.meta.url)('playwright')
 
+// Stands in for Ollama, so that no model is needed. The server under test runs in this process.
+let asked, ollama=true
+const network=globalThis.fetch
+globalThis.fetch=async(url,options)=>{
+  if(!String(url).startsWith('http://127.0.0.1:11434/')) return network(url,options)
+  if(!ollama) throw Error('refused')
+  if(url.endsWith('tags')) return Response.json({models:[{name:'gpt-oss:20b'}]})
+  if(url.endsWith('show')) return Response.json({details:{format:'gguf'}})
+  asked=JSON.parse(options.body).messages[1].content
+  return new Response('{"message":{"content":"Please send us <b>a photo</b> "}}\n{"message":{"content":"of the latch."}}\n{"done":true,"done_reason":"stop"}\n')
+}
+
 const problems=[], servers=[]
 async function start(options,fill) {
   const store=openStore()
@@ -81,7 +93,16 @@ try {
   await page.fill('dialog [name=serial]','H8-3412'); await submit(page); await notice(page,'Saved')
   await go(page,'settings'); await page.waitForSelector('.line:has-text("Shipping & Receiving") >> text=Connected'); await page.waitForSelector('a:has-text("B.A.R.T.A")')
 
-  // A safety report can't be solved without its review.
+  // The assistant reads the case, and its answer goes into the reply box for a person to check.
+  await go(page,'case/1011'); ollama=false; await page.click('header >> text=Ask AI'); await page.waitForSelector('text=Ollama is not answering'); assert.ok(await page.isDisabled('#send'))
+  ollama=true; await page.click('#again'); await page.waitForSelector('text=Ready. gpt-oss:20b'); assert.match(await page.inputValue('#facts'),/CS-1011[^]*Customer said/)
+  await page.click('text=Draft a reply'); await page.click('#send'); await page.waitForSelector('article:has-text("a photo</b> of the latch.")'); assert.match(asked,/CS-1011[^]*QUESTION\nWrite a reply/)
+  await page.click('#use'); assert.match(await page.inputValue('.compose textarea'),/^Hi Dana,\n\nPlease send us/)
+  await page.fill('.compose textarea','')
+  await go(page,'cases'); await page.click('header >> text=Ask AI'); assert.match(await page.inputValue('#facts'),/Open cases: \d/); await page.keyboard.press('Escape'); await page.waitForSelector('suite-assistant dialog',{state:'detached'})
+
+  // A safety report can't be solved without its review, and gets no drafted reply.
+  await go(page,'case/1010'); await page.click('header >> text=Ask AI'); assert.equal(await page.locator('text=Draft a reply').count(),0); await page.click('#close')
   await go(page,'case/1010'); await page.click('header >> text=Solve'); await page.fill('dialog [name=body]','Done'); await submit(page); await page.waitForSelector('dialog [role=alert]:has-text("safety")'); await page.click('dialog header button')
   await page.click('text=Record the review'); await page.fill('[name=decision]','Arm bolt was missing. Checking the batch.'); await submit(page); await page.waitForSelector('.box:has-text("Safety review")')
 

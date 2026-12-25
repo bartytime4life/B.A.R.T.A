@@ -12,6 +12,7 @@ This page is for the person who decides whether Sales can hold your customer and
 | Confirmed order lines | Go to Demand Desk **on the same computer** | You press **Send to Desk** |
 | Reference, stage and due date of orders that wait to be sent | In the shared site folder, for Workflow | An app or person on the host reads that folder |
 | Backups | On the host | You turn on a cloud folder or copy them |
+| A question for [Ask AI](assistant.md), and the text shown with it | Goes to Ollama **on the same computer**. Neither Sales nor the page keeps it | Never. Models that run in the cloud are refused |
 | Unsaved drafts | In the browser, and on the host in suite installs | You connect Google Drive for drafts |
 
 The app has no telemetry, advertising or outside scripts. It does not contact its maker. On Windows, setup downloads Node.js and Python if they are missing, and the suite updater contacts GitHub for new versions.

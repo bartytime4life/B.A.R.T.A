@@ -3,7 +3,7 @@ const titles = {
   'Quick-Reference':'Quick reference','User-Guide':'Using Sales',Troubleshooting:'Troubleshooting',
   'Order-Review':'Demo walkthrough',Installation:'Installation','Connect-the-Apps':'Suite connections',
   'Backup-and-Restore':'Backup and restore',Uninstall:'Uninstall',Settings:'Settings',
-  'Security-and-Privacy':'Security and privacy','Pilot-Checklist':'Pilot checklist'
+  'Ask-AI':'Ask AI','Security-and-Privacy':'Security and privacy','Pilot-Checklist':'Pilot checklist'
 };
 
 // Read local Markdown as text. Only our fixed wiki destinations become links.
