@@ -202,7 +202,7 @@ class Package(unittest.TestCase):
 
     def test_apps_match_this_commit(self):
         with ZipFile(io.BytesIO(self.data)) as archive:
-            self.assertEqual(json.loads(archive.read('suite-versions-v4.json')), self.versions)
+            self.assertEqual(json.loads(archive.read('suite-versions-v6.json')), self.versions)
             self.assertIn(b"PROJECT = OWNER + '/B.A.R.T.A'", archive.read('updater.py'))
             names = archive.namelist()
         self.assertEqual({name.split('/')[0] for name in names if '/' in name}, set(p.APPS))
