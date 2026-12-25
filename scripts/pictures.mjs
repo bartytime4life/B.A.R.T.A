@@ -1,4 +1,4 @@
-// Takes the pictures in the guides from the sample. Needs Playwright, like browser.mjs.
+// Takes the pictures in the guides from the sample, then prints docs/brief.pdf from brief.html. Needs Playwright, like browser.mjs.
 import { createRequire } from 'node:module';
 import { serve } from '../server.mjs';
 import { openStore } from '../store.mjs';
@@ -17,4 +17,5 @@ await page.evaluate(() => { location.hash = 'setup-look'; }); await page.waitFor
 await page.locator('input[name=look][value=mill]').check({ force: true }); await page.evaluate(() => { location.hash = 'setup-screen'; }); await page.locator('[data-do=screen-open]').click(); await page.waitForSelector('.slide');
 for (let n = 0; n < 20 && !await page.locator('.figures').count(); n++) await page.keyboard.press('ArrowRight'); await shot(page, 'screen');
 const phone = await open(390, 844, { colorScheme: 'dark' }); await phone.selectOption('[data-demo]', 'luis'); await phone.waitForSelector('text=Good morning, Luis'); await shot(phone, 'phone');
+const brief = await browser.newPage(); await brief.goto(new URL('brief.html', import.meta.url).href); await brief.pdf({ path: new URL('../docs/brief.pdf', import.meta.url).pathname, format: 'Letter', printBackground: true });
 await browser.close(); server.closeAllConnections(); server.close(); store.close();
