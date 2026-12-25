@@ -19,11 +19,15 @@ Find what you need by what you are trying to do.
 
 ## Questions people ask first
 
+**Who can see injuries?** Owners, and the people an owner chooses. [Accounts](security.md#accounts).
+
+**I forgot my password.** An owner can set a new one. [If no owner can sign in](security.md#forgotten-passwords).
+
 **Do I need the other apps?** No. It works alone. [What the others add](suite.md).
 
 **Do I need the internet?** Only to download it, and to fetch Node.js and Python the first time on Windows if they are missing. After that it runs offline.
 
-**Can the team use it from phones or other computers?** No. It answers only on the computer it runs on and has no sign-in. [Why](security.md).
+**Can the team use it from phones or other computers?** No. It answers only on the computer it runs on. [Why](security.md).
 
 **Does it report injuries to OSHA for me?** No. It shows the deadline and keeps a note of your report. You make the call.
 

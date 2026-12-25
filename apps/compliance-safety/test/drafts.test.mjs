@@ -24,9 +24,15 @@ test('drafts stay scoped, catch up after an outage and respect deletions',async 
   })
   const origin='http://127.0.0.1:'+server.address().port
   const headers={origin,'content-type':'application/json','x-suite-drafts':'1'}
+  const joined=await fetch(origin+'/api',{method:'POST',headers,
+    body:JSON.stringify({action:'setup',login:'pat',password:'correct horse battery'})})
+  const owner=(await joined.json()).drafts
+  // The first owner takes over the drafts from before sign-in existed.
+  assert.deepEqual(owner,['Compliance & Safety','local',store.workspace])
+  assert.equal((await fetch(origin+'/api/suite-drafts',{method:'POST',headers,body:JSON.stringify({owner})})).status,401)
+  headers.cookie=joined.headers.get('set-cookie').split(';')[0]
   const call=(body,extra={})=>fetch(origin+'/api/suite-drafts',{
     method:'POST',headers:{...headers,...extra},body:JSON.stringify(body)})
-  const owner=['Compliance & Safety','local',store.workspace]
   const version=store.read().version
   assert.equal((await call({owner:[...owner,'wrong']})).status,403)
   assert.equal((await call({owner},{origin:'https://example.org'})).status,403)

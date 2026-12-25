@@ -7,9 +7,10 @@ Set these as environment variables for the account that runs the app, then resta
 | `SAFETY_HOME` | `Business Suite Data/Safety` in the user folder | The data folder. Use a full path on a local disk, outside the program, shared and synced folders |
 | `SAFETY_PORT` | `4410`, or `4411` for the sample | The local port |
 | `WF_URL`, `WF_SITE`, `WF_LOGIN`, `WF_PASSWORD` | None | [The connection to Workflow](suite.md#connect-workflow). All four are needed |
+| `SAFETY_TRAINING_URL`, `SAFETY_TRAINING_LOGIN`, `SAFETY_TRAINING_PASSWORD` | None | [Shows training from the Training app](suite.md#show-training-from-the-training-app). All three are needed |
 | `CENTRAL_BACKUP_ON_START` | On | `0` stops the backup request at each start, and backup setup. The daily backup continues. It applies to every suite app under the account |
 
-The app always listens on `127.0.0.1`. There is no setting to open it to other computers, because it has no sign-in.
+The app always listens on `127.0.0.1`. There is no setting to open it to other computers.
 
 ## Move the data folder
 

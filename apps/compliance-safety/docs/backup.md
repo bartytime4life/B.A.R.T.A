@@ -3,7 +3,7 @@
 On Windows, Central Storage Backup copies the register every day at 9 AM while you are signed in, and each time the app starts. Elsewhere, [make copies yourself](#make-an-extra-copy).
 
 > [!IMPORTANT]
-> Backups hold everything, including employee names and injuries, and are not encrypted. Before you enter real data, check who can open the backup folder and any Google Drive folder it copies to.
+> Backups hold everything, including employee names, injuries and accounts, and are not encrypted. Before you enter real data, check who can open the backup folder and any Google Drive folder it copies to.
 
 ## Check that backups work
 
@@ -47,7 +47,7 @@ Do this once before you need it. It doesn't touch your live register.
 1. Stop the app.
 2. Rename the live `Safety` folder. Don't delete it.
 3. Put the recovered folder in its place, under the original name.
-4. Start the app and check the newest records and the activity log. Enter again anything recorded after the backup.
+4. Start the app, sign in with an account from that backup, and check the newest records and the activity log. Enter again anything recorded after the backup.
 5. If you use Workflow, compare its tasks with the register before sending more.
 
 ## Unsaved forms

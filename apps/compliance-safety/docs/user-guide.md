@@ -2,11 +2,13 @@
 
 ![Nine open sample records on a time line. Two are overdue and seven are due within the next 19 days. Each has one owner.](images/due-dates.png)
 
-- [Start the day](#start-the-day) · [Add a record](#add-a-record) · [Follow it up and close it](#follow-it-up-and-close-it) · [Reviews that repeat](#reviews-that-repeat)
+- [Start the day](#start-the-day) · [Add a record](#add-a-record) · [Follow it up and close it](#follow-it-up-and-close-it) · [Checklists](#checklists) · [Reviews that repeat](#reviews-that-repeat)
 - [Incidents and injuries](#incidents-and-injuries) · [Corrective actions](#corrective-actions) · [Training](#training) · [Chemicals](#chemicals)
 - [Find and export](#find-and-export) · [Fix a mistake](#fix-a-mistake) · [Unsaved work](#unsaved-work)
 
 ## Start the day
+
+Sign in with the account an owner made for you. Your username is at the top right, where you can change your password and sign out.
 
 **Register** shows four numbers: active records, overdue, due within 7 days, and closed. Choose one to see only those. The list is sorted by due date.
 
@@ -29,7 +31,9 @@ Choose **+ New record**.
 
 Give it one owner. **Record date** is the day it happened, or the day you entered an obligation. **Related reference** can hold a number from another app, such as an equipment tag or a purchase order.
 
-Check before you save: only the owner and the due date can be changed afterwards.
+Check before you save: only the owner, the due date and an inspection's checklist can be changed afterwards.
+
+Everyone who signs in can read the title and details. For an incident, leave out who was hurt and how. The injury check asks for that.
 
 ## Follow it up and close it
 
@@ -42,11 +46,28 @@ Check before you save: only the owner and the due date can be changed afterwards
 
 A closed record can't be reopened.
 
+## Checklists
+
+An inspection can have up to 40 items. Enter them one per line when you make the record, or later with **Add a checklist**.
+
+1. Open the inspection and answer each item with **OK**, **Problem** or **Not needed**. A problem needs a note.
+2. Choose **Save checklist**. You can stop halfway and finish later.
+3. Choose **Add action** beside a saved problem to give the fix its own owner and due date.
+
+The inspection can't close until every item is answered. If it repeats, the next one starts with the same items and no answers. **Change the checklist** keeps the answers of the items you didn't change.
+
 ## Reviews that repeat
 
-![The sample inspection was due December 23. It is closed on December 24, so the next one is due January 23.](images/next-review.png)
+![A sample inspection was due yesterday. It is closed today, so the next one is due 30 days from today.](images/next-review.png)
 
-Closing an inspection or obligation that repeats opens the next one. The interval counts from **the day you closed it**, not the day it was due. The two records link to each other.
+Closing an inspection or obligation that repeats opens the next one. The two records link to each other.
+
+| Repeat | The next one is due |
+| --- | --- |
+| 7, 30, 90 or 365 days after closing | That many days after **the day you closed it** |
+| Every month, 3 months, 6 months or year | On the same day of the month as **the due date**. If you close it so late that the next date has passed too, that one is skipped |
+
+A review due on the 31st falls on the last day of a shorter month, then goes back to the 31st. Changing the due date of a monthly or yearly review moves the later ones with it.
 
 The interval can't be changed later, and closing always opens the next one.
 
@@ -77,7 +98,7 @@ Choose **Add action** on an open record. The action gets its own owner and due d
 - Choose a training result to remove it, with a reason.
 - **No longer works here** takes a person off the list. Their past records stay.
 
-This is a short list for safety courses. [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training) has assignments, hours and transcripts. The two don't share records.
+This is a short list for safety courses. [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training) has assignments, hours and transcripts. Connect it, and this page [shows its records instead](suite.md#show-training-from-the-training-app).
 
 ## Chemicals
 

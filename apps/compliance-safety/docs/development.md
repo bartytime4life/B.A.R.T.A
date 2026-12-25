@@ -16,7 +16,9 @@ There is nothing to install. Set `CENTRAL_BACKUP_ON_START=0` before you start th
 | --- | --- |
 | `server.mjs` | Startup, the data folder, and requests from the local page |
 | `store.mjs` | The database, versions, records and closing |
+| `accounts.mjs` | Sign-in, sessions and who may change accounts |
 | `library.mjs` | Injury answers, people, courses, chemicals and hours |
+| `training.mjs` | Reading the Training app |
 | `workflow.mjs` | The task sent to Workflow |
 | `demo.mjs` | The sample records |
 | `public/rules.js` | The injury, OSHA and training rules, shared by the server and the pages |
@@ -36,7 +38,7 @@ To move this app into one repository with the others, follow [the merge notes](.
 
 | Check | Covers |
 | --- | --- |
-| `npm test` | Storage, upgrades from older files, injury rules, training, repeats, conflicting saves, local requests and a pretend Workflow server |
+| `npm test` | Storage, upgrades from older files, injury rules, checklists, training, repeats, conflicting saves, sign-in, who sees injuries, local requests, and pretend Workflow and Training servers |
 | The same, with `TEST_CENTRAL=1` | A real backup and restore with Central's bundled code. Needs Python |
 | `node --check public/app.js` | Browser code syntax |
 | `node .github/wiki/build.mjs` | Every link, heading and picture in the guides |
