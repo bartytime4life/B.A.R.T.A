@@ -42,6 +42,7 @@ It ends with **Recovered to**. If the folder exists already, choose another name
 | `projects` | Each app's program folder, with records that live inside it |
 | `sales`, `workflow` | Those apps' private folders |
 | `maintenance`, `safety`, `training`, `payroll`, `support` | One database each |
+| `portal` | The Employee Portal's database, and its uploads in `files`. Put both back together |
 | `site` | The folder that apps share, if you have one |
 | `overrides`, `inputs` | Files you pointed an app at with a setting |
 | `drafts` | Unfinished forms |

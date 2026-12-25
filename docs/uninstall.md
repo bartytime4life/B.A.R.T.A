@@ -25,7 +25,7 @@ Its records stay in every backup, and the updater keeps the unused program curre
 
 ## Remove one app completely
 
-If the app has [its own guide](suite.md#where-each-app-keeps-its-records), follow that. It knows about links from other apps. These steps are the general version, and the ones to use for Compliance & Safety, Continuing Education & Training, and Payroll.
+If the app has [its own guide](suite.md#where-each-app-keeps-its-records), follow that. It knows about links from other apps. These steps are the general version, and the ones to use for Compliance & Safety, Continuing Education & Training, Payroll, and Employee Portal.
 
 1. In Central, choose **Back up now** and wait for **Local backup verified**. Close Central.
 2. Stop the app.
@@ -70,7 +70,7 @@ Keep `Central Storage Backups`. It holds your old copies and drafts. Leave the p
 6. Copy the records you must keep to a safe place, using [the table](suite.md#where-each-app-keeps-its-records).
 7. Delete the programs: `Business Suite` in `%LOCALAPPDATA%\Programs`, and the **Business Suite** folder in the Start menu.
 8. Delete `CentralStorage`, `Business Central Storage Backup` and `ProductionDemandDesk` in `%LOCALAPPDATA%`.
-9. Delete the settings under **Edit environment variables for your account**. They start with `SALES_`, `DESK_`, `PURCHASING_`, `SHIPPING_`, `LEDGER_`, `OPERATIONS_`, `WORKFLOW_`, `CMMS_`, `SAFETY_`, `TRAINING_`, `WF_` or `CENTRAL_`.
+9. Delete the settings under **Edit environment variables for your account**. They start with `SALES_`, `DESK_`, `PURCHASING_`, `SHIPPING_`, `LEDGER_`, `OPERATIONS_`, `WORKFLOW_`, `CMMS_`, `SAFETY_`, `TRAINING_`, `PAYROLL_`, `PORTAL_`, `WF_` or `CENTRAL_`.
 
 ### What is left, and when to delete it
 

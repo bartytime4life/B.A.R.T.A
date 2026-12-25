@@ -41,7 +41,7 @@ Central keeps a tested copy of your business records on your own Windows PC whil
 | **Backs up while you work** | Every day at 9 AM and each time an app starts. Nobody has to stop. |
 | **Tests every backup** | A ZIP counts only after it has been unpacked again and every file and database checked. |
 | **Notices what is missing** | If an app or database it protected yesterday is gone today, it fails loudly instead of saving less. |
-| **Installs and updates eleven apps** | One setup script. Updates wait for a good backup and leave your records alone. |
+| **Installs and updates twelve apps** | One setup script. Updates wait for a good backup and leave your records alone. |
 | **Keeps unfinished forms** | Supported drafts survive a restart and can follow you to another PC. |
 | **Stays on your PC** | A second copy through Dropbox, Google Drive or OneDrive is your choice, and off at first. |
 
@@ -61,9 +61,9 @@ Central keeps a tested copy of your business records on your own Windows PC whil
 > [!IMPORTANT]
 > Backups run only while that Windows user is signed in. The ZIPs are **not encrypted** and are kept until you delete them. A copy on the same disk doesn't help if the disk fails, so [set up a second one](docs/backups.md#keep-a-second-copy).
 
-## Eleven apps, one safety net
+## Twelve apps, one safety net
 
-![Central Storage Backup installs, backs up and updates Sales, Production Demand Desk, Purchasing Manager, Shipping and Receiving, Accounting, Operations, Workflow, Maintenance, Compliance and Safety, Continuing Education and Training, and Payroll](docs/images/suite-map.png)
+![Central Storage Backup installs, backs up and updates Sales, Production Demand Desk, Purchasing Manager, Shipping and Receiving, Accounting, Operations, Workflow, Maintenance, Compliance and Safety, Continuing Education and Training, Payroll, and Employee Portal](docs/images/suite-map.png)
 
 [Where each app keeps its records](docs/suite.md) · [How updates work](docs/updates.md)
 
@@ -107,4 +107,4 @@ Keep one copy of each app, and leave its folders in place. Central looks beside 
 
 ## What has been tested, and what hasn't
 
-The archive, recovery and update code has [automated tests](docs/development.md#what-the-tests-cover), and you can [run a real recovery with sample data](docs/tour.md#run-a-real-recovery-with-sample-data). A recovery of **all eleven apps together has not been signed off yet**. The [acceptance checklist](docs/suite-recovery-acceptance.md) lists what is still open. Test with your own apps before relying on it.
+The archive, recovery and update code has [automated tests](docs/development.md#what-the-tests-cover), and you can [run a real recovery with sample data](docs/tour.md#run-a-real-recovery-with-sample-data). A recovery of **all twelve apps together has not been signed off yet**. The [acceptance checklist](docs/suite-recovery-acceptance.md) lists what is still open. Test with your own apps before relying on it.

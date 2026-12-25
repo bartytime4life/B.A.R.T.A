@@ -101,7 +101,8 @@ class Updates(unittest.TestCase):
             z.writestr('suite-versions.json', json.dumps({k: versions[k] for k in u.SAFETY}))
             z.writestr('suite-versions-v2.json', json.dumps({k: versions[k] for k in u.TRAINING}))
             z.writestr('suite-versions-v3.json', json.dumps({k: versions[k] for k in u.MAINTENANCE}))
-            z.writestr('suite-versions-v4.json', json.dumps(versions))
+            z.writestr('suite-versions-v4.json', json.dumps({k: versions[k] for k in u.PAYROLL}))
+            z.writestr('suite-versions-v5.json', json.dumps(versions))
             z.writestr('updater.py', 'pass')
             z.writestr('Open-Desk.ps1', 'test')
             z.writestr('Connect-Apps.ps1', 'test')
@@ -116,6 +117,8 @@ class Updates(unittest.TestCase):
                 z.writestr(app + '/desk.sqlite', b'fake')
                 (root / 'desk.sqlite').write_bytes(b'original')
         if legacy:
+            del state['apps']['Employee Portal']
+        if legacy in ('original', 'safety', 'training', 'maintenance'):
             del state['apps']['Payroll']
         if legacy in ('original', 'safety', 'training'):
             del state['apps']['Maintenance']
@@ -131,7 +134,7 @@ class Updates(unittest.TestCase):
         meta, blob = self.package()
         state = u.read(self.directory / 'installed.json')
         for manifest in ('versions.json', 'suite-versions.json', 'suite-versions-v2.json',
-                         'suite-versions-v3.json', 'suite-versions-v4.json'):
+                         'suite-versions-v3.json', 'suite-versions-v4.json', 'suite-versions-v5.json'):
             with ZipFile(io.BytesIO(blob)) as source:
                 data = {name: source.read(name) for name in source.namelist()}
             revisions = json.loads(data[manifest])
@@ -171,6 +174,15 @@ class Updates(unittest.TestCase):
         self.assertTrue(any('Payroll: run the latest installer' in line for line in lines))
         self.assertFalse((self.base / 'Payroll/Install.cmd').exists())
         self.assertTrue((self.base / 'Maintenance/Install.cmd').exists())
+
+    def test_pre_portal_enrollment(self):
+        meta, blob = self.package(legacy='payroll')
+        with patch.object(u, 'latest', return_value=meta), patch.object(u, 'download', return_value=blob), patch.object(u, 'run'):
+            lines, failed = u.check(self.directory)
+        self.assertFalse(failed)
+        self.assertTrue(any('Employee Portal: run the latest installer' in line for line in lines))
+        self.assertFalse((self.base / 'Employee Portal/Install.cmd').exists())
+        self.assertTrue((self.base / 'Payroll/Install.cmd').exists())
 
     def test_pre_training_enrollment(self):
         meta, blob = self.package(legacy='safety')

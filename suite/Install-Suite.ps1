@@ -4,9 +4,9 @@ $root = Join-Path $env:LOCALAPPDATA 'Programs\Business Suite'
 $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Business Suite'
 $store = Join-Path $env:USERPROFILE 'Central Storage Backups'
 $taskName = 'Central Storage Backup'
-$apps = @('Operations','Sales','Purchasing Manager','Accounting','Shipping & Receiving','Workflow','Production-demand-desk','Compliance & Safety','Continuing Education & Training','Maintenance','Payroll')
+$apps = @('Operations','Sales','Purchasing Manager','Accounting','Shipping & Receiving','Workflow','Production-demand-desk','Compliance & Safety','Continuing Education & Training','Maintenance','Payroll','Employee Portal')
 $central = 'Central-storage-backup'
-$repos = @{'Continuing Education & Training'='Continuing-Education-Training'; 'Compliance & Safety'='compliance-safety'; 'Purchasing Manager'='purchasing-manager'; 'Shipping & Receiving'='bartytime4life-Shipping---Receiving'}
+$repos = @{'Employee Portal'='Employee-portal'; 'Continuing Education & Training'='Continuing-Education-Training'; 'Compliance & Safety'='compliance-safety'; 'Purchasing Manager'='purchasing-manager'; 'Shipping & Receiving'='bartytime4life-Shipping---Receiving'}
 $shell = Join-Path $PSHOME 'powershell.exe'
 $desk = Join-Path $env:LOCALAPPDATA 'ProductionDemandDesk\monitor-config.json'
 
@@ -15,8 +15,8 @@ function Get-SuiteFolder($name, $parent, $registered) {
     $repo = if ($repos[$name]) { $repos[$name] } else { $name }
     $possible = @($name, $repo, "$repo-main") | Select-Object -Unique
     $found = @($possible | ForEach-Object { Join-Path $parent $_ } | Where-Object { Test-Path -LiteralPath $_ })
-    # A folder of someone's own payroll papers, or a copy without setup files, is not this app.
-    if ($name -eq 'Payroll') { $found = @($found | Where-Object { [IO.File]::Exists((Join-Path $_ 'server.mjs')) -and [IO.File]::Exists((Join-Path $_ 'Install.cmd')) }) }
+    # A folder of someone's own payroll or staff papers, or a copy without setup files, is not this app.
+    if ($name -in 'Payroll','Employee Portal') { $found = @($found | Where-Object { [IO.File]::Exists((Join-Path $_ 'server.mjs')) -and [IO.File]::Exists((Join-Path $_ 'Install.cmd')) }) }
     if ($found.Count -gt 1) { throw "Multiple folders found for $name in $parent. Resolve the duplicate before setup." }
     if ($found.Count) { return $found[0] }
     return Join-Path $root $name

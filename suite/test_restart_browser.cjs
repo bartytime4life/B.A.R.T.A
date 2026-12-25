@@ -103,6 +103,31 @@ const {chromium} = require(playwright);
       console.log('PASS Payroll two restarts, each after its form was saved');
       return;
     }
+    if (app==='Employee Portal') {
+      await edited.fill('main [name=company]','Example company');
+      await edited.fill('main [name=person]','Draft User');
+      await edited.fill('main [name=login]','draftuser');
+      await edited.fill('main [name=password]','Disposable example 123!');
+      await edited.click('main button.main');
+      for (const letter of ['b','c']) {
+        await edited.locator('[data-do=me]').first().click();
+        await edited.fill('dialog [name=askme]','Example '+letter);
+        const before = fs.readFileSync('starts','utf8');
+        state.apps[app].version = letter.repeat(40);
+        fs.writeFileSync(control, JSON.stringify(state));
+        await edited.waitForTimeout(5000);
+        // The portal stores no drafts, so the open form holds up the restart.
+        assert.equal(fs.readFileSync('starts','utf8'), before);
+        await edited.click('dialog form button.main');
+        await edited.locator('main.gate [name=login]').waitFor({timeout:18000});
+        await edited.fill('main [name=login]','draftuser');
+        await edited.fill('main [name=password]','Disposable example 123!');
+        await edited.click('main button.main');
+        await edited.locator('.rail').waitFor();
+      }
+      console.log('PASS Employee Portal two restarts, each after its form was saved');
+      return;
+    }
     if (!sales && app !== 'Workflow') {
       // Exercise the injected client against each real server without touching a ledger,
       // running a job or needing a business account. Clear controls while locked to

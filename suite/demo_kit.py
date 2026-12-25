@@ -20,7 +20,7 @@ SOURCES = (
     ('Accounting', 'ledger', 'payment.html', 'ledger-overview.pdf', 'images/app/home.webp'),
     ('Central-storage-backup', 'central', 'demo.html', 'customer-brief.pdf', 'images/backups.png'),
 )
-NO_DEMO = {'Payroll'}  # It has its own sample, but no offline page yet.
+NO_DEMO = {'Payroll', 'Employee Portal'}  # They have their own samples, but no brief for customers yet.
 
 
 def build_kit(destination, commits, folders):

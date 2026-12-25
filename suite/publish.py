@@ -21,7 +21,7 @@ CHECKS = {
     'Operations': 'test.yml', 'Sales': 'checks.yml', 'Purchasing Manager': 'ci.yml', 'Accounting': 'tests.yml',
     'Shipping & Receiving': 'ci.yml', 'Workflow': 'checks.yml', 'Production-demand-desk': 'ci.yml',
     'Compliance & Safety': 'check.yml', 'Continuing Education & Training': 'checks.yml', 'Maintenance': 'checks.yml',
-    'Payroll': 'checks.yml',
+    'Payroll': 'checks.yml', 'Employee Portal': 'checks.yml',
 }
 IGNORED = {'wiki.yml'}  # Publishes documentation, not app code.
 PUBLISHER = 'github-actions[bot]'  # PCs refuse a release by anyone else.
@@ -192,7 +192,7 @@ def main():
         'No installation required.\n\n'
         'Download **BusinessSuiteSetup.ps1** below, right-click it and choose **Run with PowerShell**. It downloads '
         'this release and any missing dependencies, so stay online. The script is unsigned. Open **Start > Business Suite** after setup. '
-        'Run it once to add Payroll to an existing suite. '
+        'Run it once to add Payroll and Employee Portal to an existing suite. '
         'Automatic updates are enabled for this Windows account. BusinessSuiteUpdate.zip is what the script and the updater download.\n\n' +
         (f"### Changed since {latest['name']}\n\n{changes}\n" if changes else '') + '### Included versions\n\n' +
         ''.join(f'- {app} [{sha[:10]}](https://github.com/{OWNER}/{REPOS[app]}/commit/{sha})\n'
