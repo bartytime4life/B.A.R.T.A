@@ -175,7 +175,7 @@ The button at the bottom right opens an assistant for text. It can turn a long n
 - **Add a person.** Under **Team**, select **Add member**. Choose the access and at least one duty. Give them the first password in private. An [account for another app](setup.md#let-other-apps-send-tasks) needs no duty.
 - **Change someone’s duties.** Select **Duties** beside their name. Their **My work** changes right away.
 - **Someone leaves.** Select **Disable**. They are signed out at once and their open tasks go back to the team. Their name stays on past notes. **Enable** brings the account back.
-- **Have two managers.** If the only manager forgets the password, [nobody can let them back in](troubleshooting.md#i-forgot-my-password).
+- **Have two managers, or a recovery code.** Without either, nobody can let the only manager [back in after a lost password](troubleshooting.md#i-forgot-my-password). Make the code under **Team**, **Your recovery code**. Write the code down with your username and lock it away, not on this computer. Anyone who has both can sign in as you.
 
 | Access | Look at everything | Take, finish and add tasks | Work on other people’s tasks | Manage accounts |
 | --- | :---: | :---: | :---: | :---: |

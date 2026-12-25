@@ -93,7 +93,7 @@ async function api(path, body) {
   } : {});
   const reply = await res.json();
   if (!res.ok) {
-    if (res.status === 401 && !['login','password'].includes(path)) {
+    if (res.status === 401 && !['login','password','recover','recovery'].includes(path)) {
       requireLogin();
     }
     throw Error(reply.error || 'Check the Workflow server.');
@@ -125,7 +125,17 @@ function auth(setup) {
     <p class="muted">${setup ? 'Set up the first account on this computer. You can add colleagues under Team.' : 'Use the account from your Workflow manager.'}</p>
     <form class="stack" id="${setup ? 'setup' : 'login'}">${credentials(setup)}
     <div class="error" role="alert"></div><button class="button primary">${setup ? 'Create account' : 'Sign in'}${icon('arrow')}</button></form>
-    </div>${help(setup ? 'start' : 'sign-in', setup ? 'What is Workflow?' : 'Help with signing in', 'link')}</div></section>`;
+    ${setup ? '' : '<button class="link" data-action="forgot">Forgot your password?</button>'}</div>${help(setup ? 'start' : 'sign-in', setup ? 'What is Workflow?' : 'Help with signing in', 'link')}</div></section>`;
+}
+function forgot() {
+  app.innerHTML = `<section class="auth"><div>${brand}<div class="card">
+    <h2>Forgot your password?</h2>
+    <p class="muted">Another manager can disable your account and add a new one. A manager with a recovery code can choose a new password here.</p>
+    <form class="stack" id="recover"><label>Username<input name="login" required minlength="2" maxlength="48" autocomplete="username"></label>
+    <label>Recovery code<input name="code" required maxlength="40" autocomplete="off" spellcheck="false"></label>
+    <label>New password · at least 12 characters<input name="password" type="password" minlength="12" maxlength="256" autocomplete="new-password" required></label>
+    <div class="error" role="alert"></div><button class="button primary">Save and sign in${icon('arrow')}</button></form>
+    <button class="link" data-action="signin">Back to sign-in</button></div></div></section>`;
 }
 async function start() {
   const session = await api('session');
@@ -195,6 +205,7 @@ function render() {
       </div>
       <div class="error" role="alert"></div>
       ${trouble()}
+      ${page !== 'team' && alone() ? `<div class="demo-note">${icon('info')}<button data-page="team">You are the only manager. Make a recovery code, in case you forget your password.</button></div>` : ''}
       ${{ mine, all, orders, connections, team }[page]()}
     </main></div>`;
   if ($('#results')) showResults();
@@ -423,9 +434,27 @@ function team() {
       <td>${esc(u.duties.map(d => data.duties[d]).join(', ') || '—')}</td><td><div class="row">
       ${u.active && u.role !== 'viewer' ? `<button class="link" data-duties="${esc(u.login)}">Duties</button>` : ''}
       ${u.login === data.user.login ? '<small>You</small>' : `<button class="link" data-toggle="${esc(u.login)}">${u.active ? 'Disable' : 'Enable'}</button>`}</div></td></tr>`).join('')}</tbody></table></section>
+      ${recoveryNote()}
       <p class="muted foot">Duties decide what appears under My work. They do not grant access in the other apps.</p>`;
 }
 
+// Only a second manager or a recovery code helps a manager who forgets the password.
+const alone = () => data.user.role === 'manager' && !data.demo && !data.recovery &&
+  data.team.filter(u => u.active && u.role === 'manager').length === 1;
+const made = () => date(data.recovery.slice(0,10));
+function recoveryForm() {
+  panel('Recovery code', `<p>This code lets you choose a new password if you forget yours. ${data.recovery ? `The new one replaces the code from ${made()}.` : ''}</p>
+    <label>Your password<input type="password" name="current" required autocomplete="current-password"></label>`,
+  `${button('close', 'Cancel', 'ghost')}<button class="button primary">Make a code</button>`, 'recovery');
+}
+const recoveryNote = () => data.demo ? '' : `<section class="card panel"><div class="toolbar between"><div><h3>Your recovery code</h3>
+    <p class="muted">${data.recovery ? `Made ${made()}. It works once.` : 'You have none yet. It lets you back in if you forget your password.'}</p></div>
+    ${button('recovery', data.recovery ? 'Make a new code' : 'Make a code')}</div></section>`;
+function showCode(code) {
+  panel('Your recovery code', `<p class="recovery-code">${esc(code)}</p>
+    <p>Write it down with your username, <b>${esc(data.user.login)}</b>, and lock it away. Anyone who has both can open Workflow as you.</p>
+    <p>It works once and is not shown again. Don’t keep it on this computer.</p>`, button('close', 'I wrote it down', 'primary'));
+}
 function panel(title, inner, footer = '', form = '') {
   editing = false;
   drawer.innerHTML = `<div class="between drawer-head"><h2 id="dialogTitle">${title}</h2>${tool('close', 'close', 'Close', 'ghost')}</div>
@@ -556,6 +585,9 @@ async function execute(target) {
     case 'close': if (!editing || confirm('Discard what you typed?')) drawer.close(); return;
     case 'logout': window.suiteDrafts?.stop(); await api('logout', {}); data = null; page = 'mine'; return auth(false);
     case 'addMember': return accountForm('team');
+    case 'recovery': return recoveryForm();
+    case 'forgot': return forgot();
+    case 'signin': return auth(false);
     case 'password': return accountForm('password');
     case 'take': return change(active, { action:'take' }, 'This task is yours');
     case 'release': return change(active, { action:'release' }, 'Task released');
@@ -599,14 +631,17 @@ document.addEventListener('submit', e => {
       const action = ['close','block'].includes(e.submitter?.name) ? e.submitter.name : 'note';
       return change(active, { action, note:input.note }, { close:'Task closed', block:'Marked blocked', note:'Note added' }[action]);
     }
+    let reply;
     if (form.id === 'create') await api('tasks', { ...input, urgent:!!input.urgent, action:'create' });
     else if (['team','duties'].includes(form.id)) await api('team', { ...input, duties:values.getAll('duties'), action:form.id === 'duties' ? 'duties' : 'create' });
-    else await api(form.id, input);
+    else reply = await api(form.id, input);
     editing = false;
     drawer.close();
     if (form.id === 'password') { data = null; auth(false); return toast('Sign in with your new password.'); }
     await refresh();
-    if (form.id === 'login') resumeEditor();
+    if (form.id === 'recovery') showCode(reply.code);
+    if (form.id === 'recover') toast('Your password is changed. That recovery code no longer works.');
+    if (['login','recover'].includes(form.id)) resumeEditor();
     if (form.id === 'create') toast('Task added');
   });
 });

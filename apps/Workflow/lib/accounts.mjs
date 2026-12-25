@@ -1,10 +1,11 @@
-import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { requireThat } from './problem.mjs';
 import { duties } from './steps.mjs';
 
 const derive = promisify(scrypt);
 const secret = () => randomBytes(32).toString('hex');
+const fingerprint = code => createHash('sha256').update(String(code ?? '').toLowerCase().replace(/[^0-9a-f]/g, '')).digest('hex');
 const options = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 ** 2 };
 const roles = ['manager','member','viewer'];
 
@@ -34,7 +35,8 @@ export class Accounts {
       login TEXT PRIMARY KEY, role TEXT NOT NULL, salt TEXT NOT NULL,
       password BLOB NOT NULL, active INTEGER NOT NULL DEFAULT 1,
       duties TEXT NOT NULL DEFAULT '[]'
-    )`);
+    );
+    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY,value TEXT NOT NULL)`);
   }
   empty() { return !this.db.prepare('SELECT 1 FROM users LIMIT 1').get(); }
   list() { return this.db.prepare('SELECT login,role,active,duties FROM users ORDER BY login').all()
@@ -52,8 +54,7 @@ export class Accounts {
       .run(login, role, salt, hash, work).changes, 'That username is taken.', 409);
     return { login, role };
   }
-  async verify(input) {
-    const login = normalize(input.login);
+  throttle(login) {
     const now = Date.now();
     for (const [key, entry] of this.attempts) if (entry.until < now) this.attempts.delete(key);
     for (const key of [login, '*']) {
@@ -62,6 +63,10 @@ export class Accounts {
       entry.count++;
       this.attempts.set(key, entry);
     }
+  }
+  async verify(input) {
+    const login = normalize(input.login);
+    this.throttle(login);
     const row = this.user(login);
     const result = await digest(input.password, row?.salt ?? secret());
     requireThat(row && timingSafeEqual(row.password, result) && this.user(login)?.salt === row.salt,
@@ -91,6 +96,7 @@ export class Accounts {
     const login = normalize(input.login);
     requireThat(login !== user.login && typeof input.active === 'boolean', 'Choose another account.');
     requireThat(this.db.prepare('UPDATE users SET active=? WHERE login=?').run(Number(input.active), login).changes, 'Unknown user.');
+    if (!input.active) this.forget(login);
     this.revoke(login);
   }
   setDuties(input) {
@@ -105,5 +111,34 @@ export class Accounts {
     const hash = await digest(input.password, salt);
     this.db.prepare('UPDATE users SET salt=?,password=? WHERE login=? AND active=1').run(salt, hash, user.login);
     this.revoke(user.login);
+  }
+  // Kept in settings, because earlier releases refuse a database with a table they don't know.
+  recovery(login) { return this.db.prepare("SELECT value->>'made' AS made FROM settings WHERE key=?").get('recovery:' + login)?.made ?? null; }
+  forget(login) { this.db.prepare('DELETE FROM settings WHERE key=?').run('recovery:' + login); }
+  // The way back in for a manager who forgets the password. Making a code takes the
+  // password, so a screen left open is not enough. A new code replaces the last one.
+  async recoveryCode(input, user) {
+    const prior = this.user(user.login)?.salt;
+    await this.verify({ login: user.login, password: input.current });
+    const row = this.user(user.login);
+    requireThat(row?.role === 'manager' && row.salt === prior, 'Manager access required.', 403);
+    const code = randomBytes(10).toString('hex');
+    this.db.prepare('INSERT OR REPLACE INTO settings VALUES(?,?)')
+      .run('recovery:' + user.login, JSON.stringify({ code:fingerprint(code), made:new Date().toISOString() }));
+    return code.match(/.{4}/g).join('-');
+  }
+  // A code works once. Every open session of the account ends.
+  async recover(input) {
+    const login = normalize(input.login);
+    this.throttle(login);
+    const salt = secret();
+    const hash = await digest(input.password, salt);
+    requireThat(this.db.prepare(`UPDATE users SET salt=?,password=? WHERE login=? AND active=1 AND role='manager'
+      AND EXISTS (SELECT 1 FROM settings WHERE key='recovery:' || login AND value->>'code'=?)`).run(salt, hash, login, fingerprint(input.code)).changes,
+      'Check the username and recovery code. A code works once.', 401);
+    this.forget(login);
+    this.attempts.delete(login);
+    this.revoke(login);
+    return { login, role: 'manager' };
   }
 }

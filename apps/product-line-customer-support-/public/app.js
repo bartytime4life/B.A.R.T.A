@@ -65,6 +65,8 @@ function today() {
   const line=(c,note,action)=>`<div class="line"><span>${go('case/'+c.id,esc(c.subject),'title')}<small>${caseNumber(c.id)} · ${esc(c.customerName)}${note?' · '+note:''}</small></span>${action??go('case/'+c.id,'Open','button outline')}</div>`
   const first=[]
   if(!data.settings.name) first.push(['Set up your business','Working hours and how fast you want to reply',btn('settings','Open settings')])
+  // Only a second owner or a recovery code helps an owner who forgets the password.
+  if(!data.demo && data.accounts && !data.recovery && data.accounts.filter(u=>u.active && u.role==='owner').length===1) first.push(['Make a recovery code','You are the only owner. Without a code, nobody can let you back in if you forget your password',btn('recovery','Make a code','outline','')])
   if(!data.products.length) first.push(['Add your first product','Or import a list',can('product')?go('products','Open products','button outline'):''])
   const soon=data.products.flatMap(p=>[
     p.stage==='planned' && p.launched && p.launched<=data.today && [p,'Its launch date has passed. Is it on sale?'],
@@ -213,7 +215,7 @@ function reports() {
 function settings() {
   const s=data.settings, day=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], b=data.backup
   return head('Settings','')+panel('Your business',`<dl class="facts"><dt>Name</dt><dd>${esc(s.name)||'Not set'}</dd><dt>Open</dt><dd>${s.days.map(d=>day[d]).join(', ')}, ${s.opens} to ${s.closes}</dd><dt>First reply within</dt><dd>${Object.entries(priorities).map(([k,l])=>l+' '+plural(s.targets[k],'working hour')).join('<br>')}</dd><dt>Closed days</dt><dd>${s.closed.map(fmt).join('<br>')||'None'}</dd></dl>`,{actions:btn('settings','Edit')})+
-  (data.demo?'':panel('Your account',`<div class="line"><span>${esc(data.user.login)}<small>${roles[data.user.role]}</small></span><span class="actions">${btn('password','Change password','outline','')}<button type="button" class="outline" data-do="logout">Sign out</button></span></div>`))+
+  (data.demo?'':panel('Your account',`<div class="line"><span>${esc(data.user.login)}<small>${roles[data.user.role]}</small></span><span class="actions">${btn('password','Change password','outline','')}${data.user.role==='owner'?btn('recovery',data.recovery?'New recovery code':'Make a recovery code','outline',''):''}<button type="button" class="outline" data-do="logout">Sign out</button></span></div>${data.user.role==='owner'?`<p class="inside">${data.recovery?'Recovery code made '+fmt(data.recovery.slice(0,10)):'No recovery code yet. It lets you back in if you forget your password'}.</p>`:''}`))+
   (data.accounts?.length?panel('Team',table(['Username','Can do',''],data.accounts.map(u=>[esc(u.login)+(u.active?'':' '+badge('Off',4)),`${u.role[0].toUpperCase()+u.role.slice(1)}<small>${roles[u.role]}</small>`,u.login===data.user.login?'You':`<button type="button" class="outline" data-do="toggle ${esc(u.login)} ${u.active?'off':'on'}">Turn ${u.active?'off':'on'}</button>`])),{actions:btn('invite','Add person')}):'')+
   (b?panel('Daily backup',`<p class="inside">${b.error?`<b class="bad">${esc(b.error)}</b>`:b.latest?'Last copy: '+fmt(b.latest)+'.':'The first copy is being made.'} Kept for 14 days in ${esc(b.folder)}. That is on the same disk, so copy it somewhere else too.</p>`):'')+
   (data.suite?panel('Shared records',Object.entries(data.suite.feeds).map(([app,f])=>`<div class="line"><span><b>${{desk:'Production Demand Desk',shipping:'Shipping & Receiving',ledger:'Ledger',purchasing:'Purchasing Manager'}[app].replace('&','&amp;')}</b><small>${f.state==='connected'?'Reading what it shares':f.state==='missing'?'It hasn’t shared anything yet':esc(f.issue)+' Nothing from it is shown until that is fixed.'}</small></span>${badge(...{connected:['Connected',3],missing:['Nothing yet',4],invalid:['Problem',0]}[f.state])}</div>`).join(''),{note:'Read from the shared folder of '+esc(data.suite.name)}):'')+
@@ -291,6 +293,7 @@ const forms={
       `<fieldset><legend>First reply within this many working hours</legend><div class="four">${Object.entries(priorities).map(([k,l])=>field(l,k,s.targets[k],{type:'number',min:1,max:400,required:true})).join('')}</div></fieldset>`+field('Closed days','closed',s.closed.join('\n'),{type:'area',max:2000,hint:'Holidays, one date on each line, like 2027-07-05'}),'Save']
   },
   invite:()=>['Add person',field('Username','login','',{required:true,max:48,autocomplete:'off'})+field('First password','password','',{type:'password',required:true,max:256,minlength:12,autocomplete:'new-password',hint:'At least 12 characters. Ask them to change it'})+pick('Role','role',Object.entries(roles).map(([k,l])=>[k,k[0].toUpperCase()+k.slice(1)+': '+l]),'agent'),'Add person'],
+  recovery:()=>['Recovery code',`<p>This code lets you choose a new password if you forget yours. ${data.recovery?'The new one replaces the code from '+fmt(data.recovery.slice(0,10))+'.':''}</p>`+field('Your password','current','',{type:'password',required:true,max:256,autocomplete:'current-password'}),'Make a code'],
   password:()=>['Change password',field('Current password','current','',{type:'password',required:true,max:256,autocomplete:'current-password'})+field('New password','password','',{type:'password',required:true,max:256,minlength:12,autocomplete:'new-password',hint:'At least 12 characters'}),'Change password']
 }
 const hidden=r=>r?`<input type="hidden" name="id" value="${r.id}"><input type="hidden" name="rev" value="${r.rev}">`:''
@@ -360,13 +363,22 @@ function signin() {
   $('nav').innerHTML=$('#mode').textContent=''
   if(dialog.open) dialog.close()
   main.innerHTML=`<section class="panel signin"><h1>${data.setup?'Set up Product Support':'Sign in'}</h1><p>${data.setup?'Create the first account. It owns the settings and adds the rest of the team.':'Use your Product Support account.'}</p>
-  <form data-action="${data.setup?'setup':'login'}">${field('Username','login','',{required:true,max:48,autocomplete:'username'})}${field('Password','password','',{type:'password',required:true,max:256,autocomplete:data.setup?'new-password':'current-password',...(data.setup?{minlength:12,hint:'At least 12 characters'}:{})})}<p role="alert"></p><button class="primary">${data.setup?'Create account':'Sign in'}</button></form></section>`
+  <form data-action="${data.setup?'setup':'login'}">${field('Username','login','',{required:true,max:48,autocomplete:'username'})}${field('Password','password','',{type:'password',required:true,max:256,autocomplete:data.setup?'new-password':'current-password',...(data.setup?{minlength:12,hint:'At least 12 characters'}:{})})}<p role="alert"></p><button class="primary">${data.setup?'Create account':'Sign in'}</button></form>${data.setup?'':'<button type="button" class="link" data-do="forgot">Forgot your password?</button>'}</section>`
+}
+function forgot() {
+  main.innerHTML=`<section class="panel signin"><h1>Forgot your password?</h1><p>Another owner can turn off your account and add a new one. An owner with a recovery code can choose a new password here.</p>
+  <form data-action="recover">${field('Username','login','',{required:true,max:48,autocomplete:'username'})}${field('Recovery code','code','',{required:true,max:40,autocomplete:'off',spellcheck:'false'})}${field('New password','password','',{type:'password',required:true,max:256,minlength:12,autocomplete:'new-password',hint:'At least 12 characters'})}<p role="alert"></p><button class="primary">Save and sign in</button></form><button type="button" class="link" data-do="signin">Back to sign-in</button></section>`
+}
+function showCode(code) {
+  dialog.innerHTML=`<header><h2 id="dialog-title">Your recovery code</h2></header><p class="code">${esc(code)}</p><p>Write it down with your username, <b>${esc(data.user.login)}</b>, and lock it away. Anyone who has both can open Product Support as you.</p>
+  <p>It works once and is not shown again. Don’t keep it on this computer.</p><button type="button" class="primary" data-do="close">I wrote it down</button>`
+  dialog.showModal()
 }
 async function call(body) {
   const res=await fetch('/api',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})
   const json=await res.json().catch(()=>({error:'Product Support is not answering. Is its window still open?'}))
   if(!res.ok) {
-    if(res.status===401 && data.user) throw Error('You were signed out. Copy what you typed, then refresh the page to sign in.')
+    if(res.status===401 && data.user && !body.current) throw Error('You were signed out. Copy what you typed, then refresh the page to sign in.')
     throw Error(json.error)
   }
   data=json.state
@@ -400,6 +412,7 @@ async function change(values) {
 }
 const doing={
   close:()=>dialog.close(),
+  forgot,signin,
   async logout() { await call({action:'logout'}); location.hash=''; await start() },
   async told(id) { await call({action:'told',id}); await show(); notice('Saved') },
   async approve(id) { const a=data.answers.find(a=>a.id===Number(id)); await call({action:'approve',id,rev:a.rev}); await show(); notice('Approved') },
@@ -458,7 +471,8 @@ document.addEventListener('submit',async event=>{
     const target={case:'case/',product:body.id?'':'product/',customer:body.id?'':'customer/',erase:'customers'}[action]
     if(target) { const hash='#'+(target.endsWith('/')?target+reply.id:target); if(location.hash!==hash) { location.hash=hash } else await show() }
     else await show()
-    if(!['login','setup'].includes(action)) notice(action==='import'?'Imported '+plural(reply.count,'line'):action==='bring'?'Added '+reply.count:action==='password'?'Password changed. Sign in again.':'Saved')
+    if(reply.code) showCode(reply.code)
+    else if(!['login','setup'].includes(action)) notice(action==='recover'?'Your password is changed. That recovery code no longer works.':action==='import'?'Imported '+plural(reply.count,'line'):action==='bring'?'Added '+reply.count:action==='password'?'Password changed. Sign in again.':'Saved')
   } catch(e) {
     const alert=f.isConnected && f.querySelector('[role=alert]')
     if(alert) alert.textContent=e.message
