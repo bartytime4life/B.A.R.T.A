@@ -1,6 +1,6 @@
 # The Business Suite
 
-Operations is one of eight apps that work together. Each does one job and keeps its own records. Operations is the one that compares them. They belong to [B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A), which also has Maintenance, Compliance & Safety, Continuing Education & Training, Payroll and the Employee Portal. Operations doesn't read those five.
+Operations is one of eight apps that work together. Each does one job and keeps its own records. Operations is the one that compares them. They belong to [B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A), which also has Product Support, Maintenance, Compliance & Safety, Continuing Education & Training, Payroll and the Employee Portal. Operations doesn't read those six.
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/suite-map-dark.png">
