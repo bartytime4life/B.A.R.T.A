@@ -79,7 +79,7 @@ After you change a setting in Windows, close the app and start it again. If it s
 | **Unknown address** | You opened the app under a name it doesn't know. Use the address in `PUBLIC_ORIGIN`, or `127.0.0.1` on the PC itself |
 | **This request didn't come from the app** | Reload the page and sign in again. If it keeps happening on a phone, the address in the browser isn't the one in `PUBLIC_ORIGIN` |
 
-If the only Admin has forgotten their password, there's no way to reset it from inside the app. [Ask for help](#ask-for-help) before you try anything with the files.
+If the only Admin has forgotten their password, choose **Forgot your password?** on the sign-in page and enter their recovery code. Without a code there's no way to reset it from inside the app. [Ask for help](#ask-for-help) before you try anything with the files.
 
 ## Messages at the top of the page
 

@@ -29,7 +29,7 @@ Everyone who can sign in can see every order, arrival and shipment. A Viewer onl
 **Someone leaves.** Open their name and clear **Can sign in**. They're signed out at once. Their name stays on what they recorded, so people aren't deleted.
 
 > [!TIP]
-> **Make a second Admin before you need one.** Admins can't change their own role or turn themselves off, so there's always one left. But if the only Admin forgets their password, nobody can reset it.
+> **Make a recovery code before you need one.** Open **Settings → Your recovery code** and enter your password. If you forget it one day, choose **Forgot your password?** on the sign-in page and enter the code. It works once. Write the code down with your login and lock it away, not on this computer. Anyone who has both can sign in as you. A second Admin can help too. Without either, nobody can let the only Admin back in.
 
 These logins are for this app only. The other apps have their own.
 

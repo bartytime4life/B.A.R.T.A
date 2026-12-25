@@ -401,3 +401,55 @@ test("the daily backup has the records and no sign-in sessions", async (t) => {
   assert.equal(db.prepare("SELECT count(*) AS n FROM sessions").get().n, 0);
   db.close();
 });
+
+test("a recovery code lets the only Admin back in, once, and nobody without it", async (t) => {
+  const { admin, browser } = await launch(t);
+  const [desk, helper, stranger] = [browser(), browser(), browser()];
+  const next = "a new battery staple";
+  await admin("person", { name: "Vic", login: "vic", role: "Viewer", password });
+  await helper("sign-in", { login: "vic", password });
+  assert.equal((await helper("recovery", { current: password })).status, 403);
+  assert.equal((await stranger("recovery", { current: password })).status, 401);
+  // A screen left open is not enough to make a code.
+  assert.equal((await admin("recovery", { current: "wrong" })).status, 400);
+  assert.equal((await admin("state")).recovery, null);
+  const { code: first } = await admin("recovery", { current: password });
+  const { code } = await admin("recovery", { current: password });
+  assert.match(code, /^([0-9a-f]{4}-){4}[0-9a-f]{4}$/);
+  const state = await admin("state");
+  assert.ok(Date.parse(state.recovery));
+  assert.ok(!JSON.stringify(state).includes(code));
+  assert.equal((await helper("state")).recovery, undefined);
+  const recover = (who, more) =>
+    who("recover", { login: "ada", code, password: next, ...more });
+  for (const more of [{ code: first }, { code: "" }, { login: "vic" }, { login: "nobody" }])
+    assert.equal((await recover(stranger, more)).status, 401);
+  assert.equal((await recover(stranger, { password: "short" })).status, 400);
+  assert.equal((await stranger("state")).status, 401);
+  assert.equal(
+    (await recover(desk, { login: "ADA", code: " " + code.toUpperCase() })).status,
+    200,
+  );
+  const back = await desk("state");
+  assert.equal(back.user.role, "Admin");
+  assert.equal(back.recovery, null);
+  assert.match(back.changes[0].event, /recovery code/);
+  assert.equal((await admin("state")).status, 401);
+  assert.equal((await recover(stranger)).status, 401);
+  assert.equal((await stranger("sign-in", { login: "ada", password })).status, 401);
+  assert.equal((await stranger("sign-in", { login: "ada", password: next })).status, 200);
+});
+
+test("turning an Admin off cancels their recovery code", async (t) => {
+  const { admin, browser } = await launch(t);
+  const [second, stranger] = [browser(), browser()];
+  await admin("person", { name: "Bo", login: "bo", role: "Admin", password });
+  await second("sign-in", { login: "bo", password });
+  const { code } = await second("recovery", { current: password });
+  const { id } = (await admin("state")).people.find((p) => p.login === "bo");
+  for (const active of [false, true]) {
+    await admin("account", { id, role: "Admin", active });
+    const tried = await stranger("recover", { login: "bo", code, password });
+    assert.equal(tried.status, 401);
+  }
+});

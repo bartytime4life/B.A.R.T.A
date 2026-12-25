@@ -2,6 +2,10 @@
 
 The newest first. The suite updates itself, so you don't need to do anything for these. [How updates work](docs/updates.md)
 
+## Not released yet
+
+- **A way back in for the only Admin.** Make a recovery code under **Settings**, write it down, and use it to choose a new password if you forget yours. [How it works](docs/settings.md#people)
+
 ## December 24, 2026
 
 - **Ask Qwen.** An optional AI helper that runs on your own PC. Select some text, ask about it, and check the answer against the records. It can't change anything. [How to set it up](docs/ask-qwen.md)
