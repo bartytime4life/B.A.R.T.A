@@ -26,8 +26,9 @@ const icon=k=>`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" strok
 const entries=['record','assign','person','course','class','adopt']
 function allowed(action){
   const role=data?.user?.role
-  return managerActions.includes(action)?role==='manager':role!=='viewer' || !entries.includes(action)
+  return managerActions.includes(action)?role==='manager':!entries.includes(action) || ['manager','member'].includes(role)
 }
+const learner=()=>data?.user?.role==='learner'
 const btn=(action,label,cls='')=>!allowed(action.split(':')[0])?'':`<button type="button" class="${cls}" data-action="${action}">${label}</button>`
 const name=p=>`<span class="identity"><i>${esc(p.name.split(/\s+/).slice(0,2).map(s=>s[0]).join(''))}</i><span>${esc(p.name)}<small>${esc(p.role)} · #${p.id}</small></span></span>`
 const table=(heads,rows,empty='No matching records.',labels=heads)=>rows.length?`<div class="scroll"><table><thead><tr>${heads.map(h=>'<th>'+h+'</th>').join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map((cell,index)=>'<td data-label="'+labels[index]+'">'+cell+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`:`<p class="empty">${empty}</p>`
@@ -61,8 +62,9 @@ function assignments(list,full=page!=='Overview'){
   ]),!data.people.length?'Add a person and a course to start assigning training.':page==='Overview'?'No deadlines in the next 30 days or earlier.':'No assignments in this view.')
 }
 function history(list){
-  return table(['Date','Learner','Course','Result','CE hours','Instructor','Evidence','Renew by'],list.map(r=>[
-    fmt(r.day,true),esc(person(r.person).name)+' #'+r.person,esc(course(r.course).name),r.voided?'<s>'+r.outcome+'</s><small>Voided. '+esc(r.voided)+'</small>':r.outcome+btn('void:'+r.id,'Void','link small'),
+  const named=!learner()
+  return table(['Date',...(named?['Learner']:[]),'Course','Result','CE hours','Instructor','Evidence','Renew by'],list.map(r=>[
+    fmt(r.day,true),...(named?[esc(person(r.person).name)+' #'+r.person]:[]),esc(course(r.course).name),r.voided?'<s>'+r.outcome+'</s><small>Voided. '+esc(r.voided)+'</small>':r.outcome+btn('void:'+r.id,'Void','link small'),
     r.voided?0:r.hours,esc(r.instructor),esc(r.evidence),r.voided?'—':fmt(r.renewal,true)
   ]),'No assessments in this view.')
 }
@@ -111,7 +113,7 @@ function library(list){
 }
 function lesson(p){
   return `<p>${esc(p.who)} · ${p.hours} h · ${renews(p.days)}</p>
-    <div class="actions">${adopt(p)}${btn('print','Print lesson','outline')}</div>
+    <div class="actions">${learner()?'':adopt(p)}${btn('print','Print lesson','outline')}</div>
     <div class="lesson"><p><b>${p.basis}.</b> ${esc(p.rule)}${p.url?` <a href="${esc(p.url)}" target="_blank" rel="noreferrer">Source ↗</a>`:''}</p>
     ${p.lessons.map(([title,text],i)=>`<h3>${i+1}. ${esc(title)}</h3><p>${esc(text)}</p>`).join('')}
     <h3>Practical check</h3><p>${esc(p.check)}</p>
@@ -141,15 +143,44 @@ function overview(){
   <section class="panel"><header><h2>Recent assessments</h2>${btn('History','History →','link')}</header>
   ${data.records.filter(r=>!r.voided).slice(0,4).map(r=>`<div class="line"><span>${esc(course(r.course).name)}<small>${esc(person(r.person).name)} · ${fmt(r.day)}</small></span>${r.outcome==='Passed'?r.hours+' h':r.outcome}</div>`).join('')||'<p class="empty">No assessments yet.</p>'}</section></div>`
 }
-function credentials(action){
+// One learner's hours, courses and history. The dialog and a learner's own page share it.
+function transcript(p){
+  const mine=data.assignments.filter(a=>a.person===p.id)
+  const changes=data.changes.filter(c=>mine.some(a=>a.id===c.assignment))
+  const records=data.records.filter(r=>r.person===p.id)
+  const earlier=[...new Set(records.map(r=>r.day.slice(0,4)))].filter(y=>y!==year())
+  return `<h3>${year()} education hours</h3>${progress(p)}
+    ${earlier.length?'<p>Earlier years: '+earlier.map(y=>y+' · '+earned(data.records,p.id,y)+' h').join(', ')+'</p>':''}
+    <h3>${learner()?'Courses':'Assignments'}</h3>${learner()?ownCourses(mine):assignments(mine,true)}
+    <h3>Assessment history</h3>${history(records)}${changes.length?'<h3>Corrections and changes</h3>'+table(['Date','Course','Change',...(learner()?[]:['By'])],changes.map(c=>[
+      new Date(c.at).toLocaleDateString(),esc(course(mine.find(a=>a.id===c.assignment).course).name),esc(c.detail),...(learner()?[]:[esc(c.actor)])])):''}
+    ${btn('print','Print transcript','primary')}`
+}
+function ownCourses(list){
+  return table(['Course','Due date','Last pass','Status','Lesson'],list.map(a=>{
+    const c=course(a.course),lesson=programs.findIndex(p=>p.name.toLowerCase()===c.name.toLowerCase())
+    return [esc(c.name)+'<small>'+(a.ended?esc(a.ended):renews(c.days))+'</small>',a.ended?'—':fmt(a.due),fmt(a.passed),badge(a),lesson<0?'—':btn('program:'+lesson,'Open lesson','outline')]
+  }),'No training is assigned to you.')
+}
+function ownPage(){
+  const p=data.people[0]
+  const late=data.assignments.filter(a=>status(a,data.today)==='Overdue').length,soon=data.assignments.filter(a=>status(a,data.today)==='Due soon').length
+  return `<header><div><div class="eyebrow">Continuing education &amp; training</div><h1>My training</h1>
+    <small>${esc(p.name)} · ${esc(p.role)} · #${p.id} · ${fmt(data.today,true)}</small></div></header>
+    <section class="panel own"><p><b>${late||soon?[late&&late+' overdue',soon&&soon+' due within 30 days'].filter(Boolean).join(', ')+'.':'Nothing is due in the next 30 days.'}</b>
+    Ask your training coordinator if something looks wrong.</p>${transcript(p)}</section>`
+}
+function credentials(action,id){
   const login=action==='login'
   const username='<label>Username<input autocomplete="username" name="login" required maxlength="48"></label>'
   const current='<label>Current password<input type="password" name="current" autocomplete="current-password" required></label>'
-  const roles='<label>Role<select name="role"><option>viewer</option><option>member</option><option>manager</option></select></label>'
+  const free=(data.people??[]).filter(p=>!p.archived && !data.team?.some(u=>u.person===p.id))
+  const roles=`<label>Role<select name="role">${['learner','viewer','member','manager'].map(r=>`<option ${r===(id?'learner':'viewer')?'selected':''}>${r}</option>`).join('')}</select></label>
+    <label id="whose" ${id?'':'hidden'}>Learner<select name="person"><option value="">Choose…</option>${free.map(p=>`<option value="${p.id}" ${p.id===id?'selected':''}>${esc(p.name)} #${p.id}</option>`).join('')}</select></label>`
   return `<form><input type="hidden" name="action" value="${action}">
-    ${action==='password'?current:username}
-    <label>${login?'Password':'New password'}<input type="password" name="password" autocomplete="${login?'current':'new'}-password" minlength="12" maxlength="256" required></label>
-    ${action==='invite'?roles+'<small>Members edit all records. Managers also control access.</small>':''}
+    ${action==='password'?current:action==='reset'?`<input type="hidden" name="login" value="${esc(id)}"><p>Give ${esc(id)} this password in person. It works until they choose their own, which they have to do first.</p>`:username}
+    <label>${login?'Password':action==='reset'?'Temporary password':'New password'}<input type="password" name="password" autocomplete="${login?'current':'new'}-password" minlength="12" maxlength="256" required></label>
+    ${action==='invite'?roles+'<small>Learners see only their own record and choose a new password first. Viewers read everything. Members edit all records. Managers also control access.</small>':''}
     ${login?'':'<small>Use 12–256 characters.</small>'}
     <div role="alert"></div><button class="primary">${login?'Sign in':'Save'}</button></form>`
 }
@@ -171,12 +202,26 @@ function showCheck(){
   const text=(running?'Checking Workflow… ':'')+checkText(last)+next
   if(result.textContent!==text) result.textContent=text
 }
+const suiteNames={BARTA:'B.A.R.T.A',Desk:'Production Demand Desk',Purchasing:'Purchasing Manager',Shipping:'Shipping & Receiving',
+  Safety:'Compliance & Safety',Portal:'Employee Portal'}
+// Says which apps are open on this computer. The links work without it.
+async function showOpen(){
+  try{
+    const response=await fetch('/suite')
+    if(!response.ok) return
+    const open=await response.json()
+    for(const label of dialog.querySelectorAll('[data-app]'))
+      if(label.dataset.app in open) label.textContent=open[label.dataset.app]?'Open now':'Not open'
+  }catch{ /* The links still work. */ }
+}
 function account(){
   const {user,team,workflow:w}=data
   dialog.classList.add('wide')
   show('Account &amp; suite',`<div class="account"><p>${esc(user.login)} · ${user.role}</p>
     <div class="actions">${btn('password','Change password','outline')}${btn('logout','Sign out','outline')}</div>
-    <h3>Workflow</h3>${w.enabled?`<p>${esc(w.duty)} · ${w.pending} pending · ${esc(w.issue || (w.last?'Last connected '+new Date(w.last).toLocaleString():'Connecting…'))}</p>
+    <div role="alert"></div></div>`)
+  if(learner()) return scheduleSessionCheck()
+  dialog.querySelector('.account [role=alert]').insertAdjacentHTML('beforebegin',`<h3>Workflow</h3>${w.enabled?`<p>${esc(w.duty)} · ${w.pending} pending · ${esc(w.issue || (w.last?'Last connected '+new Date(w.last).toLocaleString():'Connecting…'))}</p>
     <div class="actions"><a href="${esc(w.url)}" target="_blank" rel="noreferrer">Open Workflow ↗</a>${team.length?btn('sync','Sync now','outline'):''}</div>`:'<p>Manual handoffs. Configure the WF settings on the server for automatic delivery.</p>'}
     ${team.length && (w.enabled || data.integration?.last)?`<h3>Last integration test</h3><div class="integration">
       ${w.enabled?btn('integration-check','Run integration test','outline'):''}
@@ -184,12 +229,12 @@ function account(){
     </div>`:''}
     ${data.backup?'<h3>Central Storage Backup</h3><p>'+esc(data.backup)+'</p>':''}
     <h3>Business Suite</h3><div class="actions">${Object.entries(data.links).filter(([name])=>name!=='Workflow'||!w.enabled)
-      .map(([name,url])=>`<a target="_blank" rel="noreferrer" href="${esc(url)}">${name} ↗</a>`).join('')}</div>
+      .map(([name,url])=>`<a target="_blank" rel="noreferrer" href="${esc(url)}">${suiteNames[name]??name} ↗<small data-app="${name}"></small></a>`).join('')}</div>
     ${team.length?`<header><h3>Training users</h3>${btn('invite','Add account','primary')}</header>
-    ${table(['Username','Role','Access',''],team.map(u=>[esc(u.login),u.role,u.active?'Active':'Disabled',
-      u.login===user.login?'You':btn('toggle:'+u.login,u.active?'Disable':'Enable','outline')]))}`:''}
-    <div role="alert"></div></div>`)
+    ${table(['Username','Role','Access',''],team.map(u=>[esc(u.login),u.role+(u.person?'<small>'+esc(person(u.person).name)+' #'+u.person+(person(u.person).archived?' · Archived, can’t sign in':'')+'</small>':''),u.active?'Active':'Disabled',
+      u.login===user.login?'You':'<span class="actions">'+btn('reset:'+u.login,'Reset password','outline')+btn('toggle:'+u.login,u.active?'Disable':'Enable','outline')+'</span>']))}`:''}`)
   showCheck()
+  void showOpen()
   scheduleSessionCheck()
 }
 function filters(){
@@ -215,6 +260,25 @@ function render(){
       ${credentials(data.setup?'setup':'login')}</section>`
     return
   }
+  if(data.user.temporary){
+    window.suiteDrafts?.stop()
+    dialog.close()
+    $('nav').innerHTML=''
+    $('#mode').textContent='Signed in as '+data.user.login
+    $('main').innerHTML=`<section class="panel signin"><div class="eyebrow">Continuing education &amp; training</div>
+      <h1>Choose your password</h1><p>Someone else knows the one you just used. Pick your own, then sign in with it.</p>
+      ${credentials('password')}${btn('logout','Sign out','link')}</section>`
+    return
+  }
+  if(learner()){
+    window.suiteDrafts?.stop()
+    page='My training'
+    $('nav').innerHTML=btn(page,icon('Assignments')+page,'active')+btn('account','Account')
+    $('#mode').textContent='Signed in as '+data.user.login
+    $('main').innerHTML=ownPage()
+    return
+  }
+  if(page==='My training') page='Overview'
   $('nav').innerHTML=Object.keys(paths).slice(0,7).map(k=>btn(k,icon(k)+k,k===page?'active':'')).join('')
   $('#mode').textContent=data.demo?'Sample data · resets on exit':'Signed in as '+data.user.login
   if(!data.demo) $('nav').innerHTML+=btn('account','Account')
@@ -223,7 +287,7 @@ function render(){
   <div class="actions">${page==='Overview'?'':btn('export',icon('export')+'CSV','outline')}${page==='People'?btn('import','Import CSV','outline'):''}${btn(primary[0],icon('plus')+primary[1],'primary')}</div></header>
   ${page==='Overview'?overview():`<section class="panel"><header><input type="search" placeholder="Search ${page.toLowerCase()}…" aria-label="Search" value="${esc(query)}">
   ${filters()}</header><div id="results">${results()}</div></section>${page==='Courses'?requirements():''}`}`
-  if(!data.demo && data.user.role!=='viewer'){
+  if(!data.demo && ['manager','member'].includes(data.user.role)){
     window.suiteDrafts?.start(['Continuing Education & Training',data.user.login,data.user.role,data.workspace],data.version,{
       actions:['person','course','assign','record'],
       open({action,record}){
@@ -385,15 +449,15 @@ document.addEventListener('click',async e=>{
     finally{e.target.disabled=false}
     return
   }
-  if(action==='invite'||action==='password'){
+  if(['invite','password','reset'].includes(action)){
     dialog.classList.remove('wide')
-    return show(action==='invite'?'Add account':'Change password',credentials(action))
+    return show({invite:'Add account',password:'Change password',reset:'Reset password'}[action],credentials(action,action==='reset'?key:id))
   }
   if(action==='close') return dialog.close()
   if(action==='export') return download()
   if(action==='print'){
     const copy=document.createElement('article')
-    copy.innerHTML=dialog.innerHTML
+    copy.innerHTML=(dialog.open?dialog:$('main')).innerHTML
     document.body.append(copy)
     try{window.print()}finally{copy.remove()}
     return
@@ -401,17 +465,10 @@ document.addEventListener('click',async e=>{
   if(action==='profile'){
     const p=person(id)
     dialog.classList.add('wide')
-    const mine=data.assignments.filter(a=>a.person===id)
-    const changes=data.changes.filter(c=>mine.some(a=>a.id===c.assignment))
-    const earlier=[...new Set(data.records.filter(r=>r.person===id).map(r=>r.day.slice(0,4)))].filter(y=>y!==year())
+    const signIn=!data.demo && data.user.role==='manager' && !p.archived && !data.team.some(u=>u.person===id)
     show(esc(p.name)+' · #'+id,`<p>${esc(p.role)} · ${esc(p.company)||'Employee'}${p.archived?' · Archived':''}</p>
-      <div class="actions">${btn('person:'+id,'Edit','outline')}${btn((p.archived?'restore':'archive')+':person-'+id,p.archived?'Restore':'Archive','outline')}</div>
-      <h3>${year()} education hours</h3>${progress(p)}
-      ${earlier.length?'<p>Earlier years: '+earlier.map(y=>y+' · '+earned(data.records,id,y)+' h').join(', ')+'</p>':''}
-      <h3>Assignments</h3>${assignments(mine,true)}
-      <h3>Assessment history</h3>${history(data.records.filter(r=>r.person===id))}${changes.length?'<h3>Corrections and changes</h3>'+table(['Date','Course','Change','By'],changes.map(c=>[
-        new Date(c.at).toLocaleDateString(),esc(course(mine.find(a=>a.id===c.assignment).course).name),esc(c.detail),esc(c.actor)])):''}
-      ${btn('print','Print transcript','primary')}`)
+      <div class="actions">${btn('person:'+id,'Edit','outline')}${signIn?btn('invite:'+id,'Add sign-in','outline'):''}${btn((p.archived?'restore':'archive')+':person-'+id,p.archived?'Restore':'Archive','outline')}</div>
+      ${transcript(p)}`)
     return
   }
   if(action==='program'){
@@ -461,6 +518,10 @@ document.addEventListener('input',e=>{
   if(e.target.closest('#drafts')) return
   if(e.target.matches('main input[type=search]')) query=e.target.value
   else if(e.target.matches('main select')) filter=e.target.value
+  else if(e.target.name==='role' && $('#whose')) {
+    $('#whose').hidden=e.target.value!=='learner'
+    return
+  }
   else if(e.target.name==='outcome') {
     $('input[name=hours]').disabled=e.target.value!=='Passed'
     return
@@ -501,7 +562,7 @@ document.addEventListener('submit',async e=>{
     page={assign:'Assignments',person:'People',course:'Courses',record:'History',class:'History'}[payload.action]||(data.user?page:'Overview')
     if(!['change','end','void'].includes(payload.action)) query=filter=''
     render()
-    if(payload.action==='invite') account()
+    if(['invite','reset'].includes(payload.action)) account()
     notify(payload.action==='import'?'People added: '+(data.people.length-before):'Saved')
   }catch(err){
     if(form.isConnected) form.querySelector('[role=alert]').textContent=err.message
@@ -527,7 +588,7 @@ async function checkSession(){
     if(!response.ok) return
     const session=await response.json()
     if(snapshot!==data) return
-    if(session.user?.login!==data.user.login) return location.reload()
+    if(session.user?.login!==data.user.login || session.user.temporary!==data.user.temporary) return location.reload()
     if(!session.workflow) return
     data.workflow=session.workflow
     data.integration=session.integration

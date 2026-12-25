@@ -1,5 +1,6 @@
 import {createServer} from 'node:http'
-import {readFileSync,mkdirSync} from 'node:fs'
+import {randomBytes} from 'node:crypto'
+import {existsSync,readFileSync,mkdirSync} from 'node:fs'
 import {join,isAbsolute} from 'node:path'
 import {homedir} from 'node:os'
 import {spawn} from 'node:child_process'
@@ -8,7 +9,7 @@ import {openStore, Invalid} from './store.mjs'
 import {seed} from './demo.mjs'
 
 import {managerActions} from './public/domain.js'
-import {backupStatus,suiteLinks} from './suite.mjs'
+import {backupStatus,openApps,suiteLinks} from './suite.mjs'
 import {Accounts} from './accounts.mjs'
 import {Problem,requireThat} from './problem.mjs'
 import {integrationMonitor,suiteUpdate} from './integration-monitor.mjs'
@@ -31,6 +32,9 @@ export function serve(store,demo,{origin,config,home,links={},readUpdate,updateI
     integrationWarning:checks?.warning(),
     integration:user.role==='manager'?checks?.status():undefined
   })
+  // What a learner may see: their own record, and nothing about the team or the connections.
+  const own=user=>({...store.readPerson(user.person),demo:false,user,workspace:undefined,workflow:{enabled:false},
+    links:{},backup:null,team:[]})
   const server=createServer(async(req,res)=>{
     const expected=origin || 'http://127.0.0.1:'+req.socket.localPort
     const host=new URL(expected).host
@@ -53,12 +57,19 @@ export function serve(store,demo,{origin,config,home,links={},readUpdate,updateI
         return send(403,{error:'Use the Training page.'})
       if(req.url==='/session' && req.method==='GET'){
         const user=accounts.current(key)
-        return send(200,user?{user,workflow:bridge.summary(),...integration(user)}:{user:null})
+        if(!user) return send(200,{user:null})
+        if(user.role==='learner' || user.temporary) return send(200,{user,workflow:{enabled:false}})
+        return send(200,{user,workflow:bridge.summary(),...integration(user)})
+      }
+      if(req.url==='/suite' && req.method==='GET'){
+        const user=accounts.current(key)
+        if(!user || user.role==='learner' || user.temporary) return send(403,{error:'No access.'})
+        return send(200,await openApps(links))
       }
       if(!demo && req.url==='/api/suite-drafts'){
         const actor=accounts.current(key)
         if(!actor) return send(401,{error:'Sign in again.'})
-        if(req.headers.origin!==expected || actor.role==='viewer') return send(403,{error:'No draft access.'})
+        if(req.headers.origin!==expected || actor.temporary || !['manager','member'].includes(actor.role)) return send(403,{error:'No draft access.'})
         return drafts(req,res,['Continuing Education & Training',actor.login,actor.role,store.workspace])
       }
       if(req.url!=='/api' || !['GET','POST'].includes(req.method)) return send(404,{error:'Unknown route.'})
@@ -91,6 +102,8 @@ export function serve(store,demo,{origin,config,home,links={},readUpdate,updateI
         if(x) return send(401,{error:'Sign in again.'})
         return send(200,{user:null,setup:accounts.empty()})
       }
+      if(user.temporary && !['login','setup','password'].includes(x?.action))
+        return x?send(403,{error:'Choose your own password first.'}):send(200,{user,workflow:{enabled:false}})
       if(x?.action==='integration-check'){
         requireThat(!demo && user.role==='manager','Manager access required.',403)
         const result=await checks.run()
@@ -103,18 +116,21 @@ export function serve(store,demo,{origin,config,home,links={},readUpdate,updateI
           session(null)
           return send(200,{user:null})
         }
-        if(!demo && ['invite','toggle','sync'].includes(x.action)){
+        if(!demo && ['invite','toggle','reset','sync'].includes(x.action)){
           requireThat(user.role==='manager','Manager access required.',403)
           if(x.action==='invite') await accounts.create({...x,managerKey:key})
           if(x.action==='toggle') accounts.toggle(x,user)
+          if(x.action==='reset') await accounts.reset({...x,managerKey:key},user)
           if(x.action==='sync') await bridge.sync()
           requireThat(accounts.current(key),'Sign in again.',401)
         }else{
-          requireThat(user.role!=='viewer','Read-only access.',403)
+          requireThat(['manager','member'].includes(user.role),'Read-only access.',403)
           requireThat(user.role==='manager' || !managerActions.includes(x.action),'Manager access required.',403)
           void saveTraining(store,bridge,x,user.login)
         }
       }
+      if(user.temporary) return send(200,{user,workflow:{enabled:false}})
+      if(user.role==='learner') return send(200,own(user))
       send(200,{...store.read(),demo,user,workspace:demo?undefined:store.workspace,workflow:bridge.summary(),
         links:demo?{}:links,backup:!demo && user.role==='manager'?backupStatus(home):null,
         ...integration(user),team:user.role==='manager'?accounts.list():[]})
@@ -148,7 +164,27 @@ if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
   process.umask(0o077)
   if(!demo && !isAbsolute(home)) throw Error('Use an absolute TRAINING_HOME.')
   if(!demo) mkdirSync(home,{recursive:true,mode:0o700})
+  const resetting=process.argv.indexOf('--reset-password')
+  if(resetting>0 && !demo && !existsSync(join(home,'training.sqlite'))) {
+    console.error('No Training records in '+home+'. Set TRAINING_HOME to the folder you use.')
+    process.exit(1)
+  }
   const store=openStore(demo?':memory:':join(home,'training.sqlite'))
+  if(resetting>0) {
+    // For whoever runs this computer, when no manager can sign in any more.
+    const password=randomBytes(9).toString('base64url')
+    try {
+      if(demo) throw new Problem('The sample has no accounts.')
+      await new Accounts(store.db).reset({login:process.argv[resetting+1],password})
+      console.log('Temporary password: '+password+'\nSign in with it once, then choose your own.')
+    } catch(e) {
+      if(!(e instanceof Problem)) throw e
+      console.error(e.message)
+      process.exitCode=1
+    }
+    store.close()
+    process.exit()
+  }
   if(demo) seed(store)
   const port=Number(process.env.TRAINING_PORT || (demo?4401:4400))
   const origin=demo?null:process.env.TRAINING_ORIGIN

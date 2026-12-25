@@ -46,6 +46,7 @@ This is a training register for a small business. It keeps courses, deadlines, r
 | Bring in your staff list from a spreadsheet | **People → Import CSV** |
 | Fix a wrong entry without losing the history | **History → Void** |
 | Move a deadline or excuse someone | **Assignments → Change** |
+| Let someone see their own training and nothing else | **People → Transcript → Add sign-in** |
 | Stop deadlines for someone who left and keep their transcript | **People → Transcript → Archive** |
 
 ## Start from the library
@@ -91,7 +92,7 @@ The first visit creates the first manager. The [installation guide](docs/install
 
 ![Browsers connect to one server, which keeps one database. Workflow and Central Storage Backup are optional.](docs/images/how-it-works.png)
 
-Training works alone. Connected to Workflow in the [Business Suite](docs/suite.md), each open course becomes a task that closes by itself after a pass. Names, hours and evidence stay in Training.
+Training works alone. Connected to Workflow in the [Business Suite](docs/suite.md), each open course becomes a task that closes by itself after a pass. Names, hours and evidence stay in Training. [Maintenance and Compliance & Safety](docs/suite.md#who-is-qualified-in-the-other-apps) can check who is qualified here, so nobody enters a pass twice.
 
 ## Operational notes
 
@@ -116,8 +117,8 @@ Training works alone. Connected to Workflow in the [Business Suite](docs/suite.m
 
 ## Know before you rely on it
 
-- **Every account sees everyone.** Learners can't be limited to their own record.
-- **No password reset.** [Make two managers](docs/security.md#passwords) on the first day.
+- **Viewers, members and managers see everyone.** Only [learner accounts](docs/security.md#learners) are limited to one record.
+- **It sends no e-mail.** A manager hands over the first password, and [resets a forgotten one](docs/security.md#passwords).
 - **It follows your dates and nothing else.** It doesn't know the law, accredit a course or decide that someone may do a job.
 - **It keeps references, not documents.** Store certificates somewhere else and enter where they are.
 - **Tested** on Windows and Linux by [the checks on every change](https://github.com/bartytime4life/Continuing-Education-Training/actions/workflows/checks.yml). [What they cover](docs/development.md#what-the-checks-cover).

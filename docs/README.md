@@ -25,11 +25,11 @@ Find what you need by what you are trying to do.
 
 **Can the team use phones?** Yes, once you put a private HTTPS address in front of it. [How](install.md#use-it-from-phones-and-other-computers).
 
-**Can learners sign in to see only their own training?** No. Every account sees everyone.
+**Can learners sign in to see only their own training?** Yes. Give them a [learner account](security.md#learners).
 
 **Does it send reminders?** No e-mails. **Overview** lists what is late or due within 30 days, and [Workflow](suite.md) can get a task for each.
 
-**I forgot my password.** There is no reset. That is why you should have two managers. [What you can do](security.md#passwords).
+**I forgot my password.** A manager can [reset it](security.md#passwords). If you are the only manager, whoever runs the computer can.
 
 **Where are my records?** In one file, `training.sqlite`, in `Business Suite Data\Training` in your user folder.
 
