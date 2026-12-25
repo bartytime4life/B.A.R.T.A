@@ -4,7 +4,7 @@ Business Automation, Reporting & Transformation Architecture
 
 **One front door to the Business Suite.** Start, open and stop every app from a single page, and see at a glance what is running.
 
-![B.A.R.T.A's home page with all twelve sample apps running](docs/home.png)
+![B.A.R.T.A's home page with all thirteen sample apps running](docs/home.png)
 
 *Sample data.*
 
@@ -34,6 +34,7 @@ With sample data, Accounting needs Python set up once: run `Demo.cmd` in `apps/A
 | [Purchasing Manager](../apps/purchasing-manager/README.md) | | [Continuing Education & Training](../apps/Continuing-Education-Training/README.md) |
 | [Shipping & Receiving](../apps/bartytime4life-Shipping---Receiving/README.md) | | [Payroll](../apps/Payroll/README.md) |
 | [Accounting](../apps/Accounting/README.md) | | [Employee Portal](../apps/Employee-portal/README.md) |
+| [Product Support](../apps/product-line-customer-support-/README.md) | | |
 
 Each app keeps its own records and still works alone. The front door stores nothing.
 
@@ -45,7 +46,7 @@ Each app keeps its own records and still works alone. The front door stores noth
   - Maintenance asks for a user name and password at startup. Open it with its own `Launch.cmd`, or set `CMMS_USERS`.
   - Operations needs the [shared folder](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/suite.md#apps-that-share-a-folder). The foot of the page says whether your apps share one.
   - Accounting needs its `Launch.cmd` run once to set up Python.
-  - Employee Portal isn't part of Business Suite setup yet. Put its folder beside this repository, or use `BARTA_APPS`.
+  - Employee Portal and Product Support aren't part of Business Suite setup yet. Put their folders beside this repository, or use `BARTA_APPS`.
   - Demand Desk is left to its own tray icon if you installed that.
 - **It answers only on this computer.** There is no sign-in, so anyone using this computer while B.A.R.T.A is open can start and stop apps. Each app keeps its own sign-in.
 

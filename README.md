@@ -27,3 +27,4 @@ in [suite.json](suite.json).
 - [Continuing-Education-Training](apps/Continuing-Education-Training/README.md)
 - [Business-Central-storage-Backup](apps/Business-Central-storage-Backup/README.md)
 - [Payroll](apps/Payroll/README.md)
+- [product-line-customer-support-](apps/product-line-customer-support-/README.md) (Product Support)

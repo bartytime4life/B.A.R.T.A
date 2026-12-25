@@ -90,7 +90,7 @@ Tell anyone who already runs a Ledger server, because an archived repository can
 ## 5. Retire the old repositories
 
 - **Don't delete, rename or make private Business-Central-storage-Backup.** A PC that was off during the switch still needs its last release. Archiving keeps downloads working.
-- Archive the other ten once PCs update from here. Put a link to this repository in each README first.
+- Archive the other apps' repositories once PCs update from here. Put a link to this repository in each README first.
 - The guides, badges and in-app help link to the old repositories and their wikis. Those links work while the old ones exist, and can be changed app by app.
 - A repository has one wiki, and ten apps publish their own. Leave the old wikis in place until the guides have a new home. The `wiki.yml` files under `apps/` don't run here.
 
@@ -104,4 +104,5 @@ Tell anyone who already runs a Ledger server, because an archived repository can
 
 - **Maintenance-** is an earlier version of Maintenance. The installer uses Maintenance, which now has its GoDaddy hosting and Ask Qwen.
 - **Employee-portal** is in `apps/`, but the installer, updater and demo kit don't know it yet, so it isn't part of a release. The daily backup doesn't include it, but it makes its own.
+- **Product Support** (`product-line-customer-support-`) is in `apps/` and in the daily backup, but not in the installer or updater yet, so it isn't part of a release.
 - The daily backup includes Payroll's records, with names and wages, and is not encrypted.
