@@ -60,7 +60,8 @@ class Central(unittest.TestCase):
             app = base / "Maintenance-main"
             app.mkdir()
             for name in ("server.mjs", "web.mjs", "model.mjs", "report.mjs", "bridge.mjs", "training.mjs", "qr.cjs",
-                         "suite-restart.cjs", "suite-drafts.cjs", "restart-client.js", "disk-drafts.js"):
+                         "suite-restart.cjs", "suite-drafts.cjs", "restart-client.js", "disk-drafts.js",
+                         "suite-menu.cjs", "suite-menu.js", "suite-menu.json"):
                 shutil.copyfile(ROOT / name, app / name)
             # Count startup requests without invoking PowerShell or Task Scheduler.
             (app / "central-backup.cjs").write_text(
