@@ -3,7 +3,7 @@ param([switch]$StartBackup)
 $ErrorActionPreference = 'Stop'
 if ($env:CENTRAL_BACKUP_ON_START -eq '0' -or $env:CI -eq 'true') { return }
 $app = 'Employee Portal'
-$hash = '26ab33165b4ccd89d968542374399d812c9d10a56bb327b5a3c2afeda0038c19'
+$hash = '704c34a6d9892db0b05182c06d830e1cdd9a1e3e70d207dea6aa227a37fe891b'
 $taskName = 'Central Storage Backup'
 $parent = Split-Path -Parent $PSScriptRoot
 $account = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -80,7 +80,7 @@ try {
     if ($app -eq 'Payroll' -and !(Select-String -LiteralPath $live -SimpleMatch 'payroll_source(' -Quiet)) {
         throw "Update Central Storage Backup at $target for Payroll support, then rerun Install.cmd."
     }
-    if ($app -eq 'Employee Portal' -and !(Select-String -LiteralPath $live -SimpleMatch 'portal_source(' -Quiet)) {
+    if ($app -eq 'Employee Portal' -and !(Select-String -LiteralPath $live -SimpleMatch 'portal_paths(' -Quiet)) {
         throw "Update Central Storage Backup at $target for Employee Portal support, then rerun Install.cmd."
     }
     if (Select-String -LiteralPath $live -SimpleMatch 'def register_project(' -Quiet) {

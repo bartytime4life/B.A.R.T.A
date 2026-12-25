@@ -4,7 +4,7 @@
 
 Run the current [Business Suite setup](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/install.md) once. If you have the suite already, let it update first. Setup adds **Start > Business Suite > Employee Portal**, the daily backup and automatic updates. If you used a copy of your own before, close it first. The new one opens the same records.
 
-Then open it, create the first administrator, and make a second one as in step 4 below.
+Then open it and go on with step 3 below.
 
 ## On its own
 
@@ -55,7 +55,7 @@ Environment variables for the account that runs the portal. Restart after a chan
 
 The portal copies its database and uploads to `backups` inside the data folder once a day, opens each copy to check it, and keeps the last 14. **Setup, Backup and transfer, Back up now** makes one at once. These copies are on the same disk, so copy that folder to another one regularly.
 
-On a PC with the Business Suite, an up-to-date [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) also includes the records and uploads in its daily backup. Choose **Back up now** there, and check that **Databases in last verified set** lists `portal.sqlite` before you rely on it. If you set `PORTAL_HOME`, make it a Windows user variable, or the daily backup won't see it. For a copy of your own, `Install.cmd` sets up that backup.
+With the Business Suite, an up-to-date [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) also puts the database and uploads into its daily ZIP. Open Central, choose **Back up now**, and check that **Databases in last verified set** lists `portal.sqlite` before you rely on it. Those ZIPs are **not encrypted**, and neither is a second copy in a cloud folder, so check who can open them. If you set `PORTAL_HOME`, make it a Windows user variable, or the daily backup won't see it. `Install.cmd` sets up this backup for a copy of your own.
 
 To go back to a copy:
 
@@ -65,6 +65,6 @@ To go back to a copy:
 
 ## Update and remove
 
-**With the Business Suite,** updates arrive by themselves after a good backup. An open portal restarts once nobody has a half-written form, and everyone signs in again. A phone that went to sleep with the portal open can hold this up. Then the update starts working the next time you close the portal's window and open it again. To remove the portal, follow the suite's [removal steps](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/uninstall.md), or the daily backup fails for every app.
+**With the Business Suite,** updates arrive by themselves after a good backup. If the portal is open, it restarts once every open window and form in it is saved or closed, and everyone signs in again. Until then it runs the earlier version. A phone that is asleep with the portal open can hold this up. The break-room screen reloads by itself. To remove the portal, follow [the suite's steps](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/uninstall.md), or the daily backup fails for every app.
 
-**On its own,** to update, back up, stop the portal, and replace the program folder. Records are elsewhere and stay. To remove it, delete the program folder. Delete the data folder only when nobody needs the records.
+**On its own:** to update, back up, stop the portal, and replace the program folder. Records are elsewhere and stay. To remove it, delete the program folder. Delete the data folder only when nobody needs the records.

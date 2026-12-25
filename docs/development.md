@@ -8,15 +8,14 @@ No build step is needed to run the portal, and there are no packages to install.
 | `public/engine.js` | The rules: visibility, permissions, validation, every action |
 | `public/views.js`, `setup.js`, `screen.js`, `app.js` | What employees see, setup, the TV, and events |
 | `server.mjs`, `accounts.mjs`, `store.mjs`, `backup.mjs` | HTTP, sign-in, SQLite, copies |
-| `workflow.mjs`, `mail.mjs`, `suite.mjs` | Tasks in Workflow, e-mail, the other apps |
+| `workflow.mjs`, `mail.mjs`, `apps.mjs` | Tasks in Workflow, e-mail, the other apps' tiles |
+| `suite.mjs` | Restart after a suite update, and the suite's daily backup |
 | `public/sample.js` | The made-up company |
 | `scripts/build.mjs` | Writes `docs/demo.html` and `docs/content.md` |
-| `suite-restart.cjs`, `restart-client.js`, `central-backup.cjs`, `CentralStorage.zip`, `Install*`, `Ensure-*` | Copies from [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup). Change them there |
-| `disk-drafts.js` | Empty on purpose. The suite's copy stores unsaved forms, and those can hold reports without a name |
 
 The server and the offline demo run the same engine. The demo joins all browser files into one script, so top-level names must be unique across them.
 
-The setup files come from `python bundle.py "Employee Portal" <folder>` in Central Storage Backup, without `install-backup.cjs`. The two restart files are in its `companion` folder.
+`CentralStorage.zip`, `Install.cmd`, `Install-Backup.ps1`, `Ensure-*.ps1` and `central-backup.cjs` come from `python bundle.py "Employee Portal" <folder>` in Business-Central-storage-Backup. `suite-restart.cjs` and `restart-client.js` are copies from its `companion` folder. Change them there. `disk-drafts.js` is empty on purpose: the suite's copy stores unsaved forms.
 
 ## Add a kind of section
 

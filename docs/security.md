@@ -9,7 +9,7 @@
 - **E-mail** about requests holds the section's name. An alert is sent with its full text, so write nothing private in one. The connection to the mail server is encrypted, or nothing is sent.
 - **Passwords for Workflow and the mail server** are environment variables of the account that runs the portal. They are never stored in the records, the setup file or a backup.
 - **On the disk**, records aren't encrypted. Use disk encryption, and limit who can sign in to that computer. Backups aren't encrypted either, neither the portal's own nor those of the Business Suite, which can also be copied to a cloud folder.
-- **Half-written forms** are never stored. An update of the Business Suite waits for them instead.
+- **No drafts.** Unsaved forms are never stored in the browser or sent to the suite's draft folder.
 
 ## What anonymous means here
 

@@ -11,7 +11,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { createEngine } from '../public/engine.js';
 import { openStore } from '../store.mjs';
 import { serve } from '../server.mjs';
-import { addresses, suite } from '../suite.mjs';
+import { addresses, suite } from '../apps.mjs';
 import { configuration as workflowSettings, workflow } from '../workflow.mjs';
 import { configuration as mailSettings, mail } from '../mail.mjs';
 

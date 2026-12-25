@@ -37,6 +37,12 @@ async function walk(name, url) {
   await go('s-events'); await page.locator('.title', { hasText: 'potluck' }).click(); await page.fill('#comment', '<img src=x onerror=alert(1)>'); await page.locator('#sheet [data-form=comment] button').click(); await page.waitForSelector('.talk >> text=<img src=x'); assert.equal(await page.locator('.talk img[src=x]').count(), 0); await page.locator('.shut').click();
   await go('search'); await page.fill('#find', 'spanish'); await page.waitForSelector('.human:has-text("Chloe")');
 
+  // Hours: an employee sends a week, a handler approves it, and the file has it.
+  await go('s-timesheets'); await page.locator('.page [data-do=new]').click(); await page.fill('[data-day="0"][data-key=work]', '7.5'); await page.locator('#sheet button.main').click(); await notice('Sent');
+  await as('grace'); await go('s-timesheets');
+  for (const name of ['Luis', 'Luis', 'Sam']) { await page.locator('.entry:has-text("' + name + '") .title').first().click(); await page.selectOption('[name=status]', 'Approved'); await page.locator('[data-form=reply] button.main').click(); await notice('Saved'); await page.locator('.shut').click(); }
+  await page.locator('[data-do=hours-file]').click(); await page.locator('[data-form=hours-file] button.main').click(); assert.match(await page.locator('#handover').inputValue(), /"Luis Herrera","[-\d]+","8.00","Regular"/); await page.locator('.shut').click();
+
   await as('ana'); await go('setup-look');
   await page.locator('input[name=look][value=plum]').check({ force: true }); await notice('Saved'); assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue('--rail')), '#4a2454');
   await go('setup-sections'); await page.locator('.toggle:has([data-toggle=pets])').click(); await page.waitForSelector('.rail a[href="#s-pets"]');
