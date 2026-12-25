@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { Problem, check } from "./receiving.mjs";
 import { place } from "./snapshot.mjs";
 import { createStore } from "./store.mjs";
+import suiteMenu from "./suite-menu.cjs";
 
 const files = {
   "/qwen.js": ["qwen.js", "text/javascript"],
@@ -17,7 +18,7 @@ const files = {
 };
 const limit = 1024 * 1024;
 
-export function createServer(store, publicOrigin) {
+export function createServer(store, publicOrigin, demo = false) {
   const outside = publicOrigin && new URL(publicOrigin);
   if (
     outside &&
@@ -47,6 +48,7 @@ export function createServer(store, publicOrigin) {
         "Unknown address.",
         403,
       );
+      if (suiteMenu(req, res, "shipping", { demo, origin: publicOrigin })) return;
       const path = req.url.split("?")[0];
       const cookie = (token, age) =>
         res.setHeader(

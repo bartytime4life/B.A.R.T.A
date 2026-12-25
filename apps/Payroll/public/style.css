@@ -85,11 +85,17 @@ main{margin:0;padding:25px 4vw}
 nav button{font-size:13px;flex-direction:column}
 .metric>span:first-child{width:32px;height:32px}
 .metric{padding:12px;font-size:13px}
-.metric strong{font-size:24px}
+.metric strong{font-size:24px;overflow-wrap:anywhere}
+.metric>span:last-child{min-width:0}
 h1{font-size:29px}
 #mode{font-size:11px}
 .brand{padding:0;font-size:17px}
 main>header{align-items:start;flex-direction:column}
+}
+/* An amount needs the whole width of its card on a phone, so the picture goes above it. */
+@media(max-width:480px){
+.metric{flex-direction:column;align-items:start;gap:8px}
+.metric strong{font-size:clamp(17px,5.6vw,24px)}
 }
 article{display:none}
 @media screen and (max-width:800px){

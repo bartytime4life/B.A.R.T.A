@@ -3,12 +3,14 @@ on:
   push:
     paths:
       - front-door/**
+      - apps/**/suite-menu.*
       - .github/workflows/front-door-checks.yml
     branches:
       - main
   pull_request:
     paths:
       - front-door/**
+      - apps/**/suite-menu.*
       - .github/workflows/front-door-checks.yml
 permissions:
   contents: read

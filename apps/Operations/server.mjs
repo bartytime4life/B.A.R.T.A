@@ -16,7 +16,7 @@ const assets = new Map([
   ['/help', ['help.html', 'text/html']], ['/help.css', ['help.css', 'text/css']]
 ]);
 
-export function serverFor(getReport, links = []) {
+export function serverFor(getReport, links = [], { demo = false } = {}) {
   return createServer((req, res) => {
     const host = '127.0.0.1:' + req.socket.localPort;
     function send(code, mime, body) {
@@ -30,6 +30,7 @@ export function serverFor(getReport, links = []) {
     }
     if (req.headers.host !== host || (req.headers.origin && req.headers.origin !== 'http://' + host) ||
         req.headers['sec-fetch-site'] === 'cross-site') return send(403, 'text/plain', 'Local access only.');
+    if (suiteMenu(req, res, 'operations', { demo })) return;
     if (req.url === '/api/qwen' && req.method === 'POST')
       return import('./local-qwen.cjs').then(m => m.default(req,res));
     if (req.url === '/api/suite-drafts' && req.method === 'POST' && !process.argv.includes('--demo'))
@@ -67,6 +68,7 @@ export function selectRoot(values, env, settingsFile) {
 }
 
 import requestStartupBackup from "./central-backup.cjs";
+import suiteMenu from './suite-menu.cjs';
 
 const usage = `Operations: a read-only review of what your business apps disagree about.
 
@@ -118,7 +120,7 @@ async function main() {
     return;
   }
   // The sample apps open at other ports, so the sample links to none.
-  const server = serverFor(report, root ? addresses(process.env) : []);
+  const server = serverFor(report, root ? addresses(process.env) : [], { demo: !root });
   if (!values.demo) watchUpdates('Operations')(server);
   server.on('error', error => { console.error(error.message); process.exitCode = 1; });
   server.listen(port, '127.0.0.1', () => {

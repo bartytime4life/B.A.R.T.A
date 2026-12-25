@@ -35,6 +35,7 @@ async function act(action, id) {
 
 function build(app) {
   const item = make('li');
+  item.id = app.id;
   const text = make('div', 'text');
   text.append(make('h3', '', app.name), make('p', 'about', app.about));
   const note = make('p', 'note');
@@ -92,6 +93,37 @@ function connectionText({ state, folder, unset }) {
   }[state];
 }
 
+// What Operations found in the records the apps share. The page opens in Operations, where the details are.
+function warn(found) {
+  $('attention').hidden = !found;
+  if (!found) return;
+  const drawn = JSON.stringify(found), list = $('attention').querySelector('ul');
+  if (list.dataset.drawn === drawn) return;
+  list.dataset.drawn = drawn;
+  $('attention-from').textContent = found.items.length ? 'From the records your apps share, checked by Operations.'
+    : 'Nothing. Operations found nothing late or waiting in the records your apps share.';
+  list.hidden = !found.items.length;
+  list.replaceChildren(...found.items.map(({ count, text, url, urgent }) => {
+    const item = make('li'), link = make('a', urgent ? 'urgent' : '');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.append(make('strong', '', count.toLocaleString('en-US')), make('span', '', text));
+    item.append(link);
+    return item;
+  }));
+}
+
+// An app's menu leads here with the name of a closed app, such as #sales.
+let sought = false;
+function seek() {
+  const row = rows.get(location.hash.slice(1));
+  for (const { item } of rows.values()) item.classList.toggle('sought', item === row?.item);
+  if (!row) return;
+  row.item.scrollIntoView({ block: 'center' });
+  (row.button.hidden ? row.link : row.button).focus({ preventScroll: true });
+}
+
 function draw() {
   if (!latest) return;
   const { demo, groups, apps, connection } = latest;
@@ -109,6 +141,8 @@ function draw() {
     $('groups').append(section);
   }
   for (const app of apps) paint(rows.get(app.id), app);
+  warn(latest.attention);
+  if (!sought) { sought = true; seek(); }
 
   const count = (...states) => apps.filter(app => states.includes(app.state)).length;
   const running = count('running'), starting = count('starting'), failed = count('failed');
@@ -144,5 +178,6 @@ async function refresh() {
 
 $('start-all').addEventListener('click', () => act('start', 'all'));
 $('stop-all').addEventListener('click', () => act('stop', 'all'));
+addEventListener('hashchange', seek);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 refresh();

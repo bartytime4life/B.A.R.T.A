@@ -13,6 +13,7 @@ import { workflow, configuration as workflowSettings } from './workflow.mjs';
 import { mail, configuration as mailSettings } from './mail.mjs';
 import { seed } from './public/sample.js';
 import { joinSuite } from './suite.mjs';
+import suiteMenu from './suite-menu.cjs';
 
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const assets = new Map(readdirSync(new URL('./public/', import.meta.url)).filter(n => mime[extname(n)]).map(n =>
@@ -111,6 +112,7 @@ export function serve({ store, home, demo = false, origin, env = {} }) {
     try {
       if (req.headers.host !== new URL(expected).host) return send(403, { error: 'Open the portal at ' + expected });
       const url = new URL(req.url, expected), path = url.pathname;
+      if (suiteMenu(req, res, 'portal', { demo, origin, env })) return;
       if (req.method === 'GET' && assets.has(path)) return send(200, ...assets.get(path));
       if (req.headers['sec-fetch-site'] === 'cross-site' || (req.headers.origin && req.headers.origin !== expected)) return send(403, { error: 'Use the portal page.' });
       if (req.method === 'POST' && req.headers.origin !== expected) return send(403, { error: 'Use the portal page.' });

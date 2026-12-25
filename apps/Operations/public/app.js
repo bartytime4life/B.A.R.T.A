@@ -45,12 +45,6 @@ async function loadApps() {
   if(offline) return;
   try { apps=await (await fetch('/api/apps',{cache:'no-store'})).json(); } catch { apps=[]; }
 }
-function appRow(a) {
-  const state=a.problem?'':a.running===null?'On another computer':a.running?'Open':'Closed';
-  const inner=`<span class="rowText"><b>${e(a.name)}</b><small>${e(a.problem || a.about)}</small></span>
-    ${state?badge(a.running?'verified':'missing',state):''}`;
-  return a.url && a.running!==false?`<a class="appRow" href="${e(a.url)}" target="_blank" rel="noopener">${inner}${icon('go')}</a>`:`<div class="appRow">${inner}</div>`;
-}
 const sourceNames = ['desk','purchasing','shipping','ledger'];
 function options(name, all, choices, selected) {
   return `<select id="${name}" aria-label="${e(all)}"><option value="">${e(all)}</option>${choices.map(([k, label]) =>
@@ -379,10 +373,6 @@ function inspect(action,id,push=true) {
     html=`<p>${e({needs:'These are open material needs in Demand Desk. A linked order may already exist. Check the plan before buying.',
       balance:'Balance uses each published bill once, less payments and credits. It includes disputed bills and excludes voids and drafts.',
       dock:'A manual match may only be visible in Shipping. Confirm the posting before receiving anything again.'}[id])}</p>`+(rows.map(recordRow).join('')||empty('No records to review.'));
-  } else if(action==='apps') {
-    heading='Other apps'; sub='B.A.R.T.A';
-    html=apps.length?`<p>Each link opens the app in a new tab. Nothing is sent to it. Start a closed app from <b>Start → Business Suite</b> or from the B.A.R.T.A page.</p>${apps.map(appRow).join('')}`:
-      `<p>${report.demo?'The sample opens no other apps. Connected to your own site, this lists every app in B.A.R.T.A and shows which are open.':'The list of apps could not be read. Close this panel and try again.'}</p>`;
   } else if(action==='export') {
     heading='Export review'; sub='Local downloads';
     html=`<p>${report.demo?'Illustrative sample data. ':''}${e(report.site.name)} · ${date(report.today,true)}</p>
@@ -538,7 +528,6 @@ document.addEventListener('click',ev=>{
   else if(act==='close') $('drawer').close();
   else if(act==='browse') navigate('records',id);
   else if(act==='back') previous.length?inspect(...previous.pop(),false):$('drawer').close();
-  else if(act==='apps') loadApps().then(()=>{if(report) inspect('apps');});
   else inspect(act,id);
 });
 window.addEventListener('hashchange',()=>navigate(location.hash.slice(1)||'overview'));

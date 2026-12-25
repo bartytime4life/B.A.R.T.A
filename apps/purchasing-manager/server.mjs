@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { api } from "./api.mjs";
 import { readFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
+import suiteMenu from "./suite-menu.cjs";
 const types = {
   html: "text/html",
   svg: "image/svg+xml",
@@ -36,6 +37,13 @@ async function serve(req, res) {
     res.end();
     return;
   }
+  if (
+    suiteMenu(req, res, "purchasing", {
+      demo: process.env.PURCHASING_SAMPLE === "1",
+      origin,
+    })
+  )
+    return;
   if (file.startsWith("/api/")) return api(req, res, file);
   if (file === "/favicon.ico") {
     res.writeHead(204);

@@ -30,7 +30,7 @@ const icons = {
   operations:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'
 };
 const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
-const brand = '<div class="brand"><img src="/mark.svg" alt="">Sales</div>';
+const brand = '<div class="brand"><suite-menu></suite-menu><img src="/mark.svg" alt="">Sales</div>';
 const button = (action, label, kind='', symbol='') =>
   `<button type="button" class="button ${kind}" data-action="${action}">${symbol?icon(symbol):''}${label}</button>`;
 const tool = (action, symbol, label, kind='') =>

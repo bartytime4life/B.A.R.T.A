@@ -16,8 +16,10 @@ from http.cookies import CookieError, SimpleCookie
 from pathlib import Path
 
 if __package__:
+    from . import suite_menu
     from .central_backup import request_startup_backup
 else:
+    import suite_menu
     from central_backup import request_startup_backup
 from urllib.parse import parse_qsl, urlsplit
 from wsgiref.util import FileWrapper
@@ -74,6 +76,7 @@ class Online:
         self.publisher = shared and publishing.Publisher(shared.folder.parent / "ledger", shared.site)
         self.origin, self.host = f"{parts.scheme}://{parts.netloc}", parts.netloc
         self.secure = parts.scheme == "https"
+        self.demo = False  # tools/demo.py turns this on, so its menu only leads to other samples.
         self.connections = connections.Connections(self.origin, settings)
         self.cookie = "__Host-ledger" if self.secure else "ledger"
 
@@ -182,6 +185,8 @@ class Online:
             return True, 200, JSON
         if env.get("HTTP_HOST") != self.host:
             raise Stop(403, "Unknown address.")
+        if path in suite_menu.PATHS and method == "GET":
+            return suite_menu.answer(path, env.get("HTTP_SEC_FETCH_SITE"), demo=self.demo, shared=self.secure)
         if path == "/icon.svg" and method == "GET":
             return self.file("icon.svg")
         if hasattr(self, "guard") and path.startswith("/_suite/") and env.get("HTTP_ORIGIN", self.origin) == self.origin:
@@ -548,6 +553,7 @@ class Online:
                             + (' data-orders="on"' if self.reads_orders(member["id"]) else "")
                             + (' data-shipments="on"' if self.reads_shipments(member["id"]) else "") + (' data-mail="on">' if self.mail else ">"), 1)
         page = page.replace('src="/', f'src="/c/{member["id"]}/')
+        page = page.replace(f'src="/c/{member["id"]}/suite-menu.js"', 'src="/suite-menu.js"')
         page = page.replace("</html>", f'<link rel="stylesheet" href="/online.css">\n'
                             f'<script defer src="/c/{member["id"]}/company.js"></script>\n</html>')
         return page.encode(), 200, "text/html"

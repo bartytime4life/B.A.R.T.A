@@ -12,6 +12,7 @@ import {configuration,send as remind} from './lib/workflow.mjs'
 import {dataHome,inSuite} from './lib/home.mjs'
 import watchUpdates from './suite-restart.cjs'
 import requestStartupBackup from './central-backup.cjs'
+import suiteMenu from './suite-menu.cjs'
 
 const types={html:'text/html',js:'text/javascript',css:'text/css'}
 const assets=new Map(['index.html','app.js','domain.js','style.css'].map(file=>[file==='index.html'?'/':'/'+file,
@@ -45,6 +46,7 @@ export function serve(store,demo,{origin,config=null}={}) {
     }
     try {
       if(req.headers.host!==new URL(expected).host) return send(403,{error:'Use the address Payroll was opened with.'})
+      if(suiteMenu(req,res,'payroll',{demo,origin})) return
       if(req.method==='GET' && assets.has(req.url)) return send(200,...assets.get(req.url))
       if(['cross-site','same-site'].includes(req.headers['sec-fetch-site']) || req.headers.origin && req.headers.origin!==expected) return send(403,{error:'Use the Payroll page.'})
       if(req.url!=='/api' || !['GET','POST'].includes(req.method)) return send(404,{error:'Unknown address.'})

@@ -40,7 +40,7 @@ The automated tests check that private fields stay out of the report.
 | Your view and filters, on suite installations | In the browser and in `Central Storage Backups\Drafts` | You connect Google Drive for drafts |
 | Backups | On the PC, unencrypted | You turn on a cloud copy |
 
-**Other apps** asks this PC whether each app's port is open, and sends nothing to it. An app you placed at another address is not asked.
+**All apps** asks this PC whether each app's port is open, and sends nothing to it. An app you placed at another address is not asked.
 
 The app has no telemetry, advertising or outside scripts, and it does not contact its maker. On Windows, setup downloads Node.js and Python if they are missing, and the suite updater contacts GitHub for new versions.
 

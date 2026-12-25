@@ -19,6 +19,7 @@ import { Problem, requireThat } from './lib/problem.mjs';
 import { readSite, readSnapshot } from './lib/reader.mjs';
 import { digestOf, readReport, siteDate } from './lib/report.mjs';
 import { duties, kinds } from './lib/steps.mjs';
+import suiteMenu from './suite-menu.cjs';
 
 const files = new Map([['/sign',['sign.html','text/html']], ['/sign.js',['sign.js','text/javascript']],
   ['/', ['index.html','text/html']], ['/style.css',['style.css','text/css']],
@@ -147,6 +148,7 @@ export function buildServer(config) {
         req.headers['sec-fetch-dest'] === 'document';
       requireThat(req.headers.host === new URL(expected).host && (!req.headers.origin || req.headers.origin === expected) &&
         (opening || req.headers['sec-fetch-site'] !== 'cross-site'), 'Open the configured Workflow address.', 403);
+      if (suiteMenu(req,res,'workflow',{ demo, origin })) return;
       const route = req.url;
       const post = req.method === 'POST';
       requireThat(post || req.method === 'GET', 'Unsupported method.', 405);

@@ -89,7 +89,7 @@ It also expects every app it has ever protected to be there. If the Operations f
 
 ## Links between the apps
 
-**Other apps**, the button with four squares at the top of Operations, lists every app in B.A.R.T.A and shows which are open on this PC. Select an open one to go there. An item in the queue also has a button for the app where it is put right. If an app has another address, [set it](settings.md#addresses-of-the-other-apps).
+**All apps**, the button with nine dots beside the name, lists every app in B.A.R.T.A and shows which are closed. Every app has the same button. Select an open app to go there, or a closed one to start it from the B.A.R.T.A page. An item in the queue also has a button for the app where it is put right. If an app has another address, [set it](settings.md#addresses-of-the-other-apps).
 
 The B.A.R.T.A page, at [127.0.0.1:4300](http://127.0.0.1:4300/), starts Operations and the other apps from one place.
 

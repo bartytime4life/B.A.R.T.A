@@ -9,8 +9,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 if __package__:
+    from . import suite_menu
     from .central_backup import request_startup_backup
 else:
+    import suite_menu
     from central_backup import request_startup_backup
 
 if __package__:
@@ -332,6 +334,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if not self.allowed():
             return self.reply("Use the local app address.", 403)
+        if self.path in suite_menu.PATHS:
+            body, status, mime = suite_menu.answer(self.path, self.headers.get("Sec-Fetch-Site"))
+            return self.reply(body, status, mime)
         if self.path.startswith("/receipts/"):
             with closing(connect()) as db:
                 found = receipts.read(db, self.path[10:])

@@ -1819,7 +1819,7 @@ function render() {
   const title = labels[page] || page;
   document.title = title + " · Purchasing Manager";
   $("aside").innerHTML =
-    '<div class="brand">' +
+    '<div class="brand"><suite-menu></suite-menu>' +
     logo +
     "<strong>Purchasing<small>MANAGER</small></strong></div><nav>" +
     Object.entries(nav)
