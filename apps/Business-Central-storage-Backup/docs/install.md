@@ -69,4 +69,4 @@ If Windows blocks the script, use `git clone https://github.com/bartytime4life/B
 4. Compare a few known records with the old PC, and make a backup on the new one.
 5. Keep the old PC's data, but stop using it. Two sets of records can't be merged.
 
-Passwords in settings, cloud sign-ins and second-copy folders don't move with the ZIP in a usable form. Set them again.
+Passwords in settings, cloud sign-ins and second-copy folders don't move with the ZIP in a usable form. Set them again. If the old PC opened the apps at sign-in, [set that up again](recovery.md#start-the-apps-at-sign-in-on-a-new-pc) too.

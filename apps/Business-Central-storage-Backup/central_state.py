@@ -20,7 +20,9 @@ LAUNCHERS = ("Start-Suite.ps1", "Open.ps1", "Operations.ps1", "Refresh.ps1", "Si
              "Sync.ps1", "Publish.mjs")
 ENV_KEYS = tuple(k + "_DATA_ROOT" for k in ROOTS) + (
     "TRAINING_HOME", "SAFETY_HOME", "PAYROLL_HOME", "SUPPORT_HOME", "PORTAL_HOME", "CMMS_HOME",
-    "SALES_HOME", "WORKFLOW_HOME", "LEDGER_DATA", "WORKFLOW_SALES_CSV", "DESK_DB", "PURCHASING_DB", "SHIPPING_DB", "CENTRAL_OPERATIONS_SITE")
+    "SALES_HOME", "WORKFLOW_HOME", "LEDGER_DATA", "SALES_DESK_ID", "WORKFLOW_SALES_CSV", "DESK_DB", "PURCHASING_DB", "SHIPPING_DB", "CENTRAL_OPERATIONS_SITE")
+# For a new PC. Recorded when present, so an archive from before them stays valid.
+REPLACEMENT = ("Start-Suite.ps1", "Register-SuiteAccess.ps1", "Open-Training.ps1")
 HISTORY = "central/config/draft-history.sqlite3"
 TASKS = {"backup": "live.py", "updates": "updater.py", "startup": "Start-Suite.ps1"}
 HERE = Path(__file__).resolve().parent
@@ -62,6 +64,8 @@ def snapshot(store, data, paths, copy_db, previous=(), *, env=None, exporter=exp
         copy(HERE, "program", name, mandatory=True)
     # Record the helper in new manifests without invalidating pre-Qwen archives.
     copy(HERE, "program", "local_qwen.py", retain=True)
+    for name in REPLACEMENT:
+        copy(HERE, "program", name)
     for name in CONFIG:
         copy(store, "config", name, retain=name in ("apps.json", "maintenance.json", "training-home.json", "safety.json"))
     for panel in store.glob("panel-*.json"):
@@ -73,6 +77,8 @@ def snapshot(store, data, paths, copy_db, previous=(), *, env=None, exporter=exp
     copy(monitor, "monitor", "monitor-config.json")
     for name in LAUNCHERS:
         copy(private, "startup", name)
+    # Only the script. The credential beside it stays on this PC.
+    copy(local / "Barta Training", "training-startup", "Open-Training.ps1")
     tasks = base / "tasks"
     tasks.mkdir()
     exporter(tasks)

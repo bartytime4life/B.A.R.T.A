@@ -48,6 +48,7 @@ jobs:
       - run: python suite/test_demo_kit.py -v
       - run: python suite/test_publish.py -v
       - run: python suite/test_connect.py -v
+      - run: python suite/test_startup_scripts.py -v
 defaults:
   run:
     working-directory: apps/Business-Central-storage-Backup
