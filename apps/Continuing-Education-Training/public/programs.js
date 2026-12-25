@@ -823,3 +823,6 @@ export const programs=[
  check:"The learner watches a two-minute clip and writes a report. A second person reads it and must be able to retell what happened.",
  quiz:[["Turn “she was angry” into a fact.","For example: “She shouted and struck the desk twice.”"],["Why save video early?","Many systems overwrite it within days or weeks."],["You did not see who started it. What do you write?","That you did not see it."]]},
 ]
+
+// A course is linked to its lesson by title.
+export const lessonFor=title=>programs.find(p=>p.name.toLowerCase()===title.toLowerCase())

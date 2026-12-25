@@ -1,5 +1,5 @@
 import {status,earned,csv,qualified,everyone,managerActions} from './domain.js'
-import {types,programs} from './programs.js'
+import {types,programs,lessonFor} from './programs.js'
 const $=s=>document.querySelector(s)
 const dialog=$('dialog')
 let sessionTimer
@@ -23,7 +23,7 @@ const paths={
   plus:'M12 5v14M5 12h14',export:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5'
 }
 const icon=k=>`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`
-const entries=['record','assign','person','course','class','adopt']
+const entries=['record','review','assign','person','course','class','adopt']
 function allowed(action){
   const role=data?.user?.role
   return managerActions.includes(action)?role==='manager':!entries.includes(action) || ['manager','member'].includes(role)
@@ -111,14 +111,44 @@ function library(list){
     btn('program:'+programs.indexOf(p),esc(p.name)+'<small>'+esc(p.who)+'</small>','plain title'),p.basis,p.hours,renews(p.days),adopt(p)
   ]),'No programs match.')
 }
+// Learners see the questions and answer them. Everyone else sees the model answers too.
+function questions(p){
+  if(!learner()) return `<h3>Questions and answers</h3><ol>${p.quiz.map(([q,a])=>`<li>${esc(q)}<small>${esc(a)}</small></li>`).join('')}</ol>`
+  const a=data.assignments.find(a=>lessonFor(course(a.course).name)===p)
+  const last=data.answers.find(s=>s.assignment===a.id)
+  const list=`<ol>${p.quiz.map(([q])=>`<li>${esc(q)}</li>`).join('')}</ol>`
+  if(last && !last.outcome) return `<h3>Questions</h3>${list}<p><b>Sent ${sent(last)}.</b> Your answers are waiting for review.</p>${btn('answers:'+last.id,'See your answers','outline')}`
+  if(a.ended || status(a,data.today)==='Current') return `<h3>Questions</h3>${list}`
+  return `<h3>Questions</h3>${last?.outcome==='Needs retry'?`<p><b>Try again.</b> ${esc(last.note)}</p>`:''}
+    <p>Answer in your own words. Someone reads them and does the practical check with you before it counts as passed.</p>
+    <form><input type="hidden" name="action" value="answer"><input type="hidden" name="assignment" value="${a.id}">
+    ${p.quiz.map(([q],i)=>`<label>${i+1}. ${esc(q)}<textarea name="answers" rows="3" maxlength="1000" required></textarea></label>`).join('')}
+    <div role="alert"></div><button class="primary">Send answers</button></form>`
+}
+const sent=s=>new Date(s.at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
+const answered=s=>`<ol class="answers">${s.work.map(([q,a,model])=>`<li>${esc(q)}<p>${esc(a)}</p>${model?`<small>Model answer: ${esc(model)}</small>`:''}</li>`).join('')}</ol>`
+const answerCourse=s=>data.assignments.find(a=>a.id===s.assignment)
+function waiting(){
+  return data.answers.filter(s=>!s.outcome && !['Ended','Current'].includes(status(answerCourse(s),data.today))).reverse()
+}
+function reviews(){
+  const list=allowed('review')?waiting():[]
+  return list.length?`<section class="panel"><header><div><h2>Answers to review</h2><small>From learners, oldest first</small></div></header>
+    ${table(['Learner','Course','Sent',''],list.map(s=>{const a=answerCourse(s);return [btn('profile:'+a.person,name(person(a.person)),'plain'),esc(course(a.course).name),sent(s),btn('review:'+s.id,'Review','outline')]}))}</section>`:''
+}
+function answerList(p){
+  const list=data.answers.filter(s=>answerCourse(s).person===p.id)
+  return list.length?'<h3>Lesson answers</h3>'+table(['Sent','Course','Result',''],list.map(s=>[sent(s),esc(course(answerCourse(s).course).name),
+    s.outcome?s.outcome+(s.note?'<small>'+esc(s.note)+'</small>':''):'Waiting for review',btn('answers:'+s.id,'Open answers','outline')])):''
+}
 function lesson(p){
   return `<p>${esc(p.who)} · ${p.hours} h · ${renews(p.days)}</p>
     <div class="actions">${learner()?'':adopt(p)}${btn('print','Print lesson','outline')}</div>
     <div class="lesson"><p><b>${p.basis}.</b> ${esc(p.rule)}${p.url?` <a href="${esc(p.url)}" target="_blank" rel="noreferrer">Source ↗</a>`:''}</p>
     ${p.lessons.map(([title,text],i)=>`<h3>${i+1}. ${esc(title)}</h3><p>${esc(text)}</p>`).join('')}
     <h3>Practical check</h3><p>${esc(p.check)}</p>
-    <h3>Questions and answers</h3><ol>${p.quiz.map(([q,a])=>`<li>${esc(q)}<small>${esc(a)}</small></li>`).join('')}</ol>
-    <small>Starter content. Add your own procedures, contacts and state rules, and have someone qualified review it before use.</small></div>`
+    ${questions(p)}
+    ${learner()?'':'<small>Starter content. Add your own procedures, contacts and state rules, and have someone qualified review it before use.</small>'}</div>`
 }
 function results(){
   if(page==='Library') return library(rows())
@@ -137,6 +167,7 @@ function overview(){
     ${data.integration?btn('account','Review test result','outline'):''}
   </div>
   <section class="metrics">${cards}</section>
+  ${reviews()}
   <section class="panel"><header><div><h2>Needs attention</h2><small>Overdue or due within 30 days</small></div>${btn('Assignments','All assignments →','link')}</header>${results()}</section>
   <div class="pair"><section class="panel"><header><h2>Education hours · ${year()}</h2>${btn('People','People →','link')}</header>
   ${data.people.filter(p=>!p.archived).slice(0,4).map(p=>btn('profile:'+p.id,name(p)+'<span>'+progress(p)+'</span>','line')).join('')||'<p class="empty">No learners yet.</p>'}</section>
@@ -152,14 +183,14 @@ function transcript(p){
   return `<h3>${year()} education hours</h3>${progress(p)}
     ${earlier.length?'<p>Earlier years: '+earlier.map(y=>y+' · '+earned(data.records,p.id,y)+' h').join(', ')+'</p>':''}
     <h3>${learner()?'Courses':'Assignments'}</h3>${learner()?ownCourses(mine):assignments(mine,true)}
-    <h3>Assessment history</h3>${history(records)}${changes.length?'<h3>Corrections and changes</h3>'+table(['Date','Course','Change',...(learner()?[]:['By'])],changes.map(c=>[
+    <h3>Assessment history</h3>${history(records)}${answerList(p)}${changes.length?'<h3>Corrections and changes</h3>'+table(['Date','Course','Change',...(learner()?[]:['By'])],changes.map(c=>[
       new Date(c.at).toLocaleDateString(),esc(course(mine.find(a=>a.id===c.assignment).course).name),esc(c.detail),...(learner()?[]:[esc(c.actor)])])):''}
     ${btn('print','Print transcript','primary')}`
 }
 function ownCourses(list){
   return table(['Course','Due date','Last pass','Status','Lesson'],list.map(a=>{
     const c=course(a.course),lesson=programs.findIndex(p=>p.name.toLowerCase()===c.name.toLowerCase())
-    return [esc(c.name)+'<small>'+(a.ended?esc(a.ended):renews(c.days))+'</small>',a.ended?'—':fmt(a.due),fmt(a.passed),badge(a),lesson<0?'—':btn('program:'+lesson,'Open lesson','outline')]
+    return [esc(c.name)+'<small>'+(a.ended?esc(a.ended):renews(c.days))+'</small>',a.ended?'—':fmt(a.due),fmt(a.passed),badge(a),lesson<0?'—':btn('program:'+lesson,'Open lesson','outline')+(data.answers.some(s=>s.assignment===a.id && !s.outcome)?'<small>Answers sent</small>':'')]
   }),'No training is assigned to you.')
 }
 function ownPage(){
@@ -335,6 +366,16 @@ function form(action,id,key){
     if(!data.people.length) return form('person')
     title='Assign training'
     html=select('Learner','person',data.people)+select('Course','course',data.courses,id)+field('Due date','due','date')
+  }else if(action==='review'){
+    const s=data.answers.find(s=>s.id===id),a=answerCourse(s),c=course(a.course)
+    title='Review answers'
+    html=hidden('id',id)+`<b>${esc(person(a.person).name)} · ${esc(c.name)}</b>${answered(s)}
+      ${lessonFor(c.name)?`<p><b>Practical check.</b> ${esc(lessonFor(c.name).check)}</p>`:''}
+      ${field('Assessment date','day','date',`value="${data.today}" max="${data.today}"`)}
+      <label>Result<select name="outcome"><option>Passed</option><option>Needs retry</option></select></label>
+      ${hours(c.hours)}${field('Instructor or provider','instructor')}${field('Evidence reference','evidence','text',`value="Answers #${id}"`)}
+      <label>Note to the learner (optional)<textarea name="note" rows="2" maxlength="500"></textarea></label>
+      <small>Pass someone only after the practical check. After a retry they can answer again.</small>`
   }else if(action==='class'){
     const c=course(id),open=new Map(active(id).map(a=>[a.person,a]))
     const rank=p=>{const a=open.get(p.id);return !a?2:qualified(a,data.today)?1:0}
@@ -475,6 +516,13 @@ document.addEventListener('click',async e=>{
     dialog.classList.add('wide')
     return show(esc(programs[id].name),lesson(programs[id]))
   }
+  if(action==='answers'){
+    const s=data.answers.find(s=>s.id===id),a=answerCourse(s)
+    dialog.classList.add('wide')
+    return show('Answers #'+id,`<p><b>${esc(person(a.person).name)} · ${esc(course(a.course).name)}</b></p>
+      <p>Sent ${sent(s)} · ${s.outcome?s.outcome+(s.reviewer?', reviewed by '+esc(s.reviewer):''):'Waiting for review'}</p>${s.note?'<p>'+esc(s.note)+'</p>':''}
+      <div class="lesson">${answered(s)}</div>${!s.outcome && !a.ended?btn('review:'+id,'Review','primary'):''}`)
+  }
   if(action==='adopt'){
     const {name,hours,days}=programs[id],button=e.target.closest('button')
     button.disabled=true
@@ -555,6 +603,7 @@ document.addEventListener('submit',async e=>{
     const values=new FormData(form)
     const payload=Object.fromEntries(values)
     if(payload.action==='class' && !(payload.people=values.getAll('people')).length) throw Error('Tick at least one person.')
+    if(payload.action==='answer') payload.answers=values.getAll('answers')
     const before=data.people?.length
     await request({...payload,version:data.version})
     window.suiteDrafts?.discard(form)
@@ -563,7 +612,7 @@ document.addEventListener('submit',async e=>{
     if(!['change','end','void'].includes(payload.action)) query=filter=''
     render()
     if(['invite','reset'].includes(payload.action)) account()
-    notify(payload.action==='import'?'People added: '+(data.people.length-before):'Saved')
+    notify(payload.action==='answer'?'Sent for review':payload.action==='import'?'People added: '+(data.people.length-before):'Saved')
   }catch(err){
     if(form.isConnected) form.querySelector('[role=alert]').textContent=err.message
   }finally{save.disabled=false}
