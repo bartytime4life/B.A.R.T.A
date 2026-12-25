@@ -123,6 +123,9 @@ export function serve(store,demo,{origin,config,home,links={},readUpdate,updateI
           if(x.action==='reset') await accounts.reset({...x,managerKey:key},user)
           if(x.action==='sync') await bridge.sync()
           requireThat(accounts.current(key),'Sign in again.',401)
+        }else if(!demo && x.action==='answer'){
+          requireThat(user.role==='learner','Sign in with a learner account.',403)
+          store.answer(user.person,x)
         }else{
           requireThat(['manager','member'].includes(user.role),'Read-only access.',403)
           requireThat(user.role==='manager' || !managerActions.includes(x.action),'Manager access required.',403)

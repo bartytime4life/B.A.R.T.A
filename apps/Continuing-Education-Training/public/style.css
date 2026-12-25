@@ -189,3 +189,5 @@ td[data-label="Program"]{text-align:left}
 .own .scroll{margin-inline:-24px}
 .own>.primary{margin-top:18px}
 .account a small{margin:0}
+.answers{padding-left:20px;display:grid;gap:12px}
+.answers p{margin:4px 0;padding:8px 12px;background:#f1f6f3;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}
