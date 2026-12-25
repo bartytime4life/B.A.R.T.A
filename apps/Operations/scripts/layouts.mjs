@@ -182,6 +182,17 @@ async function exercise(width, height) {
     await page.getByText(/16–30/).waitFor();
     assert.ok(await page.locator('.recordRow').first().evaluate(el => el===document.activeElement));
     await go('Checks & feeds','Checks & feeds');
+    const firstCheck = report().checks[0];
+    await click(page.locator('[data-act="check"][data-id="0"]'));
+    await click(drawer.locator('[data-ask-qwen]'));
+    assert.equal(await assistant.locator('#question').inputValue(),
+      'What could go wrong if someone overlooked a '+firstCheck.code+' finding? Explain the risk in one short sentence.');
+    const count = report().findings.filter(f=>f.code===firstCheck.code).length;
+    assert.equal(await assistant.locator('#excerpt').inputValue(),
+      [firstCheck.code, 'Coverage: '+firstCheck.state, 'Findings: '+count, firstCheck.note].join('\n'));
+    await click(button('Close and clear',assistant));
+    await assistant.waitFor({state:'detached'});
+    await close();
     await click(button(/Shipping & Receiving/));
     await click(button('Shipment',drawer));
     await page.getByRole('heading',{name:'Records',exact:true}).waitFor();

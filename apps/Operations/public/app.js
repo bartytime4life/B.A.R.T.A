@@ -414,6 +414,12 @@ function inspect(action,id,push=true) {
     <button class="btn" data-act="close" aria-label="Close panel">${icon('x')}</button></div><article>
     <div class="eyebrow">${e(sub)}</div><h2 id="drawerTitle">${e(heading)}</h2>
     ${window.operationsDemo ? '' : '<button type="button" class="btn" data-ask-qwen>Ask Qwen</button>'}${html}</article>`;
+  if (action==='check' && !window.operationsDemo) {
+    const c=report.checks[id], ask=$('drawer').querySelector('[data-ask-qwen]');
+    ask.textContent='Explain '+c.code+' with Qwen';
+    ask.dataset.code=c.code;
+    ask.dataset.summary=[c.code, 'Coverage: '+c.state, 'Findings: '+report.findings.filter(f=>f.code===c.code).length, c.note].join('\n');
+  }
   if(!$('drawer').open) $('drawer').showModal();
   $('drawer').scrollTop=0;
   $('drawer').querySelector('button').focus();
