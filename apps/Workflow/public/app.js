@@ -172,7 +172,7 @@ function render() {
   const { user, site, demo } = data;
   const manager = user.role === 'manager';
   if (page === 'team' && (!manager || demo)) page = 'mine';
-  const loaded = Object.values(data.feeds).filter(f => ['verified','exported','linked'].includes(f.state) || f.computed).length;
+  const loaded = Object.values(data.feeds).filter(f => ['verified','shared','exported','linked'].includes(f.state) || f.computed).length;
   const nav = Object.entries(pages).filter(([id]) => id !== 'team' || (manager && !demo)).map(([id, label]) =>
     `${id === 'connections' ? '<span class="eyebrow extra">Settings</span>' : ''}
     <button data-page="${id}" class="nav ${id === page ? 'active' : ''}" ${id === page ? 'aria-current="page"' : ''}>${icon(id)}${label}</button>`).join('');
