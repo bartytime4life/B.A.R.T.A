@@ -19,6 +19,9 @@ export const fieldTypes = {
   select: 'Choice from a list', lines: 'List, one per line', url: 'Web link', file: 'File',
   image: 'Picture', person: 'Person', site: 'Site',
 };
+// Used by one built-in section, so it is not offered for your own sections.
+export const ownFieldTypes = { week: 'Hours by day' };
+export const offKinds = { PTO: 'Paid time off', Sick: 'Sick', Holiday: 'Holiday' };
 
 export const layouts = {
   cards: 'Cards', list: 'List', accordion: 'Questions that open', table: 'Table', gallery: 'Picture gallery',
@@ -120,6 +123,9 @@ export const types = [
   { id: 'timeoff', name: 'Time off requests', group: 'pay', icon: 'palm', mode: 'requests', statuses: ['Waiting', 'Approved', 'Declined'],
     what: 'Ask for days off and see the answer. Only the person and the approvers can see it.', why: 'The request has a date, an answer and no lost paper slip.', tip: 'It does not track balances. Keep those in payroll. Don’t ask for medical details here.',
     titleLabel: 'Request', fields: [f('kind', 'select', 'Type', { options: ['Vacation', 'Personal day', 'Unpaid', 'Other'], need: true }), f('date', 'date', 'First day', { need: true }), f('last', 'date', 'Last day', { need: true }), body('Anything the approver should know')] },
+  { id: 'timesheets', name: 'Time sheets', group: 'pay', icon: 'clock', mode: 'requests', statuses: ['Waiting', 'Returned', 'Approved'],
+    what: 'Hours for each day of a week, approved by someone else and saved as a file for Payroll.', why: 'Hours are entered once, by the person who worked them.', tip: 'Set the first day of the week under Options to match Payroll. Choose handlers who know who worked when.',
+    titleLabel: 'Week', fields: [f('week', 'week', 'Hours', { need: true }), body('Anything the approver should know')] },
   { id: 'perks', name: 'Perks and discounts', group: 'pay', icon: 'tag', layout: 'cards', acts: ['upvote'], review: 6,
     what: 'Gym rates, phone plans, local shops and tickets.', why: 'Small savings are remembered.', tip: 'Add an end date. A dead discount code costs trust.', titleLabel: 'Offer',
     fields: [body('How to get it'), f('code', 'text', 'Code'), link, image] },

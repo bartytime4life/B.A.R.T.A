@@ -1,7 +1,7 @@
 // The rules of the portal: who sees what, who may change what, and what gets stored.
 // It knows nothing about files, HTTP or passwords, so the server (server.mjs) and
 // the offline example (docs/demo.html) run exactly the same rules.
-import { types, typeById, blueprints, looks, layouts, abilities, fieldTypes, groups, choices, publicFields } from './catalog.js';
+import { types, typeById, blueprints, looks, layouts, abilities, fieldTypes, offKinds, groups, choices, publicFields } from './catalog.js';
 
 export class Problem extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
@@ -29,6 +29,10 @@ export const daysBetween = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - 
 
 const isDay = s => typeof s === 'string' && /^(19|20|21)\d\d-\d\d-\d\d$/.test(s) &&
   Number.isFinite(Date.parse(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
+const weekdayOf = s => new Date(s + 'T00:00:00Z').getUTCDay();
+/** The first day of the week that a day belongs to. */
+export const weekStarting = (day, first) => addDays(day, -((weekdayOf(day) - first + 7) % 7));
+export const weekHours = week => week.days.reduce((n, d) => [n[0] + (d.work ?? 0), n[1] + (d.off ?? 0)], [0, 0]).map(n => n / 100);
 const isTime = s => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 export const isLink = s => typeof s === 'string' && s.length <= 500 && /^(https?:\/\/[^\s]+|mailto:[^\s]+|tel:[+\d() .-]+)$/i.test(s);
 const text = (v, label, max = 160, required = false) => {
@@ -78,7 +82,7 @@ export function sectionFrom(type, more = {}) {
     layout: t.layout ?? 'list', acts: [...t.acts ?? []], joinLabel: t.joinLabel ?? 'Sign up',
     post: t.post ?? 'editors', approve: !!t.approve, ack: t.ack ?? 'off', anon: t.anon ?? 'off',
     home: !!t.home, homeCount: 3, wide: false, screen: !!t.board, review: t.review ?? 0,
-    statuses: t.statuses ? [...t.statuses] : [], owners: [], audience: { sites: [], teams: [] }, ...more,
+    statuses: t.statuses ? [...t.statuses] : [], owners: [], audience: { sites: [], teams: [] }, ...(type === 'timesheets' ? { weekStart: 1 } : {}), ...more,
   };
 }
 
@@ -164,7 +168,7 @@ export function createEngine(tables, { now = () => new Date() } = {}) {
       }
     }
     if (has('book')) out.books = all('book').filter(b => b.item === i.id && b.day >= today()).sort((a, b) => (a.day + a.from < b.day + b.from ? -1 : 1));
-    if (modeOf(s) === 'requests') { out.status = i.status; out.talk = talk(i.id); }
+    if (modeOf(s) === 'requests') { out.status = i.status; out.talk = talk(i.id); if (i.decided) out.decided = i.decided; }
     return out;
   }
   const talk = id => all('note').filter(n => n.item === id).sort((a, b) => a.n - b.n).map(({ by, side, day, text }) => ({ by, side, day, text }));
@@ -173,7 +177,7 @@ export function createEngine(tables, { now = () => new Date() } = {}) {
     const open = viewer.role === 'admin' || viewer.login === u.login;
     const out = { login: u.login, name: u.name, title: u.title, team: u.team, site: u.site, askme: u.askme, photo: u.photo, active: u.active };
     for (const k of Object.keys(publicFields)) if (open || show[k]) out[k] = u[k];
-    if (open) Object.assign(out, { role: u.role, birthday: u.birthday, shareBirthday: u.shareBirthday, shift: u.shift });
+    if (open) Object.assign(out, { role: u.role, birthday: u.birthday, shareBirthday: u.shareBirthday, shift: u.shift, number: u.number });
     return out;
   }
   function celebrations(set) {
@@ -267,8 +271,37 @@ export function createEngine(tables, { now = () => new Date() } = {}) {
     const check = (ids, known) => unique(list(ids ?? [], 200, 'the audience')).map(id => pick(id, known.map(k => k.id), 'an audience from the list'));
     return { sites: check(a.sites, set.sites), teams: check(a.teams, set.teams) };
   }
+  /** Hours are stored as whole hundredths, so adding them up never drifts. */
+  function cleanWeek(u, s, x) {
+    const w = object(x.week), start = w.start;
+    need(isDay(start) && weekdayOf(start) === s.weekStart, 'Choose a week from the list.');
+    need(start <= today() && daysBetween(start, today()) <= 62, 'Choose this week or one of the last eight.');
+    const hours = (v, label) => {
+      const t = String(v ?? '').trim();
+      need(/^\d{0,2}(\.\d{0,2})?$/.test(t) && t !== '.', 'Check the hours on ' + label + '. Use a number such as 7.5.');
+      return Math.round(Number(t || 0) * 100);
+    };
+    const days = list(w.days, 7, 'the hours').map((d, n) => {
+      const day = addDays(start, n), label = new Date(day + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long' });
+      const work = hours(d?.work, label), off = hours(d?.off, label), out = {};
+      need(work + off <= 2400, label + ' has more than 24 hours.');
+      need(!work || day <= today(), label + ' has not come yet, so it has no hours worked.');
+      if (work) out.work = work;
+      if (off) { out.off = off; out.kind = pick(d.kind, Object.keys(offKinds), 'the kind of time off on ' + label); }
+      return out;
+    });
+    need(days.length === 7 && days.some(d => d.work || d.off), 'Enter the hours of at least one day.');
+    oneSheet(s, u.login, start);
+    const out = { title: 'Week of ' + new Date(start + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), week: { start, days } };
+    const body = text(x.body, 'the note', 4000);
+    if (body) out.body = body;
+    return out;
+  }
+  const oneSheet = (s, login, start, but) => need(!all('item').some(i => i.section === s.id && i.id !== but && i.by === login && i.status !== 'Returned' && i.data.week.start === start),
+    'There is already a time sheet for that week. It has to be returned before another one counts.', 409);
   function cleanData(u, s, raw, old = {}, manage = false) {
     const x = object(raw), set = settings();
+    if (s.type === 'timesheets') return cleanWeek(u, s, x);
     const out = { title: text(x.title, 'the title', 200, true) };
     for (const d of fieldsOf(s)) {
       if (d.staff && !manage) { if (old[d.key] !== undefined) out[d.key] = old[d.key]; else if (d.options) out[d.key] = d.options[0]; continue; }
@@ -311,10 +344,11 @@ export function createEngine(tables, { now = () => new Date() } = {}) {
       anon: old.type === 'speakup' ? 'always' : mode === 'requests' ? 'off' : pick(x.anon, ['off', 'choice', 'always'], 'when names are left out'),
       home: !!x.home, homeCount: whole(x.homeCount, 1, 12, 'Entries on the home page'), wide: !!x.wide, screen: mode === 'posts' && !!x.screen,
       review: whole(x.review, 0, 36, 'The review interval'),
-      statuses: mode === 'requests' ? lines(x.statuses, 'the steps', 10) : [],
+      statuses: old.type === 'timesheets' ? typeById.timesheets.statuses : mode === 'requests' ? lines(x.statuses, 'the steps', 10) : [],
       owners: unique(list(x.owners, 50, 'the owners')).map(l => { need(person(l), 'Choose owners from the people list.'); return l; }),
       audience: places(x.audience),
     };
+    if (old.type === 'timesheets') out.weekStart = whole(x.weekStart, 0, 6, 'The first day of the week');
     // A type's own ability is what makes it work, so it stays.
     if (!custom) for (const a of ['vote', 'quiz', 'pulse', 'book']) if (typeById[old.type].acts?.includes(a) && !out.acts.includes(a)) out.acts.push(a);
     if (mode === 'requests') need(out.statuses.length >= 2, 'Give at least two steps, such as New and Done.');
@@ -380,6 +414,7 @@ export function createEngine(tables, { now = () => new Date() } = {}) {
     const take = (k, fn) => { if (own(x, k)) out[k] = fn(x[k]); };
     if (admin) {
       take('name', v => text(v, 'the name', 80, true));
+      take('number', v => text(v, 'the employee number', 20));
       take('title', v => text(v, 'the job title', 80));
       take('role', v => pick(v, Object.keys(roles), 'a role'));
       take('team', v => v ? pick(v, set.teams.map(t => t.id), 'a team') : '');
@@ -658,9 +693,30 @@ export function createEngine(tables, { now = () => new Date() } = {}) {
       need(modeOf(s) === 'requests', 'Use a comment here.');
       if (x.status !== undefined) {
         need(manage, 'Only the people who handle these can change the status.', 403);
-        put('item', i.id, { ...i, status: pick(x.status, s.statuses, 'a status') });
+        const status = pick(x.status, s.statuses, 'a status'), sheet = s.type === 'timesheets' && status !== i.status;
+        if (sheet) {
+          need(status !== 'Approved' || i.by !== u.login, 'Someone else has to approve your own hours.', 403);
+          if (i.status === 'Returned') oneSheet(s, i.by, i.data.week.start, i.id);
+          log(u, status === 'Waiting' ? 'Reopened' : status, 'a time sheet of ' + (person(i.by)?.name ?? i.by));
+        }
+        put('item', i.id, { ...i, status, ...(sheet ? { decided: status === 'Waiting' ? undefined : { by: u.login, at: stamp() } } : {}) });
       }
       if (x.text) addNote(i.id, manage && i.by !== u.login ? u.login : i.by, manage && i.by !== u.login ? 'staff' : 'sender', x.text);
+    },
+    /** Approved hours as rows for Payroll. A week belongs to the period in which it ends, as in Payroll. */
+    'hours-file'(u, x) {
+      const s = get('section', String(x.id ?? ''));
+      need(s?.type === 'timesheets' && canManage(u, s), 'Only the people who handle time sheets can do that.', 403);
+      need(isDay(x.from) && isDay(x.to) && x.from <= x.to && daysBetween(x.from, x.to) <= 62, 'Choose the first and last day of one pay period.');
+      const sheets = all('item').filter(i => i.section === s.id && i.status !== 'Returned').filter(i => { const end = addDays(i.data.week.start, 6); return end >= x.from && end <= x.to; });
+      const nameOfSheet = i => person(i.by)?.name ?? i.by;
+      const waiting = unique(sheets.filter(i => i.status !== 'Approved').map(nameOfSheet)).sort();
+      const ready = sheets.filter(i => i.status === 'Approved').sort((a, b) => nameOfSheet(a).localeCompare(nameOfSheet(b)) || (a.by + a.data.week.start < b.by + b.data.week.start ? -1 : 1));
+      need(ready.length, 'No approved time sheets end in that period.' + (waiting.length ? ' Still waiting: ' + waiting.join(', ') + '.' : ''));
+      const rows = ready.flatMap(i => i.data.week.days.flatMap((d, n) => [[d.work, 'Regular'], [d.off, d.kind]].filter(r => r[0]).map(([h, kind]) =>
+        [person(i.by)?.number ?? '', nameOfSheet(i), addDays(i.data.week.start, n), (h / 100).toFixed(2), kind])));
+      log(u, 'Made a file for Payroll', x.from + ' to ' + x.to);
+      return { rows: [['Employee number', 'Employee name', 'Date', 'Hours', 'Type'], ...rows], people: unique(ready.map(i => i.by)).length, waiting };
     },
     track(u, x) {
       const code = String(x.code ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');

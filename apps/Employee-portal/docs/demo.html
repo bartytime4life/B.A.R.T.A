@@ -203,6 +203,8 @@ fieldset { border: 0; } legend { font-weight: 600; margin-bottom: 6px; } .form {
 .publish { border: 1px solid var(--line); border-radius: var(--r); padding: 4px 16px; margin-top: 16px; } .publish summary { cursor: pointer; font-weight: 600; padding: 9px 0; }
 .note { display: flex; gap: 12px; padding: 12px 14px; background: var(--soft); border-radius: var(--r); margin-bottom: 14px; } .bigcode { font: 700 clamp(1.2rem, 5vw, 1.8rem) ui-monospace, Consolas, monospace; letter-spacing: .04em; text-align: center; padding: 18px; margin: 14px 0; background: var(--soft); border-radius: var(--r); user-select: all; } form.track { position: static; padding: 18px; margin-top: var(--gap); } form.track .inline { margin-top: 10px; max-width: 480px; }
 
+.weekdays p { display: grid; grid-template-columns: minmax(5.5rem, 1.2fr) 1fr 1fr 1.7fr; gap: 6px 10px; align-items: center; margin: 0 0 6px; } .weekdays [aria-hidden] { font-size: .88rem; color: var(--muted); } .weekdays input, .weekdays select { width: 100%; min-width: 0; margin: 0; } .week tr > :not(:first-child) { text-align: right; } .week th, .week td { padding: 7px 10px; }
+
 /* Setup */
 .looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px; margin-top: 12px; } .looks label { position: relative; cursor: pointer; text-align: center; } .looks input { position: absolute; opacity: 0; } .looks span { display: grid; grid-template-columns: 34% 1fr; height: 76px; margin-bottom: 5px; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; } .looks i { display: flex; align-items: end; gap: 5px; padding: 8px; } .looks b { width: 22px; height: 22px; border-radius: 50%; } .looks :checked + span { outline: 3px solid var(--button); outline-offset: 2px; } .looks :focus-visible + span { outline: 3px dashed var(--button); outline-offset: 2px; }
 .bar { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; margin-bottom: 16px; } .bar p { flex: 1 1 280px; max-width: 70ch; }
@@ -232,6 +234,7 @@ fieldset { border: 0; } legend { font-weight: 600; margin-bottom: 6px; } .form {
   .hero { border: 0; } #notice:not(:empty) { bottom: 78px; }
 }
 @media (max-width: 720px) {
+  .weekdays p { grid-template-columns: 1fr 1fr 2fr; } .weekdays p span:first-child { grid-column: 1 / -1; font-weight: 600; } .weekdays [aria-hidden] span:first-child { display: none; }
   .home, .home[data-columns] { columns: 1; } .two, .three { grid-template-columns: 1fr; } #sheet { padding: 20px 16px; } .form { padding: 16px; } h1 { font-size: 1.75rem; } .page { padding-top: 22px; }
   dialog, dialog.wide { width: 100vw; max-width: none; max-height: 100dvh; height: 100dvh; border-radius: 0; margin: 0; }
   .track { height: auto !important; border: 0; display: grid; gap: 6px; } .hour, .shift, .now { display: none; } .mark { position: static; width: 100% !important; height: 42px; line-height: 40px; font-size: 1rem; }
@@ -271,6 +274,9 @@ const fieldTypes = {
   select: 'Choice from a list', lines: 'List, one per line', url: 'Web link', file: 'File',
   image: 'Picture', person: 'Person', site: 'Site',
 };
+// Used by one built-in section, so it is not offered for your own sections.
+const ownFieldTypes = { week: 'Hours by day' };
+const offKinds = { PTO: 'Paid time off', Sick: 'Sick', Holiday: 'Holiday' };
 
 const layouts = {
   cards: 'Cards', list: 'List', accordion: 'Questions that open', table: 'Table', gallery: 'Picture gallery',
@@ -372,6 +378,9 @@ const types = [
   { id: 'timeoff', name: 'Time off requests', group: 'pay', icon: 'palm', mode: 'requests', statuses: ['Waiting', 'Approved', 'Declined'],
     what: 'Ask for days off and see the answer. Only the person and the approvers can see it.', why: 'The request has a date, an answer and no lost paper slip.', tip: 'It does not track balances. Keep those in payroll. Don’t ask for medical details here.',
     titleLabel: 'Request', fields: [f('kind', 'select', 'Type', { options: ['Vacation', 'Personal day', 'Unpaid', 'Other'], need: true }), f('date', 'date', 'First day', { need: true }), f('last', 'date', 'Last day', { need: true }), body('Anything the approver should know')] },
+  { id: 'timesheets', name: 'Time sheets', group: 'pay', icon: 'clock', mode: 'requests', statuses: ['Waiting', 'Returned', 'Approved'],
+    what: 'Hours for each day of a week, approved by someone else and saved as a file for Payroll.', why: 'Hours are entered once, by the person who worked them.', tip: 'Set the first day of the week under Options to match Payroll. Choose handlers who know who worked when.',
+    titleLabel: 'Week', fields: [f('week', 'week', 'Hours', { need: true }), body('Anything the approver should know')] },
   { id: 'perks', name: 'Perks and discounts', group: 'pay', icon: 'tag', layout: 'cards', acts: ['upvote'], review: 6,
     what: 'Gym rates, phone plans, local shops and tickets.', why: 'Small savings are remembered.', tip: 'Add an end date. A dead discount code costs trust.', titleLabel: 'Offer',
     fields: [body('How to get it'), f('code', 'text', 'Code'), link, image] },
@@ -553,6 +562,10 @@ const daysBetween = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.pa
 
 const isDay = s => typeof s === 'string' && /^(19|20|21)\d\d-\d\d-\d\d$/.test(s) &&
   Number.isFinite(Date.parse(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
+const weekdayOf = s => new Date(s + 'T00:00:00Z').getUTCDay();
+/** The first day of the week that a day belongs to. */
+const weekStarting = (day, first) => addDays(day, -((weekdayOf(day) - first + 7) % 7));
+const weekHours = week => week.days.reduce((n, d) => [n[0] + (d.work ?? 0), n[1] + (d.off ?? 0)], [0, 0]).map(n => n / 100);
 const isTime = s => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 const isLink = s => typeof s === 'string' && s.length <= 500 && /^(https?:\/\/[^\s]+|mailto:[^\s]+|tel:[+\d() .-]+)$/i.test(s);
 const text = (v, label, max = 160, required = false) => {
@@ -602,7 +615,7 @@ function sectionFrom(type, more = {}) {
     layout: t.layout ?? 'list', acts: [...t.acts ?? []], joinLabel: t.joinLabel ?? 'Sign up',
     post: t.post ?? 'editors', approve: !!t.approve, ack: t.ack ?? 'off', anon: t.anon ?? 'off',
     home: !!t.home, homeCount: 3, wide: false, screen: !!t.board, review: t.review ?? 0,
-    statuses: t.statuses ? [...t.statuses] : [], owners: [], audience: { sites: [], teams: [] }, ...more,
+    statuses: t.statuses ? [...t.statuses] : [], owners: [], audience: { sites: [], teams: [] }, ...(type === 'timesheets' ? { weekStart: 1 } : {}), ...more,
   };
 }
 
@@ -688,7 +701,7 @@ function createEngine(tables, { now = () => new Date() } = {}) {
       }
     }
     if (has('book')) out.books = all('book').filter(b => b.item === i.id && b.day >= today()).sort((a, b) => (a.day + a.from < b.day + b.from ? -1 : 1));
-    if (modeOf(s) === 'requests') { out.status = i.status; out.talk = talk(i.id); }
+    if (modeOf(s) === 'requests') { out.status = i.status; out.talk = talk(i.id); if (i.decided) out.decided = i.decided; }
     return out;
   }
   const talk = id => all('note').filter(n => n.item === id).sort((a, b) => a.n - b.n).map(({ by, side, day, text }) => ({ by, side, day, text }));
@@ -697,7 +710,7 @@ function createEngine(tables, { now = () => new Date() } = {}) {
     const open = viewer.role === 'admin' || viewer.login === u.login;
     const out = { login: u.login, name: u.name, title: u.title, team: u.team, site: u.site, askme: u.askme, photo: u.photo, active: u.active };
     for (const k of Object.keys(publicFields)) if (open || show[k]) out[k] = u[k];
-    if (open) Object.assign(out, { role: u.role, birthday: u.birthday, shareBirthday: u.shareBirthday, shift: u.shift });
+    if (open) Object.assign(out, { role: u.role, birthday: u.birthday, shareBirthday: u.shareBirthday, shift: u.shift, number: u.number });
     return out;
   }
   function celebrations(set) {
@@ -791,8 +804,37 @@ function createEngine(tables, { now = () => new Date() } = {}) {
     const check = (ids, known) => unique(list(ids ?? [], 200, 'the audience')).map(id => pick(id, known.map(k => k.id), 'an audience from the list'));
     return { sites: check(a.sites, set.sites), teams: check(a.teams, set.teams) };
   }
+  /** Hours are stored as whole hundredths, so adding them up never drifts. */
+  function cleanWeek(u, s, x) {
+    const w = object(x.week), start = w.start;
+    need(isDay(start) && weekdayOf(start) === s.weekStart, 'Choose a week from the list.');
+    need(start <= today() && daysBetween(start, today()) <= 62, 'Choose this week or one of the last eight.');
+    const hours = (v, label) => {
+      const t = String(v ?? '').trim();
+      need(/^\d{0,2}(\.\d{0,2})?$/.test(t) && t !== '.', 'Check the hours on ' + label + '. Use a number such as 7.5.');
+      return Math.round(Number(t || 0) * 100);
+    };
+    const days = list(w.days, 7, 'the hours').map((d, n) => {
+      const day = addDays(start, n), label = new Date(day + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long' });
+      const work = hours(d?.work, label), off = hours(d?.off, label), out = {};
+      need(work + off <= 2400, label + ' has more than 24 hours.');
+      need(!work || day <= today(), label + ' has not come yet, so it has no hours worked.');
+      if (work) out.work = work;
+      if (off) { out.off = off; out.kind = pick(d.kind, Object.keys(offKinds), 'the kind of time off on ' + label); }
+      return out;
+    });
+    need(days.length === 7 && days.some(d => d.work || d.off), 'Enter the hours of at least one day.');
+    oneSheet(s, u.login, start);
+    const out = { title: 'Week of ' + new Date(start + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), week: { start, days } };
+    const body = text(x.body, 'the note', 4000);
+    if (body) out.body = body;
+    return out;
+  }
+  const oneSheet = (s, login, start, but) => need(!all('item').some(i => i.section === s.id && i.id !== but && i.by === login && i.status !== 'Returned' && i.data.week.start === start),
+    'There is already a time sheet for that week. It has to be returned before another one counts.', 409);
   function cleanData(u, s, raw, old = {}, manage = false) {
     const x = object(raw), set = settings();
+    if (s.type === 'timesheets') return cleanWeek(u, s, x);
     const out = { title: text(x.title, 'the title', 200, true) };
     for (const d of fieldsOf(s)) {
       if (d.staff && !manage) { if (old[d.key] !== undefined) out[d.key] = old[d.key]; else if (d.options) out[d.key] = d.options[0]; continue; }
@@ -835,10 +877,11 @@ function createEngine(tables, { now = () => new Date() } = {}) {
       anon: old.type === 'speakup' ? 'always' : mode === 'requests' ? 'off' : pick(x.anon, ['off', 'choice', 'always'], 'when names are left out'),
       home: !!x.home, homeCount: whole(x.homeCount, 1, 12, 'Entries on the home page'), wide: !!x.wide, screen: mode === 'posts' && !!x.screen,
       review: whole(x.review, 0, 36, 'The review interval'),
-      statuses: mode === 'requests' ? lines(x.statuses, 'the steps', 10) : [],
+      statuses: old.type === 'timesheets' ? typeById.timesheets.statuses : mode === 'requests' ? lines(x.statuses, 'the steps', 10) : [],
       owners: unique(list(x.owners, 50, 'the owners')).map(l => { need(person(l), 'Choose owners from the people list.'); return l; }),
       audience: places(x.audience),
     };
+    if (old.type === 'timesheets') out.weekStart = whole(x.weekStart, 0, 6, 'The first day of the week');
     // A type's own ability is what makes it work, so it stays.
     if (!custom) for (const a of ['vote', 'quiz', 'pulse', 'book']) if (typeById[old.type].acts?.includes(a) && !out.acts.includes(a)) out.acts.push(a);
     if (mode === 'requests') need(out.statuses.length >= 2, 'Give at least two steps, such as New and Done.');
@@ -904,6 +947,7 @@ function createEngine(tables, { now = () => new Date() } = {}) {
     const take = (k, fn) => { if (own(x, k)) out[k] = fn(x[k]); };
     if (admin) {
       take('name', v => text(v, 'the name', 80, true));
+      take('number', v => text(v, 'the employee number', 20));
       take('title', v => text(v, 'the job title', 80));
       take('role', v => pick(v, Object.keys(roles), 'a role'));
       take('team', v => v ? pick(v, set.teams.map(t => t.id), 'a team') : '');
@@ -1182,9 +1226,30 @@ function createEngine(tables, { now = () => new Date() } = {}) {
       need(modeOf(s) === 'requests', 'Use a comment here.');
       if (x.status !== undefined) {
         need(manage, 'Only the people who handle these can change the status.', 403);
-        put('item', i.id, { ...i, status: pick(x.status, s.statuses, 'a status') });
+        const status = pick(x.status, s.statuses, 'a status'), sheet = s.type === 'timesheets' && status !== i.status;
+        if (sheet) {
+          need(status !== 'Approved' || i.by !== u.login, 'Someone else has to approve your own hours.', 403);
+          if (i.status === 'Returned') oneSheet(s, i.by, i.data.week.start, i.id);
+          log(u, status === 'Waiting' ? 'Reopened' : status, 'a time sheet of ' + (person(i.by)?.name ?? i.by));
+        }
+        put('item', i.id, { ...i, status, ...(sheet ? { decided: status === 'Waiting' ? undefined : { by: u.login, at: stamp() } } : {}) });
       }
       if (x.text) addNote(i.id, manage && i.by !== u.login ? u.login : i.by, manage && i.by !== u.login ? 'staff' : 'sender', x.text);
+    },
+    /** Approved hours as rows for Payroll. A week belongs to the period in which it ends, as in Payroll. */
+    'hours-file'(u, x) {
+      const s = get('section', String(x.id ?? ''));
+      need(s?.type === 'timesheets' && canManage(u, s), 'Only the people who handle time sheets can do that.', 403);
+      need(isDay(x.from) && isDay(x.to) && x.from <= x.to && daysBetween(x.from, x.to) <= 62, 'Choose the first and last day of one pay period.');
+      const sheets = all('item').filter(i => i.section === s.id && i.status !== 'Returned').filter(i => { const end = addDays(i.data.week.start, 6); return end >= x.from && end <= x.to; });
+      const nameOfSheet = i => person(i.by)?.name ?? i.by;
+      const waiting = unique(sheets.filter(i => i.status !== 'Approved').map(nameOfSheet)).sort();
+      const ready = sheets.filter(i => i.status === 'Approved').sort((a, b) => nameOfSheet(a).localeCompare(nameOfSheet(b)) || (a.by + a.data.week.start < b.by + b.data.week.start ? -1 : 1));
+      need(ready.length, 'No approved time sheets end in that period.' + (waiting.length ? ' Still waiting: ' + waiting.join(', ') + '.' : ''));
+      const rows = ready.flatMap(i => i.data.week.days.flatMap((d, n) => [[d.work, 'Regular'], [d.off, d.kind]].filter(r => r[0]).map(([h, kind]) =>
+        [person(i.by)?.number ?? '', nameOfSheet(i), addDays(i.data.week.start, n), (h / 100).toFixed(2), kind])));
+      log(u, 'Made a file for Payroll', x.from + ' to ' + x.to);
+      return { rows: [['Employee number', 'Employee name', 'Date', 'Hours', 'Type'], ...rows], people: unique(ready.map(i => i.by)).length, waiting };
     },
     track(u, x) {
       const code = String(x.code ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -1269,7 +1334,7 @@ function seed(engine, tables) {
   engine.act(as('ana'), { action: 'people-add', people: crew.map(([login, name, title, team, site, shift, , askme, start], n) => ({ login, name, title, team, site, shift, askme, start, phone: '555-01' + String(n + 10), email: login + '@example.com', role: login === 'grace' ? 'editor' : 'member' })) });
   for (const [login, , , , , , boss] of crew) engine.act(as('ana'), { action: 'person', login, person: { boss } });
   for (const [login, n] of [['dev', 2], ['chloe', 12], ['nora', 24]]) engine.act(as(login), { action: 'me', person: { birthday: md(n), shareBirthday: true } });
-  for (const [id, more] of [['helpdesk', { owners: ['grace', 'sam'] }], ['timeoff', { owners: ['grace'], intro: 'Ask at least two weeks ahead when you can. Grace answers within two working days. Balances are on your pay stub.' }], ['speakup', { owners: ['ruth'], intro: 'Ruth reads these herself. If it is about Ruth, call the outside line on the poster at the time clock.' }],
+  for (const [id, more] of [['helpdesk', { owners: ['grace', 'sam'] }], ['timeoff', { owners: ['grace'], intro: 'Ask at least two weeks ahead when you can. Grace answers within two working days. Balances are on your pay stub.' }], ['timesheets', { on: true, owners: ['grace', 'ben'], intro: 'Send your hours by Monday noon. Grace checks them and makes the file for Payroll.' }], ['speakup', { owners: ['ruth'], intro: 'Ruth reads these herself. If it is about Ruth, call the outside line on the poster at the time clock.' }],
     ['policies', { ack: 'choose' }], ['booking', { on: true }], ['capsule', { on: true }], ['pulse', { on: true }], ['mentors', { on: true }], ['photos', { on: false }], ['shifts', { intro: 'Taking a shift is an offer. The lead of the area confirms it.' }]])
     engine.act(as('ana'), { action: 'section', id, section: more });
   const tools = engine.act(as('ana'), { action: 'section-add', type: 'custom', section: { name: 'Tool library', icon: 'wrench', group: 'fun', layout: 'gallery', acts: ['book', 'comment'], post: 'everyone', intro: 'Borrow it for the weekend. Bring it back clean.', titleLabel: 'Tool',
@@ -1299,6 +1364,7 @@ function seed(engine, tables) {
   for (const [title, value, target, unit, better, note] of [['Orders on time', 96.4, 95, '%', 'Higher', 'Best month since spring'], ['First-pass quality', 98.1, 98.5, '%', 'Higher', 'Line 3 fixture is being replaced'], ['Scrap', 1.8, 2, '%', 'Lower', ''], ['Average dock wait', 34, 25, 'min', 'Lower', 'Dock 3 repair']]) add('ana', 'numbers', { title, value, target, unit, better, note });
   add('grace', 'streak', { title: 'a recordable injury', date: day(-143), best: 212 });
   for (const [title, link, note] of [['See my pay stub', 'https://example.com/payroll', 'Opens the payroll provider'], ['Clock in', 'https://example.com/time', 'Time clock'], ['Orders and quotes', 'http://127.0.0.1:4360', 'Sales'], ['My tasks', 'http://127.0.0.1:4370', 'Workflow'], ['Report a machine', 'http://127.0.0.1:4388', 'Maintenance'], ['My training', 'http://127.0.0.1:4400', 'Courses and renewals']]) add('ana', 'apps', { title, link, note });
+  add('ana', 'apps', { title: 'Run payroll', link: 'http://127.0.0.1:4420', note: 'Payroll' }, { audience: { sites: [], teams: ['office'] } });
   add('chloe', 'shifts', { title: 'Early shift, line 2', date: day(4), time: '06:00', end: '14:30', places: 1, body: 'My daughter’s recital. I can take any late shift that week.' });
   add('ben', 'shifts', { title: 'Saturday inventory count', date: day(9), time: '07:00', end: '12:00', places: 4, body: 'Overtime rate. Breakfast included.' });
   for (const [n, title, price, body] of [[0, 'Chicken pozole with cornbread', '$6', 'Corn, chili. Vegetarian on request.'], [1, 'Baked ziti', '$6', 'Gluten, milk'], [4, 'Taco bar', '$7', 'Corn, milk, soy'], [5, 'Lentil soup and grilled cheese', '$5', 'Gluten, milk']]) add('grace', 'menu', { title, date: day(n), time: '11:30', price, body });
@@ -1313,6 +1379,10 @@ function seed(engine, tables) {
   add('grace', 'holidays', { title: 'New Year’s Day', date: (engine.today().slice(5) === '01-01' ? year : year + 1) + '-01-01', note: 'Both sites closed' }); add('grace', 'holidays', { title: 'Memorial Day', date: lastMonday(engine.today() > lastMonday(year) ? year + 1 : year), note: 'Both sites closed' });
   for (const [title, who, deadline, body, phone] of [['Health plan', 'From day 30, 30 hours a week or more', 'Within 30 days of starting, or each fall', 'Two plans. The **Basic** plan costs less each month. The **Plus** plan pays more when you use it. Grace can compare them with you in ten minutes.', '555-0140'], ['Retirement savings', 'After 90 days', 'Any time', 'We add 50 cents for every dollar you save, up to 6 percent of your pay.', '555-0141'], ['Paid parental leave', 'After one year', 'Tell Grace when you are ready', 'Six weeks at full pay for every new parent, also after an adoption.', '']]) add('grace', 'benefits', { title, who, deadline, body, phone });
   engine.act(as('chloe'), { action: 'save', section: 'timeoff', data: { title: 'Long weekend', kind: 'Vacation', date: day(16), last: day(18), body: 'I swapped my shifts with Luis already.' } });
+  const monday = weekStarting(engine.today(), 1), sheet = (login, weeks, work, offDay) => add(login, 'timesheets', { week: { start: addDays(monday, -7 * weeks), days: Array.from({ length: 7 }, (_, n) => n === offDay ? { off: '8', kind: 'PTO' } : n < 5 ? { work: work[n % work.length] } : {}) } });
+  for (const [login, weeks, work, off, by] of [['ben', 2, ['8', '8.5'], 4, 'grace'], ['chloe', 2, ['8'], undefined, 'ben'], ['sam', 2, ['8', '9.25'], undefined, 'grace'], ['ben', 1, ['8.5'], undefined, 'grace'], ['chloe', 1, ['8', '8', '7.75'], 2, 'ben'], ['sam', 1, ['8'], undefined], ['luis', 1, ['8'], undefined]]) {
+    const id = sheet(login, weeks, work, off); if (by) engine.act(as(by), { action: 'reply', id, status: 'Approved' });
+  }
   const ladder = add('grace', 'policies', { title: 'Ladders and working at height', topic: 'Safety', version: '4', body: 'New this year:\n- Tag a damaged ladder **out of service** and tell Maintenance. Do not lean it back on the wall.\n- Over six feet, someone holds the ladder or you use the lift.\n\nEverything else stays the same.', contact: 'Sam Whitehorse' }, { must: true }, 4);
   for (const l of ['grace', 'sam', 'ben']) engine.act(as(l), { action: 'confirm', id: ladder });
   for (const [title, topic, body, contact] of [['Phones on the floor', 'Everyday', 'Phones stay in the locker on lines 1 to 4. In an emergency your family can call the front desk and we come to get you.', 'Ben Okafor'], ['Bad weather', 'Everyday', 'Look at Site status before you leave home. If we close, you are paid for your shift.', 'Ana Ortiz'], ['Respect at work', 'People', 'No jokes, comments or touching that someone has not welcomed. You can report it to any manager, or without your name under Speak up.', 'Grace Kim']]) add('grace', 'policies', { title, topic, body, contact, version: '2' }, {}, 30);
@@ -1540,10 +1610,13 @@ function show(f, v, table) {
     case 'image': return '<img src="' + esc(app.fileUrl(v)) + '" alt="">';
     case 'person': return '<button type="button" class="person" data-do="person" data-id="' + esc(v) + '">' + avatar(v, 'tiny') + esc(nameOf(v)) + '</button>';
     case 'site': return esc(placeName('sites', v));
+    case 'week': return weekTable(v);
     case 'select': return badge(v, toneOf(v));
     default: return esc(v);
   }
 }
+const hoursLine = week => { const [work, off] = weekHours(week); return number(work) + ' hours worked' + (off ? ', ' + number(off) + ' off' : ''); };
+const weekTable = week => '<table class="week"><thead><tr><th>Day</th><th>Worked</th><th>Time off</th></tr></thead><tbody>' + week.days.map((d, n) => '<tr><td>' + esc(day(addDays(week.start, n))) + '</td><td>' + (d.work ? number(d.work / 100) : '–') + '</td><td>' + (d.off ? number(d.off / 100) + ' ' + esc(offKinds[d.kind]) : '–') + '</td></tr>').join('') + '</tbody><tfoot><tr><th>Total</th><td>' + weekHours(week).map(n => '<b>' + number(n) + '</b>').join('</td><td>') + '</td></tr></tfoot></table>';
 const picture = i => i.data.image && !i.sealed ? '<img class="pic" src="' + esc(app.fileUrl(i.data.image)) + '" alt="" loading="lazy">' : '';
 const excerpt = (i, n) => i.sealed ? 'Sealed until ' + day(i.data.opens, { year: 'numeric' }) : plain(i.data.body ?? i.data.note ?? '', n);
 const byline = (s, i) => [i.anon ? 'No name' : i.by ? nameOf(i.by) : '', i.anon ? '' : new Date(i.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })].filter(Boolean).map(esc).join(' · ');
@@ -1606,7 +1679,7 @@ function entry(s, i, compact) {
       (d.phone ? '<p><b>' + esc(d.phone) + '</b></p>' : '') + (i.done && d.steps ? progress(i) : '') + '<p class="meta">' + sel + '<span>' + byline(s, i) + '</span>' + counts(s, i) + '</p>' + extra + '</div></article>';
   }
   // Compact rows, lists and requests
-  const note = s.type === 'kudos' ? nameOf(d.who) + (d.value ? ' · ' + d.value : '') : busy(s) ? [nameOf(i.by), d.date && day(d.date) + (d.last && d.last !== d.date ? ' to ' + day(d.last) : '')].filter(Boolean).join(' · ') : excerpt(i, compact ? 80 : 160);
+  const note = s.type === 'kudos' ? nameOf(d.who) + (d.value ? ' · ' + d.value : '') : busy(s) ? [nameOf(i.by), d.week && hoursLine(d.week), d.date && day(d.date) + (d.last && d.last !== d.date ? ' to ' + day(d.last) : '')].filter(Boolean).join(' · ') : excerpt(i, compact ? 80 : 160);
   return '<article class="entry row">' + (compact && d.image && !i.sealed ? picture(i) : s.type === 'kudos' ? avatar(d.who) : '') + '<div>' + link('<strong>' + esc(d.title) + '</strong>', 'title') + '<small>' + esc(note) + '</small>' + (compact ? '' : '<p class="meta">' + sel + (busy(s) ? '' : '<span>' + byline(s, i) + '</span>') + counts(s, i) + '</p>') + '</div>' + (busy(s) ? badge(i.status, toneOf(i.status)) : '') + '<div class="flags">' + extra + '</div></article>';
 }
 const progress = i => { const n = i.done.filter(d => i.data.steps.includes(d)).length; return '<div class="meter" role="img" aria-label="' + n + ' of ' + i.data.steps.length + ' steps done"><i class="ok" data-css="width:' + Math.round(n / i.data.steps.length * 100) + '%"></i></div><small>' + n + ' of ' + i.data.steps.length + ' done</small>'; };
@@ -1637,7 +1710,7 @@ function toHandle() {
     const s = sectionOf(i.section);
     if (!s?.on) continue;
     if (i.state === 'pending') out.pending.push(i);
-    if (busy(s) && i.status !== s.statuses.at(-1) && !['Approved', 'Declined', 'Paid'].includes(i.status)) out.requests.push(i);
+    if (busy(s) && i.status !== s.statuses.at(-1) && !['Approved', 'Declined', 'Paid', 'Returned'].includes(i.status)) out.requests.push(i);
     if (i.live && i.reviewBy && i.reviewBy <= app.S.today) out.stale.push(i);
     if (i.live && i.must) out.chase.push(i);
   }
@@ -1700,7 +1773,7 @@ function homeCard(s) {
   const pinned = (app.S.me.prefs.pins ?? []).includes(s.id);
   return '<section class="panel ' + (s.wide ? 'wide ' : '') + 'as-' + s.layout + '"><header><h2><a href="#s-' + s.id + '">' + icon(s.icon) + esc(s.name) + '</a></h2><details class="menu"><summary aria-label="Card options for ' + esc(s.name) + '">⋯</summary><div>' +
     button(pinned ? 'Stop keeping on top' : 'Keep on top', 'pin', { v: s.id }) + button('Hide from my home page', 'hide', { v: s.id }) + '</div></details></header><div class="inside">' +
-    (inside || '<p class="hint">' + (app.S.items.some(i => i.section === s.id && i.live) ? 'Nothing for your ' + esc(app.S.settings.words.team.toLowerCase()) + ' or ' + esc(app.S.settings.words.site.toLowerCase()) + ' right now.' : s.canPost ? 'Nothing here yet. Be the first.' : 'Nothing right now.') + '</p>') + '</div><footer><a href="#s-' + s.id + '">' + (count > s.homeCount ? 'See all ' + count : 'Open') + '</a>' + (s.canPost ? button(busy(s) ? 'New request' : 'Add', 'new', { v: s.id, ic: 'plus' }) : '') + '</footer></section>';
+    (inside || '<p class="hint">' + (app.S.items.some(i => i.section === s.id && i.live) ? 'Nothing for your ' + esc(app.S.settings.words.team.toLowerCase()) + ' or ' + esc(app.S.settings.words.site.toLowerCase()) + ' right now.' : s.canPost ? 'Nothing here yet. Be the first.' : 'Nothing right now.') + '</p>') + '</div><footer><a href="#s-' + s.id + '">' + (count > s.homeCount ? 'See all ' + count : 'Open') + '</a>' + (s.canPost ? button(s.type === 'timesheets' ? 'Enter hours' : busy(s) ? 'New request' : 'Add', 'new', { v: s.id, ic: 'plus' }) : '') + '</footer></section>';
 }
 function homeView() {
   const { S } = app, set = S.settings, h = new Date().getHours(), first = S.me.name.split(' ')[0];
@@ -1723,7 +1796,7 @@ function sectionView(s) {
   if (s.mode === 'people') return peopleView(s);
   const { S } = app;
   const head = '<header class="page"><div><h1>' + icon(s.icon) + esc(s.name) + '</h1>' + (s.intro ? '<div class="intro">' + rich(s.intro) + '</div>' : '') + (s.on ? '' : '<p class="hint">Switched off. Only administrators see this page.</p>') + '</div><div class="tools">' +
-    (S.me.role === 'admin' && !S.preview ? button('Options', 'section-edit', { v: s.id, ic: 'gear' }) : '') + (s.canPost ? button(busy(s) ? 'New request' : 'Add', 'new', { v: s.id, ic: 'plus', cls: 'main' }) : '') + '</div></header>';
+    (s.type === 'timesheets' && s.manage && !S.preview ? button('File for Payroll', 'hours-file', { v: s.id, ic: 'file' }) : '') + (S.me.role === 'admin' && !S.preview ? button('Options', 'section-edit', { v: s.id, ic: 'gear' }) : '') + (s.canPost ? button(s.type === 'timesheets' ? 'Enter hours' : busy(s) ? 'New request' : 'Add', 'new', { v: s.id, ic: 'plus', cls: 'main' }) : '') + '</div></header>';
   if (s.mode === 'celebrations') return head + '<section class="panel"><div class="inside">' + (S.celebrations.map(party).join('') || '<p class="hint">Nothing in the next 45 days. People can share their birthday under their name.</p>') + '</div></section>';
   const all = S.items.filter(i => i.section === s.id), manage = s.manage && !S.preview;
   const past = i => s.layout === 'dates' && i.data.date && i.data.date < S.today;
@@ -1766,8 +1839,8 @@ function personView(login) {
 function itemView(i) {
   const s = sectionOf(i.section), { S } = app, d = i.data, act = !S.preview, id = ' data-id="' + i.id + '"';
   const skip = new Set(['steps', 'options', 'correct', 'low', 'high', ...(s.acts.includes('quiz') ? ['answer'] : [])]);
-  const small = s.fields.filter(f => !skip.has(f.key) && d[f.key] !== undefined && !['long', 'image', 'lines', 'file'].includes(f.type));
-  const large = s.fields.filter(f => d[f.key] !== undefined && (['long', 'file'].includes(f.type) || (f.type === 'lines' && f.key !== 'options' && !i.done)) && !(skip.has(f.key) && f.type !== 'lines'));
+  const small = s.fields.filter(f => !skip.has(f.key) && d[f.key] !== undefined && !['long', 'image', 'lines', 'file', 'week'].includes(f.type));
+  const large = s.fields.filter(f => d[f.key] !== undefined && (['long', 'file', 'week'].includes(f.type) || (f.type === 'lines' && f.key !== 'options' && !i.done)) && !(skip.has(f.key) && f.type !== 'lines'));
   const talkList = (list) => '<div class="talk">' + list.map(n => '<div class="' + (n.side === 'staff' ? 'staff' : '') + '"><b>' + esc(n.by ? nameOf(n.by) : n.side === 'staff' ? 'Reply' : 'Sender') + '</b> <small>' + esc(day(n.day)) + '</small>' + rich(n.text) + '</div>').join('') + '</div>';
   let out = '<header><p class="crumb">' + icon(s.icon) + esc(s.name) + '</p><h2 id="item-title">' + esc(d.title) + '</h2><p class="meta"><span>' + byline(s, i) + '</span>' + flags(i) + (busy(s) ? badge(i.status, toneOf(i.status)) : '') + '</p></header>' +
     (d.image && !i.sealed ? '<img class="full" src="' + esc(app.fileUrl(d.image)) + '" alt="">' : '') +
@@ -1777,7 +1850,7 @@ function itemView(i) {
   if (i.done && d.steps) out += '<h3>Steps</h3><div class="steps">' + d.steps.map((t, n) => '<label><input type="checkbox" data-step="' + n + '"' + id + (i.done.includes(t) ? ' checked' : '') + (act ? '' : ' disabled') + '><span>' + rich(t) + '</span></label>').join('') + '</div><p class="hint">Only you see your check marks.</p>';
   if (i.books) out += '<h3>Reserved</h3>' + (i.books.length ? '<ul class="books">' + i.books.map(b => '<li><span><b>' + esc(day(b.day)) + '</b> ' + esc(clocks(b.from, b.to)) + ' · ' + esc(nameOf(b.login)) + (b.note ? ' · ' + esc(b.note) : '') + '</span>' + ((b.login === S.me.login || i.manage) && act ? button('Cancel', 'unbook', { v: b.id }) : '') + '</li>').join('') + '</ul>' : '<p class="hint">Nothing reserved. It’s all yours.</p>') +
     (act && i.live ? '<form data-form="book"' + id + ' class="fields three"><label>Day<input type="date" name="day" required min="' + S.today + '" value="' + S.today + '"></label><label>From<input type="time" name="from" required value="09:00"></label><label>To<input type="time" name="to" required value="10:00"></label><label class="all">What for (optional)<input name="note" maxlength="120"></label><button class="main">Reserve</button></form>' : '');
-  if (busy(s)) out += (i.talk.length ? '<h3>Conversation</h3>' + talkList(i.talk) : '') + '<form data-form="reply"' + id + ' class="fields">' + (i.manage ? '<label>Status<select name="status">' + s.statuses.map(o => '<option' + (o === i.status ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></label>' : '') + '<label class="all">Message<textarea name="text" rows="3" maxlength="4000"></textarea></label><button class="main">' + (i.manage ? 'Save' : 'Send') + '</button></form>';
+  if (busy(s)) out += (i.decided ? '<p class="hint">' + esc(i.status) + ' by ' + esc(nameOf(i.decided.by)) + ', ' + esc(new Date(i.decided.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + '.</p>' : '') + (i.talk.length ? '<h3>Conversation</h3>' + talkList(i.talk) : '') + '<form data-form="reply"' + id + ' class="fields">' + (i.manage ? '<label>Status<select name="status">' + s.statuses.map(o => '<option' + (o === i.status ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></label>' : '') + '<label class="all">Message<textarea name="text" rows="3" maxlength="4000"></textarea></label><button class="main">' + (i.manage ? 'Save' : 'Send') + '</button></form>';
   if (act && i.live && !busy(s)) {
     out += '<div class="acts">' + (i.must && i.forMe ? i.confirmed ? '<span class="badge ok">' + 'You confirmed this</span>' : on(i, 'I’ve read this', 'confirm', { cls: 'main', ic: 'check' }) : '') +
       (i.joined ? on(i, i.myJoin ? 'Signed up. Leave' : esc(s.joinLabel), 'join', { cls: i.myJoin ? '' : 'main', disabled: !i.myJoin && !!d.places && i.joined.length >= d.places }) : '') +
@@ -1872,7 +1945,7 @@ function peopleTab() {
 }
 const personForm = p => {
   const s = set(), place = (key, label, field) => '<label>' + esc(label) + select(field, [['', 'None'], ...s[key].map(x => [x.id, x.name])], p?.[field]) + '</label>', people = app.S.people.filter(o => o.active && o.login !== p?.login);
-  return '<form data-form="person" data-id="' + esc(p?.login ?? '') + '" class="fields two"><header class="all"><h2>' + (p ? esc(p.name) : 'Add a person') + '</h2></header><label>Full name<input name="name" required maxlength="80" value="' + esc(p?.name) + '"></label>' + (p ? '' : '<label>Username<input name="login" required pattern="[a-zA-Z0-9_.\\-]{2,48}" autocapitalize="none" autocomplete="off"></label>') +
+  return '<form data-form="person" data-id="' + esc(p?.login ?? '') + '" class="fields two"><header class="all"><h2>' + (p ? esc(p.name) : 'Add a person') + '</h2></header><label>Full name<input name="name" required maxlength="80" value="' + esc(p?.name) + '"></label><label>Employee number <small>as in Payroll, optional</small><input name="number" maxlength="20" value="' + esc(p?.number) + '"></label>' + (p ? '' : '<label>Username<input name="login" required pattern="[a-zA-Z0-9_.\\-]{2,48}" autocapitalize="none" autocomplete="off"></label>') +
     '<label>Job title<input name="title" maxlength="80" value="' + esc(p?.title) + '"></label><label>Role' + select('role', Object.entries(roles), p?.role ?? 'member') + '</label>' + place('teams', s.words.team, 'team') + place('sites', s.words.site, 'site') + place('shifts', 'Shift', 'shift') + '<label>Reports to' + select('boss', [['', 'Nobody'], ...people.map(o => [o.login, o.name])], p?.boss) + '</label><label>First day of work<input type="date" name="start" value="' + esc(p?.start) + '"></label><label>Phone<input name="phone" maxlength="40" value="' + esc(p?.phone) + '"></label><label>E-mail<input name="email" type="email" maxlength="120" value="' + esc(p?.email) + '"></label>' +
     '<p class="hint all">Employees read and take part. Editors also publish in every section without its own owners. Administrators change everything here and can read requests and reports.</p>' + (p ? check('active', 'Can sign in', p.active, 'Switch off when someone leaves. What they posted stays.') : '') + '<footer class="all"><button class="main">Save</button>' + (p?.active && !app.S.demo ? button('New start code', 'code', { id: p.login }) : '') + '</footer></form>';
 };
@@ -1919,7 +1992,7 @@ function sectionForm(s) {
     (posts ? '<h3>How it looks and what people can do</h3><div class="fields two"><label>Layout' + select('layout', Object.entries(layouts), s.layout) + '</label><label>Text on the sign-up button<input name="joinLabel" maxlength="40" value="' + esc(s.joinLabel) + '"></label></div>' + boxes('acts', acts.map(a => [a, abilities[a]]), s.acts) : '') +
     '<h3>Who</h3><div class="fields two">' + (posts ? '<label>Who can post' + select('post', [['editors', 'Editors and owners'], ['everyone', 'Everyone']], s.post) + '</label><label>Names on entries' + select('anon', [['off', 'Always shown'], ['choice', 'The writer can leave it out'], ['always', 'Never stored']], s.anon) + '</label>' + check('approve', 'An editor approves entries from employees first', s.approve) : '') +
     (auto ? '' : '<fieldset class="all"><legend>' + (busy(s) ? 'Who handles these. Choose none for administrators only' : 'Owners. Choose none for all editors') + '</legend>' + boxes('owners', app.S.people.filter(p => p.active).map(p => [p.login, p.name]), s.owners) + '</fieldset>') + audienceFields(s.audience) + '</div>' +
-    (busy(s) ? '<div class="fields"><label>Steps, one per line. The first is the start, the last means finished<textarea name="statuses" rows="4">' + esc(s.statuses.join('\n')) + '</textarea></label></div>' + (s.anon === 'always' ? '<p class="hint">Reports here never store a name. That cannot be switched off.</p>' : '') : '') +
+    (s.type === 'timesheets' ? '<div class="fields"><label>First day of the week, the same as in Payroll' + select('weekStart', [0, 1, 2, 3, 4, 5, 6].map(n => [n, new Date(2024, 0, 7 + n).toLocaleDateString(undefined, { weekday: 'long' })]), s.weekStart) + '</label></div>' : busy(s) ? '<div class="fields"><label>Steps, one per line. The first is the start, the last means finished<textarea name="statuses" rows="4">' + esc(s.statuses.join('\n')) + '</textarea></label></div>' + (s.anon === 'always' ? '<p class="hint">Reports here never store a name. That cannot be switched off.</p>' : '') : '') +
     '<h3>Where it shows</h3>' + check('home', 'On the home page', s.home) + (auto && s.mode === 'people' ? '' : '<div class="fields two"><label>Entries on the home page<input type="number" name="homeCount" min="1" max="12" value="' + s.homeCount + '"></label>' + check('wide', 'Full width on the home page', s.wide) + '</div>') + (posts ? check('screen', 'On the break-room screen', s.screen) : '') +
     (posts ? '<h3>Keeping it true</h3><div class="fields two"><label>Ask people to confirm they read it' + select('ack', [['off', 'Never'], ['choose', 'When the editor asks for it'], ['always', 'Every entry']], s.ack) + '</label><label>Remind editors to check entries' + select('review', [[0, 'Never'], [3, 'Every 3 months'], [6, 'Every 6 months'], [12, 'Every year'], [24, 'Every 2 years']], s.review) + '</label></div>' : '') +
     '<footer><button class="main">Save</button>' + (custom || s.id !== s.type ? button('Remove section', 'section-remove', { v: s.id, cls: 'danger' }) : '') + '</footer></form>';
@@ -1927,6 +2000,18 @@ function sectionForm(s) {
 
 
 // ---- Entry form
+/** A returned sheet comes back filled in, so only the mistake has to be retyped. */
+function weekFields(s) {
+  const mine = app.S.items.filter(i => i.section === s.id && i.mine), taken = start => mine.some(i => i.status !== 'Returned' && i.data.week.start === start);
+  const back = mine.filter(i => i.status === 'Returned' && !taken(i.data.week.start)).sort((a, b) => a.at < b.at ? 1 : -1)[0]?.data.week;
+  const first = weekStarting(app.S.today, s.weekStart), weeks = Array.from({ length: 9 }, (_, n) => addDays(first, -7 * n)).filter(w => !taken(w) && daysBetween(w, app.S.today) <= 62);
+  if (!weeks.length) return '<p class="all">You have sent every week that can still be entered.</p>';
+  const from = back && weeks.includes(back.start) ? back.start : weeks[weeks[0] === first && weeks[1] && daysBetween(first, app.S.today) < 4 ? 1 : 0], value = n => n ? n / 100 : '';
+  return '<label class="all">Week' + select('d.week.start', weeks.map(w => [w, day(w) + ' to ' + day(addDays(w, 6))]), from) + '</label><div class="all weekdays"><p aria-hidden="true"><span></span><span>Hours worked</span><span>Hours off</span><span>Kind of time off</span></p>' + Array.from({ length: 7 }, (_, n) => {
+    const name = day(addDays(first, n), { weekday: 'long', month: undefined, day: undefined }), d = back?.start === from ? back.days[n] : {}, box = (key, label) => '<input data-day="' + n + '" data-key="' + key + '" inputmode="decimal" maxlength="5" aria-label="' + esc(name) + ', ' + label + '" value="' + value(d[key]) + '">';
+    return '<p><span>' + esc(name) + '</span>' + box('work', 'hours worked') + box('off', 'hours off') + select('', Object.entries(offKinds), d.kind ?? 'PTO', 'data-day="' + n + '" data-key="kind" aria-label="' + esc(name) + ', kind of time off"') + '</p>';
+  }).join('') + '</div>';
+}
 function entryForm(s, i) {
   const d = i?.data ?? {}, S = app.S, staff = s.manage;
   const field = f => {
@@ -1934,6 +2019,7 @@ function entryForm(s, i) {
     if (f.staff && !staff) return '';
     if (i && (f.type === 'lines') && f.key === 'options' && (i.votes || i.quiz?.[1])) return '<label class="all">' + label + '<textarea ' + name + ' rows="4" readonly>' + esc((v ?? []).join('\n')) + '</textarea><small>People have answered, so the choices stay.</small></label>';
     switch (f.type) {
+      case 'week': return weekFields(s);
       case 'long': return '<label class="all">' + label + '<textarea ' + name + ' rows="' + (f.key === 'body' ? 6 : 3) + '" maxlength="20000"' + req + '>' + esc(v) + '</textarea>' + (f.key === 'body' && s.mode === 'posts' ? '<small>**bold**, - for a list, ## for a heading</small>' : '') + '</label>';
       case 'lines': return '<label class="all">' + label + '<textarea ' + name + ' rows="5" placeholder="One per line"' + req + '>' + esc((v ?? []).join('\n')) + '</textarea></label>';
       case 'select': { const o = f.from ? S.settings[f.from] : f.options; return '<label>' + label + select('d.' + f.key, [...(f.need ? [] : [['', 'Not set']]), ...(v && !o.includes(v) ? [...o, v] : o).map(x => [x, x])], v ?? (f.need ? o[0] : '')) + '</label>'; }
@@ -1943,9 +2029,9 @@ function entryForm(s, i) {
       default: return '<label>' + label + '<input ' + name + ' type="' + ({ date: 'date', time: 'time', number: 'number', url: 'url' }[f.type] ?? 'text') + '" ' + (f.type === 'number' ? 'step="any"' : f.type === 'url' ? 'placeholder="https://"' : 'maxlength="300"') + ' value="' + esc(v) + '"' + req + '></label>';
     }
   };
-  return '<form data-form="entry" data-id="' + (i?.id ?? '') + '" data-section="' + s.id + '" data-was="' + (i?.edited ?? '') + '"><header><p class="crumb">' + icon(s.icon) + esc(s.name) + '</p><h2>' + (i ? 'Change entry' : busy(s) ? 'New request' : 'New entry') + '</h2></header>' +
+  return '<form data-form="entry" data-id="' + (i?.id ?? '') + '" data-section="' + s.id + '" data-was="' + (i?.edited ?? '') + '"><header><p class="crumb">' + icon(s.icon) + esc(s.name) + '</p><h2>' + (i ? 'Change entry' : s.type === 'timesheets' ? 'Your hours' : busy(s) ? 'New request' : 'New entry') + '</h2></header>' +
     (s.anon === 'always' && !i ? '<p class="note">' + icon('lock') + '<span>Your name is not stored. After sending you get a code to follow up. Think about details that could give you away.</span></p>' : '') + (busy(s) && s.anon === 'off' ? '<p class="note">' + icon('lock') + '<span>Only you and the people who handle this can see it.</span></p>' : '') +
-    '<div class="fields two"><label class="all">' + esc(s.titleLabel) + '<input name="d.title" required maxlength="200" value="' + esc(d.title) + '"></label>' + s.fields.map(field).join('') + '</div>' + (s.anon === 'choice' && !i ? check('anon', 'Leave my name out', false, 'It is not stored, so you cannot change the entry later.') : '') +
+    '<div class="fields two">' + (s.type === 'timesheets' ? '' : '<label class="all">' + esc(s.titleLabel) + '<input name="d.title" required maxlength="200" value="' + esc(d.title) + '"></label>') + s.fields.map(field).join('') + '</div>' + (s.anon === 'choice' && !i ? check('anon', 'Leave my name out', false, 'It is not stored, so you cannot change the entry later.') : '') +
     (staff && !busy(s) ? '<details class="publish"' + (i ? ' open' : '') + '><summary>Audience, dates and reminders</summary><div class="fields two">' + audienceFields(i?.audience ?? { sites: [], teams: [] }) + '<label>Show from <small>optional</small><input type="date" name="from" value="' + esc(i?.from) + '"></label><label>Last day <small>optional</small><input type="date" name="until" value="' + esc(i?.until) + '"></label>' + (s.ack === 'choose' ? check('must', 'Ask each person to confirm they read it', i?.must) : '') + (i?.must ? check('again', 'Ask everyone to confirm again', false, 'For a change in meaning. Earlier confirmations stop counting.') : '') + check('pin', 'Pin to the top', i?.pin) + '</div></details>' : '<div class="fields two">' + (busy(s) ? '' : '<label>Last day <small>optional</small><input type="date" name="until" value="' + esc(i?.until) + '"></label>') + '</div>') +
     '<footer><button class="main" name="state" value="live">' + (busy(s) ? 'Send' : i?.state === 'live' || (i && !staff) ? 'Save' : s.approve && !staff ? 'Send for approval' : 'Publish') + '</button>' + (staff && !busy(s) && i?.state !== 'live' ? '<button name="state" value="draft">Save as draft</button>' : '') + '</footer></form>';
 }
@@ -2044,7 +2130,7 @@ function mountScreen(el, get, onClose, key) {
 const $ = (q, root = document) => root.querySelector(q);
 const root = $('#app'), dialog = $('#dialog'), sheet = $('#sheet'), notice = $('#notice');
 const local = globalThis.PORTAL_LOCAL; // The offline example brings its own engine.
-let preview = null, sheetView = null, dirty = false, warned = false, brand = {}, noticeTimer, stopScreen, menuOpen = false;
+let preview = null, sheetView = null, dirty = false, edited = false, warned = false, brand = {}, noticeTimer, stopScreen, menuOpen = false;
 app.open = new Set();
 app.screenUrl = key => location.origin + '/screen#' + key;
 if (local) app.fileUrl = local.fileUrl;
@@ -2088,6 +2174,7 @@ const keyOf = el => el?.id && el.id !== 'dialog' ? '#' + CSS.escape(el.id) : el?
 function draw(el, html) {
   const active = el.contains(document.activeElement) ? document.activeElement : null, key = active && keyOf(active), at = active?.selectionStart;
   el.innerHTML = html;
+  if (el === root) edited = false;
   applyCss(el);
   const next = key && $(key, el);
   if (next) { next.focus({ preventScroll: true }); try { if (at !== undefined && at !== null) next.setSelectionRange(at, at); } catch { /* Not a text field. */ } }
@@ -2160,8 +2247,8 @@ async function loadComments(id) {
 const codesView = codes => '<header><h2>' + (codes.length === 1 ? 'Start code for ' + esc(codes[0].name) : codes.length + ' start codes') + '</h2></header><p>Give each person their username and code, on paper or in person. They open the portal, choose “I have a start code” and pick a password. A code works once, for two weeks. It is not shown again.</p><div class="scroll"><table><thead><tr><th>Name</th><th>Username</th><th>Start code</th></tr></thead><tbody>' +
   codes.map(c => '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.login) + '</td><td><code>' + esc(c.code) + '</code></td></tr>').join('') + '</tbody></table></div><footer>' + (local ? '' : button('Print', 'print', { cls: 'main' })) + '</footer>';
 /** Text that somebody takes along: a copy field everywhere, and a download where the browser allows it. */
-function handOver(title, text, name) {
-  openSheet(() => '<header><h2>' + esc(title) + '</h2></header><textarea id="handover" rows="12" readonly aria-label="' + esc(title) + '">' + esc(text) + '</textarea><footer>' + button('Copy', 'copy', { v: 'handover', cls: 'main' }) + (local ? '' : button('Download', 'download', { v: name })) + '</footer>', true);
+function handOver(title, text, name, note = '') {
+  openSheet(() => '<header><h2>' + esc(title) + '</h2></header>' + (note && '<p>' + esc(note) + '</p>') + '<textarea id="handover" rows="12" readonly aria-label="' + esc(title) + '">' + esc(text) + '</textarea><footer>' + button('Copy', 'copy', { v: 'handover', cls: 'main' }) + (local ? '' : button('Download', 'download', { v: name })) + '</footer>', true);
 }
 const meView = () => {
   const m = app.S.me, S = app.S;
@@ -2229,10 +2316,11 @@ const clicks = {
   move(d) { const s = sectionOf(d.v), all = app.S.sections, mates = all.filter(x => x.group === s.group).map(x => x.id), next = swap(mates, d.v, d.by); let n = 0; act({ action: 'order', ids: all.map(x => x.group === s.group ? next[n++] : x.id) }); },
   'home-move'(d) { const rank = s => { const o = app.S.settings.homeOrder; return o.includes(s.id) ? o.indexOf(s.id) : 1000 + s.order; }; const ids = app.S.sections.filter(s => s.on && s.home && s.type !== 'alerts').sort((a, b) => rank(a) - rank(b)).map(s => s.id); act({ action: 'settings', settings: { homeOrder: swap(ids, d.v, d.by) } }); },
   patch: d => act({ action: 'section', id: d.v, section: { [d.key]: !!d.to } }), 'group-name': d => openSheet(() => '<form data-form="group" data-id="' + d.v + '" class="fields"><header><h2>Rename the group</h2></header><label>Name<input name="name" required maxlength="40" value="' + esc(app.S.settings.groups[d.v]) + '"></label><footer><button class="main">Save</button></footer></form>'),
+  'hours-file': d => openSheet(() => { const s = sectionOf(d.v), last = addDays(weekStarting(app.S.today, s.weekStart), -1); return '<form data-form="hours-file" data-id="' + d.v + '" class="fields two"><header class="all"><h2>File for Payroll</h2></header><p class="all">Enter the period of the payroll. The file has each approved week that ends in it. In Payroll, open the draft and choose <b>Import hours</b>.</p><label>First day<input type="date" name="from" required value="' + addDays(last, -13) + '"></label><label>Last day<input type="date" name="to" required value="' + last + '"></label><footer class="all"><button class="main">Make the file</button></footer></form>'; }),
   unset: d => act({ action: 'settings', settings: { [d.v]: '' } }), 'person-new': () => openSheet(() => personForm()), 'person-edit': d => openSheet(() => personForm(who(d.id))),
   async code(d) { const r = await act({ action: 'code', login: d.id }); if (r) openSheet(() => codesView(r.codes)); },
-  'people-import': () => openSheet(() => '<form data-form="people" class="fields"><header><h2>Bring in a list</h2></header><p>Save your staff list as CSV with the headings <b>Name</b>, <b>Username</b>, <b>Title</b>, <b>Team</b>, <b>Site</b>, <b>Phone</b>, <b>E-mail</b>, <b>Start</b>. Only Name is required. Usernames are made from names if you leave them out. If one row is wrong, nobody is added.</p><label class="filebutton">Choose a CSV file<input type="file" accept=".csv,text/csv" data-csv></label><label>Or paste it here<textarea name="csv" rows="8" required placeholder="Name,Title,Team&#10;Ana Ortiz,Shift lead,Assembly"></textarea></label><footer><button class="main">Add everyone</button></footer></form>', true),
-  'row-remove'(d, el) { const row = el.closest('.fieldrow') ?? el.parentElement; row.remove(); dirty = !!el.closest('dialog') || dirty; say('Taken off the list. Save to keep that.'); },
+  'people-import': () => openSheet(() => '<form data-form="people" class="fields"><header><h2>Bring in a list</h2></header><p>Save your staff list as CSV with the headings <b>Name</b>, <b>Username</b>, <b>Title</b>, <b>Team</b>, <b>Site</b>, <b>Phone</b>, <b>E-mail</b>, <b>Start</b>, <b>Employee number</b>. Only Name is required. Usernames are made from names if you leave them out. If one row is wrong, nobody is added.</p><label class="filebutton">Choose a CSV file<input type="file" accept=".csv,text/csv" data-csv></label><label>Or paste it here<textarea name="csv" rows="8" required placeholder="Name,Title,Team&#10;Ana Ortiz,Shift lead,Assembly"></textarea></label><footer><button class="main">Add everyone</button></footer></form>', true),
+  'row-remove'(d, el) { const row = el.closest('.fieldrow') ?? el.parentElement; row.remove(); if (dialog.open) dirty = true; else edited = true; say('Taken off the list. Save to keep that.'); },
   'field-add'() { $('#fieldrows').insertAdjacentHTML('beforeend', fieldRow()); $('#fieldrows .fieldrow:last-child input').focus(); dirty = true; },
   'file-clear'(d, el) { const box = el.closest('.upload'); $('[type=hidden]', box).value = ''; $('.state', box).textContent = ''; el.hidden = true; dirty = true; },
   'screen-link': d => act({ action: 'screen-link', off: !!d.v }, d.v ? 'The screen link is off.' : 'New link made.'), backup: () => act({ action: 'backup' }, 'Backed up and checked.'),
@@ -2270,7 +2358,7 @@ function parseCsv(source) {
   return rows.filter(r => r.some(Boolean));
 }
 function peopleRows(source, set, taken) {
-  const [head, ...rows] = parseCsv(source), names = { name: 'name', username: 'login', title: 'title', team: 'team', site: 'site', phone: 'phone', 'e-mail': 'email', email: 'email', start: 'start' };
+  const [head, ...rows] = parseCsv(source), names = { name: 'name', username: 'login', title: 'title', team: 'team', site: 'site', phone: 'phone', 'e-mail': 'email', email: 'email', start: 'start', 'employee number': 'number', number: 'number' };
   const cols = (head ?? []).map(h => names[h.toLowerCase()] ?? (h.toLowerCase() === set.words.team.toLowerCase() ? 'team' : h.toLowerCase() === set.words.site.toLowerCase() ? 'site' : null));
   if (!cols.includes('name')) throw Error('The first row needs a heading called Name.');
   const used = new Set(taken);
@@ -2300,6 +2388,10 @@ const forms = {
   async entry(f, submitter) {
     const v = values(f), s = sectionOf(f.dataset.section), data = {}, x = { action: 'save', section: s.id, id: f.dataset.id || undefined, was: f.dataset.was, data };
     for (const [k, value] of Object.entries(v)) if (k.startsWith('d.')) data[k.slice(2)] = value;
+    if (s.type === 'timesheets') {
+      data.week = { start: data['week.start'], days: Array.from({ length: 7 }, () => ({})) };
+      for (const el of f.querySelectorAll('[data-day]')) data.week.days[el.dataset.day][el.dataset.key] = el.value;
+    }
     x.until = v.until; x.anon = !!v.anon;
     if (s.manage && !busy(s)) Object.assign(x, { from: v.from, audience: audience(f), pin: !!v.pin, again: !!v.again, state: submitter?.value ?? 'live' }, s.ack === 'choose' ? { must: !!v.must } : {});
     const r = await act(x);
@@ -2308,6 +2400,10 @@ const forms = {
     if (r.code) return openSheet(() => '<header><h2>Sent without your name</h2></header><p>Write down this code. It is the only way to read the reply, and it cannot be shown again.</p><p class="bigcode">' + r.code.match(/.{4}/g).join(' ') + '</p><p class="hint">Enter it on this page, or on the sign-in page under “Follow up on a report”.</p>');
     close(true);
     say(r.state === 'pending' ? 'Sent. It appears after an editor approves it.' : r.state === 'draft' ? 'Saved as a draft.' : busy(s) ? 'Sent.' : 'Saved.');
+  },
+  async 'hours-file'(f) {
+    const v = values(f), r = await act({ action: 'hours-file', id: f.dataset.id, ...v });
+    if (r) { dirty = false; handOver('Hours for Payroll', csv(r.rows), 'hours-' + v.to + '.csv', 'Approved hours of ' + r.people + (r.people === 1 ? ' person.' : ' people.') + (r.waiting.length ? ' Not in the file, because they are still waiting: ' + r.waiting.join(', ') + '.' : '')); }
   },
   pulse: f => act({ action: 'pulse', id: f.dataset.id, value: Number(values(f).value), note: values(f).note }, 'Thank you. Your name is not stored with it.'),
   book: f => act({ action: 'book', id: f.dataset.id, ...values(f) }, 'Reserved.'),
@@ -2318,7 +2414,7 @@ const forms = {
   async group(f) { if (await act({ action: 'settings', settings: { groups: { ...app.S.settings.groups, [f.dataset.id]: values(f).name } } }, 'Saved.')) close(true); },
   async section(f) {
     const v = values(f), s = sectionOf(f.dataset.id), x = { on: !!v.on, home: !!v.home, wide: !!v.wide, audience: audience(f) };
-    for (const k of ['name', 'group', 'intro', 'icon', 'layout', 'joinLabel', 'post', 'anon', 'statuses', 'ack', 'review', 'homeCount', 'titleLabel']) if (v[k] !== undefined) x[k] = v[k];
+    for (const k of ['name', 'group', 'intro', 'icon', 'layout', 'joinLabel', 'post', 'anon', 'statuses', 'ack', 'review', 'homeCount', 'titleLabel', 'weekStart']) if (v[k] !== undefined) x[k] = v[k];
     if (s.mode === 'posts') Object.assign(x, { acts: many(f, 'acts'), approve: !!v.approve, screen: !!v.screen });
     if (f.querySelector('[name=owners]')) x.owners = many(f, 'owners');
     if (s.type === 'custom') x.fields = [...f.querySelectorAll('.fieldrow')].map(r => ({ key: r.dataset.key || undefined, label: $('[data-part=label]', r).value, type: $('[data-part=type]', r).value, need: $('[data-part=need]', r).checked, options: $('[data-part=options]', r).value }));
@@ -2347,6 +2443,7 @@ document.addEventListener('input', e => {
   if (el.dataset.filter) { (app.filter[el.dataset.filter] ??= {}).q = el.value; render(); }
   else if (el.id === 'find') { app.find = el.value; render(); }
   else if (el.closest('dialog') && el.closest('form') && !el.closest(quick + ', [data-form=book], [data-form=pulse], [data-form=track]')) dirty = true, warned = false;
+  else if (el.closest('#app form') && !el.closest('[data-form=find-person], [data-form=login], [data-form=redeem], [data-form=track]')) edited = true;
 });
 document.addEventListener('change', async e => {
   const el = e.target, auto = el.closest('[data-auto]');
@@ -2380,6 +2477,10 @@ addEventListener('hashchange', () => { if (app.S) { if (route() === 'main') retu
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => app.S && render());
 // Pick up news without a reload, but never while somebody is typing.
 setInterval(() => { if (app.S && !preview && !local && !document.hidden && !dialog.open && !stopScreen && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) reload(); }, 60e3);
+// After an update the suite restarts the portal, which signs everyone out. Unsaved forms are never stored, and a
+// report code is shown only once, so an open window or a form with changes makes the restart wait.
+window.suiteEditor = { busy: () => dialog.open || edited || !!root.querySelector('form[data-busy]') };
+addEventListener('suite-reconnected', () => location.reload());
 start();
 </script>
 </body>

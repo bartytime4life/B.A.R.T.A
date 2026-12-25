@@ -2,8 +2,8 @@
 import { esc, day, contrast } from './ui.js';
 import { icon, iconNames } from './icons.js';
 import { app, button, avatar, placeName, sectionOf, toHandle, readers, confirmText, busy, nameOf } from './views.js';
-import { groups, types, typeById, blueprints, looks, choices, layouts, abilities, fieldTypes, publicFields } from './catalog.js';
-import { roles, unique } from './engine.js';
+import { groups, types, typeById, blueprints, looks, choices, layouts, abilities, fieldTypes, offKinds, publicFields } from './catalog.js';
+import { roles, unique, addDays, daysBetween, weekStarting } from './engine.js';
 
 export const tabs = { look: 'Look', sections: 'Sections', home: 'Home page', people: 'People', places: 'Company', screen: 'Break-room screen', transfer: 'Backup and transfer', log: 'History' };
 const set = () => app.S.settings;
@@ -56,7 +56,7 @@ function peopleTab() {
 }
 export const personForm = p => {
   const s = set(), place = (key, label, field) => '<label>' + esc(label) + select(field, [['', 'None'], ...s[key].map(x => [x.id, x.name])], p?.[field]) + '</label>', people = app.S.people.filter(o => o.active && o.login !== p?.login);
-  return '<form data-form="person" data-id="' + esc(p?.login ?? '') + '" class="fields two"><header class="all"><h2>' + (p ? esc(p.name) : 'Add a person') + '</h2></header><label>Full name<input name="name" required maxlength="80" value="' + esc(p?.name) + '"></label>' + (p ? '' : '<label>Username<input name="login" required pattern="[a-zA-Z0-9_.\\-]{2,48}" autocapitalize="none" autocomplete="off"></label>') +
+  return '<form data-form="person" data-id="' + esc(p?.login ?? '') + '" class="fields two"><header class="all"><h2>' + (p ? esc(p.name) : 'Add a person') + '</h2></header><label>Full name<input name="name" required maxlength="80" value="' + esc(p?.name) + '"></label><label>Employee number <small>as in Payroll, optional</small><input name="number" maxlength="20" value="' + esc(p?.number) + '"></label>' + (p ? '' : '<label>Username<input name="login" required pattern="[a-zA-Z0-9_.\\-]{2,48}" autocapitalize="none" autocomplete="off"></label>') +
     '<label>Job title<input name="title" maxlength="80" value="' + esc(p?.title) + '"></label><label>Role' + select('role', Object.entries(roles), p?.role ?? 'member') + '</label>' + place('teams', s.words.team, 'team') + place('sites', s.words.site, 'site') + place('shifts', 'Shift', 'shift') + '<label>Reports to' + select('boss', [['', 'Nobody'], ...people.map(o => [o.login, o.name])], p?.boss) + '</label><label>First day of work<input type="date" name="start" value="' + esc(p?.start) + '"></label><label>Phone<input name="phone" maxlength="40" value="' + esc(p?.phone) + '"></label><label>E-mail<input name="email" type="email" maxlength="120" value="' + esc(p?.email) + '"></label>' +
     '<p class="hint all">Employees read and take part. Editors also publish in every section without its own owners. Administrators change everything here and can read requests and reports.</p>' + (p ? check('active', 'Can sign in', p.active, 'Switch off when someone leaves. What they posted stays.') : '') + '<footer class="all"><button class="main">Save</button>' + (p?.active && !app.S.demo ? button('New start code', 'code', { id: p.login }) : '') + '</footer></form>';
 };
@@ -103,7 +103,7 @@ export function sectionForm(s) {
     (posts ? '<h3>How it looks and what people can do</h3><div class="fields two"><label>Layout' + select('layout', Object.entries(layouts), s.layout) + '</label><label>Text on the sign-up button<input name="joinLabel" maxlength="40" value="' + esc(s.joinLabel) + '"></label></div>' + boxes('acts', acts.map(a => [a, abilities[a]]), s.acts) : '') +
     '<h3>Who</h3><div class="fields two">' + (posts ? '<label>Who can post' + select('post', [['editors', 'Editors and owners'], ['everyone', 'Everyone']], s.post) + '</label><label>Names on entries' + select('anon', [['off', 'Always shown'], ['choice', 'The writer can leave it out'], ['always', 'Never stored']], s.anon) + '</label>' + check('approve', 'An editor approves entries from employees first', s.approve) : '') +
     (auto ? '' : '<fieldset class="all"><legend>' + (busy(s) ? 'Who handles these. Choose none for administrators only' : 'Owners. Choose none for all editors') + '</legend>' + boxes('owners', app.S.people.filter(p => p.active).map(p => [p.login, p.name]), s.owners) + '</fieldset>') + audienceFields(s.audience) + '</div>' +
-    (busy(s) ? '<div class="fields"><label>Steps, one per line. The first is the start, the last means finished<textarea name="statuses" rows="4">' + esc(s.statuses.join('\n')) + '</textarea></label></div>' + (s.anon === 'always' ? '<p class="hint">Reports here never store a name. That cannot be switched off.</p>' : '') : '') +
+    (s.type === 'timesheets' ? '<div class="fields"><label>First day of the week, the same as in Payroll' + select('weekStart', [0, 1, 2, 3, 4, 5, 6].map(n => [n, new Date(2024, 0, 7 + n).toLocaleDateString(undefined, { weekday: 'long' })]), s.weekStart) + '</label></div>' : busy(s) ? '<div class="fields"><label>Steps, one per line. The first is the start, the last means finished<textarea name="statuses" rows="4">' + esc(s.statuses.join('\n')) + '</textarea></label></div>' + (s.anon === 'always' ? '<p class="hint">Reports here never store a name. That cannot be switched off.</p>' : '') : '') +
     '<h3>Where it shows</h3>' + check('home', 'On the home page', s.home) + (auto && s.mode === 'people' ? '' : '<div class="fields two"><label>Entries on the home page<input type="number" name="homeCount" min="1" max="12" value="' + s.homeCount + '"></label>' + check('wide', 'Full width on the home page', s.wide) + '</div>') + (posts ? check('screen', 'On the break-room screen', s.screen) : '') +
     (posts ? '<h3>Keeping it true</h3><div class="fields two"><label>Ask people to confirm they read it' + select('ack', [['off', 'Never'], ['choose', 'When the editor asks for it'], ['always', 'Every entry']], s.ack) + '</label><label>Remind editors to check entries' + select('review', [[0, 'Never'], [3, 'Every 3 months'], [6, 'Every 6 months'], [12, 'Every year'], [24, 'Every 2 years']], s.review) + '</label></div>' : '') +
     '<footer><button class="main">Save</button>' + (custom || s.id !== s.type ? button('Remove section', 'section-remove', { v: s.id, cls: 'danger' }) : '') + '</footer></form>';
@@ -111,6 +111,18 @@ export function sectionForm(s) {
 
 
 // ---- Entry form
+/** A returned sheet comes back filled in, so only the mistake has to be retyped. */
+function weekFields(s) {
+  const mine = app.S.items.filter(i => i.section === s.id && i.mine), taken = start => mine.some(i => i.status !== 'Returned' && i.data.week.start === start);
+  const back = mine.filter(i => i.status === 'Returned' && !taken(i.data.week.start)).sort((a, b) => a.at < b.at ? 1 : -1)[0]?.data.week;
+  const first = weekStarting(app.S.today, s.weekStart), weeks = Array.from({ length: 9 }, (_, n) => addDays(first, -7 * n)).filter(w => !taken(w) && daysBetween(w, app.S.today) <= 62);
+  if (!weeks.length) return '<p class="all">You have sent every week that can still be entered.</p>';
+  const from = back && weeks.includes(back.start) ? back.start : weeks[weeks[0] === first && weeks[1] && daysBetween(first, app.S.today) < 4 ? 1 : 0], value = n => n ? n / 100 : '';
+  return '<label class="all">Week' + select('d.week.start', weeks.map(w => [w, day(w) + ' to ' + day(addDays(w, 6))]), from) + '</label><div class="all weekdays"><p aria-hidden="true"><span></span><span>Hours worked</span><span>Hours off</span><span>Kind of time off</span></p>' + Array.from({ length: 7 }, (_, n) => {
+    const name = day(addDays(first, n), { weekday: 'long', month: undefined, day: undefined }), d = back?.start === from ? back.days[n] : {}, box = (key, label) => '<input data-day="' + n + '" data-key="' + key + '" inputmode="decimal" maxlength="5" aria-label="' + esc(name) + ', ' + label + '" value="' + value(d[key]) + '">';
+    return '<p><span>' + esc(name) + '</span>' + box('work', 'hours worked') + box('off', 'hours off') + select('', Object.entries(offKinds), d.kind ?? 'PTO', 'data-day="' + n + '" data-key="kind" aria-label="' + esc(name) + ', kind of time off"') + '</p>';
+  }).join('') + '</div>';
+}
 export function entryForm(s, i) {
   const d = i?.data ?? {}, S = app.S, staff = s.manage;
   const field = f => {
@@ -118,6 +130,7 @@ export function entryForm(s, i) {
     if (f.staff && !staff) return '';
     if (i && (f.type === 'lines') && f.key === 'options' && (i.votes || i.quiz?.[1])) return '<label class="all">' + label + '<textarea ' + name + ' rows="4" readonly>' + esc((v ?? []).join('\n')) + '</textarea><small>People have answered, so the choices stay.</small></label>';
     switch (f.type) {
+      case 'week': return weekFields(s);
       case 'long': return '<label class="all">' + label + '<textarea ' + name + ' rows="' + (f.key === 'body' ? 6 : 3) + '" maxlength="20000"' + req + '>' + esc(v) + '</textarea>' + (f.key === 'body' && s.mode === 'posts' ? '<small>**bold**, - for a list, ## for a heading</small>' : '') + '</label>';
       case 'lines': return '<label class="all">' + label + '<textarea ' + name + ' rows="5" placeholder="One per line"' + req + '>' + esc((v ?? []).join('\n')) + '</textarea></label>';
       case 'select': { const o = f.from ? S.settings[f.from] : f.options; return '<label>' + label + select('d.' + f.key, [...(f.need ? [] : [['', 'Not set']]), ...(v && !o.includes(v) ? [...o, v] : o).map(x => [x, x])], v ?? (f.need ? o[0] : '')) + '</label>'; }
@@ -127,9 +140,9 @@ export function entryForm(s, i) {
       default: return '<label>' + label + '<input ' + name + ' type="' + ({ date: 'date', time: 'time', number: 'number', url: 'url' }[f.type] ?? 'text') + '" ' + (f.type === 'number' ? 'step="any"' : f.type === 'url' ? 'placeholder="https://"' : 'maxlength="300"') + ' value="' + esc(v) + '"' + req + '></label>';
     }
   };
-  return '<form data-form="entry" data-id="' + (i?.id ?? '') + '" data-section="' + s.id + '" data-was="' + (i?.edited ?? '') + '"><header><p class="crumb">' + icon(s.icon) + esc(s.name) + '</p><h2>' + (i ? 'Change entry' : busy(s) ? 'New request' : 'New entry') + '</h2></header>' +
+  return '<form data-form="entry" data-id="' + (i?.id ?? '') + '" data-section="' + s.id + '" data-was="' + (i?.edited ?? '') + '"><header><p class="crumb">' + icon(s.icon) + esc(s.name) + '</p><h2>' + (i ? 'Change entry' : s.type === 'timesheets' ? 'Your hours' : busy(s) ? 'New request' : 'New entry') + '</h2></header>' +
     (s.anon === 'always' && !i ? '<p class="note">' + icon('lock') + '<span>Your name is not stored. After sending you get a code to follow up. Think about details that could give you away.</span></p>' : '') + (busy(s) && s.anon === 'off' ? '<p class="note">' + icon('lock') + '<span>Only you and the people who handle this can see it.</span></p>' : '') +
-    '<div class="fields two"><label class="all">' + esc(s.titleLabel) + '<input name="d.title" required maxlength="200" value="' + esc(d.title) + '"></label>' + s.fields.map(field).join('') + '</div>' + (s.anon === 'choice' && !i ? check('anon', 'Leave my name out', false, 'It is not stored, so you cannot change the entry later.') : '') +
+    '<div class="fields two">' + (s.type === 'timesheets' ? '' : '<label class="all">' + esc(s.titleLabel) + '<input name="d.title" required maxlength="200" value="' + esc(d.title) + '"></label>') + s.fields.map(field).join('') + '</div>' + (s.anon === 'choice' && !i ? check('anon', 'Leave my name out', false, 'It is not stored, so you cannot change the entry later.') : '') +
     (staff && !busy(s) ? '<details class="publish"' + (i ? ' open' : '') + '><summary>Audience, dates and reminders</summary><div class="fields two">' + audienceFields(i?.audience ?? { sites: [], teams: [] }) + '<label>Show from <small>optional</small><input type="date" name="from" value="' + esc(i?.from) + '"></label><label>Last day <small>optional</small><input type="date" name="until" value="' + esc(i?.until) + '"></label>' + (s.ack === 'choose' ? check('must', 'Ask each person to confirm they read it', i?.must) : '') + (i?.must ? check('again', 'Ask everyone to confirm again', false, 'For a change in meaning. Earlier confirmations stop counting.') : '') + check('pin', 'Pin to the top', i?.pin) + '</div></details>' : '<div class="fields two">' + (busy(s) ? '' : '<label>Last day <small>optional</small><input type="date" name="until" value="' + esc(i?.until) + '"></label>') + '</div>') +
     '<footer><button class="main" name="state" value="live">' + (busy(s) ? 'Send' : i?.state === 'live' || (i && !staff) ? 'Save' : s.approve && !staff ? 'Send for approval' : 'Publish') + '</button>' + (staff && !busy(s) && i?.state !== 'live' ? '<button name="state" value="draft">Save as draft</button>' : '') + '</footer></form>';
 }
