@@ -97,6 +97,12 @@ def main():
 
     run(python, tool, env=env)
     assert all((folder / '.git').is_dir() for folder in folders.values()), 'The check changed something'
+    with (folders['Workflow'] / '.git/HEAD').open():  # As a program that watches the folder does.
+        busy = subprocess.run([python, tool, '--go'], env=env, capture_output=True, text=True)
+    assert busy.returncode == 1 and 'another program is using' in busy.stdout, busy.stdout + busy.stderr
+    assert all((folder / '.git').is_dir() for folder in folders.values()), 'It changed something while a folder was in use'
+    # An earlier run that stopped halfway leaves an empty folder and its copy of installed.json.
+    (Path.home() / 'Business Suite Git folders/Operations').mkdir(parents=True)
     run(python, tool, '--go', env=env)
     aside = Path.home() / 'Business Suite Git folders'
     assert not any((folder / '.git').exists() for folder in folders.values())

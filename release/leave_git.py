@@ -35,7 +35,7 @@ def look(app, entry, archive):
     updater.require(git('rev-parse', 'HEAD') == entry['version'], 'it is not at the installed release')
     updater.require(not git('status', '--porcelain', '--untracked-files=no'), 'it has edited files')
     updater.require(git('worktree', 'list', '--porcelain').count('worktree ') == 1, 'another folder uses its Git history')
-    updater.require(not (ASIDE / app).exists(), f'{ASIDE / app} exists already')
+    updater.require(not (ASIDE / app / '.git').exists(), f'{ASIDE / app} has a .git folder already')
     data = updater.files(archive, app)
     endings = []
     for name, content in data.items():
@@ -70,14 +70,24 @@ def main(go):
     if not go or not apps:
         print(len(apps), 'Git folders. Nothing was changed.')
         return 0
+    for app in found:
+        # A program that has a file open in .git stops the move. Find that out before anything changes.
+        history = Path(state['apps'][app]['root']) / '.git'
+        try:
+            history.rename(history.with_name('.git-moving'))
+            history.with_name('.git-moving').rename(history)
+        except OSError as error:
+            print(f'{app}: another program is using {history}. Close it and try again. Nothing was changed. {error}')
+            return 1
     central = Path(state['apps'][updater.CENTRAL]['root'])
     updater.run([sys.executable, '-E', '-s', str(central / 'live.py'), 'run'], central, 3600)
     ASIDE.mkdir(exist_ok=True)
-    updater.atomic(ASIDE / 'installed.json', (UPDATES / 'installed.json').read_bytes())
+    if not (ASIDE / 'installed.json').exists():  # The state before the first run.
+        updater.atomic(ASIDE / 'installed.json', (UPDATES / 'installed.json').read_bytes())
     for app, (data, endings) in found.items():
         entry = state['apps'][app]
         root = Path(entry['root'])
-        (ASIDE / app).mkdir()
+        (ASIDE / app).mkdir(exist_ok=True)
         # Moving it first means that a stopped run leaves either a checkout or a normal folder that the updater leaves alone.
         (root / '.git').rename(ASIDE / app / '.git')
         for name in endings:
