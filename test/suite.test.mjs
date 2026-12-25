@@ -17,7 +17,12 @@ import {inSuite} from '../lib/home.mjs'
 import {allowed} from '../public/domain.js'
 
 const site={spec:'0.2.3',site:'shop',name:'Test Shop',currency:'USD',time_zone:'America/Chicago',level:1,suite:null,dropbox:{intake:false,exports:false,backup:false,bridge:false}}
-const temp=(t,name)=>{ const dir=mkdtempSync(join(tmpdir(),name)); t.after(()=>rmSync(dir,{recursive:true,force:true,maxRetries:20,retryDelay:200})); return dir }
+// Stops what uses the folder before removing it, because Windows keeps a folder that a program has open.
+const temp=(t,name,stop=async()=>{})=>{
+  const dir=mkdtempSync(join(tmpdir(),name))
+  t.after(async()=>{ await stop(); rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:100}) })
+  return dir
+}
 // Writes files the way the suite's contract describes them.
 function folder(t) {
   const root=temp(t,'support-site-'), files={}, revs={}
@@ -181,12 +186,12 @@ async function until(check,what) {
 // Set WORKFLOW_SOURCE and SHIPPING_SOURCE to checkouts of those apps to test against the real ones.
 const missing=(name,file)=>!existsSync(join(process.env[name] || '/none',file)) && name+' is not set'
 test('the real Workflow app accepts a reminder',{skip:missing('WORKFLOW_SOURCE','server.mjs'),timeout:60000},async t=>{
-  const root=temp(t,'support-workflow-'), port=await freePort(), url='http://127.0.0.1:'+port
+  let child, stopped
+  const root=temp(t,'support-workflow-',async()=>{ child?.kill(); await stopped }), port=await freePort(), url='http://127.0.0.1:'+port
   mkdirSync(join(root,'site'))
   writeFileSync(join(root,'site','site.json'),JSON.stringify(site))
-  const child=spawn(process.execPath,['server.mjs'],{cwd:process.env.WORKFLOW_SOURCE,stdio:'ignore',env:{...process.env,CENTRAL_BACKUP_ON_START:'0',WORKFLOW_PORT:port,WORKFLOW_HOME:join(root,'home'),WORKFLOW_DATA_ROOT:join(root,'site')}})
-  const stopped=new Promise(r=>child.once('exit',r))
-  t.after(async()=>{ child.kill(); await stopped })
+  child=spawn(process.execPath,['server.mjs'],{cwd:process.env.WORKFLOW_SOURCE,stdio:'ignore',env:{...process.env,CENTRAL_BACKUP_ON_START:'0',WORKFLOW_PORT:port,WORKFLOW_HOME:join(root,'home'),WORKFLOW_DATA_ROOT:join(root,'site')}})
+  stopped=new Promise(r=>child.once('exit',r))
   await until(async()=>(await fetch(url+'/api/setup',{method:'POST',headers:{origin:url,'content-type':'application/json'},body:JSON.stringify({login:'support',password})})).ok,'Workflow start')
   const store=openStore()
   seed(store)
@@ -204,7 +209,7 @@ test('files from the real Shipping app are read',{skip:missing('SHIPPING_SOURCE'
   assert.ok(suite.products.some(p=>p.sku==='TRAIL-29') && !suite.products.some(p=>p.sku==='BRAKE-H'))
 })
 test('after a suite update the app waits for open pages, then restarts with its records',{timeout:60000},async t=>{
-  const home=temp(t,'support-restart-'), root=join(import.meta.dirname,'..'), updates=join(home,'Programs','Business Suite','Updates'), started=join(home,'started')
+  const home=temp(t,'support-restart-',async()=>{ for(const pid of pids()) try { process.kill(pid) } catch { /* Already stopped. */ } await delay(500) }), root=join(import.meta.dirname,'..'), updates=join(home,'Programs','Business Suite','Updates'), started=join(home,'started')
   mkdirSync(updates,{recursive:true})
   const release=letter=>writeFileSync(join(updates,'installed.json'),JSON.stringify({apps:{'Product Support':{root,version:letter.repeat(40)}}}))
   release('a')
@@ -218,7 +223,6 @@ test('after a suite update the app waits for open pages, then restarts with its 
   const port=await freePort(), url='http://127.0.0.1:'+port
   spawn(process.execPath,['--import',pathToFileURL(preload).href,'server.mjs'],{cwd:root,stdio:'ignore',
     env:{...process.env,LOCALAPPDATA:home,SUPPORT_HOME:join(home,'records'),SUPPORT_PORT:port,SUPPORT_ORIGIN:'',SUPPORT_DATA_ROOT:'',WF_URL:'',WF_LOGIN:'',WF_PASSWORD:'',WF_SITE:'',CENTRAL_BACKUP_ON_START:'0'}})
-  t.after(async()=>{ for(const pid of pids()) try { process.kill(pid) } catch { /* Already stopped. */ } await delay(500) })
   await until(async()=>(await fetch(url)).ok,'first start')
   const post=body=>fetch(url+'/api',{method:'POST',headers:{origin:url,'content-type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json())
   await post({action:'setup',login:'olive',password})
