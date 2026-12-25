@@ -51,7 +51,7 @@ async function walk(name, url) {
 
   // Every page, at phone width and in the dark, without sideways scrolling.
   await page.setViewportSize({ width: 360, height: 740 }); await page.emulateMedia({ colorScheme: 'dark' });
-  for (const h of ['home', 'search', 'handle', ...['look', 'sections', 'home', 'people', 'places', 'screen', 'transfer', 'log'].map(t => 'setup-' + t), ...await page.evaluate(() => [...document.querySelectorAll('.rail a[href^="#s-"]')].map(a => a.getAttribute('href').slice(1)))]) { await go(h); const w = await page.evaluate(() => document.documentElement.scrollWidth); assert.ok(w <= 360, name + ' ' + h + ' is ' + w + ' wide'); }
+  for (const h of ['home', 'search', 'handle', ...['look', 'sections', 'home', 'people', 'places', 'screen', 'suite', 'transfer', 'log'].map(t => 'setup-' + t), ...await page.evaluate(() => [...document.querySelectorAll('.rail a[href^="#s-"]')].map(a => a.getAttribute('href').slice(1)))]) { await go(h); const w = await page.evaluate(() => document.documentElement.scrollWidth); assert.ok(w <= 360, name + ' ' + h + ' is ' + w + ' wide'); }
   await page.close();
   console.log(name + ': ok');
 }

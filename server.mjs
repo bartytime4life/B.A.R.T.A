@@ -4,10 +4,15 @@ import { homedir } from 'node:os';
 import { join, isAbsolute, extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
+import watchUpdates from './suite-restart.cjs';
+import requestStartupBackup from './central-backup.cjs';
 import { createEngine, Problem, need } from './public/engine.js';
 import { openStore } from './store.mjs';
 import { Accounts } from './accounts.mjs';
 import { backUp, backups } from './backup.mjs';
+import { suite, inSuite } from './suite.mjs';
+import { workflow, configuration as workflowSettings } from './workflow.mjs';
+import { mail, configuration as mailSettings } from './mail.mjs';
 import { seed } from './public/sample.js';
 
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
@@ -38,8 +43,17 @@ async function readBody(req, limit) {
   return Buffer.concat(parts);
 }
 
-export function serve({ store, home, demo = false, origin }) {
-  const engine = createEngine(store.tables), accounts = new Accounts(store, engine);
+export function serve({ store, home, demo = false, origin, env = {} }) {
+  // The engine says that something happened and to whom. Only the section is named, because e-mail is not private.
+  const news = { request: ['New: ', 'Something new is waiting for you under '], message: ['New message: ', 'Somebody added a message under '], answer: ['Answered: ', 'There is an answer for you under '] };
+  const notify = (what, { to, section }) => {
+    if (!post.enabled || !engine.settings().mail.requests) return;
+    for (const p of to.map(engine.person)) if (p?.active && !p.prefs?.noMail) post.add(p.email, news[what][0] + section, news[what][1] + '“' + section + '” in the portal.' + where);
+  };
+  const engine = createEngine(store.tables, { notify }), accounts = new Accounts(store, engine);
+  // The sample company never writes to another program or to anybody.
+  const post = mail(store, demo ? null : mailSettings(env)), tasks = workflow(store, engine, demo ? null : workflowSettings(env)), apps = suite(env, { demo, origin });
+  const where = origin ? '\n\nOpen ' + origin : '\n\nOpen the portal to read it.';
   if (origin && (new URL(origin).origin !== origin || !origin.startsWith('https://') || !engine.ready()))
     throw Error('Finish the first setup on this computer, then set PORTAL_ORIGIN to a private https:// address without a slash at the end.');
   const memory = new Map(); // Sample uploads are never written to disk.
@@ -63,6 +77,20 @@ export function serve({ store, home, demo = false, origin }) {
       try { age = Date.now() - statSync(join(home, 'files', id)).mtimeMs; } catch { /* Already gone. */ }
       if (age > 2 * 864e5) { store.write(() => engine.dropFile(id)); files.drop(id); }
     }
+  };
+
+  /** After every change and once a minute, because an alert can start on a later day. */
+  const deliver = () => {
+    if (demo || !engine.ready()) return;
+    try {
+      store.write(() => {
+        for (const a of engine.alertsToSend()) if (post.enabled && engine.settings().mail.alerts) for (const p of a.to.map(engine.person))
+          // An emergency also reaches people who switched e-mail off.
+          if (!p.prefs?.noMail || a.level === 'Emergency') post.add(p.email, a.level + ': ' + a.title, [a.title, a.body, a.contact].filter(Boolean).join('\n\n') + where);
+      });
+    } catch (e) { console.error('E-mail could not be prepared:', e.message); }
+    void post.send();
+    void tasks.sync();
   };
 
   const server = createServer(async (req, res) => {
@@ -94,7 +122,10 @@ export function serve({ store, home, demo = false, origin }) {
         if (me.role === 'admin') {
           out.accounts = Object.fromEntries(out.people.map(p => [p.login, demo || accounts.hasPassword(p.login)]));
           out.backup = demo ? { sample: true } : { list: backups(home), error: backupError, home };
+          out.links = { workflow: tasks.summary(), mail: post.summary() };
         }
+        const mine = me.workflow && tasks.tasksOf(me.workflow);
+        if (mine) out.tasks = { url: tasks.summary().url, list: mine };
         return { ...out, demo };
       };
       if (path === '/api/screen' && req.method === 'GET') return send(200, engine.screen(String(req.headers['x-screen-key'] ?? '')));
@@ -107,6 +138,10 @@ export function serve({ store, home, demo = false, origin }) {
         need(file && engine.seesFile(user, id, url.searchParams.get('screen')), 'That file is not available.', 404);
         return send(200, files.read(id), file.type, { 'Content-Disposition': (file.image ? 'inline' : 'attachment') + "; filename*=UTF-8''" + encodeURIComponent(file.name).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16)),
           'Content-Security-Policy': "default-src 'none'; sandbox", ...(file.image ? { 'Cache-Control': 'private, max-age=600' } : {}) });
+      }
+      if (path === '/api/suite' && req.method === 'GET') {
+        need(user, 'Sign in again.', 401);
+        return send(200, await apps.list());
       }
       if (path === '/api/files' && req.method === 'POST') {
         need(user, 'Sign in again.', 401);
@@ -161,7 +196,16 @@ export function serve({ store, home, demo = false, origin }) {
         need(p?.active, 'Let this person back in first.');
         return send(200, { reply: { codes: [{ login: p.login, name: p.name, code: accounts.code(p.login) }] }, state: view(user.login) });
       }
+      if (x.action === 'mail-test') {
+        need(user.role === 'admin', 'Only administrators can do that.', 403);
+        need(post.enabled, 'Connect a mail server first.');
+        need(user.email, 'Add an e-mail address to your own profile first.');
+        post.add(user.email, 'A test from ' + engine.settings().name, 'E-mail from the portal works.' + where);
+        await post.send();
+        return send(200, { reply: {}, state: view(user.login) });
+      }
       const reply = store.write(() => engine.act(user, x));
+      deliver();
       if (x.action === 'person' && x.person?.active === false) accounts.revoke(x.login);
       if (reply.added) reply.codes = reply.added.map(login => ({ login, name: engine.person(login).name, code: accounts.code(login) }));
       send(200, ['comments', 'track'].includes(x.action) ? { reply } : { reply, state: view(user.login) });
@@ -175,9 +219,14 @@ export function serve({ store, home, demo = false, origin }) {
   });
   if (!demo) server.once('listening', () => {
     daily();
-    const timer = setInterval(daily, 3600e3).unref();
-    server.once('close', () => clearInterval(timer));
+    deliver();
+    const timers = [setInterval(daily, 3600e3), setInterval(deliver, 60e3)];
+    for (const t of timers) t.unref();
+    server.once('close', () => { timers.forEach(clearInterval); });
   });
+  /** Lets work with other programs end before the records close. */
+  server.finish = () => Promise.all([tasks.stop(), post.send()]);
+  server.working = () => tasks.busy() || post.busy();
   return server;
 }
 
@@ -195,8 +244,10 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const store = openStore(demo ? ':memory:' : join(home, 'portal.sqlite'));
   if (demo) store.write(() => seed(createEngine(store.tables), store.tables));
   const port = Number(process.env.PORTAL_PORT || (demo ? 4431 : 4430)), origin = demo ? '' : process.env.PORTAL_ORIGIN;
-  const server = serve({ store, home, demo, origin });
-  server.once('close', () => store.close());
+  const server = serve({ store, home, demo, origin, env: process.env });
+  // The suite restarts the portal after an update, once nobody has a form open.
+  if (!demo) watchUpdates('Employee Portal', { busy: server.working })(server);
+  server.once('close', async () => { await server.finish(); store.close(); });
   server.once('error', e => {
     console.error(e.code === 'EADDRINUSE' ? 'Port ' + port + ' is in use. The portal may already be running. Otherwise set PORTAL_PORT.' : e.message);
     process.exitCode = 1;
@@ -205,6 +256,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   server.listen(port, '127.0.0.1', () => {
     const url = origin || 'http://127.0.0.1:' + server.address().port;
     console.log((demo ? 'Sample company. Everything resets when this window closes.\n' : 'Records: ' + home + '\n') + 'Open ' + url);
+    if (!demo && inSuite(import.meta.dirname)) requestStartupBackup();
     if (process.platform === 'win32' && process.argv.includes('--open')) spawn('explorer.exe', [url], { windowsHide: true }).unref();
   });
 }

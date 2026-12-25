@@ -13,7 +13,7 @@ seed(localEngine, localTables);
 let localLogin = 'ana';
 const localState = preview => {
   const me = localEngine.person(localLogin), out = localEngine.state(me, preview ?? undefined);
-  if (me.role === 'admin') { out.accounts = {}; out.backup = { sample: true }; }
+  if (me.role === 'admin') { out.accounts = {}; out.backup = { sample: true }; out.links = {}; }
   // The pages get a copy, as they would from a server.
   return JSON.parse(JSON.stringify({ ...out, demo: true }));
 };

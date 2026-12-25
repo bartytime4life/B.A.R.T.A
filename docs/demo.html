@@ -100,8 +100,9 @@ main { padding: 0 clamp(16px, 3vw, 40px) 60px; max-width: 1480px; width: 100%; o
 .wait { margin-top: var(--gap); }
 .wait h2 { margin-bottom: 10px; }
 .wait > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 10px; align-items: center; }
-.wait button { justify-content: start; gap: 12px; text-align: left; padding: 0 14px 0 0; min-height: 62px; overflow: hidden; }
-.wait button .i { align-self: stretch; box-sizing: border-box; width: 52px; height: auto; padding: 12px; background: var(--spark); color: var(--sparkink); }
+.wait a { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--ink); font-weight: 600; text-decoration: none; } .wait a:hover { border-color: var(--accent); color: var(--accent); }
+.wait button, .wait a { align-items: center; justify-content: start; gap: 12px; text-align: left; padding: 0 14px 0 0; min-height: 62px; overflow: hidden; }
+.wait button .i, .wait a .i { align-self: stretch; box-sizing: border-box; width: 52px; height: auto; padding: 12px; background: var(--spark); color: var(--sparkink); }
 .wait small { display: block; font-weight: 400; }
 .wait b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; }
 .home { columns: 2; column-gap: var(--gap); margin-top: var(--gap); }
@@ -153,6 +154,8 @@ main { padding: 0 clamp(16px, 3vw, 40px) 60px; max-width: 1480px; width: 100%; o
 .counter { padding: 6px 0; } .counter b { display: inline-block; font-size: 3.6rem; line-height: 1; margin-right: .2em; } .counter .plain { display: flex; justify-content: flex-start; flex-wrap: wrap; align-items: baseline; }
 .home .as-tiles .inside, .entries.as-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 165px), 1fr)); gap: 10px; }
 .tile { position: relative; } .tile > a, .tile .plain { display: block; width: 100%; height: 100%; min-height: 64px; padding: 11px 13px; border-radius: var(--r); background: var(--soft); color: var(--ink); text-decoration: none; line-height: 1.3; }
+.tile:has(.mini) strong { display: block; padding-right: 1.1em; } .panel header button.main .i { color: inherit; }
+.tile small b { display: block; color: var(--warn); }
 .tile strong { color: var(--accent); } .tile > a:hover, .tile .plain:hover { box-shadow: inset 0 0 0 2px var(--accent); }
 .mini { position: absolute; right: 2px; top: 2px; min-height: 30px; padding: 0 6px; border: 0; background: none; opacity: .55; } .mini:hover, .mini:focus { opacity: 1; }
 .home .as-gallery .inside, .entries.as-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 130px), 1fr)); gap: 14px; }
@@ -522,6 +525,21 @@ const choices = {
 };
 const publicFields = { phone: 'Phone', email: 'E-mail', shift: 'Shift', start: 'Work anniversary', boss: 'Manager' };
 
+// The other B.A.R.T.A apps. do: what an employee opens it for. The addresses are each app's own defaults.
+const suiteApps = [
+  { id: 'workflow', name: 'Workflow', do: 'My tasks', page: 'Workflow', port: 4370, sample: 4371 },
+  { id: 'training', name: 'Continuing Education & Training', do: 'My training', page: 'Training', port: 4400, sample: 4401 },
+  { id: 'maintenance', name: 'Maintenance', do: 'Report a machine', page: 'Maintenance', port: 4388, sample: 4389 },
+  { id: 'safety', name: 'Compliance & Safety', do: 'Inspections and incidents', page: 'Compliance & Safety', port: 4410, sample: 4411 },
+  { id: 'payroll', name: 'Payroll', do: 'Hours and paydays', page: 'Payroll', port: 4420, sample: 4421 },
+  { id: 'sales', name: 'Sales', do: 'Quotes and orders', page: 'Sales', port: 4360, sample: 4361 },
+  { id: 'desk', name: 'Production Demand Desk', do: 'What to build', page: 'Production Demand Desk', port: 4387, sample: 4386 },
+  { id: 'purchasing', name: 'Purchasing Manager', do: 'Buy something', page: 'Purchasing Manager', port: 4320, sample: 4321 },
+  { id: 'shipping', name: 'Shipping & Receiving', do: 'Trucks and deliveries', page: 'Shipping & Receiving', port: 4340, sample: 4341 },
+  { id: 'accounting', name: 'Accounting', do: 'Bills and the books', page: 'Ledger', port: 8766, sample: 8770, samplePath: '/demo' },
+  { id: 'operations', name: 'Operations', do: 'Do the records agree?', page: 'Operations', port: 4350, sample: 4351 },
+];
+
 // ---- engine.js
 // The rules of the portal: who sees what, who may change what, and what gets stored.
 // It knows nothing about files, HTTP or passwords, so the server (server.mjs) and
@@ -580,6 +598,8 @@ const unique = a => [...new Set(a)];
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 const reactions = ['👍', '❤️', '🎉', '😂', '💡', '🙏'];
+/** A request nobody has to act on any more. */
+const settled = (status, statuses) => status === statuses.at(-1) || ['Approved', 'Declined', 'Paid'].includes(status);
 const roles = { admin: 'Administrator', editor: 'Editor', member: 'Employee' };
 
 const defaultSettings = () => ({
@@ -592,6 +612,7 @@ const defaultSettings = () => ({
   groups: Object.fromEntries(groups.map(([id, name]) => [id, name])),
   show: Object.fromEntries(Object.keys(publicFields).map(k => [k, k !== 'start'])),
   pulseMin: 5, homeOrder: [],
+  mail: { alerts: false, requests: false },
   screen: { key: '', seconds: 12, site: '', clock: true, message: '' },
 });
 
@@ -600,14 +621,14 @@ function sectionFrom(type, more = {}) {
   return {
     type, name: t.name, icon: t.icon, group: t.group, intro: '', on: false,
     layout: t.layout ?? 'list', acts: [...t.acts ?? []], joinLabel: t.joinLabel ?? 'Sign up',
-    post: t.post ?? 'editors', approve: !!t.approve, ack: t.ack ?? 'off', anon: t.anon ?? 'off',
+    post: t.post ?? 'editors', approve: !!t.approve, ack: t.ack ?? 'off', anon: t.anon ?? 'off', tasks: false,
     home: !!t.home, homeCount: 3, wide: false, screen: !!t.board, review: t.review ?? 0,
     statuses: t.statuses ? [...t.statuses] : [], owners: [], audience: { sites: [], teams: [] }, ...more,
   };
 }
 
 /** @param tables {get(kind,id), put(kind,id,value), del(kind,id), all(kind)} */
-function createEngine(tables, { now = () => new Date() } = {}) {
+function createEngine(tables, { now = () => new Date(), notify = () => {} } = {}) {
   const { get, put, del, all } = tables;
   const today = () => localDay(now());
   const stamp = () => now().toISOString();
@@ -630,6 +651,8 @@ function createEngine(tables, { now = () => new Date() } = {}) {
   const isLive = i => i.state === 'live' && (!i.from || i.from <= today()) && (!i.until || i.until >= today());
   const seesItem = (u, s, i) => modeOf(s) === 'requests' ? canManage(u, s) || i.by === u.login
     : canManage(u, s) || (i.by && i.by === u.login) || (isLive(i) && inAudience(u, i.audience));
+  // A report without a name never leaves the portal: a task or an e-mail would show when it was sent.
+  const mayTell = s => modeOf(s) === 'requests' && s.anon === 'off';
   const fieldsOf = s => s.type === 'custom' ? s.fields : typeById[s.type].fields;
 
   function access(u, id) {
@@ -697,7 +720,7 @@ function createEngine(tables, { now = () => new Date() } = {}) {
     const open = viewer.role === 'admin' || viewer.login === u.login;
     const out = { login: u.login, name: u.name, title: u.title, team: u.team, site: u.site, askme: u.askme, photo: u.photo, active: u.active };
     for (const k of Object.keys(publicFields)) if (open || show[k]) out[k] = u[k];
-    if (open) Object.assign(out, { role: u.role, birthday: u.birthday, shareBirthday: u.shareBirthday, shift: u.shift });
+    if (open) Object.assign(out, { role: u.role, birthday: u.birthday, shareBirthday: u.shareBirthday, shift: u.shift, workflow: u.workflow ?? '' });
     return out;
   }
   function celebrations(set) {
@@ -833,6 +856,7 @@ function createEngine(tables, { now = () => new Date() } = {}) {
       post: pick(x.post, ['editors', 'everyone'], 'who can post'), approve: !!x.approve,
       ack: pick(x.ack, ['off', 'choose', 'always'], 'when to confirm reading'),
       anon: old.type === 'speakup' ? 'always' : mode === 'requests' ? 'off' : pick(x.anon, ['off', 'choice', 'always'], 'when names are left out'),
+      tasks: mode === 'requests' && old.type !== 'speakup' && !!x.tasks,
       home: !!x.home, homeCount: whole(x.homeCount, 1, 12, 'Entries on the home page'), wide: !!x.wide, screen: mode === 'posts' && !!x.screen,
       review: whole(x.review, 0, 36, 'The review interval'),
       statuses: mode === 'requests' ? lines(x.statuses, 'the steps', 10) : [],
@@ -884,6 +908,7 @@ function createEngine(tables, { now = () => new Date() } = {}) {
       groups: Object.fromEntries(groups.map(([id, name]) => [id, text(object(x.groups)[id], 'a group name', 40) || name])),
       show: Object.fromEntries(Object.keys(publicFields).map(k => [k, !!object(x.show)[k]])),
       homeOrder: unique(list(x.homeOrder, 200, 'the order')).filter(id => get('section', id)),
+      mail: { alerts: !!object(x.mail).alerts, requests: !!object(x.mail).requests },
       pulseMin: whole(x.pulseMin, 5, 50, 'The smallest number of answers'),
       screen: { key: old.screen.key, seconds: whole(sc.seconds, 5, 120, 'Seconds per page'), site: sc.site || '', clock: !!sc.clock, message: text(sc.message, 'the screen message', 200) },
     };
@@ -911,6 +936,11 @@ function createEngine(tables, { now = () => new Date() } = {}) {
       take('shift', v => v ? pick(v, set.shifts.map(t => t.id), 'a shift') : '');
       take('start', v => { need(!v || isDay(v), 'Check the start date.'); return v || ''; });
       take('active', v => !!v);
+      take('workflow', v => {
+        const name = text(v, 'the Workflow username', 64).toLowerCase(), other = name && all('user').find(p => p.workflow === name && p.login !== old.login);
+        need(!other, other?.name + ' already has that Workflow username.', 409);
+        return name;
+      });
       take('boss', v => {
         if (!v) return '';
         need(person(v), 'Choose a manager from the list.');
@@ -947,7 +977,26 @@ function createEngine(tables, { now = () => new Date() } = {}) {
   const open = i => need(isLive(i), 'This entry is not open right now.');
 
   const adminOnly = {
-    settings(u, x) { put('meta', 'settings', cleanSettings(x.settings, u)); log(u, 'Changed the settings'); },
+    settings(u, x) {
+      const before = settings().mail.alerts, next = cleanSettings(x.settings, u);
+      // Alerts from before the switch are old news.
+      if (next.mail.alerts && !before) alertsToSend();
+      put('meta', 'settings', next);
+      log(u, 'Changed the settings');
+    },
+    'suite-tiles'(u, x) {
+      const s = sections().find(s => s.type === 'apps' && s.id === 'apps');
+      const known = new Set(all('item').filter(i => i.section === s.id).map(i => i.data.link));
+      for (const a of list(x.apps, 30, 'the apps')) {
+        const data = cleanData(u, s, { title: a?.title, link: a?.link, note: a?.note }, {}, true);
+        if (known.has(data.link)) continue;
+        known.add(data.link);
+        const id = newId();
+        put('item', id, { id, section: s.id, data, by: u.login, at: stamp(), edited: newId(8), state: 'live', from: '', until: '', audience: { sites: [], teams: [] }, pin: false, must: false, round: 1, reviewed: today() });
+      }
+      if (!s.on) put('section', s.id, { ...s, on: true });
+      log(u, 'Added app tiles');
+    },
     blueprint(u, x) {
       const b = blueprints.find(b => b.id === x.id);
       need(b, 'Choose a starting point.');
@@ -1045,7 +1094,7 @@ function createEngine(tables, { now = () => new Date() } = {}) {
       if (x.prefs) next.prefs = {
         pins: unique(list(p.pins ?? [], 60, 'your favorites')).filter(id => get('section', id)),
         hide: unique(list(p.hide ?? [], 60, 'your hidden cards')).filter(id => get('section', id)),
-        size: pick(p.size ?? 'normal', ['normal', 'large', 'larger'], 'a text size'), tone: pick(p.tone ?? '', ['', 'light', 'dark'], 'light or dark'),
+        size: pick(p.size ?? 'normal', ['normal', 'large', 'larger'], 'a text size'), tone: pick(p.tone ?? '', ['', 'light', 'dark'], 'light or dark'), noMail: !!p.noMail,
       };
       put('user', u.login, next);
     },
@@ -1082,7 +1131,9 @@ function createEngine(tables, { now = () => new Date() } = {}) {
         item.status = s.statuses[0];
         if (anon) reply.code = item.code = newId(16);
       }
+      if (old?.mailed) item.mailed = old.mailed;
       put('item', item.id, item);
+      if (requests && mayTell(s)) notify('request', { to: handlers(s).filter(l => l !== u.login), section: s.name });
       // Nothing about an entry without a name goes into the log.
       if (!item.anon && !requests && manage) log(u, old ? 'Changed' : 'Posted', data.title + ' · ' + s.name);
       return reply;
@@ -1184,7 +1235,11 @@ function createEngine(tables, { now = () => new Date() } = {}) {
         need(manage, 'Only the people who handle these can change the status.', 403);
         put('item', i.id, { ...i, status: pick(x.status, s.statuses, 'a status') });
       }
-      if (x.text) addNote(i.id, manage && i.by !== u.login ? u.login : i.by, manage && i.by !== u.login ? 'staff' : 'sender', x.text);
+      const staff = manage && i.by !== u.login;
+      if (x.text) addNote(i.id, staff ? u.login : i.by, staff ? 'staff' : 'sender', x.text);
+      if (!mayTell(s)) return;
+      if (staff && (x.text || (x.status !== undefined && x.status !== i.status))) notify('answer', { to: [i.by], section: s.name });
+      else if (!staff && x.text) notify('message', { to: handlers(s).filter(l => l !== u.login), section: s.name });
     },
     track(u, x) {
       const code = String(x.code ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -1195,8 +1250,26 @@ function createEngine(tables, { now = () => new Date() } = {}) {
     },
   };
 
+  const handlers = s => all('user').filter(p => p.active && (s.owners.length ? s.owners.includes(p.login) : isAdmin(p))).map(p => p.login);
+  /** Alerts that are showing and have not been sent yet, each with the people it is for. Marks them as sent. */
+  function alertsToSend() {
+    const out = [];
+    for (const s of sections()) if (s.on && s.type === 'alerts') for (const i of all('item')) {
+      if (i.section !== s.id || !isLive(i) || i.mailed === i.round) continue;
+      put('item', i.id, { ...i, mailed: i.round });
+      out.push({ title: i.data.title, level: i.data.level, body: i.data.body, contact: i.data.contact ?? '',
+        to: all('user').filter(p => p.active && inAudience(p, s.audience) && inAudience(p, i.audience)).map(p => p.login) });
+    }
+    return out;
+  }
+  /** Requests that should have a task in Workflow right now. Says which section, never who or what. */
+  const openRequests = () => sections().filter(s => s.on && s.tasks && mayTell(s)).flatMap(s =>
+    all('item').filter(i => i.section === s.id && !settled(i.status, s.statuses)).map(i => ({ id: i.id, section: s.name })));
+
+  const linkedToWorkflow = () => all('user').some(p => p.active && p.workflow);
+
   return {
-    ready, settings, person, screen, seesFile, state, today,
+    ready, settings, person, screen, alertsToSend, openRequests, linkedToWorkflow, seesFile, state, today,
     /** First start: company, first administrator and a starting point. */
     begin(x, login) {
       need(!ready(), 'Setup has already finished.', 409);
@@ -1298,7 +1371,7 @@ function seed(engine, tables) {
   add('ana', 'events', { title: 'Blood drive', date: day(20), time: '09:00', end: '14:00', place: 'Mill Street lot', places: 24 });
   for (const [title, value, target, unit, better, note] of [['Orders on time', 96.4, 95, '%', 'Higher', 'Best month since spring'], ['First-pass quality', 98.1, 98.5, '%', 'Higher', 'Line 3 fixture is being replaced'], ['Scrap', 1.8, 2, '%', 'Lower', ''], ['Average dock wait', 34, 25, 'min', 'Lower', 'Dock 3 repair']]) add('ana', 'numbers', { title, value, target, unit, better, note });
   add('grace', 'streak', { title: 'a recordable injury', date: day(-143), best: 212 });
-  for (const [title, link, note] of [['See my pay stub', 'https://example.com/payroll', 'Opens the payroll provider'], ['Clock in', 'https://example.com/time', 'Time clock'], ['Orders and quotes', 'http://127.0.0.1:4360', 'Sales'], ['My tasks', 'http://127.0.0.1:4370', 'Workflow'], ['Report a machine', 'http://127.0.0.1:4388', 'Maintenance'], ['My training', 'http://127.0.0.1:4400', 'Courses and renewals']]) add('ana', 'apps', { title, link, note });
+  for (const [title, link, note] of [['See my pay stub', 'https://example.com/payroll', 'Opens the payroll provider'], ['Clock in', 'https://example.com/time', 'Time clock'], ['Orders and quotes', 'http://127.0.0.1:4361', 'Sales'], ['My tasks', 'http://127.0.0.1:4371', 'Workflow'], ['Report a machine', 'http://127.0.0.1:4389', 'Maintenance'], ['My training', 'http://127.0.0.1:4401', 'Courses and renewals']]) add('ana', 'apps', { title, link, note });
   add('chloe', 'shifts', { title: 'Early shift, line 2', date: day(4), time: '06:00', end: '14:30', places: 1, body: 'My daughter’s recital. I can take any late shift that week.' });
   add('ben', 'shifts', { title: 'Saturday inventory count', date: day(9), time: '07:00', end: '12:00', places: 4, body: 'Overtime rate. Breakfast included.' });
   for (const [n, title, price, body] of [[0, 'Chicken pozole with cornbread', '$6', 'Corn, chili. Vegetarian on request.'], [1, 'Baked ziti', '$6', 'Gluten, milk'], [4, 'Taco bar', '$7', 'Corn, milk, soy'], [5, 'Lentil soup and grilled cheese', '$5', 'Gluten, milk']]) add('grace', 'menu', { title, date: day(n), time: '11:30', price, body });
@@ -1352,7 +1425,7 @@ seed(localEngine, localTables);
 let localLogin = 'ana';
 const localState = preview => {
   const me = localEngine.person(localLogin), out = localEngine.state(me, preview ?? undefined);
-  if (me.role === 'admin') { out.accounts = {}; out.backup = { sample: true }; }
+  if (me.role === 'admin') { out.accounts = {}; out.backup = { sample: true }; out.links = {}; }
   // The pages get a copy, as they would from a server.
   return JSON.parse(JSON.stringify({ ...out, demo: true }));
 };
@@ -1492,7 +1565,7 @@ function applyCss(root) {
 // Everything an employee sees: home, section pages, entries, directory.
 
 /** Shared by every view. app.js fills it after each load. */
-const app = { S: null, fileUrl: id => '/files/' + encodeURIComponent(id), filter: {}, tab: {}, comments: {}, find: '' };
+const app = { S: null, fileUrl: id => '/files/' + encodeURIComponent(id), filter: {}, tab: {}, comments: {}, find: '', suite: [] };
 
 const sectionOf = id => app.S.sections.find(s => s.id === id);
 const itemOf = id => app.S.items.find(i => i.id === id);
@@ -1580,6 +1653,9 @@ function answer(s, i, full) {
   return out;
 }
 
+/** A tile may point deeper into an app than its front page. */
+const sameApp = (a, b) => { try { return new URL(a).origin === new URL(b).origin; } catch { return false; } };
+
 // ---- One entry in a list, by layout
 function entry(s, i, compact) {
   const link = (inner, cls) => '<button type="button" class="' + cls + '" data-do="open" data-id="' + i.id + '">' + inner + '</button>';
@@ -1595,7 +1671,8 @@ function entry(s, i, compact) {
     }
     case 'counter': return '<article class="entry counter">' + link('<b>' + (d.date ? Math.max(0, daysBetween(d.date, app.S.today)) : '–') + '</b><span>days since ' + esc(d.title.replace(/^days (since|without)\s*/i, '')) + '</span>', 'plain') + (d.best ? '<small>Best run ' + esc(number(d.best)) + ' days</small>' : '') + extra + '</article>';
     case 'tiles': {
-      const inner = '<strong>' + esc(d.title) + '</strong><small>' + esc(d.note ?? plain(d.body, 60)) + '</small>';
+      const down = d.link && app.suite.some(a => a.open === false && sameApp(a.url, d.link));
+      const inner = '<strong>' + esc(d.title) + '</strong><small>' + esc(d.note ?? plain(d.body, 60)) + (down ? '<b>Not running right now</b>' : '') + '</small>';
       return '<article class="entry tile">' + (d.link && !s.acts.includes('steps') ? '<a href="' + esc(d.link) + '" target="_blank" rel="noopener noreferrer">' + inner + '</a>' + (i.manage ? on(i, '', 'open', { ic: 'edit', cls: 'mini', 'aria-label': 'Change ' + d.title }) : '') : link(inner, 'plain')) + extra + '</article>';
     }
     case 'dates': return '<article class="entry dated' + (d.date && d.date < app.S.today ? ' past' : '') + '">' + (d.date ? dateBlock(d.date) : '') + '<div>' + link('<strong>' + esc(d.title) + '</strong>', 'title') +
@@ -1630,6 +1707,8 @@ function todo() {
   }
   return out.sort((a, b) => (b[1][0] === 'R') - (a[1][0] === 'R'));
 }
+/** Open tasks this person has in the suite's Workflow app. */
+const ownTasks = () => app.S.preview ? [] : app.S.tasks?.list ?? [];
 function toHandle() {
   const out = { pending: [], requests: [], stale: [], chase: [] };
   for (const i of app.S.items) {
@@ -1637,7 +1716,7 @@ function toHandle() {
     const s = sectionOf(i.section);
     if (!s?.on) continue;
     if (i.state === 'pending') out.pending.push(i);
-    if (busy(s) && i.status !== s.statuses.at(-1) && !['Approved', 'Declined', 'Paid'].includes(i.status)) out.requests.push(i);
+    if (busy(s) && !settled(i.status, s.statuses)) out.requests.push(i);
     if (i.live && i.reviewBy && i.reviewBy <= app.S.today) out.stale.push(i);
     if (i.live && i.must) out.chase.push(i);
   }
@@ -1705,9 +1784,11 @@ function homeCard(s) {
 function homeView() {
   const { S } = app, set = S.settings, h = new Date().getHours(), first = S.me.name.split(' ')[0];
   const hello = set.greeting === 'none' ? set.company : set.greeting === 'custom' && set.welcome ? set.welcome.replaceAll('{name}', first) : (h < 5 ? 'Still up, ' : h < 12 ? 'Good morning, ' : h < 18 ? 'Good afternoon, ' : 'Good evening, ') + first;
-  const wait = todo(), hidden = S.me.prefs.hide?.length;
+  const wait = todo(), tasks = ownTasks(), all = wait.length + tasks.length, hidden = S.me.prefs.hide?.length;
   return '<div class="hero' + (set.cover ? ' photo' : '') + '">' + (set.cover ? '<img src="' + esc(app.fileUrl(set.cover)) + '" alt="">' : '') + '<div><h1>' + esc(hello) + '</h1><p>' + esc(day(S.today, { weekday: 'long', month: 'long' })) + (set.tagline ? ' · ' + esc(set.tagline) : '') + '</p>' + dayline() + '</div></div>' +
-    (wait.length ? '<section class="wait" aria-label="Waiting for you"><h2>' + (wait.length === 1 ? 'One thing needs you' : wait.length + ' things need you') + '</h2><div>' + wait.slice(0, 6).map(([i, what, ic]) => '<button type="button" data-do="open" data-id="' + i.id + '">' + icon(ic) + '<span><b>' + esc(i.data.title) + '</b><small>' + esc(what) + '</small></span></button>').join('') + (wait.length > 6 ? '<p class="hint">and ' + (wait.length - 6) + ' more after these</p>' : '') + '</div></section>' : '') +
+    (all ? '<section class="wait" aria-label="Waiting for you"><h2>' + (all === 1 ? 'One thing needs you' : all + ' things need you') + '</h2><div>' + wait.slice(0, 6).map(([i, what, ic]) => '<button type="button" data-do="open" data-id="' + i.id + '">' + icon(ic) + '<span><b>' + esc(i.data.title) + '</b><small>' + esc(what) + '</small></span></button>').join('') + (wait.length > 6 ? '<p class="hint">and ' + (wait.length - 6) + ' more after these</p>' : '') +
+      tasks.slice(0, 6).map(t => '<a href="' + esc(app.S.tasks.url) + '" target="_blank" rel="noopener noreferrer">' + icon('check') + '<span><b>' + esc(t.title) + '</b><small>Workflow' + (t.due ? ', ' + (t.due < S.today ? 'was due ' : 'due ') + esc(day(t.due.slice(0, 10))) : '') + '</small></span></a>').join('') +
+      (tasks.length > 6 ? '<p class="hint">and ' + (tasks.length - 6) + ' more in Workflow</p>' : '') + '</div></section>' : '') +
     '<div class="home" data-columns="' + set.columns + '">' + homeSections().map(homeCard).join('') + '</div>' + (hidden ? '<p class="hint">You hid ' + hidden + (hidden === 1 ? ' card. ' : ' cards. ') + button('Show them again', 'unhide', { cls: 'link' }) + '</p>' : '');
 }
 /** A confirmed alert stays on the home page and leaves the others. An emergency stays everywhere. */
@@ -1821,7 +1902,7 @@ const navGroups = () => groups.map(([id]) => [id, app.S.settings.groups[id], app
 // ---- setup.js
 // Setup: everything an administrator can change, plus the page for entries that wait for an editor.
 
-const tabs = { look: 'Look', sections: 'Sections', home: 'Home page', people: 'People', places: 'Company', screen: 'Break-room screen', transfer: 'Backup and transfer', log: 'History' };
+const tabs = { look: 'Look', sections: 'Sections', home: 'Home page', people: 'People', places: 'Company', screen: 'Break-room screen', suite: 'B.A.R.T.A', transfer: 'Backup and transfer', log: 'History' };
 const set = () => app.S.settings;
 const option = (v, label, now) => '<option value="' + esc(v) + '"' + (String(v) === String(now ?? '') ? ' selected' : '') + '>' + esc(label) + '</option>';
 const select = (name, options, now, more = '') => '<select name="' + name + '" ' + more + '>' + options.map(([v, l]) => option(v, l, now)).join('') + '</select>';
@@ -1829,7 +1910,7 @@ const check = (name, label, on, hint = '', more = '') => '<label class="switch">
 const segmented = (key, all) => '<fieldset class="segments"><legend>' + { font: 'Typeface', corners: 'Corners', tone: 'Light or dark', density: 'Spacing', columns: 'Columns on the home page' }[key] + '</legend>' + Object.entries(all).map(([v, l]) => '<label><input type="radio" name="' + key + '" value="' + v + '"' + (String(set()[key]) === v ? ' checked' : '') + '><span>' + l + '</span></label>').join('') + '</fieldset>';
 
 function setupView(tab) {
-  const body = { look: lookTab, sections: sectionsTab, home: homeTab, people: peopleTab, places: placesTab, screen: screenTab, transfer: transferTab, log: logTab }[tab];
+  const body = { look: lookTab, sections: sectionsTab, home: homeTab, people: peopleTab, places: placesTab, screen: screenTab, suite: suiteTab, transfer: transferTab, log: logTab }[tab];
   return '<header class="page"><div><h1>' + icon('gear') + 'Setup</h1></div><div class="tools">' + button('Preview as an employee', 'preview', { ic: 'eye' }) + '</div></header><nav class="tabs" aria-label="Setup">' +
     Object.entries(tabs).map(([k, l]) => '<a href="#setup-' + k + '"' + (k === tab ? ' aria-current="page"' : '') + '>' + l + '</a>').join('') + '</nav>' + body();
 }
@@ -1856,7 +1937,7 @@ function sectionsTab() {
       button('Options', 'section-edit', { v: s.id }) + '<label class="toggle"><input type="checkbox" data-toggle="' + s.id + '"' + (s.on ? ' checked' : '') + ' aria-label="' + esc(s.name) + '"><i></i></label></div>').join('') + '</section>'; }).join('');
 }
 const audienceText = a => [a.sites.map(x => placeName('sites', x)).join(' or '), a.teams.map(x => placeName('teams', x)).join(' or ')].filter(Boolean).join(', ');
-const facts = s => esc([s.home && 'Home page', s.screen && s.mode === 'posts' && 'Screen', s.mode === 'posts' && s.post === 'everyone' && (s.approve ? 'Everyone posts, you approve' : 'Everyone posts'), s.review && 'Checked every ' + s.review + ' months', audienceText(s.audience) && 'For ' + audienceText(s.audience), s.owners.length && 'Run by ' + s.owners.map(nameOf).join(', ')].filter(Boolean).join(' · '));
+const facts = s => esc([s.home && 'Home page', s.screen && s.mode === 'posts' && 'Screen', s.mode === 'posts' && s.post === 'everyone' && (s.approve ? 'Everyone posts, you approve' : 'Everyone posts'), s.review && 'Checked every ' + s.review + ' months', audienceText(s.audience) && 'For ' + audienceText(s.audience), s.tasks && 'Tasks in Workflow', s.owners.length && 'Run by ' + s.owners.map(nameOf).join(', ')].filter(Boolean).join(' · '));
 
 function homeTab() {
   const { S } = app, order = set().homeOrder, rank = s => order.includes(s.id) ? order.indexOf(s.id) : 1000 + s.order;
@@ -1874,7 +1955,7 @@ const personForm = p => {
   const s = set(), place = (key, label, field) => '<label>' + esc(label) + select(field, [['', 'None'], ...s[key].map(x => [x.id, x.name])], p?.[field]) + '</label>', people = app.S.people.filter(o => o.active && o.login !== p?.login);
   return '<form data-form="person" data-id="' + esc(p?.login ?? '') + '" class="fields two"><header class="all"><h2>' + (p ? esc(p.name) : 'Add a person') + '</h2></header><label>Full name<input name="name" required maxlength="80" value="' + esc(p?.name) + '"></label>' + (p ? '' : '<label>Username<input name="login" required pattern="[a-zA-Z0-9_.\\-]{2,48}" autocapitalize="none" autocomplete="off"></label>') +
     '<label>Job title<input name="title" maxlength="80" value="' + esc(p?.title) + '"></label><label>Role' + select('role', Object.entries(roles), p?.role ?? 'member') + '</label>' + place('teams', s.words.team, 'team') + place('sites', s.words.site, 'site') + place('shifts', 'Shift', 'shift') + '<label>Reports to' + select('boss', [['', 'Nobody'], ...people.map(o => [o.login, o.name])], p?.boss) + '</label><label>First day of work<input type="date" name="start" value="' + esc(p?.start) + '"></label><label>Phone<input name="phone" maxlength="40" value="' + esc(p?.phone) + '"></label><label>E-mail<input name="email" type="email" maxlength="120" value="' + esc(p?.email) + '"></label>' +
-    '<p class="hint all">Employees read and take part. Editors also publish in every section without its own owners. Administrators change everything here and can read requests and reports.</p>' + (p ? check('active', 'Can sign in', p.active, 'Switch off when someone leaves. What they posted stays.') : '') + '<footer class="all"><button class="main">Save</button>' + (p?.active && !app.S.demo ? button('New start code', 'code', { id: p.login }) : '') + '</footer></form>';
+    (p ? '<label>Username in Workflow <small>optional</small><input name="workflow" maxlength="64" autocapitalize="none" autocomplete="off" value="' + esc(p.workflow) + '"></label><p class="hint">Shows this person’s own open Workflow tasks on their home page.</p>' : '') + '<p class="hint all">Employees read and take part. Editors also publish in every section without its own owners. Administrators change everything here and can read requests and reports.</p>' + (p ? check('active', 'Can sign in', p.active, 'Switch off when someone leaves. What they posted stays.') : '') + '<footer class="all"><button class="main">Save</button>' + (p?.active && !app.S.demo ? button('New start code', 'code', { id: p.login }) : '') + '</footer></form>';
 };
 
 const placeRows = (key, label, shifts) => '<fieldset class="rows" data-rows="' + key + '"><legend>' + esc(label) + '</legend>' + [...set()[key], {}].map(p => '<div data-id="' + esc(p.id) + '"><label class="sr">Name</label><input data-part="name" maxlength="60" value="' + esc(p.name) + '" placeholder="' + (p.id ? '' : 'Add another') + '" aria-label="Name">' + (shifts ? '<input type="time" data-part="from" value="' + esc(p.from ?? '07:00') + '" aria-label="Starts"><input type="time" data-part="to" value="' + esc(p.to ?? '15:30') + '" aria-label="Ends">' : '') + (p.id ? button('', 'row-remove', { ic: 'close', 'aria-label': 'Remove ' + p.name }) : '') + '</div>').join('') + '</fieldset>';
@@ -1891,6 +1972,19 @@ function screenTab() {
     (c.key ? '<div class="linkbox"><input readonly id="screen-url" aria-label="Screen link" value="' + esc(app.screenUrl(c.key)) + '">' + button('Copy', 'copy', { v: 'screen-url' }) + '</div><p class="hint">Whoever has this link sees the screen. If it gets around, make a new one and the old one stops.</p>' : '') +
     '<div class="tools">' + button('Show it here', 'screen-open', { ic: 'screen', cls: 'main' }) + button(c.key ? 'Make a new link' : 'Make a link for the TV', 'screen-link') + (c.key ? button('Switch the link off', 'screen-link', { v: 'off' }) : '') + '</div></section>' +
     '<form class="panel form" data-auto="settings"><div class="fields two"><label>Seconds per page<input type="number" name="screen.seconds" min="5" max="120" value="' + c.seconds + '"></label><label>Where it hangs' + select('screen.site', [['', 'Any site'], ...s.sites.map(x => [x.id, x.name])], c.site) + '</label><label class="all">Message along the bottom<input name="screen.message" maxlength="200" value="' + esc(c.message) + '"></label></div>' + check('screen.clock', 'Show the time', c.clock) + '<p class="hint">On the screen now: ' + (esc(shown.map(x => x.name).join(', ')) || 'nothing') + '. Change this under Sections, Options.</p></form>';
+}
+
+const ago = at => at ? new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+function suiteTab() {
+  const { S } = app, tiles = S.sections.find(s => s.id === 'apps'), wf = S.links?.workflow, mail = S.links?.mail, made = S.items.filter(i => i.section === 'apps');
+  const missing = app.suite.filter(a => !made.some(i => i.data.link && sameApp(a.url, i.data.link)));
+  const off = (what, words) => '<p>' + (S.demo ? 'The sample company is never connected, so nothing leaves it.' : 'Not connected. ' + words) + '</p>' + (S.demo ? '' : '<p class="hint">The steps are in docs/setup.md, under “' + what + '”. They need the computer the portal runs on, because a password belongs to them.</p>');
+  return '<section class="panel"><header><h2>The other apps</h2>' + (missing.length ? button(missing.length === app.suite.length ? 'Add a tile for each' : 'Add ' + missing.length + ' missing', 'suite-tiles', { ic: 'plus', cls: 'main' }) : '') + '</header><p class="hint pad">A tile on the home page opens the app. Each app keeps its own accounts, so people sign in there with the username they have in it.' + (tiles ? ' Change or remove tiles under <a href="#s-apps">' + esc(tiles.name) + '</a>.' : '') + '</p>' +
+    (app.suite.map(a => '<div class="setting">' + icon('puzzle') + '<div><strong>' + esc(a.name) + '</strong><small>' + esc(a.url) + '</small></div>' + (a.open === undefined ? '' : a.open ? '<span class="badge ok">Running</span>' : '<span class="badge warn">Not running</span>') + (missing.includes(a) ? '' : '<span class="badge">Has a tile</span>') + '</div>').join('') || '<p class="hint pad">' + (S.demo ? 'The page in one file cannot look for other apps. The portal on your computer lists them here.' : 'No app has an address that other computers can open. docs/setup.md says how to give them one.') + '</p>') + '</section>' +
+    '<section class="panel form"><h2>Workflow tasks</h2>' + (wf?.enabled ? '<p>' + (wf.issue ? '<b>' + esc(wf.issue) + '.</b> The portal tries again every minute.' : wf.last ? 'Connected. Last contact ' + esc(ago(wf.last)) + '.' : 'Connecting…') + '</p><p>' + wf.open + ' open ' + (wf.open === 1 ? 'task' : 'tasks') + ' from here' + (wf.waiting ? ', ' + wf.waiting + ' still to send' : '') + '. New ones go to the duty ' + esc(wf.duty) + '.</p>' : off('Workflow', 'With Workflow connected, a request becomes a task, and people see their own tasks on the home page.')) +
+      '<p class="hint">Choose which requests become tasks under Sections, Options. Now: ' + (esc(S.sections.filter(s => s.on && s.tasks).map(s => s.name).join(', ')) || 'none') + '. Reports without a name never do.</p></section>' +
+    '<form class="panel form" data-auto="settings"><h2>E-mail</h2>' + (mail?.enabled ? '<p>' + (mail.issue ? '<b>' + esc(mail.issue) + '</b> ' : '') + 'Sent from ' + esc(mail.from) + (mail.last ? '. Last one ' + esc(ago(mail.last)) : '') + (mail.waiting ? '. ' + mail.waiting + ' waiting' : '') + '.</p>' + button('Send me a test', 'mail-test') : off('E-mail', 'With a mail server, alerts and news about requests also reach people who are not looking at the portal.')) +
+      check('mail.alerts', 'Send alerts by e-mail', set().mail.alerts, 'The full text goes to everyone the alert is for who has an address in their profile.') + check('mail.requests', 'Tell people when a request is waiting or answered', set().mail.requests, 'Only the section is named. What was written stays in the portal. Reports without a name never send anything.') + '</form>';
 }
 
 function transferTab() {
@@ -1919,7 +2013,7 @@ function sectionForm(s) {
     (posts ? '<h3>How it looks and what people can do</h3><div class="fields two"><label>Layout' + select('layout', Object.entries(layouts), s.layout) + '</label><label>Text on the sign-up button<input name="joinLabel" maxlength="40" value="' + esc(s.joinLabel) + '"></label></div>' + boxes('acts', acts.map(a => [a, abilities[a]]), s.acts) : '') +
     '<h3>Who</h3><div class="fields two">' + (posts ? '<label>Who can post' + select('post', [['editors', 'Editors and owners'], ['everyone', 'Everyone']], s.post) + '</label><label>Names on entries' + select('anon', [['off', 'Always shown'], ['choice', 'The writer can leave it out'], ['always', 'Never stored']], s.anon) + '</label>' + check('approve', 'An editor approves entries from employees first', s.approve) : '') +
     (auto ? '' : '<fieldset class="all"><legend>' + (busy(s) ? 'Who handles these. Choose none for administrators only' : 'Owners. Choose none for all editors') + '</legend>' + boxes('owners', app.S.people.filter(p => p.active).map(p => [p.login, p.name]), s.owners) + '</fieldset>') + audienceFields(s.audience) + '</div>' +
-    (busy(s) ? '<div class="fields"><label>Steps, one per line. The first is the start, the last means finished<textarea name="statuses" rows="4">' + esc(s.statuses.join('\n')) + '</textarea></label></div>' + (s.anon === 'always' ? '<p class="hint">Reports here never store a name. That cannot be switched off.</p>' : '') : '') +
+    (busy(s) ? '<div class="fields"><label>Steps, one per line. The first is the start, the last means finished<textarea name="statuses" rows="4">' + esc(s.statuses.join('\n')) + '</textarea></label></div>' + (s.anon === 'always' ? '<p class="hint">Reports here never store a name, and never become a task or an e-mail. That cannot be switched off.</p>' : check('tasks', 'Make a task in Workflow for each open request', s.tasks, 'It names this section and nothing else, and closes when the request is settled. Connect Workflow under Setup, B.A.R.T.A.')) : '') +
     '<h3>Where it shows</h3>' + check('home', 'On the home page', s.home) + (auto && s.mode === 'people' ? '' : '<div class="fields two"><label>Entries on the home page<input type="number" name="homeCount" min="1" max="12" value="' + s.homeCount + '"></label>' + check('wide', 'Full width on the home page', s.wide) + '</div>') + (posts ? check('screen', 'On the break-room screen', s.screen) : '') +
     (posts ? '<h3>Keeping it true</h3><div class="fields two"><label>Ask people to confirm they read it' + select('ack', [['off', 'Never'], ['choose', 'When the editor asks for it'], ['always', 'Every entry']], s.ack) + '</label><label>Remind editors to check entries' + select('review', [[0, 'Never'], [3, 'Every 3 months'], [6, 'Every 6 months'], [12, 'Every year'], [24, 'Every 2 years']], s.review) + '</label></div>' : '') +
     '<footer><button class="main">Save</button>' + (custom || s.id !== s.type ? button('Remove section', 'section-remove', { v: s.id, cls: 'danger' }) : '') + '</footer></form>';
@@ -2081,6 +2175,15 @@ function say(text, bad) {
   noticeTimer = setTimeout(() => { notice.textContent = ''; }, bad ? 8000 : 3500);
 }
 
+/** Which of the suite's apps are running. The page is drawn first and does not wait for this. */
+async function look() {
+  if (local || !app.S) return;
+  try { const next = await call('/api/suite'); if (JSON.stringify(next) !== JSON.stringify(app.suite)) { app.suite = next; if (!dialog.open) render(); } } catch { /* The tiles work without it. */ }
+}
+// After an update the suite restarts the portal, once no form is open. Unsent requests are never stored for this.
+globalThis.suiteEditor = { busy: () => dirty || (dialog.open && !!sheet.querySelector('form:not([data-form=comment], [data-form=reply])')) || [...document.querySelectorAll('form textarea')].some(b => b.value && b.checkVisibility() && !b.closest('[data-form=places]')) };
+addEventListener('suite-reconnected', () => location.reload());
+
 // ---- Drawing
 const route = () => decodeURIComponent(location.hash.slice(1)) || 'home';
 const keyOf = el => el?.id && el.id !== 'dialog' ? '#' + CSS.escape(el.id) : el?.dataset?.do ? '[data-do="' + el.dataset.do + '"]' + ['id', 'v', 'by', 's'].filter(k => el.dataset[k] !== undefined).map(k => '[data-' + k + '="' + CSS.escape(el.dataset[k]) + '"]').join('')
@@ -2095,7 +2198,7 @@ function draw(el, html) {
 function render() {
   const S = app.S;
   if (!S) return;
-  const set = S.settings, here = route(), wait = todo().length, h = toHandle(), handle = h.pending.length + h.requests.length + h.stale.length;
+  const set = S.settings, here = route(), wait = todo().length + ownTasks().length, h = toHandle(), handle = h.pending.length + h.requests.length + h.stale.length;
   dress(document.documentElement, set, S.me.prefs.tone || (set.tone === 'auto' ? '' : set.tone));
   document.documentElement.dataset.size = S.me.prefs.size ?? 'normal';
   document.title = set.name + ' · ' + set.company;
@@ -2170,7 +2273,7 @@ const meView = () => {
     '<label>Phone<input name="phone" maxlength="40" value="' + esc(m.phone) + '"></label><label>E-mail<input name="email" type="email" maxlength="120" value="' + esc(m.email) + '"></label><label class="all">Ask me about<input name="askme" maxlength="200" placeholder="Forklifts, Spanish, sourdough" value="' + esc(m.askme) + '"></label>' +
     '<label>Birthday, month and day<span class="inline">' + select('bmonth', [['', '–'], ...Array.from({ length: 12 }, (_, n) => [String(n + 1).padStart(2, '0'), new Date(2024, n, 1).toLocaleDateString(undefined, { month: 'long' })])], m.birthday?.slice(0, 2)) + select('bday', [['', '–'], ...Array.from({ length: 31 }, (_, n) => [String(n + 1).padStart(2, '0'), n + 1])], m.birthday?.slice(3), 'aria-label="Day"') + '</span></label><label class="switch"><input type="checkbox" name="shareBirthday"' + (m.shareBirthday ? ' checked' : '') + '><span>Show my birthday to coworkers<small>Never the year. Off until you switch it on.</small></span></label>' +
     '<div class="upload all"><span><b>Photo</b></span><input type="hidden" name="photo" value="' + esc(m.photo) + '"><span class="state"></span>' + button('Remove', 'file-clear', m.photo ? {} : { hidden: true }) + '<label class="filebutton">Upload<input type="file" accept="image/png,image/jpeg,image/webp" data-upload="photo"></label></div>' +
-    '<label>Text size' + select('size', [['normal', 'Normal'], ['large', 'Large'], ['larger', 'Larger']], m.prefs.size) + '</label><label>Light or dark' + select('tone', [['', 'As the portal sets it'], ['light', 'Light'], ['dark', 'Dark']], m.prefs.tone) + '</label><footer class="all"><button class="main">Save</button>' + (S.demo ? '' : button('Change password', 'password') + button('Sign out', 'logout')) + '</footer></form>';
+    '<label>Text size' + select('size', [['normal', 'Normal'], ['large', 'Large'], ['larger', 'Larger']], m.prefs.size) + '</label><label>Light or dark' + select('tone', [['', 'As the portal sets it'], ['light', 'Light'], ['dark', 'Dark']], m.prefs.tone) + '</label><label class="switch all"><input type="checkbox" name="mail"' + (m.prefs.noMail ? '' : ' checked') + '><span>E-mail me when something is waiting or answered<small>If your company switched e-mail on. An emergency always reaches you.</small></span></label><footer class="all"><button class="main">Save</button>' + (S.demo ? '' : button('Change password', 'password') + button('Sign out', 'logout')) + '</footer></form>';
 };
 
 // ---- Signing in
@@ -2194,11 +2297,12 @@ async function start() {
       if (brand.setup) return gate('begin');
       if (brand.setup === false) return draw(root, '<main class="gate"><p>This portal is not set up yet.</p></main>');
       const res = await fetch('/api');
-      if (res.status === 401) return brand.demo ? (app.S = await post({ action: 'demo-as', login: 'ana' }), render()) : gate();
+      if (res.status === 401) return brand.demo ? (app.S = await post({ action: 'demo-as', login: 'ana' }), render(), look()) : gate();
       if (!res.ok) throw Error('The portal could not open. Try again.');
       app.S = await res.json();
     } else app.S = await load();
     render();
+    look();
   } catch (e) { draw(root, '<main class="gate"><p>' + esc(e.message) + '</p>' + button('Try again', 'retry', { cls: 'main' }) + '</main>'); }
 }
 const trackView = (code, r) => () => '<header><p class="crumb">' + esc(r.section) + '</p><h2>' + esc(r.title) + '</h2><p><span class="badge">' + esc(r.status) + '</span></p></header><div class="talk">' + (r.talk.map(n => '<div class="' + (n.side === 'staff' ? 'staff' : '') + '"><b>' + (n.side === 'staff' ? 'Reply' : 'You') + '</b> <small>' + esc(n.day) + '</small><p>' + esc(n.text) + '</p></div>').join('') || '<p class="hint">No reply yet.</p>') + '</div><form data-form="track" class="fields"><input type="hidden" name="code" value="' + esc(code) + '"><label>Add something, still without your name<textarea name="text" rows="3" required maxlength="4000"></textarea></label><button class="main">Send</button></form>';
@@ -2225,6 +2329,8 @@ const clicks = {
   // Setup
   blueprints: () => openSheet(blueprintForm, true), gallery: () => openSheet(galleryView, true), 'section-edit': d => openSheet(() => sectionForm(sectionOf(d.v)), true),
   async 'section-add'(d) { const r = await act({ action: 'section-add', type: d.v }); if (r) { openSheet(() => sectionForm(sectionOf(r.id)), true); say('Added. Set it up here.'); } },
+  async 'suite-tiles'() { await act({ action: 'suite-tiles', apps: app.suite.filter(a => !app.S.items.some(i => i.section === 'apps' && i.data.link && sameApp(a.url, i.data.link))).map(a => ({ title: a.title, link: a.url, note: a.name })) }, 'The tiles are on the home page.'); },
+  'mail-test': () => act({ action: 'mail-test' }, 'Sent. The line above says if the mail server refused it.'),
   async 'section-remove'(d) { if (await act({ action: 'section-remove', id: d.v }, 'Removed.')) close(true); },
   move(d) { const s = sectionOf(d.v), all = app.S.sections, mates = all.filter(x => x.group === s.group).map(x => x.id), next = swap(mates, d.v, d.by); let n = 0; act({ action: 'order', ids: all.map(x => x.group === s.group ? next[n++] : x.id) }); },
   'home-move'(d) { const rank = s => { const o = app.S.settings.homeOrder; return o.includes(s.id) ? o.indexOf(s.id) : 1000 + s.order; }; const ids = app.S.sections.filter(s => s.on && s.home && s.type !== 'alerts').sort((a, b) => rank(a) - rank(b)).map(s => s.id); act({ action: 'settings', settings: { homeOrder: swap(ids, d.v, d.by) } }); },
@@ -2242,7 +2348,7 @@ const clicks = {
   async copy(d) { const el = document.getElementById(d.v); el.select(); try { await navigator.clipboard.writeText(el.value); say('Copied.'); } catch { say('Press Ctrl+C or Command+C to copy.'); } },
   download(d) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$('#handover').value], { type: 'text/plain' })); a.download = d.v; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, print: () => print(),
 };
-const reload = async () => { try { app.S = await load(); render(); } catch (e) { say(e.message, true); } };
+const reload = async () => { try { app.S = await load(); render(); look(); } catch (e) { say(e.message, true); } };
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-do]');
   if (el && clicks[el.dataset.do]) { if (el.tagName === 'A') e.preventDefault(); clicks[el.dataset.do](el.dataset, el); }
@@ -2292,11 +2398,11 @@ function peopleRows(source, set, taken) {
   });
 }
 const forms = {
-  async begin(f) { app.S = await post({ action: 'begin', ...values(f) }); location.hash = 'setup-look'; render(); say('Your portal is ready. Start with how it looks.'); },
-  async login(f) { app.S = await post({ action: 'login', ...values(f) }); render(); }, async redeem(f) { app.S = await post({ action: 'redeem', ...values(f) }); render(); clicks.me(); },
+  async begin(f) { app.S = await post({ action: 'begin', ...values(f) }); location.hash = 'setup-look'; render(); look(); say('Your portal is ready. Start with how it looks.'); },
+  async login(f) { app.S = await post({ action: 'login', ...values(f) }); render(); look(); }, async redeem(f) { app.S = await post({ action: 'redeem', ...values(f) }); render(); look(); clicks.me(); },
   async track(f) { const v = values(f), r = await post({ action: 'track', ...v }); openSheet(trackView(v.code, r.reply.report)); if (v.text) say('Added.'); },
   async password(f) { if (await act({ action: 'password', ...values(f) }, 'Password changed. Other devices are signed out.')) close(true); },
-  async me(f) { const v = values(f); if ((v.bmonth === '') !== (v.bday === '')) return say('Choose both a month and a day.', true); if (await act({ action: 'me', person: { phone: v.phone, email: v.email, askme: v.askme, photo: v.photo, birthday: v.bmonth ? v.bmonth + '-' + v.bday : '', shareBirthday: !!v.shareBirthday }, prefs: { ...app.S.me.prefs, size: v.size, tone: v.tone } }, 'Saved.')) close(true); },
+  async me(f) { const v = values(f); if ((v.bmonth === '') !== (v.bday === '')) return say('Choose both a month and a day.', true); if (await act({ action: 'me', person: { phone: v.phone, email: v.email, askme: v.askme, photo: v.photo, birthday: v.bmonth ? v.bmonth + '-' + v.bday : '', shareBirthday: !!v.shareBirthday }, prefs: { ...app.S.me.prefs, size: v.size, tone: v.tone, noMail: !v.mail } }, 'Saved.')) close(true); },
   async entry(f, submitter) {
     const v = values(f), s = sectionOf(f.dataset.section), data = {}, x = { action: 'save', section: s.id, id: f.dataset.id || undefined, was: f.dataset.was, data };
     for (const [k, value] of Object.entries(v)) if (k.startsWith('d.')) data[k.slice(2)] = value;
@@ -2321,6 +2427,7 @@ const forms = {
     for (const k of ['name', 'group', 'intro', 'icon', 'layout', 'joinLabel', 'post', 'anon', 'statuses', 'ack', 'review', 'homeCount', 'titleLabel']) if (v[k] !== undefined) x[k] = v[k];
     if (s.mode === 'posts') Object.assign(x, { acts: many(f, 'acts'), approve: !!v.approve, screen: !!v.screen });
     if (f.querySelector('[name=owners]')) x.owners = many(f, 'owners');
+    if (f.querySelector('[name=tasks]')) x.tasks = !!v.tasks;
     if (s.type === 'custom') x.fields = [...f.querySelectorAll('.fieldrow')].map(r => ({ key: r.dataset.key || undefined, label: $('[data-part=label]', r).value, type: $('[data-part=type]', r).value, need: $('[data-part=need]', r).checked, options: $('[data-part=options]', r).value }));
     if (await act({ action: 'section', id: s.id, section: x }, 'Saved.')) close(true);
   },

@@ -1,4 +1,4 @@
-// Takes the pictures in the guides from the sample. Needs Playwright, like browser.mjs.
+// Takes the pictures in the guides from the sample, and prints docs/brief.pdf from docs/brief.html. Needs Playwright, like browser.mjs.
 import { createRequire } from 'node:module';
 import { serve } from '../server.mjs';
 import { openStore } from '../store.mjs';
@@ -8,7 +8,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const store = openStore(); store.write(() => seed(createEngine(store.tables), store.tables));
 const server = serve({ store, demo: true }); await new Promise(r => server.listen(0, '127.0.0.1', r));
 const url = 'http://127.0.0.1:' + server.address().port, browser = await chromium.launch();
-const open = async (width, height, more = {}) => { const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2, ...more }); await page.clock.install(); await page.clock.setFixedTime(new Date(new Date().setHours(9, 20, 0, 0))); await page.goto(url); await page.waitForSelector('.home'); return page; };
+const open = async (width, height, more = {}) => { const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2, ...more }); await page.route('**/api/suite', r => r.fulfill({ json: [] })); await page.clock.install(); await page.clock.setFixedTime(new Date(new Date().setHours(9, 20, 0, 0))); await page.goto(url); await page.waitForSelector('.home'); return page; };
 const shot = (page, name) => page.screenshot({ path: new URL('../docs/images/' + name + '.png', import.meta.url).pathname });
 const page = await open(1360, 900);
 await page.selectOption('[data-demo]', 'luis'); await page.waitForSelector('text=Good morning, Luis'); await shot(page, 'home');
@@ -17,4 +17,5 @@ await page.evaluate(() => { location.hash = 'setup-look'; }); await page.waitFor
 await page.locator('input[name=look][value=mill]').check({ force: true }); await page.evaluate(() => { location.hash = 'setup-screen'; }); await page.locator('[data-do=screen-open]').click(); await page.waitForSelector('.slide');
 for (let n = 0; n < 20 && !await page.locator('.figures').count(); n++) await page.keyboard.press('ArrowRight'); await shot(page, 'screen');
 const phone = await open(390, 844, { colorScheme: 'dark' }); await phone.selectOption('[data-demo]', 'luis'); await phone.waitForSelector('text=Good morning, Luis'); await shot(phone, 'phone');
+const brief = await browser.newPage(); await brief.goto(new URL('../docs/brief.html', import.meta.url).href); await brief.pdf({ path: new URL('../docs/brief.pdf', import.meta.url).pathname, format: 'Letter', printBackground: true });
 await browser.close(); server.closeAllConnections(); server.close(); store.close();

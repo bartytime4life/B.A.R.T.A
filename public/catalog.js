@@ -269,3 +269,18 @@ export const choices = {
   columns: { 1: 'One column', 2: 'Two columns', 3: 'Three columns' },
 };
 export const publicFields = { phone: 'Phone', email: 'E-mail', shift: 'Shift', start: 'Work anniversary', boss: 'Manager' };
+
+// The other B.A.R.T.A apps. do: what an employee opens it for. The addresses are each app's own defaults.
+export const suiteApps = [
+  { id: 'workflow', name: 'Workflow', do: 'My tasks', page: 'Workflow', port: 4370, sample: 4371 },
+  { id: 'training', name: 'Continuing Education & Training', do: 'My training', page: 'Training', port: 4400, sample: 4401 },
+  { id: 'maintenance', name: 'Maintenance', do: 'Report a machine', page: 'Maintenance', port: 4388, sample: 4389 },
+  { id: 'safety', name: 'Compliance & Safety', do: 'Inspections and incidents', page: 'Compliance & Safety', port: 4410, sample: 4411 },
+  { id: 'payroll', name: 'Payroll', do: 'Hours and paydays', page: 'Payroll', port: 4420, sample: 4421 },
+  { id: 'sales', name: 'Sales', do: 'Quotes and orders', page: 'Sales', port: 4360, sample: 4361 },
+  { id: 'desk', name: 'Production Demand Desk', do: 'What to build', page: 'Production Demand Desk', port: 4387, sample: 4386 },
+  { id: 'purchasing', name: 'Purchasing Manager', do: 'Buy something', page: 'Purchasing Manager', port: 4320, sample: 4321 },
+  { id: 'shipping', name: 'Shipping & Receiving', do: 'Trucks and deliveries', page: 'Shipping & Receiving', port: 4340, sample: 4341 },
+  { id: 'accounting', name: 'Accounting', do: 'Bills and the books', page: 'Ledger', port: 8766, sample: 8770, samplePath: '/demo' },
+  { id: 'operations', name: 'Operations', do: 'Do the records agree?', page: 'Operations', port: 4350, sample: 4351 },
+];
