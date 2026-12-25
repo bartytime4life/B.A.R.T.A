@@ -108,8 +108,9 @@ export function createServer(store, publicOrigin) {
         cookie(store.first(v), 28800);
         return send(200, {});
       }
-      if (path === "/api/sign-in") {
-        const opened = store.signIn(v);
+      if (path === "/api/sign-in" || path === "/api/recover") {
+        const opened =
+          path === "/api/recover" ? store.recover(v) : store.signIn(v);
         if (token) store.signOut(token);
         cookie(opened, 28800);
         return send(200, {});

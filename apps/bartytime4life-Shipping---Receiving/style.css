@@ -433,3 +433,5 @@ section.card:focus {
 .toc li {
   margin: 4px 8px;
 }
+
+.code { font: 600 20px/1.5 ui-monospace, Consolas, monospace; user-select: all; }
