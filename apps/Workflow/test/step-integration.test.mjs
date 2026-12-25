@@ -311,3 +311,58 @@ test('an order without a planned need is due by its delivery date', () => {
     assert.equal(find(read(s),kind + ':PO-4008').due,'2027-01-09');
   }
 });
+
+test('shared approval counts name the next person instead of guessing', () => {
+  const s = demoSnapshot();
+  const states = [[[],false,'approve:','Review purchase order',/0 of 2 approvals/], [['u-1'],false,'approve:','Give the next approval',/1 of 2 approvals.*different person/],
+    [['u-1','u-2'],true,'issue:','Issue approved order',/not issued/]];
+  let before;
+  for (const [approvers,approved,prefix,title,detail] of states) {
+    revise(s,'PO-4008',{status:'pending_approval',approvers,approved,approvals_required:2});
+    const work = read(s), step = find(work,prefix + 'PO-4008');
+    assert.equal(step.title,title);
+    assert.match(step.detail,detail);
+    assert.doesNotMatch(JSON.stringify(step),/u-1|u-2/);
+    assert.equal(work.steps.filter(x => x.key.endsWith(':PO-4008') && ['approve','issue'].includes(x.kind)).length,1);
+    if (before && before.key !== step.key) assert.equal(work.settled(before),true);
+    before = step;
+  }
+  revise(s,'PO-4008',{status:'issued'});
+  assert.equal(read(s).settled(before),true);
+});
+
+test('a stock count is one task for all its items and ends when no item names it', () => {
+  const s = demoSnapshot();
+  const [a,b] = [...new Set(s.events.filter(e => e.type === 'item').map(e => e.id))];
+  revise(s,a,{counts_to_approve:['CNT-7']});
+  revise(s,b,{counts_to_approve:['CNT-7','<b>']});
+  const work = read(s), counts = work.steps.filter(x => x.kind === 'count');
+  assert.deepEqual(counts.map(x => [x.key,x.duty]),[['count:CNT-7','purchase_approver']]);
+  assert.match(counts[0].detail,new RegExp(a + '.*' + b));
+  for (const id of [a,b]) revise(s,id,{counts_to_approve:undefined});
+  const later = read(s);
+  assert.equal(later.steps.some(x => x.kind === 'count'),false);
+  assert.equal(later.settled(counts[0]),true);
+  s.feeds.purchasing.state = 'invalid';
+  assert.equal(read(s).settled(counts[0]),false);
+});
+
+test('units left to build become work two weeks before the start', () => {
+  const s = demoSnapshot(), run = (start_date,finish_date,qty = 4) => ({qty,start_date,finish_date});
+  const build = () => find(read(s),'build:DS-2002');
+  assert.equal(build(),undefined);
+  revise(s,'DS-2002',{builds:[run('2026-12-21','2026-12-28'),run('2026-12-28','2027-01-04',2)]});
+  assert.deepEqual([build().title,build().duty,build().due,build().early],['Build finished goods','planner','2026-12-21',false]);
+  assert.match(build().detail,/^6 × .* left to build for a sale/);
+  const step = build();
+  revise(s,'DS-2002',{builds:[run('2027-01-11','2027-01-18')]});
+  assert.equal(build().early,true);
+  revise(s,'DS-2002',{builds:[run(null,null)]});
+  assert.equal(build().title,'Find room in the production plan');
+  assert.equal(build().severity,'high');
+  revise(s,'DS-2002',{builds:[run('soon',null)]});
+  assert.equal(build(),undefined);
+  assert.equal(read(s).settled(step),false);
+  revise(s,'DS-2002',{builds:undefined});
+  assert.equal(read(s).settled(step),true);
+});

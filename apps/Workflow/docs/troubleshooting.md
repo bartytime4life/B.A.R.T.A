@@ -112,6 +112,7 @@ Every task that comes from the other apps returns by itself. Notes, hand-overs, 
 | **Somebody already has this task.** | A manager can hand it over |
 | **Take this task before you close it.** | Select **Take this task** first |
 | There are far too many tasks after connecting | That is common on the first day, because old loose ends appear too. Close the ones that no longer matter with **Close anyway** and a short reason. They stay closed unless their records change |
+| **Repair the list of waiting orders** | Workflow cannot read `sales/waiting.json` in the shared folder. Check that Sales uses the same folder, then open Sales, which writes the list again |
 | **Replace the Sales export** | The file in `WORKFLOW_SALES_CSV` is missing, is not an original export or belongs to another site. [Export it again](setup.md#add-a-sales-export) |
 | Something you expected is not there | Look in [what creates a task](tasks.md). Workflow lists only what the apps share |
 

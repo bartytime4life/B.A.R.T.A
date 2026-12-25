@@ -38,7 +38,8 @@ const avatar = name => `<span class="avatar tone${name.charCodeAt(0) % 5}" aria-
 
 const pages = { mine:'My work', all:'All work', orders:'Order progress', connections:'Connections', team:'Team' };
 const apps = { desk:'Production Demand Desk', purchasing:'Purchasing Manager', shipping:'Shipping & Receiving',
-  ledger:'Ledger', operations:'Operations', sales:'Sales' };
+  ledger:'Ledger', operations:'Operations', sales:'Sales', maintenance:'Maintenance', safety:'Compliance & Safety',
+  training:'Continuing Education & Training', payroll:'Payroll', portal:'Employee Portal', barta:'B.A.R.T.A' };
 const access = { manager:'Manager', member:'Member', viewer:'Read only' };
 let data, page = 'mine', filter = 'open', query = '', duty = '', view = 'list', rowsBy = 'duty', active, busy = false, editing = false, timer;
 const canWrite = () => data.user.role !== 'viewer';
@@ -381,12 +382,21 @@ function saleRows() {
 
 function connections() {
   const about = {
-    sales:`${data.feeds.sales?.references ?? 0} distinct order references in Demand Desk. ${data.feeds.sales?.records != null ? data.feeds.sales.records + ' rows in the optional export. Check its site and date in Sales.' : 'Pending bookings can also be checked with an optional Sales CSV.'}`,
+    sales:`${data.feeds.sales?.references ?? 0} distinct order references in Demand Desk. ${data.feeds.sales?.waiting != null ? data.feeds.sales.waiting + ' confirmed in Sales and waiting to be sent.' : data.feeds.sales?.records != null ? data.feeds.sales.records + ' rows in the optional export. Check its site and date in Sales.' : 'Orders that were not sent yet appear when Sales shares its list or you add an export.'}`,
     desk:'Sales, returns and the parts each sale needs.', purchasing:'Purchase requests, orders, receipts and vendors.',
     shipping:'Arrivals at the dock and shipments that left.', ledger:'Vendor bills for shared orders. Customer invoices and credits stay private to Ledger, so people confirm those here.',
     operations:data.feeds.operations?.computed ? 'Workflow ran the included Operations checks on the latest shared files. No summary was written.' : 'Problems from the latest saved Operations check. Run Operations with --watch to save one each night.'
   };
-  const label = { linked:'Linked via Desk', exported:'Export loaded', missing:'No files', verified:'Files verified', invalid:'Check files', sample:'Sample' };
+  const more = { maintenance:'Machines, repairs and spare parts. Sends a task when somebody hands over a work order.',
+    safety:'Inspections, incidents and hazards. Sends a task when somebody asks for a review.',
+    training:'Courses and certificates. Sends a task for each training that is due.',
+    payroll:'Hours, pay and taxes. Keeps its records to itself.', portal:'News, forms and questions for the whole team.',
+    barta:'One page that starts every app and shows which ones are running.' };
+  const others = Object.keys(more).some(m => data.links[m]) ? `<h3 class="more">More apps in B.A.R.T.A</h3>
+    <p class="muted">These do not publish files for Workflow to read.</p>
+    <section class="grid connect">${Object.entries(more).filter(([m]) => data.links[m]).map(([m, note]) =>
+      `<div class="card info-card"><div class="between"><h3>${esc(apps[m])}</h3>${link(m, 'Open')}</div><p class="muted status">${note}</p></div>`).join('')}</section>` : '';
+  const label = { linked:'Linked via Desk', shared:'List shared', exported:'Export loaded', missing:'No files', verified:'Files verified', invalid:'Check files', sample:'Sample' };
   return `<p class="muted">Workflow reads the files each app publishes and never changes them. A verified feed describes saved files, not a live server check.</p>
     <section class="grid connect">${Object.entries(about).map(([m, note]) => {
       const f = data.feeds[m] ?? { state:'missing' };
@@ -398,6 +408,7 @@ function connections() {
         ${bills ? '<div class="message">Ledger has not shared any vendor bills yet, so missing bills are not listed.</div>' : ''}
         ${f.stale ? '<div class="message">The saved Operations summary is out of date. This queue uses a fresh check.</div>' : ''}</div>`;
     }).join('')}</section>
+    ${others}
     ${data.since ? `<p class="muted foot">Customer invoices and credits are listed for goods that moved on or after ${date(data.since)}.</p>` : ''}`;
 }
 function link(m, label, hash = '') {

@@ -10,10 +10,10 @@ const routes = {
 };
 
 export function integrate(snapshot, report, options) {
-  const { checkedReport = report, salesFile } = options;
+  const { checkedReport = report, salesFile, root } = options;
   const work = readWork(snapshot, checkedReport, {...options, live:report});
-  const projection = projectSuite(snapshot,report,salesFile);
-  const {orders,salesCount,salesExport} = projection;
+  const projection = projectSuite(snapshot,report,{root,salesFile});
+  const {orders,salesCount,salesExport,waiting} = projection;
   const lines = new Map(orders.map(row=>[row.id,row]));
   const byRef = Map.groupBy(orders.filter(row=>row.reference), row=>row.reference);
   const has = (app,type) => report.feeds[app]?.state === 'verified' && report.feeds[app].types.includes(type);
@@ -51,15 +51,17 @@ export function integrate(snapshot, report, options) {
     const {id,title,app,action,detail,refs,due,priority:severity,evidence} = task;
     const sales = [...new Set(refs.flatMap(ref=>lines.has(ref) ? [ref] : (byRef.get(ref) ?? []).map(row=>row.id)))];
     work.steps.push({key:id,kind,duty,title,app,action,detail,refs,due,severity,sales,
-      source:'step',confirm:['booking','promise','customer_return','vendor_return','vendor_credit'].includes(kind),
+      source:'step',confirm:!(kind === 'booking' && waiting?.state === 'loaded') && ['booking','promise','customer_return','vendor_return','vendor_credit'].includes(kind),
       basis:JSON.stringify([kind,due,detail,evidence]),waits:[],
       // One buyer task used to cover both halves of a vendor return.
       ...(kind === 'vendor_credit' && {splitFrom:id.replace('return-credit:','return:')})});
   }
   function settled(task) {
     switch (task.kind) {
-      // An export can be filtered. Disappearance alone cannot prove booking.
+      // Sales' own list is complete, so an order that left it was sent or
+      // cancelled. An export can be filtered and cannot prove that.
       case 'booking': {
+        if (waiting) return waiting.state === 'loaded' && !waiting.open.has(task.refs[0]);
         const ref = task.refs[0], stage = salesExport?.final?.get(ref);
         return stage === 'cancelled' || (stage === 'sent' && byRef.has(ref));
       }
@@ -69,7 +71,8 @@ export function integrate(snapshot, report, options) {
           return row && row.packed === 0 && row.remaining === 0;
         });
       case 'R11': return report.feeds[task.key.slice('finding:R11:'.length)]?.state === 'verified';
-      case 'publication': return task.key === 'feed:sales-export' ? salesExport?.state === 'loaded'
+      case 'publication': return task.key === 'feed:sales-waiting' ? waiting?.state !== 'invalid'
+        : task.key === 'feed:sales-export' ? salesExport?.state === 'loaded' || waiting?.state === 'loaded'
         : report.feeds[task.key.slice(5)]?.state === 'verified';
       case 'coverage': return task.key === 'coverage:receipt' ? has('purchasing','receipt') : has('shipping','shipment');
       case 'customer_return': case 'vendor_return': case 'vendor_credit': {
@@ -79,5 +82,5 @@ export function integrate(snapshot, report, options) {
       default: return work.settled(task);
     }
   }
-  return {...work,settled,salesCount,salesExport};
+  return {...work,settled,salesCount,salesExport,waiting};
 }

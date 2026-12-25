@@ -24,12 +24,14 @@ export const kinds = {
   submit:       { duty:'buyer', app:'purchasing', page:'Purchase orders', reads:['purchasing'], title:'Submit draft order' },
   approve:      { duty:'purchase_approver', app:'purchasing', page:'Approvals', reads:['purchasing'], title:'Review purchase order' },
   issue:        { duty:'buyer', app:'purchasing', page:'Purchase orders', reads:['purchasing'], title:'Check order approval and issue status' },
+  count:        { duty:'purchase_approver', app:'purchasing', page:'Counts', reads:['purchasing'], title:'Review stock count' },
   chase:        { duty:'buyer', app:'purchasing', page:'Purchase orders', reads:['purchasing','shipping'], title:'Chase late delivery' },
   receive:      { duty:'receiver', app:'purchasing', page:'Receiving', reads:['purchasing','shipping'], title:'Match a dock arrival' },
   bill:         { duty:'payables_clerk', app:'ledger', reads:['purchasing','ledger'], title:'Check for a missing bill link' },
   bill_hold:    { duty:'payables_clerk', app:'ledger', reads:['ledger'], title:'Resolve bill on hold' },
   bill_approve: { duty:'payment_approver', app:'ledger', reads:['ledger'], title:'Review the vendor bill match' },
   pay:          { duty:'payment_approver', app:'ledger', reads:['ledger'], title:'Verify the vendor bill balance' },
+  build:        { duty:'planner', app:'desk', reads:['desk'], title:'Build finished goods' },
   ship:         { duty:'shipper', app:'shipping', reads:['desk','shipping'], title:'Pack and ship sale' },
   send:         { duty:'shipper', app:'shipping', reads:['shipping'], title:'Send packed shipment' },
   invoice:      { duty:'payables_clerk', app:'ledger', reads:['shipping'], confirm:true, title:'Verify customer billing' },
@@ -43,20 +45,22 @@ const covered = new Set(['R02','R05','R15']);
 // A verified manifest can still be missing a previously published record type.
 const requiredTypes = {
   request:['material_requirement'], review:['requisition'], order:['requisition'],
-  submit:['purchase_order'], approve:['purchase_order'], issue:['purchase_order'], chase:['purchase_order'],
+  submit:['purchase_order'], approve:['purchase_order'], issue:['purchase_order'], count:['item'], chase:['purchase_order'],
   receive:['arrival','receipt'], bill:['receipt','vendor_invoice'], bill_hold:['vendor_invoice'],
-  bill_approve:['vendor_invoice'], pay:['vendor_invoice'], ship:['demand_signal','shipment'],
+  bill_approve:['vendor_invoice'], pay:['vendor_invoice'], build:['demand_signal'], ship:['demand_signal','shipment'],
   send:['shipment'], invoice:['shipment'], returned:['arrival','shipment','demand_signal'],
   credit:['arrival','shipment','demand_signal'], damaged:['arrival']
 };
 // Demand Desk plans many weeks ahead. Ask for parts this many days before the
 // order has to go out, so that work nobody can use yet stays off the list.
+// Builds appear this long before they should start, for the same reason.
 const requestWindow = 14;
 
 const active = new Set(['issued','in_transit','partially_received']);
 const arrivedAll = new Set(['received','closed_short']);
 const left = s => ['shipped','delivered'].includes(s.status);
 const unique = list => [...new Set(list.filter(Boolean))];
+const isoDate = d => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && new Date(d).toJSON()?.slice(0,10) === d;
 const units = (n, item) => `${n} × ${item || 'unlisted item'}`;
 const earliest = days => days.filter(Boolean).sort()[0] ?? null;
 const matches = (line, need) => need && line.mr === need.id && line.item === need.item;
@@ -151,7 +155,10 @@ export function readWork(snapshot, report, { today, since, live = report }) {
   const list = r => r.lines.map(l => units(l.qty, l.item)).join(', ');
   for (const r of requests) {
     const more = { due:release(r), refs:r.lines.filter(linkedNeed).map(l => l.mr), basis:list(r) };
-    if (r.status === 'requested') add('review', r.id, { ...more, detail:list(r) + ' requested.',
+    const needed = r.approvals_required, given = r.approvers?.length ?? 0;
+    const second = Number.isSafeInteger(needed) && given > 0 && given < needed;
+    if (r.status === 'requested') add('review', r.id, { ...more, basis:more.basis + (second ? ' ' + given : ''),
+      detail:list(r) + ' requested.' + (second ? ` It has ${given} of ${needed} approvals. A different person has to give the next one.` : ''),
       action:'Approve or reject the request in Purchasing Manager. The requester cannot approve it.' });
     if (['approved','sourcing'].includes(r.status)) add('order', r.id, { ...more, detail:list(r) + ' approved for purchase.',
       action:'Choose the vendor and create the order in Purchasing Manager.' });
@@ -186,12 +193,20 @@ export function readWork(snapshot, report, { today, since, live = report }) {
     const more = { refs:[o.requisition, ...o.lines.filter(linkedNeed).map(l => l.mr)], basis:list(o) };
     if (o.status === 'draft') add('submit', o.id, { ...more, due:orderDue(o), detail:`${list(o)} from ${from}.`,
       action:'Finish the draft and submit it for approval in Purchasing Manager.' });
-    // Legacy keys route the first review and the buyer's follow-up. Pending
-    // covers both an incomplete review and a fully approved, unissued order.
+    // Pending covers both an incomplete review and an approved order that was
+    // not issued. Purchasing says which one it is. Before it did, only the
+    // number of reviews was known, and those records are still read.
     if (o.status === 'pending_approval') {
-      const reviews = o.approvers.length;
-      add(reviews ? 'issue' : 'approve', o.id, { ...more, due:orderDue(o), basis:more.basis + ' ' + reviews,
-        detail:`${list(o)} from ${from}. Purchasing shows ${reviews} ${reviews === 1 ? 'review' : 'reviews'}. Final approval is unconfirmed.`,
+      const reviews = o.approvers.length, needed = o.approvals_required;
+      const known = typeof o.approved === 'boolean' && Number.isSafeInteger(needed) && needed > 0;
+      const what = `${list(o)} from ${from}.`, due = orderDue(o), basis = more.basis + ' ' + reviews;
+      if (known && o.approved) add('issue', o.id, { ...more, due, basis:basis + ' approved', title:'Issue approved order',
+        detail:what + ' Approved, but not issued to the vendor yet.', action:'Issue the order in Purchasing Manager and send it to the vendor.' });
+      else if (known) add('approve', o.id, { ...more, due, basis, title:reviews ? 'Give the next approval' : kinds.approve.title,
+        detail:`${what} It has ${reviews} of ${needed} ${needed === 1 ? 'approval' : 'approvals'}.` + (reviews ? ' A different person has to give the next one.' : ''),
+        action:'Approve or reject the order in Purchasing Manager. The person who submitted it cannot approve it.' });
+      else add(reviews ? 'issue' : 'approve', o.id, { ...more, due, basis,
+        detail:`${what} Purchasing shows ${reviews} ${reviews === 1 ? 'review' : 'reviews'}. Final approval is unconfirmed.`,
         action:'Check the required approvals and current order status in Purchasing Manager before any issue or vendor contact.' });
     }
     if (!active.has(o.status) || o.due_date >= today || !(verified('shipping') || feeds.shipping?.state === 'missing')) continue;
@@ -215,6 +230,15 @@ export function readWork(snapshot, report, { today, since, live = report }) {
       detail:note ? `${balance} for review. ${note}` : `${balance} still to come from ${from}.`,
       action:'Check dock arrivals and manual receipts before following up with the vendor on outstanding quantities.' });
   }
+
+  // Purchasing names a waiting count on each item whose quantity differs.
+  const counts = new Map();
+  for (const x of rows('item')) if (x.status === 'active' && Array.isArray(x.counts_to_approve)) {
+    for (const id of x.counts_to_approve) if (typeof id === 'string' && /^CNT-\d{1,9}$/.test(id)) counts.set(id, [...counts.get(id) ?? [], x.id]);
+  }
+  for (const [id, items] of counts) add('count', id, { basis:items.sort().join(' '),
+    detail:`The count differs from the records for ${items.slice(0, 5).join(', ')}${items.length > 5 ? ` and ${items.length - 5} more` : ''}. Stock stays as it was until someone decides.`,
+    action:'Approve or reject the count in Purchasing Manager. The person who counted cannot approve it.' });
 
   if (published('receipt')) for (const a of unposted) {
     const damaged = a.lines.filter(l => l.damaged_qty).map(l => units(l.damaged_qty, l.item)).join(', ');
@@ -251,6 +275,32 @@ export function readWork(snapshot, report, { today, since, live = report }) {
   // A cancelled sale can disappear from the outbound list while a conflicting
   // pack for it is still at the dock.
   for (const id of blocked) if (id.startsWith('DS-')) unclear.add('ship:' + id);
+  // Demand Desk lists what is left to build for each sale and forecast. Units
+  // without dates did not fit in its plan, so nobody would start them.
+  const building = new Map();
+  for (const s of rows('demand_signal')) {
+    if (!['draft','confirmed'].includes(s.status) || !Array.isArray(s.builds)) continue;
+    const runs = s.builds.filter(b => Number.isSafeInteger(b?.qty) && b.qty > 0 &&
+      [b.start_date, b.finish_date].every(d => d === null || isoDate(d)));
+    if (runs.length !== s.builds.length || !runs.length) { if (s.builds.length) unclear.add('build:' + s.id); continue; }
+    const total = runs.reduce((n, b) => n + BigInt(b.qty), 0n), start = earliest(runs.map(b => b.start_date));
+    const homeless = runs.filter(b => !b.start_date).reduce((n, b) => n + BigInt(b.qty), 0n);
+    building.set(s.id, total);
+    // A forecast without room in the plan is not a promise to anybody.
+    if (homeless && s.kind !== 'sale' && !start) { unclear.add('build:' + s.id); continue; }
+    const finish = runs.map(b => b.finish_date).filter(Boolean).sort().at(-1);
+    const overdue = homeless > 0n && s.kind === 'sale' || !!finish && finish > s.due_date && s.kind === 'sale';
+    add('build', s.id, { due:start ?? s.due_date, severity:overdue ? 'high' : 'medium',
+      title:homeless && s.kind === 'sale' ? 'Find room in the production plan' : kinds.build.title,
+      basis:runs.map(b => [b.qty, b.start_date, b.finish_date].join(' ')).join(', '),
+      waits:needs.filter(m => m.sources.includes(s.id) && ['open','requisitioned','ordered'].includes(m.status)).map(m => m.id),
+      detail:`${units(total, s.item)} left to build for ${s.kind === 'sale' ? 'a sale' : 'the forecast'} due ${s.due_date}.` +
+        (finish ? ` The plan has them ready in the week of ${finish}.` : '') +
+        (homeless && s.kind === 'sale' ? ` ${homeless} of them ${homeless === 1n ? 'has' : 'have'} no place in the plan.` : ''),
+      action:homeless && s.kind === 'sale' ? 'Check capacity, parts and any engineering hold in Demand Desk, then agree on a new date with Sales if it cannot be done.'
+        : 'Build the units, then record the build in Demand Desk under Inventory. The task finishes when the stock covers the demand.',
+      early:!(homeless && s.kind === 'sale') && !!start && start > addDays(today, requestWindow) });
+  }
   const cancelled = new Set(holds.filter(f => ['OPS01','OPS03'].includes(f.code)).flatMap(f => f.refs));
   for (const s of outbound) {
     if (s.remaining === null || blocked.has(s.id)) {
@@ -264,7 +314,8 @@ export function readWork(snapshot, report, { today, since, live = report }) {
     add('ship', s.id, { due:s.due, refs:s.refs, waits, basis:`${s.remaining} ${s.due}`,
       title:review ? 'Review the fulfillment decision' : kinds.ship.title,
       detail:`${units(s.remaining, s.item)} of ${s.qty} left to pack` +
-        (customerName.has(sale.customer) ? ` for ${customerName.get(sale.customer)}.` : '.'),
+        (customerName.has(sale.customer) ? ` for ${customerName.get(sale.customer)}.` : '.') +
+        (building.has(s.id) ? ` ${building.get(s.id)} still to be built.` : ''),
       action:review
         ? 'Review cancellations, returns and the customer’s decision before packing any replacement.'
         : 'Check finished stock and any holds before packing in Shipping & Receiving.' });
@@ -332,6 +383,8 @@ export function readWork(snapshot, report, { today, since, live = report }) {
       // Losing an entire record in an otherwise verified stream is not a
       // status change. Keep its work pending until the owner republishes it.
       const id = task.refs?.[0] ?? task.key.slice(task.kind.length + 1);
+      // A count has no record of its own. Its items stop naming it once it is decided.
+      if (task.kind === 'count') return published('item');
       const record = trace.at[id.split('-')[0]]?.get(id);
       if (!record) return false;
       // A direct decision from the owning app can end the task even if

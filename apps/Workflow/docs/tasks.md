@@ -14,7 +14,8 @@ Nobody types these tasks in, and nobody has to tick them off. The exceptions are
 | **Review parts coverage** | The same, but Purchasing’s history is incomplete. If a purchase line names a different item, the task appears at once | The same | The same |
 | **Create purchase order** | A purchase request is approved but not ordered | The request becomes an order | The day the order has to go out |
 | **Submit draft order** | A purchase order is still a draft | It is submitted or cancelled | The day the order has to go out, or its delivery date |
-| **Check order approval and issue status** | An order has at least one review but has not been issued | It is issued, rejected or cancelled | The day the order has to go out, or its delivery date |
+| **Issue approved order** | An order has every approval it needs but was not issued to the vendor | It is issued or cancelled | The day the order has to go out, or its delivery date |
+| **Check order approval and issue status** | An older Purchasing Manager, which does not say how many approvals an order needs, shares an order with at least one review | It is issued, rejected or cancelled | The day the order has to go out, or its delivery date |
 | **Chase late delivery** | An order is past its date and units are still missing. Undamaged goods already at the dock count as arrived | Everything arrived, the date moved, or the order was closed or cancelled | The order’s due date |
 | **Review the delivery balance** | The same, but some goods arrived damaged or the receipts are incomplete | The same | The same |
 | **Decide what to do with damaged goods** | Goods arrived damaged and no return to the vendor covers them | All the damaged units went back, or **you confirm** what was agreed | None |
@@ -29,8 +30,10 @@ Demand Desk plans many weeks ahead. Needs further away than 14 days are not on t
 
 | Task | Appears when | Finishes when | Due |
 | --- | --- | --- | --- |
-| **Review purchase request** | A purchase request waits for a decision | It is approved, rejected or withdrawn | The day the order has to go out |
-| **Review purchase order** | An order waits for its first review | Somebody reviews it. If it is still not issued, the buyer gets the next task | The day the order has to go out, or its delivery date |
+| **Review purchase request** | A purchase request waits for a decision. The task says how many approvals it has if it needs more than one | It is approved, rejected or withdrawn | The day the order has to go out |
+| **Review purchase order** | An order waits for its first approval | Somebody approves or rejects it. Once it has every approval, the buyer gets the next task | The day the order has to go out, or its delivery date |
+| **Give the next approval** | An order has an approval but needs another one, from a different person | The same | The same |
+| **Review stock count** | A finished count in Purchasing differs from the records | The count is approved or rejected | None |
 
 ## Receiver
 
@@ -46,6 +49,8 @@ Demand Desk plans many weeks ahead. Needs further away than 14 days are not on t
 
 | Task | Appears when | Finishes when | Due |
 | --- | --- | --- | --- |
+| **Build finished goods** | Demand Desk has units left to build for a sale or a forecast, and they should be started within 14 days | The stock covers the demand, or it is cancelled | The day the build should start |
+| **Find room in the production plan** | Units for a sale do not fit in Demand Desk’s plan, or engineering holds the product | Demand Desk has a place for them, or enough stock | The day the build should start, or the sale’s due date if no part of it is planned |
 | **Review customer return** | A customer sent goods back and Demand Desk has not counted them | Demand Desk counts the return | The day they came back |
 | **Requirement changed after ordering** | A need changed after its order went out | The quantity matches again, or someone closes it with the reason | None |
 
@@ -66,7 +71,14 @@ Demand Desk plans many weeks ahead. Needs further away than 14 days are not on t
 | **Check the delivery promise** | An order from Sales is due and not complete, has shipped only in part, or has a shipment problem | Everything has shipped, or **you confirm** what the customer was told | The order’s earliest due date |
 | **Confirm the customer’s return decision** | A customer return was counted | **You confirm** whether the customer wants a replacement or a credit | None |
 
-These need [a Sales export](setup.md#add-a-sales-export):
+These come from the list that Sales keeps in the shared folder:
+
+| Task | Appears when | Finishes when | Due |
+| --- | --- | --- | --- |
+| **Send SO-… to Demand Desk** | An order is confirmed in Sales and has not been sent | It is sent or cancelled | The order’s due date |
+| **Finish sending SO-… to Demand Desk** | Sending an order was interrupted | The same | The same |
+
+An older Sales does not keep that list. [A Sales export](setup.md#add-a-sales-export) gives you these instead:
 
 | Task | Appears when | Finishes when |
 | --- | --- | --- |
@@ -115,6 +127,7 @@ These come only from a report that [Operations](operations.md) saved with extra 
 | **Outbox failed verification** | An app’s shared files are damaged or incomplete. The task names the app | The files are complete again |
 | **Shipping feed unavailable**, or another app’s name | An app has not shared any files | It shares files. If you do not use that app, close the task and say so. It stays closed |
 | **Check receipt coverage**, **Check shipment coverage** | An app shares some records, but not the ones needed to follow deliveries | The missing records are shared |
+| **Repair the list of waiting orders** | The list that Sales keeps in the shared folder cannot be read | Sales has written it again |
 | **Replace the Sales export** | The Sales export cannot be read | A correct export is in place |
 | **Unknown vendor**, **Inactive item** and similar | A record names a vendor, item or account that does not exist or is no longer active | The record or the list is corrected |
 | **Identifier collision**, **Currency differs**, **Unit differs** | Two apps disagree about a number, a currency or a unit | The records agree |
@@ -148,7 +161,7 @@ Billing, customer credit and damaged goods tasks only cover goods that moved fro
 
 ### What Workflow cannot see
 
-Some facts are not shared by any app, so no task can be based on them: customer invoices and credits, how many approvals an order still needs, finished stock on the shelf, and builds. Workflow says so instead of guessing.
+Some facts are not shared by any app, so no task can be based on them: customer invoices and credits, finished stock on the shelf, and builds that only refill safety stock. Workflow says so instead of guessing.
 
 ### The same facts, one task
 
