@@ -130,4 +130,34 @@ This setting counts for every app in the suite that runs under your account. Res
 | Password length | 12 to 256 characters |
 | Ask Qwen | One question at a time, up to 3 minutes for an answer. 800 characters for the question and 2,400 for the excerpt |
 
+## Templates, signatures and email
+
+In **Paperwork**, a manager can create, edit or delete a plain-text template. Insert fields with the buttons under the editor. For example, a shipping confirmation could read "Please confirm shipment {{refs}} for sale {{sales}}. {{outcome}}". Up to 100 templates are supported, each with up to 6,000 characters. Missing fields display as (none). Check the completed document before signing. Submitted copies keep their original wording after a template changes.
+
+The assignee or a manager selects a template on the task and submits the review sheet. Managers sign by typing a name and accepting the signing statement. Workflow saves the account, time, typed name, statement and a SHA-256 digest of the submission. All Workflow users can read the internal sheet. Use **Print / Save PDF** for an internal copy, which includes review details.
+
+### Optional email
+
+Set these environment variables for the Workflow server and restart it. Use a dedicated sending account. Keep its password outside shared files and source control. The demo always has mail turned off.
+
+| Setting | Value |
+| --- | --- |
+| `WORKFLOW_MAIL_HOST` | SMTP server hostname. Leave unset to disable email |
+| `WORKFLOW_MAIL_PORT` | 465 for implicit TLS (default) or 587 for STARTTLS |
+| `WORKFLOW_MAIL_USER` and `WORKFLOW_MAIL_PASSWORD` | SMTP credentials |
+| `WORKFLOW_MAIL_FROM` | Approved sender address |
+| `WORKFLOW_MAIL_RECIPIENTS` | JSON mapping lowercase Workflow logins to addresses, for example `{"alex":"alex@example.test","sam":"sam@example.test"}` |
+| `WORKFLOW_PYTHON` | Python 3.11+ executable for SMTP. Defaults to python.exe on Windows and python3 elsewhere |
+| `WORKFLOW_EXTERNAL_SIGNING` | Set to 1 to allow managers to send signing links. Requires SMTP and `WORKFLOW_ORIGIN` |
+
+Mapped active managers receive review requests. The mapped submitter receives decisions and external signature receipts. Notifications contain the sheet number and status. Workflow queues them in its database and retries failed deliveries up to five total attempts. Check **Paperwork** for mapped users, queue counts and manual retry. An unmapped account receives no notification. A restart or restore after delivery can repeat a message.
+
+### Invite a signer
+
+From a signed custom sheet, check the document name and filled text, enter one email address, confirm sharing and send. Only those fields and the sheet number are available through the link. Any internal details you inserted into the template will be visible. The recipient needs access to the configured HTTPS address through your private network or VPN. Keep Workflow off the public internet.
+
+Anyone holding the link can sign once within 72 hours. The link identifies access to an invitation. It does not establish a person's legal identity. Workflow records the invited address, typed name, consent, timestamp and document digest. This is a typed electronic signature without a certificate or independent identity check. The invitation is sent immediately. If delivery fails, send a new invitation. Reissuing replaces the previous link. **Revoke link** cancels an outstanding invitation. Signed copies cannot be invited again.
+
+Before upgrading, back up Workflow. On startup it adds nullable columns to the events table. Templates, invitations and the queue use the existing settings table. After a restore, check for outstanding invitations and queued messages before enabling mail. To roll back, stop Workflow and restore the previous application and matching database backup. Retain a copy of newer records first.
+
 **Next:** [backups and updates](backup-and-updates.md).

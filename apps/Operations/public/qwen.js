@@ -9,7 +9,7 @@
     <dialog aria-labelledby="title">
       <header><div><small>Operations · LOCAL AI</small><h2 id="title">Ask Qwen</h2></div>
       <button class="plain" id="close" aria-label="Close and clear">✕</button></header>
-      <p>Only these two fields go to Ollama on the app server. No records will change.</p>
+      <p>Only these fields and fixed guidance go to local Ollama. No records will change.</p>
       <label for="excerpt">Excerpt · optional</label>
       <textarea id="excerpt" rows="3" maxlength="2400" placeholder="Select text before opening, or paste details here"></textarea>
       <label for="question">Question</label>
@@ -24,22 +24,25 @@
   const send=get('#send'), answer=get('article'), status=get('[role=status]');
   let request;
   get('.launch').onmousedown = e => e.preventDefault();
-  function openAssistant() {
-    const selected = window.getSelection()?.toString().trim() || '';
+  function openAssistant(button) {
+    const selected = button?.dataset?.summary || window.getSelection()?.toString().trim() || '';
+    excerpt.rows = button?.dataset?.code ? 6 : 3;
+    if (button?.dataset?.code) question.value = 'What could go wrong if someone overlooked a '+button.dataset.code+' finding? Explain the risk in one short sentence.';
     excerpt.value = selected.slice(0,2400);
     status.textContent = selected.length > 2400 ? 'Selection shortened to 2,400 characters.' : '';
     root.append(dialog);
     dialog.showModal();
     question.focus();
   }
-  get('.launch').onclick = openAssistant;
+  get('.launch').onclick = () => openAssistant();
   // The page launcher is inert while the app has a modal record open.
   const drawer = document.getElementById('drawer');
   drawer.addEventListener('mousedown', event => {
     if (event.target.closest('[data-ask-qwen]')) event.preventDefault();
   });
   drawer.addEventListener('click', event => {
-    if (event.target.closest('[data-ask-qwen]')) openAssistant();
+    const button=event.target.closest('[data-ask-qwen]');
+    if (button) openAssistant(button);
   });
   get('#example').onclick = () => { question.value = question.placeholder; question.focus(); };
   get('#close').onclick = () => dialog.close();
@@ -76,7 +79,7 @@
           data?.error || 'Qwen unavailable. Check sign-in and the local server.';
         return;
       }
-      answer.textContent = data.answer;
+      answer.textContent = data.rule ? 'Operations rule\n'+data.rule+'\n\nQwen\n'+data.answer : data.answer;
       answer.hidden = false;
       status.textContent = data.model + (data.truncated ? ' · Answer shortened' : ' · Suggested answer');
       answer.focus();

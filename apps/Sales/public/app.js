@@ -1,6 +1,8 @@
 import { ordersCsv } from './orders-csv.js';
 import { siteDay, dueSoon, booked, summarize, summaryCards, insights, lineProgress } from './insights.js';
 import { openHelp } from './help.js';
+import { openAssistant, isOpen } from './assistant.js';
+import { orderFacts, listFacts } from './facts.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const app = $('#app'), drawer = $('#drawer'), notice = $('#notice');
@@ -22,6 +24,7 @@ const icons = {
   logout:'M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5',
   send:'m3 3 19 9-19 9 3-9-3-9zm3 9h8',
   print:'M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1',
+  ask:'M4 4h16v12H11l-5 4v-4H4zM8 8.5h8M8 12h5',
   info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.5',
   shipping:'M2 17V5h12v12H8m6-9h4l4 5v4h-2m-6 0h2M8 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M20 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
   operations:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'
@@ -51,7 +54,7 @@ const canWrite = () => data.user.role !== 'viewer';
 // Keep the original controls and edit version while the new process authenticates
 // the owner. Never send a draft to the server or replay an interrupted submit.
 let parked;
-window.suiteEditor = {busy: () => busy};
+window.suiteEditor = {busy: () => busy || isOpen()};
 function requireLogin() {
   if (!data) return;
   if (drawer.open) {
@@ -240,6 +243,7 @@ function render() {
     <main>
       <div class="between heading"><div><p class="muted">${esc(site?.name||'Local workspace')} · USD</p><h1>${title}</h1></div>
         <div class="row">${tool('refresh','refresh','Refresh records')}
+        ${['orders','insights'].includes(page)?button('ask-list','Ask AI','','ask'):''}
         ${canWrite() && ['orders','customers'].includes(page)?button('new','New quote','primary','plus'):''}
         ${page==='team'?button('addMember','Add member','primary','plus'):''}</div>
       </div>
@@ -498,7 +502,7 @@ async function detail(id,preview=false) {
     ${preview?`<div class="i-preview no-print">${icon('insights')} Insights tour · Read only
       ${o.stage==='sent'?`<button class="link" data-action="evidence">${o.returns.length?'See return':'See shipment'} ${icon('arrow')}</button>`:''}</div>`:''}
     <div class="between wrap"><h2>${esc(o.customer)}</h2>${stage(o)}</div>
-    <div class="no-print"><button type="button" data-ask-qwen>Ask Qwen</button></div>
+    <div class="no-print">${button('ask-order','Ask AI about this order','','ask')}</div>
     <div class="grid"><div><small>Due date</small><h4>${date(o.dueDate)}</h4></div><div><small>Customer PO</small><h4>${esc(o.po||'—')}</h4></div>
       <div><small>Ship to</small><p>${esc(o.shipTo||'—')}</p></div><div><small>Reference</small><p class="reference">${esc(o.reference)}</p>
         <div class="row wrap"><small>${esc(o.customerId)}</small><button type="button" class="link no-print" data-action="copy" aria-live="polite">Copy reference</button></div></div></div>
@@ -661,6 +665,18 @@ async function execute(target) {
     case 'clear': query=''; filter='all'; return render();
     case 'connections': page='connections'; return render();
     case 'refresh': await refresh(true); return toast('Records refreshed');
+    case 'ask-order': return openAssistant({
+      title:'Ask AI about '+active.id, facts:orderFacts(active,siteDay(data.site)),
+      note:'Prices, the delivery address and internal notes are left out.',
+      prompts:[['Draft a customer update','Draft a short, friendly update to the customer about this order. Say what has shipped, what is still to come and when it is due. Do not promise a new date.'],
+        ['What is holding this up?','What is still to be done on this order, and what looks like it is holding it up?']]
+    });
+    case 'ask-list': return openAssistant({
+      title:'Ask AI about open orders', facts:listFacts(data.orders,siteDay(data.site)),
+      note:'Finished and cancelled orders are left out.',
+      prompts:[['Which orders are late?','Which orders are late, and by how many days? Start with the latest one.'],
+        ['What should I look at first?','Which orders need attention first, and why? Name at most five.']]
+    });
     case 'new': return editor(null);
     case 'edit': return editor(active);
     case 'print': return window.print();

@@ -5,7 +5,8 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { openBoard } from '../lib/storage.mjs';
+import { editTemplate, templates } from '../lib/paperwork.mjs';
 import { pathToFileURL } from 'node:url';
 import { sourceFor } from '../lib/source.mjs';
 import { Accounts } from '../lib/accounts.mjs';
@@ -77,7 +78,7 @@ async function verify(root) {
 
   // The Sales test used the external Operations checkout. Run the Workflow
   // board on the same publications through its built-in reader and rules.
-  const db = new DatabaseSync(':memory:');
+  const db = openBoard();
   try {
     const accounts = new Accounts(db);
     const manager = await accounts.create({ login:'lead', password:randomUUID() }, true);
@@ -122,6 +123,19 @@ async function verify(root) {
     const saved = handoff('ship', 'shipping');
     assert.deepEqual([saved.id, saved.assignee, saved.version], [packing.id, receiver.login, packing.version + 1]);
     assert.equal(board.history(saved.id)[0].actor, manager.login);
+    editTemplate(db,{ name:'Packing confirmation', body:'{{sales}} / {{refs}} / {{outcome}}' });
+    const [template] = templates(db);
+    const submitted = board.change({action:'submitPaper', id:saved.id, version:saved.version,
+      template:template.id, revision:template.revision, evidence:'Checked the pick list', outcome:'Pack the last kit'}, receiver, accounts);
+    refresh();
+    const [sheet] = board.papers();
+    board.change({action:'signPaper', id:saved.id, version:submitted.version, paper:sheet.id,
+      feedback:'Checked', signature:'Test Lead', consent:true},manager,accounts);
+    const [signed] = board.papers(sheet.id);
+    assert.ok(signed.form.document.text.includes(order.id));
+    assert.ok(signed.form.document.text.includes(saved.refs[0]));
+    assert.equal(signed.signature.name,'Test Lead');
+    assert.equal(handoff('ship','shipping').assignee,receiver.login);
     assert.deepEqual(read().orders, orders);
     assert.doesNotMatch(JSON.stringify({ tasks, orders }), /Prairie Bench|1 Test Lane|"(?:price|amount|customer|ship_to)":/);
   } finally {
@@ -136,4 +150,4 @@ try {
 } finally {
   rmSync(work, { recursive: true, force: true, maxRetries: 4 });
 }
-console.log('PASS • Workflow linked all six apps and retained the assignment after refresh.');
+console.log('PASS • Workflow linked all six apps and signed the packing sheet without changing the assignment.');

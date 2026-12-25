@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
+import re
 from subprocess import Popen, PIPE
 
 from playwright.sync_api import sync_playwright, expect
@@ -288,6 +289,9 @@ def exercise(browser, width, height):
             page.wait_for_selector("#history li")
             capture("detail")
             click("close")
+            click("ask-list")
+            expect(page.locator("suite-assistant #facts")).to_have_value(re.compile("Late orders: \\d"))
+            page.locator("suite-assistant #close").click()
             page.locator("#search").fill("AV-0001")
             expect(page.locator("table.orders tbody tr")).to_have_count(1)
             page.locator("tr[data-order]").first.click()
@@ -295,10 +299,26 @@ def exercise(browser, width, height):
             expect(page.locator("dialog")).to_contain_text("11 remaining")
             expect(page.locator("dialog")).to_contain_text("AV-0001 · 1 returned · 1 damaged")
             expect(page.locator("dialog")).to_contain_text("Counted by Desk")
-            page.locator("#drawer [data-ask-qwen]").click()
-            assistant = page.get_by_role("dialog", name="Ask Qwen")
-            expect(assistant).to_be_visible()
-            assistant.get_by_role("button", name="Close and clear").click()
+            # A stand-in answers here, so no model is needed.
+            asked = []
+
+            def assistant(route):
+                if route.request.method == "GET":
+                    return route.fulfill(json={"state": "ready", "model": "gpt-oss:20b"})
+                asked.append(route.request.post_data_json)
+                route.fulfill(content_type="application/x-ndjson",
+                              body='{"text":"Eleven are "}\n{"text":"still to come."}\n{"done":true,"model":"gpt-oss:20b"}\n')
+
+            page.route("**/api/assistant", assistant)
+            click("ask-order")
+            window = page.locator("suite-assistant dialog")
+            expect(window.locator("#facts")).to_have_value(re.compile("11 remaining"))
+            window.get_by_role("button", name="Draft a customer update").click()
+            window.locator("#send").click()
+            expect(window.locator("article")).to_have_text("Eleven are still to come.")
+            assert "11 remaining" in asked[0]["facts"] and "$" not in asked[0]["facts"]
+            capture("assistant")
+            window.locator("#close").click()
             expect(page.locator("dialog")).to_have_count(1)
             expect(page.locator("#drawer")).to_be_visible()
             click("copy")

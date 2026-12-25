@@ -118,6 +118,7 @@ More in [security and privacy](docs/security.md) and [backup and restore](docs/b
 | [Connect the apps](docs/companions.md) | You are linking the apps or sharing them with the team |
 | [Settings](docs/configuration.md) | You need the name of a setting |
 | [Backup and restore](docs/backup.md) | You want to protect or recover your orders |
+| [Ask AI](docs/assistant.md) | You want a local model to draft an update or sum up open orders |
 | [Security and privacy](docs/security.md) | You are reviewing it for your business |
 | [Troubleshooting](docs/troubleshooting.md) | Something is not working |
 | [Uninstall](docs/uninstall.md) | You are removing it |
@@ -130,6 +131,3 @@ More in [security and privacy](docs/security.md) and [backup and restore](docs/b
 - The Windows suite installer is not code-signed, so Windows may ask you to confirm it.
 
 Built by [Barta AI Solutions](https://bartaaisolutions.com). Get in touch there about setup or a version for your business.
-
-
-[Ask Qwen locally with Ollama](QWEN.md)

@@ -1,3 +1,4 @@
+import { queueMail, renderTemplate, signReview } from './paperwork.mjs';
 // The team's task list. Steps come from the other apps' files and finish when
 // those files show the work is done. People take, hand over and close tasks.
 // Nothing here writes to another app.
@@ -52,6 +53,12 @@ export class Board {
     for (const [name, type] of [['blocked','TEXT'], ['repeat','TEXT'], ['repeat_day','INTEGER']]) {
       if (!db.prepare("SELECT 1 FROM pragma_table_info('tasks') WHERE name=?").get(name)) db.exec(`ALTER TABLE tasks ADD COLUMN ${name} ${type}`);
     }
+    const columns = db.prepare("SELECT name FROM pragma_table_info('events')").all();
+    if (!columns.some(c => c.name === 'signature')) db.exec('ALTER TABLE events ADD COLUMN signature TEXT');
+    if (!columns.some(c => c.name === 'paper')) db.exec('ALTER TABLE events ADD COLUMN paper TEXT');
+    if (!columns.some(c => c.name === 'decision_for')) db.exec('ALTER TABLE events ADD COLUMN decision_for INTEGER REFERENCES events(id)');
+    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS paper_decision ON events(decision_for) WHERE decision_for IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS submissions ON events(task,id) WHERE paper IS NOT NULL;`);
   }
   transaction(run) {
     this.db.exec('BEGIN IMMEDIATE');
@@ -207,7 +214,18 @@ export class Board {
     });
   }
 
-  change(input, user, accounts) {
+  papers(id = null) {
+    const rows = this.db.prepare(`SELECT e.id,e.task,e.actor,e.at,e.paper,d.actor reviewer,d.at reviewed,d.event decision,d.signature,d.note feedback,t.version
+      FROM events e JOIN tasks t ON t.id=e.task LEFT JOIN events d ON d.decision_for=e.id
+      WHERE e.paper IS NOT NULL AND (? IS NULL OR e.id=?) ORDER BY e.id DESC`).all(id,id);
+    return rows.map(({ paper, version, signature, ...entry }) => {
+      const form = JSON.parse(paper);
+      const status = entry.decision ?? (version === form.version ? 'Awaiting review' : 'Superseded');
+      return { ...entry, status, title:form.title, refs:form.refs, ...(id ? { form, signature:JSON.parse(signature) } : {}) };
+    });
+  }
+
+  change(input, user, accounts, mail = null) {
     return this.transaction(() => {
       const task = this.get(input.id);
       const manager = user.role === 'manager', mine = task.assignee === user.login;
@@ -221,6 +239,38 @@ export class Board {
       };
       const open = () => requireThat(task.state === 'open', 'This task is already finished.', 409);
       switch (input.action) {
+        case 'submitPaper': {
+          open();
+          requireThat(manager || mine, 'Take the task before submitting paperwork.', 403);
+          requireThat(task.listed, 'Check the source records first.', 409);
+          const pending = this.db.prepare('SELECT paper FROM events WHERE task=? AND paper IS NOT NULL ORDER BY id DESC LIMIT 1').get(task.id);
+          requireThat(!pending || JSON.parse(pending.paper).version !== task.version, 'Already awaiting review.', 409);
+          const { title, detail, action, refs, sales, duty, app, due, assignee, blocked, source } = this.row(task);
+          const form = { title, detail, action, refs, sales, duty, app, due, assignee, blocked, source,
+            version:task.version + 1, evidence:clean(input.evidence, 'record of what you checked', 1200),
+            outcome:clean(input.outcome, 'proposed next step', 1200) };
+          form.document = renderTemplate(this.db,input,form,task.id,user.login);
+          this.db.prepare('UPDATE tasks SET version=version+1 WHERE id=?').run(task.id);
+          const submission = this.db.prepare('INSERT INTO events(task,at,actor,event,paper) VALUES(?,?,?,?,?)')
+            .run(task.id, this.now(), user.login, 'Submitted paperwork for review', JSON.stringify(form));
+          queueMail(this.db,mail,submission.lastInsertRowid,submission.lastInsertRowid,'Awaiting review',user.login);
+          break;
+        }
+        case 'signPaper':
+        case 'returnPaper': {
+          requireThat(manager, 'Manager access required.', 403);
+          requireThat(Number.isSafeInteger(input.paper), 'Choose a submission.');
+          const [entry] = this.papers(input.paper);
+          requireThat(entry?.task === task.id && entry.status === 'Awaiting review', 'This submission is no longer pending.', 409);
+          const decision = input.action === 'signPaper' ? 'Signed off' : 'Returned for changes';
+          const note = clean(input.feedback, 'review note', 1200);
+          this.db.prepare('UPDATE tasks SET version=version+1 WHERE id=?').run(task.id);
+          const signature = input.action === 'signPaper' ? signReview(input,entry) : null;
+          const review = this.db.prepare('INSERT INTO events(task,at,actor,event,note,decision_for,signature) VALUES(?,?,?,?,?,?,?)')
+            .run(task.id, this.now(), user.login, decision, note, entry.id, JSON.stringify(signature));
+          queueMail(this.db,mail,review.lastInsertRowid,entry.id,decision,entry.actor);
+          break;
+        }
         case 'take':
           open();
           requireThat(!task.assignee || manager, 'Somebody already has this task.', 409);

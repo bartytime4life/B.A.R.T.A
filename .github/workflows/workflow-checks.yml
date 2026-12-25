@@ -73,6 +73,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r ../Accounting/requirements.txt
+      - run: python -B test/notify_test.py
       - run: npm run test:operations -- ../Operations
       - run: npm run test:dock -- ..
       - run: npm run test:purchasing -- ..

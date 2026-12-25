@@ -12,12 +12,13 @@ import {suiteReader,behind} from './lib/feeds.mjs'
 import {configuration,send as remind} from './lib/workflow.mjs'
 import {addresses,listApps} from './lib/apps.mjs'
 import {daily} from './backup.mjs'
+import assistant from './assistant.cjs'
 import watchUpdates from './suite-restart.cjs'
 import requestStartupBackup from './central-backup.cjs'
 import {allowed} from './public/domain.js'
 
 const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'}
-const assets=new Map(['index.html','app.js','domain.js','style.css','mark.svg'].map(file=>[file==='index.html'?'/':'/'+file,
+const assets=new Map(['index.html','app.js','domain.js','facts.js','assistant.js','style.css','assistant.css','mark.svg'].map(file=>[file==='index.html'?'/':'/'+file,
   [readFileSync(new URL('./public/'+file,import.meta.url)),types[file.split('.').pop()]]]))
 const limit=2*1024**2
 
@@ -55,13 +56,13 @@ export function serve(store,{demo=false,origin,backups=()=>null,suite=()=>null,w
         const q=Object.fromEntries(url.searchParams)
         if(path==='/api') return send(200,user?state(user):{user:null,setup:!origin && accounts.empty()})
         const reads={'/api/case':()=>{ const c=store.oneCase(q.id), shared=suite(); return {...c,suite:shared && behind(shared,c)} },'/api/cases':()=>store.cases(q),'/api/units':()=>store.units(q),'/api/report':()=>store.report(q.days),
-          '/api/offer':()=>{ need(allowed(user.role,'bring'),'Only owners and managers add these.',403); return store.offer() },'/api/apps':()=>listApps(apps),
+          '/api/offer':()=>{ need(allowed(user.role,'bring'),'Only owners and managers add these.',403); return store.offer() },'/api/apps':()=>listApps(apps),'/api/assistant':()=>assistant.status(),
           '/api/activity':()=>{ need(user.role==='owner','Only owners see the history.',403); return store.activity() }}
         need(Object.hasOwn(reads,path),'There is nothing at this address.',404)
         need(user,'Sign in again.',401)
         return send(200,await reads[path]())
       }
-      need(path==='/api' && req.method==='POST','There is nothing at this address.',404)
+      need(['/api','/api/assistant'].includes(path) && req.method==='POST','There is nothing at this address.',404)
       need(req.headers.origin===expected && req.headers['content-type']==='application/json','Use the Product Support page.',403)
       const parts=[]
       let size=0
@@ -71,6 +72,10 @@ export function serve(store,{demo=false,origin,backups=()=>null,suite=()=>null,w
         parts.push(part)
       }
       const x=JSON.parse(Buffer.concat(parts))
+      if(path==='/api/assistant') {
+        need(user,'Sign in again.',401)
+        return await assistant.ask(res,x,'The app is Product Support. A person checks and sends every reply. Never promise a refund, a replacement, warranty cover or a date unless the facts say so. Never guess at the cause of an injury or a hazard.')
+      }
       need(x && typeof x.action==='string','Choose an action.')
       if(!demo) {
         if(x.action==='logout') { session(null); return send(200,{state:{user:null}}) }

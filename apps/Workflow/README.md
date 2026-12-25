@@ -44,6 +44,16 @@ Step through the vendor call, the posted receipt and the task that closes itself
   <img src="docs/art/facts-light.svg" width="100%" alt="Six business apps read and none of them changed. Five minutes between checks. One file holds every account, task and note. No cloud accounts, packages or trackers.">
 </picture></p>
 
+## Paperwork
+
+Managers can create reusable templates, sign completed review sheets and optionally invite an outside signer by email. See [template, signature and email settings](docs/settings.md#templates-signatures-and-email). Email and external signing start disabled.
+
+Open a task and take it, then choose **Prepare a review sheet**. Workflow fills in the task details, record numbers, duty, owner and due date. Enter what you checked and the proposed next step. **Send to managers** puts the sheet in **Paperwork**. Manual tasks, including Maintenance handoffs, work too.
+
+Managers can sign off or return a sheet with a review note. Managers can review their own submissions. Everyone with access to Workflow can read and print copies, so leave confidential details out. Choose **Print / Save PDF** for a copy. Sign-off records the logged-in account and time for internal review only. It leaves the task open and changes nothing in the source apps.
+
+If the task version changes before sign-off, including a handover or a record update, the sheet moves to the archive as superseded. Open the task to submit a fresh copy. Previous sheets and decisions remain available in Paperwork.
+
 ## What your team gets
 
 <table>

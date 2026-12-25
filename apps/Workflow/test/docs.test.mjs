@@ -38,7 +38,7 @@ test('every guide is on the wiki and in the list of guides', () => {
 });
 
 test('the settings guide names every setting and invents none', () => {
-  const code = ['server.mjs', 'lib/config.mjs', 'lib/central-backup.mjs', 'local-qwen.cjs'].map(read).join('\n');
+  const code = ['server.mjs', 'lib/config.mjs', 'lib/paperwork.mjs', 'lib/central-backup.mjs', 'local-qwen.cjs'].map(read).join('\n');
   const settings = new Set([...code.matchAll(/env\.((?:WORKFLOW|CENTRAL|SUITE)_[A-Z_]+)/g)].map(m => m[1]));
   for (const app of ['SALES', 'DESK', 'PURCHASING', 'SHIPPING', 'LEDGER', 'OPERATIONS', 'MAINTENANCE', 'SAFETY', 'TRAINING', 'PAYROLL', 'PORTAL', 'BARTA']) settings.add(`WORKFLOW_${app}_URL`);
   const described = new Set([...read('docs/settings.md').matchAll(/`((?:WORKFLOW|CENTRAL|SUITE)_[A-Z_]+)`/g)].map(m => m[1]));

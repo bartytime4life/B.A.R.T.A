@@ -23,6 +23,12 @@ Sales runs without any settings. Add these when you connect the other apps or sh
 
 Never put the token in a script, a web address or Git.
 
+## Ask AI
+
+| Setting | Default | Use |
+| --- | --- | --- |
+| `SUITE_QWEN_MODEL` | The first supported model it finds | The local model for [Ask AI](assistant.md), or `off` |
+
 ## Address and HTTPS
 
 | Setting | Default | Use |

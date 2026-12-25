@@ -1,3 +1,4 @@
+import { templates, tokens, editTemplate, mailer, externalState, invite, guest } from './lib/paperwork.mjs';
 import watchUpdates from "./suite-restart.cjs";
 import { enableBackup, requestStartupBackup } from './lib/central-backup.mjs';
 import { createServer } from 'node:http';
@@ -19,7 +20,8 @@ import { readSite, readSnapshot } from './lib/reader.mjs';
 import { digestOf, readReport, siteDate } from './lib/report.mjs';
 import { duties, kinds } from './lib/steps.mjs';
 
-const files = new Map([['/', ['index.html','text/html']], ['/style.css',['style.css','text/css']],
+const files = new Map([['/sign',['sign.html','text/html']], ['/sign.js',['sign.js','text/javascript']],
+  ['/', ['index.html','text/html']], ['/style.css',['style.css','text/css']],
   ['/qwen.js',['qwen.js','text/javascript']], ['/qwen.css',['qwen.css','text/css']],
   ['/app.js',['app.js','text/javascript']], ['/mark.svg',['mark.svg','image/svg+xml']],
   // The help page also opens from disk, so its pictures keep the paths they have there.
@@ -130,6 +132,9 @@ export function buildServer(config) {
   const cookie = id => cookieName + '=' + id + '; HttpOnly; SameSite=Strict; Path=/' +
     (origin ? '; Secure' : '') + (id ? '' : '; Max-Age=0');
 
+  const mail = demo ? null : config.mail;
+  const delivery = mailer(db,mail,origin);
+  const external = !!(mail?.external && origin);
   async function handle(req,res) {
     const expected = origin || 'http://127.0.0.1:' + req.socket.localPort;
     const send = (value, status = 200, type = 'application/json') => {
@@ -176,8 +181,32 @@ export function buildServer(config) {
         res.setHeader('Set-Cookie',cookie(''));
         return send({ ok:true });
       }
+      if (post && external && route === '/api/sign') {
+        const result = guest(board,mail,input);
+        if (result.ok) delivery.run();
+        return send(result);
+      }
       requireThat(user, 'Sign in again.', 401);
       if (post && route === '/api/qwen') return (await import('./local-qwen.cjs')).default(req,res,input);
+      if (post && ['/api/templates','/api/invite','/api/revoke','/api/retry-mail'].includes(route)) {
+        requireThat(user.role === 'manager','Manager access required.',403);
+        if (route === '/api/templates') editTemplate(db,input);
+        else if (route === '/api/revoke') {
+          requireThat(Number.isSafeInteger(input.paper),'Choose a document.');
+          const item = externalState(db,input.paper);
+          requireThat(item && !item.signed,'No active invitation.',409);
+          board.transaction(() => {
+            db.prepare('DELETE FROM settings WHERE key=?').run('invite:'+input.paper);
+            board.log(board.papers(input.paper)[0].task,user.login,'Revoked signature link for paperwork #'+input.paper);
+          });
+        }
+        else if (route === '/api/invite') await invite(board,mail,origin,input,user);
+        else {
+          db.exec("UPDATE settings SET value=json_set(value,'$.attempts',0,'$.next',0) WHERE key GLOB 'mail:*'");
+          delivery.run();
+        }
+        return send({ok:true});
+      }
       const testing = route.startsWith('/api/training-test/');
       if (testing) {
         requireThat(!demo && site && user.role !== 'viewer', 'A configured site and write access are required.', 403);
@@ -200,10 +229,19 @@ export function buildServer(config) {
         const data = records(route === '/api/refresh');
         const team = accounts.list();
         return send({ ...data, user, demo:!!demo, links:config.links, duties, since:since ?? null,
-          pages:Object.fromEntries(Object.entries(kinds).map(([k, { page }]) => [k, page ?? null])), tasks:board.list(),
+          pages:Object.fromEntries(Object.entries(kinds).map(([k, { page }]) => [k, page ?? null])), tasks:board.list(), papers:board.papers(),
+          templates:templates(db), tokens, external,
+          notifications:user.role !== 'manager' ? null : { enabled:!!mail,
+            mapped:team.filter(u => mail && Object.hasOwn(mail.recipients,u.login)).map(u => u.login),
+            ...db.prepare("SELECT count(*) pending, count(*) FILTER (WHERE json_extract(value,'$.attempts')>0) failed FROM settings WHERE key GLOB 'mail:*'").get() },
           people:team.filter(u => u.active && u.role !== 'viewer').map(({ login, duties }) => ({ login, duties })),
           team:user.role === 'manager' ? team : [],
           recovery:user.role === 'manager' && !demo ? accounts.recovery(user.login) : null });
+      }
+      if (!post && /^\/api\/papers\/[1-9]\d{0,14}$/.test(route)) {
+        const [entry] = board.papers(Number(route.split('/').pop()));
+        requireThat(entry, 'Unknown submission.', 404);
+        return send({ ...entry, external:externalState(db,entry.id) });
       }
       if (!post && /^\/api\/history\/\d{1,15}$/.test(route)) return send(board.history(Number(route.split('/').pop())));
       if (post && route === '/api/password' && !demo) {
@@ -231,7 +269,8 @@ export function buildServer(config) {
           requireThat(['create','take','close'].includes(input.action), 'Unsupported test action.');
           requireThat(input.action !== 'create' || target.list().length < 8, 'Test task limit reached.', 429);
         } else if (input.action !== 'create' && board.get(input.id).source !== 'manual') records(true);
-        const task = input.action === 'create' ? target.create(input, user) : target.change(input, user, accounts);
+        const task = input.action === 'create' ? target.create(input, user) : target.change(input, user, accounts, testing ? null : mail);
+        if (!testing) delivery.run();
         return send({ id:task.id, version:task.version, state:task.state });
       }
       throw new Problem('Not found.', 404);
@@ -248,7 +287,7 @@ export function buildServer(config) {
   }, 5 * 60_000).unref();
   server.trainingBusy = tests.busy;
   if (!demo) enableBackup(db, home, server);
-  server.once('close', () => { clearInterval(follow); tests.dispose(); db.close(); });
+  server.once('close', () => { delivery.close(); clearInterval(follow); tests.dispose(); db.close(); });
   return server;
 }
 

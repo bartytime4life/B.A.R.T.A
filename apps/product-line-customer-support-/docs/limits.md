@@ -9,7 +9,8 @@
 - **A finished Workflow task doesn't close the case,** and solving the case doesn't finish the task.
 - **It does not decide what a warranty covers.** It compares the date the case was opened with the last covered day.
 - **It does not report safety hazards** to anyone.
-- **Suggestions match words.** They don't understand meaning, and no AI is involved.
+- **“What could help” matches words.** It doesn't understand meaning, and no AI is involved.
+- **Ask AI can be wrong.** It only writes text for a person to check. See [Ask AI](assistant.md).
 - **Times use the clock and time zone of the computer it runs on.**
 - **Erasing a customer** doesn't reach copies you downloaded or saved elsewhere. Daily backups keep the old record for up to 14 days of use. If a customer's name was typed into another customer's case, a product note or a known issue, remove it there yourself.
 

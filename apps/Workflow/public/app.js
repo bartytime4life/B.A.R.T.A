@@ -5,6 +5,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
 const icons = {
   mine:'M9 11l3 3 8-8M20 12v8H4V4h11',
   all:'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  paperwork:'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3',
   orders:'M3 12h4l3-7 4 14 3-7h4',
   connections:'M3 4h6v6H3zM15 14h6v6h-6zM6 10v4q0 3 3 3h6M18 14v-4q0-3-3-3H9',
   team:'M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM9 12l2 2 4-5',
@@ -36,7 +37,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const words = value => String(value).replaceAll('_', ' ');
 const avatar = name => `<span class="avatar tone${name.charCodeAt(0) % 5}" aria-hidden="true">${esc(name.slice(0,2).toUpperCase())}</span>`;
 
-const pages = { mine:'My work', all:'All work', orders:'Order progress', connections:'Connections', team:'Team' };
+const pages = { mine:'My work', all:'All work', orders:'Order progress', paperwork:'Paperwork', connections:'Connections', team:'Team' };
 const apps = { desk:'Production Demand Desk', purchasing:'Purchasing Manager', shipping:'Shipping & Receiving',
   ledger:'Ledger', operations:'Operations', sales:'Sales', maintenance:'Maintenance', safety:'Compliance & Safety',
   training:'Continuing Education & Training', payroll:'Payroll', portal:'Employee Portal', barta:'B.A.R.T.A' };
@@ -206,7 +207,7 @@ function render() {
       <div class="error" role="alert"></div>
       ${trouble()}
       ${page !== 'team' && alone() ? `<div class="demo-note">${icon('info')}<button data-page="team">You are the only manager. Make a recovery code, in case you forget your password.</button></div>` : ''}
-      ${{ mine, all, orders, connections, team }[page]()}
+      ${{ mine, all, orders, paperwork, connections, team }[page]()}
     </main></div>`;
   if ($('#results')) showResults();
 }
@@ -463,6 +464,102 @@ function panel(title, inner, footer = '', form = '') {
   if (!drawer.open) drawer.showModal();
   drawer.scrollTop = 0;
 }
+function paperRows(entries) {
+  return entries.map(p => `<button class="paper-row" data-action="paper" data-id="${p.id}">
+    <span class="stack small"><small>#${p.id} · Task ${p.task} · ${esc(p.actor)} · ${timestamp(p.at)}</small>
+    ${esc(p.title)}<small>${esc(p.refs.join(' · '))}</small></span>
+    ${badge(p.status === 'Awaiting review' ? 'late' : 'plain', p.status)}</button>`).join('');
+}
+function templateTools() {
+  const n = data.notifications;
+  if (!n) return '';
+  return `<section class="stack segment"><div class="between"><h2>Document templates</h2>
+    ${button('addTemplate','New template','primary','plus')}</div>
+    ${data.templates.map(t => `<button class="paper-row" data-action="editTemplate" data-id="${t.id}">${esc(t.name)}<small>Edit template</small></button>`).join('')}
+    <div class="stack small"><h3>Email notifications</h3>
+    <p>${n.enabled ? 'Recipients: '+esc(n.mapped.join(', ') || 'None configured')+' · '+n.pending+' queued · '+n.failed+' with delivery errors' :
+      data.demo ? 'Sample workspace. No email is sent.' : 'Off. Configure Workflow SMTP and recipients on the server.'}</p>
+    ${n.failed && n.enabled ? button('retryMail','Retry queued email') : ''}
+    <small>External signing is ${data.external ? 'enabled for signed custom documents' : 'off'}.</small></div></section>`;
+}
+function templateEditor(id) {
+  const t = data.templates.find(t => t.id === id);
+  panel(t ? 'Edit template' : 'New document template',`
+    <div class="stack"><label>Document name<input required name="name" maxlength="80" value="${esc(t?.name)}"></label>
+    <label>Document text<textarea name="body" maxlength="6000" rows="11" required>${esc(t?.body ?? '{{title}}\nRecords: {{refs}}\n\n{{evidence}}\n\nNext step: {{outcome}}')}</textarea></label>
+    <small>Insert a field at the cursor. Missing values appear as (none). Only the document name and filled text are shared if you later invite a signer.</small>
+    <div class="row wrap">${data.tokens.map(k => button('insertToken','{{'+k+'}}','slim')).join('')}</div>
+    <input type="hidden" name="templateId" value="${esc(t?.id)}"><input type="hidden" name="revision" value="${esc(t?.revision)}"></div>`,
+    `<button class="button primary">Save template</button>
+      ${t ? '<button class="button danger" value="remove" formnovalidate>Delete template</button>' : ''}`,'templates');
+}
+function inviteControls(p) {
+  const x = p.external;
+  if (x?.signed) return `<section class="stack small"><strong>Signed externally by ${esc(x.signed.name)}</strong>
+    <p>${esc(x.to)} · ${esc(x.signed.at)}</p><p>${esc(x.signed.consent)}</p><small>SHA-256 · ${esc(x.signed.digest)}</small></section>`;
+  if (!data.external || !p.signature || !p.form.document || data.user.role !== 'manager') return '';
+  return `<form id="invite" class="segment stack" data-id="${p.id}">
+    <h3>Request an external signature</h3>
+    ${x ? `<p>Invited ${esc(x.to)} · Expires ${new Date(x.expires).toLocaleString()}. Sending again replaces that link.</p><button type="button" class="button" data-action="revoke" data-id="${p.id}">Revoke link</button>` : ''}
+    <label>Signer email<input type="email" required name="to" maxlength="254"></label>
+    <label class="row"><input type="checkbox" required name="share">Share only the document name and filled text above with this recipient.</label>
+    <small>Anyone with this private link can sign once within 72 hours.</small>
+    <button class="button">Email signing link</button></form>`;
+}
+function paperwork() {
+  const pending = data.papers.filter(p => p.status === 'Awaiting review');
+  const filed = data.papers.filter(p => p.status !== 'Awaiting review');
+  return `<div class="stack">${templateTools()}<h2>Awaiting manager review · ${pending.length}</h2>
+    ${paperRows(pending) || '<p class="muted">Nothing waiting. Open a task to prepare paperwork.</p>'}
+    <h2 class="segment">Archive · ${filed.length}</h2>${paperRows(filed) || '<p class="muted">Reviewed and superseded copies appear here.</p>'}</div>`;
+}
+function taskPapers(t, prepare) {
+  const copies = data.papers.filter(p => p.task === t.id);
+  if (!prepare && !copies.length) return '';
+  return `<section class="segment stack"><h3>Paperwork</h3>${paperRows(copies)}
+    ${prepare && !copies.some(p => p.status === 'Awaiting review') ? `<details>
+      <summary>Prepare a review sheet</summary>
+      <form id="prepare" class="stack">
+        <small>Workflow includes the task details, owner, due date and linked records shown above. Everyone on the team can read this sheet.</small>
+        <label>Document template<select name="template"><option value="">Standard review sheet</option>
+          ${data.templates.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label>
+        <p class="muted" id="templateText" hidden></p>
+        <label>What did you check?<textarea name="evidence" required maxlength="1200"></textarea></label>
+        <label>Proposed next step<textarea name="outcome" required maxlength="1200"></textarea></label>
+        <button class="button primary">Send to managers</button>
+      </form></details>` : ''}</section>`;
+}
+async function showPaper(id) {
+  const p = await api('papers/' + id);
+  const f = p.form;
+  const task = data.tasks.find(t => t.id === p.task);
+  const fields = [
+    ['Source', apps[f.app] || (f.source === 'finding' ? 'Operations' : 'Workflow task')],
+    ['Duty', data.duties[f.duty]], ['Assigned to', f.assignee || 'Unassigned'], ['Due', f.due],
+    ['Records', f.refs.join(', ')], ['Sales', f.sales.join(', ')], ['Details', f.detail],
+    ['Requested action', f.action], ['Blocked', f.blocked], ['Checked', f.evidence],
+    ['Proposed next step', f.outcome], ['Submitted', p.actor + ' · ' + p.at],
+    ['Electronic signature',p.signature && p.signature.name+' · '+p.signature.consent+'\nSHA-256 · '+p.signature.digest],
+    ['Reviewed', p.reviewer && p.reviewer + ' · ' + p.reviewed], ['Review note', p.feedback]
+  ];
+  panel('Review sheet #' + p.id, `<article class="stack">
+    <small>${esc(data.site?.name || 'Workflow')} · Task ${p.task} · ${esc(p.status)}</small>
+    ${f.document ? `<section class="stack document-copy"><h2>${esc(f.document.name)}</h2><p>${esc(f.document.text)}</p></section>` : ''}
+    <h2>${esc(f.title)}</h2>
+    ${fields.filter(([,v]) => v).map(([k,v]) => `<div><strong>${k}</strong><p>${esc(v)}</p></div>`).join('')}
+    <small>Internal review only. Complete business transactions in the source app.</small></article>
+    ${inviteControls(p)}
+    ${p.status === 'Awaiting review' && data.user.role === 'manager' ? `
+      <form id="review" class="stack segment" data-id="${p.id}" data-origin-id="${p.task}" data-version="${f.version}">
+      <label>Review note<textarea name="feedback" required maxlength="1200"></textarea></label>
+      <label>Full name for signature<input name="signature" maxlength="100" autocomplete="off"></label>
+      <label class="row"><input type="checkbox" name="consent">I agree to sign this document electronically.</label>
+      <small>Signing records your account, typed name and time. Returning requires only a review note.</small>
+      <div class="row wrap"><button class="button primary" value="signPaper">Sign and file</button>
+      <button class="button" value="returnPaper">Return for changes</button></div></form>` : ''}`,
+    `${task ? `<button class="button" data-task="${task.id}">Open task</button>` : ''}${button('printPaper','Print / Save PDF')}`);
+}
+
 async function detail(id) {
   const t = active = data.tasks.find(x => x.id === id);
   if (!t) throw Error('Refresh to find this task.');
@@ -482,6 +579,7 @@ async function detail(id) {
     ${t.reason ? `<div class="stack small"><small>Reason for closing</small><p>${esc(t.reason)}</p></div>` : ''}
     ${t.refs.length ? `<section class="stack small segment"><h3>Records</h3><div class="row wrap">${t.refs.map(r => badge('id', r)).join('')}</div>
       ${sales.map(s => `<button class="link" data-sale="${s}">Follow sale ${s} ${icon('arrow')}</button>`).join('')}</section>` : ''}
+    ${taskPapers(t, act && t.listed && (manager || own))}
     ${act && (manager || own) ? `<form id="assign" class="segment row"><label class="grow">Hand over to<select name="assignee" required><option value="">Choose a person</option>
       ${data.people.filter(p => p.login !== t.assignee).map(p => `<option value="${esc(p.login)}">${esc(p.login)}${p.duties.includes(t.duty) ? ' · ' + data.duties[t.duty] : ''}</option>`).join('')}</select></label>
       <button class="button">Hand over</button></form>` : ''}
@@ -578,6 +676,20 @@ async function execute(target) {
     return;
   }
   switch (d.action) {
+    case 'addTemplate': return templateEditor();
+    case 'editTemplate': return templateEditor(d.id);
+    case 'insertToken': {
+      const field = $('#templates textarea');
+      field.setRangeText(target.textContent,field.selectionStart,field.selectionEnd,'end');
+      field.focus(); editing = true; return;
+    }
+    case 'revoke':
+      if (!confirm('Revoke the current signing link?')) return;
+      await api('revoke',{paper:Number(d.id)});
+      return showPaper(Number(d.id));
+    case 'retryMail': await api('retry-mail',{}); return refresh();
+    case 'paper': return showPaper(Number(d.id));
+    case 'printPaper': return window.print();
     case 'export': return exportTasks();
     case 'clear': query = ''; filter = 'open'; duty = ''; return render();
     case 'refresh': await refresh(true); return toast('Records refreshed');
@@ -617,6 +729,11 @@ document.addEventListener('input', e => {
   if (e.target.name === 'repeat') e.target.form.due.required = !!e.target.value;
 });
 document.addEventListener('change', e => {
+  if (e.target.name === 'template') {
+    const text = $('#templateText');
+    text.textContent = data.templates.find(t => t.id === e.target.value)?.body || '';
+    text.hidden = !text.textContent;
+  }
   if (e.target.id === 'duty') { duty = e.target.value; showResults(); }
 });
 for (const event of ['pointerover', 'pointerleave', 'focusin']) document.documentElement.addEventListener(event, describe);
@@ -626,6 +743,34 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   const form = e.target, values = new FormData(form), input = Object.fromEntries(values);
   guarded(async () => {
+    if (form.id === 'templates') input.id = input.templateId;
+    if (form.id === 'templates' && e.submitter?.value === 'remove') {
+      if (!confirm('Delete this template? Filed copies will remain.')) return;
+      input.remove = true;
+    }
+    if (form.id === 'invite') {
+      if (!confirm('Send this document link to '+input.to+'?')) return;
+      const paper = Number(form.dataset.id);
+      await api('invite',{paper,to:input.to,share:!!input.share});
+      await showPaper(paper);
+      return toast('Invitation sent');
+    }
+    if (form.id === 'prepare') input.revision = data.templates.find(t => t.id === input.template)?.revision;
+    if (form.id === 'review') input.consent = !!input.consent;
+    if (form.id === 'prepare' || form.id === 'review') {
+      const review = form.id === 'review';
+      const fields = review ? { id:Number(form.dataset.originId), version:Number(form.dataset.version),
+        paper:Number(form.dataset.id), action:e.submitter?.value } :
+        { id:active.id, version:active.version, action:'submitPaper' };
+      await api('tasks', { ...fields, ...input });
+      editing = false;
+      window.suiteDrafts?.discard();
+      await refresh();
+      if (review) await showPaper(fields.paper);
+      else await detail(fields.id);
+      toast(review ? 'Review filed' : 'Sent for manager review');
+      return;
+    }
     if (form.id === 'assign') return change(active, { action:'assign', assignee:input.assignee }, 'Handed to ' + input.assignee);
     if (form.id === 'note') {
       const action = ['close','block'].includes(e.submitter?.name) ? e.submitter.name : 'note';

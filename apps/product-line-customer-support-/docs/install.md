@@ -17,6 +17,7 @@ Records are in `Business Suite Data/Support/support.sqlite` in your user folder,
 | Name | Use |
 | --- | --- |
 | `SUPPORT_HOME` | Another folder for the records, as a full path |
+| `SUITE_QWEN_MODEL` | The local model for [Ask AI](assistant.md), or `off` |
 | `SUPPORT_PORT` | Another port instead of 4440 |
 | `SUPPORT_DATA_ROOT` | The suite's shared folder. See [Connect the other apps](connect.md) |
 | `SUPPORT_ORIGIN` | A private HTTPS address, such as `https://support.example.internal`, for use from other computers through your own reverse proxy. Create the first owner on the computer itself first. Keep the `Host` header as the browser sent it |
