@@ -5,6 +5,7 @@
 - **What people see is decided on the server.** An entry for another site isn't sent to the browser at all. The same goes for its files.
 - **Uploads.** Pictures are recognized by their content. Other files are only offered as downloads. There is no virus scan.
 - **No outside requests.** Pages load no fonts, scripts or trackers from elsewhere.
+- **No drafts.** Unsaved forms are never stored in the browser or sent to the suite's draft folder.
 - **On the disk**, records aren't encrypted. Use disk encryption, and limit who can sign in to that computer.
 
 ## What anonymous means here
