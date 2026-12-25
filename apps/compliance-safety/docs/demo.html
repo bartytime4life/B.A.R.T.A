@@ -45,13 +45,13 @@ footer p{max-width:60ch}
 <div class="hero">
 <small>Press shop · CS-0002</small>
 <h1>When is the next review due?</h1>
-<p>Maya owns inspection CS-0002. It was due May 11 and repeats every 30 days after closure. Follow the sample record to see why a progress note alone leaves the inspection open.</p>
+<p>Maya owns inspection CS-0002. It was due May 11 and repeats every 30 days after closure. Follow the sample record to see why neither a progress note nor a finished checklist closes it.</p>
 </div>
 <div class="split">
 <div>
 <span class="tag">Follow the sample record</span>
 <label for="choice">Follow the sample record</label>
-<input id="choice" type="range" min="0" max="2" value="0" step="1">
+<input id="choice" type="range" min="0" max="3" value="0" step="1">
 <div class="scale"><span>May 12</span><span>May 15</span></div>
 <div class="options" aria-label="Example choices"></div>
 </div>
@@ -71,7 +71,7 @@ footer p{max-width:60ch}
 <script>
 const choice = document.querySelector('#choice');
 const options = document.querySelector('.options');
-const examples = [[0, "Review"], [1, "Add a note"], [2, "Close with evidence"]];
+const examples = [[0, "Review"], [1, "Add a note"], [2, "Finish the checklist"], [3, "Close with evidence"]];
 for (const [value, label] of examples) {
   const button = document.createElement('button');
   button.textContent = label;
@@ -100,7 +100,8 @@ function calculate(n) {
   const stages = [
     ['May 12 · Review overdue item', 'Overdue', 'No new date', 'The due date has passed. Open the inspection and check the owner and latest activity.'],
     ['May 13 · Progress recorded', 'In progress', 'No new date', 'Maya notes that the review paperwork is pending. The record remains overdue and there is no new inspection yet.'],
-    ['May 15 · Closure recorded', 'Closed', 'June 14', 'Maya records the fictional report reference PR-01 in the closure note. The next inspection falls 30 days after May 15. Follow the related record to check the date.']
+    ['May 14 · Checklist finished', 'Problem found', 'No new date', 'Maya answers all four checks. The interlock stops the press late, so that item starts a corrective action for Jordan Bell. The inspection can’t close until the action is closed.'],
+    ['May 15 · Closure recorded', 'Closed', 'June 14', 'Jordan closes the action. Maya records the fictional report reference PR-01 in the closure note. The next inspection falls 30 days after May 15. Follow the related record to check the date.']
   ];
   const [value, metric, second, result] = stages[n];
   return {value, metric, first: 'Maya Chen', second, result};
