@@ -70,7 +70,9 @@ def main():
 
     def update(directory):
         with ZipFile(later) as archive:
-            return updater.update(directory, updater.read(directory / 'installed.json'), archive, 'test', lambda: None)
+            original = json.loads(archive.read('versions.json'))
+            tag = 'suite-1-1-' + updater.digest(json.dumps(original, sort_keys=True).encode())[:10]
+            return updater.update(directory, updater.read(directory / 'installed.json'), archive, tag, lambda: None)
 
     # A checkout refuses B.A.R.T.A's release. That is why leave_git.py is needed.
     before = work / 'before/Updates'
