@@ -246,7 +246,13 @@ export function demoSnapshot({ followUp = false } = {}) {
     };
     ordered.push(...rows.sort((a, b) => a.batch < b.batch ? -1 : a.batch > b.batch ? 1 : 0));
   }
-  return { site, feeds, events: ordered };
+  // What Ledger says about its own books. SH-8002 only left today.
+  const as_of = december(22);
+  const books = {
+    payables: { difference: 0, as_of }, inventory: { account: '1200', balance: 454400, as_of },
+    shipments: { settled: { 'SH-8001': true, 'SH-8002': false, 'SH-8005': true }, as_of },
+  };
+  return { site, feeds, events: ordered, books };
 }
 
 // Test helper only. Never mix fixtures with an existing site's outboxes.
@@ -255,7 +261,7 @@ export function writeDemo(root) {
   if (!info) mkdirSync(root);
   else if (!info.isDirectory() || readdirSync(root).length) throw Error('Use an empty demo directory.');
   const snapshot = demoSnapshot();
-  const { site, events } = snapshot;
+  const { site, events, books } = snapshot;
   const write = (path, content) => writeFileSync(path, content, { flag: 'wx' });
   write(join(root, 'site.json'), JSON.stringify(site) + '\n');
   mkdirSync(join(root, 'outbox'));
@@ -270,5 +276,6 @@ export function writeDemo(root) {
     }
     write(join(folder, 'manifest.json'), JSON.stringify({ spec, site: site.site, module, files }) + '\n');
   }
+  write(join(root, 'outbox', 'ledger', 'books.json'), JSON.stringify({ spec, site: site.site, module: 'ledger', currency: site.currency, ...books }) + '\n');
   return snapshot;
 }

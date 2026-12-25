@@ -72,14 +72,14 @@ Then finish each app's own setup and turn on sharing where it asks for it:
 | [Purchasing](https://github.com/bartytime4life/purchasing-manager) | `PURCHASING_DATA_ROOT` | In a new installation, choose **Empty workspace**. A **Demo workspace** shares nothing. Then look in **Settings** for sharing errors. |
 | [Demand Desk](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/connect-apps.md) | `DESK_DATA_ROOT` | Save the Week 1 Monday, then **Settings → Export files → Turn on**. One desk can share per site, and **that choice is permanent**. |
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | `SHIPPING_DATA_ROOT` | Create the first account. After that it shares each arrival and shipment by itself. |
-| [Ledger](https://github.com/bartytime4life/Accounting), online edition | `LEDGER_DATA_ROOT` | Create an account and a company, then **Settings → Purchasing Manager → Read orders**. This shares bills and payments for those orders. |
+| [Ledger](https://github.com/bartytime4life/Accounting), online edition | `LEDGER_DATA_ROOT` | Create an account and a company, then **Settings → Purchasing Manager → Read orders**. This shares bills and payments for those orders. For [R17](checks.md#shipping), also choose **Settings → Shipping & Receiving → Share customers and read shipments**. |
 
 Good to know:
 
 - **Ledger comes in two editions.** Only the online one shares records. With `LEDGER_DATA_ROOT` set, its launcher opens that edition.
 - **Several companies in one Ledger?** Then **Read orders** is not shown, because only one company can read them. Whoever runs Ledger chooses it, in the Accounting folder and with the same `LEDGER_DATA_ROOT`: `.\.venv\Scripts\python.exe src\online.py connect-purchasing "Company name"`.
 - **An older setting can win.** If `PURCHASING_DB`, `DESK_DB`, `SHIPPING_DB` or `LEDGER_DATA` is set, that app keeps using the place it names and may share nothing. Move its data first, following the app's guide, then remove the old setting.
-- **Ledger can also share your customer list** with Shipping. Operations does not need it, so leave it off unless Shipping does.
+- **Sharing shipments in Ledger also shares your customer list,** with names and addresses, in the shared folder. Operations does not need the list and never shows the names. Leave it off if you can do without R17 and Shipping does not use it.
 - **Link old receipts in Purchasing.** If goods were received before Shipping recorded the arrival, choose **Link receipt** in Purchasing. A match made inside Shipping stays inside Shipping, and Operations keeps asking about it.
 - **Mark what is not for production.** Tick **Not for production** on orders for things like office supplies. Otherwise Operations asks which material need they belong to.
 
@@ -196,7 +196,7 @@ The exporter copies only verified numbered batches and the original manifests, p
 
 ### Optional financial evidence
 
-The standard four outboxes omit some financial details. A trusted operator can provide a separate `controls.json` beside `outbox` after verifying the source reports. Use the `exportId` printed by the standalone command before adding controls. The ID binds evidence to the exact revisions, and does not authenticate the sender. Restrict write access to trusted operators.
+Ledger's own [summary](checks.md#what-ledger-says-about-its-books) covers R12, R13 and R17 without any of this. The exporter does not copy that summary to Drive. The dashboard reads it from the local site. Use this section for a separate export, or to supply approvers for R14. A trusted operator can provide a separate `controls.json` beside `outbox` after verifying the source reports. Use the `exportId` printed by the standalone command before adding controls. The ID binds evidence to the exact revisions, and does not authenticate the sender. Restrict write access to trusted operators.
 
 | Field | Required evidence |
 | --- | --- |

@@ -163,11 +163,13 @@ export function buildReport(snapshot, { demo = false, now = new Date(), audit } 
     checks, findings: rows, records: history(events),
     // Workflow can independently reproduce this part without the optional
     // financial evidence or access to this machine's Drive configuration.
-    ...((snapshot.drive || snapshot.controls || audit) && { sourceDigest: fingerprint([site, today, feeds, events]) }),
+    ...((snapshot.drive || snapshot.controls || snapshot.books || audit) && { sourceDigest: fingerprint([site, today, feeds, events]) }),
+    // Readers can tell when Ledger's answers changed but no record did.
+    ...(snapshot.books && { booksDigest: fingerprint(snapshot.books) }),
     ...(audit && { sourceReview: true }),
     ...(snapshot.drive && { drive: snapshot.drive }),
     ...(snapshot.exportId && { exportId: snapshot.exportId, controlsAsOf: snapshot.controls?.asOf ?? null }),
     digest: fingerprint([site, today, feeds, events, ...(snapshot.drive ? [snapshot.drive] : []),
-      ...(snapshot.controls ? [snapshot.controls] : []), ...(audit ? [checks, rows] : [])])
+      ...(snapshot.controls ? [snapshot.controls] : []), ...(snapshot.books ? [snapshot.books] : []), ...(audit ? [checks, rows] : [])])
   };
 }

@@ -128,9 +128,9 @@ Two payments of $672.00 on one bill look like a mistake until you see the void b
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/check-coverage-dark.png">
-  <img alt="All 23 checks in six groups. 4 are full checks, 15 are partial with a stated limit and 4 are not available yet. The sample raises one item each for R02, R03, R15, R05, R07 and OPS01." src="assets/check-coverage-light.png" width="860">
+  <img alt="All 23 checks in six groups. 6 are full checks, 16 are partial with a stated limit and 1 is not available yet. The sample raises one item each for R02, R03, R15, R05, R07 and OPS01." src="assets/check-coverage-light.png" width="860">
 </picture></p>
 
-4 checks have everything they need. 15 run with a limit they spell out. 4 are waiting for data that no app shares yet, and they say so instead of passing quietly. [The 23 checks](checks.md) lists each one.
+6 checks have everything they need. 16 run with a limit they spell out. 1 is waiting for data that no app shares yet, and it says so instead of passing quietly. [The 23 checks](checks.md) lists each one.
 
 **Next:** [take the product tour](tour.md) or [see how the numbers are worked out](how-it-works.md).
