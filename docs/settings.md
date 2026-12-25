@@ -66,6 +66,12 @@ Windows user variables take effect in windows you open afterwards, so close and 
 
 The backup app has [one setting of its own](backups.md#if-you-do-not-use-sales-or-workflow), for PCs that do not use Sales or Workflow.
 
+### Addresses of the other apps
+
+**Other apps** opens each app at its usual address on this PC. If one is somewhere else, set its variable to an HTTPS address, or to one on this PC, with no slash at the end. For example, `OPERATIONS_LEDGER_URL=https://ledger.example.com`.
+
+The names are `OPERATIONS_` + `BARTA`, `SALES`, `DESK`, `PURCHASING`, `SHIPPING`, `LEDGER`, `WORKFLOW`, `MAINTENANCE`, `SAFETY`, `TRAINING`, `PAYROLL` or `PORTAL` + `_URL`.
+
 ## Files and folders
 
 **In the Operations folder**
@@ -83,7 +89,7 @@ The backup app has [one setting of its own](backups.md#if-you-do-not-use-sales-o
 | File or folder | Written by | Operations |
 | --- | --- | --- |
 | `site.json` | You, once | Reads it. [All its rules](alignment/data-root.md#sitejson) |
-| `outbox/desk`, `outbox/purchasing`, `outbox/shipping`, `outbox/ledger` | Each source app | Reads `manifest.json` and the files it lists |
+| `outbox/desk`, `outbox/purchasing`, `outbox/shipping`, `outbox/ledger` | Each source app | Reads `manifest.json` and the files it lists. In `outbox/ledger` also `books.json` |
 | `reconcile/operations-<date>-<fingerprint>.json` | Operations, only with `--watch` | Writes. Never replaces or deletes one |
 | Each app's database | That app | Never opens it |
 

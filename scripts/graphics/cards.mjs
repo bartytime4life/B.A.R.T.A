@@ -141,7 +141,7 @@ function coverage({ checks, findings }) {
     const [tone, sign] = states[checks.find(c => c.code === code).state], found = findings.filter(f => f.code === code).length;
     return `<div class="check"><span class="mono">${code}</span><span>${text}</span>${found ? `<span class="found">${found}</span>` : ''}<span class="dot ${tone}">${icon(sign, 15)}</span></div>`;
   };
-  return { name: 'check-coverage', html: head(`${count('checked') + count('partial')} checks run today. The other ${count('unavailable')} tell you what’s missing.`,
+  return { name: 'check-coverage', html: head(`${count('checked') + count('partial')} checks run today. The other one tells you what’s missing.`,
     'Each check states what it could see. An empty list never means “all clear” unless the evidence was there.') +
     `<div class="groups">${groups.map(([title, list]) => `<div class="group"><h3>${title}</h3>${Object.entries(list).map(row).join('')}</div>`).join('')}</div>
     <div class="legend">${Object.entries(states).map(([state, [tone, sign, label]]) => `<span><span class="dot ${tone}">${icon(sign, 15)}</span><span><b>${label}</b> · ${count(state)}</span></span>`).join('')}

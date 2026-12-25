@@ -14,7 +14,7 @@ This page is for the person who decides whether Operations may read your busines
 | It reads | It never opens |
 | --- | --- |
 | `site.json` in the shared folder | The database of any app |
-| The files each app lists in its `outbox` folder | Attachments, scans or email |
+| The files each app lists in its `outbox` folder, and Ledger's summary, `books.json` | Attachments, scans or email |
 | Its own setting and sample data | Anything outside the shared folder |
 
 Every file is checked before it is used. [How a file earns trust](how-it-works.md#how-a-file-earns-trust)
@@ -40,6 +40,8 @@ The automated tests check that private fields stay out of the report.
 | Your view and filters, on suite installations | In the browser and in `Central Storage Backups\Drafts` | You connect Google Drive for drafts |
 | Backups | On the PC, unencrypted | You turn on a cloud copy |
 
+**Other apps** asks this PC whether each app's port is open, and sends nothing to it. An app you placed at another address is not asked.
+
 The app has no telemetry, advertising or outside scripts, and it does not contact its maker. On Windows, setup downloads Node.js and Python if they are missing, and the suite updater contacts GitHub for new versions.
 
 ## Who can open it
@@ -62,7 +64,7 @@ A matching SHA-256 fingerprint shows that a file is complete and unchanged since
 ## The code
 
 - It uses Node.js and nothing else. There are no runtime packages to keep patched.
-- The source is public, so your IT adviser can read it. The reader, the checks and the server together are about 1,300 lines.
+- The source is public, so your IT adviser can read it. The reader, the checks and the server together are about 1,500 lines.
 - Downloads and updates on Windows are checked against known SHA-256 values. The updater makes a backup first and leaves program files you edited alone.
 - The Windows suite installer is not code-signed. [How to check your download](install.md#install-the-whole-suite-on-windows)
 
