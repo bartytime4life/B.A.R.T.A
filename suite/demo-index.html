@@ -27,14 +27,14 @@ button{font:600 14px system-ui;color:#0b554a;padding:8px 15px;background:white;b
 button[aria-pressed=true]{background:#123534;color:#fff;border-color:#123534}
 button:focus-visible{outline:3px solid #c56e27;outline-offset:2px}
 </style>
-<header><div class="intro"><small>Business Suite &nbsp; / &nbsp; 12 interactive demos</small>
+<header><div class="intro"><small>Business Suite &nbsp; / &nbsp; 13 interactive demos</small>
 <h1>What would you like to try?</h1>
 <p>Choose a business decision below. Click any picture for a closer look, or open a printable brief to share.</p>
 </div></header>
 <div class="filters" role="group" aria-label="Show demos by topic" hidden>
-<button data-apps="" aria-pressed="true">All 12 demos</button>
+<button data-apps="" aria-pressed="true">All 13 demos</button>
 <button data-apps="sales production purchasing shipping" aria-pressed="false">Orders &amp; supply</button>
-<button data-apps="maintenance safety training workflow payroll" aria-pressed="false">Plant &amp; people</button>
+<button data-apps="maintenance safety training workflow payroll portal" aria-pressed="false">Plant &amp; people</button>
 <button data-apps="operations ledger central" aria-pressed="false">Review &amp; recovery</button>
 </div>
 <main><article data-app="sales">
@@ -76,6 +76,11 @@ button:focus-visible{outline:3px solid #c56e27;outline-offset:2px}
     <a href="workflow/screen.webp" aria-label="View the full Workflow screenshot"><img src="workflow/screen.webp" alt="Workflow sample screen"></a>
     <div><small>Team</small><h2>Workflow</h2><p>Trace a late delivery from the first call to a closed task.</p>
     <nav><a href="workflow/demo.html">Try the demo →</a><a href="workflow/brief.pdf">PDF brief</a></nav></div>
+    </article>
+<article data-app="portal">
+    <a href="portal/screen.png" aria-label="View the full Employee Portal screenshot"><img src="portal/screen.png" alt="Employee Portal sample screen"></a>
+    <div><small>Everyone</small><h2>Employee Portal</h2><p>See the same page as a new hire, then as the administrator.</p>
+    <nav><a href="portal/demo.html">Try the demo →</a><a href="portal/brief.pdf">PDF brief</a></nav></div>
     </article>
 <article data-app="operations">
     <a href="operations/screen.png" aria-label="View the full Operations screenshot"><img src="operations/screen.png" alt="Operations sample screen"></a>

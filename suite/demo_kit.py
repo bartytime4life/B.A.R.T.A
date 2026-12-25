@@ -19,9 +19,10 @@ SOURCES = (
     ('Operations', 'operations', 'bill-review.html', 'Operations-brief.pdf', 'assets/screen-finding.png'),
     ('Accounting', 'ledger', 'payment.html', 'ledger-overview.pdf', 'images/app/home.webp'),
     ('Payroll', 'payroll', 'demo.html', 'brief.pdf', 'workspace.png'),
+    ('Employee Portal', 'portal', 'demo.html', 'brief.pdf', 'images/home.png'),
     ('Central-storage-backup', 'central', 'demo.html', 'customer-brief.pdf', 'images/backups.png'),
 )
-NO_DEMO = {'Employee Portal', 'Product Support'}  # They have their own samples, but no brief for customers yet.
+NO_DEMO = {'Product Support'}  # It has its own sample, but no brief for customers yet.
 
 
 def build_kit(destination, commits, folders):

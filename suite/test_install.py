@@ -6,8 +6,10 @@ import subprocess
 import sys
 import tempfile
 import uuid
+from zipfile import ZipFile
 
 from build import APPS, BASE, build
+from updater import FRONT_DOOR
 
 
 def main():
@@ -44,10 +46,13 @@ def main():
         env.update(SUITE_MENU=str(menu), LOCALAPPDATA=str(profile), USERPROFILE=str(profile),
                    CI='false', CENTRAL_BACKUP_ON_START='1')
         build(package, isolate)
+        with ZipFile(package) as archive:
+            front = FRONT_DOOR + '/Launch.cmd' in archive.namelist()
+        links = len(APPS) + 1 + front  # Every app, Connect the apps, and the page that opens them all.
         try:
             subprocess.run(setup, env=env, check=True, timeout=600)
             assert all((root / app / 'Install.cmd').is_file() for app in APPS)
-            assert len(list((menu / 'Business Suite').glob('*.lnk'))) == len(APPS) + 1  # Every app, and Connect the apps.
+            assert len(list((menu / 'Business Suite').glob('*.lnk'))) == links
             assert (root / 'Accounting/.venv/Scripts/python.exe').exists()
             assert list(profile.glob('ProductionDemandDesk/rclone-*/rclone.exe'))
             if fresh:
@@ -60,7 +65,8 @@ def main():
             assert marker.read_text() == 'Keep this'
             assert (root / 'Operations/server.mjs').stat().st_mtime_ns == stamp
             state = json.loads((root / 'Updates/installed.json').read_bytes())
-            assert set(state['apps']) == set(APPS)
+            assert set(state['apps']) == {*APPS, *([FRONT_DOOR] if front else [])}
+            assert not front or state['apps'][FRONT_DOOR]['version'] and (menu / 'Business Suite' / (FRONT_DOOR + '.lnk')).is_file()
             item = state['apps']['Maintenance']
             assert Path(item['root']) == root / 'Maintenance' and item['version']
             assert 'CentralStorage.zip' in item['files']
@@ -75,7 +81,7 @@ def main():
                             f"$t=Get-ScheduledTask -TaskName '{task} Updates' -ErrorAction Stop; "
                             "if ($t.Triggers.Count -ne 2 -or $t.Actions.Arguments -notmatch 'updater.py') { exit 1 }"],
                            check=True)
-            assert len(list((menu / 'Business Suite').glob('*.lnk'))) == len(APPS) + 1  # Every app, and Connect the apps.
+            assert len(list((menu / 'Business Suite').glob('*.lnk'))) == links
             (root / 'Operations/Launch.cmd').rename(root / 'Operations/renamed.cmd')
             refused = subprocess.run(setup, env=env, capture_output=True, timeout=30)
             assert refused.returncode and b'Incomplete installation' in refused.stderr
