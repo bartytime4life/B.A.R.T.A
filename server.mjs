@@ -43,7 +43,7 @@ export function serve(store,{demo=false,origin,backups=()=>null,suite=()=>null,w
     const state=user=>{
       const records=store.read(), shared=suite()
       const fresh=shared && allowed(user.role,'bring')?Object.fromEntries(Object.entries(store.offer()).map(([k,v])=>[k,v.total])):null
-      return {...records,demo,user,team:team(),workflow:!!workflow,suite:shared && {name:shared.name,feeds:shared.feeds,fresh},arrived:store.arrived(records.cases),...(user.role==='owner'?{accounts:demo?[]:accounts.list(),backup:backups()}:{})}
+      return {...records,demo,user,team:team(),workflow:!!workflow,suite:shared && {name:shared.name,feeds:shared.feeds,fresh},arrived:store.arrived(records.cases),...(user.role==='owner'?{accounts:demo?[]:accounts.list(),recovery:demo?null:accounts.recovery(user.login),backup:backups()}:{})}
     }
     try {
       if(req.headers.host!==new URL(expected).host) return send(403,{error:'Open Product Support at '+expected})
@@ -74,9 +74,10 @@ export function serve(store,{demo=false,origin,backups=()=>null,suite=()=>null,w
       need(x && typeof x.action==='string','Choose an action.')
       if(!demo) {
         if(x.action==='logout') { session(null); return send(200,{state:{user:null}}) }
-        if(['setup','login'].includes(x.action)) {
+        if(['setup','login','recover'].includes(x.action)) {
           if(x.action==='setup') need(!origin && accounts.empty(),'Setup already finished.',409)
-          user=x.action==='setup'?await accounts.create(x,true):await accounts.verify(x)
+          user=x.action==='setup'?await accounts.create(x,true):x.action==='recover'?await accounts.recover(x):await accounts.verify(x)
+          if(x.action==='recover') store.note(user.login,'recover','Signed in with a recovery code and chose a new password')
           session(user)
           return send(200,{state:state(user)})
         }
@@ -98,6 +99,10 @@ export function serve(store,{demo=false,origin,backups=()=>null,suite=()=>null,w
           accounts.toggle(x,user)
           store.note(user.login,'toggle','Account '+String(x.login).toLowerCase()+(x.active?' turned on':' turned off'))
         }
+      } else if(x.action==='recovery') {
+        need(!demo,'The sample has no passwords.')
+        reply.code=await accounts.recoveryCode(x,user)
+        store.note(user.login,'recovery','Made a recovery code')
       } else if(x.action==='remind') reply.task=await remind(workflow,store,x.id,user.login)
       else if(x.action==='export') {
         reply.file=store.export(x.type,x.product)
