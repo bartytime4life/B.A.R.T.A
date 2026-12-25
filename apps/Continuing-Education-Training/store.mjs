@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import { localDay, shift, everyone, peopleFrom } from './public/domain.js'
+import { localDay, shift, status, everyone, peopleFrom } from './public/domain.js'
+import { lessonFor } from './public/programs.js'
 
 export class Invalid extends Error {}
 function check(ok,message) {
@@ -51,6 +52,10 @@ export function openStore(path=':memory:') {
       at TEXT, actor TEXT, detail TEXT);
     CREATE TABLE IF NOT EXISTS requirements(id INTEGER PRIMARY KEY, role TEXT COLLATE NOCASE,
       course INTEGER REFERENCES courses, days INTEGER, UNIQUE(role,course));
+    -- A learner's answers to a lesson. work holds each question, answer and model
+    -- answer as they were then. They give no credit until someone records a result.
+    CREATE TABLE IF NOT EXISTS answers(id INTEGER PRIMARY KEY, assignment INTEGER REFERENCES assignments,
+      at TEXT, work TEXT, outcome TEXT, reviewer TEXT, reviewed TEXT, note TEXT);
     -- Remember the first deadline before a pass replaces it.
     INSERT OR IGNORE INTO plan(assignment,start) SELECT id,due FROM assignments WHERE passed IS NULL;
     -- cycle identifies one stretch of work. It changes on a pass, a moved
@@ -75,7 +80,8 @@ export function openStore(path=':memory:') {
         records:all(`SELECT r.*,a.person,a.course,v.reason AS voided FROM records r JOIN assignments a ON a.id=r.assignment
           LEFT JOIN voids v ON v.record=r.id ORDER BY day DESC,r.id DESC`),
         requirements:all('SELECT * FROM requirements ORDER BY role,id'),
-        changes:all('SELECT * FROM changes ORDER BY id DESC')}
+        changes:all('SELECT * FROM changes ORDER BY id DESC'),
+        answers:all('SELECT * FROM answers ORDER BY id DESC').map(a=>({...a,work:JSON.parse(a.work)}))}
     } finally { db.exec('COMMIT') }
   }
   // One learner's own part of the register.
@@ -85,6 +91,9 @@ export function openStore(path=':memory:') {
     const taken=new Set(assignments.map(a=>a.course)),held=new Set(assignments.map(a=>a.id))
     return {version:all.version,today:all.today,people:all.people.filter(p=>p.id===id),
       courses:all.courses.filter(c=>taken.has(c.id)),assignments,records:all.records.filter(mine),
+      // The model answers come with a pass, so that a second try is still a try.
+      answers:all.answers.filter(a=>held.has(a.assignment)).map(({reviewer,...a})=>
+        ({...a,work:a.outcome==='Passed'?a.work:a.work.map(w=>w.slice(0,2))})),
       requirements:[],changes:all.changes.filter(c=>held.has(c.assignment)).map(({actor,...c})=>c)}
   }
   const run=(sql,...args)=>db.prepare(sql).run(...args)
@@ -124,6 +133,23 @@ export function openStore(path=':memory:') {
     run('INSERT INTO records VALUES(NULL,?,?,?,?,?,?,?)',a.id,day,x.outcome,pass?number(x.hours,8760):0,
       field(x.instructor,'instructor'),field(x.evidence,'evidence reference',300),renewal)
     if(pass) run('UPDATE assignments SET passed=?,due=? WHERE id=?',day,renewal,a.id)
+  }
+  function settle(where,id,actor,outcome,note) {
+    run(`UPDATE answers SET outcome=?,reviewer=?,reviewed=?,note=? WHERE ${where}=? AND outcome IS NULL`,
+      outcome,actor,new Date().toISOString(),note,id)
+  }
+  // From a learner's own sign-in. It changes no training record, so it needs no version
+  // and doesn't interrupt anyone who is saving one.
+  function answer(who,x) {
+    const a=one('SELECT s.*,c.name AS title FROM standing s JOIN courses c ON c.id=s.course WHERE s.id=? AND s.person=?',key(x.assignment),who)
+    check(a && !a.ended,'Choose one of your open courses.')
+    check(status(a,localDay())!=='Current','This course is not due yet.')
+    const lesson=lessonFor(a.title)
+    check(lesson,'This course has no lesson here.')
+    check(!one('SELECT 1 FROM answers WHERE assignment=? AND outcome IS NULL',a.id),'Your answers are already waiting for review.')
+    check(Array.isArray(x.answers) && x.answers.length===lesson.quiz.length,'Answer every question.')
+    const work=lesson.quiz.map(([question,model],i)=>[question,field(x.answers[i],'answer '+(i+1),1000),model])
+    run('INSERT INTO answers(assignment,at,work) VALUES(?,?,?)',a.id,new Date().toISOString(),JSON.stringify(work))
   }
   function voidRecord(x,actor) {
     const r=one('SELECT * FROM records WHERE id=? AND id NOT IN (SELECT record FROM voids)',key(x.id))
@@ -187,14 +213,30 @@ export function openStore(path=':memory:') {
         note(a.id,actor,'Assigned again, due '+due+'.')
         return {lastInsertRowid:a.id}
       }
-      case 'record': return void assess(find(x.assignment),x)
+      case 'record': {
+        const a=find(x.assignment)
+        assess(a,x)
+        // A pass from elsewhere leaves nothing to review.
+        if(x.outcome==='Passed') settle('assignment',a.id,actor,'Passed','')
+        return
+      }
+      case 'review': {
+        const s=one('SELECT * FROM answers WHERE id=? AND outcome IS NULL',key(x.id))
+        check(s,'These answers were already reviewed. Refresh the page.')
+        const text=field(x.note,'note to the learner',500,true)
+        assess(find(s.assignment),x)
+        settle('id',s.id,actor,x.outcome,text)
+        return
+      }
       case 'class': {
         const course=key(x.course)
         const people=[...new Set([x.people].flat().map(key))]
         check(people.length<=200,'Record up to 200 people at a time.')
         for(const who of people) {
           const a=one('SELECT id FROM assignments WHERE person=? AND course=?',who,course)
-          assess(find(a?.id ?? assign(who,course,date(x.day))),{...x,outcome:'Passed'})
+          const id=a?.id ?? assign(who,course,date(x.day))
+          assess(find(id),{...x,outcome:'Passed'})
+          settle('assignment',id,actor,'Passed','')
         }
         return
       }
@@ -250,5 +292,5 @@ export function openStore(path=':memory:') {
       throw e
     }
   }
-  return {workspace,db,read,readPerson,write,close:()=>db.close()}
+  return {workspace,db,read,readPerson,answer,write,close:()=>db.close()}
 }
