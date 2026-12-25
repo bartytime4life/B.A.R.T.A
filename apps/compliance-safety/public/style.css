@@ -16,6 +16,9 @@ strong svg{color:#62ddbd}
 nav{margin-left:4%;align-self:stretch}
 nav button{background:none;border:none;color:#c2d0d9;height:100%;border-radius:0;border-bottom:3px solid transparent;padding-top:14px}
 nav button:hover,nav button[aria-pressed=true]{background:#1c394c;border-color:#64dec1;color:white}
+#account{margin-left:auto;background:#244457;border-color:#3d6076;color:white;font-size:13px;padding:7px 14px;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+#account:hover{background:#30566c}
+#mode:empty{display:none}
 #mode{margin-left:auto;background:#244457;color:#e1f6f5;font-size:13px;padding:7px 12px;border-radius:20px}
 .heading{margin:36px 0 24px}
 .heading div{margin-right:auto}
@@ -98,6 +101,12 @@ fieldset{border:1px solid var(--line);border-radius:8px;display:grid;grid-templa
 legend{font-weight:600;font-size:14px}
 .tick{display:flex;align-items:center;font-weight:400;padding:4px 0}
 .tick input{width:auto}
+.check{grid-template-columns:150px 1fr;gap:8px}
+.check>button{grid-column:1/-1;justify-self:start}
+.results{grid-template-columns:110px 1fr}
+.ok{color:#007663;background:#def6ec}
+.problem{color:#b3342b;background:#ffebe9}
+em.na{color:#53667a;background:#ecf0f5}
 #panel>button{margin:0 4px 8px 0}
 @media(max-width:1180px){
 nav{margin-left:0}
@@ -120,6 +129,7 @@ nav{order:3;width:100%;margin:0}
 body{font-size:14px}
 strong{font-size:16px;gap:4px}
 #mode{font-size:11px;padding:6px;margin:0}
+#account{margin:0;max-width:130px}
 header .wrap{gap:6px;justify-content:space-between}
 .heading{margin:20px 0}
 #stats button{padding:12px 8px;font-size:12px;gap:7px}

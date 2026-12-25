@@ -55,6 +55,6 @@ This page is a working list, not the official form. Copy the totals to Form 300A
 
 ## What to leave out
 
-The log needs a name, a job, a place and a short description. Leave out any other medical details. [Anyone who can use the computer can read them](security.md).
+The log needs a name, a job, a place and a short description. Leave out any other medical details. Only [people with injury access](security.md#accounts) see them in the app, but the title and details of an incident are open to everyone who signs in.
 
 **Next:** [user guide](user-guide.md) or [how it works](how-it-works.md).
