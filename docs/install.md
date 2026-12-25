@@ -105,7 +105,7 @@ Open [http://127.0.0.1:4370/](http://127.0.0.1:4370/) on the computer that runs 
 
 ![The first page. It asks for a username and a new password of at least 12 characters to create the manager account.](screens/first-account.webp)
 
-Create your manager account. The username can have 2 to 48 letters, digits, dots, underscores or hyphens, and the password needs at least 12 characters. Keep the password safe, because [nobody can reset it](troubleshooting.md#i-forgot-my-password).
+Create your manager account. The username can have 2 to 48 letters, digits, dots, underscores or hyphens, and the password needs at least 12 characters. Then make a recovery code under **Team**. Without one, nobody can let you [back in if you forget the password](troubleshooting.md#i-forgot-my-password).
 
 You can start adding tasks at once. To fill the list from your other apps, [connect the shared folder](setup.md#connect-the-other-apps).
 

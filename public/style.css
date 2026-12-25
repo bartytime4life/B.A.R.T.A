@@ -343,3 +343,4 @@ main { padding-bottom:calc(72px + env(safe-area-inset-bottom)) }
   main { padding-bottom:calc(124px + env(safe-area-inset-bottom)) }
   #notice { bottom:calc(120px + env(safe-area-inset-bottom)) }
 }
+.recovery-code { font:600 20px/1.5 ui-monospace,Consolas,monospace; user-select:all; }
