@@ -8,7 +8,8 @@
 - **Workflow tasks** hold the section's name and a short number. Names, titles and words stay in the portal.
 - **E-mail** about requests holds the section's name. An alert is sent with its full text, so write nothing private in one. The connection to the mail server is encrypted, or nothing is sent.
 - **Passwords for Workflow and the mail server** are environment variables of the account that runs the portal. They are never stored in the records, the setup file or a backup.
-- **On the disk**, records aren't encrypted. Use disk encryption, and limit who can sign in to that computer.
+- **On the disk**, records aren't encrypted. Use disk encryption, and limit who can sign in to that computer. Backups aren't encrypted either, neither the portal's own nor those of the Business Suite, which can also be copied to a cloud folder.
+- **Half-written forms** are never stored. An update of the Business Suite waits for them instead.
 
 ## What anonymous means here
 
@@ -23,7 +24,7 @@ This has limits. Tell people about them:
 - The words can give someone away. So can being the only person who knew.
 - Someone who watches the results before and after one person answers may guess that answer.
 - Whoever runs the computer or a proxy in front of it could record who connects and when. The portal keeps no such log. Your proxy might.
-- Backups made between two answers can be compared.
+- Backups made between two answers can be compared. With the Business Suite there is one every day and more when apps start, and they are kept until someone deletes them.
 - Administrators can read all reports. If a report could be about an administrator, offer an outside line too, and say so in the introduction of the section.
 
 ## Reporting a problem

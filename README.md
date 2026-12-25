@@ -54,7 +54,7 @@ It works alone. Inside [B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A) 
 | **Requests become tasks** | Switch it on for time off, expenses or help. Each open request puts one task into Workflow, and answering it closes the task. |
 | **Your Workflow tasks** | People see their own open tasks under “things that need you”. |
 | **E-mail** | Alerts, and news that a request is waiting or answered, through your own mail server. |
-| **Backups and updates** | Central Storage Backup includes the portal. After a suite update it restarts once nobody has a form open. |
+| **Backups and updates** | The [suite's setup](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/install.md) installs the portal, backs it up daily and keeps it up to date. [How to add it](docs/install.md#with-the-business-suite). |
 
 A task or a request e-mail names the section and nothing else. Reports without a name never send either. [How to connect it](docs/setup.md#connect-it-to-barta)
 

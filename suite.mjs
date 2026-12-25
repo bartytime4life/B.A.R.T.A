@@ -1,7 +1,5 @@
-// The other B.A.R.T.A apps on this computer: their addresses, whether they are running, and whether the suite looks after this copy.
+// The other B.A.R.T.A apps on this computer: their addresses, and whether they are running.
 import { get } from 'node:http';
-import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
 import { suiteApps } from './public/catalog.js';
 
 /** Visitors from other computers cannot use 127.0.0.1, so with an outside address only apps that have one are offered. */
@@ -42,12 +40,4 @@ export function suite(env, options) {
   let seen = 0, found = null;
   const look = () => Promise.all(all.map(async ({ page, ...app }) => ({ ...app, ...(app.url.startsWith('http://127.0.0.1:') ? { open: await running(app.url, page) } : {}) })));
   return { list: () => { if (!found || Date.now() - seen > 30e3) { seen = Date.now(); found = look(); } return found; } };
-}
-
-/** The suite's updater lists the apps it installed. Any other copy looks after itself. */
-export function inSuite(folder, env = process.env) {
-  try {
-    const state = JSON.parse(readFileSync(join(env.LOCALAPPDATA, 'Programs', 'Business Suite', 'Updates', 'installed.json'), 'utf8'));
-    return resolve(state.apps['Employee Portal'].root).toLowerCase() === resolve(folder).toLowerCase();
-  } catch { return false; }
 }

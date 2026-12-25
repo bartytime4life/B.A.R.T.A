@@ -1,19 +1,19 @@
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, writeFileSync, rmSync, statSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, isAbsolute, extname } from 'node:path';
+import { join, isAbsolute, extname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
-import watchUpdates from './suite-restart.cjs';
-import requestStartupBackup from './central-backup.cjs';
 import { createEngine, Problem, need } from './public/engine.js';
 import { openStore } from './store.mjs';
 import { Accounts } from './accounts.mjs';
 import { backUp, backups } from './backup.mjs';
-import { suite, inSuite } from './suite.mjs';
+import { suite } from './suite.mjs';
 import { workflow, configuration as workflowSettings } from './workflow.mjs';
 import { mail, configuration as mailSettings } from './mail.mjs';
 import { seed } from './public/sample.js';
+import watchUpdates from './suite-restart.cjs';
+import requestStartupBackup from './central-backup.cjs';
 
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const assets = new Map(readdirSync(new URL('./public/', import.meta.url)).filter(n => mime[extname(n)]).map(n =>
@@ -230,6 +230,14 @@ export function serve({ store, home, demo = false, origin, env = {} }) {
   return server;
 }
 
+/** The suite's updater lists the apps it installed. Any other copy looks after itself. */
+function inSuite() {
+  try {
+    const state = JSON.parse(readFileSync(join(process.env.LOCALAPPDATA, 'Programs', 'Business Suite', 'Updates', 'installed.json'), 'utf8'));
+    return resolve(state.apps['Employee Portal'].root).toLowerCase() === resolve(import.meta.dirname).toLowerCase();
+  } catch { return false; }
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const demo = process.argv.includes('--demo');
   const home = process.env.PORTAL_HOME || join(homedir(), 'Business Suite Data', 'Portal');
@@ -254,9 +262,10 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     store.close();
   });
   server.listen(port, '127.0.0.1', () => {
+    // On its own, the portal never sets up unencrypted daily copies without being asked.
+    if (!demo && inSuite()) requestStartupBackup();
     const url = origin || 'http://127.0.0.1:' + server.address().port;
     console.log((demo ? 'Sample company. Everything resets when this window closes.\n' : 'Records: ' + home + '\n') + 'Open ' + url);
-    if (!demo && inSuite(import.meta.dirname)) requestStartupBackup();
     if (process.platform === 'win32' && process.argv.includes('--open')) spawn('explorer.exe', [url], { windowsHide: true }).unref();
   });
 }

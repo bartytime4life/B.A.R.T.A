@@ -1,5 +1,13 @@
 # Install
 
+## With the Business Suite
+
+Run the current [Business Suite setup](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/install.md) once. If you have the suite already, let it update first. Setup adds **Start > Business Suite > Employee Portal**, the daily backup and automatic updates. If you used a copy of your own before, close it first. The new one opens the same records.
+
+Then open it, create the first administrator, and make a second one as in step 4 below.
+
+## On its own
+
 You need [Node.js 24](https://nodejs.org/) or newer. On Windows, **Launch.cmd** finds it, or downloads it for your account and checks it.
 
 1. Get [the ZIP](https://github.com/bartytime4life/employee-portal/archive/refs/heads/main.zip) and extract it to a permanent folder.
@@ -47,7 +55,7 @@ Environment variables for the account that runs the portal. Restart after a chan
 
 The portal copies its database and uploads to `backups` inside the data folder once a day, opens each copy to check it, and keeps the last 14. **Setup, Backup and transfer, Back up now** makes one at once. These copies are on the same disk, so copy that folder to another one regularly.
 
-On Windows, **Install.cmd** also adds the portal to [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup), which copies all the apps of the suite together, every day and to Google Drive if you connect it. The B.A.R.T.A installer does this by itself. Central's copies hold everything in the portal, including requests and reports, so protect them like the portal.
+On a PC with the Business Suite, an up-to-date [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) also includes the records and uploads in its daily backup. Choose **Back up now** there, and check that **Databases in last verified set** lists `portal.sqlite` before you rely on it. If you set `PORTAL_HOME`, make it a Windows user variable, or the daily backup won't see it. For a copy of your own, `Install.cmd` sets up that backup.
 
 To go back to a copy:
 
@@ -57,6 +65,6 @@ To go back to a copy:
 
 ## Update and remove
 
-The B.A.R.T.A installer updates the portal with the other apps and restarts it once nobody has a form open. People sign in again afterwards.
+**With the Business Suite,** updates arrive by themselves after a good backup. An open portal restarts once nobody has a half-written form, and everyone signs in again. A phone that went to sleep with the portal open can hold this up. Then the update starts working the next time you close the portal's window and open it again. To remove the portal, follow the suite's [removal steps](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/uninstall.md), or the daily backup fails for every app.
 
-To update a copy you installed yourself, back up, stop the portal, and replace the program folder. Records are elsewhere and stay. To remove it, delete the program folder. Delete the data folder only when nobody needs the records.
+**On its own,** to update, back up, stop the portal, and replace the program folder. Records are elsewhere and stay. To remove it, delete the program folder. Delete the data folder only when nobody needs the records.
