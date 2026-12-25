@@ -87,7 +87,7 @@ It works alone. In the [Business Suite](docs/suite.md) it can also give a review
 
 ## Know before you rely on it
 
-- **No sign-in.** Anyone who can use the computer can read and change everything, including employee names and injuries. Choose [the computer and account](docs/security.md) with that in mind.
+- **Sign-in protects the app, not the file.** Only people an owner chooses see injuries in the app, but someone who can open the Windows account can copy the database. Choose [the computer and account](docs/security.md) with that in mind.
 - **It never contacts OSHA** and isn't the official form. It applies the general federal rule to your answers. State rules can differ.
 - **Closing a record doesn't prove compliance.** It shows what someone wrote when they closed it.
 - **One site, one computer.** Phones and other computers can't connect.

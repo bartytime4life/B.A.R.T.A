@@ -42,6 +42,6 @@ Open Training. Ben Foster has no hazard communication record, and Priya Nair's l
 
 Choose a recurring administrative review. Ask one operator to locate the owner, explain the last change and find the next date without opening a spreadsheet.
 
-> The register records follow-up. A closed entry alone cannot establish compliance. The local app has no sign-in. Use fictional, non-sensitive data for the demo.
+> The register records follow-up. A closed entry alone cannot establish compliance. The sample has no sign-in. Use fictional, non-sensitive data for the demo.
 
 [Install it](install.md) · [Who can see what](security.md) · [All guides](README.md) · [Explore the other suite demos](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/tour.md#try-the-other-teams-demos)

@@ -19,7 +19,7 @@ const dialog=async(name,open)=>{
   await page.setViewportSize({width:1240,height:1500})
   await open()
   await page.evaluate(()=>{document.querySelector('dialog').style.maxHeight='none';document.activeElement.blur()})
-  await save(name,page.locator('dialog'))
+  await save(name,page.locator('dialog:not(#gate)'))
   await page.click('#dismiss')
   await page.setViewportSize({width:1240,height:860})
 }

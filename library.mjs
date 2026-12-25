@@ -181,9 +181,18 @@ export function change(p,cx) {
   return true
 }
 
-export function checkClosure(row,rows) {
+// What someone without injury access gets: no answers, no injury activity, no hours.
+export const injuryActions=['case','severe','told','year']
+const injuryEvents=['Injury check','Injury details added','Injury details changed','Severe event added',
+  'Reported to OSHA','No OSHA report needed','Hours worked saved']
+export function withoutInjuries(state) {
+  return {...state,rows:state.rows.map(({case:_,...row})=>row),library:{...state.library,years:[]},
+    events:state.events.filter(e=>!injuryEvents.includes(e.label))}
+}
+
+export function checkClosure(row,rows,injuries=true) {
   const open=rows.filter(r=>r.source===row.id && r.status!=='Closed').map(r=>r.id)
   check(!open.length,'Close '+open.join(', ')+' first.')
   check((row.case?.severe??[]).every(s=>!['open','late'].includes(severeStatus(row.case,s).state)),
-    'Settle the OSHA report first.')
+    injuries?'Settle the OSHA report first.':'Someone with injury access has to finish this incident first.')
 }

@@ -9,7 +9,7 @@ Set these as environment variables for the account that runs the app, then resta
 | `WF_URL`, `WF_SITE`, `WF_LOGIN`, `WF_PASSWORD` | None | [The connection to Workflow](suite.md#connect-workflow). All four are needed |
 | `CENTRAL_BACKUP_ON_START` | On | `0` stops the backup request at each start, and backup setup. The daily backup continues. It applies to every suite app under the account |
 
-The app always listens on `127.0.0.1`. There is no setting to open it to other computers, because it has no sign-in.
+The app always listens on `127.0.0.1`. There is no setting to open it to other computers.
 
 ## Move the data folder
 
