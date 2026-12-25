@@ -113,14 +113,18 @@ test('a manager resets a password, which works once',async t=>{
 
 test('the last manager gets back in from the command line',async t=>{
   const home=mkdtempSync(join(tmpdir(),'training-reset-'))
-  t.after(()=>rmSync(home,{recursive:true,force:true,maxRetries:3}))
   const server=fileURLToPath(new URL('../server.mjs',import.meta.url))
   const env={...process.env,TRAINING_HOME:home,CENTRAL_BACKUP_ON_START:'0'}
   const run=(...args)=>spawnSync(process.execPath,[server,...args],{env,encoding:'utf8'})
   assert.equal(run('--reset-password','boss').status,1,'no records there')
   const store=openStore(join(home,'training.sqlite')),site=serve(store,false)
   await new Promise(resolve=>site.listen(0,'127.0.0.1',resolve))
-  t.after(()=>new Promise(resolve=>site.close(()=>{store.close();resolve()})))
+  // Windows can't delete a database that is still open, so close it first.
+  t.after(async()=>{
+    await new Promise(resolve=>site.close(resolve))
+    store.close()
+    rmSync(home,{recursive:true,force:true,maxRetries:3})
+  })
   const manager=client('http://127.0.0.1:'+site.address().port)
   await manager({action:'setup',login:'boss',password})
   assert.match(run('--reset-password','nobody').stderr,/Unknown user/)
