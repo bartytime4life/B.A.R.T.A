@@ -2130,7 +2130,7 @@ function mountScreen(el, get, onClose, key) {
 const $ = (q, root = document) => root.querySelector(q);
 const root = $('#app'), dialog = $('#dialog'), sheet = $('#sheet'), notice = $('#notice');
 const local = globalThis.PORTAL_LOCAL; // The offline example brings its own engine.
-let preview = null, sheetView = null, dirty = false, warned = false, brand = {}, noticeTimer, stopScreen, menuOpen = false;
+let preview = null, sheetView = null, dirty = false, edited = false, warned = false, brand = {}, noticeTimer, stopScreen, menuOpen = false;
 app.open = new Set();
 app.screenUrl = key => location.origin + '/screen#' + key;
 if (local) app.fileUrl = local.fileUrl;
@@ -2174,6 +2174,7 @@ const keyOf = el => el?.id && el.id !== 'dialog' ? '#' + CSS.escape(el.id) : el?
 function draw(el, html) {
   const active = el.contains(document.activeElement) ? document.activeElement : null, key = active && keyOf(active), at = active?.selectionStart;
   el.innerHTML = html;
+  if (el === root) edited = false;
   applyCss(el);
   const next = key && $(key, el);
   if (next) { next.focus({ preventScroll: true }); try { if (at !== undefined && at !== null) next.setSelectionRange(at, at); } catch { /* Not a text field. */ } }
@@ -2319,7 +2320,7 @@ const clicks = {
   unset: d => act({ action: 'settings', settings: { [d.v]: '' } }), 'person-new': () => openSheet(() => personForm()), 'person-edit': d => openSheet(() => personForm(who(d.id))),
   async code(d) { const r = await act({ action: 'code', login: d.id }); if (r) openSheet(() => codesView(r.codes)); },
   'people-import': () => openSheet(() => '<form data-form="people" class="fields"><header><h2>Bring in a list</h2></header><p>Save your staff list as CSV with the headings <b>Name</b>, <b>Username</b>, <b>Title</b>, <b>Team</b>, <b>Site</b>, <b>Phone</b>, <b>E-mail</b>, <b>Start</b>, <b>Employee number</b>. Only Name is required. Usernames are made from names if you leave them out. If one row is wrong, nobody is added.</p><label class="filebutton">Choose a CSV file<input type="file" accept=".csv,text/csv" data-csv></label><label>Or paste it here<textarea name="csv" rows="8" required placeholder="Name,Title,Team&#10;Ana Ortiz,Shift lead,Assembly"></textarea></label><footer><button class="main">Add everyone</button></footer></form>', true),
-  'row-remove'(d, el) { const row = el.closest('.fieldrow') ?? el.parentElement; row.remove(); dirty = !!el.closest('dialog') || dirty; say('Taken off the list. Save to keep that.'); },
+  'row-remove'(d, el) { const row = el.closest('.fieldrow') ?? el.parentElement; row.remove(); if (dialog.open) dirty = true; else edited = true; say('Taken off the list. Save to keep that.'); },
   'field-add'() { $('#fieldrows').insertAdjacentHTML('beforeend', fieldRow()); $('#fieldrows .fieldrow:last-child input').focus(); dirty = true; },
   'file-clear'(d, el) { const box = el.closest('.upload'); $('[type=hidden]', box).value = ''; $('.state', box).textContent = ''; el.hidden = true; dirty = true; },
   'screen-link': d => act({ action: 'screen-link', off: !!d.v }, d.v ? 'The screen link is off.' : 'New link made.'), backup: () => act({ action: 'backup' }, 'Backed up and checked.'),
@@ -2442,6 +2443,7 @@ document.addEventListener('input', e => {
   if (el.dataset.filter) { (app.filter[el.dataset.filter] ??= {}).q = el.value; render(); }
   else if (el.id === 'find') { app.find = el.value; render(); }
   else if (el.closest('dialog') && el.closest('form') && !el.closest(quick + ', [data-form=book], [data-form=pulse], [data-form=track]')) dirty = true, warned = false;
+  else if (el.closest('#app form') && !el.closest('[data-form=find-person], [data-form=login], [data-form=redeem], [data-form=track]')) edited = true;
 });
 document.addEventListener('change', async e => {
   const el = e.target, auto = el.closest('[data-auto]');
@@ -2475,6 +2477,10 @@ addEventListener('hashchange', () => { if (app.S) { if (route() === 'main') retu
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => app.S && render());
 // Pick up news without a reload, but never while somebody is typing.
 setInterval(() => { if (app.S && !preview && !local && !document.hidden && !dialog.open && !stopScreen && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) reload(); }, 60e3);
+// After an update the suite restarts the portal, which signs everyone out. Unsaved forms are never stored, and a
+// report code is shown only once, so an open window or a form with changes makes the restart wait.
+window.suiteEditor = { busy: () => dialog.open || edited || !!root.querySelector('form[data-busy]') };
+addEventListener('suite-reconnected', () => location.reload());
 start();
 </script>
 </body>

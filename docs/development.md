@@ -8,10 +8,13 @@ No build step is needed to run the portal, and there are no packages to install.
 | `public/engine.js` | The rules: visibility, permissions, validation, every action |
 | `public/views.js`, `setup.js`, `screen.js`, `app.js` | What employees see, setup, the TV, and events |
 | `server.mjs`, `accounts.mjs`, `store.mjs`, `backup.mjs` | HTTP, sign-in, SQLite, copies |
+| `suite.mjs` | Restart after a suite update, and the suite's daily backup |
 | `public/sample.js` | The made-up company |
 | `scripts/build.mjs` | Writes `docs/demo.html` and `docs/content.md` |
 
 The server and the offline demo run the same engine. The demo joins all browser files into one script, so top-level names must be unique across them.
+
+`CentralStorage.zip`, `Install.cmd`, `Install-Backup.ps1`, `Ensure-*.ps1` and `central-backup.cjs` come from `python bundle.py "Employee Portal" <folder>` in Business-Central-storage-Backup. `suite-restart.cjs` and `restart-client.js` are copies from its `companion` folder. Change them there. `disk-drafts.js` is empty on purpose: the suite's copy stores unsaved forms.
 
 ## Add a kind of section
 

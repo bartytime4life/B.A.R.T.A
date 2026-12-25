@@ -46,7 +46,7 @@ Each person can also keep cards on top, hide others, and choose a text size and 
 
 ## With the Business Suite
 
-It works alone. The sample shows the other apps as tiles under **Apps and links**: enter the address of each one you use. The portal is the front door, and each app stays the owner of its records: courses in Continuing Education & Training, incidents in Compliance & Safety, tasks in Workflow. Approved [time sheets](docs/setup.md#time-sheets) go to Payroll as a file. There is no single sign-on and no automatic exchange of records yet, and Central Storage Backup does not include the portal. It makes [its own daily backups](docs/install.md#backups).
+It works alone. The sample shows the other apps as tiles under **Apps and links**: enter the address of each one you use. The portal is the front door, and each app stays the owner of its records: courses in Continuing Education & Training, incidents in Compliance & Safety, tasks in Workflow. Approved [time sheets](docs/setup.md#time-sheets) go to Payroll as a file. There is no single sign-on and no automatic exchange of records yet. The suite's setup can install and update the portal, and its daily backup then includes the portal's records and uploads. [How to install it that way](docs/install.md#with-the-business-suite). The portal also makes [its own daily backups](docs/install.md#backups).
 
 ## Know before you rely on it
 
