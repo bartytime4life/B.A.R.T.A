@@ -6,31 +6,51 @@ Training is for one business and people who trust each other.
 | --- | --- |
 | Where do records go? | They stay on the computer that runs the app. There are no trackers, ads or cloud accounts |
 | Who can reach it? | Only that computer, until you add [a private HTTPS address](install.md#use-it-from-phones-and-other-computers) |
-| Who can see what? | Every account sees every person, result and hour |
+| Who can see what? | A learner sees only their own record. Every other account sees every person, result and hour |
 | How long does a sign-in last? | Eight hours, or until the app restarts |
 | Is the database encrypted? | No. Turn on disk encryption, and limit who can use the account |
 
 ## Roles
 
-![Viewers read everything, members do the daily work, and managers also correct, import, archive and run accounts](images/roles.png)
+![Viewers read everything, members do the daily work, and managers also correct, import, archive and run accounts. Learners see only their own record](images/roles.png)
 
-| Can | Viewer | Member | Manager |
-| --- | --- | --- | --- |
-| Read, print transcripts, export CSV | ✓ | ✓ | ✓ |
-| Add and edit people and courses, assign, record results and classes | | ✓ | ✓ |
-| Void, change or end assignments, archive, import, set requirements | | | ✓ |
-| Add and disable accounts, see backup status, run the Workflow test | | | ✓ |
+| Can | Learner | Viewer | Member | Manager |
+| --- | --- | --- | --- | --- |
+| Read and print their own transcript | ✓ | | | |
+| Read, print transcripts, export CSV | | ✓ | ✓ | ✓ |
+| Add and edit people and courses, assign, record results and classes | | | ✓ | ✓ |
+| Void, change or end assignments, archive, import, set requirements | | | | ✓ |
+| Add, disable and reset accounts, see backup status, run the Workflow test | | | | ✓ |
 
 A role is set when you add the account. To change it, add a new account and disable the old one.
+
+## Learners
+
+![A learner's page with their hours, courses, due dates and history](images/my-training.png)
+
+A learner account belongs to one person in **People**. It opens **My training**: their hours, courses, due dates, history and the lessons for their courses. It shows no other person, and changes nothing but its own password.
+
+1. **People > Transcript > Add sign-in.** Choose a username and a first password.
+2. Give them the password in person. They have to choose their own before anything opens.
+3. To sign in from a phone, Training needs [a private HTTPS address](install.md#use-it-from-phones-and-other-computers). In Employee Portal, add that address under **Apps and links**.
+
+Reasons for a moved, ended or voided entry are on the learner's page, without the name of who wrote them. Each person can have one account. Archiving the person closes it, and restoring opens it again.
+
+After a rollback to a version before 0.5, learner accounts can't sign in. They work again after the next update.
 
 ## Passwords
 
 - **Account > Change password** changes your own and signs you out everywhere.
-- A manager can't see or reset someone else's password. Disable that account and add a new one with another name.
+- **Account > Reset password** gives someone else a temporary one and signs them out. They have to choose their own before anything opens. A manager can't see anyone's password.
+- An account that Maintenance or Compliance & Safety signs in with stops working after a reset. Sign in with it once, choose the final password and put that in the other app's settings.
 - After eight tries for one name within a minute, wait a minute.
 
 > [!WARNING]
-> If the **only** manager forgets the password, there is no way back in through the app. Your records are still in the file, but you would need an older backup whose password you know. Make a second manager on the first day.
+> Make a second manager on the first day. If the **only** manager forgets the password, someone at the computer that runs Training has to open a command window in the program folder and run the line below, with the manager's username.
+>
+> `node server.mjs --reset-password alex`
+>
+> It prints a temporary password. Anyone who can use that computer's account can do this, so lock the screen.
 
 ## When someone leaves
 
