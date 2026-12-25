@@ -88,6 +88,7 @@ th{background:#f7f9fb;color:#53667a;font-size:13px;font-weight:600}
 td:first-child{white-space:nowrap}
 .link{border:0;padding:0;background:none;color:var(--green);text-align:left}
 .link:hover{background:none;text-decoration:underline}
+.code{font:600 20px/1.5 ui-monospace,Consolas,monospace;user-select:all}
 a{color:var(--green)}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border-top:1px solid var(--line)}
 .tiles div{background:white;padding:16px 22px;color:#516479;font-size:14px}
