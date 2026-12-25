@@ -15,8 +15,16 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
+      - uses: actions/checkout@v6
+        with:
+          repository: bartytime4life/Workflow
+          ref: 5fe354baf0ab0b1db0f8fc7f06f5534ec2ba01cb
+          path: .workflow-app
+          persist-credentials: false
       - run: node scripts/build.mjs --check
-      - run: node --test
+      - run: node --test "test/*.test.mjs"
+        env:
+          WORKFLOW_SOURCE: ${{ github.workspace }}/.workflow-app
   browser:
     runs-on: ubuntu-latest
     steps:

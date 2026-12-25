@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createEngine, memoryTables, addDays, daysBetween } from '../public/engine.js';
+import { createEngine, memoryTables, addDays, daysBetween, settled } from '../public/engine.js';
 import { types, typeById, blueprints, layouts, groups, abilities, fieldTypes, ownFieldTypes, looks } from '../public/catalog.js';
 import { iconNames } from '../public/icons.js';
 import { seed } from '../public/sample.js';
@@ -116,7 +116,7 @@ test('a time sheet is approved by someone else and becomes rows for Payroll', ()
   const file = (who = 'hal', from = '2026-06-01', to = '2026-06-14') => act(who, 'hours-file', { id: 'timesheets', from, to });
   refuses(() => file(), /Still waiting: May Member/); refuses(() => file('may'), /handle time sheets/, 403); refuses(() => file('ed'), /handle time sheets/, 403);
   refuses(() => act('may', 'reply', { id, status: 'Approved' }), /handle these/, 403);
-  act('hal', 'reply', { id, status: 'Returned', text: 'Wednesday?' });
+  act('hal', 'reply', { id, status: 'Returned', text: 'Wednesday?' }); assert.equal(settled('Returned', ['Waiting', 'Returned', 'Approved']), true, 'a returned sheet waits for its sender');
   const again = send('may', '2026-06-08', [{ work: '8.25' }]);
   refuses(() => act('hal', 'reply', { id, status: 'Approved' }), /already a time sheet/, 409);
   act('hal', 'reply', { id: again, status: 'Approved' }); assert.equal(sees('may', again).decided.by, 'hal');
