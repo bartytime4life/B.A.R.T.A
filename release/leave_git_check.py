@@ -34,7 +34,7 @@ def answer(command):
 def main():
     if os.environ.get('GITHUB_ACTIONS') != 'true' or os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted':
         raise SystemExit('Only for a GitHub-hosted machine.')
-    work = Path(os.environ['RUNNER_TEMP']) / 'leave-git'
+    work = Path.home() / 'leave-git'  # On the drive with the records, or an administrator's backup stops.
     code = work / 'Code'
     code.mkdir(parents=True)
     for name in (publish.PACKAGE, publish.SETUP):
@@ -107,8 +107,10 @@ def main():
     assert not failed, lines
     for app, folder in folders.items():
         assert (folder / 'README.md').read_bytes().endswith(NOTE), f'{app} was not updated'
-    # Running setup again adds the B.A.R.T.A page and keeps the folders.
+    # Running setup again adds the B.A.R.T.A page and keeps the folders. Setup refuses a disabled update task.
+    answer("Get-ScheduledTask 'Business Suite Updates*' | Unregister-ScheduledTask -Confirm:$false")
     powershell('-File', publish.packaging.HERE / publish.SETUP, '-Package', later, '-Quiet', env=env)
+    answer("Get-ScheduledTask 'Business Suite Updates*' | Disable-ScheduledTask | Out-Null")
     assert all(Path(state()['apps'][app]['root']) == folder for app, folder in folders.items()), state()
     assert publish.FRONT_DOOR in state()['apps']
     lines, failed = update(updates)
