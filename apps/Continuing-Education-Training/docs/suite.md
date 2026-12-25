@@ -8,12 +8,13 @@ Training works alone. The suite adds daily backups, automatic updates and tasks 
 | --- | --- |
 | Open tasks in Workflow automatically | [Connect it](#automatic-workflow-handoffs) |
 | Check that the connection works | [Integration test](#run-the-integration-test) |
+| Use passes from here in Maintenance and Compliance & Safety | [Connect them](#who-is-qualified-in-the-other-apps) |
 | Know what the backup needs | [Central Storage Backup](#central-storage-backup) |
 | Use Training beside another app | [Other business records](#other-business-records) |
 
 Without a connection, **Record > Prepare Workflow task** writes a text that you can copy into a task yourself.
 
-Training owns learner IDs, course definitions, assignments, assessment history and credit totals. Account opens the other Business Suite apps. Each app retains its own permissions and records. Local links use the suite defaults. For a private HTTPS deployment set TRAINING_SALES_URL, TRAINING_OPERATIONS_URL, TRAINING_PURCHASING_URL, TRAINING_LEDGER_URL, TRAINING_SHIPPING_URL, TRAINING_DESK_URL, TRAINING_SAFETY_URL, TRAINING_MAINTENANCE_URL or TRAINING_WORKFLOW_URL as needed. Use HTTPS origins without paths. Loopback links are omitted in proxy mode.
+Training owns learner IDs, course definitions, assignments, assessment history and credit totals. Account opens the other B.A.R.T.A apps and says which are open on this computer. Each app retains its own permissions and records. Local links use the suite defaults. For a private HTTPS deployment set TRAINING_SALES_URL, TRAINING_OPERATIONS_URL, TRAINING_PURCHASING_URL, TRAINING_LEDGER_URL, TRAINING_SHIPPING_URL, TRAINING_DESK_URL, TRAINING_SAFETY_URL, TRAINING_MAINTENANCE_URL, TRAINING_WORKFLOW_URL, TRAINING_PAYROLL_URL, TRAINING_PORTAL_URL or TRAINING_BARTA_URL as needed. Use HTTPS origins without paths. Loopback links are omitted in proxy mode.
 
 ## Automatic Workflow handoffs
 
@@ -49,6 +50,19 @@ The test uses the regular assignment, handoff and task rules with two private, i
 
 Install [Workflow with test support](https://github.com/bartytime4life/Workflow/commit/a3e65b4fbd1d9b6a86d523b314053adcc1d29b21) before updating Training. Earlier Workflow versions still handle normal handoffs. If the check reports an update is required, finish the Workflow update and try again. No migration is needed. To roll back, restore the earlier Training program first. No business database restore is necessary.
 
+## Who is qualified, in the other apps
+
+Two apps can read passes from here. Neither one writes to Training.
+
+| App | What it does with them | Settings in that app |
+| --- | --- | --- |
+| Maintenance | Warns when the technician on a job isn't qualified for the machine | `CMMS_TRAINING_URL`, `CMMS_TRAINING_LOGIN`, `CMMS_TRAINING_PASSWORD` |
+| Compliance & Safety, once its version has this | Shows the courses and passes from here on its Training page, so they are recorded once | `SAFETY_TRAINING_URL`, `SAFETY_TRAINING_LOGIN`, `SAFETY_TRAINING_PASSWORD` |
+
+1. **Account > Add account**, with the role **viewer**. Use it for these apps only.
+2. Set the address, `http://127.0.0.1:4400` on the same computer, the username and the password in the other app. Restart it.
+3. For Maintenance, use the same full names in both apps, because that is how it finds a technician.
+
 ## Central Storage Backup
 
 Windows startup registers the app and requests a scheduled backup. An existing Central installation must support Training. Setup reports an older version without replacing it. Use the same Windows account and TRAINING_HOME for installation and launch. Central remembers custom locations in training-home.json. Look under **Account** for the latest local status. In Central, verify that the archive contains data/training/training.sqlite. The stopped-site backup tool includes Training when TRAINING_HOME is explicitly set.
@@ -59,11 +73,13 @@ Restore into a separate private directory. Stop Training, set CENTRAL_BACKUP_ON_
 
 | Project | How to work together |
 | --- | --- |
-| [Maintenance](https://github.com/bartytime4life/Maintenance) | Check **Matrix** before giving someone a job that needs a qualification. Keep equipment and work orders in Maintenance. Reference the relevant assessment document in Training. |
-| [Compliance & Safety](https://github.com/bartytime4life/compliance-safety) | Keep incident reporting and inspections in Safety. Share a filtered history export only with authorized reviewers. |
+| [Maintenance](https://github.com/bartytime4life/Maintenance) | [Connect it](#who-is-qualified-in-the-other-apps) and it warns when a technician isn't qualified. Keep equipment and work orders in Maintenance. Reference the relevant assessment document in Training. |
+| [Compliance & Safety](https://github.com/bartytime4life/compliance-safety) | [Connect it](#who-is-qualified-in-the-other-apps) and its Training page shows the passes recorded here. Keep incident reporting and inspections in Safety. Share a filtered history export only with authorized reviewers. |
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) and [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | Review dock orientation, lift truck evaluations and shift training before scheduling work. |
 | [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) and [Accounting](https://github.com/bartytime4life/Accounting) | Track buyer and controller education here. Keep supplier approvals, expenses and financial evidence in their original systems. |
 | [Sales](https://github.com/bartytime4life/Sales) and [Operations](https://github.com/bartytime4life/Operations) | Assign handover training to staff without copying client or order data into the register. |
+| [Employee Portal](https://github.com/bartytime4life/Employee-portal) | Link to Training under **Apps and links**. With a [learner account](security.md#learners), each person opens their own record. |
+| [Payroll](https://github.com/bartytime4life/Payroll) | Hours here are education credits, not paid time. Enter paid class time in Payroll. |
 | [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) | It installs, updates and backs up all of them. |
 
 **Next:** [backups and recovery](backup.md) or [uninstall](uninstall.md).
