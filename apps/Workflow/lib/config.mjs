@@ -1,3 +1,4 @@
+import { mailConfig } from './paperwork.mjs';
 import { homedir } from 'node:os';
 import { join, isAbsolute } from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -47,5 +48,5 @@ export function configuration(env = process.env, demo = false) {
   if (!origin) for (const [name, defaultPort] of Object.entries(ports)) {
     links[name] ??= 'http://127.0.0.1:' + defaultPort;
   }
-  return { home, root, salesFile, links, host, port: listen, tls, origin };
+  return { home, root, salesFile, links, mail:mailConfig(env), host, port: listen, tls, origin };
 }

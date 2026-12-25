@@ -4,7 +4,7 @@ Workflow runs on your own computer, for your own team. This page says who can se
 
 **In short**
 
-- Nothing is stored in a cloud, and nothing is sent to us.
+- Nothing is stored in a cloud, and nothing is sent to us. Workflow sends email only after you [set it up](settings.md#optional-email).
 - Out of the box, only the computer it runs on can open it. The team gets in through a private address with HTTPS.
 - It reads the other apps’ files and can never change them.
 - The optional assistant answers on your own computer and sees only what somebody puts into its window.
@@ -18,8 +18,10 @@ Workflow runs on your own computer, for your own team. This page says who can se
 | All sales, with quantities and where they stand | ✓ | ✓ | ✓ |
 | Vendor names, and customer names if Ledger shares them | ✓ | ✓ | ✓ |
 | Amounts in tasks about a bill or a payment | ✓ | ✓ | ✓ |
-| Take, finish, block and add tasks, and write notes | ✓ | ✓ | |
+| Read and print review sheets in **Paperwork** | ✓ | ✓ | ✓ |
+| Take, finish, block and add tasks, write notes, and send review sheets | ✓ | ✓ | |
 | Change tasks that belong to other people | ✓ | | |
+| Sign or return review sheets, edit templates and invite an outside signer | ✓ | | |
 | Add and disable accounts, and set duties | ✓ | | |
 
 Nobody sees these in Workflow, because they never get there: customer invoices and credits, the prices in a [Sales export](setup.md#add-a-sales-export), and the passwords of other people.
@@ -59,11 +61,18 @@ Without HTTPS, Workflow only answers on its own computer. It also refuses to lis
 | --- | --- |
 | Reads the shared site folder | Changes, renames or deletes anything in it |
 | Writes to its own folder, `.workflow` | Opens the databases of the other apps |
-| Starts the backup on Windows, and sets it up the first time | Sends your records anywhere |
+| Starts the backup on Windows, and sets it up the first time | Sends your records anywhere, except a document a manager chooses to share [for signing](settings.md#invite-a-signer) |
 | Opens your browser when you start it | Shows your records to someone who has not signed in |
 | Asks Ollama on the same computer when somebody uses **Ask Qwen** | Sends a question to any other computer |
 
 It is about 6,000 lines of readable code and uses no packages from other people, so there is little that could hide something. The Windows setup downloads Node.js and Python from their official sites if they are missing, and checks the fingerprint of each file before it uses it.
+
+## Paperwork and signatures
+
+- A signature here is a typed name with the account, the time and a SHA-256 fingerprint of the sheet. It is not checked against an identity document.
+- Email and outside signing are off until someone sets them up on the server. Notifications hold only the sheet number and its status.
+- A signing link opens one document, works once and ends after 72 hours. Anyone who has the link can use it. A manager can revoke it.
+- Workflow stores a fingerprint of each link, not the link itself. The mail password stays in the server’s settings, not in the database.
 
 ## Protection against other websites
 

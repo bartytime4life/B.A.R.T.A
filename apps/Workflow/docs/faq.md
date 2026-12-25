@@ -35,7 +35,7 @@ There is no built-in limit on accounts. It is made for the team of one business 
 
 ### What can it not do?
 
-- It sends no emails, text messages or phone notifications. People open the page, which stays up to date by itself.
+- It sends no text messages or phone notifications. Email is off until you [set it up](settings.md#optional-email), and covers only paperwork. People open the page, which stays up to date by itself.
 - It works in English and with US dollars.
 - It follows one business at a time. For a second one, run a second Workflow.
 - It has no Gantt chart, no time tracking and no chat.
@@ -68,7 +68,7 @@ As a visitor, yes. Any current browser works. Running Workflow itself on a Mac h
 
 ### Do we need the internet?
 
-Only to download and update it. After that, Workflow and the shared folder stay on your own network. Nothing is loaded from the internet while you use it.
+Only to download and update it. After that, Workflow and the shared folder stay on your own network. Nothing is loaded from the internet while you use it. If you set up [paperwork email](settings.md#optional-email), Workflow also connects to your mail server.
 
 ### Can we use it from home or on the road?
 

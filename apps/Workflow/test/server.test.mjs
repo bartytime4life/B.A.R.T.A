@@ -13,6 +13,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { readSnapshot } from '../lib/reader.mjs';
 import { digestOf } from '../lib/report.mjs';
 import { writeDemo } from '../lib/demo.mjs';
+import { Accounts } from '../lib/accounts.mjs';
+import { Board } from '../lib/board.mjs';
+import { openBoard } from '../lib/storage.mjs';
 import { buildServer } from '../server.mjs';
 
 const manager = { login:'manager', password:'synthetic manager password' };
@@ -23,9 +26,10 @@ function workspace(t) {
   let server;
   const close = async () => { if (server) { const s = server; server = null; s.close(); s.closeAllConnections(); await once(s, 'close'); } };
   t.after(async () => { await close(); rmSync(dir, { recursive:true, force:true, maxRetries:4 }); });
-  async function start(more = {}, demo = false) {
+  async function start(more = {}, demo = false, mail) {
     await close();
     const config = configuration({ ...env, ...more }, demo);
+    if (mail) config.mail = mail;
     server = buildServer(config);
     await once(server.listen(0, '127.0.0.1'), 'listening');
     const origin = config.origin ?? 'http://127.0.0.1:' + server.address().port, port = server.address().port;
@@ -390,4 +394,148 @@ test('abandoned Training boards expire without a server restart', async () => {
   assert.equal(tests.busy(),false);
   assert.throws(()=>tests.get('temporary'),/expired/);
   tests.dispose();
+});
+
+test('paperwork follows a suite task, keeps snapshots and restricts decisions', async t => {
+  const { start } = workspace(t);
+  const session = await start(), lead = session(), worker = session(), viewer = session();
+  await lead('/api/setup', manager);
+  for (const [client,role] of [[worker,'member'],[viewer,'viewer']]) {
+    const account = { login:'test'+role, role, password:'synthetic password for '+role, duties:['buyer'] };
+    await lead('/api/team', account);
+    await client('/api/login', account);
+  }
+  const snapshot = async () => (await lead('/api/state')).body;
+  const task = (await snapshot()).tasks.find(t => t.listed && t.refs.length && t.app);
+  assert.ok(task);
+  const id = task.id, path = '/api/tasks';
+  const submit = { id, version:task.version, action:'submitPaper', evidence:'Checked delivery', outcome:'Call supplier' };
+  await viewer(path, submit, 403);
+  await worker(path, submit, 403);
+  submit.version = (await worker(path, { id, version:task.version, action:'take' })).body.version;
+  await worker(path, { ...submit, evidence:' ' }, 400);
+  const sent = (await worker(path, { ...submit, title:'Ignore me' })).body;
+  await worker(path, submit, 409);
+  const paper = (await snapshot()).papers[0].id;
+  const decision = { id, version:sent.version, paper, action:'signPaper', feedback:'Reviewed', signature:'Test Manager', consent:true };
+  await worker(path, decision, 403);
+  await lead(path, { ...decision, paper:999999 }, 409);
+  submit.version = (await lead(path, { ...decision, action:'returnPaper' })).body.version;
+  decision.version = (await worker(path, submit)).body.version;
+  decision.paper = (await snapshot()).papers[0].id;
+  await lead(path, decision);
+  await lead(path, decision, 409);
+  const restarted = (await start())();
+  await restarted('/api/login', manager);
+  const state = (await restarted('/api/state')).body;
+  assert.deepEqual(state.papers.map(p => p.status), ['Signed off','Returned for changes']);
+  assert.equal(state.tasks.find(t => t.id === id).state, 'open');
+  const saved = (await restarted('/api/papers/'+decision.paper)).body;
+  assert.deepEqual(saved.form.refs, task.refs);
+  assert.equal(saved.form.title, task.title);
+  assert.equal(saved.reviewer, manager.login);
+  submit.version = state.tasks.find(t => t.id === id).version;
+  decision.version = (await restarted(path, submit)).body.version;
+  decision.paper = (await restarted('/api/state')).body.papers[0].id;
+  await restarted(path, { id, version:decision.version, action:'release' });
+  await restarted(path, decision, 409);
+  assert.equal((await restarted('/api/papers/'+decision.paper)).body.status, 'Superseded');
+});
+
+test('a board from before paperwork keeps its history and gains review sheets', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'workflow-upgrade-'));
+  t.after(() => rmSync(dir, { recursive:true, force:true, maxRetries:4 }));
+  const user = { login:'lead', role:'manager' };
+  let db = openBoard(dir);
+  new Accounts(db);
+  let board = new Board(db);
+  const { id } = board.create({ request:'older-task', title:'Older task', duty:'buyer' }, user);
+  db.exec('DROP INDEX paper_decision; DROP INDEX submissions;');
+  for (const name of ['decision_for','paper','signature']) db.exec('ALTER TABLE events DROP COLUMN ' + name);
+  const history = board.history(id);
+  db.close();
+  db = openBoard(dir);
+  board = new Board(db);
+  try {
+    assert.deepEqual(board.history(id), history);
+    assert.deepEqual(board.papers(), []);
+    board.change({ id, version:1, action:'submitPaper', evidence:'Checked', outcome:'Go on' }, user);
+    assert.equal(board.papers()[0].status, 'Awaiting review');
+  } finally { db.close(); }
+});
+
+test('mail settings are refused with a reason', () => {
+  const mail = { WORKFLOW_MAIL_HOST:'smtp.example.test', WORKFLOW_MAIL_FROM:'work@example.test',
+    WORKFLOW_MAIL_USER:'work', WORKFLOW_MAIL_PASSWORD:'fictional' };
+  assert.equal(configuration({}).mail, null);
+  assert.equal(configuration(mail).mail.external, false);
+  assert.throws(() => configuration({ ...mail, WORKFLOW_MAIL_RECIPIENTS:'alex' }), /WORKFLOW_MAIL_RECIPIENTS as JSON/);
+  assert.throws(() => configuration({ ...mail, WORKFLOW_MAIL_PORT:'25' }), /SMTP settings/);
+});
+
+test('custom suite document, signed review, notification retry and private invitation', async t => {
+  const { start } = workspace(t);
+  const setup = (await start())();
+  await setup('/api/setup',manager);
+  const member = { login:'buyer',role:'member',password:'synthetic worker password',duties:['buyer'] };
+  await setup('/api/team',member);
+  const messages = [];
+  let offline = true;
+  const mail = { recipients:{manager:'lead@example.test',buyer:'buyer@example.test'},external:true,
+    async send(msg) { if (offline) throw Error('Offline'); messages.push(msg); } };
+  const session = await start({WORKFLOW_ORIGIN:'https://work.example.test'},false,mail);
+  const lead = session(), buyer = session(), outside = session();
+  await lead('/api/login',manager);
+  await buyer('/api/login',member);
+  const state = async () => (await lead('/api/state')).body;
+  const template = { name:'Supplier follow-up', body:'{{title}} / {{refs}} / {{author}} / {{outcome}}' };
+  await buyer('/api/templates',template,403);
+  await lead('/api/templates',{...template,body:'{{missing}}'},400);
+  await lead('/api/templates',template);
+  const first = await state(), t1 = first.templates[0];
+  const {id,version,title,refs} = first.tasks.find(t => t.app && t.refs.length && t.listed);
+  const tasks = '/api/tasks';
+  const taken = (await buyer(tasks,{id,version,action:'take'})).body;
+  const submit = {id,version:taken.version,action:'submitPaper',template:t1.id,revision:t1.revision,evidence:'Private check',outcome:'Please confirm'};
+  await buyer(tasks,{...submit,revision:'old'},409);
+  const sent = (await buyer(tasks,submit)).body;
+  const paper = (await state()).papers[0].id;
+  assert.equal((await state()).notifications.failed,1);
+  offline = false;
+  await lead('/api/retry-mail',{});
+  assert.equal(messages[0].to,mail.recipients.manager);
+  assert.ok(!messages[0].text.includes('Private check'));
+  await lead('/api/templates',{...t1,body:'Updated'});
+  await lead('/api/templates',{...t1,remove:true},409);
+  await lead('/api/templates',{...(await state()).templates[0],remove:true});
+  const decision = {id,version:sent.version,paper,action:'signPaper',feedback:'Approved',signature:'Sam Lead',consent:true};
+  await lead(tasks,{...decision,consent:false},400);
+  await lead(tasks,decision);
+  assert.equal(messages[1].to,mail.recipients.buyer);
+  const detail = async () => (await lead('/api/papers/'+paper)).body;
+  const saved = await detail();
+  assert.equal(saved.signature.name,'Sam Lead');
+  assert.equal(saved.form.document.text,[title,refs.join(', '),'buyer','Please confirm'].join(' / '));
+  const invitation = {paper,to:'vendor@example.test',share:true};
+  await buyer('/api/invite',invitation,403);
+  await lead('/api/invite',{...invitation,share:false},400);
+  await lead('/api/invite',invitation);
+  const revoked = messages.at(-1).text.split('#')[1];
+  await lead('/api/revoke',{paper});
+  await outside('/api/sign',{link:revoked,action:'view'},403);
+  await lead('/api/invite',invitation);
+  const old = messages.at(-1).text.split('#')[1];
+  await lead('/api/invite',invitation);
+  const link = messages.at(-1).text.split('#')[1];
+  const sign = '/api/sign';
+  await outside(sign,{link:old,action:'view'},403);
+  const preview = (await outside(sign,{link,action:'view'})).body;
+  assert.deepEqual(preview,{paper,name:template.name,text:saved.form.document.text});
+  const consent = {action:'sign',link,signature:'Pat Signer',consent:true};
+  await outside(sign,{...consent,consent:false},400);
+  await outside(sign,consent);
+  await outside(sign,consent,403);
+  await lead('/api/invite',invitation,409);
+  assert.equal((await detail()).external.signed.name,'Pat Signer');
+  assert.equal(messages.at(-1).to,mail.recipients.buyer);
 });

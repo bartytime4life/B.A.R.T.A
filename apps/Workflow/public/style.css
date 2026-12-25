@@ -344,3 +344,20 @@ main { padding-bottom:calc(72px + env(safe-area-inset-bottom)) }
   #notice { bottom:calc(120px + env(safe-area-inset-bottom)) }
 }
 .recovery-code { font:600 20px/1.5 ui-monospace,Consolas,monospace; user-select:all; }
+
+.paper-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:16px; border:1px solid var(--line); border-radius:12px; background:white; text-align:left; overflow-wrap:anywhere }
+.paper-row:hover { border-color:var(--accent) }
+#drawer summary { cursor:pointer; color:var(--accent); font-weight:600; margin-bottom:12px }
+@media print {
+  body:has(#drawer article) { overflow:visible }
+  body:has(#drawer article) > :not(dialog), #drawer:has(article) button, #drawer:has(article) form, #drawer:has(article) .drawer-foot { display:none }
+  #drawer:has(article) { position:static; height:auto; width:100%; overflow:visible }
+  #drawer:has(article)::backdrop { background:none; backdrop-filter:none }
+  #drawer article > div { break-inside:avoid }
+}
+
+.sign-page { max-width:720px; margin:4vh auto; padding:24px; background:white; border-radius:16px; overflow-wrap:anywhere }
+.sign-page form { display:grid; gap:18px }
+.sign-page article,.drawer-body .document-copy p,#templateText { white-space:pre-wrap }
+.document-copy { border:1px solid var(--line); border-radius:10px; padding:18px }
+@media print { .sign-page form { display:none } }

@@ -145,6 +145,19 @@ Select the number to see the whole story: units shipped, packed and left, the op
 
 When a customer calls, search for the `SO-` number here. You can also search by name if Ledger shares its customer list. The answer is on one page.
 
+## Paperwork
+
+Use a review sheet when a manager should check and sign something before the next step.
+
+1. Open a task, select **Take**, then open **Prepare a review sheet**.
+2. Choose a document template if your managers made one. Write what you checked and what should happen next.
+3. Select **Send to managers**. The sheet waits under **Paperwork**.
+4. A manager signs it or returns it with a note. You find the answer on the task and under **Paperwork**.
+
+Everyone with an account can read and print the sheets, so leave confidential details out. If the task changes before a manager signs, the sheet is marked **Superseded**. Send a new one from the updated task. A signature closes nothing: finish the work in the app where the record lives.
+
+Managers can read about [templates, signatures and email](settings.md#templates-signatures-and-email).
+
 ## On a phone
 
 Workflow fits a phone screen. Open the same web address and sign in. To keep it close, add the page to your home screen from the browser’s menu.

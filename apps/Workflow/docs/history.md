@@ -21,6 +21,7 @@ Workflow was built in December 2026, when the other apps had already learned to 
 | December 24 | Reports that Operations saved with extra evidence count as current, and every app of the suite can be tried from one download | [Pull request 9](https://github.com/bartytime4life/Workflow/pull/9) · [Pull request 11](https://github.com/bartytime4life/Workflow/pull/11) |
 | December 24 | Damaged goods, vendor credits and tasks that repeat. Needed parts appear two weeks before an order has to go out, not months ahead | [Pull request 12](https://github.com/bartytime4life/Workflow/pull/12) |
 | December 24 | The guides and the help cover Maintenance, Compliance & Safety and Training, the shortcut that connects the apps, and the assistant. On a phone, its button no longer hides the last task | [Pull request 13](https://github.com/bartytime4life/Workflow/pull/13) · [Pull request 15](https://github.com/bartytime4life/Workflow/pull/15) |
+| December 25 | **Paperwork**: review sheets, templates and signatures, with optional email and outside signing | [B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A) |
 
 ## The decisions behind it
 
