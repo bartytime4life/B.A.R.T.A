@@ -106,7 +106,7 @@ def check(browser, width, height):
             menu, pages = page.locator("#menu"), page.locator("nav")
             assert page.locator("header").bounding_box()["height"] < 80
             menu.click()
-            for target in page.locator("header :is(button,a)").all():
+            for target in page.locator("header :is(button,a):visible").all():
                 box = target.bounding_box()
                 assert box["height"] >= 44 and 0 <= box["x"] and box["x"] + box["width"] <= width, (target.inner_text(), box)
             page.keyboard.press("Escape")

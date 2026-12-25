@@ -2,7 +2,7 @@
 // Every app has the same copy. It keeps its own styles, so an app's styles don't reach it.
 {
   const style = `
-:host{display:inline-flex;flex:none;margin:-6px -6px -6px -11px;vertical-align:middle;font:400 15px/1.35 system-ui,"Segoe UI",sans-serif;letter-spacing:0;text-transform:none}
+:host{display:inline-flex;flex:none;margin:-6px -6px -6px -9px;vertical-align:middle;font:400 15px/1.35 system-ui,"Segoe UI",sans-serif;letter-spacing:0;text-transform:none}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 .open{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:9px;background:none;color:inherit;cursor:pointer}
