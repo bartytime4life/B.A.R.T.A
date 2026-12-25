@@ -61,6 +61,7 @@ function today() {
   const overdue=open.filter(late), free=open.filter(c=>!c.owner), tell=data.cases.filter(c=>c.tell)
   const follow=open.filter(c=>!c.due && c.followup && c.followup<=data.today), safety=open.filter(c=>c.safety && !c.decision)
   const card=(color,label,n,hash,ico)=>`<a class="metric" href="#${hash}"><span class="s${color}">${icon(ico)}</span><span>${label}<strong>${n}</strong></span></a>`
+  const back=open.filter(c=>data.arrived[c.id] && !safety.includes(c) && !late(c)), handled=c=>safety.includes(c) || back.includes(c)
   const line=(c,note,action)=>`<div class="line"><span>${go('case/'+c.id,esc(c.subject),'title')}<small>${caseNumber(c.id)} · ${esc(c.customerName)}${note?' · '+note:''}</small></span>${action??go('case/'+c.id,'Open','button outline')}</div>`
   const first=[]
   if(!data.settings.name) first.push(['Set up your business','Working hours and how fast you want to reply',btn('settings','Open settings')])
@@ -75,7 +76,7 @@ function today() {
     ...(can('approve') && drafts.length?[[plural(drafts.length,'answer')+' waiting for approval','Only approved answers are suggested on cases',go('answers','Review','button outline')]]:[]),
     ...(stale.length?[[plural(stale.length,'answer')+' not checked for a year','They may be out of date',go('answers','Check','button outline')]]:[])]
   const lines=list=>list.map(([a,b,c])=>`<div class="line"><span>${a}<small>${b}</small></span>${c}</div>`).join('')
-  const todo=[...safety.map(c=>line(c,'<b class="bad">Safety report</b> waiting for a manager’s review')),...sorted(overdue.filter(c=>!safety.includes(c))).map(c=>line(c,next(c))),...follow.filter(c=>!safety.includes(c)).map(c=>line(c,next(c)))]
+  const todo=[...safety.map(c=>line(c,'<b class="bad">Safety report</b> waiting for a manager’s review')),...sorted(overdue.filter(c=>!safety.includes(c))).map(c=>line(c,next(c))),...back.map(c=>line(c,'<b class="bad">Goods came back</b> '+fmt(data.arrived[c.id].arrived)+' · '+esc(data.arrived[c.id].id))),...follow.filter(c=>!handled(c)).map(c=>line(c,next(c)))]
   return head('Today',fmt(data.today),btn('case','New case','primary'))+(data.backup?.error?`<div class="box stop">${esc(data.backup.error)}</div>`:'')+
   `<section class="metrics">${card(0,'Late replies',overdue.length,'cases/late','clock')}${card(1,'Nobody has it',free.length,'cases/nobody','person')}${card(2,'Open cases',open.length,'cases/open','cases')}${card(3,'Customers to tell',tell.length,'today','tell')}</section>`+
   (first.length?panel('Get started',lines(first)):'')+
@@ -107,6 +108,22 @@ function followUp() {
   for(let n=0;n<30 && (closed.includes(day) || !days.includes(new Date(day+'T12:00').getDay()));n++) day=shift(day,1)
   return day
 }
+// What the other apps know about the goods behind a case.
+const orderStates={draft:'Draft',confirmed:'To ship',fulfilled:'Shipped',cancelled:'Cancelled'}, shipStates={draft:'Being packed',packed:'Packed',shipped:'Shipped',delivered:'Delivered'}
+function orderPanel(c) {
+  const s=c.suite
+  if(!s) return ''
+  const goods=l=>`${esc(l.name)} × ${l.qty}${l.damaged?`, ${l.damaged} damaged`:''}`
+  const register=(x,i)=>x.shipped && !c.unit?x.lines.map((l,n)=>data.products.some(p=>p.sku.toLowerCase()===l.sku.toLowerCase())?btn('unit '+i+'-'+n,'Register a '+esc(l.name),'link'):'').join(''):''
+  const other=x=>x.customer && x.customer.toLowerCase()!==c.customerName.toLowerCase()?`<small><b class="bad">Sold to ${esc(x.customer)}</b></small>`:''
+  const row=(title,state,body)=>`<div class="line"><span><b>${title}</b>${body}</span>${state}</div>`
+  const rows=[...s.orders.map(o=>row(esc(o.number),badge(orderStates[o.status]??esc(o.status),{confirmed:1,fulfilled:3}[o.status]??4),`<small>${goods(o)}</small><small>Due ${fmt(o.due)}</small>${other(o)}`)),
+    ...s.shipments.map((x,i)=>row(esc(x.id),badge(shipStates[x.status]??esc(x.status),{shipped:2,delivered:3}[x.status]??1),x.lines.map(l=>`<small>${goods(l)}</small>`).join('')+`<small>${[x.shipped?'Left '+fmt(x.shipped):'Not sent yet',esc(x.carrier),esc(x.tracking)].filter(Boolean).join(' · ')}</small>`+other(x)+register(x,i))),
+    ...s.returns.map(x=>row(esc(x.id),badge('Came back',1),x.lines.map(l=>`<small>${goods(l)}</small>`).join('')+`<small>Arrived ${fmt(x.arrived)} · from ${esc(x.shipment)}</small>`))]
+  if(rows.length) return panel('Order and delivery',rows.join(''),{note:'From Demand Desk and Shipping'})
+  if(s.recent.length) return panel('Which order is it?',s.recent.map(o=>`<div class="line"><span><b>${esc(o.number)}</b><small>${goods(o)}</small><small>Due ${fmt(o.due)}</small></span>${can('edit')?`<button type="button" class="outline" data-do="order ${encodeURIComponent(o.number)}">This one</button>`:''}</div>`).join(''),{note:'Recent orders for '+esc(c.customerName)})
+  return c.reference?panel('Order and delivery','<p class="empty">The other apps have nothing with this number.</p>'):''
+}
 function casePage() {
   const c=extra.case, p=product(c.product), k=customer(c.customer), known=issue(c.issue)
   const about=c.subject+' '+c.entries.filter(e=>e.kind==='customer').map(e=>e.body).join(' ')
@@ -117,6 +134,7 @@ function casePage() {
   const boxes=(c.safety?c.decision?`<div class="box info"><b>Safety review</b> by ${esc(c.decider)}, ${at(c.decided)}<p class="pre">${esc(c.decision)}</p>${btn('safety','Change')}</div>`
     :`<div class="box stop"><b>Safety report.</b> Someone was hurt or could have been. A manager has to review it before the case can be solved. In the US, a business that learns of a possible hazard in a consumer product may have to <a href="https://www.cpsc.gov/Business--Manufacturing/Recall-Guidance/Duty-to-Report-to-CPSC-Rights-and-Responsibilities-of-Businesses" target="_blank" rel="noopener noreferrer">report it within 24 hours</a>. ${btn('safety','Record the review')}</div>`:'')+
     (c.tell?`<div class="box info"><b>There is a fix for this now.</b> ${esc(known?.fix)} ${can('told')?`<button type="button" class="outline" data-do="told ${c.id}">I told them</button>`:''}</div>`:'')+
+    (data.arrived[c.id]?`<div class="box info"><b>The goods came back</b> ${fmt(data.arrived[c.id].arrived)}. Shipping recorded them as ${esc(data.arrived[c.id].id)}.</div>`:'')+
     (ended?`<div class="box warn">Support for ${esc(p.name)} ended ${fmt(p.ends)}.${p.successor?' It was replaced by '+esc(product(p.successor)?.name)+'.':''}</div>`:'')+
     (otherOwner?`<div class="box warn">This serial number is registered to ${esc(customer(c.unitCustomer)?.name)}. Check who owns it before you promise anything.</div>`:'')
   const facts=[['Customer',k?go('customer/'+k.id,esc(k.name),'title'):esc(c.customerName)],...(k?.contact?[['Contact',esc(k.contact)]]:[]),...(k?.email?[['Email',`<a href="mailto:${esc(k.email)}">${esc(k.email)}</a>`]]:[]),...(k?.phone?[['Phone',`<a href="tel:${esc(k.phone.replace(/[^\d+]/g,''))}">${esc(k.phone)}</a>`]]:[]),
@@ -133,9 +151,15 @@ function casePage() {
   const help=(issues.length?`<h3>${known?'Known issue':'Could be a known issue'}</h3>`+issues.map(i=>`<details${known?' open':''}><summary>${esc(i.title)}</summary><p>${issueBadge(i)} ${badge(severities[i.severity],i.severity==='safety'?0:4)}</p><p class="pre">${esc(i.symptom)}</p>${i.affected?`<p><b>Affected:</b> ${esc(i.affected)}</p>`:''}${i.fix?`<p class="pre"><b>Fix:</b> ${esc(i.fix)}</p>`:i.workaround?`<p class="pre"><b>Workaround:</b> ${esc(i.workaround)}</p>`:''}
       <div class="actions">${known?'':can('edit')?`<button type="button" class="outline" data-do="link ${i.id}">This is it</button>`:''}${(i.fix||i.workaround) && can('entry') && c.status!=='solved'?`<button type="button" class="outline" data-do="useissue ${i.id}">Put in reply</button>`:''}</div></details>`).join(''):'')+
     (answers.length?'<h3>Answers that may fit</h3>'+answers.map(a=>`<details><summary>${esc(a.title)}</summary><p class="pre">${esc(a.body)}</p>${can('entry') && c.status!=='solved'?`<button type="button" class="outline" data-do="use ${a.id}">Put in reply</button>`:''}</details>`).join(''):'')
-  return head(esc(c.subject),statusBadge(c)+flags(c),btn('edit','Edit')+(c.status==='solved'?btn('reopen','Reopen'):btn('solve','Solve','primary')),caseNumber(c.id))+boxes+
+  return head(esc(c.subject),statusBadge(c)+flags(c),btn('edit','Edit')+(data.workflow && can('remind') && c.status!=='solved'?`<button type="button" class="outline" data-do="remind ${c.id}">Put in Workflow</button>`:'')+(c.status==='solved'?btn('reopen','Reopen'):btn('solve','Solve','primary')),caseNumber(c.id))+boxes+
   `<div class="split"><div>${panel('What happened',`<ol class="talk">${c.entries.map(e=>`<li class="${e.kind}"><div><b>${entryKinds[e.kind]}</b><small>${e.kind==='customer'?'written down by ':''}${esc(e.actor)} · ${at(e.at)}</small></div><p class="pre">${esc(e.body)}</p></li>`).join('')}</ol>${composer}`)}</div>
-  <div>${panel('Details',`<dl class="facts">${facts.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`)}${help?panel('What could help',`<div class="inside">${help}</div>`):''}</div></div>`
+  <div>${panel('Details',`<dl class="facts">${facts.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`)}${orderPanel(c)}${help?panel('What could help',`<div class="inside">${help}</div>`):''}</div></div>`
+}
+
+// Records the other apps have and this one doesn't yet.
+const bringNames={products:'product',customers:'customer'}
+function bringPanel(t) {
+  return data.suite?.fresh?.[t]?panel('New in your other apps',`<div class="line"><span><b>${plural(data.suite.fresh[t],bringNames[t])}</b><small>${{products:'Sold or shipped, but not in your product list',customers:'In Ledger, but not here'}[t]}</small></span><button type="button" class="outline" data-do="bring ${t}">Choose</button></div>`):''
 }
 
 /* Products and answers */
@@ -143,7 +167,7 @@ function products() {
   const actions=(can('import')?`<button type="button" class="outline" data-form="import">Import</button><button type="button" class="outline" data-do="export products">Download</button>`:'')+btn('line','Add line')+(data.lines.length?btn('product','Add product','primary'):'')
   const rows=line=>data.products.filter(p=>p.line===line.id).map(p=>[`${go('product/'+p.id,esc(p.name),'title')}<small>${esc(p.sku)}</small>`,stageBadge(p),p.warranty?plural(p.warranty,'month'):'None',num(p.units),num(p.open),num(p.recent),num(data.issues.filter(i=>i.product===p.id && ['open','workaround'].includes(i.status)).length)])
   const serious=data.issues.filter(i=>['open','workaround'].includes(i.status)).sort((a,b)=>b.recent-a.recent)
-  return head('Products',plural(data.products.length,'product')+' in '+plural(data.lines.length,'line'),actions)+
+  return head('Products',plural(data.products.length,'product')+' in '+plural(data.lines.length,'line'),actions)+bringPanel('products')+
   (data.lines.map(l=>panel(esc(l.name),table(['Product','Stage','Warranty',num('Registered'),num('Open cases'),num('Cases in 90 days'),num('Known issues')],rows(l),'No products in this line yet.'),{actions:btn('line '+l.id,'Rename','link')})).join('') || panel('Start with a product line','<p class="empty">A line is a family of products, such as “Racks” or “Trailers”. Add one, then add its products.</p>'))+
   (serious.length?panel('Known issues without a fix',serious.map(i=>`<div class="line"><span>${go('product/'+i.product,esc(i.title),'title')}<small>${esc(product(i.product).name)} · ${plural(i.cases,'case')}, ${i.recent} in 90 days</small></span>${issueBadge(i)}</div>`).join('')):'')
 }
@@ -168,7 +192,7 @@ function answersPage() {
 /* Customers, reports, settings */
 function customers() {
   return head('Customers',plural(data.customers.length,'customer'),(can('export')?`<button type="button" class="outline" data-do="export customers">Download</button>`:'')+btn('customer','Add customer','primary'))+
-  `<div class="filters"><label>Find a customer<input type="search" data-find placeholder="Name, contact, email or phone"></label></div>`+
+  `<div class="filters"><label>Find a customer<input type="search" data-find placeholder="Name, contact, email or phone"></label></div>`+bringPanel('customers')+
   panel('Customers',table(['Name','Contact','Email','Phone'],data.customers.map(c=>[go('customer/'+c.id,esc(c.name),'title'),esc(c.contact)||'—',esc(c.email)||'—',esc(c.phone)||'—']),'No customers yet. A new case adds its customer by itself.'))
 }
 function customerPage() {
@@ -192,6 +216,8 @@ function settings() {
   (data.demo?'':panel('Your account',`<div class="line"><span>${esc(data.user.login)}<small>${roles[data.user.role]}</small></span><span class="actions">${btn('password','Change password','outline','')}<button type="button" class="outline" data-do="logout">Sign out</button></span></div>`))+
   (data.accounts?.length?panel('Team',table(['Username','Can do',''],data.accounts.map(u=>[esc(u.login)+(u.active?'':' '+badge('Off',4)),`${u.role[0].toUpperCase()+u.role.slice(1)}<small>${roles[u.role]}</small>`,u.login===data.user.login?'You':`<button type="button" class="outline" data-do="toggle ${esc(u.login)} ${u.active?'off':'on'}">Turn ${u.active?'off':'on'}</button>`])),{actions:btn('invite','Add person')}):'')+
   (b?panel('Daily backup',`<p class="inside">${b.error?`<b class="bad">${esc(b.error)}</b>`:b.latest?'Last copy: '+fmt(b.latest)+'.':'The first copy is being made.'} Kept for 14 days in ${esc(b.folder)}. That is on the same disk, so copy it somewhere else too.</p>`):'')+
+  (data.suite?panel('Shared records',Object.entries(data.suite.feeds).map(([app,f])=>`<div class="line"><span><b>${{desk:'Production Demand Desk',shipping:'Shipping & Receiving',ledger:'Ledger',purchasing:'Purchasing Manager'}[app].replace('&','&amp;')}</b><small>${f.state==='connected'?'Reading what it shares':f.state==='missing'?'It hasn’t shared anything yet':esc(f.issue)+' Nothing from it is shown until that is fixed.'}</small></span>${badge(...{connected:['Connected',3],missing:['Nothing yet',4],invalid:['Problem',0]}[f.state])}</div>`).join(''),{note:'Read from the shared folder of '+esc(data.suite.name)}):'')+
+  panel('Other apps',extra.apps.map(a=>`<div class="line"><span><a class="title" href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name)}</a><small>${esc(a.app==='workflow' && !data.workflow?'Not connected, so cases can’t be sent there yet':a.about)}</small></span>${a.running===null?'':a.running?badge('Running',3):badge('Closed',4)}</div>`).join('') || '<p class="empty">Their addresses are not set.</p>')+
   (extra.activity?panel('History',table(['When','Who','What'],extra.activity.map(a=>[at(a.at),esc(a.actor),esc(a.detail)])),{note:'The latest 200 changes'}):'')
 }
 const head=(title,note,actions='',eyebrow=esc(data.settings.name))=>`<header class="top"><div>${eyebrow?`<p class="eyebrow">${eyebrow}</p>`:''}<h1>${title}</h1>${note?`<p class="sub">${note}</p>`:''}</div>${actions?`<div class="actions">${actions}</div>`:''}</header>`
@@ -244,9 +270,17 @@ const forms={
     return [c?'Edit customer':'Add customer',hidden(c)+field('Name','name',c?.name,{required:true,hint:'A person or a business'})+field('Contact person','contact',c?.contact)+two(field('Email','email',c?.email,{type:'email'}),field('Phone','phone',c?.phone,{type:'tel'}))+field('Notes','notes',c?.notes,{type:'area',max:2000}),'Save']
   },
   unit(id) {
-    const u=extra.units?.find(u=>u.id===Number(id)), c=id==='case'?extra.case:null, on=location.hash.split('/')[0]
-    return [u?'Edit serial number':'Register a serial number',people()+hidden(u)+two(pick('Product','product',productList(),u?.product??c?.product??(on==='#product'?extra.id:''),{required:true,blank:'Choose'}),field('Serial number','serial',u?.serial??c?.serial,{required:true,max:80}))+
-      field('Customer','customer',u?.customerName??c?.customerName??(on==='#customer'?customer(extra.id).name:''),{list:'people',autocomplete:'off'})+two(field('Sold on','sold',u?.sold,{type:'date'}),field('Order number','reference',u?.reference,{max:80}))+field('Covered to','covered',u?.covered,{type:'date',hint:'Leave empty to work it out from the sale date and the product’s warranty'}),'Save']
+    // “0-1” is the second item of the first shipment behind the open case.
+    const [,ship,item]=/^(\d+)-(\d+)$/.exec(id) ?? [], from=ship && extra.case.suite.shipments[ship], sku=from?.lines[item].sku.toLowerCase()
+    const u=from?null:extra.units?.find(u=>u.id===Number(id)), c=from || id==='case'?extra.case:null, on=location.hash.split('/')[0]
+    return [u?'Edit serial number':'Register a serial number',people()+hidden(u)+two(pick('Product','product',productList(),u?.product??(sku && data.products.find(p=>p.sku.toLowerCase()===sku)?.id)??c?.product??(on==='#product'?extra.id:''),{required:true,blank:'Choose'}),field('Serial number','serial',u?.serial??c?.serial,{required:true,max:80}))+
+      field('Customer','customer',u?.customerName??c?.customerName??(on==='#customer'?customer(extra.id).name:''),{list:'people',autocomplete:'off'})+two(field('Sold on','sold',u?.sold??from?.shipped,{type:'date'}),field('Order number','reference',u?.reference??(from && (extra.case.reference || from.id)),{max:80}))+field('Covered to','covered',u?.covered,{type:'date',hint:'Leave empty to work it out from the sale date and the product’s warranty'}),'Save']
+  },
+  bring(type) {
+    const {total,list}=extra.offer[type], label={products:r=>[r.name,r.sku],customers:r=>[r.name,r.key]}[type]
+    return ['Add '+type,`<input type="hidden" name="type" value="${type}">`+
+      (type==='products'?two(data.lines.length?pick('Product line','line',data.lines.map(l=>[l.id,l.name]),data.lines[0].id):field('New product line','newline','',{required:true,max:80}),field('Warranty in months','warranty',12,{type:'number',min:0,max:600})):'')+
+      `<div class="picks">${list.map(r=>{ const [a,b]=label(r); return `<label class="check"><input type="checkbox" name="pick ${esc(r.key)}"${type==='products'?'':' checked'}><span>${esc(a)}<small>${esc(b)}</small></span></label>` }).join('')}</div>`+(total>list.length?`<p>These are the first ${list.length} of ${total}.</p>`:''),'Add the ticked ones']
   },
   erase:()=>['Erase '+esc(customer(extra.id).name),`<input type="hidden" name="id" value="${extra.id}"><p>This can’t be undone. Daily backups still hold the record for up to 14 days.</p>`+field('Type the customer’s name to confirm','confirm','',{required:true,autocomplete:'off'}),'Erase for good'],
   import:()=>['Import from a CSV file',pick('What is in the file?','type',[['products','Products'],['customers','Customers'],['serial numbers','Serial numbers']],'products')+'<p class="note" data-columns></p><label>File<input type="file" accept=".csv,text/csv" data-into="csv"></label>'+field('Or paste it here','csv','',{type:'area',required:true,max:1900000,rows:6}),'Import'],
@@ -303,7 +337,7 @@ async function show({top=false}={}) {
       ;[loaded.cases,loaded.units]=await Promise.all([get('/api/cases?'+page+'='+id),get('/api/units?'+page+'='+id)])
     }
     if(page==='reports') loaded.report=await get('/api/report?days='+period)
-    if(page==='settings' && data.user.role==='owner') loaded.activity=await get('/api/activity')
+    if(page==='settings') [loaded.apps,loaded.activity]=await Promise.all([get('/api/apps'),data.user.role==='owner'?get('/api/activity'):null])
   } catch(e) {
     if(mine===turn && data.user) { frame(page); main.innerHTML=head('Not found','')+`<div class="box warn">${esc(e.message)}</div>` }
     return
@@ -356,6 +390,14 @@ function putInReply(text,answer='') {
   hints()
   box.focus()
 }
+// Changes one detail of the open case and leaves the rest as it is.
+async function change(values) {
+  if(edited && main.querySelector('.compose').elements.body.value.trim()) throw Error('Save or clear your reply first.')
+  const c=extra.case
+  await call({action:'edit',...Object.fromEntries(['id','rev','subject','product','serial','kind','priority','owner','followup','reference','issue'].map(k=>[k,c[k]??''])),...values})
+  await show()
+  notice('Linked')
+}
 const doing={
   close:()=>dialog.close(),
   async logout() { await call({action:'logout'}); location.hash=''; await start() },
@@ -363,13 +405,15 @@ const doing={
   async approve(id) { const a=data.answers.find(a=>a.id===Number(id)); await call({action:'approve',id,rev:a.rev}); await show(); notice('Approved') },
   async toggle(login,state) { await call({action:'toggle',login,active:state==='on'}); await show(); notice('Saved') },
   async export(type,product) { const {file}=await call({action:'export',type,product}); save(file); notice('Downloaded '+file.name) },
-  async link(id) {
-    if(edited && main.querySelector('.compose').elements.body.value.trim()) throw Error('Save or clear your reply first.')
-    const c=extra.case
-    await call({action:'edit',...Object.fromEntries(['id','rev','subject','product','serial','kind','priority','owner','followup','reference'].map(k=>[k,c[k]??''])),issue:id})
+  link:id=>change({issue:id}),
+  order:number=>change({reference:decodeURIComponent(number)}),
+  async remind(id) {
+    if(edited) throw Error('Save or clear your reply first.')
+    const {task}=await call({action:'remind',id})
     await show()
-    notice('Linked')
+    notice('In Workflow as task #'+task)
   },
+  async bring(type) { extra.offer=await get('/api/offer'); openForm('bring '+type) },
   use(id) { putInReply(data.answers.find(a=>a.id===Number(id)).body,id) },
   useissue(id) { const i=issue(id); putInReply(i.fix||i.workaround) },
   async copy() {
@@ -414,7 +458,7 @@ document.addEventListener('submit',async event=>{
     const target={case:'case/',product:body.id?'':'product/',customer:body.id?'':'customer/',erase:'customers'}[action]
     if(target) { const hash='#'+(target.endsWith('/')?target+reply.id:target); if(location.hash!==hash) { location.hash=hash } else await show() }
     else await show()
-    if(!['login','setup'].includes(action)) notice(action==='import'?'Imported '+plural(reply.count,'line'):action==='password'?'Password changed. Sign in again.':'Saved')
+    if(!['login','setup'].includes(action)) notice(action==='import'?'Imported '+plural(reply.count,'line'):action==='bring'?'Added '+reply.count:action==='password'?'Password changed. Sign in again.':'Saved')
   } catch(e) {
     const alert=f.isConnected && f.querySelector('[role=alert]')
     if(alert) alert.textContent=e.message
@@ -430,6 +474,9 @@ addEventListener('hashchange',()=>{
   if(data) show({top:true})
 })
 addEventListener('beforeunload',event=>{ if(edited || dialog.open && dialog.querySelector('textarea')?.value) event.preventDefault() })
+// After an update the suite restarts this app, which signs everyone out. Unsaved text is never stored, so an open form makes it wait.
+window.suiteEditor={busy:()=>edited || dialog.open && !!dialog.querySelector('form')}
+window.addEventListener('suite-reconnected',()=>location.reload())
 // Someone else may have changed things while this page was in the background.
 addEventListener('focus',()=>{ if(data?.user && !edited && !dialog.open && Date.now()-refreshed>20000) start().catch(()=>{}) })
 let refreshed=0

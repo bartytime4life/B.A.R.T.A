@@ -20,11 +20,14 @@ Sales, Shipping & Receiving, Accounting and the other apps follow an order until
 
 **The warranty date is saved on the serial number.** A new policy can't change an old promise.
 
+**The other apps are read, never changed.** Each record keeps one owner. What they share is shown beside the case and not copied, except for products and customers that someone picks.
+
+**Workflow gets a case number and a date.** Customer details stay here.
+
 **Nothing is sent automatically.** A wrong email to a customer can't be taken back, so a person sends each one.
 
 ## Next, in order of value
 
 1. Try it with real cases for two weeks and change what gets in the way.
-2. Add it to the suite's installer, updates and daily backup.
-3. Read products and orders from Sales, and hand returns to Shipping & Receiving.
-4. Turn incoming email into cases.
+2. Record serial numbers when goods leave in Shipping & Receiving, so they register themselves here.
+3. Turn incoming email into cases.

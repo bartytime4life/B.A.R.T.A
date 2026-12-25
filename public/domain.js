@@ -49,9 +49,9 @@ export const roles={
   agent:'Cases, customers, serial numbers and draft answers',
   viewer:'Reads only'
 }
-const agent=['case','edit','entry','solve','reopen','told','customer','unit','answer']
+const agent=['case','edit','entry','solve','reopen','told','customer','unit','answer','remind']
 export const permitted={
-  manager:[...agent,'line','product','issue','approve','safety','import','export'],
+  manager:[...agent,'line','product','issue','approve','safety','import','bring','export'],
   agent,
   viewer:[]
 }

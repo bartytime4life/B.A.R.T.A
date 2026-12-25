@@ -2,8 +2,11 @@
 
 - **It does not send or receive email.** You write down what customers say, and send replies from your own email program. Very long replies may not fit when you choose **Open in email**. Use **Copy text** then.
 - **It has no customer portal,** chat or phone connection, and stores no pictures or other files.
-- **It is not connected to the other suite apps.** An order or return number is only text. The products don't come from Sales, and returns don't go to Shipping & Receiving.
-- **It is not in the Business Suite installer,** automatic updates or Central Storage Backup yet.
+- **It only reads from the other apps.** It never changes an order, a shipment or a return. Book a return in Shipping & Receiving.
+- **Shipping doesn't record serial numbers on customer shipments,** so you register them here by hand. The case page fills in the product, date and order.
+- **Ledger shares customer names only.** Email addresses and phone numbers are typed in here.
+- **Finding an order needs its number** on the case or on the serial number. An order without a customer in Ledger can't be offered by name.
+- **A finished Workflow task doesn't close the case,** and solving the case doesn't finish the task.
 - **It does not decide what a warranty covers.** It compares the date the case was opened with the last covered day.
 - **It does not report safety hazards** to anyone.
 - **Suggestions match words.** They don't understand meaning, and no AI is involved.
@@ -12,4 +15,4 @@
 
 ## Testing
 
-The tests cover the rules, roles, imports, backups and a walk through every page in Chromium, on a desktop and at phone width. It has not been tried in Safari or Firefox, with a screen reader, behind a reverse proxy, or by a real support team.
+The tests cover the rules, roles, imports, backups, shared files, the restart after a suite update, and a walk through every page in Chromium, on a desktop and at phone width. They also run against the real Workflow app and files from the real Shipping app, with made-up records. It has not been tried in Safari or Firefox, with a screen reader, behind a reverse proxy, or by a real support team.

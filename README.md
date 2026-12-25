@@ -8,7 +8,7 @@ Product Support is the Business Suite app for your product line and customer sup
 
 *A made-up company and made-up people, from the built-in sample.*
 
-> **Version 0.1.** Nobody has run a real support desk on it yet. It doesn't send or receive email, and it isn't part of the Business Suite installer yet. [What it does not do](docs/limits.md)
+> **Version 0.1.** Nobody has run a real support desk on it yet. It doesn't send or receive email. [What it does not do](docs/limits.md)
 
 ## What it does
 
@@ -19,6 +19,7 @@ Product Support is the Business Suite app for your product line and customer sup
 | **Products** | Lines, stages from planned to ended, last sale and end of support dates, warranty length, serial numbers |
 | **Known issues** | What the customer sees, the workaround and the fix. Mark one fixed and you get a list of the customers to tell |
 | **Answers** | Good replies you write once, approve and reuse. Likely ones show up beside each case |
+| **Other apps** | The order, delivery and return behind a case, new products and customers to add, and reminders in Workflow |
 | **Reports** | Which products and issues cost the most help, first replies on time, and what cases cost |
 
 ![The Today page](docs/images/today.png)
@@ -40,6 +41,7 @@ Double-click `Launch.cmd` or run `node server.mjs`, and open http://127.0.0.1:44
 ## Guides
 
 - [User guide](docs/user-guide.md): set up, answer a case, handle a known issue
+- [Connect the other apps](docs/connect.md): orders, shipments, returns and Workflow
 - [Install, back up, move and remove](docs/install.md)
 - [What it does not do](docs/limits.md)
 - [Why it is built this way](docs/design.md), and what could come next

@@ -184,3 +184,5 @@ aside,#notice,button,.button,.actions,.compose,.filters,.skip{display:none!impor
 main{margin:0;padding:0}
 .panel,.metric{box-shadow:none;break-inside:avoid}
 }
+.picks{max-height:42vh;overflow:auto;display:grid;gap:12px;padding:4px}
+.line b{font-weight:600}

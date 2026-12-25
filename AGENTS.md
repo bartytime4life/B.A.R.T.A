@@ -11,7 +11,8 @@
 - Escape everything that goes into HTML with `esc`, and use the `csv` helper for downloads.
 - Nothing is sent to a customer without a person sending it.
 - Use made-up people, `example.com` addresses and 555-01xx numbers. This repository is public.
-- `Ensure-Node.ps1` is a copy from Business-Central-storage-Backup. Change it there.
+- Other apps' files are read in `lib/feeds.mjs` only. The contract is in Operations' `docs/alignment`. Never write to the shared folder, and leave out prices and addresses.
+- `CentralStorage.zip`, `Install.cmd`, `Install-Backup.ps1`, `Ensure-*.ps1`, `install-backup.cjs`, `central-backup.cjs`, `suite-restart.cjs` and `restart-client.js` are copies from Business-Central-storage-Backup. Change them there.
 - Keep `docs/limits.md` true. Say what was not tested.
 
-Run `node --test`, then `node scripts/browser.mjs` (needs Playwright). Add `--pictures` to redraw the pictures.
+Run `node --test` with `WORKFLOW_SOURCE` and `SHIPPING_SOURCE` set to checkouts of those apps, then `node scripts/browser.mjs` (needs Playwright). Add `--pictures` to redraw the pictures.

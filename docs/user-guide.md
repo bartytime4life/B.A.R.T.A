@@ -28,6 +28,15 @@ It works on a phone too:
 
 <img src="images/phone.png" width="260" alt="The same case on a phone">
 
+## The order behind a case
+
+When the [other apps are connected](connect.md), enter an order, shipment, return or tracking number on the case. **Order and delivery** then shows what was sold, when it left and whether anything came back. Without a number, you can pick from the customer's recent orders.
+
+- **Register a …** under a shipment registers the serial number with the right product, date and order.
+- When returned goods reach the dock, the case shows up on **Today** until someone writes on it.
+- **Put in Workflow** adds a task with the case number and its next date, for people who work from that list.
+- **New in your other apps** on Products and Customers lists what isn't here yet. Tick what you want. Nothing is added by itself.
+
 ## Safety reports
 
 Tick **Someone was hurt, or could have been** on the case. It becomes urgent, shows at the top of **Today**, and can't be solved until a manager records a review.

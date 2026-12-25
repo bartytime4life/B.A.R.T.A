@@ -4,11 +4,16 @@ import {join} from 'node:path'
 import {spawn} from 'node:child_process'
 import {pathToFileURL} from 'node:url'
 import {openStore} from './lib/store.mjs'
-import {seed,crew} from './lib/demo.mjs'
+import {seed,crew,sampleSuite} from './lib/demo.mjs'
 import {Accounts} from './lib/accounts.mjs'
 import {Problem,need} from './lib/problem.mjs'
-import {dataHome} from './lib/home.mjs'
+import {dataHome,inSuite} from './lib/home.mjs'
+import {suiteReader,behind} from './lib/feeds.mjs'
+import {configuration,send as remind} from './lib/workflow.mjs'
+import {addresses,listApps} from './lib/apps.mjs'
 import {daily} from './backup.mjs'
+import watchUpdates from './suite-restart.cjs'
+import requestStartupBackup from './central-backup.cjs'
 import {allowed} from './public/domain.js'
 
 const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'}
@@ -16,10 +21,11 @@ const assets=new Map(['index.html','app.js','domain.js','style.css','mark.svg'].
   [readFileSync(new URL('./public/'+file,import.meta.url)),types[file.split('.').pop()]]]))
 const limit=2*1024**2
 
-export function serve(store,{demo=false,origin,backups=()=>null}={}) {
+export function serve(store,{demo=false,origin,backups=()=>null,suite=()=>null,workflow=null,apps=[]}={}) {
   const accounts=new Accounts(store.db)
   if(origin && (new URL(origin).origin!==origin || !origin.startsWith('https://') || accounts.empty()))
     throw Error('Create the first owner on this computer, then set SUPPORT_ORIGIN to a private HTTPS address without a slash at the end.')
+  store.suite=suite
   const team=()=>demo?crew:accounts.list().filter(u=>u.active).map(u=>u.login)
   return createServer(async(req,res)=>{
     const expected=origin || 'http://127.0.0.1:'+req.socket.localPort
@@ -34,7 +40,11 @@ export function serve(store,{demo=false,origin,backups=()=>null}={}) {
         'Content-Security-Policy':"default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",...more})
       res.end(Buffer.isBuffer(data)?data:JSON.stringify(data))
     }
-    const state=user=>({...store.read(),demo,user,team:team(),...(user.role==='owner'?{accounts:demo?[]:accounts.list(),backup:backups()}:{})})
+    const state=user=>{
+      const records=store.read(), shared=suite()
+      const fresh=shared && allowed(user.role,'bring')?Object.fromEntries(Object.entries(store.offer()).map(([k,v])=>[k,v.total])):null
+      return {...records,demo,user,team:team(),workflow:!!workflow,suite:shared && {name:shared.name,feeds:shared.feeds,fresh},arrived:store.arrived(records.cases),...(user.role==='owner'?{accounts:demo?[]:accounts.list(),backup:backups()}:{})}
+    }
     try {
       if(req.headers.host!==new URL(expected).host) return send(403,{error:'Open Product Support at '+expected})
       const url=new URL(req.url,expected), path=url.pathname
@@ -44,11 +54,12 @@ export function serve(store,{demo=false,origin,backups=()=>null}={}) {
       if(req.method==='GET') {
         const q=Object.fromEntries(url.searchParams)
         if(path==='/api') return send(200,user?state(user):{user:null,setup:!origin && accounts.empty()})
-        const reads={'/api/case':()=>store.oneCase(q.id),'/api/cases':()=>store.cases(q),'/api/units':()=>store.units(q),'/api/report':()=>store.report(q.days),
+        const reads={'/api/case':()=>{ const c=store.oneCase(q.id), shared=suite(); return {...c,suite:shared && behind(shared,c)} },'/api/cases':()=>store.cases(q),'/api/units':()=>store.units(q),'/api/report':()=>store.report(q.days),
+          '/api/offer':()=>{ need(allowed(user.role,'bring'),'Only owners and managers add these.',403); return store.offer() },'/api/apps':()=>listApps(apps),
           '/api/activity':()=>{ need(user.role==='owner','Only owners see the history.',403); return store.activity() }}
         need(Object.hasOwn(reads,path),'There is nothing at this address.',404)
         need(user,'Sign in again.',401)
-        return send(200,reads[path]())
+        return send(200,await reads[path]())
       }
       need(path==='/api' && req.method==='POST','There is nothing at this address.',404)
       need(req.headers.origin===expected && req.headers['content-type']==='application/json','Use the Product Support page.',403)
@@ -87,7 +98,8 @@ export function serve(store,{demo=false,origin,backups=()=>null}={}) {
           accounts.toggle(x,user)
           store.note(user.login,'toggle','Account '+String(x.login).toLowerCase()+(x.active?' turned on':' turned off'))
         }
-      } else if(x.action==='export') {
+      } else if(x.action==='remind') reply.task=await remind(workflow,store,x.id,user.login)
+      else if(x.action==='export') {
         reply.file=store.export(x.type,x.product)
         store.note(user.login,'export','Downloaded '+reply.file.name)
       } else reply=store.write(x,user.login,team())
@@ -109,7 +121,10 @@ if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
   const store=openStore(demo?':memory:':join(home,'support.sqlite'))
   if(demo) seed(store)
   const copies=demo?null:daily(store.db,home)
-  const server=serve(store,{demo,origin:demo?undefined:process.env.SUPPORT_ORIGIN,backups:()=>copies?.status() ?? null})
+  const suite=demo?sampleSuite(store):process.env.SUPPORT_DATA_ROOT?suiteReader(process.env.SUPPORT_DATA_ROOT):undefined
+  const server=serve(store,{demo,origin:demo?undefined:process.env.SUPPORT_ORIGIN,backups:()=>copies?.status() ?? null,suite,
+    workflow:demo?null:configuration(process.env),apps:addresses(demo?{}:process.env)})
+  if(!demo) watchUpdates('Product Support')(server)
   const port=Number(process.env.SUPPORT_PORT || (demo?4441:4440))
   server.once('close',()=>store.close())
   server.once('error',e=>{
@@ -117,6 +132,7 @@ if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
     process.exit(1)
   })
   server.listen(port,'127.0.0.1',()=>{
+    if(!demo && inSuite(import.meta.dirname)) requestStartupBackup()
     const url=(demo?'':process.env.SUPPORT_ORIGIN) || 'http://127.0.0.1:'+server.address().port
     console.log((demo?'Sample company. Everything resets when this window closes.':'Records: '+home)+'\nOpen '+url)
     if(process.platform==='win32' && process.argv.includes('--open')) spawn('explorer.exe',[url],{windowsHide:true}).unref()

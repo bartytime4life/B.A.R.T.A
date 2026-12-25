@@ -5,7 +5,8 @@ import {createRequire} from 'node:module'
 import assert from 'node:assert/strict'
 import {serve} from '../server.mjs'
 import {openStore} from '../lib/store.mjs'
-import {seed} from '../lib/demo.mjs'
+import {seed,sampleSuite} from '../lib/demo.mjs'
+import {addresses} from '../lib/apps.mjs'
 const {chromium}=createRequire(import.meta.url)('playwright')
 
 const problems=[], servers=[]
@@ -13,7 +14,7 @@ async function start(options,fill) {
   const store=openStore()
   // Fixed at a Wednesday morning, so the sample always looks the same here.
   if(fill) { store.clock=()=>new Date(2027,0,20,10,30); fill(store) }
-  const server=serve(store,options)
+  const server=serve(store,{...options,apps:addresses(),suite:fill?sampleSuite(store):undefined})
   await new Promise(r=>server.listen(0,'127.0.0.1',r))
   servers.push(server)
   return 'http://127.0.0.1:'+server.address().port
@@ -46,6 +47,7 @@ try {
   let url=await start({demo:true},seed), page=await open(url)
   await heading(page,'Today')
   assert.equal(await page.locator('.count').textContent(),'2')
+  await page.waitForSelector('.line:has-text("Goods came back") >> text=Two racks')
   await page.click('text=I told them >> nth=0'); await notice(page,'Saved')
   await page.click('a.metric:has-text("Nobody has it")'); await heading(page,'Cases')
   assert.equal(await page.locator('tbody tr').count(),2)
@@ -68,6 +70,16 @@ try {
   await page.selectOption('[name=resolution]','adjusted'); await page.fill('dialog [name=body]','Glad it works.'); await page.fill('[name=cost]','abc'); await submit(page)
   await page.waitForSelector('dialog [role=alert]:has-text("cost")'); await page.fill('[name=cost]','4.50'); await submit(page); await page.waitForSelector('.sub >> text=Solved'); await page.waitForSelector('text=$4.50')
   await page.click('text=Reopen'); await page.fill('[name=reason]','Stuck again'); await submit(page); await page.waitForSelector('.sub >> text=Needs us')
+
+  // What the other apps know about the goods, and adding what they have.
+  await go(page,'case/1008'); await page.waitForSelector('text=AV-6001 >> nth=0'); await page.waitForSelector('.panel:has-text("Order and delivery") >> text=1Z0000000000000015')
+  await go(page,'case/1011'); await page.waitForSelector('text=Dana Whitlock'); assert.equal(await page.locator('text=Put in Workflow').count(),0)
+  await go(page,'products'); await page.click('text=Choose'); await page.check('dialog .picks input'); await submit(page); await notice(page,'Added 1'); await page.waitForSelector('td:has-text("Roofline ski rack")')
+  await go(page,'customers'); await page.click('text=Choose'); await submit(page); await notice(page,'Added 1'); await page.waitForSelector('td:has-text("Prairie Rose Rentals")'); assert.equal(await page.locator('text=New in your other apps').count(),0)
+  await page.click('td a:has-text("Prairie Rose Rentals")'); await page.click('header >> text=New case'); await page.fill('[name=subject]','Which order?'); await page.fill('dialog [name=body]','It rattles.'); await submit(page); await heading(page,'Which order?')
+  await page.click('.line:has-text("SO-2170") >> text=This one'); await notice(page,'Linked'); await page.click('text=Register a Haymaker'); assert.equal(await page.inputValue('[name=reference]'),'SO-2170'); assert.equal(await page.inputValue('[name=sold]'),'2027-01-16')
+  await page.fill('dialog [name=serial]','H8-3412'); await submit(page); await notice(page,'Saved')
+  await go(page,'settings'); await page.waitForSelector('.line:has-text("Shipping & Receiving") >> text=Connected'); await page.waitForSelector('a:has-text("B.A.R.T.A")')
 
   // A safety report can't be solved without its review.
   await go(page,'case/1010'); await page.click('header >> text=Solve'); await page.fill('dialog [name=body]','Done'); await submit(page); await page.waitForSelector('dialog [role=alert]:has-text("safety")'); await page.click('dialog header button')
