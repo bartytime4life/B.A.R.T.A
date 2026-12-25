@@ -6,10 +6,11 @@ Every Business Suite app in one repository.
 
 **[Try them all from one page](front-door/README.md)** with sample data.
 
-**This is a trial copy.** The separate repositories are still the real ones. Make changes to an app there, and
-they are synced to this copy. PCs still get their updates from Business-Central-storage-Backup.
+**This is the real repository.** Change the apps here. Since December 25, 2026, PCs get their updates from
+[this repository's releases](https://github.com/bartytime4life/B.A.R.T.A/releases/latest), and the separate
+repositories no longer reach them.
 
-[How the move works, and how to update this copy](docs/switch-over.md)
+[How the move went, and what is left of it](docs/switch-over.md)
 
 Each app keeps its own guide and its full history. To see an app's older history, open the commit listed for it
 in [suite.json](suite.json).

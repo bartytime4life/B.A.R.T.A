@@ -1,17 +1,25 @@
 # Moving the Business Suite here
 
-The apps in `apps/` are a trial copy. The separate repositories are still the real ones, and installed PCs still
-update from [Business-Central-storage-Backup](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest).
-This page is the order to change that in without a PC losing its updates.
+The apps used to live in separate repositories, and PCs updated from
+[Business-Central-storage-Backup](https://github.com/bartytime4life/Business-Central-storage-Backup/releases).
+Since December 25, 2026, `apps/` here is the real copy and PCs update from
+[this repository](https://github.com/bartytime4life/B.A.R.T.A/releases/latest).
 
-Written December 24, 2026. Check it against the code before you start.
+| Part of the move | State |
+| --- | --- |
+| Steps 1 to 3: publish here and move the PCs | Done December 25, 2026. The old repository's last release is Build 71, and its **Windows suite installer** workflow is off. Build 76 is the first one that PCs took from here |
+| Step 4: copies the updater doesn't reach | Open |
+| Step 5: retire the old repositories | Open |
 
-## Until the switch
+## Changing an app now
 
-Keep changing each app in its own repository. To bring the copy up to date, on a new branch:
+Change it here, in `apps/`, with a pull request. Merging makes a draft release once the app's checks have passed, and PCs
+receive it after you publish the draft. **Never publish another release in the old repository**, because PCs don't look there.
+
+If someone still changed an app in its old repository, bring that in before you change the same app here:
 
 ```sh
-node tools/sync.mjs --check   # which apps are behind, or were edited here by mistake
+node tools/sync.mjs --check   # which apps are behind, or were edited here
 node tools/sync.mjs           # bring in what is new, with its history
 ```
 
@@ -26,8 +34,7 @@ GitHub can't move pull requests between repositories, so merge or close them whe
 
 [List the open ones](https://github.com/pulls?q=is%3Aopen+is%3Apr+user%3Abartytime4life).
 
-What you merge in an app's repository goes into the next release once its checks pass. PCs receive it after you
-[publish the draft](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/suite/README.md#publish-a-release).
+What you merge in an app's own repository reaches PCs only after it is brought in here and released from here.
 
 ## 2. Check that releases can come from here
 
@@ -40,8 +47,8 @@ packaging code from `apps/`. It changes three things:
 
 An app whose checks here fail, or don't finish within 20 minutes, keeps its last released version. Without Central's own checks nothing goes out.
 
-**It is switched off.** The **Suite release** workflow builds and tests the package, but makes a draft release only
-while the repository variable `SUITE_RELEASES` is `on`. PCs never see a draft until you publish it. Before the switch, all of these should be true:
+**It is switched on.** The **Suite release** workflow builds and tests the package, and makes a draft release
+while the repository variable `SUITE_RELEASES` is `on`. PCs never see a draft until you publish it. These were checked before the switch:
 
 - Every check on `main` is green, including Suite release.
   Shipping's Safari jobs need GitHub's Macs, which are often busy. If those jobs were cancelled, re-run them. The first release waits for them, so check this before step 3.
@@ -50,6 +57,8 @@ while the repository variable `SUITE_RELEASES` is `on`. PCs never see a draft un
 Try the package yourself with `python release/publish.py`. It writes to `dist/` and publishes nothing.
 
 ## 3. Move the PCs
+
+Done. The steps stay here for the record, and for a PC that was off during the move.
 
 The old repository has to send them, because that is the only place they look. Steps 1 and 2 reach no installed PC.
 
@@ -89,7 +98,7 @@ archived first, they keep getting the last old version, and nothing says so.
 | One app from a ZIP or a clone | Each app's README and install guide link to its own repository | Change those links with the ones in step 5 |
 
 The Linux move was tried with made-up books. On Windows, only installing and updating from here was. Make a fresh backup first.
-Change the guides after step 3, when `apps/` here is the real copy. Until then they would clash with the next sync.
+The guides can be changed now.
 Tell anyone who already runs a Ledger server, because an archived repository can't tell them.
 
 ## 5. Retire the old repositories

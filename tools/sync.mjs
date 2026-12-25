@@ -2,7 +2,7 @@
 //   node tools/sync.mjs             bring it in, on the current branch
 //   node tools/sync.mjs --check     only say which apps are behind or edited here, exit 1 if any are
 //   node tools/sync.mjs Sales ...   either one, for the named folders only
-// Use this until the switch described in docs/switch-over.md. After the switch, change the apps here instead.
+// The switch in docs/switch-over.md is done, so change the apps here. Use this only if one still changed in its old repository.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

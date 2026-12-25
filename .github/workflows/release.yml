@@ -1,5 +1,5 @@
 # Builds and checks the Windows release. It makes a draft only from main, and only while the repository variable
-# SUITE_RELEASES is "on". Set that when the switch in docs/switch-over.md starts, not before.
+# SUITE_RELEASES is "on".
 # PCs get nothing until someone publishes the draft on GitHub.
 name: Suite release
 on:
