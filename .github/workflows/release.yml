@@ -9,6 +9,9 @@ on:
     paths:
       - release/**
       - apps/Business-Central-storage-Backup/**
+      - apps/Employee-portal/**
+      - apps/product-line-customer-support-/**
+      - front-door/**
       - .github/workflows/release.yml
   schedule:
     - cron: '7 * * * *'  # Picks up apps whose checks took longer than a run waits.

@@ -161,6 +161,11 @@ test('real records never run from the copy in apps/', () => {
   const repository = join(work, 'B.A.R.T.A'), installed = join(work, 'Programs', 'Business Suite');
   assert.deepEqual(places({ LOCALAPPDATA: work }, false, repository), [installed, work]);
   assert.deepEqual(places({ LOCALAPPDATA: work }, true, repository), [join(repository, 'apps'), installed]);
+  // Setup keeps an app that was already somewhere else.
+  mkdirSync(join(installed, 'Updates'), { recursive: true });
+  const kept = join(work, 'kept');
+  writeFileSync(join(installed, 'Updates', 'installed.json'), JSON.stringify({ apps: { Sales: { root: join(installed, 'Sales') }, Workflow: { root: join(kept, 'Workflow') } } }));
+  assert.deepEqual(places({ LOCALAPPDATA: work }, false, repository), [installed, kept, work]);
   assert.deepEqual(places({ BARTA_APPS: work }, false, repository), [work]);
   assert.deepEqual(places({ MAINSPRING_APPS: work }, false, repository), [work]);
 });

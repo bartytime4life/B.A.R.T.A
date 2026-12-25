@@ -10,8 +10,8 @@ from zipfile import ZipFile
 import publish as p
 import updater
 
-OLD = {app: '0' * 40 for app in p.APPS}
-NEW = {app: f'{n + 1:x}' * 40 for n, app in enumerate(p.APPS)}
+OLD = {app: '0' * 40 for app in p.PARTS}
+NEW = {app: f'{n + 1:x}' * 40 for n, app in enumerate(p.PARTS)}
 
 
 def run(conclusion='success', **values):
@@ -27,7 +27,7 @@ class Verdict(unittest.TestCase):
             self.assertEqual(p.verdict(app), expected)
 
     def test_every_app_has_its_checks_here(self):
-        self.assertEqual(tuple(sorted(p.CHECKS)), tuple(sorted(p.APPS)))
+        self.assertEqual(tuple(sorted(p.CHECKS)), tuple(sorted(p.PARTS)))
         for app, workflows in p.CHECKS.items():
             self.assertTrue((p.ROOT / p.folder(app)).is_dir(), app)
             for workflow in workflows:
@@ -83,7 +83,7 @@ class Tested(unittest.TestCase):
         self.assertEqual(self.choose(lambda app: 'pending' if self.now < 300 else 'passed'), NEW)
 
     def test_same_content_keeps_its_version_without_new_checks(self):
-        self.assertEqual(self.choose(lambda app: 'failed', same=p.APPS), OLD)
+        self.assertEqual(self.choose(lambda app: 'failed', same=p.PARTS), OLD)
         self.asked.assert_not_called()
 
     def test_nothing_without_central_or_an_earlier_version(self):
@@ -202,10 +202,12 @@ class Package(unittest.TestCase):
 
     def test_apps_match_this_commit(self):
         with ZipFile(io.BytesIO(self.data)) as archive:
-            self.assertEqual(json.loads(archive.read('suite-versions-v6.json')), self.versions)
+            self.assertEqual({**json.loads(archive.read('suite-versions-v6.json')), p.FRONT_DOOR: self.versions[p.FRONT_DOOR]},
+                             self.versions)
+            self.assertEqual(archive.read(p.FRONT_DOOR + '/server.mjs'), (p.ROOT / 'front-door/server.mjs').read_bytes())
             self.assertIn(b"PROJECT = OWNER + '/B.A.R.T.A'", archive.read('updater.py'))
             names = archive.namelist()
-        self.assertEqual({name.split('/')[0] for name in names if '/' in name}, set(p.APPS))
+        self.assertEqual({name.split('/')[0] for name in names if '/' in name}, set(p.PARTS))
         self.assertFalse([name for name in names if name.split('/')[1:2] in (['suite'], ['.github'])])
 
     def test_installed_pc_moves_here(self):
@@ -217,9 +219,9 @@ class Package(unittest.TestCase):
             (updates / 'updater.py').write_bytes((p.packaging.HERE / 'updater.py').read_bytes())
             state = {'apps': {}, 'release': 0}
             for name in archive.namelist():
-                if name.split('/')[0] in p.APPS:
+                if name.split('/')[0] in p.PARTS:
                     archive.extract(name, root)
-            for app in p.APPS:
+            for app in p.PARTS:
                 files = {name: updater.digest(data) for name, data in updater.files(archive, app).items()}
                 state['apps'][app] = dict(root=str(root / app), version=OLD[app], files=files)
             short = p.hashlib.sha256(archive.read('versions.json')).hexdigest()[:10]
@@ -229,7 +231,8 @@ class Package(unittest.TestCase):
                 messages, failed = updater.update(updates, state, archive, 'suite-1-1-' + short,
                                                   lambda: backups.append(1))
             self.assertFalse(failed, messages)
-            self.assertEqual({app: entry['version'] for app, entry in state['apps'].items()}, self.versions)
+            self.assertEqual({app: state['apps'][app]['version'] for app in p.APPS},
+                             {app: self.versions[app] for app in p.APPS})
             self.assertTrue(all(': current ' in line for line in messages), messages)
             self.assertEqual(len(backups), 1)
             self.assertIn(b"PROJECT = OWNER + '/B.A.R.T.A'", (updates / 'updater.py').read_bytes())
