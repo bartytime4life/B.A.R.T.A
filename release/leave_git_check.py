@@ -34,7 +34,7 @@ def answer(command):
 def main():
     if os.environ.get('GITHUB_ACTIONS') != 'true' or os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted':
         raise SystemExit('Only for a GitHub-hosted machine.')
-    work = Path(os.environ['RUNNER_TEMP']) / 'leave-git'
+    work = Path.home() / 'leave-git'  # On the drive with the records, or an administrator's backup stops.
     code = work / 'Code'
     code.mkdir(parents=True)
     for name in (publish.PACKAGE, publish.SETUP):
