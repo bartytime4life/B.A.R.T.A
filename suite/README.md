@@ -23,6 +23,8 @@ Each release includes versions.json and SHA256SUMS.txt.
    When setup ends, disable **Business Suite Updates** in Task Scheduler straight away. Its first check runs about two minutes later and would put the published version back.
 3. On GitHub, choose **Edit** on the draft, keep the tag and the files as they are, select **Set as the latest release** and choose **Publish release**. PCs install it at their next check, within about 15 minutes while someone is signed in. Enable **Business Suite Updates** on the test PC again.
 
+The **Try the draft release** workflow does the same on clean GitHub machines. It installs the draft, updates the published release to it, and recovers a known record in every app that keeps its own. It publishes nothing. Run it from the Actions tab.
+
 There is one draft at a time. When an app changes again, a new draft with a higher build number replaces it, so check the build number before you publish. To skip a build, leave its draft alone. If you delete it, the next run makes it again. GitHub sends no message when a draft is ready. The workflow run shows a **Waiting for approval** notice.
 
 Don't make a release by hand. PCs accept only releases made by the workflow. The next run fails if the latest release is one that they would refuse.
