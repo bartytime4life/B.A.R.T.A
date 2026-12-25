@@ -45,6 +45,7 @@ C:\SiteData
 │   ├── purchasing     published by Purchasing Manager
 │   ├── shipping       published by Shipping & Receiving
 │   └── ledger         published by Accounting
+├── sales              orders waiting to be sent, listed by Sales for Workflow
 └── reconcile          summaries saved by Operations
 ```
 

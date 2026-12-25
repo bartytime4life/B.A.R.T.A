@@ -60,6 +60,12 @@ It keeps only the fields it needs. Vendor bills, costs and account details in th
 
 Operations is slightly different. It saves a dated summary, and Sales shows the number of findings from the latest one.
 
+## What Sales shares
+
+In a shared site, Sales keeps one small file for Workflow, `sales/waiting.json` in the site folder. It lists the confirmed orders that have not fully reached Demand Desk: the reference, the stage, the due date and how many lines were accepted. Customers, products, prices and notes stay in Sales. The file is replaced whenever an order changes, and an order leaves it once it is sent, reopened or cancelled.
+
+If Sales can't write there, orders still work and **Connections** says so.
+
 ## Working out what is left to ship
 
 > **Remaining** = ordered − fulfilled − shipped but not yet counted by Demand Desk − packed
