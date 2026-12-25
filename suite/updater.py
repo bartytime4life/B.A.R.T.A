@@ -35,7 +35,7 @@ PORTAL = PAYROLL + ('Employee Portal',)
 FRONT_DOOR = 'B.A.R.T.A'
 CENTRAL = 'Central-storage-backup'
 OWNER = 'bartytime4life'
-PROJECT = OWNER + '/' + REPOS[CENTRAL]
+PROJECT = OWNER + '/B.A.R.T.A'
 ASSET = 'BusinessSuiteUpdate.zip'
 HERE = Path(__file__).resolve().parent
 
