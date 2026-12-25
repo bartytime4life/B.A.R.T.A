@@ -20,7 +20,7 @@ Open **Start > Business Suite > Central Storage Backup**. The message is at the 
 | **Files changed during capture** | An app was writing a file. Back up again |
 | **Busy database** or **did not answer** | Close long-running work, restart that app and back up again |
 | **Central backup lock unavailable** | Another backup was running for more than two minutes. Wait, then try again |
-| **Overlapping paths** | A data folder is inside another one, or inside the backup folder. Separate them |
+| **Overlapping paths** | A data folder is inside another one, or inside the backup folder. Separate them. Builds up to 66 also stop this way when `Business Suite Data` in your user folder is the shared folder and Payroll, Employee Portal or Product Support is added. The next [update](updates.md) fixes that |
 | **Finish the interrupted suite update first** | Wait for the next update check, or run **Business Suite Updates** in Task Scheduler |
 | **No installed business apps found** | Central isn't beside the apps. [Check what it sees](../README.md#app-setup) |
 
