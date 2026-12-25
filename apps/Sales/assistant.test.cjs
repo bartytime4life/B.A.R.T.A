@@ -119,8 +119,10 @@ test('it answers one question at a time, and stops the model when the person lea
 });
 
 test('every app here has the same assistant', () => {
+  // Git may check out one app with Windows line endings and another without.
+  const read = file => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
   const files = ['assistant.cjs', 'assistant.test.cjs', 'public/assistant.js', 'public/assistant.css'];
   for (const app of readdirSync(join(__dirname, '..')).map(name => join(__dirname, '..', name)))
     if (existsSync(join(app, files[0]))) for (const file of files)
-      assert.equal(readFileSync(join(app, file), 'utf8'), readFileSync(join(__dirname, file), 'utf8'), join(app, file) + ' differs');
+      assert.equal(read(join(app, file)), read(join(__dirname, file)), join(app, file) + ' differs');
 });
