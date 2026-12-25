@@ -40,6 +40,7 @@ export function readHours(text,people,weeks,weekStart) {
   const rows=table(text,{...who,date:['date','week','week start','work date','day'],hours:['hours','regular hours','total hours','hours worked'],
     overtime:['overtime','overtime hours','ot hours'],type:['type','pay type','earning type']},['date','hours'])
   const separate=/regular/i.test(parseCsv(text)[0].find(h=>['regular hours','hours','total hours','hours worked'].includes(plain(h)))??'')
+  const typed=rows[0].get('type')!==undefined
   const found=new Map()
   for(const row of rows) {
     const id=match(people,row).id
@@ -63,7 +64,8 @@ export function readHours(text,people,weeks,weekStart) {
   const show=n=>(n/100).toFixed(2)
   return new Map([...found].map(([id,p])=>[id,{
     weeks:[...p.weeks].map(([start,w])=>({start,hours:show(w.hours),overtime:show(w.overtime)})),
-    ...Object.fromEntries(['pto','sick','holiday'].filter(k=>p[k]).map(k=>[k,show(p[k])]))
+    // A file with a Type column says everything about time off, so what it leaves out is cleared.
+    ...Object.fromEntries(['pto','sick','holiday'].filter(k=>p[k] || typed).map(k=>[k,show(p[k]??0)]))
   }]))
 }
 

@@ -5,7 +5,7 @@ import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {setTimeout as delay} from 'node:timers/promises'
-import {pathToFileURL} from 'node:url'
+import {fileURLToPath,pathToFileURL} from 'node:url'
 import {spawn} from 'node:child_process'
 import {openStore} from '../lib/store.mjs'
 import {serve} from '../server.mjs'
@@ -187,4 +187,9 @@ test('after a suite update Payroll waits for open pages, then restarts with its 
   assert.equal(await say('locked'),'restarted')
   assert.deepEqual(await owner(),{user:null,setup:false})
   assert.equal((await owner({action:'login',login:'olive',password})).employees[0].name,'Ann')
+})
+
+test('the offline demo carries the current calculation code',async()=>{
+  const child=spawn(process.execPath,[fileURLToPath(new URL('../scripts/demo.mjs',import.meta.url)),'--check'],{stdio:'inherit'})
+  assert.equal(await new Promise(resolve=>child.once('exit',resolve)),0)
 })

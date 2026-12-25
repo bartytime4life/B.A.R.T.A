@@ -15,10 +15,10 @@ Thirteen repositories were read.
 | [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | The model for pushing records to Ledger through an outbox. Ledger accepts only a fixed set of apps, and Payroll is not one |
 | [Purchasing](https://github.com/bartytime4life/purchasing-manager) | The model for separating the person who asks from the person who approves |
 | [Sales](https://github.com/bartytime4life/Sales), [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving), [Operations](https://github.com/bartytime4life/Operations) | No employee pay or hours |
-| [Employee Portal](https://github.com/bartytime4life/employee-portal) | Empty when this was written. It is the natural place for employees to enter hours |
+| [Employee Portal](https://github.com/bartytime4life/employee-portal) | Empty when this was written. Employees now enter weekly time sheets there, and Payroll imports the approved hours |
 | [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) | It had a fixed list of apps without Payroll. It now backs up Payroll's records, and its suite setup installs and updates the app |
 
-The gap is clear: **no app records hours, and no app works out pay.** Payroll therefore owns pay, tax details and payroll runs, and accepts hours from outside.
+The gap is clear: **no app recorded hours, and no app worked out pay.** Payroll therefore owns pay, tax details and payroll runs, and accepts hours from outside.
 
 It follows the suite's shared rules: whole cents, half rounds up, one app owns each kind of record, a person approves every payment, sole-operator mode is off until an owner turns it on, and an AI model never approves or does the arithmetic.
 
@@ -40,6 +40,8 @@ It follows the suite's shared rules: whole cents, half rounds up, one app owns e
 **Support two ways of working.** Payroll can work out the amounts, or check a service's amounts against its own. The check catches wrong hours and rates before anyone is paid, and suits a business that already has ADP, Paychex or Gusto.
 
 **Show the approver what changed.** A raise, a new employee or a changed deduction is listed with who entered it. Quiet changes to pay are how payroll fraud and mistakes get through.
+
+**Work out balances, don't store them.** Hours left come from the dated plans and the approved payrolls each time. So a reversal gives time off back, and every balance can be explained.
 
 **Keep dated details.** A raise is a new entry with a start date, so an old payroll can always be explained.
 
@@ -66,5 +68,4 @@ The tax tables were read from the IRS files, compared with a second published co
 ## Next, in order of value
 
 1. Run it beside a real payroll for two paydays and compare.
-2. Let employees enter hours in Employee Portal and send the hours file.
-3. Try each service's file in a test account.
+2. Try each service's file in a test account.

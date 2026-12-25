@@ -18,7 +18,7 @@ const assets=new Map(['index.html','app.js','domain.js','style.css'].map(file=>[
   [readFileSync(new URL('./public/'+file,import.meta.url)),types[file.split('.').pop()]]]))
 
 // Who may do what. Anything not listed is for owners.
-const preparing=['employee','archive','pay','tax','deduction','endDeduction','opening','run','entry','hours','submit','return','discard','register','adopt','reverse','paid','deposit','remind']
+const preparing=['employee','archive','pay','tax','leave','deduction','endDeduction','opening','run','entry','hours','submit','return','discard','register','adopt','reverse','paid','deposit','remind']
 const permitted={
   preparer:[...preparing,'export'],
   approver:['approve','return','export'],

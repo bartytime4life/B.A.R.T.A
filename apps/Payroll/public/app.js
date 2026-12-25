@@ -38,6 +38,8 @@ const title=r=>`${kinds[r.kind]} payroll #${r.id}`
 const termNow=(e,kind)=>e.terms.find(t=>t.kind===kind && t.starts<=data.today) ?? e.terms.findLast(t=>t.kind===kind)
 const payText=p=>!p?'Not set':p.kind==='hourly'?money(p.rate)+' an hour':money(p.rate)+' a year'
 const taxText=t=>!t?'Not set':(t.exempt?'Exempt · ':'')+filingStatuses[t.status]+(t.step2?' · two jobs':'')+(t.credits?' · '+money(t.credits)+' credits':'')+' · '+(t.state.method==='none'?'no state tax':esc(t.state.name)+' '+(t.state.method==='percent'?t.state.percent/1000+'%':money(t.state.amount)))
+const hoursText=n=>(n<0?'−':'')+plain(Math.abs(n))+' hours'
+const leaveText=p=>(p.earn?p.worked?plain(p.earn)+' hours for every '+plain(p.worked)+' worked':plain(p.earn)+' hours each regular payroll':'Nothing is earned')+(p.limit?' · up to '+plain(p.limit):'')+(p.balance===undefined?'':' · balance set to '+plain(p.balance))
 const list=items=>'<ul>'+[...new Set(items)].map(i=>'<li>'+esc(i)+'</li>').join('')+'</ul>'
 
 function overview() {
@@ -79,7 +81,8 @@ function runPage(r) {
   const what={pay:c=>c.name+': pay from '+payText(c.from)+' to '+payText(c.to)+', starting '+fmt(c.starts)+', entered by '+c.actor,
     new:c=>c.name+': new, '+payText(c.to)+', starting '+fmt(c.starts)+', entered by '+c.actor,
     tax:c=>c.name+': tax details changed, entered by '+c.actor,newTax:c=>c.name+': first tax details, entered by '+c.actor,
-    deduction:c=>c.name+': '+c.to.name+' added by '+c.actor,deductionEnded:c=>c.name+': '+c.to.name+' ended'}
+    deduction:c=>c.name+': '+c.to.name+' added by '+c.actor,deductionEnded:c=>c.name+': '+c.to.name+' ended',
+    leave:c=>c.name+': time off plan entered by '+c.actor+', starting '+fmt(c.starts)}
   const pay=rows.map(row=>[btn('stub '+r.id+' '+row.employee,identity(row.name,row.number?'#'+row.number:'No employee number'),'plain'),num(plain(row.hours)),num(money(row.gross)),
     num(money(row.fit)),num(money(row.ss+row.medicare+row.additional)),num(money(row.state)),num(money(row.cafeteria+row.deferral+row.after)),num(money(row.net)),
     r.status==='draft'?btn('form entry '+r.id+' '+row.employee,'Edit','outline','entry'):btn('stub '+r.id+' '+row.employee,'Pay stub','outline')])
@@ -145,7 +148,13 @@ function reportsPage() {
     ${table(['Quarter',num('People paid'),num('Line 2 Wages'),num('Line 3 Income tax'),num('Social Security wages'),num('Medicare wages'),num('Additional Medicare wages'),num('Tax for the quarter')],quarters.map(({name,total:t,people:n})=>[name,...[n,money(t.fitWages),money(t.fit),money(t.ssWages),money(t.medicareWages),money(t.additionalWages),money(t.fit+t.ss+t.medicare+t.additional+t.employerSs+t.employerMedicare)].map(num)]))}</section>
   ${Object.entries(people).toReversed().map(([year,list])=>`<section class="panel"><header><div><h2>${year} by person</h2><small>The figures behind Form W-2</small></div>${btn('year '+year,'Download','outline','export')}</header>
     ${table(['Person',num('Gross'),num('Box 1 Wages'),num('Box 2 Income tax'),num('Box 3 Social Security wages'),num('Box 5 Medicare wages'),num('Box 12 TT Overtime'),num('Take-home paid here')],list.map(({name,total:t})=>[esc(name),...[t.gross,t.fitWages,t.fit,t.ssWages,t.medicareWages,t.qualified,t.net].map(n=>num(money(n)))]))}</section>`).join('')}
+  ${leaveReport()}
   <div class="box info">Payroll prepares figures. It doesn’t file Form 941, 940 or W-2.</div>`
+}
+function leaveReport() {
+  const rows=data.employees.filter(e=>!e.archived && Object.keys(e.leave).length)
+  return rows.length?`<section class="panel"><header><div><h2>Time off left</h2><small>Hours after the latest approved payroll</small></div></header>
+    ${table(['Person',num('Paid time off'),num('Sick')],rows.map(e=>[btn('person '+e.id,esc(e.name),'plain title'),...['pto','sick'].map(k=>num(e.leave[k]===undefined?'—':plain(e.leave[k])))]))}</section>`:''
 }
 const historyPage=()=>`<section class="panel">${table(['When','Who','What'],data.activity.map(a=>[at(a.at),esc(a.actor),esc(a.detail)]))}</section>`
 const input=(label,name,value='',attrs='')=>`<label>${label}<input name="${name}" value="${esc(value)}" ${attrs}></label>`
@@ -216,9 +225,11 @@ function personPage(id) {
   const e=person(id), pay=e.terms.filter(t=>t.kind==='pay'), tax=e.terms.filter(t=>t.kind==='tax')
   const add=(form,label)=>btn('form '+form+' '+id,label,'outline',form)
   show(esc(e.name),`<div class="stub"><p>${esc(e.title||'No job title')} · ${e.number?'Employee number '+esc(e.number):'No employee number'}</p>
-    <div class="actions">${add('employee','Edit')}${add('pay','Change pay')}${add('tax','Change taxes')}${add('deduction','Add deduction')}${add('opening','Amounts from before')}${btn('do archive '+id,e.archived?'Restore':'Archive','outline','archive')}</div>
+    <div class="actions">${add('employee','Edit')}${add('pay','Change pay')}${add('tax','Change taxes')}${add('leave','Time off plan')}${add('deduction','Add deduction')}${add('opening','Amounts from before')}${btn('do archive '+id,e.archived?'Restore':'Archive','outline','archive')}</div>
     <h3>Pay</h3>${table(['From','Pay','Entered by'],pay.map(t=>[fmt(t.starts),payText(t.data),esc(t.actor)]),{empty:'Add an hourly rate or a salary.'})}
     <h3>Taxes</h3>${table(['From','Form W-4 and state','Entered by'],tax.map(t=>[fmt(t.starts),taxText(t.data),esc(t.actor)]),{empty:'Add the details from Form W-4.'})}
+    <h3>Paid time off</h3>${Object.keys(e.leave).length?`<p>${Object.entries(e.leave).map(([k,n])=>timeOff[k]+': <b>'+hoursText(n)+' left</b>').join('<br>')}</p>`:''}
+    ${table(['From','Plan','Entered by'],e.terms.filter(t=>t.kind==='leave').map(t=>[fmt(t.starts),Object.entries(t.data).map(([k,p])=>timeOff[k]+': '+leaveText(p)).join('<br>')||'No balances',esc(t.actor)]),{empty:'No balances yet. Add a plan to track vacation and sick leave.'})}
     <h3>Deductions</h3>${table(['Name','When','Amount',''],e.deductions.map(d=>[esc(d.name),deductionKinds[d.kind],(d.percent?d.percent/1000+'% of gross':money(d.amount)+' each regular payroll')+(d.limit?'<small>Up to '+money(d.limit)+' a year</small>':''),d.ended?'Ended':btn('do endDeduction '+d.id,'End','outline','endDeduction')]))}
     ${Object.entries(e.openings).map(([y,o])=>`<p class="note">${y} started with ${money(o.gross)} gross from before.</p>`).join('')}<div role="alert"></div></div>`,true)
 }
@@ -234,6 +245,7 @@ function stub(runId,id) {
     <div><h3>Deductions</h3>${facts(row.deductions.map(d=>[d.name,d.amount])) }</div></div>
     ${facts([['Reimbursement',row.reimbursement]],['Take-home',row.net])}
     <div><h3>This calendar year</h3>${facts([['Gross pay',year('gross')],['Federal income tax',year('fit')],['Social Security',year('ss')],['Medicare',year('medicare')+year('additional')],['State income tax',year('state')]])}</div>
+    ${Object.keys(r.leave[id]??{}).length?`<h3>Time off</h3>${table(['Kind',num('Before'),num('Earned'),num('Used'),num('Hours left')],Object.entries(r.leave[id]).map(([k,b])=>[timeOff[k],num(plain(b.before)),num(plain(b.earned)),num(plain(b.used)),num(plain(b.left))]))}`:''}
     <div class="actions">${btn('print','Print','outline')}</div></div>`,true)
 }
 function suggest() {
@@ -272,6 +284,16 @@ function form(name,...args) {
         `<div class="two">${input('State','stateName',t?.state.name,'maxlength="20"')}${input('Percent','statePercent',t?.state.percent?t.state.percent/1000:'','inputmode="decimal"')}</div>`+amount('Amount each payday','stateAmount',t?.state.amount)+
         '<small>Payroll doesn’t hold state tax tables. Look up the rate or amount with your state.</small>'+day('Starts','starts',t?data.today:data.today.slice(0,4)+'-01-01')]
     },
+    leave() {
+      const p=termNow(e,'leave')?.data??{}, any=Object.keys(p).length
+      const part=(k,label)=>`<fieldset class="plan"><legend>${label}</legend>${tick('Track a balance',k,p[k] || !any && k==='pto')}
+        ${amount('Hours left on the start day','x').replace('name="x"','name="'+k+'_balance"').replace('placeholder="0.00"',any && p[k]?'placeholder="Carry on from '+plain(e.leave[k]??0)+'"':'placeholder="0.00"')}
+        <div class="two">${amount('Hours earned',k+'_earn',p[k]?.earn)}${select('How often',k+'_every',{payroll:'Each regular payroll',worked:'For hours worked'},p[k]?.worked?'worked':'payroll')}</div>
+        <div class="two">${amount('For every … hours worked',k+'_worked',p[k]?.worked??3000)}${amount('Most they can keep (optional)',k+'_limit',p[k]?.limit)}</div></fieldset>`
+      const last=data.runs.filter(r=>['approved','paid'].includes(r.status) && !r.undone && r.result.some(row=>row.employee===id)).map(r=>r.end).sort().at(-1)
+      return ['Time off plan for '+esc(e.name),hidden('employee',id)+day('Starts','starts',last?shift(last,1):data.today)+part('pto','Paid time off')+part('sick','Sick leave')+
+        '<small>Balances change when a payroll is approved. Your state may have its own rules for sick leave.</small>']
+    },
     deduction:()=>['Deduction for '+esc(e.name),hidden('employee',id)+input('Name','name','','required maxlength="40" placeholder="Health plan"')+select('When it is taken','kind',deductionKinds,'after')+
       `<div class="two">${select('Worked out as','basis',{amount:'A fixed amount',percent:'A percent of gross pay'},'amount')}${input('Amount or percent','amount','','required inputmode="decimal"')}</div>`+amount('Yearly limit (optional)','limit')+'<small>Fixed amounts are taken from regular payrolls only. For a garnishment, work out the legal limit before you enter it.</small>'],
     opening() {
@@ -289,8 +311,9 @@ function form(name,...args) {
       const weeks=pay?.kind==='salary'?'':r.weeks.map(w=>{
         const old=entry.weeks?.find(x=>x.start===w)
         return `<div class="two" data-week="${w}">${amount('Hours, week of '+fmt(w),'hours',old?.hours)}${amount('Overtime set by state or policy','overtime',old?.overtime)}</div>`
-      }).join('')+'<small>Enter all hours worked. Hours over 40 in a week become overtime by themselves.</small>'+`<div class="two">${Object.entries(timeOff).map(([k,l])=>amount(l+' hours',k,entry[k])).join('')}</div>`
-      return [esc(who.name),hidden('run',id)+hidden('employee',who.id)+`<p class="note">${payText(pay)}</p>`+weeks+
+      }).join('')+'<small>Enter all hours worked. Hours over 40 in a week become overtime by themselves.</small>'
+      const off=`<div class="two">${Object.entries(timeOff).map(([k,l])=>amount(l+' hours'+(who.leave[k]===undefined?'':' ('+plain(who.leave[k])+' left)'),k,entry[k])).join('')}</div>`+(pay?.kind==='salary'?'<small>Time off is already in the salary. It only lowers the balance.</small>':'')
+      return [esc(who.name),hidden('run',id)+hidden('employee',who.id)+`<p class="note">${payText(pay)}</p>`+weeks+off+
         (pay?.kind==='salary'?input('Salary for this period, if it’s different','salary',entry.salary===undefined?'':plain(entry.salary),'inputmode="decimal" placeholder="Usual amount"'):'')+
         `<div class="two">${amount('Bonus you chose to give','bonus',entry.bonus)}${amount('Bonus promised for work','workBonus',entry.workBonus)}</div>`+amount('Reimbursement, not taxed','reimbursement',entry.reimbursement)+
         '<small>A bonus promised for attendance, output or quality also raises overtime pay.</small>']
@@ -309,7 +332,7 @@ function form(name,...args) {
     }
   }
   const [heading,body,save]=forms[name]()
-  show(heading,wrap(name,body,save),name==='opening')
+  show(heading,wrap(name,body,save),['opening','leave'].includes(name))
 }
 
 function notice(text) {
@@ -388,7 +411,7 @@ document.addEventListener('submit',async event=>{
     await call(body)
     if(['run','reverse'].includes(body.action)) { page='Payrolls'; open=data.runs.find(r=>!before.has(r.id)).id }
     render()
-    if(['pay','tax','deduction','opening'].includes(body.action)) personPage(Number(body.employee))
+    if(['pay','tax','leave','deduction','opening'].includes(body.action)) personPage(Number(body.employee))
     else if(body.action==='employee') personPage(Number(body.id)||Math.max(...data.employees.map(e=>e.id)))
     else if(dialog.open) dialog.close()
     if(!['login','setup'].includes(body.action)) notice('Saved')
