@@ -1,0 +1,48 @@
+name: Product Support checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: bartytime4life/Workflow
+          ref: 8f110bc7f6277d6ca0608c49953a5c028d9a9c74
+          path: .suite/Workflow
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: bartytime4life/bartytime4life-Shipping---Receiving
+          ref: 9160ab2dd0b981fff404544a93b4be5872bee06d
+          path: .suite/Shipping
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: node --check public/app.js
+      - run: node --test test/*.test.mjs
+        env:
+          WORKFLOW_SOURCE: ${{ github.workspace }}/.suite/Workflow
+          SHIPPING_SOURCE: ${{ github.workspace }}/.suite/Shipping
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/browser.mjs

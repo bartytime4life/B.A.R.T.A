@@ -1,0 +1,8 @@
+node_modules/
+*.sqlite*
+*.db*
+.env*
+*.csv
+coverage/
+debug.log
+.suite/
