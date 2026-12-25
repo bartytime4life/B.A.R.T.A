@@ -312,7 +312,7 @@ test('refuse an older database unchanged and keep Workspace storage out of site 
   assert.deepEqual(readFileSync(path),before);
 });
 
-for (const mode of ['matching','changed','expired']) {
+for (const mode of ['matching','changed','expired','older than the books']) {
   test('Drive Operations summary with ' + mode + ' evidence', async t => {
     const {root,start}=workspace(t);
     saveReport(root);
@@ -323,6 +323,8 @@ for (const mode of ['matching','changed','expired']) {
     saved.digest='2'.repeat(64);
     saved.controlsAsOf=mode==='expired' ? '2001-01-01' : null;
     writeFileSync(join(dir,'operations-'+saved.today+'-'+saved.digest+'.json'),JSON.stringify(saved));
+    if (mode==='older than the books') writeFileSync(join(root,'outbox/ledger/books.json'),JSON.stringify({spec:'0.2.3',
+      site:saved.site.site,module:'ledger',currency:'USD',payables:{difference:0,as_of:saved.today}}));
     const api=(await start())();
     await api('/api/setup',manager);
     const {body}=await api('/api/state');

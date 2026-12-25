@@ -256,6 +256,31 @@ function listBatches(manifest, site, module, present) {
   return batches;
 }
 
+// Ledger answers three questions about its books beside its batches, without
+// sharing the records behind them. The file is replaced and never listed, so a
+// problem here withholds those answers and leaves the verified feed alone.
+function readBooks(root, site) {
+  const path = join(root, 'outbox', 'ledger', 'books.json');
+  if (!stat(path)) return null;
+  try {
+    const b = parse(decode(readFile(path)));
+    check(object(b) && compatible(b.spec) && b.site === site.site && b.module === 'ledger' &&
+      b.currency === site.currency, 'Wrong site, module, currency or version.');
+    const books = {};
+    for (const [name, valid] of [
+      ['payables', s => Number.isSafeInteger(s.difference)],
+      ['inventory', s => Number.isSafeInteger(s.balance) && text(s.account)],
+      ['shipments', s => object(s.settled) &&
+        Object.entries(s.settled).every(([id, v]) => validId('shipment', id) && typeof v === 'boolean')],
+    ]) {
+      if (b[name] == null) continue;
+      check(object(b[name]) && validDate(b[name].as_of) && valid(b[name]), 'Invalid ' + name + ' summary.');
+      books[name] = b[name];
+    }
+    return books;
+  } catch (error) { return { issue: reason(error) }; }
+}
+
 const empty = state => ({ state, batches: 0, records: 0, latestAt: null, issues: [], types: [] });
 
 function readModule(root, site, module, capture) {
@@ -380,6 +405,9 @@ export function readProduction(root, folder) {
     check(local.events.every(e => isDeepStrictEqual(e, revisions.get(key(e)))),
       'Drive is behind or conflicts with local records.');
     const empty = Object.keys(remote.feeds).filter(name => !remote.feeds[name].records);
+    // Exports carry batches only. Ledger's summary comes from this site.
+    if (local.books) remote.books = local.books;
+    else delete remote.books;
     const message = 'Reading all four feeds from Google Drive.' +
       (empty.length ? ' No records published by ' + empty.join(', ') + '.' : '');
     return { ...remote, drive: { active: true, message } };
@@ -400,5 +428,6 @@ function readFeeds(path, site) {
       feeds[module] = { ...empty('invalid'), issues: [reason(error)] };
     }
   }
-  return { site, feeds, events };
+  const books = feeds.ledger.state === 'verified' ? readBooks(path, site) : null;
+  return { site, feeds, events, ...(books && { books }) };
 }

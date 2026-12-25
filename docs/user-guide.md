@@ -60,7 +60,7 @@ Select a task to open it.
 
 **Most tasks finish themselves.** Workflow checks the shared records every five minutes, when someone opens a page, and when you select **Refresh**. When the records show that the job is done, the task moves to **Finished**.
 
-**Some need a person.** Customer invoices and credits are private to Ledger, so Workflow cannot see them. Booking checks, delivery promises and return decisions work the same way. So do tasks you typed in yourself, and tasks that [Maintenance or Compliance & Safety sent](tasks.md#sent-by-other-apps). These have a green **Mark done** button.
+**Some need a person.** Customer invoices and credits are private to Ledger. Ledger can say whether a shipment still needs an invoice. Without that answer, and for every credit, a person confirms. Booking checks, delivery promises and return decisions work the same way. So do tasks you typed in yourself, and tasks that [Maintenance or Compliance & Safety sent](tasks.md#sent-by-other-apps). These have a green **Mark done** button.
 
 **A quiet list never hides a problem.** If an app’s files are missing or damaged, its tasks stay on the list and say **Cannot be checked now**. They cannot be closed until the records are back.
 
