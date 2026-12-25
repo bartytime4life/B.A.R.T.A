@@ -107,8 +107,10 @@ def main():
     assert not failed, lines
     for app, folder in folders.items():
         assert (folder / 'README.md').read_bytes().endswith(NOTE), f'{app} was not updated'
-    # Running setup again adds the B.A.R.T.A page and keeps the folders.
+    # Running setup again adds the B.A.R.T.A page and keeps the folders. Setup refuses a disabled update task.
+    answer("Get-ScheduledTask 'Business Suite Updates*' | Unregister-ScheduledTask -Confirm:$false")
     powershell('-File', publish.packaging.HERE / publish.SETUP, '-Package', later, '-Quiet', env=env)
+    answer("Get-ScheduledTask 'Business Suite Updates*' | Disable-ScheduledTask | Out-Null")
     assert all(Path(state()['apps'][app]['root']) == folder for app, folder in folders.items()), state()
     assert publish.FRONT_DOOR in state()['apps']
     lines, failed = update(updates)
