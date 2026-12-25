@@ -38,7 +38,7 @@ node scripts/check-site.mjs
 | `Check the username and password.` | Ask a manager to check that your account is active |
 | `Wait a minute before signing in again.` | Too many attempts. Wait 60 seconds |
 | Signed out unexpectedly | Sessions end after eight hours or when Sales restarts. Sign in again |
-| Nobody can sign in as a manager | There is no reset. Restore a backup whose password you know, or [get help](#still-stuck) |
+| Nobody can sign in as a manager | Use a manager’s [recovery code](user-guide.md#recovery-code) if one was made. Otherwise restore a backup whose password you know, or [get help](#still-stuck) |
 
 ## An order will not send
 
