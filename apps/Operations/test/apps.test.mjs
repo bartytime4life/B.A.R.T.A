@@ -8,7 +8,7 @@ import { serverFor } from '../server.mjs';
 test('apps open at their usual ports unless a safe address is set', () => {
   const urls = Object.fromEntries(addresses().map(a => [a.app, a.url]));
   assert.deepEqual(Object.values(urls).map(url => Number(new URL(url).port)),
-    [4300, 4360, 4387, 4320, 4340, 8766, 4370, 4388, 4410, 4400, 4420, 4430]);
+    [4300, 4360, 4387, 4320, 4340, 8766, 4440, 4370, 4388, 4410, 4400, 4420, 4430]);
   const set = value => addresses({ OPERATIONS_LEDGER_URL: value }).find(a => a.app === 'ledger');
   for (const good of ['https://books.example.internal', 'http://127.0.0.1:9000']) assert.equal(set(good).url, good);
   for (const bad of ['https://books.example.internal/', 'http://books.example.internal', 'http://127.0.0.1.example.com', 'javascript:alert(1)', 'ledger']) {
