@@ -47,6 +47,17 @@ async function launch(folder=profile) {
   } else await page.goto(url);
 }
 async function signIn(name='draftuser') {
+  if (safety) {
+    // The first person to open the register creates its owner account.
+    await page.waitForFunction(()=>document.querySelector('#gate').open||document.querySelector('#account').textContent);
+    if (await page.locator('#gate').isVisible()) {
+      for (const field of await page.locator('#gate input[type=password]').all()) await field.fill('Disposable example 123!');
+      await page.fill('#gate [name=login]',name);
+      await page.click('#gate button');
+      await page.waitForFunction(name=>document.querySelector('#account').textContent===name,name);
+    }
+    return;
+  }
   if (training) {
     await page.locator('main input[name=login],nav button').first().waitFor();
     if (await page.locator('main input[name=login]').isVisible()) {
@@ -108,6 +119,14 @@ async function verify() {
       await page.click('[data-action=person]');
     }
     if (safety) {
+      await page.click('#account');
+      await page.getByText('Add someone',{exact:true}).click();
+      const invite = page.locator('form[data-account=invite]');
+      await invite.locator('[name=login]').fill('seconduser');
+      await invite.locator('[type=password]').fill('Disposable example 123!');
+      await invite.locator('button').click();
+      await page.locator('dialog article').filter({hasText:'seconduser'}).waitFor();
+      await page.click('#dismiss');
       await page.click('#add');
       await page.selectOption('#new [name=kind]','Inspection');
       await page.selectOption('#new [name=repeat]','30');
@@ -160,7 +179,7 @@ async function verify() {
       assert.equal(await page.locator(selector).count(),0,'Different account saw the first draft');
       await context.close();
     }
-    if (training || app==='Maintenance') {
+    if (training || safety || app==='Maintenance') {
       await launch(profile+'-other');
       await signIn('seconduser');
       await page.waitForTimeout(450);

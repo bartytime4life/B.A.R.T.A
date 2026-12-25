@@ -17,12 +17,21 @@ const {chromium} = require(playwright);
     if (['Compliance & Safety','Continuing Education & Training'].includes(app)) {
       const safety = app==='Compliance & Safety';
       async function login() {
+        if (safety) {
+          for (const field of await edited.locator('#gate input[type=password]').all()) await field.fill('Disposable example 123!');
+          await edited.fill('#gate [name=login]','draftuser');
+          await edited.click('#gate button');
+          await edited.locator('#gate').waitFor({state:'hidden'});
+          return;
+        }
         await edited.fill('main input[name=login]','draftuser');
         await edited.fill('main input[type=password]','Disposable example 123!');
         await edited.click('main form button');
         await edited.locator('nav button').first().waitFor();
       }
-      if (!safety) await login();
+      if (safety) await edited.locator('#gate button').waitFor();
+      await login();
+      if (safety) await edited.waitForFunction(()=>document.querySelector('#account').textContent==='draftuser');
       await edited.click(safety?'#add':'[data-action=person]');
       const selector=safety?'#new [name=title]':'dialog [name=name]';
       await edited.evaluate(()=>{window.reconnections=0; window.addEventListener('suite-reconnected',()=>window.reconnections++);});
@@ -38,6 +47,12 @@ const {chromium} = require(playwright);
       const fields=safety?{owner:'Jo',area:'Dock',description:'Inspection',due:'2030-12-31'}:{role:'Technician'};
       for (const [key,value] of Object.entries(fields)) await edited.fill('dialog [name='+key+']',value);
       await edited.click('dialog form button.primary');
+      if (safety) {
+        // The restart ended the session. Signing in again keeps the open form.
+        await edited.locator('#gate button').waitFor();
+        await login();
+        await edited.click('#new button.primary');
+      }
       await edited.locator(safety?'dialog #dialogTitle':'main h1').filter({hasText:safety?'Unposted entry c':'People'}).waitFor();
       await edited.reload();
       await edited.locator('#drafts option').first().waitFor({state:'attached'});
