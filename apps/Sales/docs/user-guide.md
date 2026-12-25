@@ -145,6 +145,10 @@ Managers see **Team**. Choose **Add member**, set a temporary password and tell 
 | Add people and turn accounts on or off | | | ✓ |
 
 - **Someone leaves:** choose **Disable**. They are signed out at once.
-- **Someone forgets a password:** there is no reset. Disable the old account and add a new username.
+- **Someone forgets a password:** disable the old account and add a new username. A manager can use a [recovery code](#recovery-code) instead.
 - Keep **two managers**, so one can always help the other.
 - Everyone is signed out after eight hours, and whenever Sales restarts.
+
+### Recovery code
+
+A manager makes one under **Team → Your recovery code**. If you forget your password, choose **Forgot your password?** on the sign-in page and enter the code. It works once, so make a new one afterwards. Write the code down with your username and lock it away, not on this computer. Anyone who has both can sign in as you.

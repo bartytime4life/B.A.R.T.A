@@ -123,7 +123,7 @@ sudo systemctl enable --now sales
 
 1. On the host, open [http://127.0.0.1:4360/](http://127.0.0.1:4360/). Use the numbers. `localhost` is refused.
 2. Choose a username and a password of at least 12 characters.
-3. Open **Team** and add a **second manager** straight away. Sales has no password reset, so a second manager is your way back in.
+3. Open **Team** and add a **second manager** straight away. If you work alone, [make a recovery code](user-guide.md#recovery-code) there instead. One of the two is your way back in if you forget your password.
 
 Then [write your first quote](user-guide.md#write-a-quote).
 

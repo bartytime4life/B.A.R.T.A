@@ -130,6 +130,12 @@ export function buildServer(config) {
         res.setHeader('Set-Cookie', cookie(accounts.session(next)));
         return send({ user:next });
       }
+      if (!demo && post && route === '/api/recover') {
+        const next = await accounts.recover(input);
+        accounts.sessions.delete(key);
+        res.setHeader('Set-Cookie', cookie(accounts.session(next)));
+        return send({ user:next });
+      }
       if (post && route === '/api/logout') {
         accounts.sessions.delete(key);
         res.setHeader('Set-Cookie',cookie(''));
@@ -145,13 +151,18 @@ export function buildServer(config) {
         const { sales, shipments, customerReturns, requirements, purchases, ...publicData } = data;
         return send({ ...publicData, user, demo:!!demo, links:config.links ?? {}, setup:setupSummary(config,data),
           sharingIssue:share(), deskId: desk?.deskId || null, orders:orders.list().map(o => tracked(o,data)),
-          team:user.role === 'manager' ? accounts.list() : [] });
+          team:user.role === 'manager' ? accounts.list() : [],
+          recovery:user.role === 'manager' && !demo ? accounts.recovery(user.login) : null });
       }
       if (!post && /^\/api\/history\/SO-\d+$/.test(route)) return send(orders.history(route.split('/').pop()));
       if (post && route === '/api/password' && !demo) {
         await accounts.password(input, user);
         res.setHeader('Set-Cookie', cookie(''));
         return send({ ok:true });
+      }
+      if (post && route === '/api/recovery' && !demo) {
+        requireThat(user.role === 'manager', 'Manager access required.', 403);
+        return send({ code:await accounts.recoveryCode(input, user) });
       }
       if (post && route === '/api/team') {
         requireThat(user.role === 'manager', 'Manager access required.', 403);

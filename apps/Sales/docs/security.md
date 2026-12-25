@@ -28,7 +28,9 @@ The app has no telemetry, advertising or outside scripts. It does not contact it
 - Requests must come from the exact address you configured.
 - Pages send a content security policy and cannot be framed by other sites.
 
-There is no single sign-on, two-step sign-in or self-service password reset.
+A manager can make a [recovery code](user-guide.md#recovery-code) by entering the password. Sales stores only a SHA-256 fingerprint of it. A code works once and ends every session of that manager. Disabling the account cancels it.
+
+There is no single sign-on, two-step sign-in or reset by e-mail.
 
 **Everyone with an account can read customer names, addresses and prices.** Do not give accounts to people who should not see them.
 
