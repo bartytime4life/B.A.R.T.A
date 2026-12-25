@@ -1,6 +1,6 @@
 # Security and privacy
 
-- **Accounts.** Passwords have at least 10 characters and are stored as salted scrypt hashes. Start codes are stored as hashes, work once and end after two weeks. Eight wrong tries for one name bring a pause of a minute. Sessions last eight hours and end when an account is closed or its password changes.
+- **Accounts.** Passwords have at least 10 characters and are stored as salted scrypt hashes. Start codes are stored as hashes, work once and end after two weeks. An administrator can make a recovery code by entering the password. It is stored as a hash, works once, has no end date and stops working when the account is closed. Eight wrong tries for one name bring a pause of a minute. Sessions last eight hours and end when an account is closed or its password changes.
 - **Network.** The portal listens on its own computer only. Others come in through a private HTTPS address that you set up. It checks the address and origin of each request.
 - **What people see is decided on the server.** An entry for another site isn't sent to the browser at all. The same goes for its files.
 - **Uploads.** Pictures are recognized by their content. Other files are only offered as downloads. There is no virus scan.

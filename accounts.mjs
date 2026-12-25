@@ -42,8 +42,8 @@ export class Accounts {
     return login;
   }
   async setPassword(login, password) {
-    const salt = secret(), value = await digest(password, salt);
-    this.put(login, { salt, password: value });
+    const salt = secret(), value = await digest(password, salt), { recovery } = this.row(login);
+    this.put(login, { salt, password: value, ...(recovery ? { recovery } : {}) });
     this.revoke(login);
   }
   /** A start code lets somebody choose a password without e-mail. It works once, for two weeks. */
@@ -52,13 +52,25 @@ export class Accounts {
     this.put(login, { ...this.row(login), code: hash(code), until: Date.now() + twoWeeks });
     return code.slice(0, 5) + '-' + code.slice(5);
   }
+  /** The way back in for an administrator who forgets the password. It works once and has no end date. */
+  recoveryCode(login) {
+    const code = newId(20);
+    this.put(login, { ...this.row(login), recovery: { code: hash(code), made: new Date().toISOString() } });
+    return code.match(/.{4}/g).join('-');
+  }
+  recovery(login) { return this.row(login).recovery?.made ?? null; }
+  forget(login) { const { recovery, ...row } = this.row(login); if (recovery) this.put(login, row); }
+  /** Takes a start code, or an administrator's recovery code. */
   async redeem(input) {
     const login = String(input.login ?? '').trim().toLowerCase().slice(0, 48);
     this.throttle(login);
-    const row = this.row(login), valid = () => this.row(login).code === hash(clean(input.code)) && this.row(login).until > Date.now() && this.engine.person(login)?.active;
-    need(row.code && valid(), 'Check the username and start code. A code works once, for two weeks.', 401);
+    const given = hash(clean(input.code)), valid = () => {
+      const row = this.row(login), person = this.engine.person(login);
+      return person?.active && (row.code === given && row.until > Date.now() || person.role === 'admin' && row.recovery?.code === given);
+    };
+    need(valid(), 'Check the username and code. A code works once, and a start code lasts two weeks.', 401);
     const salt = secret(), value = await digest(input.password, salt);
-    need(valid(), 'That start code was just used.', 409);
+    need(valid(), 'That code was just used.', 409);
     this.put(login, { salt, password: value });
     this.revoke(login);
     return login;

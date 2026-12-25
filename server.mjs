@@ -121,6 +121,7 @@ export function serve({ store, home, demo = false, origin, env = {} }) {
         if (me.role === 'admin') {
           out.accounts = Object.fromEntries(out.people.map(p => [p.login, demo || accounts.hasPassword(p.login)]));
           out.backup = demo ? { sample: true } : { list: backups(home), error: backupError, home };
+          if (!demo) out.recovery = accounts.recovery(login);
           out.links = { workflow: tasks.summary(), mail: post.summary() };
         }
         const mine = me.workflow && tasks.tasksOf(me.workflow);
@@ -187,6 +188,14 @@ export function serve({ store, home, demo = false, origin, env = {} }) {
         session(user.login);
         return send(200, { reply: {}, state: view(user.login) });
       }
+      if (x.action === 'recovery') {
+        need(user.role === 'admin', 'Only administrators can do that.', 403);
+        need(!demo, 'The sample has no passwords.');
+        // It takes the password, so a screen left open is not enough.
+        await accounts.verify({ login: user.login, password: x.current });
+        const code = accounts.recoveryCode(user.login);
+        return send(200, { reply: { recovery: code }, state: view(user.login) });
+      }
       if (['code', 'backup', 'export'].includes(x.action)) {
         need(user.role === 'admin', 'Only administrators can do that.', 403);
         if (x.action === 'export') return send(200, engine.setup());
@@ -205,7 +214,7 @@ export function serve({ store, home, demo = false, origin, env = {} }) {
       }
       const reply = store.write(() => engine.act(user, x));
       deliver();
-      if (x.action === 'person' && x.person?.active === false) accounts.revoke(x.login);
+      if (x.action === 'person' && x.person?.active === false) { accounts.revoke(x.login); accounts.forget(x.login); }
       if (reply.added) reply.codes = reply.added.map(login => ({ login, name: engine.person(login).name, code: accounts.code(login) }));
       send(200, ['comments', 'track'].includes(x.action) ? { reply } : { reply, state: view(user.login) });
     } catch (e) {

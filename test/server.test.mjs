@@ -109,3 +109,37 @@ test('the screen link works without an account and only with its key', async t =
   const { ada, user } = await site(t), { state } = await ada.act('screen-link'), key = state.settings.screen.key;
   assert.equal((await user().go('/api/screen', { headers: { 'X-Screen-Key': key } })).status, 200); assert.equal((await user().go('/api/screen')).status, 403); assert.equal((await user().go('/screen')).status, 200);
 });
+
+test('a recovery code lets the only administrator back in, once, and nobody without it', async t => {
+  const { invite, user, ada, store } = await site(t), may = await invite('may'), stranger = user(), desk = user();
+  const old = 'correct horse battery', next = 'a new battery staple', state = async u => (await u.go('/api')).json();
+  assert.equal((await may.act('recovery', { current: 'a long password' })).status, 403);
+  assert.equal((await stranger.act('recovery', { current: old })).status, 401);
+  assert.equal((await ada.act('recovery', { current: 'wrong password' })).status, 401, 'an open screen is not enough');
+  assert.equal((await state(ada)).recovery, null);
+  const first = (await ada.act('recovery', { current: old })).reply.recovery, code = (await ada.act('recovery', { current: old })).reply.recovery;
+  assert.ok(Date.parse((await state(ada)).recovery)); assert.equal((await state(may)).recovery, undefined);
+  assert.ok(!JSON.stringify([await state(ada), store.tables.get('credential', 'ada')]).includes(code));
+  for (const x of [{ code: first }, { code: '' }, {}, { login: 'may' }, { login: 'nobody' }]) assert.equal((await stranger.act('redeem', { login: 'ada', code: 'code' in x ? x.code : x.login ? code : undefined, password: next, ...x })).status, 401);
+  assert.equal((await ada.act('password', { current: old, password: 'changed in between' })).status, 200);
+  assert.ok((await state(ada)).recovery, 'changing the password keeps the code');
+  assert.equal((await desk.act('redeem', { login: 'ADA', code: code.toUpperCase(), password: next })).status, 200);
+  assert.equal((await state(desk)).recovery, null);
+  assert.equal((await ada.go('/api')).status, 401);
+  assert.equal((await stranger.act('redeem', { login: 'ada', code, password: next })).status, 401);
+  assert.equal((await stranger.act('login', { login: 'ada', password: next })).status, 200);
+});
+
+test('closing an account or losing the role cancels a recovery code', async t => {
+  const { invite, user, ada } = await site(t), bo = await invite('bo', { role: 'admin' }), stranger = user();
+  if ((await (await bo.go('/api')).json()).me.role !== 'admin') assert.equal((await ada.act('person', { login: 'bo', person: { role: 'admin' } })).status, 200);
+  const make = async () => (await bo.act('recovery', { current: 'a long password' })).reply.recovery, tryIt = async code => (await stranger.act('redeem', { login: 'bo', code, password: 'a stolen password' })).status;
+  let code = await make();
+  assert.equal((await ada.act('person', { login: 'bo', person: { role: 'member' } })).status, 200);
+  assert.equal(await tryIt(code), 401);
+  assert.equal((await ada.act('person', { login: 'bo', person: { role: 'admin' } })).status, 200);
+  code = await make();
+  assert.equal((await ada.act('person', { login: 'bo', person: { active: false } })).status, 200);
+  assert.equal((await ada.act('person', { login: 'bo', person: { active: true } })).status, 200);
+  assert.equal(await tryIt(code), 401);
+});
