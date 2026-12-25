@@ -14,4 +14,7 @@
 - `disk-drafts.js` is empty on purpose. Don't replace it with the suite's copy, which stores unsaved forms.
 - Keep `docs/limits.md` and `docs/compatibility.md` true. Say what was not tested.
 
+- After a change in `lib/problem.mjs`, `lib/tax.mjs`, `lib/calculate.mjs`, `public/domain.js` or `scripts/demo.html`, run `node scripts/demo.mjs`. `scripts/pictures.mjs` makes the pictures and the brief.
+- `docs/demo.html`, `docs/brief.pdf` and `docs/workspace.png` go into the suite's demo kit. If one moves, change `suite/demo_kit.py` in Business-Central-storage-Backup too.
+
 Run `node --check public/app.js` and `node --test`. To include the real Workflow app, set `WORKFLOW_SOURCE` to a checkout of it.
