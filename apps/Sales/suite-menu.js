@@ -2,17 +2,17 @@
 // Every app has the same copy. It keeps its own styles, so an app's styles don't reach it.
 {
   const style = `
-:host{display:inline-flex;flex:none;margin:-4px -4px -4px -9px;vertical-align:middle;font:400 15px/1.35 system-ui,"Segoe UI",sans-serif;letter-spacing:0;text-transform:none}
+:host{display:inline-flex;flex:none;margin:-6px -6px -6px -9px;vertical-align:middle;font:400 15px/1.35 system-ui,"Segoe UI",sans-serif;letter-spacing:0;text-transform:none}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-.open{display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:9px;background:none;color:inherit;cursor:pointer}
+.open{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:9px;background:none;color:inherit;cursor:pointer}
 .open:hover,.open[aria-expanded=true]{background:rgb(127 160 160/.3)}
 :focus-visible{outline:3px solid #2f9fd0;outline-offset:1px}
 .panel{position:fixed;inset:auto;margin:0;padding:16px;width:min(600px,calc(100vw - 24px));max-height:min(640px,calc(100vh - 24px));overflow:auto;
   border:1px solid #cfdad8;border-radius:14px;background:#fff;color:#1b2f33;box-shadow:0 14px 44px #0b1f2438;text-align:left;white-space:normal}
 h2{margin:0;font-size:17px;font-weight:650}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
-.close{border:0;background:none;color:inherit;font:inherit;font-weight:600;padding:10px;border-radius:8px;cursor:pointer}
+.close{border:0;background:none;color:inherit;font:inherit;font-weight:600;min-height:44px;padding:10px;border-radius:8px;cursor:pointer}
 .close:hover{background:#eef4f3}
 ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 li:first-child{grid-column:1/-1;margin-bottom:6px}
