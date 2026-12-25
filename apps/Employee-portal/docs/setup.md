@@ -58,7 +58,7 @@ Everything is under **Setup, B.A.R.T.A**. The settings below are [environment va
 
 **Add a tile for each** puts the other apps under **Apps and links**. Rename them, aim them at a team, or remove the ones you don't use. Each app keeps its own accounts.
 
-If phones and other computers use the portal, they can't open an address that starts with `127.0.0.1`. Give each app its own HTTPS address, then tell the portal, for example `PORTAL_WORKFLOW_URL=https://workflow.example.internal`. The names are `WORKFLOW`, `TRAINING`, `MAINTENANCE`, `SAFETY`, `PAYROLL`, `SALES`, `DESK`, `PURCHASING`, `SHIPPING`, `ACCOUNTING` and `OPERATIONS`.
+If phones and other computers use the portal, they can't open an address that starts with `127.0.0.1`. Give each app its own HTTPS address, then tell the portal, for example `PORTAL_WORKFLOW_URL=https://workflow.example.internal`. The names are `WORKFLOW`, `TRAINING`, `MAINTENANCE`, `SAFETY`, `PAYROLL`, `SALES`, `DESK`, `PURCHASING`, `SHIPPING`, `ACCOUNTING`, `OPERATIONS` and `SUPPORT`.
 
 ### Workflow
 
