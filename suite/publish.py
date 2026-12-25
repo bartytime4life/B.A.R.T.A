@@ -188,7 +188,7 @@ def main():
     notes = dist / 'notes.md'
     notes.write_text(
         f'**[Download the customer demo kit (ZIP)](https://github.com/{CENTRAL}/releases/download/{tag}/{demo_kit.NAME})** '
-        '— Extract the ZIP and open **Start here.html** for 11 offline demos, screenshots and printable briefs. '
+        '— Extract the ZIP and open **Start here.html** for 12 offline demos, screenshots and printable briefs. '
         'No installation required.\n\n'
         'Download **BusinessSuiteSetup.ps1** below, right-click it and choose **Run with PowerShell**. It downloads '
         'this release and any missing dependencies, so stay online. The script is unsigned. Open **Start > Business Suite** after setup. '

@@ -29,7 +29,7 @@ Don't make a release by hand. PCs accept only releases made by the workflow. The
 
 ## Customer demo kit
 
-[Download BusinessSuiteDemoKit.zip](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip), extract the entire ZIP and open **Start here.html** in a browser. All eleven examples, for every component except Payroll and Employee Portal, work offline. BusinessSuiteUpdate.zip is the separate update package.
+[Download BusinessSuiteDemoKit.zip](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip), extract the entire ZIP and open **Start here.html** in a browser. All twelve examples, for every component except Employee Portal, work offline. BusinessSuiteUpdate.zip is the separate update package.
 
 The publisher reads the HTML demos, screenshots and PDF briefs from the commits listed in versions.json. If an asset moves, update the paths in `suite/demo_kit.py` and the matching links in `suite/demo-index.html`. The release checksum file covers both ZIPs.
 
