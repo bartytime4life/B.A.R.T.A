@@ -17,6 +17,7 @@ for (const name of Object.keys(process.env))
 const root = mkdtempSync(join(tmpdir(), "purchasing-sample-"));
 process.env.PORT = process.env.DEMO_PORT || "4321";
 process.env.PURCHASING_DATA_ROOT = root;
+process.env.PURCHASING_SAMPLE = "1";
 process.env.CENTRAL_BACKUP_ON_START = "0";
 
 const story = sample();

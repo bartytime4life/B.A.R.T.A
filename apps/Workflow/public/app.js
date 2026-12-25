@@ -20,7 +20,7 @@ const icons = {
   help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9.4a3 3 0 1 1 4.6 2.5q-1.6 1-1.6 2.3M12 17v.5'
 };
 const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
-const brand = '<div class="brand"><img src="/mark.svg" alt="">Workflow</div>';
+const brand = '<div class="brand"><suite-menu></suite-menu><img src="/mark.svg" alt="">Workflow</div>';
 const button = (action, label, kind = '', symbol = '') =>
   `<button type="button" class="button ${kind}" data-action="${action}">${symbol ? icon(symbol) : ''}${label}</button>`;
 const tool = (action, symbol, label, kind = '') =>

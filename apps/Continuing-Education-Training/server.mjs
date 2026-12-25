@@ -17,6 +17,7 @@ import {workflow,configuration,saveTraining} from './workflow.mjs'
 import watchUpdates from './suite-restart.cjs'
 import drafts from './suite-drafts.cjs'
 import requestStartupBackup from './central-backup.cjs'
+import suiteMenu from './suite-menu.cjs'
 
 const assets=new Map(['index.html','app.js','domain.js','programs.js','style.css'].map(file=>[
   file==='index.html'?'/':'/'+file,
@@ -52,6 +53,7 @@ export function serve(store,demo,{origin,config,home,links={},readUpdate,updateI
     }
     try {
       if(req.headers.host!==host) return send(403,{error:'Use the local address.'})
+      if(suiteMenu(req,res,'training',{demo,origin})) return
       if(req.method==='GET' && assets.has(req.url)) return send(200,...assets.get(req.url))
       if(req.headers['sec-fetch-site']==='cross-site' || (req.headers.origin && req.headers.origin!==expected))
         return send(403,{error:'Use the Training page.'})

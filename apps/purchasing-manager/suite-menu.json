@@ -1,0 +1,16 @@
+[
+  {"id":"barta","name":"B.A.R.T.A","about":"Starts and opens every app","port":4300,"sample":4301},
+  {"id":"sales","name":"Sales","about":"Quotes and customer orders","port":4360,"sample":4361},
+  {"id":"desk","name":"Production Demand Desk","about":"What to build, and when","port":4387,"sample":4386},
+  {"id":"purchasing","name":"Purchasing Manager","about":"Requests, approvals and purchase orders","port":4320,"sample":4321},
+  {"id":"shipping","name":"Shipping & Receiving","about":"What arrived and what went out","port":4340,"sample":4341},
+  {"id":"accounting","name":"Accounting","about":"Invoices, bills and the books","setting":"LEDGER","port":8766,"alone":8765,"sample":8770,"samplePath":"/demo"},
+  {"id":"support","name":"Product Support","about":"Warranties, known issues and customer questions","port":4440,"sample":4441},
+  {"id":"workflow","name":"Workflow","about":"One to-do list for the whole team","port":4370,"sample":4371},
+  {"id":"operations","name":"Operations","about":"Orders, deliveries and bills that don’t match","port":4350,"sample":4351},
+  {"id":"maintenance","name":"Maintenance","about":"Machines, repairs and spare parts","port":4388,"sample":4389},
+  {"id":"safety","name":"Compliance & Safety","about":"Inspections and what is due next","port":4410,"sample":4411},
+  {"id":"training","name":"Training","about":"Courses, certificates and renewals","port":4400,"sample":4401},
+  {"id":"payroll","name":"Payroll","about":"Hours, pay and the taxes due on it","port":4420,"sample":4421},
+  {"id":"portal","name":"Employee Portal","about":"News, forms and questions for the whole team","port":4430,"sample":4431}
+]

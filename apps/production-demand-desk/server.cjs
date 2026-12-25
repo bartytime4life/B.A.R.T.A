@@ -4,6 +4,7 @@ const {DatabaseSync}=require("node:sqlite");
 const fs=require("node:fs");
 const path=require("node:path");
 const Ops=require("./core/operations.js");
+const suiteMenu=require("./suite-menu.cjs");
 const assets=["qwen.js","qwen.css","index.html","planning.html","planning.js","profiles.js","operations.html","help.html","desk.js","permissions.js","people.js","apps.js","desk.css","core/operations.js","core/plan.js","core/level.js","core/calendar.js","core/time.js"];
 
 function start(file,port,token,options={}){
@@ -114,6 +115,7 @@ function start(file,port,token,options={}){
     res.setHeader("X-Content-Type-Options","nosniff");
     res.setHeader("X-Frame-Options","DENY");
     if(req.headers.host!==host || (req.headers.origin && req.headers.origin!=="http://"+host)) return reply(403,"Local access only");
+    if(suiteMenu(req,res,"desk",{demo:!!options.sample}))return;
     const route=req.url.split("?")[0];
     const person=accounts.identify(req);
     if(route==="/api/suite-drafts")return require("./suite-drafts.cjs")(req,res,"Desk",person);

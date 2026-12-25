@@ -89,7 +89,7 @@ export const catalog = [
     portSetting: 'SAFETY_PORT',
   },
   {
-    id: 'training', group: 'plant', name: 'Continuing Education & Training', about: 'Certificates and renewals',
+    id: 'training', group: 'plant', name: 'Training', about: 'Courses, certificates and renewals',
     folders: ['Continuing Education & Training', 'Continuing-Education-Training'], entry: 'server.mjs', title: /^Training/,
     live: { args: ['server.mjs'], port: 4400 }, sample: { args: ['server.mjs', '--demo'], port: 4401 },
     portSetting: 'TRAINING_PORT', originSetting: 'TRAINING_ORIGIN',

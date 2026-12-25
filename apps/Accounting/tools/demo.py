@@ -39,6 +39,7 @@ class Demo:
         self.site = online.Online(self.store, f"http://127.0.0.1:{port}", shared=shared)
         # Browsers share cookies between ports, so a different name keeps the real Ledger signed in.
         self.site.cookie = "ledger-demo"
+        self.site.demo = True
         self.fill(folder / "outbox")
 
     def fill(self, files):

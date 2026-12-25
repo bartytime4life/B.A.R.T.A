@@ -465,7 +465,7 @@ export function createDemo() {
 
 // The app's own server, opened already signed in. Sign out to see its sign-in page.
 export function serve({ store, token }) {
-  const server = createServer(store);
+  const server = createServer(store, undefined, true);
   const [app] = server.listeners("request");
   server.removeAllListeners("request");
   server.on("request", (req, res) => {

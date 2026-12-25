@@ -146,8 +146,6 @@ article .owner {display:none}
 .advice p,.lineCard p {margin:4px 0 0}
 .chips {gap:8px;flex-wrap:wrap}
 .chips+.chips {margin-top:8px}
-.appRow {display:flex;align-items:center;gap:12px;padding:14px 1px;border-top:1px solid #e7ecee;color:var(--ink)}
-a.appRow:hover {background:#f4f9f9}
 .chips button {gap:6px;padding:6px 9px;border:1px solid #bcdad7;color:#006b65;border-radius:6px;font-size:13px}
 .chips button:hover {background:#def6ee}
 dt .chips button {min-width:0;overflow-wrap:anywhere;max-width:100%}

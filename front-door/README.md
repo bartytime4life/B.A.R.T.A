@@ -10,7 +10,7 @@ Business Automation, Reporting & Transformation Architecture
 
 ## Open it
 
-On a PC with a Business Suite released from this repository, choose **Start > Business Suite > B.A.R.T.A**. No release from here is out yet. Until then, start it from this folder:
+On a PC with a Business Suite released from this repository, choose **Start > Business Suite > B.A.R.T.A**. You can also start it from this folder:
 
 | | Windows | Any system with Node.js 24 |
 | --- | --- | --- |
@@ -31,12 +31,18 @@ With sample data, Accounting needs Python set up once: run `Demo.cmd` in `apps/A
 | --- | --- | --- |
 | [Sales](../apps/Sales/README.md) | [Workflow](../apps/Workflow/README.md) | [Maintenance](../apps/Maintenance/README.md) |
 | [Production Demand Desk](../apps/production-demand-desk/README.md) | [Operations](../apps/Operations/README.md) | [Compliance & Safety](../apps/compliance-safety/README.md) |
-| [Purchasing Manager](../apps/purchasing-manager/README.md) | | [Continuing Education & Training](../apps/Continuing-Education-Training/README.md) |
+| [Purchasing Manager](../apps/purchasing-manager/README.md) | | [Training](../apps/Continuing-Education-Training/README.md) |
 | [Shipping & Receiving](../apps/bartytime4life-Shipping---Receiving/README.md) | | [Payroll](../apps/Payroll/README.md) |
 | [Accounting](../apps/Accounting/README.md) | | [Employee Portal](../apps/Employee-portal/README.md) |
 | [Product Support](../apps/product-line-customer-support-/README.md) | | |
 
 Each app keeps its own records and still works alone. The front door stores nothing.
+
+## Get around
+
+Every app has the same button beside its name, nine dots called **All apps**. It lists the whole suite, shows which apps are closed and leads back to B.A.R.T.A. A closed app's line opens this page at that app, ready to start. The button is left out when people reach an app through its shared HTTPS address, because the other apps' addresses only work on this computer.
+
+**Late or waiting** appears at the top while Operations is running. It counts what Operations finds in the records your apps share: customer orders and purchase orders past their dates, deliveries without a receipt, and records that don't agree. Each count opens the details there. Counts kept behind an app's sign-in, such as Workflow tasks, are not shown, because this page has none.
 
 ## Good to know
 
@@ -71,4 +77,4 @@ npm test             # the front door by itself
 npm run test:suite   # starts and stops every app in apps/, with sample data
 ```
 
-Each app is described once, in [lib/catalog.mjs](lib/catalog.mjs): folder names, start command, port and page title. Update it when an app changes any of those, and add new apps there.
+Each app is described once, in [lib/catalog.mjs](lib/catalog.mjs): folder names, start command, port and page title. Update it when an app changes any of those, and add new apps there. The **All apps** button is the same three files in every app: `suite-menu.json` (names, addresses), `suite-menu.js` (the button) and `suite-menu.cjs` (the server's part, or `suite_menu.py` in Accounting). Change every copy together. The tests here compare them with each other and with the catalog.

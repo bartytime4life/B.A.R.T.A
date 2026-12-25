@@ -212,11 +212,10 @@ async function exercise(width, height) {
 
     await page.goto(replayUrl);
     await page.getByRole('heading',{name:'Shift overview'}).waitFor();
-    await click(button('Other apps'));
-    assert.equal(await drawer.getByRole('link',{name:/Ledger/}).getAttribute('href'),replayUrl);
-    assert.equal(await drawer.locator('.appRow').count(),3);
-    await fit('other-apps');
-    await close();
+    await click(button('All apps'));
+    await page.getByRole('link',{name:/B\.A\.R\.T\.A home|Sales|Accounting/}).or(page.getByText('To start a closed app')).first().waitFor();
+    await fit('all-apps');
+    await page.keyboard.press('Escape');
     assert.equal(await page.locator('.feeds .verified').count(),4);
     assert.equal(await page.locator('.balance strong').innerText(),'$0.00');
     await Promise.all([page.waitForResponse(response=>response.url()===replayUrl+'/api/report'), click(button('Refresh'))]);

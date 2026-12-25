@@ -106,7 +106,7 @@ Operations compares what other apps share, so by itself it only shows the sample
 
 ### Part of B.A.R.T.A
 
-Operations is one of the apps in [B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A), the business software suite, and still works alone. The **Other apps** button at the top lists the whole suite, shows what is open on this PC and opens it. An item in the queue has a button for the app where it is put right.
+Operations is one of the apps in [B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A), the business software suite, and still works alone. The **All apps** button beside the name lists the whole suite, shows what is closed and opens the rest. An item in the queue has a button for the app where it is put right.
 
 ## Your data stays yours
 

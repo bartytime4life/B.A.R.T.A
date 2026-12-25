@@ -16,6 +16,7 @@ import assistant from './assistant.cjs'
 import watchUpdates from './suite-restart.cjs'
 import requestStartupBackup from './central-backup.cjs'
 import {allowed} from './public/domain.js'
+import suiteMenu from './suite-menu.cjs'
 
 const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'}
 const assets=new Map(['index.html','app.js','domain.js','facts.js','assistant.js','style.css','assistant.css','mark.svg'].map(file=>[file==='index.html'?'/':'/'+file,
@@ -49,6 +50,7 @@ export function serve(store,{demo=false,origin,backups=()=>null,suite=()=>null,w
     try {
       if(req.headers.host!==new URL(expected).host) return send(403,{error:'Open Product Support at '+expected})
       const url=new URL(req.url,expected), path=url.pathname
+      if(suiteMenu(req,res,'support',{demo,origin})) return
       if(req.method==='GET' && assets.has(path)) return send(200,...assets.get(path))
       if(['cross-site','same-site'].includes(req.headers['sec-fetch-site']) || req.headers.origin && req.headers.origin!==expected) return send(403,{error:'Use the Product Support page.'})
       let user=demo?{login:crew[0],role:'owner'}:accounts.current(key)

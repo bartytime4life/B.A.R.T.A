@@ -16,6 +16,7 @@ import { setupSummary } from './lib/setup.mjs';
 import { readFeeds, readSite } from './lib/feeds.mjs';
 import { seed } from './lib/demo.mjs';
 import { shareWaiting } from './lib/waiting.mjs';
+import suiteMenu from './suite-menu.cjs';
 
 const files = new Map([['/', ['index.html','text/html']], ['/style.css',['style.css','text/css']],
   ['/insights.js',['insights.js','text/javascript']], ['/help.js',['help.js','text/javascript']],
@@ -108,6 +109,7 @@ export function buildServer(config) {
     try {
       requireThat(req.headers.host === new URL(expected).host && (!req.headers.origin || req.headers.origin === expected) &&
         req.headers['sec-fetch-site'] !== 'cross-site', 'Open the configured Sales address.', 403);
+      if (suiteMenu(req,res,'sales',{ demo, origin })) return;
       const route = req.url;
       const post = req.method === 'POST';
       if (demo && req.method === 'GET' && ['/tour.js','/tour.css','/insights-tour.js'].includes(route)) {

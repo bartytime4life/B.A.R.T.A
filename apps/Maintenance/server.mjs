@@ -14,6 +14,7 @@ import {training,checks,sampleTraining} from './training.mjs';
 import {ordersCSV} from './report.mjs';
 import {openWeb,connection} from './web.mjs';
 import QRCode from './qr.cjs';
+import suiteMenu from './suite-menu.cjs';
 
 function label(url) {
   const qr=new QRCode(-1,0);
@@ -103,6 +104,7 @@ export function build(env,demo=false,web=null) {
       if((!web && req.headers.host!==new URL(base).host) || (post && (!own ||
         req.headers['content-type']!=='application/json')) || (!post && req.method!=='GET' && !(web && req.method==='HEAD')))
         return send({error:'Use the configured address.'},403);
+      if(suiteMenu(req,res,'maintenance',{demo,origin:web||origin,env})) return;
       if(!post && Object.hasOwn(files,route)) {
         const [file,type]=files[route];
         return send(readFileSync(new URL('./'+file,import.meta.url)),200,type);

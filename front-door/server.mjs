@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { attention } from './lib/attention.mjs';
 import { groups } from './lib/catalog.mjs';
 import { connection } from './lib/connection.mjs';
 import { setting } from './lib/find.mjs';
@@ -21,6 +22,7 @@ const headers = {
 };
 
 export function buildServer(supervisor, { env = process.env } = {}) {
+  const look = attention();
   return createServer(async (req, res) => {
     const send = (code, value, type = 'application/json') => {
       res.writeHead(code, { ...headers, 'Content-Type': type });
@@ -34,8 +36,9 @@ export function buildServer(supervisor, { env = process.env } = {}) {
       if (req.method === 'GET') {
         if (req.url === '/api/status') {
           if (site && site !== 'same-origin' && site !== 'none') return send(403, { error: 'Not allowed from another page.' });
+          const apps = await supervisor.status();
           return send(200, {
-            demo: supervisor.demo, groups, apps: await supervisor.status(),
+            demo: supervisor.demo, groups, apps, attention: await look(apps, supervisor.demo),
             connection: supervisor.demo ? { state: 'sample' } : connection(env),
           });
         }

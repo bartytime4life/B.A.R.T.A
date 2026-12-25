@@ -11,12 +11,13 @@
 <body>
 <header>
   <div class="bar wrap">
+    <suite-menu></suite-menu>
     <a class="brand" href="#overview"><img width="33" height="33" src="/mark.svg" alt="">Operations</a>
     <nav aria-label="Workspace">
       <a href="#overview">Overview</a><a href="#orders">Orders</a><a href="#dispatch">Outbound</a>
       <a href="#returns">Returns</a><a href="#records">Records</a><a href="#checks">Checks &amp; feeds</a>
     </nav>
-    <div class="context"><span id="mode"></span><button id="apps" data-act="apps" aria-label="Other apps" title="Other apps"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button><button id="help" aria-label="How to use Operations" title="How to use Operations">?</button></div>
+    <div class="context"><span id="mode"></span><button id="help" aria-label="How to use Operations" title="How to use Operations">?</button></div>
   </div>
 </header>
 <main class="wrap">
@@ -27,5 +28,6 @@
 <dialog id="drawer" aria-labelledby="drawerTitle"></dialog>
 <footer class="wrap" id="footer"></footer>
 <script src="/app.js"></script>
+<script defer src="/suite-menu.js"></script>
 </body>
 </html>
