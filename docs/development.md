@@ -8,6 +8,7 @@ No build step is needed to run the portal, and there are no packages to install.
 | `public/engine.js` | The rules: visibility, permissions, validation, every action |
 | `public/views.js`, `setup.js`, `screen.js`, `app.js` | What employees see, setup, the TV, and events |
 | `server.mjs`, `accounts.mjs`, `store.mjs`, `backup.mjs` | HTTP, sign-in, SQLite, copies |
+| `workflow.mjs`, `mail.mjs`, `suite.mjs` | Tasks in Workflow, e-mail, the other apps |
 | `public/sample.js` | The made-up company |
 | `scripts/build.mjs` | Writes `docs/demo.html` and `docs/content.md` |
 | `suite-restart.cjs`, `restart-client.js`, `central-backup.cjs`, `CentralStorage.zip`, `Install*`, `Ensure-*` | Copies from [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup). Change them there |
@@ -25,7 +26,9 @@ Add an entry to `types` in `catalog.js` with its fields, abilities and advice. F
 
 ```text
 npm run build         # after a change in public/
-npm test              # rules, server, sign-in, files, backups
+npm test              # rules, server, sign-in, files, backups, Workflow, e-mail, restarts
 npm run test:browser  # needs Playwright, see the top of scripts/browser.mjs
 node scripts/pictures.mjs  # new pictures for the guides, also with Playwright
 ```
+
+One test uses the real Workflow app. It finds a checkout next to this folder, or where `WORKFLOW_SOURCE` points, and is skipped without one.

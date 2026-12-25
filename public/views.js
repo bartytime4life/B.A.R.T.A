@@ -2,10 +2,10 @@
 import { esc, rich, plain, day, clock, clocks, initials, number } from './ui.js';
 import { icon } from './icons.js';
 import { groups } from './catalog.js';
-import { reactions, daysBetween, addDays } from './engine.js';
+import { reactions, daysBetween, addDays, settled } from './engine.js';
 
 /** Shared by every view. app.js fills it after each load. */
-export const app = { S: null, fileUrl: id => '/files/' + encodeURIComponent(id), filter: {}, tab: {}, comments: {}, find: '' };
+export const app = { S: null, fileUrl: id => '/files/' + encodeURIComponent(id), filter: {}, tab: {}, comments: {}, find: '', suite: [] };
 
 export const sectionOf = id => app.S.sections.find(s => s.id === id);
 export const itemOf = id => app.S.items.find(i => i.id === id);
@@ -93,6 +93,9 @@ export function answer(s, i, full) {
   return out;
 }
 
+/** A tile may point deeper into an app than its front page. */
+export const sameApp = (a, b) => { try { return new URL(a).origin === new URL(b).origin; } catch { return false; } };
+
 // ---- One entry in a list, by layout
 export function entry(s, i, compact) {
   const link = (inner, cls) => '<button type="button" class="' + cls + '" data-do="open" data-id="' + i.id + '">' + inner + '</button>';
@@ -108,7 +111,8 @@ export function entry(s, i, compact) {
     }
     case 'counter': return '<article class="entry counter">' + link('<b>' + (d.date ? Math.max(0, daysBetween(d.date, app.S.today)) : '–') + '</b><span>days since ' + esc(d.title.replace(/^days (since|without)\s*/i, '')) + '</span>', 'plain') + (d.best ? '<small>Best run ' + esc(number(d.best)) + ' days</small>' : '') + extra + '</article>';
     case 'tiles': {
-      const inner = '<strong>' + esc(d.title) + '</strong><small>' + esc(d.note ?? plain(d.body, 60)) + '</small>';
+      const down = d.link && app.suite.some(a => a.open === false && sameApp(a.url, d.link));
+      const inner = '<strong>' + esc(d.title) + '</strong><small>' + esc(d.note ?? plain(d.body, 60)) + (down ? '<b>Not running right now</b>' : '') + '</small>';
       return '<article class="entry tile">' + (d.link && !s.acts.includes('steps') ? '<a href="' + esc(d.link) + '" target="_blank" rel="noopener noreferrer">' + inner + '</a>' + (i.manage ? on(i, '', 'open', { ic: 'edit', cls: 'mini', 'aria-label': 'Change ' + d.title }) : '') : link(inner, 'plain')) + extra + '</article>';
     }
     case 'dates': return '<article class="entry dated' + (d.date && d.date < app.S.today ? ' past' : '') + '">' + (d.date ? dateBlock(d.date) : '') + '<div>' + link('<strong>' + esc(d.title) + '</strong>', 'title') +
@@ -143,6 +147,8 @@ export function todo() {
   }
   return out.sort((a, b) => (b[1][0] === 'R') - (a[1][0] === 'R'));
 }
+/** Open tasks this person has in the suite's Workflow app. */
+export const ownTasks = () => app.S.preview ? [] : app.S.tasks?.list ?? [];
 export function toHandle() {
   const out = { pending: [], requests: [], stale: [], chase: [] };
   for (const i of app.S.items) {
@@ -150,7 +156,7 @@ export function toHandle() {
     const s = sectionOf(i.section);
     if (!s?.on) continue;
     if (i.state === 'pending') out.pending.push(i);
-    if (busy(s) && i.status !== s.statuses.at(-1) && !['Approved', 'Declined', 'Paid'].includes(i.status)) out.requests.push(i);
+    if (busy(s) && !settled(i.status, s.statuses)) out.requests.push(i);
     if (i.live && i.reviewBy && i.reviewBy <= app.S.today) out.stale.push(i);
     if (i.live && i.must) out.chase.push(i);
   }
@@ -218,9 +224,11 @@ function homeCard(s) {
 export function homeView() {
   const { S } = app, set = S.settings, h = new Date().getHours(), first = S.me.name.split(' ')[0];
   const hello = set.greeting === 'none' ? set.company : set.greeting === 'custom' && set.welcome ? set.welcome.replaceAll('{name}', first) : (h < 5 ? 'Still up, ' : h < 12 ? 'Good morning, ' : h < 18 ? 'Good afternoon, ' : 'Good evening, ') + first;
-  const wait = todo(), hidden = S.me.prefs.hide?.length;
+  const wait = todo(), tasks = ownTasks(), all = wait.length + tasks.length, hidden = S.me.prefs.hide?.length;
   return '<div class="hero' + (set.cover ? ' photo' : '') + '">' + (set.cover ? '<img src="' + esc(app.fileUrl(set.cover)) + '" alt="">' : '') + '<div><h1>' + esc(hello) + '</h1><p>' + esc(day(S.today, { weekday: 'long', month: 'long' })) + (set.tagline ? ' · ' + esc(set.tagline) : '') + '</p>' + dayline() + '</div></div>' +
-    (wait.length ? '<section class="wait" aria-label="Waiting for you"><h2>' + (wait.length === 1 ? 'One thing needs you' : wait.length + ' things need you') + '</h2><div>' + wait.slice(0, 6).map(([i, what, ic]) => '<button type="button" data-do="open" data-id="' + i.id + '">' + icon(ic) + '<span><b>' + esc(i.data.title) + '</b><small>' + esc(what) + '</small></span></button>').join('') + (wait.length > 6 ? '<p class="hint">and ' + (wait.length - 6) + ' more after these</p>' : '') + '</div></section>' : '') +
+    (all ? '<section class="wait" aria-label="Waiting for you"><h2>' + (all === 1 ? 'One thing needs you' : all + ' things need you') + '</h2><div>' + wait.slice(0, 6).map(([i, what, ic]) => '<button type="button" data-do="open" data-id="' + i.id + '">' + icon(ic) + '<span><b>' + esc(i.data.title) + '</b><small>' + esc(what) + '</small></span></button>').join('') + (wait.length > 6 ? '<p class="hint">and ' + (wait.length - 6) + ' more after these</p>' : '') +
+      tasks.slice(0, 6).map(t => '<a href="' + esc(app.S.tasks.url) + '" target="_blank" rel="noopener noreferrer">' + icon('check') + '<span><b>' + esc(t.title) + '</b><small>Workflow' + (t.due ? ', ' + (t.due < S.today ? 'was due ' : 'due ') + esc(day(t.due.slice(0, 10))) : '') + '</small></span></a>').join('') +
+      (tasks.length > 6 ? '<p class="hint">and ' + (tasks.length - 6) + ' more in Workflow</p>' : '') + '</div></section>' : '') +
     '<div class="home" data-columns="' + set.columns + '">' + homeSections().map(homeCard).join('') + '</div>' + (hidden ? '<p class="hint">You hid ' + hidden + (hidden === 1 ? ' card. ' : ' cards. ') + button('Show them again', 'unhide', { cls: 'link' }) + '</p>' : '');
 }
 /** A confirmed alert stays on the home page and leaves the others. An emergency stays everywhere. */

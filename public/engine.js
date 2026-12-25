@@ -56,6 +56,8 @@ export const unique = a => [...new Set(a)];
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 export const reactions = ['👍', '❤️', '🎉', '😂', '💡', '🙏'];
+/** A request nobody has to act on any more. */
+export const settled = (status, statuses) => status === statuses.at(-1) || ['Approved', 'Declined', 'Paid'].includes(status);
 export const roles = { admin: 'Administrator', editor: 'Editor', member: 'Employee' };
 
 const defaultSettings = () => ({
@@ -68,6 +70,7 @@ const defaultSettings = () => ({
   groups: Object.fromEntries(groups.map(([id, name]) => [id, name])),
   show: Object.fromEntries(Object.keys(publicFields).map(k => [k, k !== 'start'])),
   pulseMin: 5, homeOrder: [],
+  mail: { alerts: false, requests: false },
   screen: { key: '', seconds: 12, site: '', clock: true, message: '' },
 });
 
@@ -76,14 +79,14 @@ export function sectionFrom(type, more = {}) {
   return {
     type, name: t.name, icon: t.icon, group: t.group, intro: '', on: false,
     layout: t.layout ?? 'list', acts: [...t.acts ?? []], joinLabel: t.joinLabel ?? 'Sign up',
-    post: t.post ?? 'editors', approve: !!t.approve, ack: t.ack ?? 'off', anon: t.anon ?? 'off',
+    post: t.post ?? 'editors', approve: !!t.approve, ack: t.ack ?? 'off', anon: t.anon ?? 'off', tasks: false,
     home: !!t.home, homeCount: 3, wide: false, screen: !!t.board, review: t.review ?? 0,
     statuses: t.statuses ? [...t.statuses] : [], owners: [], audience: { sites: [], teams: [] }, ...more,
   };
 }
 
 /** @param tables {get(kind,id), put(kind,id,value), del(kind,id), all(kind)} */
-export function createEngine(tables, { now = () => new Date() } = {}) {
+export function createEngine(tables, { now = () => new Date(), notify = () => {} } = {}) {
   const { get, put, del, all } = tables;
   const today = () => localDay(now());
   const stamp = () => now().toISOString();
@@ -106,6 +109,8 @@ export function createEngine(tables, { now = () => new Date() } = {}) {
   const isLive = i => i.state === 'live' && (!i.from || i.from <= today()) && (!i.until || i.until >= today());
   const seesItem = (u, s, i) => modeOf(s) === 'requests' ? canManage(u, s) || i.by === u.login
     : canManage(u, s) || (i.by && i.by === u.login) || (isLive(i) && inAudience(u, i.audience));
+  // A report without a name never leaves the portal: a task or an e-mail would show when it was sent.
+  const mayTell = s => modeOf(s) === 'requests' && s.anon === 'off';
   const fieldsOf = s => s.type === 'custom' ? s.fields : typeById[s.type].fields;
 
   function access(u, id) {
@@ -173,7 +178,7 @@ export function createEngine(tables, { now = () => new Date() } = {}) {
     const open = viewer.role === 'admin' || viewer.login === u.login;
     const out = { login: u.login, name: u.name, title: u.title, team: u.team, site: u.site, askme: u.askme, photo: u.photo, active: u.active };
     for (const k of Object.keys(publicFields)) if (open || show[k]) out[k] = u[k];
-    if (open) Object.assign(out, { role: u.role, birthday: u.birthday, shareBirthday: u.shareBirthday, shift: u.shift });
+    if (open) Object.assign(out, { role: u.role, birthday: u.birthday, shareBirthday: u.shareBirthday, shift: u.shift, workflow: u.workflow ?? '' });
     return out;
   }
   function celebrations(set) {
@@ -309,6 +314,7 @@ export function createEngine(tables, { now = () => new Date() } = {}) {
       post: pick(x.post, ['editors', 'everyone'], 'who can post'), approve: !!x.approve,
       ack: pick(x.ack, ['off', 'choose', 'always'], 'when to confirm reading'),
       anon: old.type === 'speakup' ? 'always' : mode === 'requests' ? 'off' : pick(x.anon, ['off', 'choice', 'always'], 'when names are left out'),
+      tasks: mode === 'requests' && old.type !== 'speakup' && !!x.tasks,
       home: !!x.home, homeCount: whole(x.homeCount, 1, 12, 'Entries on the home page'), wide: !!x.wide, screen: mode === 'posts' && !!x.screen,
       review: whole(x.review, 0, 36, 'The review interval'),
       statuses: mode === 'requests' ? lines(x.statuses, 'the steps', 10) : [],
@@ -360,6 +366,7 @@ export function createEngine(tables, { now = () => new Date() } = {}) {
       groups: Object.fromEntries(groups.map(([id, name]) => [id, text(object(x.groups)[id], 'a group name', 40) || name])),
       show: Object.fromEntries(Object.keys(publicFields).map(k => [k, !!object(x.show)[k]])),
       homeOrder: unique(list(x.homeOrder, 200, 'the order')).filter(id => get('section', id)),
+      mail: { alerts: !!object(x.mail).alerts, requests: !!object(x.mail).requests },
       pulseMin: whole(x.pulseMin, 5, 50, 'The smallest number of answers'),
       screen: { key: old.screen.key, seconds: whole(sc.seconds, 5, 120, 'Seconds per page'), site: sc.site || '', clock: !!sc.clock, message: text(sc.message, 'the screen message', 200) },
     };
@@ -387,6 +394,11 @@ export function createEngine(tables, { now = () => new Date() } = {}) {
       take('shift', v => v ? pick(v, set.shifts.map(t => t.id), 'a shift') : '');
       take('start', v => { need(!v || isDay(v), 'Check the start date.'); return v || ''; });
       take('active', v => !!v);
+      take('workflow', v => {
+        const name = text(v, 'the Workflow username', 64).toLowerCase(), other = name && all('user').find(p => p.workflow === name && p.login !== old.login);
+        need(!other, other?.name + ' already has that Workflow username.', 409);
+        return name;
+      });
       take('boss', v => {
         if (!v) return '';
         need(person(v), 'Choose a manager from the list.');
@@ -423,7 +435,26 @@ export function createEngine(tables, { now = () => new Date() } = {}) {
   const open = i => need(isLive(i), 'This entry is not open right now.');
 
   const adminOnly = {
-    settings(u, x) { put('meta', 'settings', cleanSettings(x.settings, u)); log(u, 'Changed the settings'); },
+    settings(u, x) {
+      const before = settings().mail.alerts, next = cleanSettings(x.settings, u);
+      // Alerts from before the switch are old news.
+      if (next.mail.alerts && !before) alertsToSend();
+      put('meta', 'settings', next);
+      log(u, 'Changed the settings');
+    },
+    'suite-tiles'(u, x) {
+      const s = sections().find(s => s.type === 'apps' && s.id === 'apps');
+      const known = new Set(all('item').filter(i => i.section === s.id).map(i => i.data.link));
+      for (const a of list(x.apps, 30, 'the apps')) {
+        const data = cleanData(u, s, { title: a?.title, link: a?.link, note: a?.note }, {}, true);
+        if (known.has(data.link)) continue;
+        known.add(data.link);
+        const id = newId();
+        put('item', id, { id, section: s.id, data, by: u.login, at: stamp(), edited: newId(8), state: 'live', from: '', until: '', audience: { sites: [], teams: [] }, pin: false, must: false, round: 1, reviewed: today() });
+      }
+      if (!s.on) put('section', s.id, { ...s, on: true });
+      log(u, 'Added app tiles');
+    },
     blueprint(u, x) {
       const b = blueprints.find(b => b.id === x.id);
       need(b, 'Choose a starting point.');
@@ -521,7 +552,7 @@ export function createEngine(tables, { now = () => new Date() } = {}) {
       if (x.prefs) next.prefs = {
         pins: unique(list(p.pins ?? [], 60, 'your favorites')).filter(id => get('section', id)),
         hide: unique(list(p.hide ?? [], 60, 'your hidden cards')).filter(id => get('section', id)),
-        size: pick(p.size ?? 'normal', ['normal', 'large', 'larger'], 'a text size'), tone: pick(p.tone ?? '', ['', 'light', 'dark'], 'light or dark'),
+        size: pick(p.size ?? 'normal', ['normal', 'large', 'larger'], 'a text size'), tone: pick(p.tone ?? '', ['', 'light', 'dark'], 'light or dark'), noMail: !!p.noMail,
       };
       put('user', u.login, next);
     },
@@ -558,7 +589,9 @@ export function createEngine(tables, { now = () => new Date() } = {}) {
         item.status = s.statuses[0];
         if (anon) reply.code = item.code = newId(16);
       }
+      if (old?.mailed) item.mailed = old.mailed;
       put('item', item.id, item);
+      if (requests && mayTell(s)) notify('request', { to: handlers(s).filter(l => l !== u.login), section: s.name });
       // Nothing about an entry without a name goes into the log.
       if (!item.anon && !requests && manage) log(u, old ? 'Changed' : 'Posted', data.title + ' · ' + s.name);
       return reply;
@@ -660,7 +693,11 @@ export function createEngine(tables, { now = () => new Date() } = {}) {
         need(manage, 'Only the people who handle these can change the status.', 403);
         put('item', i.id, { ...i, status: pick(x.status, s.statuses, 'a status') });
       }
-      if (x.text) addNote(i.id, manage && i.by !== u.login ? u.login : i.by, manage && i.by !== u.login ? 'staff' : 'sender', x.text);
+      const staff = manage && i.by !== u.login;
+      if (x.text) addNote(i.id, staff ? u.login : i.by, staff ? 'staff' : 'sender', x.text);
+      if (!mayTell(s)) return;
+      if (staff && (x.text || (x.status !== undefined && x.status !== i.status))) notify('answer', { to: [i.by], section: s.name });
+      else if (!staff && x.text) notify('message', { to: handlers(s).filter(l => l !== u.login), section: s.name });
     },
     track(u, x) {
       const code = String(x.code ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -671,8 +708,26 @@ export function createEngine(tables, { now = () => new Date() } = {}) {
     },
   };
 
+  const handlers = s => all('user').filter(p => p.active && (s.owners.length ? s.owners.includes(p.login) : isAdmin(p))).map(p => p.login);
+  /** Alerts that are showing and have not been sent yet, each with the people it is for. Marks them as sent. */
+  function alertsToSend() {
+    const out = [];
+    for (const s of sections()) if (s.on && s.type === 'alerts') for (const i of all('item')) {
+      if (i.section !== s.id || !isLive(i) || i.mailed === i.round) continue;
+      put('item', i.id, { ...i, mailed: i.round });
+      out.push({ title: i.data.title, level: i.data.level, body: i.data.body, contact: i.data.contact ?? '',
+        to: all('user').filter(p => p.active && inAudience(p, s.audience) && inAudience(p, i.audience)).map(p => p.login) });
+    }
+    return out;
+  }
+  /** Requests that should have a task in Workflow right now. Says which section, never who or what. */
+  const openRequests = () => sections().filter(s => s.on && s.tasks && mayTell(s)).flatMap(s =>
+    all('item').filter(i => i.section === s.id && !settled(i.status, s.statuses)).map(i => ({ id: i.id, section: s.name })));
+
+  const linkedToWorkflow = () => all('user').some(p => p.active && p.workflow);
+
   return {
-    ready, settings, person, screen, seesFile, state, today,
+    ready, settings, person, screen, alertsToSend, openRequests, linkedToWorkflow, seesFile, state, today,
     /** First start: company, first administrator and a starting point. */
     begin(x, login) {
       need(!ready(), 'Setup has already finished.', 409);
