@@ -32,10 +32,11 @@ What you merge in an app's repository goes into the next release once its checks
 ## 2. Check that releases can come from here
 
 `release/publish.py` builds the same release files as the job in Business-Central-storage-Backup, using its own
-packaging code from `apps/`. It changes two things:
+packaging code from `apps/`. It changes three things:
 
 - The setup script and the updater in the package look for releases here.
 - An app's version is the commit on `main` that last changed its folder.
+- The package also holds [`front-door/`](../front-door), the page that opens every app. Setup puts it under **Start > Business Suite > B.A.R.T.A**. The old repository's releases don't have it, so PCs get it by running the setup from here once. It has no records to back up.
 
 An app whose checks here fail, or don't finish within 20 minutes, keeps its last released version. Without Central's own checks nothing goes out.
 
@@ -63,7 +64,8 @@ The old repository has to send them, because that is the only place they look. S
 
 4. When that release is out, disable **Windows suite installer** in the old repository's Actions tab, so nothing replaces it.
 5. Run **Suite release** here once more, with **Make a draft even if no app changed** ticked, and publish the draft. The updater refuses a release made before the last one it installed, so PCs wait for this one. GitHub numbers a release when its draft is made, so use a new run, not a draft that was already waiting.
-6. On a PC that had the earlier version, read `Updates\status.txt` in the Business Suite folder. It should list every app as current, under a release from here. Open apps restart once, when their pages are idle.
+6. Tell people to run `BusinessSuiteSetup.ps1` from the new release once if they want the B.A.R.T.A page, or an app that their PC doesn't have. Updates don't add programs.
+7. On a PC that had the earlier version, read `Updates\status.txt` in the Business Suite folder. It should list every app as current, under a release from here. Open apps restart once, when their pages are idle.
 
 **To go back** before step 3, set the variable to `off`. PCs never left the old repository, except the test PC.
 After step 3, the way back is a release from here whose updater has the old address again, so `ADDRESS` in
@@ -103,5 +105,5 @@ Tell anyone who already runs a Ledger server, because an archived repository can
 ## Not included
 
 - **Maintenance-** is an earlier version of Maintenance. The installer uses Maintenance, which now has its GoDaddy hosting and Ask Qwen.
-- **Employee Portal and Product Support** are in the installer and the updater, but not in the customer demo kit yet.
-- The daily backup includes Payroll's records, with names and wages, and is not encrypted.
+- **Product Support** is in the installer and the updater, but not in the customer demo kit yet.
+- The daily backup includes Payroll's records, with names and wages, and Employee Portal's, with requests and reports. It is not encrypted.

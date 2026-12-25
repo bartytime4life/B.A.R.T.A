@@ -8,6 +8,7 @@ import { request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { waitingOrders } from '../lib/waiting.mjs';
 import { ordersCsv } from '../public/orders-csv.js';
 
 export async function checkWorkflow({ directory, root, reference, signal, need, request, shipment, pendingOrders, sentOrders }) {
@@ -73,19 +74,35 @@ export async function checkWorkflow({ directory, root, reference, signal, need, 
       'The material was already requested.');
     const second = await api('refresh');
     assert.deepEqual(second.tasks.map(t => t.id), first.tasks.map(t => t.id), 'Workflow duplicated a task on refresh.');
-    if (first.feeds.sales) {
-      assert.equal(first.feeds.sales.state, 'exported');
-      assert.equal(first.feeds.sales.references, 1);
-      assert.ok(step('promise').refs.includes(reference));
-      assert.deepEqual(sale.dispatch, { shipped:2, packed:0, remaining:1 });
-      const booking = step('booking');
-      assert.ok(booking.refs.includes(reference));
-      writeFileSync(salesFile, ordersCsv(sentOrders));
-      const current = await api('refresh');
-      assert.equal(current.feeds.sales.state, 'exported');
-      assert.equal(current.tasks.find(t=>t.id===booking.id)?.state, 'done');
-      assert.equal(current.sales.filter(s=>s.reference===reference).length, 1);
-    }
+    assert.ok(step('promise').refs.includes(reference));
+    assert.deepEqual(sale.dispatch, { shipped:2, packed:0, remaining:1 });
+    const booking = view => view.tasks.filter(t => t.kind === 'booking' && t.refs.includes(reference));
+    // Sales removed the sent order from its own list, so the older export must not bring it back.
+    assert.equal(first.feeds.sales.state, 'shared');
+    assert.deepEqual([first.feeds.sales.references, first.feeds.sales.waiting], [1, 0]);
+    assert.deepEqual(booking(first), []);
+
+    // An order that is still on the list needs someone, until Sales takes it off.
+    const list = join(site, 'sales', 'waiting.json'), sent = readFileSync(list, 'utf8');
+    writeFileSync(list, JSON.stringify(waitingOrders(pendingOrders, { site:'sales-smoke' })));
+    const waits = await api('refresh');
+    assert.equal(waits.feeds.sales.waiting, 1);
+    assert.deepEqual(booking(waits).map(t => t.state), ['open']);
+    writeFileSync(list, sent);
+    assert.deepEqual(booking(await api('refresh')).map(t => t.state), ['done']);
+
+    // Without the list, Workflow reads the export that somebody saved by hand.
+    rmSync(list);
+    const manual = await api('refresh');
+    assert.equal(manual.feeds.sales.state, 'exported');
+    assert.equal(manual.feeds.sales.references, 1);
+    assert.deepEqual(booking(manual).map(t => t.state), ['open']);
+    writeFileSync(salesFile, ordersCsv(sentOrders));
+    const current = await api('refresh');
+    assert.equal(current.feeds.sales.state, 'exported');
+    assert.deepEqual(booking(current).map(t => t.state), ['done']);
+    assert.equal(current.sales.filter(s => s.reference === reference).length, 1);
+    writeFileSync(list, sent);
   } finally {
     if (server?.listening) await new Promise(done => server.close(done));
     rmSync(folder, {recursive:true, force:true, maxRetries:4});

@@ -8,9 +8,9 @@ Business Automation, Reporting & Transformation Architecture
 
 *Sample data.*
 
-## Try it
+## Open it
 
-From this folder:
+On a PC with a Business Suite released from this repository, choose **Start > Business Suite > B.A.R.T.A**. No release from here is out yet. Until then, start it from this folder:
 
 | | Windows | Any system with Node.js 24 |
 | --- | --- | --- |
@@ -47,6 +47,7 @@ Each app keeps its own records and still works alone. The front door stores noth
   - Operations needs the [shared folder](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/suite.md#apps-that-share-a-folder). The foot of the page says whether your apps share one.
   - Accounting needs its `Launch.cmd` run once to set up Python.
   - Demand Desk is left to its own tray icon if you installed that.
+- **Updates arrive with the suite's.** Close B.A.R.T.A and open it again to use the new version. Apps that you opened from it restart by themselves when their pages are idle.
 - **It answers only on this computer.** There is no sign-in, so anyone using this computer while B.A.R.T.A is open can start and stop apps. Each app keeps its own sign-in.
 
 ## Settings

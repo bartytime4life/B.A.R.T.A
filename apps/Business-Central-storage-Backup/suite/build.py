@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 from zipfile import ZipFile, ZIP_DEFLATED
 
-from updater import MAINTENANCE, ORIGINAL, PAYROLL, PORTAL, REPOS, SAFETY, TRAINING, files
+from updater import FRONT_DOOR, MAINTENANCE, ORIGINAL, PAYROLL, PORTAL, REPOS, SAFETY, TRAINING, files
 
 HERE = Path(__file__).resolve().parent
 BASE = HERE.parent
@@ -38,8 +38,10 @@ def release(folder, revisions=None):
             yield (APPS[0] if folder == BASE else folder.name) + '/' + file.filename, archive.read(file)
 
 
-def build(output, transform=lambda name, data: data):
-    """Write the package that both BusinessSuiteSetup.ps1 and the updater install from."""
+def build(output, transform=lambda name, data: data, front_door=()):
+    """Write the package that both BusinessSuiteSetup.ps1 and the updater install from.
+
+    front_door holds the files of the page that opens every app. Only B.A.R.T.A has them."""
     output = output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     revisions = {}
@@ -47,6 +49,8 @@ def build(output, transform=lambda name, data: data):
         for app in APPS:
             for name, data in release(BASE if app == APPS[0] else BASE.parent / app, revisions):
                 archive.writestr(name, transform(name, data))
+        for name, data in front_door:
+            archive.writestr(FRONT_DOOR + '/' + name, data)
         for name in ('Install-Suite.ps1', 'Open-Desk.ps1', 'Connect-Apps.ps1', 'Register-Updates.ps1', 'updater.py', 'legacy.json'):
             archive.writestr(name, transform(name, (HERE / name).read_bytes()))
         # The complete list, then the shorter lists that older updaters require.
@@ -59,7 +63,7 @@ def build(output, transform=lambda name, data: data):
         archive.writestr('versions.json', json.dumps(legacy_versions(revisions), sort_keys=True))
     # PCs refuse an app without its setup files, so stop here instead.
     with ZipFile(output) as archive:
-        for app in APPS:
+        for app in (*APPS, *([FRONT_DOOR] if front_door else [])):
             files(archive, app)
     print(output, hashlib.sha256(output.read_bytes()).hexdigest())
 

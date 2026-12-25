@@ -25,9 +25,10 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'apps/Business-Central-storage-Backup/suite'))
 import build as packaging
 import demo_kit
-from updater import OWNER, REPOS
+from updater import FRONT_DOOR, OWNER, REPOS
 
 APPS = tuple(REPOS)
+PARTS = APPS + (FRONT_DOOR,)  # The page that opens every app is released with them.
 CENTRAL = APPS[0]
 PROJECT = OWNER + '/B.A.R.T.A'
 DIST = ROOT / 'dist'
@@ -44,6 +45,7 @@ CHECKS = {
     'Continuing Education & Training': ('training-checks.yml',), 'Maintenance': ('maintenance-checks.yml',),
     'Payroll': ('payroll-checks.yml',), 'Employee Portal': ('portal-checks.yml',),
     'Product Support': ('support-checks.yml',),
+    FRONT_DOOR: ('front-door-checks.yml',),
 }
 # The address of the releases, as written in the old repository and as it has to be here.
 ADDRESS = {
@@ -60,7 +62,7 @@ def output(*args):
 
 
 def folder(app):
-    return 'apps/' + REPOS[app]
+    return 'front-door' if app == FRONT_DOOR else 'apps/' + REPOS[app]
 
 
 def tree(app, commit):
@@ -71,7 +73,7 @@ def tree(app, commit):
 
 
 def revisions():
-    return {app: output('git', 'log', '-1', '--first-parent', '--format=%H', '--', folder(app)) for app in APPS}
+    return {app: output('git', 'log', '-1', '--first-parent', '--format=%H', '--', folder(app)) for app in PARTS}
 
 
 def pointed_here(name, data):
@@ -114,10 +116,10 @@ def tested(published):
     """Use each app's newest version once its checks pass. Until then, keep the published one."""
     versions = revisions()
     # The same content under another commit is not a new version.
-    for app in APPS:
+    for app in PARTS:
         if app in published and tree(app, published[app]) == tree(app, 'HEAD'):
             versions[app] = published[app]
-    waiting = [app for app in APPS if versions[app] != published.get(app)]
+    waiting = [app for app in PARTS if versions[app] != published.get(app)]
     results = {}
     deadline = time.monotonic() + WAIT
     while True:
@@ -166,7 +168,8 @@ def package(target, versions, transform=lambda name, data: data):
     original = packaging.release
     packaging.release = release
     try:
-        packaging.build(target, lambda name, data: transform(name, pointed_here(name, data)))
+        door = [(name.removeprefix(FRONT_DOOR + '/'), data) for name, data in contents(FRONT_DOOR, versions[FRONT_DOOR])]
+        packaging.build(target, lambda name, data: transform(name, pointed_here(name, data)), door)
     finally:
         packaging.release = original
 

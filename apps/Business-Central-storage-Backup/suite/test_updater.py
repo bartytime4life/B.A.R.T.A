@@ -188,6 +188,47 @@ class Updates(unittest.TestCase):
         self.assertFalse((self.base / 'Employee Portal/Install.cmd').exists())
         self.assertTrue((self.base / 'Payroll/Install.cmd').exists())
 
+    def test_front_door(self):
+        """Packages from B.A.R.T.A also have the page that opens every app."""
+        def check(code, release):
+            (_, tag, url, _), blob = self.package()
+            state['release'] = release - 1
+            state['apps'] = {**u.read(self.directory / 'installed.json')['apps'], **state['apps']}
+            u.save(self.directory / 'installed.json', state)
+            package = io.BytesIO(blob)
+            with ZipFile(package, 'a') as z:
+                z.writestr('B.A.R.T.A/server.mjs', code)
+                z.writestr('B.A.R.T.A/Launch.cmd', b'start')
+            blob = package.getvalue()
+            with patch.object(u, 'latest', return_value=(release, tag, url, u.digest(blob))), \
+                    patch.object(u, 'download', return_value=blob), patch.object(u, 'run'):
+                lines, failed = u.check(self.directory)
+            self.assertFalse(failed, lines)
+            state.update(u.read(self.directory / 'installed.json'))
+            return '\n'.join(lines)
+        state = {'apps': {}}
+        front = self.base / 'B.A.R.T.A'
+        self.assertIn('B.A.R.T.A: run the latest installer once', check(b'one', 1))
+        self.assertFalse(front.exists())
+        # What setup does: copy the folder, then enroll it.
+        source = self.base / 'package'
+        for app in u.REPOS:
+            (source / app).mkdir(parents=True)
+        (source / 'B.A.R.T.A').mkdir()
+        front.mkdir()
+        for folder in (source / 'B.A.R.T.A', front):
+            (folder / 'server.mjs').write_bytes(b'one')
+            (folder / 'Launch.cmd').write_bytes(b'start')
+        (source / 'legacy.json').write_text('{}')
+        (source / 'updater.py').write_text('pass')
+        (source / 'suite-versions-v6.json').write_text(json.dumps(dict.fromkeys(u.REPOS, 'a' * 40)))
+        u.enroll(self.directory, {app: str(self.base / app) for app in (*u.REPOS, 'B.A.R.T.A')}, source)
+        state.update(u.read(self.directory / 'installed.json'))
+        self.assertIn('B.A.R.T.A: current', check(b'one', 2))
+        self.assertIn('B.A.R.T.A: updated', check(b'two', 3))
+        self.assertEqual((front / 'server.mjs').read_bytes(), b'two')
+        self.assertRegex(state['apps']['B.A.R.T.A']['version'], '^[a-f0-9]{40}$')
+
     def test_pre_support_enrollment(self):
         meta, blob = self.package(legacy='portal')
         with patch.object(u, 'latest', return_value=meta), patch.object(u, 'download', return_value=blob), patch.object(u, 'run'):

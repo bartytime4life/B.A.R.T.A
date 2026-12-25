@@ -29,9 +29,13 @@ Don't make a release by hand. PCs accept only releases made by the workflow. The
 
 ## Customer demo kit
 
-[Download BusinessSuiteDemoKit.zip](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip), extract the entire ZIP and open **Start here.html** in a browser. All twelve examples, for every component except Employee Portal and Product Support, work offline. BusinessSuiteUpdate.zip is the separate update package.
+[Download BusinessSuiteDemoKit.zip](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip), extract the entire ZIP and open **Start here.html** in a browser. All 13 examples, for every component except Product Support, work offline. BusinessSuiteUpdate.zip is the separate update package.
 
 The publisher reads the HTML demos, screenshots and PDF briefs from the commits listed in versions.json. If an asset moves, update the paths in `suite/demo_kit.py` and the matching links in `suite/demo-index.html`. The release checksum file covers both ZIPs.
+
+## One page for all apps
+
+Packages built in [B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A) also have its front door, a page that starts and opens every app. The installer puts it in **Start > Business Suite > B.A.R.T.A** and the updater keeps it current. Packages built here don't have it, and leave an installed one alone. It keeps no records, so it isn't in the backup.
 
 ## Product Support
 
@@ -61,7 +65,7 @@ Update Central, then run the installer once for the Training shortcut and enroll
 
 ## Compliance & Safety
 
-Run the current installer once to add Compliance & Safety to Start and enroll it for updates. Existing updaters continue servicing previously enrolled apps. Let the automatic updater bring Central current before rerunning setup. For standalone installations update Central first. Launch the restart-enabled version once. Safety then restarts after enrolled updates. Drafts belong to the shared Safety register. Use the Central Draft recovery settings to connect a private Google Drive folder.
+Run the current installer once to add Compliance & Safety to Start and enroll it for updates. Existing updaters continue servicing previously enrolled apps. Let the automatic updater bring Central current before rerunning setup. For standalone installations update Central first. Launch the restart-enabled version once. Safety then restarts after enrolled updates. The first person to open it creates the owner account. Sign back in with the same account to recover drafts. Injury forms are never kept as drafts. Use the Central Draft recovery settings to connect a private Google Drive folder.
 
 The public versions.json lists all apps. BusinessSuiteUpdate.zip carries the full list as suite-versions-v6.json, a thirteen-component suite-versions-v5.json, a twelve-component suite-versions-v4.json, an eleven-component suite-versions-v3.json, a ten-component suite-versions-v2.json, a nine-app suite-versions.json and a bootstrap versions.json for the original eight-app updater. The tag suffix identifies the bootstrap manifest. The release marker tracks every revision and GitHub's asset digest covers the complete update.
 

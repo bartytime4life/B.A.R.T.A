@@ -5,6 +5,7 @@ $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Business Suite'
 $store = Join-Path $env:USERPROFILE 'Central Storage Backups'
 $taskName = 'Central Storage Backup'
 $apps = @('Operations','Sales','Purchasing Manager','Accounting','Shipping & Receiving','Workflow','Production-demand-desk','Compliance & Safety','Continuing Education & Training','Maintenance','Payroll','Employee Portal','Product Support')
+$frontDoor = 'B.A.R.T.A'  # One page that opens every app. Not every package has it.
 $central = 'Central-storage-backup'
 $repos = @{'Product Support'='product-line-customer-support-'; 'Employee Portal'='Employee-portal'; 'Continuing Education & Training'='Continuing-Education-Training'; 'Compliance & Safety'='compliance-safety'; 'Purchasing Manager'='purchasing-manager'; 'Shipping & Receiving'='bartytime4life-Shipping---Receiving'}
 $shell = Join-Path $PSHOME 'powershell.exe'
@@ -118,6 +119,21 @@ try {
     if ($LASTEXITCODE) { throw 'Backup source verification failed.' }
     foreach ($name in $apps) {
         if ($check -notcontains "projects/$name = $($paths[$name])") { throw "Backup folder verification failed for $name." }
+    }
+    $frontSource = Join-Path $PSScriptRoot $frontDoor
+    $frontPath = Join-Path $root $frontDoor
+    if (Test-Path -LiteralPath $frontSource) {
+        # It keeps no records, so it needs no backup and no setup step of its own.
+        if (!(Test-Path -LiteralPath $frontPath)) {
+            Write-Host "Installing $frontPath"
+            $staging = Join-Path $root ('.new-' + [guid]::NewGuid().ToString('N'))
+            Copy-Item -LiteralPath $frontSource -Destination $staging -Recurse -Force
+            [IO.Directory]::Move($staging, $frontPath)
+        }
+        foreach ($file in 'server.mjs','Launch.cmd','Ensure-Node.ps1') {
+            if (![IO.File]::Exists((Join-Path $frontPath $file))) { throw "Incomplete installation at $frontPath (missing $file). Restore that folder before retrying." }
+        }
+        $paths[$frontDoor] = $frontPath
     }
     [void][IO.Directory]::CreateDirectory($menu)
     foreach ($file in 'Open-Desk.ps1','Connect-Apps.ps1') { Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $root -Force }

@@ -2,9 +2,9 @@
 
 # Who owns the next inspection?
 
-Maya owns inspection CS-0002. It was due May 11 and repeats every 30 days after closure. Follow the sample record to see why a progress note alone leaves the inspection open.
+Maya owns inspection CS-0002. It was due May 11 and repeats every 30 days after closure. Follow the sample record to see why neither a progress note nor a finished checklist closes it.
 
-**[Try the interactive example](demo.html)** · [Print the overview](brief.pdf) · [See the phone layout](compact.png)
+**[Try the interactive example](demo.html)** · [Print the overview](brief.pdf) · [See the phone layout](mobile.png)
 
 Choose **Download raw file** on the example page and open the saved HTML in your browser. Use the buttons or arrow keys on the slider to compare outcomes. The offline example uses fixed dates. The full sample app sets dates relative to the day you start it.
 

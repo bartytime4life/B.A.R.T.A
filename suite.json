@@ -1,7 +1,7 @@
 {
   "Sales": {
-    "commit": "72bbdd0c234eeff3d12a6ec311955ef8e4144735",
-    "history": 48
+    "commit": "7ad3851ba5169d18dc543865d1da1b00ae3c713f",
+    "history": 49
   },
   "production-demand-desk": {
     "commit": "8700ed87917117347b8670ab7600a44c0489d659",
@@ -28,24 +28,24 @@
     "history": 68
   },
   "Employee-portal": {
-    "commit": "b8f8234d22fa6225c61edc47f470f20fe62d5c6c",
-    "history": 10
+    "commit": "0c52cf1d08b3d511954b472ca4bed541f227650c",
+    "history": 18
   },
   "Maintenance": {
     "commit": "7d4f30ee0ea3751e412c7af494d5cb2631074208",
     "history": 15
   },
   "compliance-safety": {
-    "commit": "29ede4a566e7705db8d46b4c6ef5f55166cd98cf",
-    "history": 17
+    "commit": "36c49dbd35b8d14128c42e43f9ecb8390fc9112a",
+    "history": 18
   },
   "Continuing-Education-Training": {
     "commit": "06b5e9a9fec0e706abaa940e2d664f8612acedf7",
     "history": 24
   },
   "Business-Central-storage-Backup": {
-    "commit": "80fe4a27ea2ff2bd725c779be63c35fc4d011d25",
-    "history": 62
+    "commit": "ab1e2cb5e0212027974ef4757ca4f413bc431ba0",
+    "history": 64
   },
   "Payroll": {
     "commit": "0e5b85a37a4c1b1c6e967e3c3a0e505b146afb11",
