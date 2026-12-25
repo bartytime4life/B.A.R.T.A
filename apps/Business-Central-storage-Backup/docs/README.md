@@ -33,4 +33,4 @@
 
 **Is my data in the cloud?** Only if you turn on [a second copy](backups.md#keep-a-second-copy) or [shared drafts](drafts.md#use-them-on-another-pc).
 
-**Is this for Microsoft Business Central?** No. It looks after the eleven apps of this Business Suite.
+**Is this for Microsoft Business Central?** No. It looks after the thirteen apps of this Business Suite.

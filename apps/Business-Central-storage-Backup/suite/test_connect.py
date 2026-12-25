@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 HERE = Path(__file__).resolve().parent
-APPS = ('SALES', 'DESK', 'PURCHASING', 'SHIPPING', 'OPERATIONS', 'WORKFLOW', 'LEDGER')
+APPS = ('SALES', 'DESK', 'PURCHASING', 'SHIPPING', 'OPERATIONS', 'WORKFLOW', 'LEDGER', 'SUPPORT')
 
 
 @unittest.skipUnless(os.name == 'nt' and os.environ.get('GITHUB_ACTIONS'), "Changes the account's settings")

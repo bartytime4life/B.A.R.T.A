@@ -101,6 +101,35 @@ def validate_support(db):
     require(not db.execute("PRAGMA foreign_key_check").fetchone(), "Broken Product Support references")
 
 
+PORTAL_DB = "portal/portal.sqlite"
+PORTAL_FILES = "portal/files"
+PORTAL_TABLES = {"records"}
+
+
+def portal_source(home, env):
+    configured = env.get("PORTAL_HOME")
+    source = absolute(configured or home / "Business Suite Data/Portal") / "portal.sqlite"
+    if source.exists() or configured:
+        require(source.is_file(), f"Missing Employee Portal database at {source}")
+        return source
+
+
+def portal_paths(home, env):
+    """The records and the uploads. The portal's own dated copies beside them stay out."""
+    source = portal_source(home, env)
+    if not source:
+        return {}
+    uploads = source.with_name("files")
+    return {PORTAL_DB: source, **({PORTAL_FILES: uploads} if uploads.is_dir() else {})}
+
+
+def validate_portal(db, uploads):
+    columns = {row[1] for row in db.execute("PRAGMA table_info(records)")}
+    require({"kind", "id", "value"} <= columns, "Invalid Employee Portal schema")
+    require(uploads or not db.execute("SELECT 1 FROM records WHERE kind='file' LIMIT 1").fetchone(),
+            "Missing Employee Portal uploads")
+
+
 def sales_home(home):
     # Earlier Sales versions put a longer name before "-sales". A folder with orders in it stays in use.
     found = [path.parent for path in (*home.glob(".*-sales/sales.sqlite"), home / ".sales/sales.sqlite")
@@ -170,6 +199,10 @@ def sources(env):
     if support:
         require(not support.is_relative_to(root), "Keep Product Support outside the shared site")
         result[SUPPORT_DB] = support
+    if env.get("PORTAL_HOME"):
+        for name, path in portal_paths(Path.home(), env).items():
+            require(not path.is_relative_to(root), "Keep Employee Portal outside the shared site")
+            result[name] = path
     for name, path in result.items():
         file = name.endswith((".sqlite", ".csv", ".json"))
         require(path.is_file() if file else path.is_dir(), f"Missing {name} at {path}")
@@ -218,7 +251,7 @@ def inventory(mapping, live=False):
     return entries
 
 
-def inspect_db(path, tables, site, mode, partial=False):
+def inspect_db(path, tables, site, mode, partial=False, uploads=False):
     require(path.is_file() and path.stat().st_size > 0, f"Missing or empty database: {path}")
     flags = "?mode=rw" if mode == "clean" and "sessions" in tables else "?mode=ro&immutable=1"
     with closing(sqlite3.connect(path.as_uri() + flags, uri=True)) as db:
@@ -235,6 +268,8 @@ def inspect_db(path, tables, site, mode, partial=False):
             validate_payroll(db)
         if tables == SUPPORT_TABLES:
             validate_support(db)
+        if tables == PORTAL_TABLES:
+            validate_portal(db, uploads)
         if "settings" in tables:
             pinned = db.execute("SELECT value FROM settings WHERE key='site'").fetchone()
             # Sales and Workflow record the site the first time they start with it.
@@ -274,6 +309,8 @@ def check(mapping, entries, mode, *, partial=False):
         inspect_db(locate(PAYROLL_DB), PAYROLL_TABLES, site, mode)
     if SUPPORT_DB in entries:
         inspect_db(locate(SUPPORT_DB), SUPPORT_TABLES, site, mode)
+    if PORTAL_DB in entries:
+        inspect_db(locate(PORTAL_DB), PORTAL_TABLES, site, mode, uploads=PORTAL_FILES in entries)
     for name, tables in DATABASES.items():
         if partial and name not in entries:
             continue

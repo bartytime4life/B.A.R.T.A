@@ -1,6 +1,6 @@
 # The Business Suite
 
-![Central looks after eleven apps: Sales, Production Demand Desk, Purchasing Manager, Shipping and Receiving, Accounting, Operations, Workflow, Maintenance, Compliance and Safety, Continuing Education and Training, and Payroll](images/suite-map.png)
+![Central looks after thirteen apps: Sales, Production Demand Desk, Purchasing Manager, Shipping and Receiving, Accounting, Operations, Workflow, Maintenance, Compliance and Safety, Continuing Education and Training, Payroll, Employee Portal, and Product Support](images/suite-map.png)
 
 Each app does one job, keeps its own records and works alone. Central doesn't read or change what is inside them. It installs, copies and updates them.
 
@@ -21,6 +21,8 @@ These are the places unless you chose others. "Program folder" is the app's own 
 | [Compliance & Safety](https://github.com/bartytime4life/compliance-safety) | `Business Suite Data\Safety` in your user folder | `SAFETY_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
 | [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training) | `Business Suite Data\Training` in your user folder | `TRAINING_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
 | [Payroll](https://github.com/bartytime4life/Payroll) | `Business Suite Data\Payroll` in your user folder | `PAYROLL_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
+| [Employee Portal](https://github.com/bartytime4life/Employee-portal) | `Business Suite Data\Portal` in your user folder | `PORTAL_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
+| [Product Support](https://github.com/bartytime4life/product-line-customer-support-) | `Business Suite Data\Support` in your user folder | `SUPPORT_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
 
 > [!IMPORTANT]
 > Settings must be Windows user variables. One that you type into a PowerShell window is invisible to the daily backup.
@@ -29,13 +31,13 @@ These are the places unless you chose others. "Program folder" is the app's own 
 
 Sales sends a confirmed order to Demand Desk. Desk works out what to build and what is short. Purchasing buys it, Shipping & Receiving books it in and ships the result, and Accounting invoices. Operations checks that their records agree, and Workflow turns what is left into tasks. [Follow one with pictures](https://github.com/bartytime4life/Sales/blob/main/docs/suite.md).
 
-Maintenance, Compliance & Safety, Training and Payroll keep separate records. They can send a task to Workflow.
+Maintenance, Compliance & Safety, Training and Payroll keep separate records. They can send a task to Workflow. Product Support does too, and shows the order and delivery behind a customer's case. Employee Portal is the page your staff start from. It links to the other apps but exchanges no records with them.
 
 ## Apps that share a folder
 
-Demand Desk, Purchasing, Shipping and Accounting can share one folder, such as `C:\SiteData`. Sales, Operations and Workflow read it.
+Demand Desk, Purchasing, Shipping and Accounting can share one folder, such as `C:\SiteData`. Sales, Operations, Workflow and Product Support read it.
 
-**On a new PC, choose Start > Business Suite > Connect the apps** before you open the apps for the first time. It asks for a folder, the business name and the time zone, and points all seven apps at it. If an app already has records, it lists the files to move and changes nothing. [What to do next](../suite/README.md#connect-the-apps). No shortcut? Run the current installer once.
+**On a new PC, choose Start > Business Suite > Connect the apps** before you open the apps for the first time. It asks for a folder, the business name and the time zone, and points all eight apps at it. If an app already has records, it lists the files to move and changes nothing. [What to do next](../suite/README.md#connect-the-apps). No shortcut? Run the current installer once.
 
 To do it by hand, use the [connection guide](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md). Each app has a setting that ends in `_DATA_ROOT`, and they must all name the same folder.
 
@@ -49,6 +51,7 @@ You don't have to open them all at once. An app has no database until its first 
 - **Compliance & Safety.** The register can hold sensitive notes about people. Check [who can read your copies](security.md). It has no sign-in, so keep it on one PC.
 - **Continuing Education & Training.** Backups contain transcripts and scrambled passwords. Central remembers the folder in `training-home.json`. Review that file before you move the data.
 - **Payroll.** Backups contain names, wages and tax details, and are not encrypted. That includes every second copy, so check [who can read them](security.md) first. If you set `PAYROLL_HOME`, make it a Windows user variable. It keeps no drafts.
-- **Product Support.** The suite doesn't install or update it yet, so it isn't in the table above. If you run your own copy, its records in `Business Suite Data\Support` are in the daily backup. The program isn't. Backups contain customer contact details and messages, and are not encrypted. If you set `SUPPORT_HOME`, make it a Windows user variable.
+- **Employee Portal.** Central copies its database and the pictures and files people uploaded. The portal also keeps 14 daily copies of its own, which stay out of the ZIP. Backups contain staff contact details, requests, reports and scrambled passwords, and are not encrypted, so check [who can read them](security.md) first. If you set `PORTAL_HOME`, make it a Windows user variable. It keeps no drafts.
+- **Product Support.** Backups contain customer contact details and messages, and are not encrypted. Its own records stay outside the shared folder. If you set `SUPPORT_HOME`, make it a Windows user variable. It keeps no drafts.
 
 **Next:** [install](install.md) or [remove an app](uninstall.md).
