@@ -71,14 +71,16 @@ def main():
     publish.package(package, publish.revisions())
     env = {**os.environ, 'CI': 'false', 'CENTRAL_BACKUP_ON_START': '0',
            'CMMS_USERS': json.dumps({records.LOGIN: records.PASSWORD})}  # Maintenance asks for these when it opens.
-    powershell('-File', publish.packaging.HERE / publish.SETUP, '-Package', package, '-Quiet', env=env)
+    powershell('-File', publish.packaging.HERE / publish.SETUP, '-Package', package, '-Quiet',
+               env={**env, 'CENTRAL_BACKUP_ON_START': '1'})  # Setup stops without backups. The apps would start one each.
     answer("Get-ScheduledTask 'Business Suite Updates*' | Disable-ScheduledTask | Out-Null")
     python = answer("(Get-ScheduledTask 'Central Storage Backup').Actions[0].Execute")
     root = Path(env['LOCALAPPDATA']) / 'Programs/Business Suite'
     powershell('-File', root / 'Connect-Apps.ps1', '-Quiet', '-Folder', SHARED, '-Name', 'Practice Cycles',
                '-TimeZone', 'America/Chicago', env=env)
     # Programs that a person opens now get the settings that were just saved.
-    env.update(json.loads(answer("[Environment]::GetEnvironmentVariables('User') | ConvertTo-Json")))
+    saved = json.loads(answer("[Environment]::GetEnvironmentVariables('User') | ConvertTo-Json"))
+    env.update({name: value for name, value in saved.items() if name.upper() not in os.environ})
     assert env['OPERATIONS_DATA_ROOT'] == str(SHARED), env['OPERATIONS_DATA_ROOT']
 
     def central(*args, ordinary=False):
