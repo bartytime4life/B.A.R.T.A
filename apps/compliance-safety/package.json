@@ -1,5 +1,5 @@
 {
-  "name":"compliance-safety","version":"0.2.0","private":true,"type":"module",
+  "name":"compliance-safety","version":"0.3.0","private":true,"type":"module",
   "engines":{"node":">=24"},
   "scripts":{"start":"node server.mjs","demo":"node server.mjs --demo","test":"node --test"}
 }

@@ -25,6 +25,6 @@ A few answers decide whether a case goes on the log and when OSHA has to be told
 ## Before you decide
 
 - [Try the example in a browser](../../docs/demo.html) or [print the one-page overview](../../docs/brief.pdf). Both use fictional records.
-- There is no sign-in. [Who can see what](../../docs/security.md), and [what has been tested](../../docs/development.md#what-the-checks-cover).
+- Only people an owner chooses see injuries. [Who can see what](../../docs/security.md), and [what has been tested](../../docs/development.md#what-the-checks-cover).
 - It is one of ten business apps that [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) installs, updates and backs up. [How they connect](../../docs/suite.md).
 - [How to leave](../../docs/uninstall.md), and take your records with you.

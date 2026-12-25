@@ -9,3 +9,4 @@ export function shift(day, days) {
 }
 export const kinds=['Incident','Near miss','Hazard','Inspection','Obligation','Action']
 export const priorities=['High','Medium','Low']
+export const roles={owner:'Everything, and manages accounts',injuries:'Everything, with injuries',member:'Everything except injuries'}

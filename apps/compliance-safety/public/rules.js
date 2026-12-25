@@ -20,11 +20,25 @@ const reviewDays=7 // 1904.29(b)(3)
 const hour=3600000
 
 export const daysBetween=(from,to)=>Math.round((Date.parse(to)-Date.parse(from))/86400000)
-export function addMonths(day,n) {
+export function addMonths(day,n,on) {
   const [y,m,d]=day.split('-').map(Number)
   const last=new Date(Date.UTC(y,m+n,0))
-  last.setUTCDate(Math.min(d,last.getUTCDate()))
+  last.setUTCDate(Math.min(on??d,last.getUTCDate()))
   return last.toISOString().slice(0,10)
+}
+// Months between reviews, and the days that an older version of this app would use instead.
+export const monthly={1:30,3:90,6:182,12:365}
+// Day intervals count from closing. Calendar months keep to the due date, and skip any already missed.
+export function nextDue(row,today) {
+  if(!row.months) return shift(today,row.repeat)
+  let n=row.months
+  while(addMonths(row.due,n,row.day)<=today) n+=row.months
+  return addMonths(row.due,n,row.day)
+}
+export const results={ok:'OK',problem:'Problem',na:'Not needed'}
+export function tally(items) {
+  const answered=items.filter(i=>i.result).length, problems=items.filter(i=>i.result==='problem').length
+  return answered+' of '+items.length+' answered'+(problems?', '+problems+(problems===1?' problem':' problems'):'')
 }
 // Wall-clock times are YYYY-MM-DDTHH:MM on this computer's clock.
 export const localTime=(date=new Date())=>localDay(date)+'T'+date.toTimeString().slice(0,5)
@@ -71,11 +85,20 @@ export function trainingStatus(person,course,certificates,today) {
   return {state:!expires||expires>shift(today,30)?'current':expires<today?'expired':'expiring',needed,expires,id:held.id,date:held.date}
 }
 
+// The same, for someone listed in the Training app. A pass counts through its renewal date.
+export function outsideStatus(person,course,today) {
+  const held=person.courses.find(c=>c.id===course)
+  if(!held) return {state:'none',needed:false}
+  if(!held.passed) return {state:'missing',needed:true}
+  const expires=held.until
+  return {state:!expires||expires>shift(today,30)?'current':expires<today?'expired':'expiring',needed:true,expires,date:held.passed}
+}
+
 // Incidents where nobody has recorded yet whether someone was hurt.
 export const unchecked=rows=>rows.filter(r=>r.kind==='Incident'&&!r.case)
 
 // What the injury log, training and chemical pages need from someone.
-export function notices({rows,events,library,today},now=new Date()) {
+export function notices({rows,events,library,today,user,outside},now=new Date()) {
   const list=[], add=(level,page,text,id)=>list.push({level,page,text,id})
   for(const row of rows) for(const event of row.case?.severe??[]) {
     const {state,due}=severeStatus(row.case,event,now)
@@ -83,7 +106,7 @@ export function notices({rows,events,library,today},now=new Date()) {
       (state==='late'?'OSHA report is late: ':'Report to OSHA: ')+severeKinds[event.kind].toLowerCase()+' on '+row.id+', due '+
       new Date(due).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}),row.id)
   }
-  const waiting=unchecked(rows)
+  const waiting=user?.injuries===false?[]:unchecked(rows)
   // Seven calendar days run from when the record was opened, the first day anyone here knew.
   const late=waiting.filter(r=>{
     const opened=events.findLast(e=>e.id===r.id)?.at
@@ -92,7 +115,8 @@ export function notices({rows,events,library,today},now=new Date()) {
   if(waiting.length) add(late?'late':'soon','injuries',waiting.length+(waiting.length===1?' incident needs':' incidents need')+
     ' an injury check'+(late?', '+late+' for more than 7 days':''),waiting.length===1?waiting[0].id:null)
   const people=library.people.filter(p=>!p.archived)
-  const states=library.courses.filter(c=>!c.archived).flatMap(c=>people.map(p=>trainingStatus(p,c,library.certificates,today)))
+  const states=(outside?(outside.people??[]).flatMap(p=>outside.courses.map(c=>outsideStatus(p,c.id,today)))
+    :library.courses.filter(c=>!c.archived).flatMap(c=>people.map(p=>trainingStatus(p,c,library.certificates,today))))
     .filter(s=>s.needed).map(s=>s.state)
   const gaps=states.filter(s=>['missing','expired'].includes(s)).length, ending=states.filter(s=>s==='expiring').length
   if(gaps) add('late','training',gaps+(gaps===1?' training record is':' training records are')+' missing or expired')
