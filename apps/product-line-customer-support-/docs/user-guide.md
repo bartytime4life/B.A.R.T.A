@@ -5,6 +5,7 @@
 1. **Settings → Your business → Edit.** Enter your name, working hours, closed days and how fast you want to send a first reply. The starting values are only a suggestion: 2 working hours for urgent cases, 4 for high, 9 for normal and 18 for low.
 2. **Products.** Add a product line, then its products. If you have a list, use **Import**.
 3. **Settings → Team.** Add an account for each person. Ask them to change their first password.
+4. **Settings → Your account → Make a recovery code.** For owners. If you forget your password, choose **Forgot your password?** on the sign-in page and enter the code. It works once, so make a new one afterwards. Write the code down with your username and lock it away, not on this computer. Anyone who has both can sign in as you. Without a code or a second owner, nobody can let you back in.
 
 | Role | Can do |
 | --- | --- |

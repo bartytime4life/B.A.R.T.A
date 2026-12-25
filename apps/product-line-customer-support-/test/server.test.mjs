@@ -116,3 +116,43 @@ test('records stay out of synced folders',()=>{
   for(const path of ['OneDrive - Shop','Dropbox','My Drive']) assert.throws(()=>dataHome({SUPPORT_HOME:join(tmpdir(),path,'x')},false),/synced/)
   assert.throws(()=>dataHome({SUPPORT_HOME:'here'},false),/full path/)
 })
+test('a recovery code lets the only owner back in, once, and nobody without it',async t=>{
+  const store=openStore(), url=await listen(t,store)
+  const [owner,desk,helper,stranger]=Array.from({length:4},()=>client(url)), next='a new battery staple'
+  await owner({action:'setup',login:'Olive',password})
+  await owner({action:'invite',login:'helper',password,role:'agent'})
+  await helper({action:'login',login:'helper',password})
+  await helper({action:'recovery',current:password},403)
+  await stranger({action:'recovery',current:password},401)
+  // A screen left open is not enough to make a code.
+  await owner({action:'recovery'},400)
+  await owner({action:'recovery',current:'a wrong password'},401)
+  assert.equal((await owner()).recovery,null)
+  const first=(await owner({action:'recovery',current:password})).reply.code
+  const code=(await owner({action:'recovery',current:password})).reply.code
+  assert.match(code,/^([0-9a-f]{4}-){4}[0-9a-f]{4}$/)
+  assert.ok(Date.parse((await owner()).recovery))
+  assert.equal((await helper()).recovery??null,null)
+  assert.ok(!JSON.stringify([await owner(),await owner(null,200,'/api/activity'),store.db.prepare('SELECT * FROM recovery').all()]).includes(code))
+  for(const x of [{code:first},{code:''},{},{code,login:'helper'},{code,login:'nobody'}]) await stranger({action:'recover',login:'olive',password:next,...x},401)
+  await stranger({action:'recover',login:'olive',code,password:'short'},400)
+  assert.equal((await stranger()).user,null)
+  await desk({action:'recover',login:'OLIVE',code:' '+code.toUpperCase().replaceAll('-',' '),password:next})
+  assert.equal((await desk()).user.role,'owner')
+  assert.equal((await desk()).recovery,null)
+  assert.equal((await owner()).user,null,'the old sign-in has ended')
+  await stranger({action:'login',login:'olive',password},401)
+  await stranger({action:'recover',login:'olive',code,password:'yet another password'},401)
+  assert.equal((await stranger({action:'login',login:'olive',password:next})).state.user.login,'olive')
+})
+test('turning an owner off cancels their recovery code',async t=>{
+  const url=await listen(t,openStore()), [owner,second,stranger]=Array.from({length:3},()=>client(url))
+  await owner({action:'setup',login:'olive',password})
+  await owner({action:'invite',login:'second',password,role:'owner'})
+  await second({action:'login',login:'second',password})
+  const code=(await second({action:'recovery',current:password})).reply.code
+  await owner({action:'toggle',login:'second',active:false})
+  await stranger({action:'recover',login:'second',code,password},401)
+  await owner({action:'toggle',login:'second',active:true})
+  await stranger({action:'recover',login:'second',code,password},401)
+})
