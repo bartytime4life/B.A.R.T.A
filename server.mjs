@@ -47,7 +47,7 @@ export function serve(store,demo,outside=null) {
       if(outside && req.method==='GET' && req.url==='/api/training')
         return who()?send(200,await outside()):send(401,{error:'Sign in again.'})
       if(req.url!=='/api' || !['GET','POST'].includes(req.method)) return send(404,{error:'Unknown route.'})
-      let user=who()
+      let user=who(), code
       if(req.method==='POST') {
         if(req.headers.origin!=='http://'+host || req.headers['content-type']!=='application/json')
           return send(403,{error:'Use the Safety page.'})
@@ -59,7 +59,7 @@ export function serve(store,demo,outside=null) {
         }
         const p=JSON.parse(raw)??{}
         if(demo) await store.write(p)
-        else if(p.action==='setup' || p.action==='login') session(user=await accounts[p.action](p))
+        else if(['setup','login','recover'].includes(p.action)) session(user=await accounts[p.action](p))
         else if(p.action==='logout') {
           session(null)
           user=null
@@ -69,7 +69,8 @@ export function serve(store,demo,outside=null) {
           if(p.action==='password') {
             await accounts.password(p,user)
             session(user)
-          } else {
+          } else if(p.action==='recovery') code=await accounts.code(p,key)
+          else {
             if(['invite','reset','access','toggle'].includes(p.action)) await accounts.manage(p,key)
             else await store.write(p,user)
             user=who()
@@ -79,7 +80,8 @@ export function serve(store,demo,outside=null) {
       if(!user) return send(200,{user:null,setup:accounts.empty()})
       const state=store.read()
       send(200,{...(user.injuries?state:withoutInjuries(state)),demo,user,linked:Boolean(outside),
-        ...(!demo && {drafts:draftOwner(user),team:user.role==='owner'?accounts.team():[]})})
+        ...(!demo && {drafts:draftOwner(user),team:user.role==='owner'?accounts.team():[],
+          recovery:user.role==='owner'?accounts.recovery(user.login):null,...(code && {code})})})
     } catch(e) {
       if(e instanceof Invalid) return send(e.status,{error:e.message})
       if(e instanceof SyntaxError) return send(400,{error:'Invalid request.'})
@@ -105,14 +107,13 @@ if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
   }
   if(!demo && !isAbsolute(home)) throw Error('Use an absolute SAFETY_HOME.')
   if(!demo) mkdirSync(home,{recursive:true,mode:0o700})
+  if(process.argv.includes('--forget-accounts')) {
+    console.error('This command was removed, because anyone who uses this computer could take over the injury log. Nothing has changed.\n'+
+      'Use your recovery code, or ask another owner: https://github.com/bartytime4life/compliance-safety/blob/main/docs/security.md#forgotten-passwords')
+    process.exit(1)
+  }
   const store=openStore(demo?':memory:':join(home,'safety.sqlite'),demo?{}:process.env)
   if(demo) await seed(store)
-  if(!demo && process.argv.includes('--forget-accounts')) {
-    store.accounts.clear()
-    store.close()
-    console.log('Every account is removed. The records are kept. Open the app and create an owner.')
-    process.exit()
-  }
   const port=Number(process.env.SAFETY_PORT || (demo?4411:4410))
   const server=serve(store,demo,demo?null:training(process.env))
   if(!demo) watchUpdates('Compliance & Safety',{busy:()=>server.suiteBusy()})(server)

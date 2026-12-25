@@ -1,5 +1,5 @@
 import {kinds,priorities,shift} from './domain.js'
-import {account,caseSection,checklistSection,chemicals,esc,fmt,forms,injuries,logCsv,signIn,training} from './pages.js'
+import {account,alone,caseSection,checklistSection,chemicals,esc,fmt,forms,injuries,logCsv,recover,recoveryCode,signIn,training} from './pages.js'
 import {notices,results} from './rules.js'
 
 const $=s=>document.querySelector(s)
@@ -50,7 +50,7 @@ function render(){
   $('#add').hidden=['training','chemicals'].includes(page)
   $('#page').hidden=!['injuries','training','chemicals'].includes(page)
   $('#export').hidden=!['register','log'].includes(page)
-  $('#notices').innerHTML=notices(state).filter(n=>page==='register'||n.page===page).map(n=>
+  $('#notices').innerHTML=(alone(state)?'<button data-recovery>You are the only owner. Make a recovery code, in case you forget your password</button>':'')+notices(state).filter(n=>page==='register'||n.page===page).map(n=>
     `<button class="${n.level}" ${n.id?`data-id="${n.id}"`:`data-page="${n.page}"`}>${esc(n.text)}</button>`).join('')
   if(page==='log') {
     $('#events').innerHTML=timeline(state.events)
@@ -178,7 +178,9 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button')
   if(!b) return
   if(b.dataset.page) return show(b.dataset.page)
-  if(b.id==='account') return panel(account(state))
+  if(b.dataset.gate) return $('#gate').innerHTML=(b.dataset.gate==='forgot'?recover:signIn.bind(null,false))($('#gate [name=login]').value)
+  if(b.id==='written') return modal.close()
+  if(b.id==='account' || b.dataset.recovery!==undefined) return panel(account(state))
   if(b.dataset.account) return manage({action:b.dataset.account,login:b.dataset.login,active:b.dataset.active==='yes'})
   if(b.dataset.source) return newRecord(b.dataset.source,b.dataset.title)
   if(b.dataset.form) return openForm(b.dataset.form,b.dataset.form==='year'?year:b.dataset.record,b.dataset.severe)
@@ -223,13 +225,13 @@ gate.onclose=()=>{if(gate.innerHTML) gate.showModal()}
 gate.onsubmit=async e=>{
   e.preventDefault()
   if(busy) return
-  const {login,password,again}=Object.fromEntries(new FormData(e.target)), action=e.submitter.value
+  const {login,password,again,code}=Object.fromEntries(new FormData(e.target)), action=e.submitter.value
   const alert=gate.querySelector('[role=alert]')
   if(action==='setup' && password!==again) return alert.textContent='The two passwords differ.'
   busy=true
   alert.textContent='Signing in…'
   try{
-    const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,login,password})})
+    const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,login,password,code})})
     const data=await res.json()
     if(!res.ok) throw Error(data.error)
     // Keep the old version number, so a save still notices changes made meanwhile.
@@ -251,6 +253,11 @@ async function manage(change){
       return location.reload()
     }
     render()
+    if(state.code) {
+      panel(recoveryCode(state.code,state.user.login))
+      delete state.code
+      return
+    }
     panel(account(state))
     $('#warning').textContent='Saved.'
   }catch(e){$('#warning').textContent=e.message}

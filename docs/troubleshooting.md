@@ -18,7 +18,8 @@
 | --- | --- |
 | **Create the owner account**, but you already have records | The app now has sign-in. Your records are still there. The owner account opens them |
 | **Check the username and password.** | They are for this app, not for Windows or Workflow. [Forgotten?](security.md#forgotten-passwords) |
-| **Wait a minute before trying again.** | Too many wrong passwords |
+| **Check the username and recovery code.** | The code works once, and only the newest one works. [What else can help](security.md#forgotten-passwords) |
+| **Wait a minute before trying again.** | Too many wrong passwords or codes |
 | **Signed in. Save again.** | Your session had ended. What you typed is still in the form |
 | There is no **Injury log** | [An owner decides who sees it](security.md#accounts) |
 | **Register changed. Reload and review before retrying.** | Another tab saved first. Copy your text, reload the page and enter it again |
