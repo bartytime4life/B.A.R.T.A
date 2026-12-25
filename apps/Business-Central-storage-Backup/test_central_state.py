@@ -76,6 +76,26 @@ class CentralRecovery(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "checksum"):
             live.validate(root / "data", info)
 
+    def test_replacement_scripts_without_credentials(self):
+        folder = self.root / "Barta Training"
+        folder.mkdir()
+        (folder / "Open-Training.ps1").write_text("# this PC's launcher")
+        (folder / "TrainingLink.xml").write_text("excluded")
+        private = self.root / "Business Suite/Private"
+        private.mkdir(parents=True)
+        (private / "Start-Suite.ps1").write_text("# this PC's startup")
+        for name in ("Maintenance.xml", "Sales-Export.xml", "Suite-status.json"):
+            (private / name).write_text("excluded")
+        package, info = self.archive()
+        live.unpack(package, self.root / "replacement")
+        base = self.root / "replacement/data/central"
+        self.assertEqual([p.name for p in (base / "training-startup").iterdir()], ["Open-Training.ps1"])
+        self.assertEqual([p.name for p in (base / "startup").iterdir()], ["Start-Suite.ps1"])
+        for name in central_state.REPLACEMENT:
+            self.assertEqual((base / "program" / name).read_bytes(), (central_state.HERE / name).read_bytes())
+        # Neither an old archive nor a PC without these scripts is refused.
+        self.assertFalse([name for name in info["central_files"] if "Start-Suite" in name or "Open-Training" in name])
+
     def test_missing_sources(self):
         _, info = self.archive()
         with self.assertRaisesRegex(ValueError, "Previously protected Central"):

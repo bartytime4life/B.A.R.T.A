@@ -87,6 +87,7 @@ New Windows live backups include **data/central**. Use **python live.py restore*
 | registration.json | Original locations, protected sources and relevant environment paths for review |
 | updates and suite | Suite enrollment, installed updater and Demand Desk launcher |
 | monitor and startup | Monitor registration and the suite's startup and Sales sync scripts, when installed |
+| training-startup | This PC's Training launcher, without its sign-in, when installed |
 | tasks | XML for Central Storage Backup, the current user's Business Suite Updates and Business Suite startup and Sales sync jobs, when registered |
 
 The live backup uses SQLite's online backup API for history and verifies the database and event links. A missing previously protected task, registration or history database stops publication. Check the reported missing item before changing any configuration. Unposted draft records remain in **data/drafts**. The recovery set excludes old ZIPs, staging folders, locks, unrelated jobs, temporary login tests, private sign-in exports, service tokens and encryption keys. Treat the ZIP as confidential. Configured secondary destinations receive the same contents.
@@ -110,4 +111,31 @@ For the same account and original paths, run the following only after reviewing 
 .\Central-Tasks.ps1 -Mode RestoreDisabled -Directory $tasks
 ~~~
 
-Existing jobs are preserved. Missing jobs are created disabled. Review them in Task Scheduler before enabling the ones you need. Run a fresh backup and test recovery before resuming normal use. On a new Windows account or changed installation path, use the current suite installer for backup and update jobs, remap registration paths, and recreate any custom startup integration for the new account. The XML is specific to the original user and paths.
+Existing jobs are preserved. Missing jobs are created disabled. Review them in Task Scheduler before enabling the ones you need. Run a fresh backup and test recovery before resuming normal use. On a new Windows account or changed installation path, use the current suite installer for backup and update jobs, remap registration paths, and [set up the sign-in start again](#start-the-apps-at-sign-in-on-a-new-pc). The XML is specific to the original user and paths.
+
+### Start the apps at sign-in on a new PC
+
+Optional. It opens every installed app when you sign in to Windows, and keeps the Sales list for Workflow fresh if you use that sync. Saved passwords don't move between PCs, so enter them again. Do this after the records are back and each app opens from **Start > Business Suite**.
+
+In Windows PowerShell, as the Windows user who uses the apps, from the installed Central folder:
+
+~~~powershell
+.\Register-SuiteAccess.ps1 -Name Maintenance
+.\Register-SuiteAccess.ps1 -Name Startup
+.\Start-Suite.ps1 -Once
+~~~
+
+The first asks for the user name and password that Maintenance should accept. `Startup` makes the task **Business Suite - Startup and Sales sync**, turned off. An earlier script is kept as `Start-Suite.ps1.previous`. The last command opens the apps once and shows which are open and what is in the way of the others.
+
+Skip what you don't use:
+
+| Command | What it lets the app do |
+| --- | --- |
+| `.\Register-SuiteAccess.ps1 -Name Maintenance-Link` | Maintenance sends tasks to Workflow. Enter a Workflow account. |
+| `.\Register-SuiteAccess.ps1 -Name Safety-Link` | The same for Compliance & Safety |
+| `.\Register-SuiteAccess.ps1 -Name TrainingLink` | The same for Training. That Workflow account needs the site admin duty. |
+| `.\Register-SuiteAccess.ps1 -Name Sales-Export` | The sync reads Sales orders. Enter a Sales account that can only view. It also needs `Sync.ps1` and `Publish.mjs` from the recovered `startup` folder in `%LOCALAPPDATA%\Business Suite\Private`. Review the paths and the site inside them first. |
+
+These commands reset no password in any app and never replace a saved sign-in. Each file opens only for this Windows account on this PC, and backups leave it out.
+
+When `-Once` shows every app open, turn the task on in Task Scheduler and sign in to Windows again to check it. It tries four times to open the apps and then only watches, so an app you close stays closed. If the task itself stops, Windows starts it again within five minutes. The result is in `Suite-status.json` in the private folder. To go back, turn the task off and rename the `.previous` script.

@@ -438,7 +438,7 @@ try {
       await p.locator("#network").waitFor();
       assert.deepEqual(await faint(p), [], login);
       const pages = await p
-        .locator("aside button[title]")
+        .locator("aside button[title]:not(suite-menu button)")
         .evaluateAll((all) => all.map((b) => b.title));
       // A supplier has one page and no menu.
       assert.ok(login === "avery" || pages.length > 20);
