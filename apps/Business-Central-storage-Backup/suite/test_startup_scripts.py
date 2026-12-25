@@ -41,7 +41,8 @@ class Startup(unittest.TestCase):
         updates = self.base / 'Programs/Business Suite/Updates'
         updates.mkdir(parents=True)
         (updates / 'installed.json').write_text(json.dumps({'apps': self.apps}))
-        self.env = {k: v for k, v in os.environ.items() if not k.endswith(('_HOME', '_DATA_ROOT'))}
+        # PowerShell 7 lists its own modules there, and Windows PowerShell can't load them.
+        self.env = {k: v for k, v in os.environ.items() if not k.endswith(('_HOME', '_DATA_ROOT')) and k.upper() != 'PSMODULEPATH'}
         self.env.update(LOCALAPPDATA=str(self.base), USERPROFILE=str(self.base), WORKFLOW_DATA_ROOT=str(self.site), PORT='1')
         for app in ('PAYROLL', 'PORTAL'):
             (self.base / app).mkdir()

@@ -23,7 +23,7 @@ if ($Name -eq 'Startup') {
     $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
     # Central-Tasks.ps1 checks this exact command when it backs the task up.
     $command = '-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "' + $target + '"'
-    $action = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $command -WorkingDirectory $dir
+    $action = New-ScheduledTaskAction -Execute (Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe') -Argument $command -WorkingDirectory $dir
     # The second one brings it back within five minutes if it stops. A running copy is left alone.
     $triggers = (New-ScheduledTaskTrigger -AtLogOn -User $sid), (New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Minutes 5))
     $principal = New-ScheduledTaskPrincipal -UserId $sid -LogonType Interactive -RunLevel Limited

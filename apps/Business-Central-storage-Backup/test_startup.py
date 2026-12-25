@@ -51,7 +51,7 @@ class Startup(unittest.TestCase):
             else:
                 runtime = "node"
                 for path in base.iterdir():
-                    if path.is_file() and path.suffix in (".mjs", ".cjs", ".js", ".sql"):
+                    if path.is_file() and (path.suffix in (".mjs", ".cjs", ".js", ".sql") or path.name == "suite-menu.json"):
                         shutil.copyfile(path, root / path.name)
                 for name in ("src", "core", "desk", "docs/alignment", "assets"):
                     if (base / name).is_dir():
