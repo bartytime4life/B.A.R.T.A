@@ -117,6 +117,8 @@ td .muted { white-space:nowrap }
 .badge::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; opacity:.85 }
 .verified,.good { background:#e3f4eb; color:#17674a }
 .late,.invalid { background:#fce9e5; color:#a23824 }
+.more { margin:28px 0 4px }
+.info-card .link { flex:none; white-space:nowrap }
 .foot { padding:14px 22px; font-size:12px; color:var(--dim) }
 .empty { padding:45px 25px; text-align:center; max-width:530px; margin:auto }
 .empty p { margin:9px auto 18px; color:var(--dim) }
@@ -326,7 +328,7 @@ input[type=checkbox] { width:17px; height:17px; flex:none; accent-color:var(--ac
 .counts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px }
 .counts div { padding:10px 12px; border-radius:10px; background:var(--page); overflow-wrap:anywhere }
 .counts b { display:block; font-size:18px; letter-spacing:-.025em }
-.badge.linked,.badge.exported { background:#e5f5ea; color:#126348 }
+.badge.linked,.badge.shared,.badge.exported { background:#e5f5ea; color:#126348 }
 .filters { flex-wrap:wrap }
 @media (max-width:420px) {
   .counts div { padding:8px }

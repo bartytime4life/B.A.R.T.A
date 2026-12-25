@@ -10,7 +10,7 @@
 The rest is optional:
 
 - [Let other apps send tasks](#let-other-apps-send-tasks), for Maintenance, Compliance & Safety and Training
-- [Add a Sales export](#add-a-sales-export), for orders that have not reached production
+- [Add a Sales export](#add-a-sales-export), for orders that have not reached production, with an older Sales
 - [Set up Ask Qwen](#set-up-ask-qwen), an assistant that runs on your own computer
 - [Save a nightly Operations report](#save-a-nightly-operations-report)
 
@@ -71,6 +71,7 @@ Open **Connections** and select **Refresh**.
 | --- | --- | --- |
 | **Files verified** | The app’s files are complete and unchanged | Check that the date is recent. Workflow checks the files, not whether the app is running |
 | **Linked via Desk** | Sales orders are arriving through Demand Desk | Nothing |
+| **List shared** | Sales keeps its list of confirmed orders that wait to be sent | Nothing |
 | **Export loaded** | Your [Sales export](#add-a-sales-export) was read | Replace it when Sales changes |
 | **Computed here** | Workflow ran the Operations checks itself | Nothing. This is normal without a saved report |
 | **No files** | This app has not published anything | Turn on publishing in that app, or ignore it if you do not use the app |
@@ -97,7 +98,7 @@ Every task belongs to a duty, such as Buyer or Receiver. **My work** shows the t
 | **Planner** | Changed requirements and customer returns |
 | **Sales / requester** | Delivery promises, bookings and what a customer wants done with a return |
 | **Buyer** | Requesting parts, sending orders, chasing late deliveries and settling damaged goods |
-| **Purchase approver** | Requests and orders that wait for a decision |
+| **Purchase approver** | Requests, orders and stock counts that wait for a decision |
 | **Receiver** | Matching what arrived to what was ordered, and stock that went back to a vendor |
 | **Shipper** | Packing, shipping and pickups |
 | **Payables clerk** | Vendor bills and credits, and checking that shipped goods were billed |
@@ -175,8 +176,14 @@ Tasks and records have an **Open** link that takes people to the right app. On t
 | Ledger | `WORKFLOW_LEDGER_URL` |
 | Production Demand Desk | `WORKFLOW_DESK_URL`, usually left out |
 | Operations | `WORKFLOW_OPERATIONS_URL`, usually left out |
+| Maintenance | `WORKFLOW_MAINTENANCE_URL` |
+| Compliance & Safety | `WORKFLOW_SAFETY_URL` |
+| Continuing Education & Training | `WORKFLOW_TRAINING_URL` |
+| Payroll | `WORKFLOW_PAYROLL_URL` |
+| Employee Portal | `WORKFLOW_PORTAL_URL` |
+| B.A.R.T.A, the page that starts every app | `WORKFLOW_BARTA_URL`, usually left out |
 
-Use each app’s HTTPS address without a slash at the end, such as `https://buy.example.internal`. Demand Desk and Operations only open on the server itself, so leave them out.
+Use each app’s HTTPS address without a slash at the end, such as `https://buy.example.internal`. Demand Desk, Operations and B.A.R.T.A only open on the server itself, so leave them out.
 
 To link back to Workflow, set `SALES_WORKFLOW_URL` for Sales, `PURCHASING_WORKFLOW_URL` for Purchasing and `TRAINING_WORKFLOW_URL` for Training to Workflow’s address. [The Business Suite](suite.md#links-between-the-apps) shows every link in one table.
 
@@ -223,6 +230,8 @@ The guides of [Maintenance](https://github.com/bartytime4life/Maintenance/blob/m
 Training checks the connection by itself after each update, and a manager can check it at any time. Workflow gives each check a separate list in memory, which works by the same rules as the real one. Its tasks never appear on the shared list, and their numbers mean nothing outside the check. The list is deleted when the check ends, or after two minutes if it was interrupted. There is nothing to clean up. If Training says that Workflow has to be updated first, [update Workflow](backup-and-updates.md#updates) and try again.
 
 ## Add a Sales export
+
+You only need this with an older Sales. The current one keeps a list of confirmed orders that have not been sent, in the `sales` part of the shared folder, and Workflow reads it by itself. **Connections** then says **List shared**, and an export is ignored.
 
 Sales orders reach Workflow by themselves once they are sent to Demand Desk. An export also covers the ones that have **not** been sent yet, so a forgotten booking becomes a task.
 

@@ -20,7 +20,9 @@ Each app publishes its own records into the shared site folder. Workflow reads f
 | `outbox/shipping` | Shipping & Receiving | Arrivals (`AV-`) and shipments (`SH-`) |
 | `outbox/ledger` | Ledger | Vendor bills for shared orders (`VI-`), payments (`PAY-`), and customer names if you share them |
 
-It can also read two extras: a report saved by Operations in `reconcile`, and [an order list exported from Sales](setup.md#add-a-sales-export).
+Sales keeps a short list of confirmed orders that wait to be sent in `sales/waiting.json`. It names no customer, product or price.
+
+Workflow can also read two extras: a report saved by Operations in `reconcile`, and, for an older Sales, [an order list exported from Sales](setup.md#add-a-sales-export).
 
 Maintenance, Compliance & Safety, and Training work differently. They publish no files and [send their tasks to Workflow](suite.md#tasks-from-other-apps) themselves.
 
