@@ -111,6 +111,7 @@ The [exit code](settings.md#exit-codes) says whether the report was made and whe
 | `findings` | The review queue |
 | `checks` | All 23 checks, with what each one could see |
 | `digest` | The evidence fingerprint |
+| `sourceDigest`, `booksDigest` | The same for the shared records alone, and for Ledger's summary of its books. There only when something beside the records was read |
 | `orders`, `dispatch`, `sales`, `returns`, `records` | The details. In the full report only |
 | `schema` | The format, `operations.report/1`. Sales and Workflow rely on it |
 

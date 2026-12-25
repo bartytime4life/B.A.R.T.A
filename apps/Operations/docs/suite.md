@@ -1,6 +1,6 @@
 # The Business Suite
 
-Operations is one of eight apps that work together. Each does one job and keeps its own records. Operations is the one that compares them. The suite installer also adds Maintenance, Compliance & Safety, and Continuing Education & Training, which Operations doesn't read.
+Operations is one of eight apps that work together. Each does one job and keeps its own records. Operations is the one that compares them. They belong to [B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A), which also has Maintenance, Compliance & Safety, Continuing Education & Training, Payroll and the Employee Portal. Operations doesn't read those five.
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/suite-map-dark.png">
@@ -15,7 +15,7 @@ Operations is one of eight apps that work together. Each does one job and keeps 
 | [Demand Desk](https://github.com/bartytime4life/production-demand-desk) | The production plan, material needs and finished goods | Sales, forecasts, material requirements and the returns it has counted |
 | [Purchasing](https://github.com/bartytime4life/purchasing-manager) | Requests, purchase orders, receipts and purchased stock | Vendors, items, stock by bin, requests, purchase orders and receipts |
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | The dock: arrivals, shipments and returns | Arrivals, shipments and both kinds of return |
-| [Ledger](https://github.com/bartytime4life/Accounting) | Bills, invoices, payments and the books | Vendor bills for shared orders, whether they are paid, and each payment |
+| [Ledger](https://github.com/bartytime4life/Accounting) | Bills, invoices, payments and the books | Vendor bills for shared orders, whether they are paid, and each payment. Also [a summary of its books](checks.md#what-ledger-says-about-its-books) |
 | **Operations** | Compares the four apps above | |
 | [Workflow](https://github.com/bartytime4life/Workflow) | A task list for the team | Nothing. It turns what Operations finds into tasks |
 | [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) | The Windows installer, updates and daily backups | Nothing. It keeps the apps current and backed up |
@@ -27,12 +27,12 @@ A check runs when the apps it compares are connected. Add an app when its job st
 | Connected to Operations | Checks that run | What you can catch |
 | --- | ---: | --- |
 | Purchasing and Demand Desk | 7 | Material nobody has requested in time, and needs that changed after ordering |
-| Purchasing and Ledger | 9 | Bills that do not match their orders, and receipts nobody has billed |
+| Purchasing and Ledger | 11 | Bills that do not match their orders, receipts nobody has billed, and books that do not add up |
 | Purchasing and Shipping & Receiving | 11 | Deliveries never booked into stock, and counts that differ |
-| Purchasing, Shipping & Receiving and Ledger | 15 | A purchase from order to payment |
-| All four | 19 | All of the above, plus shipments and packed goods against what was sold |
+| Purchasing, Shipping & Receiving and Ledger | 18 | A purchase from order to payment, and shipments nobody invoiced |
+| All four | 22 | All of the above, plus shipments and packed goods against what was sold |
 
-The full list is in [the 23 checks](checks.md). The other 4 checks wait for data that no app shares yet.
+The full list is in [the 23 checks](checks.md). The last one waits for data that no app shares yet.
 
 ## How the apps are linked
 
@@ -88,6 +88,10 @@ On Windows, this app does the housekeeping for all the others:
 It also expects every app it has ever protected to be there. If the Operations folder disappears, backups and updates stop for the whole suite, so follow [the removal guide](uninstall.md#retire-operations-and-keep-the-suite) rather than deleting the folder.
 
 ## Links between the apps
+
+**Other apps**, the button with four squares at the top of Operations, lists every app in B.A.R.T.A and shows which are open on this PC. Select an open one to go there. An item in the queue also has a button for the app where it is put right. If an app has another address, [set it](settings.md#addresses-of-the-other-apps).
+
+The B.A.R.T.A page, at [127.0.0.1:4300](http://127.0.0.1:4300/), starts Operations and the other apps from one place.
 
 Sales, Workflow and Purchasing have a shortcut that opens Operations at [127.0.0.1:4350](http://127.0.0.1:4350/). It works on the PC where Operations runs. If you use another port, set `SALES_OPERATIONS_URL`, `WORKFLOW_OPERATIONS_URL` or `PURCHASING_OPERATIONS_URL` for that app. A shortcut only opens a page. It carries no data.
 

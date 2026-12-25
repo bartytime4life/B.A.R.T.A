@@ -32,6 +32,25 @@ const views = { overview:'Shift overview', orders:'Order tracker', dispatch:'Out
 const stages = {pending:'Awaiting Desk',applied:'Acknowledged',sent:'Sent to vendor',review:'Check links',unknown:'Limited evidence'};
 const last = r => r.versions[0].values;
 const count = n => n == null ? '—' : n.toLocaleString('en-US');
+// The app where a finding is put right. R10 and R11 can come from any of them.
+const fixedIn = {R01:'purchasing',R02:'purchasing',R03:'purchasing',R04:'purchasing',R05:'ledger',R06:'ledger',R07:'ledger',R08:'ledger',
+  R09:'purchasing',R12:'ledger',R13:'ledger',R14:'ledger',R15:'purchasing',R16:'shipping',R17:'ledger',R18:'desk',
+  OPS01:'ledger',OPS02:'shipping',OPS03:'ledger',OPS04:'purchasing',OPS05:'shipping'};
+let apps=[];
+function openApp(id) {
+  const app=apps.find(a=>a.app===id);
+  return app?.url?`<a class="btn" href="${e(app.url)}" target="_blank" rel="noopener">Open ${e(app.name)} ${icon('go',14)}</a>`:'';
+}
+async function loadApps() {
+  if(offline) return;
+  try { apps=await (await fetch('/api/apps',{cache:'no-store'})).json(); } catch { apps=[]; }
+}
+function appRow(a) {
+  const state=a.problem?'':a.running===null?'On another computer':a.running?'Open':'Closed';
+  const inner=`<span class="rowText"><b>${e(a.name)}</b><small>${e(a.problem || a.about)}</small></span>
+    ${state?badge(a.running?'verified':'missing',state):''}`;
+  return a.url && a.running!==false?`<a class="appRow" href="${e(a.url)}" target="_blank" rel="noopener">${inner}${icon('go')}</a>`:`<div class="appRow">${inner}</div>`;
+}
 const sourceNames = ['desk','purchasing','shipping','ledger'];
 function options(name, all, choices, selected) {
   return `<select id="${name}" aria-label="${e(all)}"><option value="">${e(all)}</option>${choices.map(([k, label]) =>
@@ -265,7 +284,7 @@ function inspect(action,id,push=true) {
   if(action==='finding') {
     const f=report.findings[id];
     heading=f.title; sub=f.code+' / '+title(f.resolver);
-    html=`${badge(f.severity)}<p>${e(f.detail)}</p><div class="advice"><b>Next action</b><p>${e(f.action)}</p></div>
+    html=`${badge(f.severity)}<p>${e(f.detail)}</p><div class="advice"><b>Next action</b><p>${e(f.action)}</p>${openApp(fixedIn[f.code])}</div>
       ${f.refs.length?'<h3>Source records</h3>'+refs(f.refs):''}
       ${relatedLines(f.code==='OPS04'?[f.refs[0]]:f.refs.filter(r=>!f.refs.some(n=>n.startsWith('PO-')) || r.startsWith('PO-')),f.code==='R08')}
       <h3>Check coverage</h3>${checkRow(report.checks.find(c=>c.code===f.code))}`;
@@ -333,7 +352,7 @@ function inspect(action,id,push=true) {
       ...(v.lines??[]).flatMap(l=>[l.mr,l.item,l.purchase_order,l.demand_signal])].filter(Boolean))];
     const ledger=['vendor_invoice','payment'].includes(r.type);
     const reminders=ledger?report.findings.filter(f=>f.code==='R08' && f.refs.includes(r.id)).map(findingRow).join(''):'';
-    html=salesCards([r.id,...(v.sources??[])])+refs(linked)+reminders+ledgerLinks(r)+relatedLines([r.id],ledger)+'<h3>Revision history</h3>'+r.versions.map((v,i)=>`<details ${i===0?'open':''}>
+    html=openApp(r.module)+salesCards([r.id,...(v.sources??[])])+refs(linked)+reminders+ledgerLinks(r)+relatedLines([r.id],ledger)+'<h3>Revision history</h3>'+r.versions.map((v,i)=>`<details ${i===0?'open':''}>
       <summary>Revision ${v.rev} · ${e(title(v.values.status))}</summary>
       <div class="fine">${e(v.at)}<br>${e(v.batch)}</div>${valuesTable(v.values)}</details>`).join('');
   } else if(action==='feed') {
@@ -344,7 +363,7 @@ function inspect(action,id,push=true) {
       <code>outbox/${e(id)}/manifest.json</code>${f.state==='verified'?`<dl><dt>Batches</dt><dd>${f.batches}</dd>
       <dt>Current records</dt><dd>${f.records}</dd><dt>Latest change</dt><dd>${e(f.latestAt||'—')}</dd></dl>
       <h3>Published record types</h3>${f.types.map(t=>`<button class="feedRow" data-act="browse" data-id="${e(t)}">${e(title(t))} ${icon('arrow')}</button>`).join('')||empty('No batches published yet.')}`:''}
-      <p class="hint">${e({desk:'Net requirements already reflect the plan. Do not subtract stock again.',purchasing:'Receipts in Purchasing own inventory changes.',shipping:'Manual receipt matches may only be visible in Shipping.',ledger:'Current integration supports order-linked bills from the shared Ledger company. It does not represent all payables.'}[id])}</p>`;
+      <p class="hint">${e({desk:'Net requirements already reflect the plan. Do not subtract stock again.',purchasing:'Receipts in Purchasing own inventory changes.',shipping:'Manual receipt matches may only be visible in Shipping.',ledger:'Holds bills for shared orders from the connected Ledger company, not everything you owe. A separate summary says whether all unpaid bills add up and which shipments are invoiced.'}[id])}</p>`;
   } else if(action==='check') {
     const c=report.checks[id];
     heading=c.title;sub=c.code+' / '+title(c.resolver);
@@ -360,6 +379,10 @@ function inspect(action,id,push=true) {
     html=`<p>${e({needs:'These are open material needs in Demand Desk. A linked order may already exist. Check the plan before buying.',
       balance:'Balance uses each published bill once, less payments and credits. It includes disputed bills and excludes voids and drafts.',
       dock:'A manual match may only be visible in Shipping. Confirm the posting before receiving anything again.'}[id])}</p>`+(rows.map(recordRow).join('')||empty('No records to review.'));
+  } else if(action==='apps') {
+    heading='Other apps'; sub='B.A.R.T.A';
+    html=apps.length?`<p>Each link opens the app in a new tab. Nothing is sent to it. Start a closed app from <b>Start → Business Suite</b> or from the B.A.R.T.A page.</p>${apps.map(appRow).join('')}`:
+      `<p>${report.demo?'The sample opens no other apps. Connected to your own site, this lists every app in B.A.R.T.A and shows which are open.':'The list of apps could not be read. Close this panel and try again.'}</p>`;
   } else if(action==='export') {
     heading='Export review'; sub='Local downloads';
     html=`<p>${report.demo?'Illustrative sample data. ':''}${e(report.site.name)} · ${date(report.today,true)}</p>
@@ -509,9 +532,11 @@ document.addEventListener('click',ev=>{
   else if(act==='close') $('drawer').close();
   else if(act==='browse') navigate('records',id);
   else if(act==='back') previous.length?inspect(...previous.pop(),false):$('drawer').close();
+  else if(act==='apps') loadApps().then(()=>{if(report) inspect('apps');});
   else inspect(act,id);
 });
 window.addEventListener('hashchange',()=>navigate(location.hash.slice(1)||'overview'));
+loadApps();
 refresh();
 if(!offline) setInterval(()=>{
   if(report?.drive && !document.hidden && !$('drawer').open) refresh(true);

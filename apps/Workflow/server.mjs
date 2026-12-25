@@ -99,8 +99,10 @@ export function buildServer(config) {
     const { report } = found;
     const current = buildReport(snapshot,{demo});
     // Drive status and dated controls affect the report but aren't part of the four outboxes.
+    // Ledger's summary of its books has its own digest.
     const stale = !!report && !demo && (
       (report.sourceDigest ?? report.digest) !== digestOf(site.site,report.today,snapshot) ||
+      (report.booksDigest ?? null) !== (current.booksDigest ?? null) ||
       (report.controlsAsOf != null && (report.controlsAsOf !== today || report.today !== today))
     );
     // Use saved Operations findings only for matching inputs. A missing or

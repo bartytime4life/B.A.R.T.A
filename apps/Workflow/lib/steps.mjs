@@ -112,15 +112,22 @@ export function readWork(snapshot, report, { today, since, live = report }) {
   const vendorName = new Map(rows('vendor').map(v => [v.id, v.name]));
   const customerName = new Map(rows('customer').map(c => [c.id, c.name]));
   const steps = [], unclear = new Set();
-  const findings = (report?.findings ?? []).filter(f => !covered.has(f.code));
+  const findings = (report?.findings ?? []).filter(f => !covered.has(f.code) && !(f.code === 'R17' && billing(f.refs[0])));
   // Saved summaries may predate newer checks. Keep their finding history
   // separate, but respect holds found in the current verified records too.
   const holds = live === report ? findings : [...findings, ...(live?.findings ?? []).filter(f => !covered.has(f.code))];
 
+  // Ledger can say which shipments it has finished invoicing. The bundled check
+  // decides whether that answer is recent enough to use.
+  const current = live?.checks?.some(c => c.code === 'R17' && c.state !== 'unavailable');
+  const invoiced = (current && snapshot.books?.shipments?.settled) || {};
+  const uninvoiced = new Set((report?.findings ?? []).filter(f => f.code === 'R17').map(f => f.refs[0]));
+
   // `basis` is what the step depends on. A step somebody closed by hand comes
   // back only when it changes.
-  function add(kind, id, { detail, action, due = null, refs = [], basis = '', waits = [], severity = 'medium', title = kinds[kind].title, early = false }) {
-    const { duty, app, confirm } = kinds[kind];
+  function add(kind, id, { detail, action, due = null, refs = [], basis = '', waits = [], severity = 'medium', title = kinds[kind].title, early = false,
+    confirm = kinds[kind].confirm }) {
+    const { duty, app } = kinds[kind];
     const all = unique([id, ...refs]);
     steps.push({ key:kind + ':' + id, source:'step', kind, title, detail, action, app, duty, due, severity,
       confirm:!!confirm, refs:all, sales:trace.sales(all), basis:String(basis), waits, early });
@@ -332,8 +339,15 @@ export function readWork(snapshot, report, { today, since, live = report }) {
         detail:`${list(s)} packed and waiting at the dock.`,
         action:'Verify the order, destination and quantities in Shipping & Receiving before releasing the goods.' });
     }
-    if (s.kind === 'sale' && left(s) && s.shipped_date >= since) add('invoice', s.id, {
-      due:addDays(s.shipped_date, limits.shipment_without_invoice_days), refs:signals, basis:list(s),
+    if (!billing(s.id)) continue;
+    const late = uninvoiced.has(s.id), more = {
+      due:addDays(s.shipped_date, limits.shipment_without_invoice_days), refs:signals };
+    if (late || invoiced[s.id] === false) add('invoice', s.id, { ...more, title:'Invoice the shipment', confirm:false,
+      // Once it is late, Ledger outweighs an earlier decision to close this.
+      severity:late ? 'high' : 'medium', basis:list(s) + (late ? ' not invoiced' : ''),
+      detail:`${list(s)} shipped ${s.shipped_date}. Ledger still has units on it to invoice.`,
+      action:'In Ledger, open Invoices, then Shipments. Invoice what is left, or close the shipment there with a reason.' });
+    else if (invoiced[s.id] !== true) add('invoice', s.id, { ...more, basis:list(s),
       detail:`${list(s)} shipped ${s.shipped_date}.`,
       action:'Check the shipment, returns and existing invoices in Ledger, then confirm the review here. Customer invoices are private.' });
   }
@@ -377,6 +391,12 @@ export function readWork(snapshot, report, { today, since, live = report }) {
       basis:details.join(' ').replace(/\b\d+ days\b/g, 'days'), waits:[] });
   }
 
+  // Billing has a step of its own for every sale shipped since Workflow began.
+  function billing(id) {
+    const s = trace.at.SH.get(id);
+    return s?.kind === 'sale' && left(s) && s.shipped_date >= since;
+  }
+
   // May an open task be marked finished because its step is no longer listed?
   function settled(task) {
     if (task.source === 'step') {
@@ -400,6 +420,11 @@ export function readWork(snapshot, report, { today, since, live = report }) {
       if (task.refs?.some(id => id.startsWith('PAY-')) && !published('payment')) return false;
       return kinds[task.kind].reads.every(read) && !unclear.has(task.key) &&
         requiredTypes[task.kind].every(published);
+    }
+    // Ledger leaves out a shipment that somebody has to look at first.
+    if (task.kind === 'R17' && snapshot.books?.shipments) {
+      const s = trace.at.SH.get(task.refs[0]);
+      if (!s || (left(s) && invoiced[s.id] === undefined)) return false;
     }
     const evidence = report && task.kind === 'OPS05' ? live : report;
     const check = evidence?.checks?.find(c => c.code === task.kind);

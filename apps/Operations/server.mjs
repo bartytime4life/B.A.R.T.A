@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util';
 import { readProduction } from './src/reader.mjs';
 import { demoSnapshot } from './src/demo.mjs';
 import { buildReport } from './src/report.mjs';
+import { addresses, openNow } from './src/apps.mjs';
 
 const assets = new Map([
   ['/', ['index.html', 'text/html']], ['/style.css', ['style.css', 'text/css']],
@@ -15,7 +16,7 @@ const assets = new Map([
   ['/help', ['help.html', 'text/html']], ['/help.css', ['help.css', 'text/css']]
 ]);
 
-export function serverFor(getReport) {
+export function serverFor(getReport, links = []) {
   return createServer((req, res) => {
     const host = '127.0.0.1:' + req.socket.localPort;
     function send(code, mime, body) {
@@ -36,6 +37,10 @@ export function serverFor(getReport) {
     if (req.method !== 'GET') return send(405, 'text/plain', 'Read only.');
     try {
       if (req.url === '/api/report') return send(200, 'application/json', JSON.stringify(getReport()));
+      if (req.url === '/api/apps') {
+        openNow(links).then(apps => send(200, 'application/json', JSON.stringify(apps)));
+        return;
+      }
       if (!assets.has(req.url)) return send(404, 'text/plain', 'Not found.');
       const [name, type] = assets.get(req.url);
       send(200, type, readFileSync(new URL('./public/' + name, import.meta.url)));
@@ -112,7 +117,8 @@ async function main() {
     if (first.drive?.active === false || Object.values(first.feeds).some(f => f.state === 'invalid')) process.exitCode = 2;
     return;
   }
-  const server = serverFor(report);
+  // The sample apps open at other ports, so the sample links to none.
+  const server = serverFor(report, root ? addresses(process.env) : []);
   if (!values.demo) watchUpdates('Operations')(server);
   server.on('error', error => { console.error(error.message); process.exitCode = 1; });
   server.listen(port, '127.0.0.1', () => {

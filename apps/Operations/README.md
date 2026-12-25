@@ -102,7 +102,11 @@ You can also set `OPERATIONS_DATA_ROOT` or pass `--root`. The [connection guide]
   <img alt="Sales sends orders to Demand Desk. Demand Desk, Purchasing, Shipping and Receiving, and Ledger share records through one folder on the PC. Operations reads all four. Workflow turns each finding into a task. A saved daily summary goes back to Sales. Central Storage Backup installs, updates and backs up every app." src="docs/assets/suite-map-light.png" width="860">
 </picture></p>
 
-Operations compares what other apps share, so by itself it only shows the sample. You do not need all of them on day one. Purchasing and Ledger together already run 9 checks, and all four publishing apps run 19. [See what each app adds](docs/suite.md).
+Operations compares what other apps share, so by itself it only shows the sample. You do not need all of them on day one. Purchasing and Ledger together already run 11 checks, and all four publishing apps run 22. [See what each app adds](docs/suite.md).
+
+### Part of B.A.R.T.A
+
+Operations is one of the apps in [B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A), the business software suite, and still works alone. The **Other apps** button at the top lists the whole suite, shows what is open on this PC and opens it. An item in the queue has a button for the app where it is put right.
 
 ## Your data stays yours
 
@@ -145,7 +149,7 @@ The same guides are in the [wiki](https://github.com/bartytime4life/Operations/w
 - Amounts are in US dollars only.
 - It runs on one computer, without sign-in or access from other devices.
 - It reads the full history on every refresh. That suits a small business site, and [the size test](docs/verification.md#size-test) shows how it holds up as records grow.
-- 4 of the 23 checks are waiting for data that no app shares yet. The app marks them **Unavailable**.
+- 1 of the 23 checks, whether someone approved payment for their own purchase, is waiting for data that no app shares yet. The app marks it **Unavailable**.
 - The Windows suite installer is not code-signed, so Windows may ask you to confirm it.
 
 Built by [Barta AI Solutions](https://bartaaisolutions.com). Get in touch there about setup or a version for your business.

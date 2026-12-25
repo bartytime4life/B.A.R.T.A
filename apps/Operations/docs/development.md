@@ -37,6 +37,7 @@ The optional `sourceDigest` fingerprints the site, report date, four feeds and e
 | `src/sales.mjs` | Finds the lines and purchases behind a Sales order |
 | `src/report.mjs` | Builds the report the page shows, from a fixed list of fields |
 | `src/watch.mjs` | The daily summary |
+| `src/apps.mjs` | Where the other apps of B.A.R.T.A open |
 | `src/demo.mjs` | The fictional business |
 | `public/` | The page, its styles and the help page |
 | `docs/alignment/` | The contract shared with the other apps. Do not edit it here alone |

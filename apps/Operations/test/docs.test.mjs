@@ -104,12 +104,12 @@ test('the page of checks agrees with the code on roles, priorities, coverage and
 test('the number of checks for each set of apps is the number that runs', () => {
   const modules = { Purchasing: 'purchasing', 'Demand Desk': 'desk', 'Shipping & Receiving': 'shipping', Ledger: 'ledger' };
   function running(names) {
-    const { site, feeds, events } = demoSnapshot();
+    const { site, feeds, events, books } = demoSnapshot();
     for (const [name, module] of Object.entries(modules)) {
       if (!names.includes(name)) feeds[module] = { state: 'missing', batches: 0, records: 0, latestAt: null, issues: [], types: [] };
     }
     const kept = events.filter(e => feeds[e.module].state === 'verified');
-    return buildReport({ site, feeds, events: kept }, { demo: true }).checks.filter(c => c.state !== 'unavailable').length;
+    return buildReport({ site, feeds, events: kept, books }, { demo: true }).checks.filter(c => c.state !== 'unavailable').length;
   }
   const table = rows('docs/suite.md', 'Start with the apps you have');
   assert.equal(table.length, 5);

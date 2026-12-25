@@ -20,6 +20,7 @@ const days = (today, day) => (Date.parse(today) - Date.parse(day)) / 86400000;
 // Remove insignificant trailing zeroes, preserving comparisons within a millisecond.
 const instant = at => at.slice(0, 19) + '.' + at.slice(20, -1).replace(/0+$/, '');
 const sum = rows => rows.reduce((n, line) => n + BigInt(line.qty), 0n);
+const magnitude = n => n < 0n ? -n : n;
 const usd = cents => '$' + (BigInt(cents) / 100n).toLocaleString('en-US') + '.' + String(BigInt(cents) % 100n).padStart(2, '0');
 function append(map, id, entry) {
   if (!map.has(id)) map.set(id, []);
@@ -37,7 +38,11 @@ export function latest(events) {
   return Object.fromEntries([...groups].map(([type, group]) => [type, [...group.values()].map(e => e.record)]));
 }
 
-export function reconcile({ feeds, events, site, controls }, today, audit) {
+// Ledger's books only change while Ledger runs, and it then refreshes its
+// summary. After this many days, ask someone to open it instead of guessing.
+const booksDays = 7;
+
+export function reconcile({ feeds, events, site, controls, books }, today, audit) {
   const evidence = controls?.asOf === today ? controls : null;
   const verified = name => feeds[name]?.state === 'verified';
   const valid = events.filter(e => verified(e.module));
@@ -48,14 +53,14 @@ export function reconcile({ feeds, events, site, controls }, today, audit) {
   };
   const checks = [], findings = [];
   // Missing streams are not evidence of a missing business record.
-  function check(code, needs, run, partial = '') {
+  function check(code, needs, run, partial = '', full = '') {
     const { finds: title, resolver } = rules.checks[code] ?? localChecks[code];
     const missing = needs.filter(t => !available(t));
     const proof = audit?.checks[code];
     if (run && !missing.length && proof) partial = proof.complete ? '' : proof.note;
     const state = missing.length || !run ? 'unavailable' : partial ? 'partial' : 'checked';
     const note = missing.length ? 'Needs verified ' + missing.map(t => t.replaceAll('_', ' ')).join(' and ') + ' data.'
-      : partial || proof?.note || 'Checked against the latest published records.';
+      : partial || proof?.note || full || 'Checked against the latest published records.';
     checks.push({ code, title, resolver, state, note });
     if (state !== 'unavailable') run((severity, title, detail, action, ...refs) => {
       findings.push({ code, severity, title, detail, action, refs: [...new Set(refs.filter(Boolean))] });
@@ -255,15 +260,45 @@ export function reconcile({ feeds, events, site, controls }, today, audit) {
       `${name} • ${feeds[name].issues.join(' · ')}`, 'Restore the original batch or manifest in the source module and refresh.');
   } : null, present.length < ownership.modules.length ? 'Only configured outboxes with a manifest can be verified.' : '');
 
+  // Dated controls that somebody attested come first, then Ledger's own summary.
+  function shared(name, missing) {
+    if (books?.issue) return { note: 'Ledger’s summary of its books could not be used. ' + books.issue };
+    const part = verified('ledger') ? books?.[name] : null;
+    if (!part) return { note: missing };
+    const age = days(today, part.as_of);
+    if (age > booksDays || age < -1) return { note: `Ledger last checked its books on ${part.as_of}. Open Ledger, then refresh.` };
+    return { part, note: `Ledger checked its books on ${part.as_of}.` };
+  }
   const ap = evidence?.payables, inventory = evidence?.inventory;
+  const owed = shared('payables', 'Ledger has not shared whether its unpaid bills add up. Choose Read orders in Ledger’s Settings, and check that Ledger is up to date.');
   check('R12', [], ap ? flag => {
     if (ap.ledger !== ap.source) flag('high', 'Payables control differs from unpaid bills',
       'The dated control totals disagree.', 'Reconcile the complete unpaid bill list to the payables account.');
-  } : null, ap ? '' : 'Ledger does not publish the payables control balance or all unpaid bills.');
-  check('R13', [], inventory ? flag => {
+  } : owed.part ? flag => {
+    const gap = BigInt(owed.part.difference);
+    if (gap) flag('high', 'Payables control differs from unpaid bills',
+      `Accounts payable and the unpaid bills differ • It is ${usd(magnitude(gap))} ${gap > 0n ? 'more' : 'less'} than the bills add up to.`,
+      'In Ledger, look for journal entries posted straight to accounts payable. Correct them with a reversing entry.');
+  } : null, ap || owed.part ? '' : owed.note, ap ? '' : owed.note);
+  const kept = shared('inventory', 'Ledger has not shared an inventory balance. It does so when exactly one inventory account is in use and Read orders is on.');
+  const costs = new Map((records.item ?? []).map(i => [i.id, i.standard_cost]));
+  const stock = (records.stock_balance ?? []).filter(b => b.status === 'active' && b.qty > 0);
+  const uncosted = new Set(stock.filter(b => !costs.get(b.item)).map(b => b.item));
+  const readable = available('stock_balance') && available('item');
+  const valued = !inventory && kept.part && readable && !uncosted.size;
+  check('R13', [], valued ? flag => {
+    const value = stock.reduce((n, b) => n + BigInt(b.qty) * BigInt(costs.get(b.item)), 0n), balance = BigInt(kept.part.balance);
+    const gap = magnitude(value - balance), larger = value > magnitude(balance) ? value : magnitude(balance);
+    if (gap > BigInt(limits.price_tolerance_minor_units) && gap * 100n > larger * BigInt(limits.price_tolerance_percent))
+      flag('medium', 'Stock value differs from the books',
+        `Stock and the inventory account differ • Purchasing’s stock is worth ${usd(value)} at its item costs. Ledger’s account ${kept.part.account} holds ${balance < 0n ? '-' : ''}${usd(magnitude(balance))}.`,
+        'Look for receipts that are not billed yet and stock used but not yet written off in Ledger. Then compare the item costs with the bills.');
+  } : inventory ? flag => {
     if (inventory.ledger !== inventory.source) flag('high', 'Inventory control differs from stock valuation',
       'The dated control totals disagree.', 'Reconcile Purchasing valuation to the inventory account for the same date.');
-  } : null, inventory ? '' : 'Inventory ledger balances and matching valuation dates are not published.');
+  } : null, inventory ? '' : !kept.part ? kept.note : !readable ? 'Needs verified item and stock balance data from Purchasing.'
+    : uncosted.size ? `Not compared. ${uncosted.size} stocked ${uncosted.size === 1 ? 'item has' : 'items have'} no cost in Purchasing.`
+    : 'Uses Purchasing’s item costs, not average or FIFO cost. Finished goods and quantities with part units are left out. ' + kept.note);
   const sole = new Set(valid.filter(e => e.record.sole_operator === true || e.record.sole_operator_mode === true).map(e => e.id));
   const pairs = [];
   const approvers = paid.map(p => typeof p.approved_by === 'string' && p.approved_by.trim() ? p :
@@ -332,15 +367,22 @@ export function reconcile({ feeds, events, site, controls }, today, audit) {
     }
   });
   const sentSales = shipments.filter(s => s.kind === 'sale' && ['shipped', 'delivered'].includes(s.status));
-  const known = sentSales.filter(s => s.shipped_date && typeof evidence?.invoiced?.[s.id] === 'boolean');
-  check('R17', [], known.length ? flag => {
+  const settled = shared('shipments', 'Ledger has not shared which shipments are invoiced. Choose Share customers and read shipments in Ledger’s Settings, and check that Ledger is up to date.');
+  const billing = evidence?.invoiced ?? settled.part?.settled;
+  const known = sentSales.filter(s => s.shipped_date && typeof billing?.[s.id] === 'boolean');
+  // With Ledger's own answer, no shipments at all is a complete check.
+  check('R17', [], known.length || (!evidence?.invoiced && settled.part && available('shipment') && !sentSales.length) ? flag => {
     for (const s of known) {
-      if (!evidence.invoiced[s.id] && days(today, s.shipped_date) > limits.shipment_without_invoice_days)
-        flag('high', 'Sale shipment has no invoice', s.id + ' shipped on ' + s.shipped_date + '.',
-          'Confirm the shipment and check Ledger before invoicing.', s.id);
+      if (!billing[s.id] && days(today, s.shipped_date) > limits.shipment_without_invoice_days)
+        flag('high', 'Sale shipment has no invoice',
+          evidence?.invoiced ? s.id + ' shipped on ' + s.shipped_date + '.'
+            : `${s.id} shipped on ${s.shipped_date}. Ledger still has units on it to invoice.`,
+          evidence?.invoiced ? 'Confirm the shipment and check Ledger before invoicing.'
+            : 'In Ledger, open Invoices, then Shipments. Invoice what is left, or close the shipment with a reason.', s.id);
     }
-  } : null, !known.length ? 'No dated invoice evidence for shipped sales. Review billing in Ledger.'
-    : known.length < sentSales.length ? 'Only shipments with explicit invoice evidence and a ship date were compared.' : '');
+  } : null, !billing ? settled.note : !available('shipment') ? 'Needs verified shipment data.' : !known.length && sentSales.length ? 'No invoice evidence for the shipped sales. Review billing in Ledger.'
+    : known.length < sentSales.length ? 'Ledger has not answered for every shipment. Those that need checking there are left out.' : '',
+    evidence?.invoiced ? '' : settled.note);
   const returns = reviewReturns(records, (_, type) => available(type));
   check('R18', ['shipment', 'demand_signal'], flag => {
     const groups = new Map(), signals = byId(demand);

@@ -26,7 +26,7 @@ Show Operations to your team in five minutes with made-up records. Then try it o
 | **2. One bill** | Open **Bill needs a three-way review** and read the first lines aloud. 42 billed, 48 ordered and 36 received, at $98.00 against $87.00. | The bill is $60 less than the order. Would we have paid it? |
 | **3. What changed** | Select the linked order line, then **MR-1002**. The need rose from 48 to 60 the day after the order went out. | Who would have told the buyer? |
 | **4. What can leave** | Open **Outbound** and search for **DS-2002**. 30 sold, 10 shipped, 2 packed and 18 remaining. | What would you tell the customer right now? |
-| **5. How sure are we?** | Open **Checks & feeds**. All four apps are verified. Four checks read **Unavailable** and say why. | What would you still check by hand? |
+| **5. How sure are we?** | Open **Checks & feeds**. All four apps are verified. One check reads **Unavailable** and says why. | What would you still check by hand? |
 
 Stop on that last question. It shows where people are needed, which is a better ending than a perfect screen.
 

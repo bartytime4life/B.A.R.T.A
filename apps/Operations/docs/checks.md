@@ -4,10 +4,12 @@ Every check compares what one app says with what another app says. This page lis
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/check-coverage-dark.png">
-  <img alt="All 23 checks in six groups. 4 are full checks, 15 are partial with a stated limit and 4 are not available yet. The sample raises one item each for R02, R03, R15, R05, R07 and OPS01." src="assets/check-coverage-light.png" width="860">
+  <img alt="All 23 checks in six groups. 6 are full checks, 16 are partial with a stated limit and 1 is not available yet. The sample raises one item each for R02, R03, R15, R05, R07 and OPS01." src="assets/check-coverage-light.png" width="860">
 </picture></p>
 
-**19 checks run today** when all four apps are connected: 4 in full, and 15 with a limit they spell out. The other 4 wait for data that no app shares yet. The app marks them **Unavailable** and does not count them as passed.
+**22 checks run today** when all four apps are connected: 6 in full, and 16 with a limit they spell out. R14 waits for data that no app shares yet. The app marks it **Unavailable** and does not count it as passed.
+
+R12, R13 and R17 use a [summary that Ledger shares](#what-ledger-says-about-its-books). They read **Unavailable** until Ledger is up to date and connected.
 
 [Planning and buying](#planning-and-buying) · [Dock and stock](#dock-and-stock) · [Bills and payments](#bills-and-payments) · [Shipping](#shipping) · [Returns](#returns) · [Files and controls](#files-and-controls) · [Limits in numbers](#limits-in-numbers) · [By role](#by-role)
 
@@ -32,12 +34,14 @@ Every check compares what one app says with what another app says. This page lis
 | --- | --- | --- | --- |
 | **R15** Arrival with no receipt | A delivery is more than 2 days old and no posted receipt links to it. | Medium | Receiver |
 | **R16** Receipt differs from arrival | More was posted than arrived, or less than arrived undamaged. | Medium | Receiver |
-| **R13** Stock value against the books | *Unavailable.* Ledger does not share inventory balances with matching dates. | | Payables clerk |
+| **R13** Stock value against the books | Purchasing's stock, at its item costs, and Ledger's inventory account differ by more than both 1% and $5. | Medium | Payables clerk |
+| | Your own [dated control file](#additional-evidence) shows a stock value and an inventory account that differ at all. | High | Payables clerk |
 
 **What they cannot see**
 
 - **R15** cannot see a match that was made inside Shipping. Look for an existing receipt before you post another one.
 - **R16** is a full check. It compares each order line and item separately.
+- **R13** uses the cost kept on each item in Purchasing, not average or FIFO cost. It leaves out finished goods in Demand Desk and quantities with part units. If a stocked item has no cost, nothing is compared and the check reads **Unavailable**. A receipt that is not billed yet makes the two differ for a while.
 
 ## Bills and payments
 
@@ -48,10 +52,11 @@ Every check compares what one app says with what another app says. This page lis
 | **R07** Bill, order and receipt differ | A bill asks for more units than were ordered or received, its unit price is off by more than both 1% and $5, or its vendor, line or order status does not fit. | High | Payables clerk |
 | **R08** Payment differs from its bill | A payment sits on a bill that is not approved, or payments add up to more than the bill. | High | Payment approver |
 | | The payments and the bill's paid amount do not agree yet. | Medium | Payment approver |
-| **R12** Unpaid bills against the books | *Unavailable.* Ledger does not share its payables balance or its other unpaid bills. | | Payables clerk |
+| **R12** Unpaid bills against the books | Accounts payable in Ledger is not the sum of all its unpaid bills. A journal entry posted straight to that account is the usual reason. | High | Payables clerk |
 
 **What they cannot see**
 
+- **R12** is a full check. Ledger compares every unpaid bill itself and shares only the difference, so Operations never learns what you owe in total.
 - Ledger shares only the bills for shared orders. Look for an unlinked bill before you enter a new one for **R05**.
 - **R06** and **R07** accept extra charges such as freight on a linked bill, and they accept part bills. **R07** adds up every bill for the same order line.
 - **R08** cannot see approvals, refunds or payments that were not shared. A voided payment counts as nothing. Its medium item usually clears when Ledger finishes sharing, so refresh before you act. If Ledger shares no payment records at all, the check is unavailable.
@@ -63,10 +68,11 @@ Every check compares what one app says with what another app says. This page lis
 | **R18** Shipped more than was sold | More units left than the sale calls for, after the returns Demand Desk has counted. A cancelled sale calls for none. | High | Shipper |
 | **OPS05** Packed goods no longer match | A pack no longer fits a confirmed sale: the item, stock source or customer number differs, or it is more than the sale still needs. | High | Shipper |
 | **OPS01** Cancelled after it left | A sale shipment was cancelled after it was marked shipped or delivered. | High | Payables clerk |
-| **R17** Shipped but not invoiced | *Unavailable.* Customer invoices stay private to Ledger. | | Payables clerk |
+| **R17** Shipped but not invoiced | A sale left more than 5 days ago and Ledger still has units on it to invoice. | High | Payables clerk |
 
 **What they cannot see**
 
+- **R17** is a full check when Ledger has answered for every shipment. It leaves out a shipment that Ledger wants someone to check first. A shipment that someone closed in Ledger counts as settled. The invoices themselves stay private to Ledger.
 - **R18** counts only what has left. Packed and cancelled shipments do not count. It leaves out sales whose return links conflict, because **OPS02** raises those.
 - **OPS05** does not check addresses. Shipping does that at pickup. The item stays visible even when the cancelled sale no longer shows under **Outbound**.
 - **OPS01** cannot see whether the customer was invoiced or credited. Open the shipment, note the earlier quantities and look it up in Ledger. A pack that was cancelled before it left is not raised.
@@ -109,7 +115,7 @@ Every check compares what one app says with what another app says. This page lis
 | Receipt waiting for a bill | 10 days |
 | Units billed above those ordered or received | 0 |
 | Unit price against the order | More than 1% **and** more than $5.00 |
-| Shipment waiting for an invoice, once R17 can run | 5 days |
+| Shipment waiting for an invoice | 5 days |
 
 They come from the [shared contract](alignment/reconciliation.json) and are the same for every site. There is no setting for them.
 
@@ -123,15 +129,27 @@ Filter the queue by role to see only your own part.
 | Planner | R03 |
 | Receiver | R04, R15, R16, OPS02 |
 | Shipper | R18, OPS05 |
-| Payables clerk | R05, R06, R07, OPS01, OPS03 (and R12, R13, R17 when they can run) |
+| Payables clerk | R05, R06, R07, R12, R13, R17, OPS01, OPS03 |
 | Payment approver | R08 |
 | Site admin | R09, R10, R11 (and R14 when it can run) |
 
 The role is a suggestion. Operations does not know who your staff are and assigns nothing.
 
+## What Ledger says about its books
+
+Ledger keeps one small file, `books.json`, beside the records it shares. It holds three answers and none of the records behind them:
+
+| Answer | Used by | Shared after an owner chooses this in Ledger's Settings |
+| --- | --- | --- |
+| Whether all unpaid bills add up to accounts payable, and by how much not | R12 | **Read orders** |
+| The balance of the inventory account, when exactly one is in use | R13 | **Read orders** |
+| For each shipment to a customer, whether it still needs an invoice | R17 | **Share customers and read shipments** |
+
+Ledger renews it while it runs. After 7 days without news, Operations stops using it and asks you to open Ledger. A damaged file switches off these three checks and nothing else.
+
 ## Additional evidence
 
-The coverage counts above describe the standard outboxes. A [dated financial export](connect.md#optional-financial-evidence) can also support R12, R13, R14 and R17. Missing evidence never means a shipment was unbilled or a payment was approved. In a feed-only review R14 remains partial because identity matches need confirmation.
+The coverage counts above describe the standard outboxes and Ledger's summary. A [dated financial export](connect.md#optional-financial-evidence) can also support R12, R13, R14 and R17, and is used before Ledger's summary. Missing evidence never means a shipment was unbilled or a payment was approved. In a feed-only review R14 remains partial because identity matches need confirmation.
 
 ### Local company review
 
