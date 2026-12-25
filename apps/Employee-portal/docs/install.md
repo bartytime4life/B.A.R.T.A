@@ -13,7 +13,8 @@ You need [Node.js 24](https://nodejs.org/) or newer. On Windows, **Launch.cmd** 
 1. Get [the ZIP](https://github.com/bartytime4life/employee-portal/archive/refs/heads/main.zip) and extract it to a permanent folder.
 2. Run **Launch.cmd**, or `node server.mjs`.
 3. Open <http://127.0.0.1:4430>. Enter the company, your name and a password, and choose a template.
-4. Make a second administrator under **Setup, People**. Only an administrator can help somebody who forgot a password, so one is not enough.
+4. Make a second administrator under **Setup, People**. Only an administrator can help somebody who forgot a password.
+5. Make a recovery code under your name, **Make a recovery code**. If you forget your password, choose **I have a start code** on the sign-in page and enter it there. It works once. Write the code down with your username and lock it away, not on this computer. Anyone who has both can sign in as you.
 
 The portal runs as long as its window is open. To start it with Windows, put a shortcut to Launch.cmd in the Startup folder (`shell:startup`).
 

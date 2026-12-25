@@ -1,6 +1,7 @@
 # Runs on a disposable GitHub Windows machine and nowhere else: it creates a user and removes Node.js and Python.
 # Signs in as an ordinary user and has that user follow the published install and uninstall steps.
-param([string]$Release = 'latest')
+# draft installs a release that isn't published yet, and upgrade updates the published one to it. -Draft is the folder with its files.
+param([string]$Release = 'latest', [string]$Draft)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Only for a GitHub-hosted machine.' }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -102,7 +103,8 @@ function Step($name, $minutes = 10) {
 }
 
 [void](New-Item -ItemType Directory $walk -Force)
-Copy-Item "$PSScriptRoot\Steps.ps1", "$PSScriptRoot\..\..\live.py" $walk
+Copy-Item "$PSScriptRoot\Steps.ps1", "$PSScriptRoot\records.py", "$PSScriptRoot\apply_draft.py", "$PSScriptRoot\..\..\live.py" $walk
+if ($Release -in 'draft','upgrade') { Copy-Item $Draft "$walk\draft" -Recurse }
 icacls $walk /grant 'Users:(OI)(CI)M' | Out-Null
 Clear-Runtimes
 New-LocalUser $person -Password (ConvertTo-SecureString $secret -AsPlainText -Force) -PasswordNeverExpires | Out-Null
@@ -122,6 +124,31 @@ try {
 Enter-Session
 Step Before
 if ($Release -eq 'single-app') { Step SingleApp 25 }
+elseif ($Release -eq 'draft') {
+    Step InstallDraft 25
+    Step BackupBeforeOpening
+    Step OpenPurchasing
+    Step OpenEverything 20
+    Step AddRecords
+    Step Recover 15
+    Step OpenRecovered 20
+    Step CheckRecovered
+}
+elseif ($Release -eq 'upgrade') {
+    Step Install 25
+    Step OpenPurchasing
+    Step OpenPublished 20
+    Step AddOldRecords
+    Step ApplyDraft 20
+    Step AddNewApps 25
+    Step CloseAll
+    Step OpenAgain 20
+    Step CheckOldRecords
+    Step AddNewRecords
+    Step Recover 15
+    Step OpenRecovered 20
+    Step CheckRecovered
+}
 else {
     Step Install 25
     Step BackupBeforeOpening

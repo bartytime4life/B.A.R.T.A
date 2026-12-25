@@ -16,7 +16,7 @@ It needs Node.js 24 or newer. On Windows, setup downloads a private copy if ther
 1. Sign in to Windows with the account that will run the apps.
 2. Download the [setup script](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1), right-click it and choose **Run with PowerShell**. On Windows 11 it may be under **Show more options**. It isn't signed, so Windows may ask before running it. The [release page](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest) lists its SHA-256 checksum.
 3. Wait for **All suite apps are ready**.
-4. Open **Start > Business Suite > Compliance & Safety**. Your browser asks you to create the owner account.
+4. Open **Start > Business Suite > Compliance & Safety**. Your browser asks you to create the owner account. Then [make a recovery code](security.md#forgotten-passwords), in case you forget the password.
 
 **Already have the suite without it?** Let Central Storage Backup update first, then run the setup script again. It leaves the folders of apps you already have as they are.
 

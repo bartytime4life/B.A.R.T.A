@@ -31,6 +31,7 @@ The other apps have their own guides, and some of their options do send data out
 | **Other web pages can't use it** | It answers only to its own address, and saves only what its own page sends. Its sign-in cookie can't be read by scripts and isn't sent along from other sites |
 | **Passwords can't be read back** | They are kept as salted scrypt hashes, never as text. The same goes for sign-ins: the database holds only a hash of each one |
 | **Guessing is slow** | After eight wrong tries in a minute, that login waits |
+| **Recovery codes are kept as a fingerprint** | Making one takes the password. It works once, ends that Admin's other sign-ins, and shows in the list of changes |
 | **Sign-ins end** | After 8 hours, when a password changes, and when an Admin turns someone off |
 | **The first account is made on the PC itself** | So nobody on the network can claim a new install |
 | **Roles** | The server checks them on every save, not only the buttons on the page. [All roles](settings.md#people) |

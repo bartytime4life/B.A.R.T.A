@@ -58,6 +58,9 @@ function seal(password) {
   const salt = randomBytes(16).toString("hex");
   return salt + ":" + derive(password, salt).toString("hex");
 }
+// Recovery codes are kept as a fingerprint, like sign-ins.
+const codeDigest = (s) =>
+  digest(String(s ?? "").toLowerCase().replace(/[^0-9a-f]/g, ""));
 const nobody = seal(randomBytes(16).toString("hex"));
 function matchesHash(password, stored) {
   const [salt, key] = stored.split(":");
@@ -101,6 +104,7 @@ export function createStore({ database, backups, root, site }) {
   sql.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT NOT NULL,login TEXT UNIQUE NOT NULL,role TEXT NOT NULL,hash TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER NOT NULL,expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS recovery(uid INTEGER PRIMARY KEY,code TEXT NOT NULL,made TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS arrival(n INTEGER PRIMARY KEY AUTOINCREMENT,key TEXT UNIQUE NOT NULL,data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS shipment(n INTEGER PRIMARY KEY AUTOINCREMENT,key TEXT UNIQUE NOT NULL,data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS closed(key TEXT PRIMARY KEY,reason TEXT NOT NULL,name TEXT NOT NULL,at TEXT NOT NULL);
@@ -784,6 +788,8 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       if (v.password)
         run("UPDATE users SET hash=? WHERE id=?", seal(v.password), other.id);
       run("DELETE FROM sessions WHERE uid=?", other.id);
+      if (v.password || !v.active)
+        run("DELETE FROM recovery WHERE uid=?", other.id);
       log(
         user,
         `${other.login} is ${v.active ? "active" : "turned off"} as ${v.role}${v.password ? ", with a new password" : ""}`,
@@ -804,6 +810,27 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
         digest(token),
       );
       log(user, "Changed their password");
+    },
+    // The way back in for an Admin who forgets the password. It takes the password to
+    // make one, so a screen left open is not enough. A new code replaces the last one.
+    recovery(user, v) {
+      admin(user);
+      check(
+        matchesHash(
+          v.current,
+          get("SELECT hash FROM users WHERE id=?", user.id).hash,
+        ),
+        "The password is not right.",
+      );
+      const code = randomBytes(10).toString("hex");
+      run(
+        "INSERT OR REPLACE INTO recovery VALUES(?,?,?)",
+        user.id,
+        codeDigest(code),
+        new Date().toISOString(),
+      );
+      log(user, "Made a recovery code");
+      return { code: code.match(/.{4}/g).join("-") };
     },
   };
 
@@ -882,6 +909,8 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
       }),
       ...(user.role === "Admin" && {
         backup,
+        recovery:
+          get("SELECT made FROM recovery WHERE uid=?", user.id)?.made ?? null,
         carriers: Object.entries(carriers).map(([id, c]) => ({
           id,
           ...c,
@@ -910,7 +939,7 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     );
     return token;
   }
-  function signIn(v) {
+  function knock(v) {
     const login = String(v.login ?? "")
       .trim()
       .toLowerCase();
@@ -920,10 +949,33 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
     const recent = (tries.get(who) ?? []).filter((t) => t > Date.now() - 60000);
     check(recent.length < 8, "Too many tries. Wait a minute.", 429);
     tries.set(who, [...recent, Date.now()]);
+    return { row, who };
+  }
+  function signIn(v) {
+    const { row, who } = knock(v);
     const right = matchesHash(v.password, row?.hash ?? nobody);
     check(row && right, "The login or password is not right.", 401);
     tries.delete(who);
     return open(row);
+  }
+  // A code works once, and ends every session the account had.
+  function recover(v) {
+    const { row, who } = knock(v);
+    const hash = seal(v.password);
+    const kept = row && get("SELECT code FROM recovery WHERE uid=?", row.id);
+    check(
+      row?.role === "Admin" && kept?.code === codeDigest(v.code),
+      "Check the login and recovery code. A code works once.",
+      401,
+    );
+    tries.delete(who);
+    return transact(() => {
+      run("UPDATE users SET hash=? WHERE id=?", hash, row.id);
+      run("DELETE FROM recovery WHERE uid=?", row.id);
+      run("DELETE FROM sessions WHERE uid=?", row.id);
+      log(row, "Signed in with a recovery code and chose a new password");
+      return open(row);
+    });
   }
 
   exchange();
@@ -961,6 +1013,7 @@ CREATE TABLE IF NOT EXISTS change(id INTEGER PRIMARY KEY,uid INTEGER NOT NULL,na
         return open(user);
       }),
     signIn,
+    recover,
     signOut: (token) =>
       run("DELETE FROM sessions WHERE token=?", digest(token)),
     who: (token) =>

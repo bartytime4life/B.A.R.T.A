@@ -162,9 +162,14 @@ function Read-Window($window) {
     ($parts | ForEach-Object { $_.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(-1) }) -join "`n"
 }
 
-function Send-Setup($folder) {
+function Send-Setup($folder, [switch]$fromDraft) {
     $before = @([Desktop]::Windows().Keys)
-    if (Test-Path "$folder\BusinessSuiteSetup.exe") {
+    if ($fromDraft) {
+        # The commands from "Publish a release" in suite/README.md, typed in the folder with both files.
+        foreach ($file in Get-ChildItem $folder -File) { Set-Content $file.FullName -Stream Zone.Identifier "[ZoneTransfer]`r`nZoneId=3" }
+        $command = 'Unblock-File .\BusinessSuiteSetup.ps1; powershell -ExecutionPolicy RemoteSigned -File .\BusinessSuiteSetup.ps1 -Package .\BusinessSuiteUpdate.zip'
+        Start-Process conhost.exe -WorkingDirectory $folder "powershell.exe -NoProfile -Command `"$command`""
+    } elseif (Test-Path "$folder\BusinessSuiteSetup.exe") {
         # Releases before 24 December 2026 had a program instead of a script.
         Set-Content "$walk\setup.cmd" "@title Setup window`r`n@`"$folder\BusinessSuiteSetup.exe`""
         explorer.exe "$walk\setup.cmd"
@@ -214,7 +219,7 @@ function Get-File($from, $to) {
 
 function Get-Suite($folder, $which) {
     [void](New-Item -ItemType Directory $folder -Force)
-    $from = if ($which -eq 'latest') { "$central/latest/download" } else { "$central/download/$which" }
+    $from = if ($which -in 'latest','upgrade') { "$central/latest/download" } else { "$central/download/$which" }
     Get-File "$from/SHA256SUMS.txt" "$folder\SHA256SUMS.txt"
     $setup = [regex]::Match((Get-Content "$folder\SHA256SUMS.txt" -Raw), 'BusinessSuiteSetup\.\w+').Value
     Remove-Item "$folder\BusinessSuiteSetup.*"
@@ -290,9 +295,11 @@ function Step-Update {
     Say-State
 }
 
-function Step-OpenEverything {
+function Step-OpenEverything($skip) {
     foreach ($link in Get-ChildItem $menu -Filter *.lnk) {
-        if ($link.BaseName -in 'Purchasing Manager','Central Storage Backup','Connect the apps') { continue }
+        if ($link.BaseName -in 'Central Storage Backup','Connect the apps') { continue }
+        if ($link.BaseName -eq 'Purchasing Manager' -and (Test-Port 4320)) { continue }
+        if ($link.BaseName -eq $skip) { continue }
         $before = Get-AppPorts
         Open-Shortcut $link.BaseName
         if ($link.BaseName -eq 'Maintenance') {
@@ -427,6 +434,104 @@ function Step-ComeBack {
     Check 'The old login works' { Connect-Purchasing; $true }
     Invoke-Backup
     Say-State
+}
+
+# The steps below try a release that isn't published yet. Run.ps1 has put its files in C:\Walk\draft.
+
+function Stop-Updates {
+    $task = Get-ScheduledTask -TaskPath '\' | Where-Object TaskName -like 'Business Suite Updates*'
+    [void](Wait-For { ($task | Get-ScheduledTask).State -eq 'Ready' } 300)
+    Check 'An ordinary user can disable the updates' { ($task | Disable-ScheduledTask).State -eq 'Disabled' }
+}
+
+function Use-Records {
+    & (Get-Python) -E -s "$walk\records.py" @args 2>&1 | ForEach-Object { Say "$_" }
+}
+
+function Step-InstallDraft {
+    Send-Setup "$walk\draft" -fromDraft
+    Stop-Updates
+    Check 'The updater has not put the published release back' { (Get-Content "$root\Updates\status.txt" -Raw) -match 'Waiting for first' }
+    Say ('Start menu: ' + ((Get-ChildItem $menu).BaseName -join ', '))
+    Say-State
+}
+
+function Step-OpenPublished {
+    # Up to Build 50, Maintenance asks for a password in a way that fails in Windows Terminal: "Get-Credential : Access is denied".
+    Step-OpenEverything 'Maintenance'
+    $env:CMMS_USERS = $login.login | ForEach-Object { @{ $_ = $login.password } | ConvertTo-Json -Compress }
+    Start-Process "$root\Maintenance\Launch.cmd" -WorkingDirectory "$root\Maintenance"
+    $env:CMMS_USERS = $null
+    Check 'Maintenance opens with an account from its setting' { Wait-For { Test-Port 4388 } 60 }
+}
+
+function Step-AddRecords { Use-Records add; Say-State }
+function Step-AddOldRecords {
+    # Build 50 doesn't have the last three apps.
+    Use-Records add 'Sales' 'Purchasing Manager' 'Shipping & Receiving' 'Workflow' 'Accounting' 'Production Demand Desk' 'Maintenance' 'Compliance & Safety' 'Continuing Education & Training'
+    Say-State
+}
+function Step-CheckOldRecords {
+    Use-Records check 'Sales' 'Purchasing Manager' 'Shipping & Receiving' 'Workflow' 'Accounting' 'Production Demand Desk' 'Maintenance' 'Compliance & Safety' 'Continuing Education & Training'
+}
+function Step-AddNewRecords { Use-Records add 'Payroll' 'Employee Portal' 'Product Support' }
+function Step-CheckRecovered { Use-Records check; Invoke-Backup; Say-State }
+
+function Step-ApplyDraft {
+    # What a PC does after the draft is published: its own updater, given the draft instead of the latest release.
+    Stop-Updates
+    $release = Get-Content "$walk\draft\release.json" -Raw | ConvertFrom-Json
+    & (Get-Python) -E -s "$walk\apply_draft.py" "$root\Updates" "$walk\draft\BusinessSuiteUpdate.zip" $release.id $release.tag 2>&1 | ForEach-Object { Say "$_" }
+    $status = Get-Content "$root\Updates\status.txt" -Raw
+    Check 'Every installed app was updated' { ([regex]::Matches($status, ': updated [a-f0-9]{10}')).Count -eq 11 }
+    Check 'Nothing was deferred' { $status -notmatch 'deferred' }
+    Say-State
+}
+
+function Step-AddNewApps {
+    # A launcher that was open during the update can go on at the wrong line of its new version and open Notepad.
+    if (Get-Process notepad -ErrorAction SilentlyContinue) { Say 'Notepad was open after the update.'; Stop-Process -Name notepad -Force }
+    # Setup refuses to go on while the updates are disabled.
+    Get-ScheduledTask -TaskPath '\' | Where-Object TaskName -like 'Business Suite Updates*' | Enable-ScheduledTask | Out-Null
+    Send-Setup "$walk\draft" -fromDraft
+    foreach ($name in 'Payroll','Employee Portal','Product Support') { Check "$name is in the Start menu" { Test-Path "$menu\$name.lnk" } }
+    Stop-Updates
+    Say-State
+}
+
+function Close-Everything {
+    foreach ($name in (Get-ChildItem $menu -Filter *.lnk).BaseName) { if (Find-Window "*$name") { Say "Closing $name : $(Close-Window "*$name")" } }
+    # Quit in the desk's tray menu asks a question, so stop its programs instead.
+    Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'desktop-monitor\.ps1|desk-tray\.ps1|desk-open\.ps1' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    # An app that restarted itself for an update runs without a window, as docs/updates.md says.
+    Start-Sleep 3
+    foreach ($port in Get-AppPorts) {
+        Say "Stopping what runs without a window at port $port"
+        Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
+    }
+    Check 'Every app is closed' { Wait-For { !(Get-AppPorts) } 40 }
+    if (Get-AppPorts) { Say "Still open: $(Get-AppPorts)" }
+}
+function Step-CloseAll { Close-Everything; Say-State }
+function Step-OpenAgain { Step-OpenEverything }
+function Step-OpenRecovered { Step-OpenEverything }
+
+function Step-Recover {
+    # "Recover to a new folder" and "Put records back in service" in docs/recovery.md.
+    Invoke-Backup
+    $zip = (Get-Archives)[-1].FullName
+    Say "Archive: $(Split-Path -Leaf $zip) $((Get-FileHash $zip).Hash)"
+    Close-Everything
+    $live = "$root\Central-storage-backup\live.py"
+    $trial = "$env:USERPROFILE\Central Recovery Trial"
+    $sources = & (Get-Python) $live check
+    $sources | Set-Content "$walk\sources.txt" -Encoding UTF8
+    $sources | ForEach-Object { Say "Source: $_" }
+    foreach ($name in 'sales','workflow') { Check "$name has records in the backup" { $sources -match "^$name = " } }
+    foreach ($name in 'maintenance','safety','training','payroll','support','portal') { Check "$name has records in the backup" { $sources -match "^$name\b" } }
+    Check 'verify accepts the archive' { (& (Get-Python) $live verify $zip) -match '^Verified' }
+    Check 'restore recovers to a new folder' { (& (Get-Python) $live restore $zip $trial) -match '^Recovered to' }
+    Use-Records swap "$walk\sources.txt" $trial
 }
 
 try { & "Step-$Step" } catch { Say "FAIL  $Step stopped: $($_.Exception.Message) $($_.InvocationInfo.PositionMessage)"; Save-Picture "$Step-stopped" }

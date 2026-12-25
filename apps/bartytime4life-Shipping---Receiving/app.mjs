@@ -180,9 +180,107 @@ function door(first) {
           await refresh();
         },
       ),
+      !first &&
+        h("p", {}, h("button", { onclick: forgot }, "Forgot your password?")),
       h("p", {}, h("a", { href: "/help", target: "_blank" }, "Help")),
     ),
   );
+}
+function forgot() {
+  show(
+    h(
+      "div",
+      { class: "card narrow" },
+      h("h1", {}, "Forgot your password?"),
+      h(
+        "p",
+        { class: "muted" },
+        "An Admin can give you a new one. An Admin with a recovery code can choose a new password here.",
+      ),
+      ask(
+        "Save and sign in",
+        [
+          field("Login", "login", {
+            required: true,
+            autocomplete: "username",
+            autocapitalize: "none",
+          }),
+          field("Recovery code", "code", {
+            required: true,
+            maxlength: 40,
+            autocapitalize: "none",
+            spellcheck: "false",
+          }),
+          field("New password, at least 12 characters", "password", {
+            type: "password",
+            required: true,
+            minlength: 12,
+            autocomplete: "new-password",
+          }),
+        ],
+        async (f) => {
+          await call("recover", {
+            login: f.login.value,
+            code: f.code.value,
+            password: f.password.value,
+          });
+          await refresh();
+          toast("Password changed. That recovery code no longer works");
+        },
+      ),
+      h("p", {}, h("button", { onclick: () => door(false) }, "Back to sign-in")),
+    ),
+  );
+}
+
+// Only a second Admin or a recovery code helps an Admin who forgets the password.
+const alone = () =>
+  state.people &&
+  !state.recovery &&
+  state.people.filter((p) => p.active && p.role === "Admin").length === 1;
+function recoveryCard() {
+  const card = h(
+    "section",
+    { class: "card" },
+    h("h2", {}, "Your recovery code"),
+    h(
+      "p",
+      { class: "muted" },
+      state.recovery
+        ? `Made ${date(state.recovery.slice(0, 10))}. It lets you choose a new password once if you forget yours. A new code replaces it.`
+        : "You have none yet. It lets you choose a new password if you forget yours.",
+    ),
+    ask(
+      state.recovery ? "Make a new code" : "Make a code",
+      [
+        field("Your password", "current", {
+          type: "password",
+          required: true,
+          autocomplete: "current-password",
+        }),
+      ],
+      async (f) => {
+        const { code } = await call("recovery", { current: f.current.value });
+        replace(
+          card,
+          h("h2", {}, "Your recovery code"),
+          h("p", { class: "code" }, code),
+          h(
+            "p",
+            {},
+            `Write it down with your login, ${state.user.login}, and lock it away. Anyone who has both can open Shipping & Receiving as you.`,
+          ),
+          h(
+            "p",
+            {},
+            "It works once and is not shown again. Don’t keep it on this computer.",
+          ),
+          h("button", { class: "primary", onclick: refresh }, "I wrote it down"),
+        );
+      },
+    ),
+  );
+  return card;
 }
 
 const canReceive = () =>
@@ -1426,6 +1524,7 @@ function settings() {
         },
       ),
     ),
+    state.people && recoveryCard(),
     state.people && [
       h(
         "section",
@@ -1642,6 +1741,18 @@ function render() {
         "div",
         { class: "notice", role: "alert" },
         notices.map((n) => h("p", {}, n)),
+      ),
+    alone() &&
+      !form &&
+      view !== "settings" &&
+      h(
+        "div",
+        { class: "notice" },
+        h(
+          "p",
+          {},
+          "You are the only Admin. Make a recovery code under Settings, in case you forget your password.",
+        ),
       ),
     form
       ? form.sale

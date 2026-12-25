@@ -13,6 +13,8 @@
    | Approver | Return or approve a payroll, and download files |
    | Viewer | Look and download files. This includes everyone's pay |
 
+   **Make a recovery code.** An owner makes one under **Account**. If you forget your password, choose **Forgot your password?** on the sign-in page and enter the code. It works once, so make a new one afterwards. Write the code down with your username and lock it away, not on this computer. Anyone who has both can sign in as you. Without a code or a second owner, nobody can let you back in.
+
 4. **People.** Add each employee, then use **Change pay** and **Change taxes**. Copy the tax details from a 2020 or later Form W-4.
 5. **Amounts from before.** If you start partway through a year, enter what each person was paid and had withheld earlier in that year. Without it, the yearly tax limits are wrong.
 

@@ -137,17 +137,38 @@ export function signIn(setup,login='') {
     <form><label class="wide">Username<input name="login" value="${esc(login)}" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="48" required></label>
     <label class="wide">Password<input name="password" type="password" autocomplete="${setup?'new-password':'current-password'}" maxlength="256" ${setup?'minlength="12" ':''}required></label>
     ${setup?`<label class="wide">Password again<input name="again" type="password" autocomplete="new-password" maxlength="256" required></label>
-    <small class="wide">At least 12 characters. Then make a second owner, who can help if you forget it.</small>`:''}
-    <button class="wide primary" value="${setup?'setup':'login'}">${setup?'Create account':'Sign in'}</button></form><p role="alert"></p>`
+    <small class="wide">At least 12 characters. Then make a recovery code, in case you forget it.</small>`:''}
+    <button class="wide primary" value="${setup?'setup':'login'}">${setup?'Create account':'Sign in'}</button></form><p role="alert"></p>${setup?'':'<button class="link" data-gate="forgot">Forgot your password?</button>'}`
+}
+export function recover(login='') {
+  return `<h2 id="gateTitle">Forgot your password?</h2>
+    <p>An owner can set a new password for you. An owner with a recovery code can choose a new one here.</p>
+    <form><label class="wide">Username<input name="login" value="${esc(login)}" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="48" required></label>
+    <label class="wide">Recovery code<input name="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" required></label>
+    <label class="wide">New password<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
+    <small class="wide">At least 12 characters.</small>
+    <button class="wide primary" value="recover">Save and sign in</button></form><p role="alert"></p><button class="link" data-gate="signin">Back to sign-in</button>`
+}
+// Only another owner or a recovery code helps an owner who forgets the password.
+export const alone=({demo,user,team,recovery})=>!demo && user.role==='owner' && !recovery && team.filter(p=>p.active && p.role==='owner').length===1
+const madeOn=recovery=>new Date(recovery).toLocaleDateString()
+export function recoveryCode(code,login) {
+  return heading('Your recovery code')+`<p class="code">${esc(code)}</p>
+    <p>Write it down with your username, <b>${esc(login)}</b>, and lock it away. Anyone who has both can sign in as you and read the injury log.</p>
+    <p>It works once and is not shown again. Don’t keep it on this computer.</p><button class="primary" id="written">I wrote it down</button>`
 }
 const newPassword=label=>`<label>${label}<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>`
-export function account({user,team}) {
+export function account({user,team,recovery}) {
   return heading('Account')+`<dl><dt>Signed in</dt><dd>${esc(user.login)}</dd><dt>Can see</dt><dd>${roles[user.role]}</dd></dl>
     <button data-account="logout">Sign out</button>
     <details><summary>Change my password</summary><form data-account="password">
     <label>Current password<input name="current" type="password" autocomplete="current-password" maxlength="256" required></label>
     ${newPassword('New password')}<button class="wide primary">Change password</button></form></details>
-    ${user.role==='owner'?`<h3>People</h3>${team.map(p=>`<article><b>${esc(p.login)}</b><small>${p.active?roles[p.role]:'Switched off'}</small>
+    ${user.role==='owner'?`<details ${recovery?'':'open'}><summary>Recovery code</summary><form data-account="recovery">
+    <p class="wide">${recovery?`Made ${madeOn(recovery)}. It works once. A new code replaces it.`:'You have none yet. It lets you back in if you forget your password. Without a code or a second owner, nobody can.'}</p>
+    <label class="wide">Your password<input name="current" type="password" autocomplete="current-password" maxlength="256" required></label>
+    <button class="wide primary">${recovery?'Make a new code':'Make a code'}</button></form></details>
+    <h3>People</h3>${team.map(p=>`<article><b>${esc(p.login)}</b><small>${p.active?roles[p.role]:'Switched off'}</small>
       ${p.login===user.login?'':`<details><summary>Change ${esc(p.login)}</summary>
       <form data-account="access" data-login="${esc(p.login)}">${pickOne('Can see','role',pairs(roles,p.role))}<button>Save access</button></form>
       <form data-account="reset" data-login="${esc(p.login)}">${newPassword('New password')}<button>Set password</button></form>

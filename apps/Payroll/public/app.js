@@ -17,7 +17,7 @@ const paths={
 }
 const icon=k=>`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`
 // Buttons that only open something are for everyone. The server checks the rest.
-const views=['go','open','person','stub','close','print','account','logout','password','year']
+const views=['go','open','person','stub','close','print','account','logout','password','year','forgot','signin']
 const can=action=>views.includes(action) || !data.can || data.can.includes(action)
 const btn=(action,label,cls='',need=action.split(' ')[0])=>can(need)?`<button type="button" class="${cls}" data-action="${esc(action)}">${label}</button>`:''
 const num=html=>({html,num:true})
@@ -50,6 +50,7 @@ function overview() {
   const next=[]
   if(!data.settings.name) next.push(['Set up your business','Pay schedule, tax rates and accounts',btn('go Settings','Open settings','outline')])
   else if(!data.employees.length) next.push(['Add the people you pay','Name, pay and Form W-4 details',btn('go People','Open people','outline')])
+  if(alone()) next.push(['Make a recovery code','You are the only owner. Without a code, nobody can let you back in if you forget your password',btn('recovery','Make a code','outline')])
   if(draft) next.push([title(draft)+' is a draft',fmt(draft.start)+' to '+fmt(draft.end),btn('open '+draft.id,'Continue','outline')])
   for(const r of waiting) next.push([title(r)+' is waiting for approval','Payday '+fmt(r.payday)+' · prepared by '+esc(r.hands.join(', ')),btn('open '+r.id,'Review','outline')])
   for(const r of unpaid) next.push([title(r)+' is approved','Payday '+fmt(r.payday)+' · '+money(r.totals.net)+' to pay',btn('open '+r.id,'Pay','outline')])
@@ -196,7 +197,7 @@ function render() {
     $('nav').innerHTML=''
     $('#mode').textContent='Private records'
     $('main').innerHTML=`<section class="panel signin"><div class="eyebrow">Payroll</div><h1>${data.setup?'Create the first owner':'Sign in'}</h1>
-      <p>${data.setup?'This account manages settings and everyone else’s access.':'Use your Payroll account.'}</p>${credentials(data.setup?'setup':'login')}</section>`
+      <p>${data.setup?'This account manages settings and everyone else’s access.':'Use your Payroll account.'}</p>${credentials(data.setup?'setup':'login')}${data.setup?'':btn('forgot','Forgot your password?','link')}</section>`
     return
   }
   const current=page==='Payrolls' && open?run(open):null
@@ -211,13 +212,30 @@ function show(heading,html,wide=false) {
   dialog.innerHTML=`<header><h2 id="dialog-title">${heading}</h2>${btn('close','Close','link')}</header>${html}`
   if(!dialog.open) dialog.showModal()
 }
+// Only a second owner or a recovery code helps an owner who forgets the password.
+const alone=()=>data.user.role==='owner' && !data.demo && !data.recovery && data.team.filter(u=>u.active && u.role==='owner').length===1
+function forgot() {
+  $('main').innerHTML=`<section class="panel signin"><div class="eyebrow">Payroll</div><h1>Forgot your password?</h1>
+    <p>Another owner can turn off your account and add a new one. An owner with a recovery code can choose a new password here.</p>
+    ${wrap('recover',input('Username','login','','autocomplete="username" required maxlength="48"')+input('Recovery code','code','','autocomplete="off" spellcheck="false" required maxlength="40"')+
+      '<label>New password<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="256" required></label><small>Use 12 to 256 characters.</small>','Save and sign in')}${btn('signin','Back to sign-in','link')}</section>`
+}
+function recoveryForm() {
+  show('Recovery code',wrap('recovery',`<p>This code lets you choose a new password if you forget yours. ${data.recovery?'The new one replaces the code from '+fmt(data.recovery.slice(0,10))+'.':''}</p>
+    <label>Your password<input type="password" name="current" autocomplete="current-password" required></label>`,'Make a code'))
+}
+function codePage(code) {
+  show('Your recovery code',`<div class="account"><p class="code">${esc(code)}</p><p>Write it down with your username, <b>${esc(data.user.login)}</b>, and lock it away. Anyone who has both can open Payroll as you.</p>
+    <p>It works once and is not shown again. Don’t keep it on this computer.</p><div class="actions">${btn('close','I wrote it down','primary')}</div></div>`)
+}
 function credentials(action) {
   return wrap(action,`${action==='password'?'<label>Current password<input type="password" name="current" autocomplete="current-password" required></label>':'<label>Username<input name="login" autocomplete="username" required maxlength="48"></label>'}
     <label>${action==='login'?'Password':'New password'}<input type="password" name="password" autocomplete="${action==='login'?'current':'new'}-password" minlength="12" maxlength="256" required></label>
     ${action==='invite'?select('Role','role',Object.fromEntries(Object.entries(roles).reverse().map(([k,v])=>[k,k+' · '+v])),'viewer'):''}${action==='login'?'':'<small>Use 12 to 256 characters.</small>'}`,action==='login'?'Sign in':'Save')
 }
 function accountPage() {
-  show('Account',`<div class="account"><p>${esc(data.user.login)} · ${data.user.role}</p><div class="actions">${btn('password','Change password','outline')}${btn('logout','Sign out','outline')}</div>
+  show('Account',`<div class="account"><p>${esc(data.user.login)} · ${data.user.role}</p><div class="actions">${btn('password','Change password','outline')}${data.demo?'':btn('recovery',data.recovery?'New recovery code':'Make a recovery code','outline')}${btn('logout','Sign out','outline')}</div>
+    ${data.user.role==='owner'?`<p class="note">${data.recovery?'Recovery code made '+fmt(data.recovery.slice(0,10)):'No recovery code yet. It lets you back in if you forget your password'}.</p>`:''}
     ${data.team.length?`<header><h3>Accounts</h3>${btn('invite','Add account','primary')}</header>${table(['Username','Role','Access',''],data.team.map(u=>[esc(u.login),u.role,u.active?'Active':'Disabled',u.login===data.user.login?'You':btn('toggle '+u.login+' '+(u.active?0:1),u.active?'Disable':'Enable','outline')]))}`:''}<div role="alert"></div></div>`,true)
 }
 const amountLabels={gross:'Gross pay',fitWages:'Wages for income tax (box 1)',fit:'Federal income tax (box 2)',ssWages:'Social Security wages (box 3)',ss:'Social Security tax (box 4)',medicareWages:'Medicare wages (box 5)',medicare:'Medicare tax, without the additional tax (box 6)',additional:'Additional Medicare tax (rest of box 6)',futaWages:'Federal unemployment wages',sutaWages:'State unemployment wages',state:'State income tax',deferral:'Retirement deferrals',qualified:'Overtime premium (box 12 TT)'}
@@ -343,16 +361,17 @@ function notice(text) {
 async function call(body) {
   const res=await fetch('/api',body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({version:data?.version,...body})}:{})
   const reply=await res.json().catch(()=>({error:'Payroll is not answering. Is it still running?'}))
-  if(res.status===401 && !body?.password) { data={user:null}; render() }
+  if(res.status===401 && !body?.password && !body?.current) { data={user:null}; render() }
   if(res.status===409 && data?.user) await call()
   if(!res.ok) throw Error(reply.error)
-  const {file,...rest}=reply
+  const {file,code,...rest}=reply
   data=rest
   if(file) {
     const link=Object.assign(document.createElement('a'),{href:URL.createObjectURL(new Blob([file.text],{type:'text/csv'})),download:file.name})
     link.click()
     setTimeout(()=>URL.revokeObjectURL(link.href),1000)
   }
+  return code
 }
 async function act(body,message) {
   await call(body)
@@ -372,6 +391,9 @@ document.addEventListener('click',async event=>{
     else if(action==='stub') stub(Number(args[0]),Number(args[1]))
     else if(action==='form') form(...args)
     else if(action==='account') accountPage()
+    else if(action==='forgot') forgot()
+    else if(action==='signin') render()
+    else if(action==='recovery') recoveryForm()
     else if(action==='password' || action==='invite') show(action==='invite'?'Add account':'Change password',credentials(action))
     else {
       button.disabled=true
@@ -408,13 +430,15 @@ document.addEventListener('submit',async event=>{
   button.disabled=true
   try {
     const before=new Set((data.runs??[]).map(r=>r.id))
-    await call(body)
+    const code=await call(body)
     if(['run','reverse'].includes(body.action)) { page='Payrolls'; open=data.runs.find(r=>!before.has(r.id)).id }
     render()
     if(['pay','tax','leave','deduction','opening'].includes(body.action)) personPage(Number(body.employee))
     else if(body.action==='employee') personPage(Number(body.id)||Math.max(...data.employees.map(e=>e.id)))
+    else if(code) codePage(code)
     else if(dialog.open) dialog.close()
-    if(!['login','setup'].includes(body.action)) notice('Saved')
+    if(body.action==='recover') notice('Your password is changed. That recovery code no longer works')
+    else if(!['login','setup','recovery'].includes(body.action)) notice('Saved')
   } catch(e) {
     const alert=target.querySelector('[role=alert]')
     if(alert.isConnected) alert.textContent=e.message

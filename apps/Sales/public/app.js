@@ -95,7 +95,7 @@ async function api(path, body) {
   } : {});
   const reply = await res.json();
   if (!res.ok) {
-    if (res.status === 401 && !['login','password'].includes(path)) {
+    if (res.status === 401 && !['login','password','recover','recovery'].includes(path)) {
       requireLogin();
     }
     throw Error(reply.error || 'Check the Sales server.');
@@ -127,7 +127,17 @@ function auth(setup) {
     <p class="muted">${setup?'Set up the first account on this computer. You can add colleagues under Team.':'Use the account from your Sales manager.'}</p>
     <form class="stack" id="${setup?'setup':'login'}">${credentials(setup)}
     <div class="error" role="alert"></div><button class="button primary">${setup?'Create account':'Sign in'}${icon('arrow')}</button></form>
-    </div><a class="auth-link" target="_blank" rel="noopener noreferrer" href="https://github.com/bartytime4life/Sales/wiki/${setup?'Installation':'Troubleshooting'}">${icon('help')} ${setup?'Setup guide':'Help signing in'} ${icon('launch')}</a></div></section>`;
+    ${setup ? '' : '<button class="link" data-action="forgot">Forgot your password?</button>'}</div><a class="auth-link" target="_blank" rel="noopener noreferrer" href="https://github.com/bartytime4life/Sales/wiki/${setup?'Installation':'Troubleshooting'}">${icon('help')} ${setup?'Setup guide':'Help signing in'} ${icon('launch')}</a></div></section>`;
+}
+function forgot() {
+  app.innerHTML = `<section class="auth"><div>${brand}<div class="card">
+    <h2>Forgot your password?</h2>
+    <p class="muted">Another manager can disable your account and add a new one. A manager with a recovery code can choose a new password here.</p>
+    <form class="stack" id="recover"><label>Username<input name="login" required minlength="2" maxlength="48" autocomplete="username"></label>
+    <label>Recovery code<input name="code" required maxlength="40" autocomplete="off" spellcheck="false"></label>
+    <label>New password · at least 12 characters<input name="password" type="password" minlength="12" maxlength="256" autocomplete="new-password" required></label>
+    <div class="error" role="alert"></div><button class="button primary">Save and sign in${icon('arrow')}</button></form>
+    <button class="link" data-action="signin">Back to sign-in</button></div></div></section>`;
 }
 async function start() {
   const session = await api('session');
@@ -237,6 +247,7 @@ function render() {
       ${demo?`<div class="demo-note sample-tour">${icon('info')}<span>Fictional data resets on restart. Sending is off.</span><button data-action="tour">Demo guide</button>
         ${page==='insights'?`<button data-action="insight-tour">${icon('insights')} Tour Insights</button>`:''}
         <button data-action="walkthrough">${tourStep?'Resume tour':'Start guided tour'} ${icon('arrow')}</button></div>`:''}
+      ${page!=='team' && alone()?`<div class="demo-note">${icon('info')}<button data-page="team">You are the only manager. Make a recovery code, in case you forget your password.</button></div>`:''}
       ${page==='orders'||page==='insights'?overview():page==='connections'?connections():page==='team'?team():directory()}
     </main></div>`;
   if ($('#results')) showResults();
@@ -396,9 +407,27 @@ function team() {
     <table class="directory"><thead><tr><th>Username</th><th>Role</th><th>Access</th><th></th></tr></thead>
     <tbody>${data.team.map(u=>`<tr><td><strong>${esc(u.login)}</strong></td><td>${esc(u.role)}</td>
       <td>${u.active?'Active':'Disabled'}</td><td class="right">${u.login===data.user.login?'You':`<button class="link" data-toggle="${esc(u.login)}">${u.active?'Disable':'Enable'}</button>`}</td></tr>`).join('')}</tbody></table></section>
+      ${recoveryNote()}
       <p class="muted foot">Select your username to change your password.</p>`;
 }
 
+// Only a second manager or a recovery code helps a manager who forgets the password.
+const alone = () => data.user.role === 'manager' && !data.demo && !data.recovery &&
+  data.team.filter(u => u.active && u.role === 'manager').length === 1;
+const made = () => date(data.recovery.slice(0,10));
+function recoveryForm() {
+  panel('Recovery code', `<p>This code lets you choose a new password if you forget yours. ${data.recovery ? `The new one replaces the code from ${made()}.` : ''}</p>
+    <label>Your password<input type="password" name="current" required autocomplete="current-password"></label>`,
+  `${button('close', 'Cancel', 'ghost')}<button class="button primary">Make a code</button>`, 'recovery');
+}
+const recoveryNote = () => data.demo ? '' : `<section class="card panel"><div class="toolbar between"><div><h3>Your recovery code</h3>
+    <p class="muted">${data.recovery ? `Made ${made()}. It works once.` : 'You have none yet. It lets you back in if you forget your password.'}</p></div>
+    ${button('recovery', data.recovery ? 'Make a new code' : 'Make a code')}</div></section>`;
+function showCode(code) {
+  panel('Your recovery code', `<p class="recovery-code">${esc(code)}</p>
+    <p>Write it down with your username, <b>${esc(data.user.login)}</b>, and lock it away. Anyone who has both can open Sales as you.</p>
+    <p>It works once and is not shown again. Don’t keep it on this computer.</p>`, button('close', 'I wrote it down', 'primary'));
+}
 function panel(title, inner, footer='', form='', extra='') {
   editing=false;
   drawer.innerHTML=`<div class="between drawer-head"><h2 id="dialogTitle">${title}</h2>
@@ -661,6 +690,9 @@ async function execute(target) {
     case 'remove': target.closest('.line-block').remove(); editing=true; totals(); window.suiteDrafts?.save(); return;
     case 'logout': window.suiteDrafts?.stop(); await api('logout',{}); data=null; page='orders'; query=''; filter='all'; return auth(false);
     case 'addMember': return accountForm(true);
+    case 'recovery': return recoveryForm();
+    case 'forgot': return forgot();
+    case 'signin': return auth(false);
     case 'password': return accountForm(false);
     case 'confirm': case 'cancel': case 'revise': case 'send': {
       const prompt = {
@@ -718,11 +750,13 @@ document.addEventListener('submit',e=>{
       if (lines.some(l=>!Number.isInteger(l.price))) throw Error('Use dollars with up to two decimals, for example 12.95.');
       return mutate({ ...input,lines,action:active?'edit':'create',id:active?.id,version:active?.version });
     }
-    await api(form.id,input);
+    const reply=await api(form.id,input);
     drawer.close();
     if (form.id==='password') { data=null; auth(false); return toast('Sign in with your new password.'); }
     await refresh();
-    if (form.id === 'login') resumeEditor();
+    if (form.id === 'recovery') showCode(reply.code);
+    if (form.id === 'recover') toast('Your password is changed. That recovery code no longer works.');
+    if (['login','recover'].includes(form.id)) resumeEditor();
   });
 });
 start().catch(error=>{

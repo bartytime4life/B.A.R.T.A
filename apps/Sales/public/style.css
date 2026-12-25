@@ -471,3 +471,5 @@ aside { background:linear-gradient(165deg,#113e36,#0b302c 85%) }
   .week .calendar b { font-size:10px }
   .chart-mode span { padding:4px 8px }
 }
+.recovery-code { font:600 20px/1.5 ui-monospace,Consolas,monospace; user-select:all; }
+.demo-note [data-page=team] { margin-left:0; white-space:normal; text-align:left; }
