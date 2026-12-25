@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, writeFileSync, rmSync, statSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, isAbsolute, extname } from 'node:path';
+import { join, isAbsolute, extname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
 import { createEngine, Problem, need } from './public/engine.js';
@@ -9,6 +9,8 @@ import { openStore } from './store.mjs';
 import { Accounts } from './accounts.mjs';
 import { backUp, backups } from './backup.mjs';
 import { seed } from './public/sample.js';
+import watchUpdates from './suite-restart.cjs';
+import requestStartupBackup from './central-backup.cjs';
 
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const assets = new Map(readdirSync(new URL('./public/', import.meta.url)).filter(n => mime[extname(n)]).map(n =>
@@ -181,6 +183,14 @@ export function serve({ store, home, demo = false, origin }) {
   return server;
 }
 
+/** The suite's updater lists the apps it installed. Any other copy looks after itself. */
+function inSuite() {
+  try {
+    const state = JSON.parse(readFileSync(join(process.env.LOCALAPPDATA, 'Programs', 'Business Suite', 'Updates', 'installed.json'), 'utf8'));
+    return resolve(state.apps['Employee Portal'].root).toLowerCase() === resolve(import.meta.dirname).toLowerCase();
+  } catch { return false; }
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const demo = process.argv.includes('--demo');
   const home = process.env.PORTAL_HOME || join(homedir(), 'Business Suite Data', 'Portal');
@@ -196,6 +206,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   if (demo) store.write(() => seed(createEngine(store.tables), store.tables));
   const port = Number(process.env.PORTAL_PORT || (demo ? 4431 : 4430)), origin = demo ? '' : process.env.PORTAL_ORIGIN;
   const server = serve({ store, home, demo, origin });
+  if (!demo) watchUpdates('Employee Portal')(server);
   server.once('close', () => store.close());
   server.once('error', e => {
     console.error(e.code === 'EADDRINUSE' ? 'Port ' + port + ' is in use. The portal may already be running. Otherwise set PORTAL_PORT.' : e.message);
@@ -203,6 +214,8 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     store.close();
   });
   server.listen(port, '127.0.0.1', () => {
+    // On its own, the portal never sets up unencrypted daily copies without being asked.
+    if (!demo && inSuite()) requestStartupBackup();
     const url = origin || 'http://127.0.0.1:' + server.address().port;
     console.log((demo ? 'Sample company. Everything resets when this window closes.\n' : 'Records: ' + home + '\n') + 'Open ' + url);
     if (process.platform === 'win32' && process.argv.includes('--open')) spawn('explorer.exe', [url], { windowsHide: true }).unref();

@@ -344,4 +344,8 @@ addEventListener('hashchange', () => { if (app.S) { if (route() === 'main') retu
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => app.S && render());
 // Pick up news without a reload, but never while somebody is typing.
 setInterval(() => { if (app.S && !preview && !local && !document.hidden && !dialog.open && !stopScreen && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) reload(); }, 60e3);
+// After an update the suite restarts the portal, which signs everyone out. Half-written text is never stored, and codes are shown only once, so both make the restart wait.
+const written = el => el.type === 'checkbox' || el.type === 'radio' ? el.checked !== el.defaultChecked : !['password', 'file', 'hidden'].includes(el.type) && el.id !== 'find' && !el.dataset.filter && el.value !== el.defaultValue;
+window.suiteEditor = { busy: () => dirty || (dialog.open && !!$('.bigcode, code, #handover', sheet)) || [...document.querySelectorAll('form:not([data-form=login]) :is(input, textarea)')].some(el => written(el) && !el.closest('dialog:not([open])')) };
+addEventListener('suite-reconnected', () => location.reload());
 start();

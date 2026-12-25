@@ -46,7 +46,9 @@ Each person can also keep cards on top, hide others, and choose a text size and 
 
 ## With the Business Suite
 
-It works alone. The sample shows the other apps as tiles under **Apps and links**: enter the address of each one you use. The portal is the front door, and each app stays the owner of its records: courses in Continuing Education & Training, incidents in Compliance & Safety, tasks in Workflow. There is no single sign-on and no automatic exchange of records yet, and Central Storage Backup does not include the portal. It makes [its own daily backups](docs/install.md#backups).
+It works alone. The sample shows the other apps as tiles under **Apps and links**: enter the address of each one you use. The portal is the front door, and each app stays the owner of its records: courses in Continuing Education & Training, incidents in Compliance & Safety, tasks in Workflow. There is no single sign-on and no automatic exchange of records yet.
+
+The [Business Suite setup](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/install.md) installs the portal with the other apps, backs it up daily and keeps it up to date. [How to add it](docs/install.md#with-the-business-suite).
 
 ## Know before you rely on it
 

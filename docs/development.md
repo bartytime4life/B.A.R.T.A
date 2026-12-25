@@ -10,8 +10,12 @@ No build step is needed to run the portal, and there are no packages to install.
 | `server.mjs`, `accounts.mjs`, `store.mjs`, `backup.mjs` | HTTP, sign-in, SQLite, copies |
 | `public/sample.js` | The made-up company |
 | `scripts/build.mjs` | Writes `docs/demo.html` and `docs/content.md` |
+| `suite-restart.cjs`, `restart-client.js`, `central-backup.cjs`, `CentralStorage.zip`, `Install*`, `Ensure-*` | Copies from [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup). Change them there |
+| `disk-drafts.js` | Empty on purpose. The suite's copy stores unsaved forms, and those can hold reports without a name |
 
 The server and the offline demo run the same engine. The demo joins all browser files into one script, so top-level names must be unique across them.
+
+The setup files come from `python bundle.py "Employee Portal" <folder>` in Central Storage Backup, without `install-backup.cjs`. The two restart files are in its `companion` folder.
 
 ## Add a kind of section
 
