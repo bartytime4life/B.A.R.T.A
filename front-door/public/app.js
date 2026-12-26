@@ -5,7 +5,7 @@ const words = {
 };
 const rows = new Map();
 const waiting = new Set();
-let latest = null, polling = null, connected = true;
+let latest = null, polling = null, connected = false;
 
 function make(tag, className, text) {
   const node = document.createElement(tag);
@@ -20,7 +20,7 @@ function complain(message) {
 }
 
 async function act(action, id) {
-  if (waiting.has(id)) return;
+  if (!connected || waiting.has(id) || waiting.has('all') || (id === 'all' && waiting.size)) return;
   waiting.add(id);
   complain();
   draw();
@@ -58,7 +58,11 @@ function build(app) {
 // Update a row in place, so a refresh never takes focus away from a button.
 function paint(row, app) {
   const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
-  row.item.className = app.state;
+  if (row.status !== app.state) {
+    if (row.status) row.item.classList.remove(row.status);
+    row.item.classList.add(app.state);
+    row.status = app.state;
+  }
   put(row.state, words[app.state]);
   const elsewhere = app.state === 'running' && !app.ours;
   put(row.note, app.reason ?? (elsewhere ? 'Opened outside B.A.R.T.A. Close it where it was opened.'
@@ -154,7 +158,7 @@ function draw() {
   const summary = connected ? parts.join(', ') : 'B.A.R.T.A isn’t answering. Check that its window is still open.';
   if ($('summary').textContent !== summary) $('summary').textContent = summary;
 
-  const busy = !connected || waiting.has('all');
+  const busy = !connected || waiting.size > 0;
   $('start-all').disabled = busy || !count('stopped', 'failed');
   $('stop-all').disabled = busy || !apps.some(app => app.ours || app.state === 'starting');
   $('mode').hidden = !demo;
@@ -163,17 +167,23 @@ function draw() {
   $('connection').textContent = text ?? '';
 }
 
+// An action can finish during a status read. Discard that snapshot and
+// collapse all intervening requests into one fresh read.
+let reading = false, pending = false;
 async function refresh() {
+  if (reading) { pending = true; return; }
+  reading = true;
   clearTimeout(polling);
   try {
-    const reply = await fetch('/api/status');
+    const reply = await fetch('/api/status', { signal: AbortSignal.timeout(10_000) });
     if (!reply.ok) throw Error();
-    latest = await reply.json();
-    connected = true;
-  } catch { connected = false; }
+    const snapshot = await reply.json();
+    if (!pending) { latest = snapshot; connected = true; }
+  } catch { if (!pending) connected = false; }
+  reading = false;
+  if (pending) { pending = false; return refresh(); }
   if (!latest && !connected) $('summary').textContent = 'B.A.R.T.A isn’t answering. Check that its window is still open.';
   draw();
-  clearTimeout(polling);
   const moving = latest?.apps.some(app => app.state === 'starting' || app.state === 'stopping') || waiting.size;
   polling = setTimeout(refresh, document.hidden ? 15_000 : moving ? 700 : 4000);
 }
