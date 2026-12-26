@@ -104,3 +104,43 @@ test('counts come only from a running Operations, and sample counts never pass f
   await settle();
   assert.equal(await broken(running, false), null);
 });
+
+test('a delayed Operations report cannot repopulate counts after a restart', async () => {
+  const running = [{ id: 'operations', state: 'running', url: 'http://127.0.0.1:4350/' }];
+  const requests = [];
+  const look = attention({ ask: (_url, signal) => {
+    const request = Promise.withResolvers();
+    requests.push({ ...request, signal });
+    return request.promise;
+  } });
+  assert.equal(await look(running, false), null);
+  assert.equal(await look([], false), null);
+  assert.equal(requests[0].signal.aborted, true);
+  assert.equal(await look(running, false), null);
+  requests[0].resolve(report());
+  await new Promise(done => setImmediate(done));
+  assert.equal(await look(running, false), null);
+  assert.equal(requests.length, 2);
+  requests[1].resolve(report({ findings: [] }));
+  await new Promise(done => setImmediate(done));
+  assert.equal((await look(running, false)).items.length, 4);
+  assert.equal(requests.length, 2);
+});
+
+test('changing the report address or sample mode clears counts immediately', async () => {
+  const running = port => [{ id: 'operations', state: 'running', url: 'http://127.0.0.1:' + port + '/' }];
+  const look = attention({ ask: async () => report() });
+  await look(running(4350), false);
+  await new Promise(done => setImmediate(done));
+  assert.equal(await look(running(4351), false), null);
+  await new Promise(done => setImmediate(done));
+  assert.equal(await look(running(4351), true), null);
+});
+
+test('a report without an explicit mode is ignored', async () => {
+  const running = [{ id: 'operations', state: 'running', url: 'http://127.0.0.1:4350/' }];
+  const look = attention({ ask: async () => report({ demo: undefined }) });
+  await look(running, false);
+  await new Promise(done => setImmediate(done));
+  assert.equal(await look(running, false), null);
+});
