@@ -1,14 +1,16 @@
+> **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). For a source installation, the [source ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) contains the whole suite. Extract it to a new folder, then open `apps/Continuing-Education-Training` before running any app-specific commands. Keep existing business records separate.
+
 <p align="center">
   <a href="docs/tour.md"><img width="100%" src="docs/banner.png" alt="Continuing Education &amp; Training. Whose renewal is still open? Desktop and phone views with fictional records."></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
-  11 interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
+  <strong><a href="https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
+  Interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
 </p>
 
 <p align="center">
-  <a href="https://github.com/bartytime4life/Continuing-Education-Training/actions/workflows/checks.yml"><img src="https://github.com/bartytime4life/Continuing-Education-Training/actions/workflows/checks.yml/badge.svg?branch=main" alt="Continuing Education &amp; Training checks on main"></a>
+  <a href="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/training-checks.yml"><img src="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/training-checks.yml/badge.svg?branch=main" alt="Continuing Education &amp; Training checks on main"></a>
   <a href="docs/demo.html"><img src="https://img.shields.io/badge/interactive_demo-offline-07685c" alt="Offline interactive demo"></a>
   <a href="docs/brief.pdf"><img src="https://img.shields.io/badge/customer_brief-PDF-225675" alt="Printable customer brief"></a>
   <a href="#try-the-sample"><img src="https://img.shields.io/badge/Node.js-24%2B-24654b" alt="Node.js 24 or newer for the full app"></a>
@@ -70,7 +72,7 @@ Only a pass moves the date and adds hours. The retry stays in the history. [How 
 
 **In a browser, no installation.** [Open the offline example](docs/demo.html), choose **Download raw file** and open the saved file. Compare a retry with a pass.
 
-**The real app, with a sample team.** Get [the ZIP](https://github.com/bartytime4life/Continuing-Education-Training/archive/refs/heads/main.zip), extract it, and with [Node.js 24](https://nodejs.org/) or newer run **Demo.cmd**, or `node server.mjs --demo` on any system. Then open [http://127.0.0.1:4401/](http://127.0.0.1:4401/).
+**The real app, with a sample team.** Get [the ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip), extract it, and with [Node.js 24](https://nodejs.org/) or newer run **Demo.cmd**, or `node server.mjs --demo` on any system. Then open [http://127.0.0.1:4401/](http://127.0.0.1:4401/).
 
 1. Find Maya Chen's overdue lift truck evaluation. Choose **Record**, then **Needs retry**, and make up an instructor and evidence ID. She is still overdue.
 2. Record a pass for the same assignment. See the new date and hours under **People > Transcript**.
@@ -83,7 +85,7 @@ Stop with Ctrl+C. The sample forgets everything, and never contacts Workflow.
 
 | You want | Do this |
 | --- | --- |
-| **The whole suite on Windows** | Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1), right-click it and choose **Run with PowerShell**, then open **Start > Business Suite > Continuing Education & Training**. It includes daily backups and automatic updates. |
+| **The whole suite on Windows** | Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1), right-click it and choose **Run with PowerShell**, then open **Start > Business Suite > Continuing Education & Training**. It includes daily backups and automatic updates. |
 | **Only Training on Windows** | Extract the ZIP to a permanent folder and run **Install.cmd**, then **Launch.cmd**. |
 | **Linux or macOS** | Run `node server.mjs` and open [http://127.0.0.1:4400/](http://127.0.0.1:4400/). |
 
@@ -122,4 +124,4 @@ Training works alone. Connected to Workflow in the [Business Suite](docs/suite.m
 - **It sends no e-mail.** A manager hands over the first password, and [resets a forgotten one](docs/security.md#passwords).
 - **It follows your dates and nothing else.** It doesn't know the law, accredit a course or decide that someone may do a job.
 - **It keeps references, not documents.** Store certificates somewhere else and enter where they are.
-- **Tested** on Windows and Linux by [the checks on every change](https://github.com/bartytime4life/Continuing-Education-Training/actions/workflows/checks.yml). [What they cover](docs/development.md#what-the-checks-cover).
+- **Tested** on Windows and Linux by [the checks on every change](https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/training-checks.yml). [What they cover](docs/development.md#what-the-checks-cover).
