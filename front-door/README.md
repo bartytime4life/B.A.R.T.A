@@ -58,7 +58,9 @@ Anyone who can load the shared menu can read its links. Confirm DNS, trusted cer
 
 From a second device on the LAN or VPN, open Sales and select **All apps**. Verify that Workflow opens in a new tab with its own sign-in and that you can return to Sales. The menu never checks remote availability. It omits invalid or missing links and hides itself without a peer. Sample apps ignore these variables.
 
-**Late or waiting** appears at the top while Operations is running. It counts what Operations finds in the records your apps share: customer orders and purchase orders past their dates, deliveries without a receipt, and records that don't agree. Each count opens the details there. Counts kept behind an app's sign-in, such as Workflow tasks, are not shown, because this page has none.
+**Late or waiting** appears at the top while Operations is running. It counts what Operations finds in the records your apps share: confirmed sales due today, sales and purchase orders past their dates, deliveries without a receipt, and records that don't agree. Each count opens the details there. Counts kept behind an app's sign-in, such as Workflow tasks, are not shown, because this page has none.
+
+A confirmed sale stays visible if units still need packing, are packed but awaiting shipment, or the remaining quantity is unknown. Each sale line counts once, even if partially packed. Today follows the Operations report date. Open Dispatch to verify the actual shipment before contacting a customer.
 
 ## Good to know
 
