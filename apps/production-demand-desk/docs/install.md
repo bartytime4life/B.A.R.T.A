@@ -1,3 +1,5 @@
+> **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). For a source installation, the [source ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) contains the whole suite. Extract it to a new folder, then open `apps/production-demand-desk` before running any app-specific commands. Keep existing business records separate.
+
 # Install and update
 
 ![What install, update and uninstall each do](img/lifecycle.svg)
@@ -6,7 +8,7 @@ There are two ways to get the desk. Choose the first if you only want the desk, 
 
 | | The desk alone | Business Suite |
 | --- | --- | --- |
-| You run | `setup.cmd` in this folder | [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1) |
+| You run | `setup.cmd` in this folder | [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1) |
 | You get | The desk and Central Storage Backup | Central Storage Backup and eleven business apps |
 | Updates | When you run setup again | Checked at sign-in and every 15 minutes |
 | Needs | Windows and internet for the first setup | Windows and internet |
@@ -16,7 +18,7 @@ There are two ways to get the desk. Choose the first if you only want the desk, 
 
 ## The desk alone
 
-1. [Download the desk](https://github.com/bartytime4life/production-demand-desk/archive/refs/heads/main.zip) and extract it to a folder you will keep, or clone the repository with Git.
+1. [Download the desk](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) and extract it to a folder you will keep, or clone the repository with Git.
 2. Double-click `setup.cmd`.
 3. Operations opens in your browser. Choose **Create desk**, or **Create bicycle example** to look around.
 
@@ -71,16 +73,16 @@ It runs beside your own desk and never reads or changes your records. What you e
 
 ## Business Suite
 
-[Business Suite](https://github.com/bartytime4life/Business-Central-storage-Backup) installs the desk, Purchasing Manager, Shipping & Receiving, Ledger (Accounting), Sales, Operations, Workflow, Compliance & Safety, Continuing Education & Training, Maintenance, Payroll and Central Storage Backup.
+[Business Suite](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) installs the desk, Purchasing Manager, Shipping & Receiving, Ledger (Accounting), Sales, Operations, Workflow, Compliance & Safety, Continuing Education & Training, Maintenance, Payroll and Central Storage Backup.
 
 1. Save open edits. If you already use any of these apps, run each one's own setup first.
-2. Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1), then right-click it and choose **Run with PowerShell**.
+2. Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1), then right-click it and choose **Run with PowerShell**.
 3. Open **Start → Business Suite** to find the apps.
 
 New apps go to `%LOCALAPPDATA%\Programs\Business Suite`. Apps you already had stay where they are. To see what the updater did, open `Updates\status.txt` in that folder.
 
 > [!NOTE]
-> The script is unsigned. Compare `Get-FileHash .\BusinessSuiteSetup.ps1 -Algorithm SHA256` with the entry in `SHA256SUMS.txt` on the [same release](https://github.com/bartytime4life/Business-Central-storage-Backup/releases). Stop if they differ. See the [isolated installation results](suite-validation.md).
+> The script is unsigned. Compare `Get-FileHash .\BusinessSuiteSetup.ps1 -Algorithm SHA256` with the entry in `SHA256SUMS.txt` on the [same release](https://github.com/bartytime4life/B.A.R.T.A/releases). Stop if they differ. See the [isolated installation results](suite-validation.md).
 
 Installing the suite does not connect the apps to each other. See [Connect your apps](connect-apps.md) for that.
 
@@ -112,6 +114,6 @@ Choose **Create bicycle example** for a worked case or **Create desk** to start 
 
 After the server starts listening, it asks Windows Task Scheduler to run the **Central Storage Backup** task. Starting or restarting the server through the desktop monitor also requests a backup.
 
-Windows setup includes an offline copy of [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup). Run **Install.cmd** to set up backups. Windows setup reuses Node.js 24+ with SQLite and Python 3.13+ with Tk and SQLite. On x64 and ARM64, setup downloads missing runtimes from Nodejs.org and Python.org, verifies their checksums and installs private copies for this account. Downloads require internet access. Existing installations and the system PATH stay unchanged. To run npm without a system installation, use **powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Ensure-Node.ps1 npm --version** and replace **--version** with your npm arguments. Both setup.cmd and direct npm installs include this step. The first app installs the backup panel in a sibling folder and registers the daily 9 AM task for the signed-in account. Subsequent installs reuse it. Existing schedules and cloud settings are preserved. Open **Launch.cmd** in the backup folder to check the last archive. If setup fails, correct the reported issue and rerun Install.cmd. Set `CENTRAL_BACKUP_ON_START=0` to skip automatic setup and backup requests during testing.
+Windows setup includes an offline copy of [Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup). Run **Install.cmd** to set up backups. Windows setup reuses Node.js 24+ with SQLite and Python 3.13+ with Tk and SQLite. On x64 and ARM64, setup downloads missing runtimes from Nodejs.org and Python.org, verifies their checksums and installs private copies for this account. Downloads require internet access. Existing installations and the system PATH stay unchanged. To run npm without a system installation, use **powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Ensure-Node.ps1 npm --version** and replace **--version** with your npm arguments. Both setup.cmd and direct npm installs include this step. The first app installs the backup panel in a sibling folder and registers the daily 9 AM task for the signed-in account. Subsequent installs reuse it. Existing schedules and cloud settings are preserved. Open **Launch.cmd** in the backup folder to check the last archive. If setup fails, correct the reported issue and rerun Install.cmd. Set `CENTRAL_BACKUP_ON_START=0` to skip automatic setup and backup requests during testing.
 
 Next: [set up your first product](user-guide.md#set-up-your-first-product).

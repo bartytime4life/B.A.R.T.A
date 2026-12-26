@@ -1,8 +1,10 @@
+> **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest).
+
 # Install, back up, move and remove
 
 ## Install
 
-**With the Business Suite.** Run the current [Business Suite setup](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/install.md) once. If you have the suite already, let it update first. Setup adds **Start > Business Suite > Payroll**, the daily backup and automatic updates. If you used a copy of your own before, close it first. The new one opens the same records.
+**With the Business Suite.** Run the current [Business Suite setup](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/install.md) once. If you have the suite already, let it update first. Setup adds **Start > Business Suite > Payroll**, the daily backup and automatic updates. If you used a copy of your own before, close it first. The new one opens the same records.
 
 **On its own:**
 
@@ -24,7 +26,7 @@ This makes a checked copy, also while Payroll is running. The copy holds names a
 
 `Install.cmd` sets up the suite's daily backup for a copy of your own. Business Suite setup does it for you.
 
-On a PC with the Business Suite, an up-to-date [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) also includes Payroll's records in its daily backup. Open Central, choose **Back up now**, and check that **Databases in last verified set** lists `payroll.sqlite` before you rely on it. Its ZIPs are **not encrypted** either, and neither is a second copy in a cloud folder, so check who can open them. If you set `PAYROLL_HOME`, make it a Windows user variable, or the daily backup won't see it.
+On a PC with the Business Suite, an up-to-date [Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) also includes Payroll's records in its daily backup. Open Central, choose **Back up now**, and check that **Databases in last verified set** lists `payroll.sqlite` before you rely on it. Its ZIPs are **not encrypted** either, and neither is a second copy in a cloud folder, so check who can open them. If you set `PAYROLL_HOME`, make it a Windows user variable, or the daily backup won't see it.
 
 ## Restore or move
 
@@ -45,6 +47,6 @@ Stop Payroll. Move the old `payroll.sqlite` and any `payroll.sqlite-wal` and `pa
 
 ## Remove
 
-On a PC with the Business Suite, follow [its removal steps](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/uninstall.md) instead, or the daily backup fails for every app.
+On a PC with the Business Suite, follow [its removal steps](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/uninstall.md) instead, or the daily backup fails for every app.
 
 Otherwise, delete the app folder. The records stay in the data folder. The IRS says to keep employment tax records for [at least four years](https://www.irs.gov/businesses/small-businesses-self-employed/employment-tax-recordkeeping), so archive that folder before you delete it.

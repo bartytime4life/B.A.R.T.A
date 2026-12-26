@@ -1,15 +1,17 @@
+> **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). For a source installation, the [source ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) contains the whole suite. Extract it to a new folder, then open `apps/Business-Central-storage-Backup` before running any app-specific commands. Keep existing business records separate.
+
 <p align="center">
   <a href="docs/tour.md"><img src="docs/images/central.png" width="100%" alt="Central Storage Backup for Windows. Back up ten business apps while they run. Check the archive and test recovery in a separate folder."></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
-  13 interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
+  <strong><a href="https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
+  Interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
 </p>
 
 <p align="center">
-  <a href="https://github.com/bartytime4life/Business-Central-storage-Backup/actions/workflows/windows-suite.yml"><img src="https://github.com/bartytime4life/Business-Central-storage-Backup/actions/workflows/windows-suite.yml/badge.svg?branch=main" alt="Windows suite installer build status"></a>
-  <a href="https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest"><img src="https://img.shields.io/github/v/release/bartytime4life/Business-Central-storage-Backup?label=release&amp;color=07685c" alt="Latest release"></a>
+  <a href="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/central-checks.yml"><img src="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/central-checks.yml/badge.svg?branch=main" alt="Central Storage Backup checks"></a>
+  <a href="https://github.com/bartytime4life/B.A.R.T.A/releases/latest"><img src="https://img.shields.io/github/v/release/bartytime4life/B.A.R.T.A?label=release&amp;color=07685c" alt="Latest release"></a>
   <a href="docs/backups.md"><img src="https://img.shields.io/badge/schedule-daily%20at%209%20AM-126855" alt="Default daily backup at 9 AM"></a>
   <a href="docs/recovery.md"><img src="https://img.shields.io/badge/recovery-verified%20ZIP-155464" alt="Verified ZIP recovery"></a>
 </p>
@@ -30,7 +32,7 @@ Central keeps a tested copy of your business records on your own Windows PC whil
 
 ![The number of wheels on a fictional order. The nine o'clock backup keeps 24. Someone changes it to 12 at about 9:40, and the live order still says 12 after a recovery.](docs/images/morning-order.png)
 
-*Fictional records.* **[Try it in a browser](https://github.com/bartytime4life/Business-Central-storage-Backup/raw/refs/heads/main/docs/demo.html)**: download `demo.html`, open it and follow order #1042. Nothing to install and no account.
+*Fictional records.* **[Try it in a browser](https://github.com/bartytime4life/B.A.R.T.A/raw/refs/heads/main/apps/Business-Central-storage-Backup/docs/demo.html)**: download `demo.html`, open it and follow order #1042. Nothing to install and no account.
 
 > Central is part of the Business Suite on this page. It is not a Microsoft product and doesn't back up Microsoft Dynamics 365 Business Central.
 
@@ -51,7 +53,7 @@ Central keeps a tested copy of your business records on your own Windows PC whil
 
 ## Get started
 
-1. As the Windows user who runs the apps, download **[BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1)**, right-click it and choose **Run with PowerShell**. It isn't signed, so Windows may ask first. [Checksums](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest).
+1. As the Windows user who runs the apps, download **[BusinessSuiteSetup.ps1](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1)**, right-click it and choose **Run with PowerShell**. It isn't signed, so Windows may ask first. [Checksums](https://github.com/bartytime4life/B.A.R.T.A/releases/latest).
 2. Open **Start > Business Suite**. Open each app you plan to use.
 3. Open **Central Storage Backup**, choose **Back up now** and wait for **Local backup verified**.
 4. [Practice a recovery](docs/recovery.md#recover-to-a-new-folder) before you depend on it.

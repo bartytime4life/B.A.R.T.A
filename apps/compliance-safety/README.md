@@ -1,14 +1,16 @@
+> **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). For a source installation, the [source ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) contains the whole suite. Extract it to a new folder, then open `apps/compliance-safety` before running any app-specific commands. Keep existing business records separate.
+
 <p align="center">
   <a href="docs/tour.md"><img width="100%" src="docs/banner.png" alt="Compliance &amp; Safety. Who owns the next inspection? Desktop and phone views with fictional records."></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
-  11 interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
+  <strong><a href="https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
+  Interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
 </p>
 
 <p align="center">
-  <a href="https://github.com/bartytime4life/compliance-safety/actions/workflows/check.yml"><img src="https://github.com/bartytime4life/compliance-safety/actions/workflows/check.yml/badge.svg?branch=main" alt="Compliance &amp; Safety checks on main"></a>
+  <a href="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/safety-check.yml"><img src="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/safety-check.yml/badge.svg?branch=main" alt="Compliance &amp; Safety checks on main"></a>
   <a href="docs/demo.html"><img src="https://img.shields.io/badge/interactive_demo-offline-07685c" alt="Offline interactive demo"></a>
   <a href="docs/brief.pdf"><img src="https://img.shields.io/badge/customer_brief-PDF-225675" alt="Printable customer brief"></a>
   <a href="#try-it"><img src="https://img.shields.io/badge/Node.js-24%2B-24654b" alt="Node.js 24 or newer for the full app"></a>
@@ -51,7 +53,7 @@ Compliance & Safety keeps that list for one site: incidents, near misses, hazard
 
 **In a browser, no installation.** [Open the offline example](docs/demo.html), choose **Download raw file** and open the saved file. Compare what a progress note does with what closing does.
 
-**The real app, with a sample site.** Get [the ZIP](https://github.com/bartytime4life/compliance-safety/archive/refs/heads/main.zip), extract it, and with [Node.js 24](https://nodejs.org/) or newer run **Demo.cmd**, or `node server.mjs --demo` on any system. Then open [http://127.0.0.1:4411/](http://127.0.0.1:4411/).
+**The real app, with a sample site.** Get [the ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip), extract it, and with [Node.js 24](https://nodejs.org/) or newer run **Demo.cmd**, or `node server.mjs --demo` on any system. Then open [http://127.0.0.1:4411/](http://127.0.0.1:4411/).
 
 1. Choose **Overdue** and open the press guard inspection. Add a progress note. It is still overdue.
 2. Answer the last checklist item and save the checklist. Close the record with a note about the evidence, then follow the related record. The next one is due in 30 days.
@@ -65,7 +67,7 @@ Stop with Ctrl+C. The sample forgets everything and never contacts Workflow.
 
 | You want | Do this |
 | --- | --- |
-| **The whole suite on Windows** | Download the [setup script](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1), right-click it and choose **Run with PowerShell**. Then open **Start > Business Suite > Compliance & Safety**. It includes daily backups and automatic updates. |
+| **The whole suite on Windows** | Download the [setup script](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1), right-click it and choose **Run with PowerShell**. Then open **Start > Business Suite > Compliance & Safety**. It includes daily backups and automatic updates. |
 | **Only this app on Windows** | Extract the ZIP to a permanent folder and run **Install.cmd**, then **Launch.cmd**. |
 | **Linux or macOS** | Run `node server.mjs` and open [http://127.0.0.1:4410/](http://127.0.0.1:4410/). |
 
@@ -92,4 +94,4 @@ It works alone. In the [Business Suite](docs/suite.md) it can also give a review
 - **It never contacts OSHA** and isn't the official form. It applies the general federal rule to your answers. State rules can differ.
 - **Closing a record doesn't prove compliance.** It shows what someone wrote when they closed it.
 - **One site, one computer.** Phones and other computers can't connect.
-- **Tested** on Windows and Linux by [the checks on every change](https://github.com/bartytime4life/compliance-safety/actions/workflows/check.yml). [What they cover](docs/development.md#what-the-checks-cover).
+- **Tested** on Windows and Linux by [the checks on every change](https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/safety-check.yml). [What they cover](docs/development.md#what-the-checks-cover).

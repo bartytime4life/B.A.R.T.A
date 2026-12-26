@@ -1,14 +1,16 @@
+> **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). For a source installation, the [source ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) contains the whole suite. Extract it to a new folder, then open `apps/Maintenance` before running any app-specific commands. Keep existing business records separate.
+
 <p align="center">
   <a href="docs/tour.md"><img width="100%" src="docs/banner.png" alt="Maintenance. What did the repair cost? Desktop and phone views with fictional records."></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
-  11 interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
+  <strong><a href="https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
+  Interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
 </p>
 
 <p align="center">
-  <a href="https://github.com/bartytime4life/Maintenance/actions/workflows/checks.yml"><img src="https://github.com/bartytime4life/Maintenance/actions/workflows/checks.yml/badge.svg?branch=main" alt="Maintenance checks on main"></a>
+  <a href="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/maintenance-checks.yml"><img src="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/maintenance-checks.yml/badge.svg?branch=main" alt="Maintenance checks on main"></a>
   <a href="docs/demo.html"><img src="https://img.shields.io/badge/interactive_demo-offline-07685c" alt="Offline interactive demo"></a>
   <a href="docs/brief.pdf"><img src="https://img.shields.io/badge/customer_brief-PDF-225675" alt="Printable customer brief"></a>
   <a href="#try-a-shift"><img src="https://img.shields.io/badge/Node.js-24%2B-24654b" alt="Node.js 24 or newer for the full app"></a>
@@ -50,7 +52,7 @@ Maintenance keeps those answers in one place for one plant: the machines, the wo
 
 **In a browser, no installation.** [Open the offline example](docs/demo.html), choose **Download raw file** and open the saved file. Move the slider to see what one more bearing does to a job.
 
-**The real app, with a sample plant.** Get [the ZIP](https://github.com/bartytime4life/Maintenance/archive/refs/heads/main.zip), extract it, and with [Node.js 24](https://nodejs.org/) or newer run **Demo.cmd**, or `node server.mjs --demo` on any system. Then open [http://127.0.0.1:4389/](http://127.0.0.1:4389/).
+**The real app, with a sample plant.** Get [the ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip), extract it, and with [Node.js 24](https://nodejs.org/) or newer run **Demo.cmd**, or `node server.mjs --demo` on any system. Then open [http://127.0.0.1:4389/](http://127.0.0.1:4389/).
 
 1. Open the overdue press inspection and issue one bearing. The cost goes up by $18.50 and stock drops from three to two.
 2. Set the status to **Complete** with a repair note, minutes down and labor. See the result under **History**.
@@ -63,7 +65,7 @@ Stop with Ctrl+C. The sample forgets everything and can't send tasks.
 
 | You want | Do this |
 | --- | --- |
-| **The whole suite on Windows** | Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1), right-click it and choose **Run with PowerShell**, then open **Start > Business Suite > Maintenance**. It includes daily backups and automatic updates. |
+| **The whole suite on Windows** | Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1), right-click it and choose **Run with PowerShell**, then open **Start > Business Suite > Maintenance**. It includes daily backups and automatic updates. |
 | **Only Maintenance on Windows** | Extract the ZIP to a permanent folder and run **Install.cmd**, then **Launch.cmd**. |
 | **Your team over the internet** | [Put it on GoDaddy](docs/godaddy.md). |
 | **Linux or macOS** | Set `CMMS_USERS` and run `node server.mjs`. |
@@ -90,6 +92,6 @@ Maintenance works alone. In the [Business Suite](docs/suite.md) it can also hand
 - **One plant, a small trusted team.** Everyone who signs in can see and change everything.
 - **Not an authorization.** A [training warning](docs/suite.md#check-training) is a reminder and never stops a job. The app doesn't authorize work or replace your lockout and safety procedures.
 - **The trend is a straight line**, not a failure prediction. A qualified person sets the limits.
-- **Tested** on Windows and Linux by [the checks on every change](https://github.com/bartytime4life/Maintenance/actions/workflows/checks.yml). [What they cover](docs/development.md#what-the-checks-cover).
+- **Tested** on Windows and Linux by [the checks on every change](https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/maintenance-checks.yml). [What they cover](docs/development.md#what-the-checks-cover).
 
 QR labels use the bundled QRCode sources from qrcode-terminal 0.12.0. See [QR-LICENSE.txt](QR-LICENSE.txt). This app continues the [original industrial plant desk](https://github.com/bartytime4life/Maintenance-), where a separate facilities walkthrough remains.

@@ -1,3 +1,5 @@
+> **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). For a source installation, the [source ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) contains the whole suite. Extract it to a new folder, then open `apps/Sales` before running any app-specific commands. Keep existing business records separate.
+
 # Install Sales
 
 Choose one way to install. You can start with Sales alone and add the other apps later.
@@ -43,8 +45,8 @@ The demo creates no database and requests no backup. On Windows it may still dow
 ## Install the whole suite on Windows
 
 1. Stay online and signed in as the account that will run the apps.
-2. Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1).
-3. The file is not code-signed, so Windows may show a warning. To check your download, compare it with `SHA256SUMS.txt` on the [release page](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest). This PowerShell command prints the value for your copy:
+2. Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1).
+3. The file is not code-signed, so Windows may show a warning. To check your download, compare it with `SHA256SUMS.txt` on the [release page](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). This PowerShell command prints the value for your copy:
 
    ```powershell
    Get-FileHash "$HOME\Downloads\BusinessSuiteSetup.ps1" -Algorithm SHA256
@@ -66,10 +68,10 @@ If setup stops, read the last message, fix that item and run it again. It reuses
 
 ### First launch from a ZIP
 
-1. [Download the ZIP](https://github.com/bartytime4life/Sales/archive/refs/heads/main.zip).
-2. Extract it to a **permanent folder on a local disk**, such as `C:\Apps\Sales`. The extracted folder may be named `Sales-main`, which also works. Avoid Downloads, OneDrive, Dropbox and network drives.
+1. [Download the ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip).
+2. Extract it to a **permanent folder on a local disk**, such as `C:\Apps\Sales`. Open `apps/Sales` inside the extracted repository. Avoid Downloads, OneDrive, Dropbox and network drives.
 3. Double-click **Launch.cmd**. Keep the window open while you use Sales.
-4. The first start also sets up [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) in a folder beside Sales. This is why a parent folder of its own, such as `C:\Apps`, is useful.
+4. The first start also sets up [Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) in a folder beside Sales. This is why a parent folder of its own, such as `C:\Apps`, is useful.
 5. [Create the first manager](#create-the-first-manager).
 
 If the backup setup reports a problem, Sales keeps running. Fix the item in the message and run **Install.cmd**.
@@ -77,8 +79,8 @@ If the backup setup reports a problem, Sales keeps running. Fix the item in the 
 ## Install Sales on Linux
 
 ```sh
-git clone https://github.com/bartytime4life/Sales.git
-cd Sales
+git clone https://github.com/bartytime4life/B.A.R.T.A.git suite
+cd suite/apps/Sales
 node --version    # 24 or newer
 node server.mjs
 ```
@@ -171,7 +173,7 @@ If you set `SALES_HOME`, use that actual folder in place of `.sales` below. The 
 1. On the old computer, stop Sales and copy the whole `.sales` folder.
 2. On the new computer, install Sales but **do not start it**.
 3. Put `.sales` in the user folder of the account that will run it.
-4. If you use the suite, move the shared site folder and the other apps as well. The Sales database only opens with the site it was first connected to. Follow the [migration guide](https://github.com/bartytime4life/Operations/blob/main/docs/alignment/data-root.md#moving-an-existing-installation-into-a-data-root).
+4. If you use the suite, move the shared site folder and the other apps as well. The Sales database only opens with the site it was first connected to. Follow the [migration guide](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Operations/docs/alignment/data-root.md#moving-an-existing-installation-into-a-data-root).
 5. Set the same `SALES_` settings and start Sales. Accounts and passwords come along.
 6. Check several orders, then retire the old copy. Never let both run as the live system.
 

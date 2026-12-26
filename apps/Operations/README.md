@@ -1,14 +1,16 @@
+> **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). For a source installation, the [source ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) contains the whole suite. Extract it to a new folder, then open `apps/Operations` before running any app-specific commands. Keep existing business records separate.
+
 <p align="center">
   <a href="docs/tour.md"><img src="docs/assets/hero.png" alt="Operations. See where your orders, deliveries and bills disagree. The review queue is open beside a vendor bill that asks for more than was received. Sample data." width="100%"></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
-  11 interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
+  <strong><a href="https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
+  Interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
 </p>
 
 <p align="center">
-  <a href="https://github.com/bartytime4life/Operations/actions/workflows/test.yml"><img alt="Operations tests" src="https://github.com/bartytime4life/Operations/actions/workflows/test.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/operations-test.yml"><img alt="Operations tests" src="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/operations-test.yml/badge.svg?branch=main"></a>
   <img alt="Node.js 24 or newer" src="https://img.shields.io/badge/Node.js-24%2B-006e66">
   <img alt="No runtime packages" src="https://img.shields.io/badge/runtime_packages-none-006e66">
   <img alt="Windows and Linux" src="https://img.shields.io/badge/runs_on-Windows_%7C_Linux-006e66">
@@ -66,7 +68,7 @@ Each one comes with the evidence. This is the bill from the animation above. It 
 
 You need no account and nothing to connect. The sample saves nothing.
 
-1. [Download Operations](https://github.com/bartytime4life/Operations/archive/refs/heads/main.zip).
+1. [Download Operations](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip).
 2. **On Windows,** right-click the ZIP, choose **Properties**, tick **Unblock** and select **OK**. Then extract it and double-click **Demo.cmd**. If the PC has no suitable Node.js, this downloads a private copy first.
    **On Linux,** extract it and run `node server.mjs --demo` with Node.js 24 or newer.
 3. Open [the sample](http://127.0.0.1:4350/) if it does not open by itself.
@@ -79,7 +81,7 @@ The [product tour](docs/tour.md) shows every screen and has a longer walkthrough
 
 | You want | Do this |
 | --- | --- |
-| **The whole suite on Windows** | Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1), then right-click it and choose **Run with PowerShell**. It installs all the suite apps, daily backups and automatic updates. |
+| **The whole suite on Windows** | Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1), then right-click it and choose **Run with PowerShell**. It installs all the suite apps, daily backups and automatic updates. |
 | **Only Operations on Windows** | [Unblock and extract the ZIP](docs/install.md#install-operations-alone-on-windows) to a permanent folder and double-click **Launch.cmd**. |
 | **Operations on Linux** | Extract or clone it and run `node server.mjs --root /srv/site-data`. |
 
@@ -141,7 +143,7 @@ Operations is one of the apps in [B.A.R.T.A](https://github.com/bartytime4life/B
 | [Project history](docs/history.md) and [tests against the real apps](docs/verification.md) | You want to see how it was built and proven |
 | [Development](docs/development.md) | You are changing the code |
 
-The same guides are in the [wiki](https://github.com/bartytime4life/Operations/wiki), and the **?** button in the app opens help that works offline.
+The same guides are in the [documentation folder](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations/docs), and the **?** button in the app opens help that works offline.
 
 ## Good to know before you choose it
 

@@ -1,12 +1,14 @@
+> **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). For a source installation, the [source ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) contains the whole suite. Extract it to a new folder, then open `apps/production-demand-desk` before running any app-specific commands. Keep existing business records separate.
+
 <p align="center"><img src="docs/img/hero.png" alt="Production Demand Desk. Know what to build and buy next." width="100%"></p>
 
 <p align="center">
-  <strong><a href="https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
-  11 interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
+  <strong><a href="https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
+  Interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
 </p>
 
 <p align="center">
-  <a href="https://github.com/bartytime4life/production-demand-desk/actions/workflows/ci.yml"><img src="https://github.com/bartytime4life/production-demand-desk/actions/workflows/ci.yml/badge.svg?branch=main" alt="Automated checks on main"></a>
+  <a href="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/desk-ci.yml"><img src="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/desk-ci.yml/badge.svg?branch=main" alt="Automated checks on main"></a>
   <a href="docs/compare.html"><img src="https://img.shields.io/badge/interactive_demo-offline-07685c" alt="Offline interactive sample"></a>
   <a href="docs/buyer-brief.pdf"><img src="https://img.shields.io/badge/customer_brief-PDF-225675" alt="Printable customer brief"></a>
 </p>
@@ -15,7 +17,7 @@
 
 **Can we promise this order with the parts and shifts we have?** Production Demand Desk gives small manufacturers a weekly build schedule, a dated buying list and a way to see which delivery promises depend on new purchases.
 
-**[Open the wiki](https://github.com/bartytime4life/production-demand-desk/wiki)** · [Try the sample plan](docs/pilot.md) · [Install](docs/install.md) · [Connect the suite](docs/connect-apps.md) · [Get help](docs/troubleshooting.md) · [Uninstall](docs/uninstall.md)
+**[Open the guides](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/production-demand-desk/docs)** · [Try the sample plan](docs/pilot.md) · [Install](docs/install.md) · [Connect the suite](docs/connect-apps.md) · [Get help](docs/troubleshooting.md) · [Uninstall](docs/uninstall.md)
 
 <p><b><a href="docs/compare.html">Compare two production plans</a></b> · <a href="docs/buyer-brief.pdf">Printable brief (PDF)</a><br>
 Switch between confirmed supply and proposed purchases to see which bikes fit. Choose <b>Download raw file</b> on GitHub, then open the saved HTML in your browser. The sample works offline.</p>
@@ -67,7 +69,7 @@ For the Windows desktop installation, use a local folder and an internet connect
 
 **Just looking?** Download and extract the desk, then double-click `Demo.cmd`. It opens [a sample bike shop](docs/install.md#try-the-sample-shop) and keeps nothing.
 
-1. [Download the desk](https://github.com/bartytime4life/production-demand-desk/archive/refs/heads/main.zip) and extract it to a folder you will keep.
+1. [Download the desk](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) and extract it to a folder you will keep.
 2. Double-click `setup.cmd`.
 3. Choose **Create bicycle example** for a small practice desk, or **Create desk** to plan [your first product](docs/user-guide.md#set-up-your-first-product).
 
@@ -83,7 +85,7 @@ The desk works alone. It also shares records with six other apps, so an order en
 
 ![How the apps share records](docs/img/suite.svg)
 
-[Download the Business Suite setup script](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1), then right-click it and choose **Run with PowerShell** to install every app together. Then [connect them](docs/connect-apps.md). **Business apps**, at the top of the desk, opens each one and shows what a connection still needs. If you already use the desk on this PC, [read this first](docs/install.md#business-suite).
+[Download the Business Suite setup script](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1), then right-click it and choose **Run with PowerShell** to install every app together. Then [connect them](docs/connect-apps.md). **Business apps**, at the top of the desk, opens each one and shows what a connection still needs. If you already use the desk on this PC, [read this first](docs/install.md#business-suite).
 
 <a id="orders-from-sales"></a>
 **Coming from Sales?** Read [Orders from Sales](docs/connect-apps.md#orders-from-sales).

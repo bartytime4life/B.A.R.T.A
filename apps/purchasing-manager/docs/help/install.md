@@ -1,3 +1,5 @@
+> **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). For a source installation, the [source ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) contains the whole suite. Extract it to a new folder, then open `apps/purchasing-manager` before running any app-specific commands. Keep existing business records separate.
+
 # Install and update
 
 Purchasing Manager runs on one Windows PC and opens in the browser. There is no cloud account to create and no database server to look after.
@@ -21,7 +23,7 @@ You need Windows 10 or 11 and an internet connection for the first installation.
 
 The sample is a made-up bike maker with nine people and a year of requests, orders, deliveries and problems to look at. Every picture in these guides comes from it.
 
-1. [Download Purchasing Manager](https://github.com/bartytime4life/purchasing-manager/archive/refs/heads/main.zip).
+1. [Download Purchasing Manager](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip).
 2. Right-click the downloaded file, choose **Properties**, tick **Unblock** and choose **OK**. Then extract it.
 3. Double-click `Demo.cmd` in the extracted folder. The first time, it may need a minute to fetch what it needs.
 4. Your browser shows the nine people who work there. Choose **Riley Brooks** to see everything, or someone else to see their part of the work.
@@ -34,7 +36,7 @@ Nothing you do there is kept. Close the black window to stop it, and the sample 
 One installer sets up Purchasing Manager together with Sales, Production Demand Desk, Shipping & Receiving, Ledger, Operations, Workflow, Maintenance, Compliance & Safety, and Continuing Education & Training, and Central Storage Backup.
 
 1. Sign in to Windows as the person who will run the apps. Everything is installed for that account only.
-2. [Download BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1), then right-click it and choose **Run with PowerShell**.
+2. [Download BusinessSuiteSetup.ps1](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1), then right-click it and choose **Run with PowerShell**.
 3. Windows asks **Do you want to open this file?** and shows an **Unknown Publisher**, because the script is not signed yet. To be sure you have the genuine file, choose **Cancel** and [compare its checksum](#check-the-download) first. You can also read it in Notepad, it is short. Then choose **Open**.
 4. Leave the PC online while it works. It fetches Node.js and Python if they are missing.
 5. When it says that all suite apps are ready, open **Start → Business Suite → Purchasing Manager**.
@@ -67,11 +69,11 @@ Open PowerShell in the folder with the download and run:
 Get-FileHash .\BusinessSuiteSetup.ps1
 ```
 
-The result must match the line for `BusinessSuiteSetup.ps1` in `SHA256SUMS.txt` on the [release page](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest).
+The result must match the line for `BusinessSuiteSetup.ps1` in `SHA256SUMS.txt` on the [release page](https://github.com/bartytime4life/B.A.R.T.A/releases/latest).
 
 ## Install just this app
 
-1. [Download Purchasing Manager](https://github.com/bartytime4life/purchasing-manager/archive/refs/heads/main.zip). Right-click the file, choose **Properties**, tick **Unblock**, then extract it to a folder that will stay where it is, such as `C:\Purchasing Manager`. Don't use a folder that OneDrive, Dropbox or Google Drive synchronizes.
+1. [Download Purchasing Manager](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip). Right-click the file, choose **Properties**, tick **Unblock**, then extract it to a folder that will stay where it is, such as `C:\Purchasing Manager`. Don't use a folder that OneDrive, Dropbox or Google Drive synchronizes.
 2. Double-click `Install.cmd`. It fetches Node.js and Python if needed, sets up the daily backup and places Central Storage Backup in the folder next to it.
 3. Double-click `Launch.cmd` whenever you want to use the app. Keep its window open.
 

@@ -1,3 +1,5 @@
+> **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). For a source installation, the [source ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) contains the whole suite. Extract it to a new folder, then open `apps/Continuing-Education-Training` before running any app-specific commands. Keep existing business records separate.
+
 # Install Training
 
 | Your situation | Go to |
@@ -12,7 +14,7 @@ You need one computer that stays on while people use the app. It needs Node.js 2
 ## Windows, the whole suite
 
 1. Sign in to Windows with the account that will run the apps.
-2. Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1), then right-click it and choose **Run with PowerShell**. It isn't signed, so Windows may ask first. The [release page](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest) lists its SHA-256 checksum.
+2. Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1), then right-click it and choose **Run with PowerShell**. It isn't signed, so Windows may ask first. The [release page](https://github.com/bartytime4life/B.A.R.T.A/releases/latest) lists its SHA-256 checksum.
 3. Wait for **All suite apps are ready**.
 4. Open **Start > Business Suite > Continuing Education & Training** and [create the first manager](#create-the-first-manager).
 
@@ -20,8 +22,8 @@ You need one computer that stays on while people use the app. It needs Node.js 2
 
 ## Windows, only Training
 
-1. Download [the ZIP](https://github.com/bartytime4life/Continuing-Education-Training/archive/refs/heads/main.zip) and extract it to a permanent folder, such as `C:\Apps\Training`.
-2. Run **Install.cmd**. It sets up [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) in a folder beside Training and schedules a daily backup. If you already have it, setup uses the one you have.
+1. Download [the ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) and extract it to a permanent folder, such as `C:\Apps\Training`.
+2. Run **Install.cmd**. It sets up [Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) in a folder beside Training and schedules a daily backup. If you already have it, setup uses the one you have.
 3. Run **Launch.cmd** and [create the first manager](#create-the-first-manager).
 
 This copy doesn't update itself. To update, stop the app, replace the program files with a newer ZIP and start it again. Your records are in another folder and stay put.
@@ -29,8 +31,8 @@ This copy doesn't update itself. To update, stop the app, replace the program fi
 ## Linux and macOS
 
 ```sh
-git clone https://github.com/bartytime4life/Continuing-Education-Training.git
-cd Continuing-Education-Training
+git clone https://github.com/bartytime4life/B.A.R.T.A.git suite
+cd suite/apps/Continuing-Education-Training
 node server.mjs
 ```
 

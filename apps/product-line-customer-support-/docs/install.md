@@ -1,8 +1,10 @@
+> **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest).
+
 # Install, back up, move and remove
 
 ## Install
 
-**With the Business Suite.** Run the current [Business Suite setup](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/install.md) once. If its release notes don't list Product Support yet, use the steps below for now. Setup adds **Start > Business Suite > Product Support**, the daily backup and automatic updates. A copy of your own that you used before has the same records, so close it first.
+**With the Business Suite.** Run the current [Business Suite setup](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/install.md) once. If its release notes don't list Product Support yet, use the steps below for now. Setup adds **Start > Business Suite > Product Support**, the daily backup and automatic updates. A copy of your own that you used before has the same records, so close it first.
 
 **On its own:**
 
@@ -32,7 +34,7 @@ node backup.mjs "E:\Private backups"
 
 This works while the app is running. The copies hold customer details and are **not encrypted**.
 
-On a PC with the Business Suite, an up-to-date [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) also includes these records in its daily backup. Choose **Back up now** there and check that **Databases in last verified set** lists `support.sqlite` before you rely on it. `Install.cmd` sets this up for a copy of your own. Its ZIPs are not encrypted either. If you set `SUPPORT_HOME`, make it a Windows user variable, or that backup won't see it.
+On a PC with the Business Suite, an up-to-date [Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) also includes these records in its daily backup. Choose **Back up now** there and check that **Databases in last verified set** lists `support.sqlite` before you rely on it. `Install.cmd` sets this up for a copy of your own. Its ZIPs are not encrypted either. If you set `SUPPORT_HOME`, make it a Windows user variable, or that backup won't see it.
 
 ## Restore or move
 

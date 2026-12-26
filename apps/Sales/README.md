@@ -1,14 +1,16 @@
+> **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). For a source installation, the [source ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) contains the whole suite. Extract it to a new folder, then open `apps/Sales` before running any app-specific commands. Keep existing business records separate.
+
 <p align="center">
   <a href="docs/tour.md"><img src="docs/images/banner.png" alt="Sales. From quote to loading dock, on one screen. The order list is shown on a desktop with an order open on a phone. Demo screens with fictional records." width="100%"></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
-  11 interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
+  <strong><a href="https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
+  Interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
 </p>
 
 <p align="center">
-  <a href="https://github.com/bartytime4life/Sales/actions/workflows/checks.yml"><img alt="Sales checks" src="https://github.com/bartytime4life/Sales/actions/workflows/checks.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/sales-checks.yml"><img alt="Sales checks" src="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/sales-checks.yml/badge.svg?branch=main"></a>
   <img alt="Node.js 24 or newer" src="https://img.shields.io/badge/Node.js-24%2B-126855">
   <img alt="No runtime packages" src="https://img.shields.io/badge/runtime_packages-none-126855">
   <img alt="Windows and Linux" src="https://img.shields.io/badge/runs_on-Windows_%7C_Linux-126855">
@@ -32,7 +34,7 @@ Sales helps small manufacturers and workshops write quotes, confirm orders and a
 <p><b><a href="docs/order-review.html">Answer three customer calls</a></b> · <a href="docs/sales-brief.pdf">Printable brief (PDF)</a><br>
 Use the sample order to explain what shipped and what still needs parts. Choose <b>Download raw file</b> on GitHub, then open the saved HTML in your browser. The sample works offline.</p>
 
-[Explore three customer calls](docs/order-review.md) · [Plan a pilot](docs/pilot.md) · [Browse the wiki](https://github.com/bartytime4life/Sales/wiki)
+[Explore three customer calls](docs/order-review.md) · [Plan a pilot](docs/pilot.md) · [Browse the guides](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Sales/docs)
 
 It runs on one Windows or Linux computer that you control. Your team uses it from a browser. Your orders stay in one database file on that computer.
 
@@ -67,7 +69,7 @@ And know what is still owed to each customer, including after a return:
 
 You need no account, and nothing you do in the demo is saved.
 
-1. [Download Sales](https://github.com/bartytime4life/Sales/archive/refs/heads/main.zip) and extract the ZIP.
+1. [Download Sales](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) and extract the ZIP.
 2. On Windows, double-click **Demo.cmd**. If the PC has no suitable Node.js, this downloads a private copy first. On Linux, run `node server.mjs --demo` with Node.js 24 or newer.
 3. Open [the sample workspace](http://127.0.0.1:4361/) if it does not open by itself.
 4. Choose **Start guided tour** or [open the tour directly](http://127.0.0.1:4361/#tour). A customer ordered ten bikes and received four. Can you promise the other six by the due date?
@@ -82,8 +84,8 @@ The [product tour](docs/tour.md) walks through each screen with pictures.
 
 | You want | Do this |
 | --- | --- |
-| **The whole suite on Windows** | Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1), then right-click it and choose **Run with PowerShell**. It installs all the suite apps, daily backups and automatic updates. |
-| **Only Sales on Windows** | Extract the [Sales ZIP](https://github.com/bartytime4life/Sales/archive/refs/heads/main.zip) to a permanent folder and double-click **Launch.cmd**. |
+| **The whole suite on Windows** | Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1), then right-click it and choose **Run with PowerShell**. It installs all the suite apps, daily backups and automatic updates. |
+| **Only Sales on Windows** | Extract the [Sales ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) to a permanent folder and double-click **Launch.cmd**. |
 | **Sales on Linux** | Extract or clone it and run `node server.mjs`. |
 
 Then open [Sales on this computer](http://127.0.0.1:4360/) and create the first manager account. The [installation guide](docs/install.md) covers requirements, what gets put on the PC, team access, updates and moving to a new computer.

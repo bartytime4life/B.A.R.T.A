@@ -1,14 +1,16 @@
+> **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). For a source installation, the [source ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) contains the whole suite. Extract it to a new folder, then open `apps/Workflow` before running any app-specific commands. Keep existing business records separate.
+
 <p align="center">
   <a href="docs/tour.md"><img src="docs/art/banner.svg" width="100%" alt="Workflow. Everyone knows what to do next. One shared to-do list, built from the records your business apps already keep."></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
-  11 interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
+  <strong><a href="https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
+  Interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
 </p>
 
 <p align="center">
-  <a href="https://github.com/bartytime4life/Workflow/actions/workflows/checks.yml"><img src="https://github.com/bartytime4life/Workflow/actions/workflows/checks.yml/badge.svg?branch=main" alt="Automated checks on main"></a>
+  <a href="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/workflow-checks.yml"><img src="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/workflow-checks.yml/badge.svg?branch=main" alt="Automated checks on main"></a>
   <a href="docs/late-delivery.html"><img src="https://img.shields.io/badge/interactive_demo-offline-07685c" alt="Offline interactive sample"></a>
   <a href="docs/workflow-brief.pdf"><img src="https://img.shields.io/badge/customer_brief-PDF-225675" alt="Printable customer brief"></a>
 </p>
@@ -141,7 +143,7 @@ When a customer calls, the whole story is on one page. See it in [the tour](docs
 
 You do not need the other apps, an account or an internet connection for this. You need [Node.js 24](https://nodejs.org/en/download) or, on Windows, just the download. It fetches a private copy of Node.js if the computer has none.
 
-1. [Download Workflow](https://github.com/bartytime4life/Workflow/archive/refs/heads/main.zip). On Windows, right-click the ZIP, choose **Properties**, tick **Unblock** and choose **OK**. Then extract it.
+1. [Download Workflow](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip). On Windows, right-click the ZIP, choose **Properties**, tick **Unblock** and choose **OK**. Then extract it.
 2. On Windows, double-click **Demo.cmd**. On Linux, run `node server.mjs --demo` in the folder.
 3. Open the [sample workspace](http://127.0.0.1:4371/) if your browser does not open it for you.
 
@@ -181,16 +183,16 @@ Every app keeps its own records and stays in charge of them:
 
 | App | What Workflow gets from it | What stays there |
 | --- | --- | --- |
-| [Sales](https://github.com/bartytime4life/Sales) | Order references through Demand Desk, and an optional order export | Quotes, orders and prices |
-| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | Sales, the parts each one needs and returns it has counted | Plans and finished stock |
-| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | Requests, orders, receipts and vendor names | Every request, approval, order and receipt |
-| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | Arrivals and shipments | Packing, dispatch and dock records |
-| [Ledger](https://github.com/bartytime4life/Accounting) | Vendor bills for shared orders, payments and optional customer names | Posting bills, invoices, credits and payments |
-| [Operations](https://github.com/bartytime4life/Operations) | Its checks for records that disagree | Scheduled reports |
-| [Maintenance](https://github.com/bartytime4life/Maintenance) | A task for each work order or low spare part that somebody sends over | Machines, work orders and spare parts |
-| [Compliance & Safety](https://github.com/bartytime4life/compliance-safety) | A task to review a record, without names or details | Inspections, incidents and hazards |
-| [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training) | A task for each training that is due | Courses, assessments and certificates |
-| [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) | Nothing. It backs Workflow up | Backups, the Windows installer and updates |
+| [Sales](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Sales) | Order references through Demand Desk, and an optional order export | Quotes, orders and prices |
+| [Production Demand Desk](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/production-demand-desk) | Sales, the parts each one needs and returns it has counted | Plans and finished stock |
+| [Purchasing Manager](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager) | Requests, orders, receipts and vendor names | Every request, approval, order and receipt |
+| [Shipping & Receiving](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving) | Arrivals and shipments | Packing, dispatch and dock records |
+| [Ledger](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting) | Vendor bills for shared orders, payments and optional customer names | Posting bills, invoices, credits and payments |
+| [Operations](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations) | Its checks for records that disagree | Scheduled reports |
+| [Maintenance](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Maintenance) | A task for each work order or low spare part that somebody sends over | Machines, work orders and spare parts |
+| [Compliance & Safety](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/compliance-safety) | A task to review a record, without names or details | Inspections, incidents and hazards |
+| [Continuing Education & Training](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Continuing-Education-Training) | A task for each training that is due | Courses, assessments and certificates |
+| [Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) | Nothing. It backs Workflow up | Backups, the Windows installer and updates |
 
 You can start with one or two apps and add the rest later. Workflow also works alone, for tasks you type in yourself. See [the Business Suite](docs/suite.md) for how the apps link to each other.
 
@@ -198,8 +200,8 @@ You can start with one or two apps and add the rest later. Workflow also works a
 
 | You have | Do this | Guide |
 | --- | --- | --- |
-| Windows, and you want every app | Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1), right-click it and choose **Run with PowerShell**. Then open **Start > Business Suite > Workflow** | [Windows, the whole suite](docs/install.md#windows-the-whole-suite) |
-| Windows, and you want only Workflow | [Download the ZIP](https://github.com/bartytime4life/Workflow/archive/refs/heads/main.zip), unblock it, extract it to a folder you will keep, and double-click **Launch.cmd** | [Windows, only Workflow](docs/install.md#windows-only-workflow) |
+| Windows, and you want every app | Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1), right-click it and choose **Run with PowerShell**. Then open **Start > Business Suite > Workflow** | [Windows, the whole suite](docs/install.md#windows-the-whole-suite) |
+| Windows, and you want only Workflow | [Download the ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip), unblock it, extract it to a folder you will keep, and double-click **Launch.cmd** | [Windows, only Workflow](docs/install.md#windows-only-workflow) |
 | Linux | Install Node.js 24, download Workflow and run `node server.mjs` | [Linux](docs/install.md#linux) |
 
 Then open [Workflow](http://127.0.0.1:4370/) on that computer and create the first manager account. Next, [connect the other apps and share it with the team](docs/setup.md). With the whole suite on Windows, one shortcut connects all the apps that share records.
@@ -237,7 +239,7 @@ Workflow never changes the other apps’ records, so removing it loses nothing b
 | [History](docs/history.md) | [Backups and updates](docs/backup-and-updates.md) | [Words we use](docs/glossary.md) | [Development](docs/development.md) |
 | [One page to print](docs/workflow-brief.pdf) | [Uninstall](docs/uninstall.md) | [Ask Qwen](QWEN.md), a local assistant | [Bundled Operations checks](docs/operations.md) |
 
-The same guides are on the [wiki](https://github.com/bartytime4life/Workflow/wiki), which is easier to browse. Help is also inside the app. Select the question mark on any page, or double-click **Help.cmd** in the program folder when Workflow is not running.
+The same guides are on the [documentation folder](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Workflow/docs), which is easier to browse. Help is also inside the app. Select the question mark on any page, or double-click **Help.cmd** in the program folder when Workflow is not running.
 
 ## For developers
 

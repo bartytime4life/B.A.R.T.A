@@ -1,3 +1,5 @@
+> **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). For a source installation, the [source ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) contains the whole suite. Extract it to a new folder, then open `apps/Accounting` before running any app-specific commands. Keep existing business records separate.
+
 # Install Ledger
 
 Ledger runs on your own computer or server, so there is no account to open with a company first. Pick the way that fits.
@@ -32,7 +34,7 @@ To see what an accountant sees, sign out and sign in as `cpa@example.com` with t
 
 ### 1. Download it
 
-1. [Download the ZIP](https://github.com/bartytime4life/Accounting/archive/refs/heads/main.zip).
+1. [Download the ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip).
 2. Right-click the ZIP and choose **Properties**. If there is an **Unblock** box at the bottom, tick it and choose **OK**.
 3. Right-click it again, choose **Extract All**, and pick a folder you'll keep, such as `Documents`. Don't use a folder that Dropbox, OneDrive or Google Drive syncs, because syncing open books can damage them.
 
@@ -69,7 +71,7 @@ Now follow [Getting started](help/getting-started.md).
 
 Ledger is one of eleven business apps that one installer sets up, with a shared backup. Seven of them follow an order, from the first quote to the paid invoice. Payroll works out each payday. The other three look after equipment, safety and training.
 
-1. [Download BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1) and stay online. Then right-click it and choose **Run with PowerShell**. It's a short script that you can read first. It isn't signed, so Windows may ask before running it. The [release page](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest) lists the checksum.
+1. [Download BusinessSuiteSetup.ps1](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1) and stay online. Then right-click it and choose **Run with PowerShell**. It's a short script that you can read first. It isn't signed, so Windows may ask before running it. The [release page](https://github.com/bartytime4life/B.A.R.T.A/releases/latest) lists the checksum.
 2. Open **Start → Business Suite → Accounting**. That is Ledger.
 3. To let orders and shipments reach Ledger, choose **Start → Business Suite → Connect the apps** before you enter any books, because books in the single-user app can't be moved later. It asks [three questions](suite.md#connect-them-on-one-windows-computer).
 
@@ -80,8 +82,8 @@ The apps go in `%LOCALAPPDATA%\Programs\Business Suite`. They back up every day 
 You need [Python](https://www.python.org/downloads/) 3.11 or later. In a terminal:
 
 ```sh
-git clone https://github.com/bartytime4life/Accounting.git ledger
-cd ledger
+git clone https://github.com/bartytime4life/B.A.R.T.A.git suite
+cd suite/apps/Accounting
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```

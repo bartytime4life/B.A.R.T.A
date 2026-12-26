@@ -1,3 +1,5 @@
+> **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). For a source installation, the [source ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) contains the whole suite. Extract it to a new folder, then open `apps/Employee-portal` before running any app-specific commands. Keep existing business records separate.
+
 # Employee Portal
 
 **One front door for the whole crew: what changed, what needs you today, and who to ask.**
@@ -55,7 +57,7 @@ It works alone. Inside [B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A) 
 | **Your Workflow tasks** | People see their own open tasks under “things that need you”. |
 | **Time sheets** | Approved hours go to Payroll as a file. [How it works](docs/setup.md#time-sheets) |
 | **E-mail** | Alerts, and news that a request is waiting or answered, through your own mail server. |
-| **Backups and updates** | The [suite's setup](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/install.md) installs the portal, backs it up daily and keeps it up to date. [How to add it](docs/install.md#with-the-business-suite). |
+| **Backups and updates** | The [suite's setup](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/install.md) installs the portal, backs it up daily and keeps it up to date. [How to add it](docs/install.md#with-the-business-suite). |
 
 A task or a request e-mail names the section and nothing else. Reports without a name never send either. [How to connect it](docs/setup.md#connect-it-to-barta)
 
@@ -65,6 +67,6 @@ Each app stays the owner of its records: courses in Continuing Education & Train
 
 - **Administrators can read requests and reports**, also in sections with other owners. [What anonymous means here](docs/security.md#what-anonymous-means-here).
 - **An alert is a page, not a siren.** It can send an e-mail if you connect a mail server, but no text message and no phone call.
-- **Not a payroll or HR record.** It takes hours in, but works out no pay and tracks no leave balances. [Payroll](https://github.com/bartytime4life/Payroll) does both. Keep pay stubs, bank details and medical details out of it.
+- **Not a payroll or HR record.** It takes hours in, but works out no pay and tracks no leave balances. [Payroll](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Payroll) does both. Keep pay stubs, bank details and medical details out of it.
 - **English only**, though you can write entries in any language.
 - **Built for one company of up to a few hundred people.** It loads everything a person may see at once.

@@ -1,3 +1,5 @@
+> **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). For a source installation, the [source ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) contains the whole suite. Extract it to a new folder, then open `apps/Operations` before running any app-specific commands. Keep existing business records separate.
+
 # Install and launch
 
 Pick the row that fits. You can start with the sample today and install for real later.
@@ -24,7 +26,7 @@ Operations is tested automatically on Windows and Ubuntu. macOS is not tested.
 
 The sample is a fictional bicycle maker. It saves nothing and does not touch your records.
 
-1. [Download the ZIP](https://github.com/bartytime4life/Operations/archive/refs/heads/main.zip).
+1. [Download the ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip).
 2. **On Windows,** right-click the ZIP and choose **Properties**. Tick **Unblock**, select **OK**, then extract it and double-click **Demo.cmd**.
    **On Linux,** extract it and run `node server.mjs --demo` in the folder.
 3. Open [http://127.0.0.1:4350/](http://127.0.0.1:4350/) if it does not open by itself.
@@ -79,8 +81,8 @@ On Linux, nothing is added beyond the folder you extracted.
 ## Install the whole suite on Windows
 
 1. Stay online, and sign in as the account that will run the apps.
-2. Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1).
-3. The file is not code-signed, so Windows may show a warning. To check your download, compare it with `SHA256SUMS.txt` on the [release page](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest). This PowerShell command prints the value for your copy:
+2. Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1).
+3. The file is not code-signed, so Windows may show a warning. To check your download, compare it with `SHA256SUMS.txt` on the [release page](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). This PowerShell command prints the value for your copy:
 
    ```powershell
    Get-FileHash "$HOME\Downloads\BusinessSuiteSetup.ps1" -Algorithm SHA256
@@ -93,13 +95,13 @@ If setup stops, read the last message, fix that item and run it again. It reuses
 
 ## Install Operations alone on Windows
 
-1. [Download the ZIP](https://github.com/bartytime4life/Operations/archive/refs/heads/main.zip).
+1. [Download the ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip).
 2. Right-click it and choose **Properties**. Tick **Unblock** and select **OK**.
-3. Extract it to a **permanent folder on a local disk**, such as `C:\Apps\Operations`. The extracted folder may be named `Operations-main`, which also works. Avoid Downloads, OneDrive, Dropbox and network drives.
+3. Extract it to a **permanent folder on a local disk**, such as `C:\Apps\Operations`. Open `apps/Operations` inside the extracted repository. Avoid Downloads, OneDrive, Dropbox and network drives.
 4. Double-click **Launch.cmd**. Keep its window open while you use Operations.
 5. [Connect your site](connect.md#3-tell-operations). Until then you see the sample.
 
-The first normal start also sets up [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) from an offline copy inside the ZIP. It goes in a folder beside Operations, unless another suite app already installed it. This is why a parent folder of its own, such as `C:\Apps`, is useful. Existing schedules and cloud settings are kept.
+The first normal start also sets up [Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) from an offline copy inside the ZIP. It goes in a folder beside Operations, unless another suite app already installed it. This is why a parent folder of its own, such as `C:\Apps`, is useful. Existing schedules and cloud settings are kept.
 
 If the backup setup reports a problem, Operations keeps running. Fix the item in the message, then double-click **Install.cmd** to finish.
 
@@ -118,8 +120,8 @@ Running `npm install` in the folder on Windows also sets up the backup, as **Ins
 ## Install Operations on Linux
 
 ```sh
-git clone https://github.com/bartytime4life/Operations.git
-cd Operations
+git clone https://github.com/bartytime4life/B.A.R.T.A.git suite
+cd suite/apps/Operations
 node --version    # 24 or newer
 node server.mjs --root /srv/site-data
 ```

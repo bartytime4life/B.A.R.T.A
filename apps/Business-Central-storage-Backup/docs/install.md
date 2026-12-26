@@ -1,3 +1,5 @@
+> **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). For a source installation, the [source ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) contains the whole suite. Extract it to a new folder, then open `apps/Business-Central-storage-Backup` before running any app-specific commands. Keep existing business records separate.
+
 # Install
 
 | Your situation | Go to |
@@ -12,8 +14,8 @@ You need Windows and an internet connection for the setup. Use the Windows accou
 
 ## The whole suite
 
-1. Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1).
-2. Right-click it and choose **Run with PowerShell**. On Windows 11 it may be under **Show more options**. It isn't signed, so Windows may ask first. You can read it in Notepad. To check the file first, compare it with `SHA256SUMS.txt` on the [release page](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest):
+1. Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1).
+2. Right-click it and choose **Run with PowerShell**. On Windows 11 it may be under **Show more options**. It isn't signed, so Windows may ask first. You can read it in Notepad. To check the file first, compare it with `SHA256SUMS.txt` on the [release page](https://github.com/bartytime4life/B.A.R.T.A/releases/latest):
 
    ```powershell
    Get-FileHash .\BusinessSuiteSetup.ps1 -Algorithm SHA256
@@ -54,12 +56,12 @@ Apps installed this way don't update themselves. [All the apps](suite.md).
 
 ## From the source
 
-1. [Download the ZIP](https://github.com/bartytime4life/Business-Central-storage-Backup/archive/refs/heads/main.zip) and extract it to a permanent folder **beside** the apps.
+1. [Download the ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) and extract it to a permanent folder **beside** the apps.
 2. Run **Install.cmd**. It checks Python and the apps, sets up the daily task and opens the panel.
 
 Run it again after you move the folder. A schedule you changed is kept. `Install.cmd /quiet` skips the panel. Exit code 2 means that the task exists but an app or its data needs attention.
 
-If Windows blocks the script, use `git clone https://github.com/bartytime4life/Business-Central-storage-Backup.git` instead of the ZIP.
+If Windows blocks the script, use `git clone https://github.com/bartytime4life/B.A.R.T.A.git suite` instead of the ZIP.
 
 ## Move to another PC
 
