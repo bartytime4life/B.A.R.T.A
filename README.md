@@ -4,7 +4,17 @@ Business Automation, Reporting & Transformation Architecture
 
 Every Business Suite app in one repository.
 
-**[Try them all from one page](front-door/README.md)** with sample data.
+## Install the full suite
+
+Download **BusinessSuiteSetup.ps1** from the [latest B.A.R.T.A release](https://github.com/bartytime4life/B.A.R.T.A/releases/latest) for Windows. Open **Start → Business Suite → B.A.R.T.A** for your installed apps. The demo kit contains fictional exercises only.
+
+The [launcher guide](front-door/README.md) covers normal and sample mode, IT Helpdesk and Marketing & Advertising. Stop the launcher before backing up its local helpdesk and marketing folders separately. For an existing standalone Ledger server, [move the server](docs/move-ledger-server.md) before changing your update procedure.
+
+## Source and maintenance
+
+Use this repository for issues, fixes, installers, guides and release checks. Each app lives under `apps/<name>`. For a source ZIP, extract the whole repository and open the relevant folder before following an app guide. Older app instructions may still point to a standalone repository. Use the directories below and this repository’s releases instead.
+
+[Repository retirement review](docs/retirement.md)
 
 **This is the real repository.** Change the apps here. Since December 25, 2026, PCs get their updates from
 [this repository's releases](https://github.com/bartytime4life/B.A.R.T.A/releases/latest), and the separate

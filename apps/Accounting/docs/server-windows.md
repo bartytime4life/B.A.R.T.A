@@ -2,6 +2,8 @@
 
 These steps put Ledger online for a pilot. They work on 64-bit Windows 10, 11 and Windows Server 2019 or later. You don't need Docker. For Linux, use [the Linux guide](server.md).
 
+Moving an existing standalone installation? Follow [Move a Ledger server](https://github.com/bartytime4life/B.A.R.T.A/blob/main/docs/move-ledger-server.md#windows) first. Preserve a verified server backup outside the extracted folder.
+
 ## Before you start
 
 - **A computer that stays on.** Turn off sleep under **Settings → System → Power**. Ledger starts with Windows, even if nobody signs in.
@@ -13,11 +15,11 @@ These steps put Ledger online for a pilot. They work on 64-bit Windows 10, 11 an
 ## Set it up
 
 1. Add a DNS **A** record pointing your chosen name to your public IP address.
-2. On the server, open Ledger's repository page, choose **Code → Download ZIP**, and extract it.
+2. On the server, download the [B.A.R.T.A ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) and extract it to a short path such as `C:\Suite`.
 3. Right-click **Start**, open **Terminal (Admin)** or **PowerShell (Admin)**, and go to the extracted folder. Change the path to match yours.
 
    ```powershell
-   cd "$HOME\Downloads\Accounting-main"
+   Set-Location "C:\Suite\B.A.R.T.A-main\apps\Accounting"
    ```
 
 4. If none of the other business apps are on this computer, type `$env:CENTRAL_BACKUP_ON_START = "0"` first. Without it, setup also adds [Central Storage Backup](backups.md#on-a-windows-computer-every-day), the apps' shared daily backup. That one copies the folder you extracted, **not the server's books**, which have [their own backup](#set-up-off-site-backups).
@@ -112,7 +114,7 @@ From then on it runs every night at 2 AM. Check `.\ledger offsite snapshots` eac
 
 ## Update Ledger
 
-Download and extract the ZIP again, then run setup from the new folder without an address. It backs up the books first and keeps your settings.
+Download the B.A.R.T.A ZIP again and extract it to a fresh folder. Run setup from its `apps\Accounting` directory without an address. It backs up the books first and keeps your settings.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File deploy\windows\setup.ps1

@@ -2,6 +2,8 @@
 
 These steps put Ledger online for a pilot. They assume a Linux server that you control and that is always on. For Windows, use [the Windows guide](server-windows.md).
 
+Already running from a standalone Accounting clone? Follow [Move a Ledger server](https://github.com/bartytime4life/B.A.R.T.A/blob/main/docs/move-ledger-server.md#linux) first. Keep a verified backup outside the checkout.
+
 ## Before you start
 
 - **A domain name** you can edit, such as `ledger.yourcompany.com`.
@@ -13,11 +15,11 @@ These steps put Ledger online for a pilot. They assume a Linux server that you c
 ## Set it up
 
 1. Add a DNS **A** record pointing your chosen name to the server's public IP address.
-2. On the server, get the code and create the settings file. If the repository is private, first give the server a read-only [deploy key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys#deploy-keys) and use its SSH address. Replace `REPOSITORY` with the address under **Code** on the repository page.
+2. On the server, get the code and create the settings file. If the repository is private, first give the server a read-only [deploy key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys#deploy-keys) and use its SSH address. Use the full B.A.R.T.A repository. The examples assume you start in your home directory.
 
    ```sh
-   git clone REPOSITORY ledger
-   cd ledger/deploy
+   git clone https://github.com/bartytime4life/B.A.R.T.A.git suite
+   cd ~/suite/apps/Accounting/deploy
    cp .env.example .env
    chmod 600 .env
    ```
@@ -76,7 +78,7 @@ Ledger backs up changed books daily, but those copies are on the same server. Do
 4. Run `crontab -e` and add this line to repeat it every night at 2 AM. Change the path to match yours.
 
    ```text
-   0 2 * * * cd /home/you/ledger/deploy && (docker compose exec -T ledger python src/online.py back-up; docker compose run --rm -T offsite backup /backups) >> "$HOME/ledger-backup.log" 2>&1
+   0 2 * * * cd /home/you/suite/apps/Accounting/deploy && (docker compose exec -T ledger python src/online.py back-up; docker compose run --rm -T offsite backup /backups) >> "$HOME/ledger-backup.log" 2>&1
    ```
 
 Check `docker compose run --rm offsite snapshots` each week. A backup you haven't checked may not be there. Look in `ledger-backup.log`, in your home folder, for **Backup failed** as well. When one company's backup fails, the others are still copied.
@@ -84,9 +86,9 @@ Check `docker compose run --rm offsite snapshots` each week. A backup you haven'
 ## Update Ledger
 
 ```sh
-cd ledger
-git pull
-cd deploy
+cd ~/suite
+git pull --ff-only
+cd apps/Accounting/deploy
 docker compose exec -T ledger python src/online.py back-up
 docker compose build --pull ledger
 docker compose pull caddy
@@ -119,7 +121,7 @@ Everything since the last off-site copy is lost, so run it more often if a day i
 First let every business [export its books](uninstall.md#save-your-books-first), and copy the backups somewhere you'll keep them:
 
 ```sh
-cd ledger/deploy
+cd ~/suite/apps/Accounting/deploy
 docker compose exec -T ledger python src/online.py back-up
 docker compose cp ledger:/backups ~/ledger-backups
 docker compose down

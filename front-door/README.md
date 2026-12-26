@@ -21,7 +21,7 @@ Then choose **Start all**, or start only the apps you need. The page is at `http
 
 **Sample data** runs the copies in [`apps/`](../apps). It never touches your records. B.A.R.T.A hides your settings from the sample apps, and what you enter is gone when they stop.
 
-**Your own records** runs the apps installed by [Business Suite setup](https://github.com/bartytime4life/Business-Central-storage-Backup), or separate app folders beside this repository. It never uses `apps/`, because some apps keep records in their program folder and that copy gets rebuilt.
+**Your own records** runs the apps installed by [Business Suite setup](https://github.com/bartytime4life/B.A.R.T.A/releases/latest), or separate app folders beside this repository. It never uses `apps/`, because some apps keep records in their program folder and that copy gets rebuilt.
 
 With sample data, Accounting needs Python set up once: run `Demo.cmd` in `apps/Accounting` and close it again, or see `BARTA_PYTHON` below.
 
@@ -36,7 +36,7 @@ With sample data, Accounting needs Python set up once: run `Demo.cmd` in `apps/A
 | [Accounting](../apps/Accounting/README.md) | | [Employee Portal](../apps/Employee-portal/README.md) |
 | [Product Support](../apps/product-line-customer-support-/README.md) | | |
 
-Each app keeps its own records and still works alone. The front door stores nothing.
+Each app keeps its own records and still works alone. IT Helpdesk and Marketing & Advertising keep their own local records in regular mode. Back up both as described below.
 
 ## Get around
 
@@ -50,7 +50,7 @@ Every app has the same button beside its name, nine dots called **All apps**. It
 - **Apps opened another way are left alone.** B.A.R.T.A shows them as running, but you close them where you opened them.
 - **Some apps need something first.** With your own records:
   - Maintenance asks for a user name and password at startup. Open it with its own `Launch.cmd`, or set `CMMS_USERS`.
-  - Operations needs the [shared folder](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/suite.md#apps-that-share-a-folder). The foot of the page says whether your apps share one.
+  - Operations needs the [shared folder](../apps/Business-Central-storage-Backup/docs/suite.md#apps-that-share-a-folder). The foot of the page says whether your apps share one.
   - Accounting needs its `Launch.cmd` run once to set up Python.
   - Demand Desk is left to its own tray icon if you installed that.
 - **Updates arrive with the suite's.** Close B.A.R.T.A and open it again to use the new version. Apps that you opened from it restart by themselves when their pages are idle.

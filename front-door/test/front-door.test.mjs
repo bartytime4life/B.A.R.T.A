@@ -4,7 +4,7 @@ import { createServer, request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { catalog, groups } from '../lib/catalog.mjs';
+import { catalog, groups, repository } from '../lib/catalog.mjs';
 import { connection } from '../lib/connection.mjs';
 import { find, places } from '../lib/find.mjs';
 import { probe } from '../lib/probe.mjs';
@@ -154,7 +154,7 @@ test('apps are found by either name, and missing ones say where to get them', as
   assert.equal(find(sales, [parent]), null);
   const missing = { ...sales, live: { ...sales.live, port: await freePort() } };
   const row = await state(new Supervisor({ env: {}, apps: [missing], parents: [parent] }), 'sales');
-  assert.deepEqual([row.state, row.repository], ['absent', 'https://github.com/bartytime4life/Sales']);
+  assert.deepEqual([row.state, row.repository], ['absent', 'https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Sales']);
 });
 
 test('real records never run from the copy in apps/', () => {
@@ -218,4 +218,11 @@ test('only B.A.R.T.A’s own page can start or stop apps', async () => {
   assert.equal((await state(supervisor, app.id)).state, 'stopped');
   server.close();
   await supervisor.close();
+});
+
+test('all Get it links lead to the production suite folder for that app', () => {
+  for (const app of catalog) {
+    const folder = app.folders.at(-1);
+    assert.equal(repository(app), 'https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/' + folder, app.id);
+  }
 });
