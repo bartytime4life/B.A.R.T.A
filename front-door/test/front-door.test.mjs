@@ -211,6 +211,7 @@ test('only B.A.R.T.A’s own page can start or stop apps', async () => {
 
   const page = await ask('GET', '/');
   assert.match(page.headers['content-security-policy'], /default-src 'self'/);
+  assert.equal(page.headers['permissions-policy'], 'camera=(), microphone=(), geolocation=()');
   assert.equal((await ask('POST', '/api/start/nothing', { Origin: origin })).code, 409);
   assert.equal((await ask('POST', start, { Origin: origin })).code, 200);
   await until(async () => JSON.parse((await ask('GET', '/api/status')).body).apps[0].state === 'running');
