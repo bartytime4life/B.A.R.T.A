@@ -24,6 +24,7 @@ import suiteMenu from './suite-menu.cjs';
 const files = new Map([['/sign',['sign.html','text/html']], ['/sign.js',['sign.js','text/javascript']],
   ['/', ['index.html','text/html']], ['/style.css',['style.css','text/css']],
   ['/qwen.js',['qwen.js','text/javascript']], ['/qwen.css',['qwen.css','text/css']],
+  ['/packing.js',['packing.js','text/javascript']],
   ['/app.js',['app.js','text/javascript']], ['/mark.svg',['mark.svg','image/svg+xml']],
   // The help page also opens from disk, so its pictures keep the paths they have there.
   ['/help',['help.html','text/html']], ['/help.css',['help.css','text/css']],
