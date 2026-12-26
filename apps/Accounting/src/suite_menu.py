@@ -43,15 +43,48 @@ def is_open(app):
         return False
 
 
+def team_origin(value):
+    """Same canonical HTTPS origins as suite-menu.cjs, with no DNS lookup."""
+    match = re.fullmatch(r"https://([a-z0-9.-]+)(?::([1-9][0-9]{0,4}))?", value)
+    if not match:
+        return False
+    host, port = match.groups()
+    if port and (int(port) > 65535 or port == "443"):
+        return False
+    labels = host.split(".")
+    if re.fullmatch(r"[0-9.]+", host):
+        return (len(labels) == 4 and all(re.fullmatch(r"0|[1-9][0-9]{0,2}", n) and int(n) <= 255 for n in labels)
+                and bool(re.match(r"(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)", host)))
+    return (len(host) <= 253 and len(labels) > 1 and labels[-1] != "localhost"
+            and bool(re.match("[a-z]", labels[-1]))
+            and all(re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?", label) for label in labels))
+
+
+def shared_apps():
+    apps = []
+    for row in json.loads((HERE / "suite-menu.json").read_text("utf-8")):
+        key = row["id"]
+        here = key == "accounting"
+        url = None if here else os.environ.get(f"BARTA_MENU_{key.upper()}_URL", "")
+        if key != "barta" and (here or team_origin(url)):
+            apps.append(dict(id=key, name=row["name"], about=row["about"], here=here,
+                             url=url, open=True if here else None))
+    return apps if len(apps) > 1 else []
+
+
 def answer(path, site, demo=False, shared=False):
     """The body, status and type for one of PATHS. `site` is the Sec-Fetch-Site header."""
     if site not in (None, "same-origin", "none"):
         return b"Not allowed from another page.", 403, "text/plain"
-    if path == "/suite-menu.js":
-        # Someone who connects from another computer can't open 127.0.0.1, so there the page has no menu.
-        return b"// No menu at a shared address." if shared else (HERE / "suite-menu.js").read_bytes(), 200, "text/javascript"
     if shared:
-        return b"Not found.", 404, "text/plain"
+        apps = [] if demo else shared_apps()
+        if path == "/suite-menu.js":
+            return (HERE / "suite-menu.js").read_bytes() if apps else b"// No menu at a shared address.", 200, "text/javascript"
+        if not apps:
+            return b"Not found.", 404, "text/plain"
+        return json.dumps({"apps": apps, "shared": True}).encode(), 200, "application/json"
+    if path == "/suite-menu.js":
+        return (HERE / "suite-menu.js").read_bytes(), 200, "text/javascript"
     apps = addresses(demo)
     with ThreadPoolExecutor(len(apps)) as pool:
         return json.dumps({"apps": [dict(app, open=state) for app, state in zip(apps, pool.map(is_open, apps))]}).encode(), 200, "application/json"

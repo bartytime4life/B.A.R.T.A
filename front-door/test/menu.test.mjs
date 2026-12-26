@@ -34,7 +34,7 @@ test('the menu names and finds the apps as this page does', () => {
   }
 });
 
-test('the menu lists open and closed apps, and stays out of shared addresses', async t => {
+test('the menu lists open and closed apps, and requires explicit shared links', async t => {
   const suiteMenu = createRequire(import.meta.url)(join(homeOf(catalog[0]), 'suite-menu.cjs'));
   let options = {};
   const server = createServer((req, res) => { if (!suiteMenu(req, res, 'sales', options)) { res.writeHead(404); res.end('app'); } });
@@ -61,9 +61,35 @@ test('the menu lists open and closed apps, and stays out of shared addresses', a
   assert.equal(await (await fetch(here + '/other')).text(), 'app');
   assert.equal((await fetch(here + '/api/suite-menu', { method: 'POST' })).status, 404);
 
-  options = { origin: 'https://sales.example.test' };
+  options = { origin: 'https://sales.example.test', env: {} };
   assert.equal((await fetch(here + '/api/suite-menu')).status, 404);
   assert.doesNotMatch(await (await fetch(here + '/suite-menu.js')).text(), /customElements/);
+});
+
+test('shared navigation lists only configured peers and never offers launcher controls', async t => {
+  const menu = createRequire(import.meta.url)(join(homeOf(catalog[0]), 'suite-menu.cjs'));
+  const env = { BARTA_MENU_BARTA_URL: 'https://home.example.test', SALES_DESK_URL: 'https://desk.example.test' };
+  const options = { origin: 'https://sales.example.test', env };
+  const server = createServer((req, res) => menu(req, res, 'sales', options));
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  const get = (path = '/api/suite-menu', headers = {}) => fetch('http://127.0.0.1:' + server.address().port + path, { headers });
+  for (const url of ['http://192.168.1.3', 'https://127.0.0.1', 'https://a.localhost', 'https://user@a.test', 'https://a.test/x', 'https://a.test:99999', 'https://8.8.8.8']) {
+    env.BARTA_MENU_WORKFLOW_URL = url;
+    assert.equal((await get()).status, 404, url);
+  }
+  env.BARTA_MENU_WORKFLOW_URL = 'https://tasks.example.test';
+  env.BARTA_MENU_ACCOUNTING_URL = 'https://10.2.3.4:8443';
+  assert.match(await (await get('/suite-menu.js')).text(), /customElements/);
+  const { shared, apps } = await (await get()).json();
+  assert.equal(shared, true);
+  assert.deepEqual(apps.map(a => [a.id, a.url, a.open]), [
+    ['sales', null, true], ['accounting', env.BARTA_MENU_ACCOUNTING_URL, null], ['workflow', env.BARTA_MENU_WORKFLOW_URL, null],
+  ]);
+  assert.equal((await get('/api/suite-menu', { 'Sec-Fetch-Site': 'cross-site' })).status, 403);
+  options.demo = true;
+  assert.equal((await get()).status, 404);
+  assert.doesNotMatch(await (await get('/suite-menu.js')).text(), /customElements/);
 });
 
 const report = (more = {}) => ({
