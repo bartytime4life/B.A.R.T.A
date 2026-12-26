@@ -10,26 +10,26 @@ These are the places unless you chose others. "Program folder" is the app's own 
 
 | App | Records | Setting that moves them | How to remove it |
 | --- | --- | --- | --- |
-| [Sales](https://github.com/bartytime4life/Sales) | `.sales` in your user folder, or an older folder whose name ends in `-sales` | `SALES_HOME` | [Guide](https://github.com/bartytime4life/Sales/blob/main/docs/uninstall.md) |
-| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | **Program folder**, or the shared folder | `DESK_DATA_ROOT`, `DESK_DB` | [Guide](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/uninstall.md) |
-| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | **Program folder**, or the shared folder | `PURCHASING_DATA_ROOT`, `PURCHASING_DB` | [Guide](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/help/uninstall.md) |
-| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | **Program folder**, or the shared folder | `SHIPPING_DATA_ROOT`, `SHIPPING_DB` | [Guide](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/blob/main/docs/uninstall.md) |
-| [Accounting](https://github.com/bartytime4life/Accounting) | **`data` in the program folder**, or the shared folder | `LEDGER_DATA_ROOT`, `LEDGER_DATA` | [Guide](https://github.com/bartytime4life/Accounting/blob/main/docs/uninstall.md) |
-| [Operations](https://github.com/bartytime4life/Operations) | None. It reads the others | | [Guide](https://github.com/bartytime4life/Operations/blob/main/docs/uninstall.md) |
-| [Workflow](https://github.com/bartytime4life/Workflow) | `.workflow` in your user folder | `WORKFLOW_HOME` | [Guide](https://github.com/bartytime4life/Workflow/blob/main/docs/uninstall.md) |
-| [Maintenance](https://github.com/bartytime4life/Maintenance) | `.maintenance-desk` in your user folder | `CMMS_HOME` | [Guide](https://github.com/bartytime4life/Maintenance/blob/main/docs/uninstall.md) |
-| [Compliance & Safety](https://github.com/bartytime4life/compliance-safety) | `Business Suite Data\Safety` in your user folder | `SAFETY_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
-| [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training) | `Business Suite Data\Training` in your user folder | `TRAINING_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
-| [Payroll](https://github.com/bartytime4life/Payroll) | `Business Suite Data\Payroll` in your user folder | `PAYROLL_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
-| [Employee Portal](https://github.com/bartytime4life/Employee-portal) | `Business Suite Data\Portal` in your user folder | `PORTAL_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
-| [Product Support](https://github.com/bartytime4life/product-line-customer-support-) | `Business Suite Data\Support` in your user folder | `SUPPORT_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
+| [Sales](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Sales) | `.sales` in your user folder, or an older folder whose name ends in `-sales` | `SALES_HOME` | [Guide](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/uninstall.md) |
+| [Production Demand Desk](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/production-demand-desk) | **Program folder**, or the shared folder | `DESK_DATA_ROOT`, `DESK_DB` | [Guide](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/production-demand-desk/docs/uninstall.md) |
+| [Purchasing Manager](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager) | **Program folder**, or the shared folder | `PURCHASING_DATA_ROOT`, `PURCHASING_DB` | [Guide](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/purchasing-manager/docs/help/uninstall.md) |
+| [Shipping & Receiving](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving) | **Program folder**, or the shared folder | `SHIPPING_DATA_ROOT`, `SHIPPING_DB` | [Guide](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/bartytime4life-Shipping---Receiving/docs/uninstall.md) |
+| [Accounting](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting) | **`data` in the program folder**, or the shared folder | `LEDGER_DATA_ROOT`, `LEDGER_DATA` | [Guide](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Accounting/docs/uninstall.md) |
+| [Operations](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations) | None. It reads the others | | [Guide](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Operations/docs/uninstall.md) |
+| [Workflow](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Workflow) | `.workflow` in your user folder | `WORKFLOW_HOME` | [Guide](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Workflow/docs/uninstall.md) |
+| [Maintenance](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Maintenance) | `.maintenance-desk` in your user folder | `CMMS_HOME` | [Guide](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Maintenance/docs/uninstall.md) |
+| [Compliance & Safety](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/compliance-safety) | `Business Suite Data\Safety` in your user folder | `SAFETY_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
+| [Continuing Education & Training](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Continuing-Education-Training) | `Business Suite Data\Training` in your user folder | `TRAINING_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
+| [Payroll](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Payroll) | `Business Suite Data\Payroll` in your user folder | `PAYROLL_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
+| [Employee Portal](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Employee-portal) | `Business Suite Data\Portal` in your user folder | `PORTAL_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
+| [Product Support](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/product-line-customer-support-) | `Business Suite Data\Support` in your user folder | `SUPPORT_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
 
 > [!IMPORTANT]
 > Settings must be Windows user variables. One that you type into a PowerShell window is invisible to the daily backup.
 
 ## How an order travels
 
-Sales sends a confirmed order to Demand Desk. Desk works out what to build and what is short. Purchasing buys it, Shipping & Receiving books it in and ships the result, and Accounting invoices. Operations checks that their records agree, and Workflow turns what is left into tasks. [Follow one with pictures](https://github.com/bartytime4life/Sales/blob/main/docs/suite.md).
+Sales sends a confirmed order to Demand Desk. Desk works out what to build and what is short. Purchasing buys it, Shipping & Receiving books it in and ships the result, and Accounting invoices. Operations checks that their records agree, and Workflow turns what is left into tasks. [Follow one with pictures](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/suite.md).
 
 Maintenance, Compliance & Safety, Training and Payroll keep separate records. They can send a task to Workflow. Product Support does too, and shows the order and delivery behind a customer's case. Employee Portal is the page your staff start from. It links to the other apps but exchanges no records with them.
 
@@ -39,7 +39,7 @@ Demand Desk, Purchasing, Shipping and Accounting can share one folder, such as `
 
 **On a new PC, choose Start > Business Suite > Connect the apps** before you open the apps for the first time. It asks for a folder, the business name and the time zone, and points all eight apps at it. If an app already has records, it lists the files to move and changes nothing. [What to do next](../suite/README.md#connect-the-apps). No shortcut? Run the current installer once.
 
-To do it by hand, use the [connection guide](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md). Each app has a setting that ends in `_DATA_ROOT`, and they must all name the same folder.
+To do it by hand, use the [connection guide](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/companions.md). Each app has a setting that ends in `_DATA_ROOT`, and they must all name the same folder.
 
 You don't have to open them all at once. An app has no database until its first start, and until then the panel lists it under **No data in the shared folder yet**. The backup still succeeds. **Once an app's records have been backed up, they must stay there**: if they go missing, the backup fails and says so.
 
