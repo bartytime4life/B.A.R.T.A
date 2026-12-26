@@ -1,3 +1,5 @@
+> **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). For a source installation, the [source ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) contains the whole suite. Extract it to a new folder, then open `apps/bartytime4life-Shipping---Receiving` before running any app-specific commands. Keep existing business records separate.
+
 # Install
 
 There are three ways in. Pick one.
@@ -9,7 +11,7 @@ There are three ways in. Pick one.
 | **[The sample dock](../README.md#try-it-in-two-minutes)** | Looking around | Double-click **Demo.cmd**. Made-up data, nothing to set up |
 
 > [!NOTE]
-> Each change to the installer is tested on one of GitHub's Windows machines. On December 24, 2026, a script also ran it on a clean one, signed in as an ordinary user, then opened the apps and made a backup. Nobody has gone through these steps by hand on an ordinary office PC yet. If one doesn't match what you see, please [tell us](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/issues).
+> Each change to the installer is tested on one of GitHub's Windows machines. On December 24, 2026, a script also ran it on a clean one, signed in as an ordinary user, then opened the apps and made a backup. Nobody has gone through these steps by hand on an ordinary office PC yet. If one doesn't match what you see, please [tell us](https://github.com/bartytime4life/B.A.R.T.A/issues).
 
 ## Before you start
 
@@ -17,13 +19,13 @@ There are three ways in. Pick one.
 - An internet connection for the setup. The apps don't need one afterwards.
 - One Windows account to run everything. Install, start and update the apps from that same account.
 - If you already use any of these apps, make a backup in it first.
-- If you already use the Production Demand Desk, run its **setup.cmd** once more too. That's [how the installer finds it](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/install.md). Otherwise you may get a second, empty desk.
+- If you already use the Production Demand Desk, run its **setup.cmd** once more too. That's [how the installer finds it](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/production-demand-desk/docs/install.md). Otherwise you may get a second, empty desk.
 
 ## The whole suite
 
 ### 1. Run the installer
 
-1. Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1). Then right-click it and choose **Run with PowerShell**. On Windows 11 that can be under **Show more options**.
+1. Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1). Then right-click it and choose **Run with PowerShell**. On Windows 11 that can be under **Show more options**.
 2. Windows asks **Do you want to open this file?** and shows **Unknown Publisher**, because the script isn't signed yet. Choose **Open**. To look at it first, choose **Cancel** and open it in Notepad. It's short.
 3. Stay online and wait for **All suite apps are ready**, then press **Enter**. It fetches Node.js and Python from their own sites if the PC doesn't have them, and leaves any copies you already have alone.
 
@@ -35,7 +37,7 @@ It installs for your Windows account and keeps app folders that are already ther
 <details>
 <summary>Check the download first</summary>
 
-Open PowerShell and run this, then compare the result with `SHA256SUMS.txt` on the [release page](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest).
+Open PowerShell and run this, then compare the result with `SHA256SUMS.txt` on the [release page](https://github.com/bartytime4life/B.A.R.T.A/releases/latest).
 
 ```powershell
 Get-FileHash "$HOME\Downloads\BusinessSuiteSetup.ps1"
@@ -89,11 +91,11 @@ It needs at least one sister app to be useful, because the orders come from ther
 
 | To do this | You need |
 | --- | --- |
-| Receive deliveries | [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) |
-| Ship sales | [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) |
-| Pick customers from a list and invoice shipments | [Accounting](https://github.com/bartytime4life/Accounting) |
+| Receive deliveries | [Purchasing Manager](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager) |
+| Ship sales | [Production Demand Desk](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/production-demand-desk) |
+| Pick customers from a list and invoice shipments | [Accounting](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting) |
 
-1. [Download the ZIP](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/archive/refs/heads/main.zip). Right-click it, choose **Properties**, tick **Unblock** if it's there, and choose **OK**. Without that, Windows can refuse to run the scripts inside.
+1. [Download the ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip). Right-click it, choose **Properties**, tick **Unblock** if it's there, and choose **OK**. Without that, Windows can refuse to run the scripts inside.
 2. Extract it to a folder that will stay put, such as `C:\Apps\Shipping & Receiving`. Don't run it from inside the ZIP.
 3. Use the folder your other apps already share. If there isn't one, [make it](#make-the-folder). Set `SHIPPING_DATA_ROOT` to it, as in [Tell the apps where it is](#tell-the-apps-where-it-is).
 4. Double-click **Launch.cmd**, then open <http://127.0.0.1:4340>.
@@ -156,7 +158,7 @@ foreach ($app in 'SHIPPING','PURCHASING','DESK','LEDGER','SALES','OPERATIONS','W
 }
 ```
 
-Sales and the desk need two more settings before orders can pass between them: `SALES_DESK_ID` and `DESK_POS_TOKEN`. [How to set both](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#enable-the-feeds)
+Sales and the desk need two more settings before orders can pass between them: `SALES_DESK_ID` and `DESK_POS_TOKEN`. [How to set both](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/companions.md#enable-the-feeds)
 
 > [!IMPORTANT]
 > **Already have records in one of these apps?** Move them before you set its folder. The app won't start empty beside old records. Follow [Moving an existing installation](alignment/data-root.md#moving-an-existing-installation-into-a-data-root).
