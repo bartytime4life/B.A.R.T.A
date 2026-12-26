@@ -3,7 +3,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-const github = 'https://github.com/bartytime4life/';
+const github = 'https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/';
 
 export const groups = [
   { id: 'order', name: 'Follow an order', about: 'From the customer’s yes to the paid invoice, and help after that.' },
