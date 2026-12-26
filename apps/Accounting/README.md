@@ -1,13 +1,15 @@
+> **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). For a source installation, the [source ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) contains the whole suite. Extract it to a new folder, then open `apps/Accounting` before running any app-specific commands. Keep existing business records separate.
+
 <p align="center"><img src="docs/images/banner.webp" alt="Ledger. Know where your money is. Accounting for small businesses that runs on your own computer. Behind the words, Ledger's Home page on a desktop and on a phone"></p>
 
 <p align="center">
-  <strong><a href="https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
-  11 interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
+  <strong><a href="https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
+  Interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
 </p>
 
 <p align="center">
-  <a href="https://github.com/bartytime4life/Accounting/actions/workflows/tests.yml"><img src="https://github.com/bartytime4life/Accounting/actions/workflows/tests.yml/badge.svg?branch=main" alt="Python, JavaScript and browser checks on main"></a>
-  <a href="https://github.com/bartytime4life/Accounting/actions/workflows/windows.yml"><img src="https://github.com/bartytime4life/Accounting/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows checks on main"></a>
+  <a href="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/ledger-tests.yml"><img src="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/ledger-tests.yml/badge.svg?branch=main" alt="Python, JavaScript and browser checks on main"></a>
+  <a href="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/ledger-windows.yml"><img src="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/ledger-windows.yml/badge.svg?branch=main" alt="Windows checks on main"></a>
   <a href="docs/payment.html"><img src="https://img.shields.io/badge/interactive_demo-offline-07685c" alt="Offline interactive sample"></a>
   <a href="docs/ledger-overview.pdf"><img src="https://img.shields.io/badge/customer_brief-PDF-225675" alt="Printable customer brief"></a>
 </p>
@@ -114,7 +116,7 @@ The apps share files through one folder on your computer, and nothing posts to y
 
 **On Windows, to look around or to start for real:**
 
-1. [Download the ZIP](https://github.com/bartytime4life/Accounting/archive/refs/heads/main.zip). Right-click it, choose **Properties**, tick **Unblock** if it's there, then **Extract All**.
+1. [Download the ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip). Right-click it, choose **Properties**, tick **Unblock** if it's there, then **Extract All**.
 2. Double-click `Demo.cmd` for two years of made-up books. It deletes them when you stop it.
 3. For your own books, double-click `Install.cmd`, then `Launch.cmd` for one person, or run `Launch.cmd online` for sign-in, a team or the other apps.
 
