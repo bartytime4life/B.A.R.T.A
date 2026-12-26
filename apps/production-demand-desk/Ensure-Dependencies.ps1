@@ -1,6 +1,32 @@
 # rclone is only used by the optional drive connectors. Never start an authorization flow here.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+# Windows can briefly retain a sharing lock after the version probe exits.
+function Invoke-DeskFileOperation([scriptblock]$Operation) {
+    for ($attempt = 0; ; $attempt++) {
+        try { & $Operation; return }
+        catch {
+            $cause = $_.Exception.GetBaseException()
+            if ($attempt -ge 4 -or $cause -isnot [IO.IOException] -or
+                ($cause.HResult -band 65535) -notin 32,33) { throw }
+            Start-Sleep -Milliseconds (100 * (1 -shl $attempt))
+        }
+    }
+}
+
+function Clear-DeskStage([string]$StagePath) {
+    try {
+        if ((Test-Path -LiteralPath $StagePath) -and !(Get-Item -LiteralPath $StagePath).LinkType) {
+            foreach ($file in 'rclone.zip','rclone.exe') {
+                Invoke-DeskFileOperation { [IO.File]::Delete((Join-Path $StagePath $file)) }
+            }
+            [IO.Directory]::Delete($StagePath)
+        }
+    } catch {
+        Write-Warning "Optional drive setup left temporary files in $StagePath. $($_.Exception.Message)"
+    }
+}
+
 $folder = Join-Path $env:LOCALAPPDATA 'ProductionDemandDesk'
 $arch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
 $arch = $arch.ToLowerInvariant()
@@ -47,12 +73,9 @@ try {
     } finally { $stream.Dispose() }
     if (!(Test-DeskRclone $candidate)) { throw 'rclone version check failed' }
     [void][IO.Directory]::CreateDirectory($dest)
-    [IO.File]::Move($candidate, $exe)
+    Invoke-DeskFileOperation { [IO.File]::Move($candidate, $exe) }
 } catch {
     Write-Warning "Optional drive checks unavailable. Retry Install.cmd. $($_.Exception.Message)"
 } finally {
-    if ((Test-Path -LiteralPath $stage) -and !(Get-Item -LiteralPath $stage).LinkType) {
-        foreach ($file in 'rclone.zip','rclone.exe') { [IO.File]::Delete((Join-Path $stage $file)) }
-        [IO.Directory]::Delete($stage)
-    }
+    Clear-DeskStage $stage
 }

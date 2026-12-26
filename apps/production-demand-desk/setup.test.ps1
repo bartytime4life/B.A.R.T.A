@@ -25,6 +25,35 @@ function Invoke-Setup {
     $monitors = @(Get-Scripts 'desktop-monitor.ps1')
     Assert ($monitors.Count -eq 1) "Expected one monitor, found $($monitors.Count)"
 }
+# Exercise only the optional connector helpers, without a download or a real executable.
+& {
+    $stagePath = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
+    $previous = $env:DESK_RCLONE
+    $lock = $null
+    try {
+        $env:DESK_RCLONE = Join-Path $stagePath 'missing.exe'
+        . (Join-Path $PSScriptRoot 'Ensure-Dependencies.ps1') 3>$null
+        $tries = @{ count = 0 }
+        Invoke-DeskFileOperation {
+            $tries.count++
+            if ($tries.count -eq 1) { throw [IO.IOException]::new('Sharing violation', -2147024864) }
+        }
+        Assert ($tries.count -eq 2) 'A transient sharing violation should retry once'
+        [void][IO.Directory]::CreateDirectory($stagePath)
+        $candidate = Join-Path $stagePath 'rclone.exe'
+        $lock = [IO.File]::Open($candidate, 'CreateNew', 'Write', 'None')
+        $warning = Clear-DeskStage $stagePath 3>&1
+        Assert ("$warning" -like '*left temporary files*') 'Persistent locks should warn and allow setup to continue'
+        $lock.Dispose()
+        Clear-DeskStage $stagePath
+        Assert (!(Test-Path -LiteralPath $stagePath)) 'An unlocked staging folder should be removed'
+    } finally {
+        $env:DESK_RCLONE = $previous
+        if ($lock) { $lock.Dispose() }
+        if (Test-Path -LiteralPath $stagePath) { Clear-DeskStage $stagePath }
+    }
+}
+
 try {
     # Behave like a Windows PC that blocks scripts.
     try { Set-ExecutionPolicy Restricted -Scope CurrentUser -Force } catch {}
