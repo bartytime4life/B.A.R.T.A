@@ -16,11 +16,13 @@ Since December 25, 2026, `apps/` here is the real copy and PCs update from
 Change it here, in `apps/`, with a pull request. Merging makes a draft release once the app's checks have passed, and PCs
 receive it after you publish the draft. **Never publish another release in the old repository**, because PCs don't look there.
 
-If someone still changed an app in its old repository, bring that in before you change the same app here:
+Run `node tools/verify-imports.mjs` in a full clone to check the recorded imports without contacting the old repositories. Read the [retirement review](retirement.md) before retiring a source.
+
+Only if an old main branch actually advanced, use the historical importer for that specific app on a review branch. A difference in the suite folder alone is expected after migration. Never replace newer suite changes with an old snapshot.
 
 ```sh
-node tools/sync.mjs --check   # which apps are behind, or were edited here
-node tools/sync.mjs           # bring in what is new, with its history
+node tools/sync.mjs --check Sales   # example legacy comparison
+node tools/sync.mjs Sales           # only after reviewing upstream changes
 ```
 
 Merge the pull request with **Create a merge commit**. A squash or rebase drops the app's history, and the next
@@ -43,7 +45,7 @@ packaging code from `apps/`. It changes three things:
 
 - The setup script and the updater in the package look for releases here.
 - An app's version is the commit on `main` that last changed its folder.
-- The package also holds [`front-door/`](../front-door), the page that opens every app. Setup puts it under **Start > Business Suite > B.A.R.T.A**. The old repository's releases don't have it, so PCs get it by running the setup from here once. It has no records to back up.
+- The package also holds [`front-door/`](../front-door), the page that opens every app. Setup puts it under **Start > Business Suite > B.A.R.T.A**. The old repository's releases don't have it, so PCs get it by running the setup from here once. In normal mode its built-in helpdesk and campaign planner have separate databases. See the [launcher backup notes](../front-door/README.md).
 
 An app whose checks here fail, or don't finish within 20 minutes, keeps its last released version. Without Central's own checks nothing goes out.
 
@@ -93,12 +95,12 @@ archived first, they keep getting the last old version, and nothing says so.
 
 | Copy | How it updates today | Before archiving |
 | --- | --- | --- |
-| Ledger on a Windows server | Someone downloads the Accounting ZIP again and runs setup from it | Follow [Move a Ledger server](move-ledger-server.md#windows), and change `docs/server-windows.md` to match |
-| Ledger on a Linux server | `git pull` in a clone of Accounting | Follow [Move a Ledger server](move-ledger-server.md#linux), and change `docs/server.md` to match |
+| Ledger on a Windows server | Someone downloads the Accounting ZIP again and runs setup from it | Follow [Move a Ledger server](move-ledger-server.md#windows), then use the [Windows guide](../apps/Accounting/docs/server-windows.md) |
+| Ledger on a Linux server | `git pull` in a clone of Accounting | Follow [Move a Ledger server](move-ledger-server.md#linux), then use the [Linux guide](../apps/Accounting/docs/server.md) |
 | One app from a ZIP or a clone | Each app's README and install guide link to its own repository | Change those links with the ones in step 5 |
 
 The Linux move was tried with made-up books. On Windows, only installing and updating from here was. Make a fresh backup first.
-The guides can be changed now.
+Both server guides now use the suite source. Confirm each existing installation separately.
 Tell anyone who already runs a Ledger server, because an archived repository can't tell them.
 
 ## 5. Retire the old repositories
