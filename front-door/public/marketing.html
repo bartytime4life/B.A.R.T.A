@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marketing &amp; Advertising · B.A.R.T.A</title>
+<link rel="stylesheet" href="marketing.css"><script type="module" src="marketing.js"></script></head>
+<body><header><a href="/">← B.A.R.T.A</a><span id="mode">Loading…</span></header>
+<main><div class="bar"><h1>Marketing &amp; Advertising</h1><button id="new" disabled>＋ New campaign</button></div>
+<p>Plan ad copy and record results. Changing a stage never publishes an ad or spends money.</p>
+<p id="notice" role="status"></p><div id="totals"></div>
+<div class="bar"><h2>Campaigns</h2><select id="filter" aria-label="Filter by stage"><option value="">All stages</option></select></div>
+<div id="cards"></div></main>
+<dialog aria-labelledby="heading"><form><div class="bar wide"><h2 id="heading">New campaign</h2><button type="button" id="cancel">Cancel</button></div>
+<label class="wide">Campaign name<input required name="title" maxlength="90"></label>
+<label>Owner<input required name="owner" maxlength="60"></label>
+<label>Launch date<input required type="date" name="date"></label>
+<label>Channel<select name="channel"></select></label><label>Stage<select name="stage"></select></label>
+<label class="wide">Audience<input required name="audience" maxlength="120"></label>
+<label class="wide">Ad copy<textarea rows="3" name="message" required maxlength="320"></textarea></label>
+<label>Budget ($)<input name="budget" type="number" required min="0" step=".01" value="0"></label>
+<label>Actual spend ($)<input name="spend" type="number" required min="0" step=".01" value="0"></label>
+<label>Leads<input name="leads" type="number" required min="0" value="0"></label>
+<button id="save">Save campaign</button><div id="error" role="alert" class="wide"></div>
+<details class="wide"><summary>Saved versions</summary><div id="history"></div></details></form></dialog>
+</body></html>

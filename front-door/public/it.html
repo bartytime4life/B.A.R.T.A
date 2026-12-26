@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IT Helpdesk · B.A.R.T.A</title><meta name="robots" content="noindex">
+<link rel="stylesheet" href="it.css"><script type="module" src="it.js"></script></head>
+<body><header><a href="/">← B.A.R.T.A</a><span id="mode">Loading tickets…</span></header>
+<main><div class="bar"><h1>IT Helpdesk</h1><button id="new" disabled>＋ New ticket</button></div>
+<p id="notice" role="status"></p>
+<nav aria-label="Ticket queues"></nav>
+<div class="bar filters"><input type="search" id="search" aria-label="Search tickets" placeholder="Search number, issue, team or owner">
+<button class="light" id="report" disabled>Report a security concern</button></div>
+<div id="tickets"></div>
+<details><summary>Where should I send this?</summary><p>Use IT for devices, software, access and network issues. Send equipment repairs to Maintenance and customer cases to Product Support. For suspected account misuse, contact your security lead directly and log a short summary here. This desk sends no alerts.</p></details>
+</main>
+<dialog aria-labelledby="heading"><form id="editor">
+<div class="bar"><h2 id="heading"></h2><button class="light" type="button" id="cancel">Cancel</button></div>
+<p id="context"></p>
+<fieldset id="intake"><label>Issue<input id="title" required maxlength="100"></label>
+<div class="pair"><label>Requester or team<input id="requester" required maxlength="60"></label><label>Category<select id="category"></select></label></div></fieldset>
+<p id="warning">Call your security lead directly. Record only the incident reference and a brief summary. This queue is visible to other launcher users.</p>
+<div class="pair"><label>Priority<select id="priority"></select></label><label>Assigned to<input id="owner" maxlength="60" placeholder="Unassigned"></label></div>
+<div class="pair"><label id="statusLabel">Status<select id="state"></select></label><label>Follow up on<input type="date" id="due" required></label></div>
+<label>Issue or progress note<textarea required id="note" rows="3" maxlength="1000"></textarea></label>
+<small>Leave out passwords, codes, private records and incident evidence.</small>
+<label class="check"><input type="checkbox" id="review"> Security lead reviewed this incident</label>
+<label class="check"><input type="checkbox" id="confirm"> Requester confirmed the fix</label>
+<p role="alert" id="error"></p><button id="save">Save ticket</button>
+<section id="history"></section>
+</form></dialog>
+</body></html>
