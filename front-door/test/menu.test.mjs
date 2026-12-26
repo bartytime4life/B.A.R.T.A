@@ -103,7 +103,7 @@ const report = (more = {}) => ({
 test('late and waiting work is counted once, and zero counts are left out', () => {
   const { items } = summary(report(), 'http://127.0.0.1:4350/');
   assert.deepEqual(items.map(item => [item.count, item.text, new URL(item.url).hash]), [
-    [1, 'customer order past its date', '#dispatch'], [1, 'purchase order past due', '#orders'],
+    [1, 'sale line past due', '#dispatch'], [1, 'purchase order past due', '#orders'],
     [1, 'delivery without a receipt', '#overview'], [2, 'records to put right', '#overview'], [1, 'app whose shared files can’t be read', '#checks'],
   ]);
   assert.deepEqual(summary(report({ orders: [], dispatch: [], findings: [], metrics: { dock: null }, feeds: {} }), 'http://127.0.0.1:4350/').items, []);
@@ -169,4 +169,18 @@ test('a report without an explicit mode is ignored', async () => {
   await look(running, false);
   await new Promise(done => setImmediate(done));
   assert.equal(await look(running, false), null);
+});
+
+test('packed is not shipped and today follows the site date', () => {
+  const line = (due, remaining, packed, status = 'confirmed') => ({ due, remaining, packed, status });
+  const dispatch = [
+    line('2026-12-21', 0, 4), line('2026-12-21', 0, 0),
+    line('2026-12-22', 2, 3), line('2026-12-22', 0, 1), line('2026-12-22', null, null),
+    line('2026-12-22', 0, 0), line('2026-12-22', 1, 0, 'cancelled'),
+    line('2026-12-23', 1, 0), line(null, 1, 0),
+  ];
+  const check = today => summary(report({ today, dispatch }), 'http://127.0.0.1:4350/').items
+    .filter(item => new URL(item.url).hash === '#dispatch').map(({count, urgent}) => [count, urgent]);
+  assert.deepEqual(check('2026-12-22'), [[1, true], [3, false]]);
+  assert.deepEqual(check('2026-12-23'), [[4, true], [1, false]]);
 });

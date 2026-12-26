@@ -25,11 +25,16 @@ export function summary(report, url) {
   const past = line => line.due && line.due < report.today;
   const say = (count, one, many, page, urgent = false) => ({ count, text: count === 1 ? one : many, url: at(page), urgent });
   const orders = new Set(report.orders.filter(line => line.active && past(line)).map(line => line.po)).size;
-  // A remaining amount of null means Operations can't tell yet, so that order still counts.
-  const sales = report.dispatch.filter(line => line.status === 'confirmed' && past(line) && line.remaining !== 0).length;
+  // Operations subtracts packed units from remaining before they leave the dock.
+  // Keep uncertain quantities visible for review. Count a partial pack only once.
+  const waiting = report.dispatch.filter(line => line.status === 'confirmed' && line.due &&
+    (line.remaining !== 0 || line.packed > 0));
+  const sales = waiting.filter(past).length;
+  const today = waiting.filter(line => line.due === report.today).length;
   const unread = Object.values(report.feeds).filter(feed => feed.state === 'invalid').length;
   const items = [
-    say(sales, 'customer order past its date', 'customer orders past their dates', 'dispatch', true),
+    say(sales, 'sale line past due', 'sale lines past due', 'dispatch', true),
+    say(today, 'sale line due today', 'sale lines due today', 'dispatch'),
     say(orders, 'purchase order past due', 'purchase orders past due', 'orders', true),
     say(report.metrics.dock?.length ?? 0, 'delivery without a receipt', 'deliveries without a receipt', 'overview'),
     say(report.findings.length, 'record to put right', 'records to put right', 'overview'),
