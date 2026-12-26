@@ -10,7 +10,14 @@ import { connection } from './lib/connection.mjs';
 import { setting } from './lib/find.mjs';
 import { Refused, Supervisor } from './lib/supervisor.mjs';
 
+import { helpdesk, marketing } from './lib/helpdesk.mjs';
+
 const files = new Map([
+  ['/marketing.html',['marketing.html','text/html; charset=utf-8']],
+  ['/marketing.css',['marketing.css','text/css']], ['/marketing.js',['marketing.js','text/javascript']],
+  ['/campaign-model.js',['campaign-model.js','text/javascript']],
+  ['/it.html', ['it.html','text/html; charset=utf-8']], ['/it.css',['it.css','text/css']],
+  ['/it.js',['it.js','text/javascript']], ['/it-model.js',['it-model.js','text/javascript']],
   ['/', ['index.html', 'text/html; charset=utf-8']], ['/style.css', ['style.css', 'text/css']],
   ['/app.js', ['app.js', 'text/javascript']], ['/mark.svg', ['mark.svg', 'image/svg+xml']],
 ].map(([path, [name, type]]) => [path, { type, body: readFileSync(join(import.meta.dirname, 'public', name)) }]));
@@ -23,7 +30,8 @@ const headers = {
 
 export function buildServer(supervisor, { env = process.env } = {}) {
   const look = attention();
-  return createServer(async (req, res) => {
+  const stores = new Map([['/api/it', helpdesk(supervisor.demo)], ['/api/marketing', marketing(supervisor.demo)]]);
+  const server = createServer(async (req, res) => {
     const send = (code, value, type = 'application/json') => {
       res.writeHead(code, { ...headers, 'Content-Type': type });
       res.end(type === 'application/json' ? JSON.stringify(value) : value);
@@ -33,6 +41,10 @@ export function buildServer(supervisor, { env = process.env } = {}) {
       const { port } = req.socket.address();
       if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(req.headers.host)) return send(421, { error: 'Open B.A.R.T.A at 127.0.0.1.' });
       const site = req.headers['sec-fetch-site'];
+      if (req.method === 'GET' && stores.has(req.url)) {
+        if(site && site !== 'same-origin') return send(403,{error:'Open this page from the launcher.'});
+        return await stores.get(req.url).handle(req,send);
+      }
       if (req.method === 'GET') {
         if (req.url === '/api/status') {
           if (site && site !== 'same-origin' && site !== 'none') return send(403, { error: 'Not allowed from another page.' });
@@ -48,6 +60,7 @@ export function buildServer(supervisor, { env = process.env } = {}) {
       if (req.method !== 'POST') return send(405, { error: 'Not allowed.' });
       if (req.headers.origin !== `http://${req.headers.host}` || (site && site !== 'same-origin'))
         return send(403, { error: 'Not allowed from another page.' });
+      if(stores.has(req.url)) return await stores.get(req.url).handle(req,send);
       const [, action, id] = /^\/api\/(start|stop)\/([a-z]+)$/.exec(req.url) ?? [];
       if (!action) return send(404, { error: 'Not found.' });
       if (id === 'all') await (action === 'start' ? supervisor.startAll() : supervisor.stopAll());
@@ -59,6 +72,8 @@ export function buildServer(supervisor, { env = process.env } = {}) {
       if (!res.headersSent) send(500, { error: 'Something went wrong in B.A.R.T.A. Its window has the details.' });
     }
   });
+  server.once('close',()=>stores.forEach(store=>store.close()));
+  return server;
 }
 
 function show(url) {

@@ -78,3 +78,20 @@ npm run test:suite   # starts and stops every app in apps/, with sample data
 ```
 
 Each app is described once, in [lib/catalog.mjs](lib/catalog.mjs): folder names, start command, port and page title. Update it when an app changes any of those, and add new apps there. The **All apps** button is the same three files in every app: `suite-menu.json` (names, addresses), `suite-menu.js` (the button) and `suite-menu.cjs` (the server's part, or `suite_menu.py` in Accounting). Change every copy together. The tests here compare them with each other and with the catalog.
+
+## IT Helpdesk
+
+Select **IT Helpdesk** in the launcher. Log internal hardware, software, account, network and security issues here. Use Product Support for customer cases and Maintenance for plant repairs.
+
+- Record the issue, requester or team, priority and next follow-up date. Assign an owner before starting or waiting. Each update needs a progress note.
+- **Follow-ups due** includes today and earlier dates on this computer, including resolved tickets awaiting confirmation. Refresh to see changes from other tabs. Reminders are on screen only.
+- **Cybersecurity** lists open security tickets, with High as the minimum priority. Contact the security lead separately using your established channel. Record only a reference and a brief summary. Confirm the review at resolution and closure.
+- Close a resolved ticket after the requester confirms the fix. Reopen it with a new note and date if the issue returns.
+
+In sample mode, tickets last until the launcher stops. In regular mode the local SQLite file is ~/.barta/helpdesk/tickets.sqlite under the operator’s home directory. Stop the launcher before copying the folder for backup. The desk has no automatic backup, separate user accounts, identity verification or private incident vault. Anyone with access to the local launcher can view and edit tickets. Keep credentials, personal records and detailed incident evidence out. Review checkboxes record operator statements. The desk does not send notifications or perform remediation.
+
+## Marketing & Advertising
+
+Use the launcher search to open Marketing & Advertising. Enter an audience, copy, owner, channel and launch date. Update actual spending and lead counts manually. The stage filter also filters totals. Cost per lead is combined spend divided by combined leads and stays blank (—) with zero leads. Overspending remains visible.
+
+These two workspaces run inside the launcher and need no separate start. Normal mode saves campaign history in ~/.barta/marketing/campaigns.sqlite on this computer. Protect and back it up separately with the launcher closed. Sample mode uses memory. No automatic publishing, advertising purchases, customer imports or accounting entries are made.
