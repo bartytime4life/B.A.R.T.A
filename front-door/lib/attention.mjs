@@ -4,9 +4,9 @@ import { get } from 'node:http';
 
 const limit = 32 * 1024 * 1024;
 
-function read(url) {
+function read(url, signal) {
   return new Promise((done, fail) => {
-    const request = get(url, { agent: false, timeout: 10_000 }, reply => {
+    const request = get(url, { agent: false, signal, timeout: 10_000 }, reply => {
       if (reply.statusCode !== 200) { reply.resume(); return fail(Error('No report.')); }
       const parts = [];
       let size = 0;
@@ -40,19 +40,28 @@ export function summary(report, url) {
 
 /** Asks Operations at most once a minute, and never makes the page wait for it. */
 export function attention({ every = 60_000, ask = read } = {}) {
-  let found = null, asked = -Infinity, busy = false;
+  let current;
   return async (apps, demo) => {
     const app = apps.find(app => app.id === 'operations');
-    if (app?.state !== 'running' || !app.url.startsWith('http://127.0.0.1:')) { found = null; asked = -Infinity; return null; }
-    if (!busy && performance.now() - asked > every) {
-      busy = true;
-      asked = performance.now();
-      ask(new URL('/api/report', app.url))
-        // Operations without a folder shows its own sample. Those counts must never pass for real ones.
-        .then(report => { found = Boolean(report.demo) === demo ? summary(report, app.url) : null; })
-        .catch(() => { found = null; })
-        .finally(() => { busy = false; });
+    const url = app?.state === 'running' && app.url?.startsWith('http://127.0.0.1:') ? app.url : null;
+    if (current && (current.url !== url || current.demo !== demo)) {
+      current.request?.abort();
+      current = null;
     }
-    return found;
+    if (!url) return null;
+
+    // A late callback can only update its own run, even if the same port is reused.
+    const run = current ??= { url, demo, found: null, asked: -Infinity, request: null };
+    const now = performance.now();
+    if (!run.request && now - run.asked > every) {
+      run.request = new AbortController();
+      run.asked = now;
+      ask(new URL('/api/report', url), run.request.signal)
+        // Operations without a folder shows its own sample. Only accept an explicit match.
+        .then(report => { run.found = report.demo === demo ? summary(report, url) : null; })
+        .catch(() => { run.found = null; })
+        .finally(() => { run.request = null; });
+    }
+    return run.found;
   };
 }
