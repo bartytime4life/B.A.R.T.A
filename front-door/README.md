@@ -40,7 +40,23 @@ Each app keeps its own records and still works alone. IT Helpdesk and Marketing 
 
 ## Get around
 
-Every app has the same button beside its name, nine dots called **All apps**. It lists the whole suite, shows which apps are closed and leads back to B.A.R.T.A. A closed app's line opens this page at that app, ready to start. The button is left out when people reach an app through its shared HTTPS address, because the other apps' addresses only work on this computer.
+Every app has the same button beside its name, nine dots called **All apps**. It lists the whole suite, shows which apps are closed and leads back to B.A.R.T.A. A closed app's line opens this page at that app, ready to start. Shared HTTPS apps hide the button until you configure another destination.
+
+### Private network
+
+For apps already running in shared HTTPS mode, set the same environment variables on each participating app server and restart those apps. For example, to link Sales, Workflow and Accounting in both directions, substitute your private addresses here.
+
+```powershell
+$env:BARTA_MENU_SALES_URL = 'https://sales.office.example'
+$env:BARTA_MENU_WORKFLOW_URL = 'https://tasks.office.example'
+$env:BARTA_MENU_ACCOUNTING_URL = 'https://192.168.10.20:8443'
+```
+
+These PowerShell settings apply to apps started from that session. For a service, configure its environment instead. Use `BARTA_MENU_<ID>_URL` with SALES, DESK, PURCHASING, SHIPPING, ACCOUNTING, SUPPORT, WORKFLOW, OPERATIONS, MAINTENANCE, SAFETY, TRAINING, PAYROLL or PORTAL. Only list destinations already available to your team. Use lowercase fully qualified DNS names or private IPv4 addresses with HTTPS and an optional nondefault port. Omit paths, trailing slashes, credentials and query strings.
+
+Anyone who can load the shared menu can read its links. Confirm DNS, trusted certificates, private routing and access controls separately. DNS names are not resolved or checked for privacy by the menu. This setting enables no listeners or remote start controls. Local-only apps stay local. Unset a destination and restart to remove it.
+
+From a second device on the LAN or VPN, open Sales and select **All apps**. Verify that Workflow opens in a new tab with its own sign-in and that you can return to Sales. The menu never checks remote availability. It omits invalid or missing links and hides itself without a peer. Sample apps ignore these variables.
 
 **Late or waiting** appears at the top while Operations is running. It counts what Operations finds in the records your apps share: customer orders and purchase orders past their dates, deliveries without a receipt, and records that don't agree. Each count opens the details there. Counts kept behind an app's sign-in, such as Workflow tasks, are not shown, because this page has none.
 

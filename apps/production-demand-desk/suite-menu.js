@@ -77,11 +77,11 @@ p{margin:12px 2px 0;font-size:13px;color:#51666a}
     }
 
     async load() {
-      let apps;
+      let apps, shared;
       try {
         const reply = await fetch('/api/suite-menu', { cache: 'no-store' });
         if (!reply.ok) throw Error();
-        ({ apps } = await reply.json());
+        ({ apps, shared } = await reply.json());
       } catch {
         this.list.replaceChildren();
         this.note.textContent = 'The list of apps couldn’t be read. Check that this app is still running.';
@@ -103,7 +103,8 @@ p{margin:12px 2px 0;font-size:13px;color:#51666a}
         item.append(row);
         return item;
       }));
-      this.note.textContent = 'Each app opens in a new tab, so your work here stays open.' +
+      this.note.textContent = shared ? 'Private network · Links open in a new tab. Availability is not checked.' :
+        'Each app opens in a new tab, so your work here stays open.' +
         (canStart ? '' : ' To start a closed app, open B.A.R.T.A from Start > Business Suite.');
     }
   }

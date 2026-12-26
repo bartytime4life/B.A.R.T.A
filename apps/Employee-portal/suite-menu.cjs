@@ -36,6 +36,29 @@ function open(url,wait=600) {
 }
 const list=(app,options)=>Promise.all(addresses(app,options).map(async a=>({...a,open:a.here || await open(a.url)})))
 
+// Shared links are operator-provided origins only. Never probe peers or expose launcher controls.
+function sharedApps(app,env) {
+  const apps=[]
+  for(const {id,name,about} of known) {
+    if(id==='barta') continue
+    const here=id===app
+    const url=here?null:env['BARTA_MENU_'+id.toUpperCase()+'_URL']
+    if(!here && !teamOrigin(url)) continue
+    apps.push({id,name,about,url,here,open:here?true:null})
+  }
+  return apps.length>1?apps:null
+}
+
+function teamOrigin(value) {
+  if(typeof value!=='string' || !/^https:\/\/[a-z0-9.-]+(:[1-9]\d{0,4})?$/.test(value)) return false
+  if(!URL.canParse(value) || new URL(value).origin!==value) return false
+  const host=new URL(value).hostname
+  if(/^[0-9.]+$/.test(host)) return /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
+  return host.length<=253 && host.includes('.') && !host.endsWith('.localhost') &&
+    /^[a-z]/.test(host.split('.').at(-1)) &&
+    host.split('.').every(label=>/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
+}
+
 /** Answers the menu's two addresses and returns true, or returns false for anything else. Check the Host header first. */
 function suiteMenu(req,res,app,{demo=false,origin=null,env=process.env}={}) {
   const path=req.url.split('?')[0]
@@ -46,8 +69,12 @@ function suiteMenu(req,res,app,{demo=false,origin=null,env=process.env}={}) {
     res.end(body)
   }
   if(!['same-origin','none',undefined].includes(req.headers['sec-fetch-site'])) send(403,'text/plain','Not allowed from another page.')
-  // Someone who connects from another computer can't open 127.0.0.1, so there the page has no menu.
-  else if(origin) path==='/suite-menu.js'?send(200,'text/javascript','// No menu at a shared address.'):send(404,'text/plain','Not found.')
+  else if(origin) {
+    const apps=demo?null:sharedApps(app,env)
+    if(!apps) path==='/suite-menu.js'?send(200,'text/javascript','// No menu at a shared address.'):send(404,'text/plain','Not found.')
+    else if(path==='/suite-menu.js') send(200,'text/javascript',script)
+    else send(200,'application/json',JSON.stringify({apps,shared:true}))
+  }
   else if(path==='/suite-menu.js') send(200,'text/javascript',script)
   else list(app,{demo,env}).then(apps=>send(200,'application/json',JSON.stringify({apps})))
   return true
