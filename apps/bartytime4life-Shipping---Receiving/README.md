@@ -1,14 +1,16 @@
+> **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). For a source installation, the [source ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) contains the whole suite. Extract it to a new folder, then open `apps/bartytime4life-Shipping---Receiving` before running any app-specific commands. Keep existing business records separate.
+
 <p align="center">
   <img src="docs/images/hero.png" width="100%" alt="Every box in. Every box out. Shipping & Receiving open on a computer, with orders on their way in, and on a phone, with a sale to ship.">
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
-  11 interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
+  <strong><a href="https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
+  Interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
 </p>
 
 <p align="center">
-  <a href="https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/actions/workflows/ci.yml"><img src="https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/actions/workflows/ci.yml/badge.svg?branch=main" alt="Automated checks on main"></a>
+  <a href="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/shipping-ci.yml"><img src="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/shipping-ci.yml/badge.svg?branch=main" alt="Automated checks on main"></a>
   <a href="docs/dock-count.html"><img src="https://img.shields.io/badge/interactive_demo-offline-07685c" alt="Offline interactive sample"></a>
   <a href="docs/brief.pdf"><img src="https://img.shields.io/badge/customer_brief-PDF-225675" alt="Printable customer brief"></a>
 </p>
@@ -21,7 +23,7 @@
   <a href="docs/suite.md"><b>The suite</b></a> &nbsp;·&nbsp;
   <a href="docs/how-it-works.md"><b>How it works</b></a> &nbsp;·&nbsp;
   <a href="docs/faq.md"><b>Questions</b></a> &nbsp;·&nbsp;
-  <a href="https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/wiki"><b>Wiki</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving/docs"><b>Guides</b></a> &nbsp;·&nbsp;
   <a href="https://bartaaisolutions.com/#contact"><b>Contact</b></a>
 </p>
 
@@ -51,7 +53,7 @@ Inspect 60 tires and see how a damage report changes the usable count. Choose <b
 
 The sample dock is a made-up bike maker with two weeks of deliveries, shipments and returns. Nothing you do there is kept, and it never touches real records.
 
-1. [Download the ZIP](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/archive/refs/heads/main.zip). Right-click it, choose **Properties**, tick **Unblock** if it's there, then extract it.
+1. [Download the ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip). Right-click it, choose **Properties**, tick **Unblock** if it's there, then extract it.
 2. Double-click **Demo.cmd**. It fetches Node.js for your account if the PC has none.
 3. Your browser opens the dock. You're signed in as Alex, who can do everything.
 
@@ -71,14 +73,14 @@ Shipping & Receiving is one of seven apps that share one folder on your PC. Use 
 
 | App | What the dock gets | What it gets from the dock |
 | --- | --- | --- |
-| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | Orders to expect | Arrivals to post into stock, and returns to vendors |
-| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | Sales to ship | What left, and what came back |
-| [Accounting](https://github.com/bartytime4life/Accounting) | Customers and their addresses | Shipments to invoice, and returns to credit |
-| [Sales](https://github.com/bartytime4life/Sales) | Its orders, by way of the desk | Shipment and tracking number on each order |
-| [Operations](https://github.com/bartytime4life/Operations) | Nothing. It only reads | Dock records to compare with everyone else's |
-| [Workflow](https://github.com/bartytime4life/Workflow) | Nothing. It only reads | Tasks for people, such as “Pack and ship sale” |
+| [Purchasing Manager](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager) | Orders to expect | Arrivals to post into stock, and returns to vendors |
+| [Production Demand Desk](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/production-demand-desk) | Sales to ship | What left, and what came back |
+| [Accounting](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting) | Customers and their addresses | Shipments to invoice, and returns to credit |
+| [Sales](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Sales) | Its orders, by way of the desk | Shipment and tracking number on each order |
+| [Operations](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations) | Nothing. It only reads | Dock records to compare with everyone else's |
+| [Workflow](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Workflow) | Nothing. It only reads | Tasks for people, such as “Pack and ship sale” |
 
-Four more come with the suite and keep their own records: [Maintenance](https://github.com/bartytime4life/Maintenance) for equipment and repairs, [Compliance & Safety](https://github.com/bartytime4life/compliance-safety) for incidents and inspections, [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training) for who has passed what and when it runs out, and [Payroll](https://github.com/bartytime4life/Payroll) for hours, pay and payroll taxes.
+Four more come with the suite and keep their own records: [Maintenance](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Maintenance) for equipment and repairs, [Compliance & Safety](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/compliance-safety) for incidents and inspections, [Continuing Education & Training](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Continuing-Education-Training) for who has passed what and when it runs out, and [Payroll](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Payroll) for hours, pay and payroll taxes.
 
 Here is one order going through all of them. The numbers are from a real run with made-up data.
 
@@ -118,7 +120,7 @@ Because the files are plain, your own numbers are easy to use. This chart comes 
 
 ## Get started
 
-1. Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1), then right-click it and choose **Run with PowerShell**. Windows asks if you want to open it, because the script isn't signed yet. Choose **Open**, and it installs the apps and their backup for your Windows account.
+1. Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1), then right-click it and choose **Run with PowerShell**. Windows asks if you want to open it, because the script isn't signed yet. Choose **Open**, and it installs the apps and their backup for your Windows account.
 2. Choose **Start → Business Suite → Connect the apps**. It asks for a folder, your business name and your time zone, and sets up every app that shares records.
 3. Open **Start → Business Suite → Shipping & Receiving**, then <http://127.0.0.1:4340> in your browser, and create the first account.
 
@@ -138,7 +140,7 @@ The [install guide](docs/install.md) goes through each step, and covers using th
 | [Questions and answers](docs/faq.md) | [Ask Qwen](docs/ask-qwen.md) | [Your data](docs/your-data.md) |
 | [Glossary](docs/glossary.md) | [Dock card to print](docs/dock-card.pdf) (PDF) | [What changed](CHANGELOG.md) |
 
-The same guides are in the [wiki](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/wiki), and the short version is under **Help** in the app.
+The same guides are in the [documentation folder](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving/docs), and the short version is under **Help** in the app.
 
 ## Backups
 
@@ -154,14 +156,14 @@ This is young software, so here is what has been checked and what hasn't.
 | --- | --- |
 | The app's own rules | About 80 automated tests on Windows and Linux, plus browser checks at phone, tablet and desktop sizes, on every pull request and push to main |
 | The seven connected apps together | One made-up order followed from quote to invoice through the real apps, on Linux, on December 23, 2026 |
-| Installing, updating and removing on Windows | Each change to the installer is tried on one of GitHub's Windows machines. On December 24, 2026, [a script](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/development.md#the-windows-walkthrough) went through the whole life of the suite on a clean one, signed in as an ordinary user. It installed the suite, opened the apps, got an automatic update from an older release, took everything off, and brought it back from a backup. Nobody has done this by hand on an office PC yet |
+| Installing, updating and removing on Windows | Each change to the installer is tried on one of GitHub's Windows machines. On December 24, 2026, [a script](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/development.md#the-windows-walkthrough) went through the whole life of the suite on a clean one, signed in as an ordinary user. It installed the suite, opened the apps, got an automatic update from an older release, took everything off, and brought it back from a backup. Nobody has done this by hand on an office PC yet |
 | **Connect the apps** | Its settings and refusals are tested on one of GitHub's Windows machines. We haven't yet clicked through it by hand |
 | UPS WorldShip and FedEx Ship Manager | Tested with sample files, not with the real programs yet |
 | Ask Qwen | Its limits are tested with a stand-in for the model. We haven't measured how good a real model's answers are |
 | Installer signature | Not signed yet, so Windows asks before running it |
 | Money and addresses | US dollars, and US addresses for carrier labels |
 
-Found a problem or have a question? [Open an issue](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/issues). Issues are public, so leave out customer names and addresses.
+Found a problem or have a question? [Open an issue](https://github.com/bartytime4life/B.A.R.T.A/issues). Issues are public, so leave out customer names and addresses.
 
 ## For developers
 
@@ -187,6 +189,6 @@ On a Mac, run `npm ci`. For desktop, enable Safari automation once with `safarid
 | [Integration plan](docs/integration-plan.md) | Why it's built this way |
 | [Map of the suite's repositories](BUSINESS-SUITE.md) | Who owns which record, and the checks to run for each app |
 | [Ask Qwen](QWEN.md) | What goes to the model, and the limits on it |
-| [Pictures](.github/pictures/README.md) and [wiki](.github/wiki/README.md) | Remaking the pictures and the wiki after a change |
+| [Pictures](.github/pictures/README.md) and [documentation folder](.github/wiki/README.md) | Remaking the pictures and the wiki after a change |
 
 The files in `test/fixtures` were written by the other apps' own code and hold made-up records.
