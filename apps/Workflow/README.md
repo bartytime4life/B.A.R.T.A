@@ -250,3 +250,14 @@ Node.js 24, no packages to install, one SQLite database. Run `npm run check` for
 Built by [Barta AI Solutions](https://bartaaisolutions.com). Get in touch there about setup or a version for your business.
 
 Smoky Hill Cycles is a made-up company. So are the people and the records in every picture.
+
+### Compare packing options in the sample
+
+In **Order progress**, open **DS-2002** and expand **Compare packing options**.
+Of 30 bikes, 10 have shipped and two are packed. Try 10 units in regular hours,
+eight extra for $240 on another shift, or six extra for $120 with outside help.
+The cheaper offer leaves two bikes unpacked. Increase the outside offer to eight
+to see when it becomes the cheapest complete option.
+
+These are hypothetical inputs for one order. Verify receipts and open work
+before promising a date. No capacity is reserved and no order changes.

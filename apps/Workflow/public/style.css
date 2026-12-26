@@ -363,3 +363,18 @@ main { padding-bottom:calc(72px + env(safe-area-inset-bottom)) }
 .sign-page article,.drawer-body .document-copy p,#templateText { white-space:pre-wrap }
 .document-copy { border:1px solid var(--line); border-radius:10px; padding:18px }
 @media print { .sign-page form { display:none } }
+
+.packing { padding:14px; border-radius:12px; background:#edf5f0; color:var(--forest) }
+.packing summary { cursor:pointer; font-weight:750; font-size:15px }
+.packing p,.packing small { display:block; margin-top:12px }
+.capacity,.packing .option { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; margin:12px 0 }
+.capacity label { min-width:0; display:grid; align-content:end; gap:5px }
+.capacity label:first-child,.option progress,.option span:last-child { grid-column:1/-1 }
+.capacity input { width:100%; min-width:0; font-size:16px }
+.packing [role=status] { padding:14px; background:var(--forest); color:white; border-radius:10px; overflow-wrap:anywhere }
+.packing strong { color:var(--lime); font-size:16px }
+.packing .option { gap:3px; margin:14px 0 0 }
+.option span:nth-child(2) { text-align:right }
+.option progress { width:100%; height:10px; accent-color:var(--lime) }
+.option span:last-child { font-size:13px }
+.packing .caution { border-left:3px solid #a66313; padding-left:10px; font-weight:600 }

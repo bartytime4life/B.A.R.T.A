@@ -1,3 +1,4 @@
+import { packingPanel, connectPacking } from './packing.js';
 const $ = (s, root = document) => root.querySelector(s);
 const app = $('#app'), drawer = $('#drawer'), notice = $('#notice'), tip = $('#tip');
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
@@ -606,11 +607,13 @@ function saleDetail(id) {
     ${track(s)}
     ${s.dispatch ? `<section class="counts" aria-label="Dispatch quantities">${[['Shipped',s.dispatch.shipped],['Packed',s.dispatch.packed],['Left to pack',s.dispatch.remaining]].map(([name,n])=>
       `<div><small>${name}</small><b>${n==null?'Unknown':esc(n)}</b></div>`).join('')}</section>` : ''}
+    ${packingPanel(s, tasks.length)}
     <section class="stack segment"><h3>What happens next</h3>${tasks.length ? taskList(tasks) : '<p class="muted">No open tasks for this sale.</p>'}</section>
     <section class="stack segment"><h3>Linked records</h3>${s.documents.length ? `<ul class="docs">${s.documents.map(d =>
       `<li><div><b>${esc(d.id)}</b> · ${esc(d.what)}<br><small>${esc(apps[d.app])}</small></div>${badge('', words(d.status))}</li>`).join('')}</ul>`
       : '<p class="muted">Nothing else is linked to this sale yet.</p>'}
     <p class="muted">Parts can be shared with other sales.</p></section>`);
+  connectPacking(drawer, s);
   paint(drawer);
 }
 const dutyChecks = (chosen = []) => `<fieldset class="checks"><legend>Duties</legend>${Object.entries(data.duties).map(([id, label]) =>
