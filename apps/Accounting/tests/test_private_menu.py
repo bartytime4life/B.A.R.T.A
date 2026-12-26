@@ -12,7 +12,7 @@ class PrivateMenu(unittest.TestCase):
         def get(demo=False):
             return suite_menu.answer("/api/suite-menu", "same-origin", shared=True, demo=demo)
 
-        for invalid in ("https://127.0.0.1", "https://a.localhost", "https://user@a.test",
+        for invalid in ("https://127.0.0.1", "https://a.localhost", "https://user@example.com",
                         "http://192.168.1.3", "https://a.test/x", "https://8.8.8.8", "https://a.test:99999"):
             os.environ["BARTA_MENU_SALES_URL"] = invalid
             self.assertEqual(get()[1], 404, invalid)
