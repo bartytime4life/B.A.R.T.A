@@ -1,14 +1,16 @@
+> **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). For a source installation, the [source ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) contains the whole suite. Extract it to a new folder, then open `apps/purchasing-manager` before running any app-specific commands. Keep existing business records separate.
+
 <p align="center">
   <a href="docs/help/tour.md"><img src="docs/media/cover.svg" width="100%" alt="Purchasing Manager. Know what’s approved, what’s on order and what actually arrived."></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
-  11 interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
+  <strong><a href="https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
+  Interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
 </p>
 
 <p align="center">
-  <a href="https://github.com/bartytime4life/purchasing-manager/actions/workflows/ci.yml"><img src="https://github.com/bartytime4life/purchasing-manager/actions/workflows/ci.yml/badge.svg?branch=main" alt="Automated checks on main"></a>
+  <a href="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/purchasing-ci.yml"><img src="https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/purchasing-ci.yml/badge.svg?branch=main" alt="Automated checks on main"></a>
   <a href="docs/Tour.html"><img src="https://img.shields.io/badge/interactive_demo-offline-07685c" alt="Offline interactive sample"></a>
   <a href="docs/brief.pdf"><img src="https://img.shields.io/badge/customer_brief-PDF-225675" alt="Printable customer brief"></a>
 </p>
@@ -19,7 +21,7 @@
   <b><a href="docs/evaluate.md">Is it right for you?</a></b> &nbsp;·&nbsp;
   <b><a href="docs/help/install.md">Install</a></b> &nbsp;·&nbsp;
   <b><a href="docs/help/connect-the-suite.md">Connect the suite</a></b> &nbsp;·&nbsp;
-  <b><a href="https://github.com/bartytime4life/purchasing-manager/wiki">Help</a></b> &nbsp;·&nbsp;
+  <b><a href="https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager/docs">Help</a></b> &nbsp;·&nbsp;
   <b><a href="docs/help/uninstall.md">Uninstall</a></b>
 </p>
 
@@ -42,7 +44,7 @@ Move the receipt from 24 brackets to 40 and watch the outstanding amount change.
 
 ## See it in two minutes
 
-1. **[Download Purchasing Manager](https://github.com/bartytime4life/purchasing-manager/archive/refs/heads/main.zip).** Right-click the file, choose **Properties**, tick **Unblock** and choose **OK**. Then extract it.
+1. **[Download Purchasing Manager](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip).** Right-click the file, choose **Properties**, tick **Unblock** and choose **OK**. Then extract it.
 2. **Double-click `Demo.cmd`.** On a Mac or on Linux, run `npm run demo` with [Node.js 24](https://nodejs.org/) instead.
 3. **Choose one of nine people.** The buyer, the approver, the receiver at the dock and even a supplier each see their own part of the same year of purchasing.
 
@@ -100,7 +102,7 @@ There is more: [production planning and capacity](docs/help/planning.md), [lots,
 
 | You want to | Do this | Time |
 | --- | --- | --- |
-| Run the whole business suite | [Download the setup script](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1) and [follow the steps](docs/help/install.md#install-the-whole-suite) | 15 minutes |
+| Run the whole business suite | [Download the setup script](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1) and [follow the steps](docs/help/install.md#install-the-whole-suite) | 15 minutes |
 | Run only Purchasing Manager | [Install just this app](docs/help/install.md#install-just-this-app) | 10 minutes |
 | Let the team in from their own computers and phones | [Open it to other devices](docs/help/other-devices.md) | An hour, with someone technical |
 | Start with your own suppliers and items | [Load them from a spreadsheet](docs/help/getting-started.md#3-bring-in-your-lists) | 10 minutes |
@@ -114,7 +116,7 @@ It needs Windows 10 or 11 and no administrator rights. After the first installat
 
 On its own, Purchasing Manager covers everything up to the goods on the shelf. Together with its sister apps, a customer's order turns into parts to buy, a delivery and a paid bill, without anyone typing it twice. They share one folder on your PC, and no app can change another one's records.
 
-[Sales](https://github.com/bartytime4life/Sales) takes the customer's order. [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) works out the parts. [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) watches the dock. [Ledger](https://github.com/bartytime4life/Accounting) pays the bill. [Operations](https://github.com/bartytime4life/Operations) finds what doesn't agree, [Workflow](https://github.com/bartytime4life/Workflow) turns it all into a to-do list, and [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) installs, updates and copies everything.
+[Sales](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Sales) takes the customer's order. [Production Demand Desk](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/production-demand-desk) works out the parts. [Shipping & Receiving](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving) watches the dock. [Ledger](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting) pays the bill. [Operations](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations) finds what doesn't agree, [Workflow](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Workflow) turns it all into a to-do list, and [Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) installs, updates and copies everything.
 
 **[Connect the suite](docs/help/connect-the-suite.md)** takes about half an hour.
 
