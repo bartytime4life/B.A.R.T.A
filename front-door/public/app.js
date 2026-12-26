@@ -120,6 +120,7 @@ function seek() {
   const row = rows.get(location.hash.slice(1));
   for (const { item } of rows.values()) item.classList.toggle('sought', item === row?.item);
   if (!row) return;
+  $("find").value = ""; filterDirectory();
   row.item.scrollIntoView({ block: 'center' });
   (row.button.hidden ? row.link : row.button).focus({ preventScroll: true });
 }
@@ -142,6 +143,7 @@ function draw() {
   }
   for (const app of apps) paint(rows.get(app.id), app);
   warn(latest.attention);
+  if ($("find").value) filterDirectory();
   if (!sought) { sought = true; seek(); }
 
   const count = (...states) => apps.filter(app => states.includes(app.state)).length;
@@ -181,3 +183,13 @@ $('stop-all').addEventListener('click', () => act('stop', 'all'));
 addEventListener('hashchange', seek);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 refresh();
+
+function filterDirectory() {
+  const term = $('find').value.trim().toLowerCase();
+  const entries = [...document.querySelectorAll('.feature, #groups li')];
+  for (const item of entries) item.hidden = !(item.querySelector('.text') ?? item).textContent.toLowerCase().includes(term);
+  for (const section of document.querySelectorAll('#groups section'))
+    section.hidden = !section.querySelector('li:not([hidden])');
+  $('empty').hidden = !term || entries.some(item=>!item.hidden);
+}
+$('find').addEventListener('input', filterDirectory);

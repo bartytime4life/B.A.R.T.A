@@ -60,3 +60,24 @@ pre { margin-top:8px; padding:12px; border-radius:8px; background:var(--page); w
   .all { margin-left:0; width:100% } .all .button { flex:1 }
   li { grid-template-columns:minmax(0,1fr) auto; padding:14px } li .text { grid-column:1/-1 }
 }
+header{background:linear-gradient(110deg,#082e2b,#155245);padding:26px max(5vw,50vw - 550px)}
+main{max-width:1150px}
+.tools,.features{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-top:20px;justify-content:space-between}
+.tools h2{font-size:clamp(30px,4vw,43px);letter-spacing:-.05em}
+input{font:inherit;background:var(--paper);border:1px solid var(--control);border-radius:12px;padding:13px 16px;width:min(100%,360px)}
+.features{align-items:stretch}.feature{flex:1 1 300px}
+#groups ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));background:none;border:0;gap:14px}
+#groups li{border-radius:16px;border:1px solid var(--line);background:var(--paper);padding:20px;grid-template-columns:1fr auto;align-content:space-between;gap:16px 6px}
+#groups li:hover{border-color:var(--accent)}#groups .text{grid-column:1/-1;overflow-wrap:anywhere}
+#groups h3{font-size:18px;letter-spacing:-.025em}#groups h2{font-size:22px}
+#groups .state:before{content:"";display:inline-block;background:currentColor;width:7px;height:7px;border-radius:50%;margin-right:7px}
+#groups .sought{outline:2px solid var(--accent)}
+@media(max-width:430px){#groups .actions{grid-column:1/-1;justify-content:start}}
+.feature{position:relative;isolation:isolate;overflow:hidden;border:0;border-radius:20px;background:#12483f;color:white;padding:24px}
+.feature:nth-child(2){background:#263c61}
+.feature:before{content:"";position:absolute;z-index:-1;inset:0;background:repeating-radial-gradient(circle at 105% -15%,transparent 0 13px,#ffffff16 14px 15px);mask-image:linear-gradient(90deg,transparent 40%,black)}
+.feature svg{width:38px;color:#d7fa99}.feature:nth-child(2) svg{color:#ffc899}
+.feature h2{font-size:clamp(21px,2.4vw,26px);letter-spacing:-.035em;margin:12px 0 4px;line-height:1.2}
+.feature p{color:#e3f2ef;margin:0;max-width:40ch}
+.feature a{color:white;text-decoration:none}.feature a:after{content:"";position:absolute;inset:0}
+.feature:hover,.feature:focus-within{outline:3px solid #79b89c;outline-offset:2px}

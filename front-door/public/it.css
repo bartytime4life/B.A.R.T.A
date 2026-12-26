@@ -1,0 +1,20 @@
+*{box-sizing:border-box}body{margin:0;background:#f3f6f5;color:#173833;font:16px/1.5 system-ui,sans-serif}
+header,.bar,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{background:#103c36;color:white;padding:16px max(5%,(100% - 1060px)/2);font-size:14px}a{color:inherit}
+main{width:min(1060px,92%);margin:32px auto}h1,h2,p{margin:0}h1{font-size:clamp(26px,5vw,44px);letter-spacing:-.05em}
+button,input,textarea,select{font:inherit;border:1px solid #bfcfc9;border-radius:9px;padding:10px 13px;min-width:0}
+button{background:#136550;color:white;border-color:transparent;cursor:pointer;font-weight:650}button:disabled{opacity:.6}
+.light,nav button,.row{background:white;color:inherit;border-color:#d6e1de}
+button:hover{box-shadow:0 0 0 2px #78b9a9}nav{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}
+nav button{text-align:left;padding:16px}nav strong{display:block;font-size:30px}nav [aria-pressed=true]{background:#13483f;color:white}
+.filters{flex-wrap:wrap;margin:18px 0}.filters input{flex:1 1 260px}
+.row{width:100%;text-align:left;margin:8px 0;padding:16px;display:grid;grid-template-columns:2fr 1fr 1fr 1fr;overflow-wrap:anywhere}
+small,.row span{display:block;color:#486761;font-weight:450;font-size:14px}.row b{font-size:15px}.row .late,#warning,#error{color:#973914}
+#warning{background:#fff2e0;padding:10px;border-radius:8px}details{margin-top:24px}summary{font-weight:650;cursor:pointer}
+dialog{color:inherit;border:0;border-radius:16px;width:min(620px,96%);padding:24px;max-height:94dvh}
+dialog::backdrop{background:#082f2aa8}fieldset{padding:0;border:0;margin:0;min-width:0}label{display:grid;gap:5px;font-size:14px;font-weight:650;margin:10px 0}
+input,textarea,select{width:100%;font-size:16px;font-weight:400;background:#fff;color:inherit}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.check{display:flex;align-items:center}.check input{width:auto}#save{margin-top:12px;width:100%}
+#history p,#context,h2{overflow-wrap:anywhere}#history p{border-top:1px solid #dae5df;padding:12px 0;white-space:pre-wrap}
+#notice:not(:empty){margin-top:10px} [hidden]{display:none!important}
+@media(max-width:680px){nav,.row{grid-template-columns:1fr 1fr;gap:8px}nav button{padding:10px;font-size:14px}.row b:first-child{grid-column:1/-1}.row b:last-child{grid-column:1/-1}dialog{padding:16px}.pair{grid-template-columns:1fr;gap:0}header{font-size:12px}main{margin-top:18px}#new{font-size:14px}}
