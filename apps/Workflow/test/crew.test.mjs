@@ -14,7 +14,8 @@ const now=Date.UTC(2026,11,22,8);
 function example(t) {
   const dir=mkdtempSync(join(tmpdir(),'workflow-team-')),path=join(dir,'policy.json'),training=join(dir,'training.db');
   const db=openBoard(),board=new Board(db),tr=new DatabaseSync(training);
-  t.after(()=>{db.close();tr.close();rmSync(dir,{recursive:true,force:true});});
+  const handles=[db,tr];
+  t.after(()=>{for(const handle of handles) handle.close();rmSync(dir,{recursive:true,force:true});});
   tr.exec(`CREATE TABLE draft_workspace(id,value);INSERT INTO draft_workspace VALUES(1,'test');
     CREATE TABLE people(id,role);INSERT INTO people VALUES(1,'operator'),(2,'operator'),(3,'operator');
     CREATE TABLE requirements(role,course);
@@ -40,7 +41,7 @@ function example(t) {
   const preview=n=>send('previewCrew',{demand:'DS-'+n,sale:slot.sale,units:4},n).preview;
   const plan=n=>send('plan',{job:n,demand:'DS-'+n,sale:slot.sale,units:4,approval:preview(n).fingerprint},n);
   function begin() {plan(1);send('clear',{clearance:'review',until:now+36000000});send('start');}
-  return {dir,configure:(a,b)=>{resources=a;pulse=b;save();},db,tr,read,send,plan,preview,slots,save,begin};
+  return {dir,handles,configure:(a,b)=>{resources=a;pulse=b;save();},db,tr,read,send,plan,preview,slots,save,begin};
 }
 test('qualified crew, reserve, consume, hold and receive with repeat-safe cost evidence',t=>{
   const {begin,read,send}=example(t);begin();
@@ -133,10 +134,10 @@ test('remaining queue reserves crew and stock once and rejects maintenance confl
 
 import {maintenanceReader} from '../lib/pulse.mjs';
 test('physical release, mid-run outage, renewed clearance and matched Purchasing issue',t=>{
-  const {dir,configure,slots,send,preview,begin,read,save}=example(t);
+  const {dir,handles,configure,slots,send,preview,begin,read,save}=example(t);
   const purchasing=join(dir,'stock.db'),path=join(dir,'maintenance.db');
   const stock=new DatabaseSync(purchasing),plant=new DatabaseSync(path);
-  t.after(()=>{stock.close();plant.close();});
+  handles.push(stock,plant);
   stock.exec('CREATE TABLE workspace(id,revision,data)');
   plant.exec('CREATE TABLE desk(id,rev,data)');
   const availability=[],assets=[{id:'A1',unavailable:false},{id:'A2',unavailable:false}];
