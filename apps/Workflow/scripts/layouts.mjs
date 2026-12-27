@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { twinDemo } from './twin-demo.mjs';
 import { decisionDemo } from './decision-demo.mjs';
 import { buildServer } from '../server.mjs';
 
@@ -169,6 +170,26 @@ async function exercise(width, height) {
     await view('orders');
     assert.equal(await page.locator('.sale').count(), 4);
     await capture('orders');
+    await click('facility');
+    const network = page.locator('.facility-twin');
+    const score = network.locator('.ft-summary h3');
+    assert.match(await score.innerText(), /^32 on time/);
+    await capture('facility-twin');
+    await network.getByLabel('Allow other sites').uncheck();
+    assert.match(await score.innerText(), /^6 on time/);
+    await network.getByLabel('Allow other sites').check();
+    await network.getByLabel('Count confirmed arrivals').uncheck();
+    assert.match(await score.innerText(), /^22 on time/);
+    await network.getByLabel('Count confirmed arrivals').check();
+    await network.getByRole('combobox',{name:/What if renewed/}).selectOption('E106/Quality');
+    assert.match(await score.innerText(), /^38 on time/);
+    await network.getByRole('button',{name:'Reset scenario'}).click();
+    await network.getByRole('combobox',{name:/Employee unavailable/}).selectOption('E103');
+    assert.match(await score.innerText(), /^10 on time/);
+    await network.getByRole('slider').press('End');
+    assert.match(await network.locator('.ft-replay p').innerText(), /16 arrived/);
+    await capture('facility-absence');
+    await click('close');
     await click('exercise');
     const center = page.locator('.decision-center');
     assert.match(await center.locator('.dc-brief').innerText(), /\$130/);
@@ -266,6 +287,34 @@ async function exercise(width, height) {
       for (let i=0;i<8;i++) await offline.getByRole('combobox',{name:/Disruption/}).selectOption(String(i));
       assert.match(await offline.locator('.dc-brief').innerText(),/Recommendation withheld/);
     } finally { await offline.close(); }
+    const twinPage = await browser.newPage({viewport:{width,height}});
+    try {
+      twinPage.on('pageerror',e=>errors.push(String(e)));
+      twinPage.setDefaultTimeout(7000);
+      await twinPage.context().setOffline(true);
+      await twinPage.setContent(twinDemo());
+      await twinPage.locator('.ft-summary').waitFor();
+      assert.equal(await twinPage.evaluate(()=>document.documentElement.scrollWidth),width);
+      await twinPage.screenshot({path:out+'twin-offline-'+width+'.png',fullPage:true});
+      const twinDownload=twinPage.waitForEvent('download');
+      await twinPage.getByRole('button',{name:'Export plan JSON'}).click();
+      const savedPlan=JSON.parse(readFileSync(await (await twinDownload).path(),'utf8'));
+      assert.equal(savedPlan.hypothetical,true);
+      assert.equal(savedPlan.plan.onTime,32);
+      await twinPage.locator('input[type=file]').setInputFiles({
+        name:'scenario.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(savedPlan.scenario))
+      });
+      await twinPage.locator('.ft-summary').waitFor();
+      await twinPage.getByLabel('Delivery delay').fill('3000');
+      assert.match(await twinPage.locator('.ft-summary h3').innerText(), /^22 on time/);
+      await twinPage.getByLabel('Delivery delay').fill('-1');
+      assert.equal(await twinPage.locator('.ft-summary').count(),0);
+      await twinPage.locator('input[type=file]').setInputFiles({
+        name:'bad.json',mimeType:'application/json',buffer:Buffer.from('{}')
+      });
+      await twinPage.getByText(/Expected a version 1/).waitFor();
+      assert.equal(await twinPage.locator('.ft-summary').count(),0);
+    } finally { await twinPage.close(); }
     assert.deepEqual(errors, []);
   } finally { await page.close(); server.close(); server.closeAllConnections(); }
 }

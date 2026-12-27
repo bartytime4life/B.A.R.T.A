@@ -251,3 +251,108 @@ reliance on dispatch. They do not simulate payroll, treasury, network recovery
 or a full factory. Before a pilot validate site data age, multi-station
 capacity, shared component reservations, late-arriving supply, actual outcome
 retention and approval routing. Keep the simulation isolated during this work.
+
+## Facility twin
+
+### Walkthrough
+
+Choose Facility twin under Order progress. In sample mode the three plant
+calendars are fictional. They are matched to real sample dispatch references.
+The plan includes 8 River, 18 Trail and 12 of the 28 remaining Commute bikes.
+Other work must be reflected in existing reservations. In regular mode no
+sample schedule is applied to company records. Load a JSON snapshot manually.
+The standalone HTML does not connect to Workflow and cannot check live data.
+
+Select E103 as absent. On-time arrivals drop from 32 to 10 and 22 units have
+no feasible assignment in this run. Reset. Delay incoming lot L-51 by 3,000
+minutes and inspect the frame shortage. Reset again and compare the effect
+of extending E106's Quality credential through the horizon. Verify any
+credential with Training before changing an assignment. This switch only
+changes a simulation. The original plant plan remains fixed. The second
+home-only count uses the current disruption and delivery assumptions.
+
+Drag the slider to a UTC instant. The replay shows projected time, not live
+telemetry. Balances exclude prior reservations, held stock and future supply.
+The simulator issues parts at the first production start. A batch waiting for
+inspection counts as work in progress. Arrival means arrival at the order site,
+not delivery to a customer. Expand a machine, person, order or lot for evidence.
+
+**Export plan JSON** downloads a hypothetical result to this device. Its
+scenario property contains the modified inputs, while options and assumptions
+record the toggles. Reload the original snapshot to discard changes. Exported
+files can include employee identifiers. Handle them like internal planning
+records. Use pseudonymous identifiers and omit personal or financial details.
+The app makes no automatic export or reservation. No server endpoint receives
+the snapshot. Refresh Workflow and reopen after source records change.
+
+### Snapshot contract v1
+
+Use Sample JSON for a complete example. Enter a single JSON object of at most
+500,000 bytes. The time origin is start in UTC with seconds and milliseconds
+zero, such as 2026-12-29T14:00:00.000Z. All other times are nonnegative whole
+minutes from that origin. Calendars contain pairs [start,end) and may span
+midnight. Convert each local time to the common UTC axis before import.
+Only the order workspace uses zone to compare calendar dates.
+
+| Collection | Data owner and meaning |
+|---|---|
+| Header | version 1, sample boolean, workspace site ID, asOf site date, zone, start and horizon up to 10,080 minutes |
+| sites | Planning IDs and names for up to 12 facilities |
+| machines | Maintenance ID, site, operation, required skill, minutes per unit, down and reserved intervals |
+| people | Workforce ID and site, shifts, reserved intervals and skills. Training supplies id, passed and validity from through exclusive until. Use a unique workforce ID even if names match. One site per worker. |
+| lots | Unique lot ID, site, part, qty, reserved, at and state. On-hand stock starts at zero. Confirmed and pending deliveries require vendor and po. Only confirmed receipts are eligible prospectively. Hold and pending are never issued. |
+| orders | Demand Desk ID, item, home site, qty explicitly authorized for production, batch size, release minute, due minute, ordered operation names in steps, components in parts with id and each per finished unit |
+| routes | Logistics ID, from, to, minutes of finished-goods transfer, aggregate unit limit and confirmed flag. One directed lane per pair. |
+
+Workflow checks mode, site, date, time zone, Desk and Shipping feed state,
+confirmed sale, item, due day and remaining dispatch ceiling. Unpacked demand
+is not necessarily unbuilt demand. Reconcile finished goods, in-process work,
+supplier references, lots, roster and credential status before preparing the
+file. Site names, equipment, times, lots, personnel, course evidence and routes
+are operator-supplied snapshots. No automatic plant connectors are claimed.
+Use distinct lot IDs for disjoint quantities only. No name-based employee joins.
+
+### Scheduling and limits
+
+The deterministic scheduler sorts by due instant then reference. It splits each
+order into fixed batches and a possible smaller remainder. For each candidate
+site, allocate earliest eligible local lots first and wait for the last needed
+arrival. Schedule every serial step on one machine with one qualified person,
+using the earliest finishing common opening. Both resources must be free for
+the entire step. The whole batch stays at a single plant. No partial step,
+employee travel or cross-site raw material transfer is modeled.
+
+Compare complete candidates by final arrival, preferring home on ties. Commit
+stock, lane quota and intervals only for the winning route. Late batches can
+still be scheduled. An unscheduled batch is a gap in this greedy plan, not
+proof that no other schedule exists. Additional capacity can change queue
+choices and sometimes worsen the overall result. No global optimum, price
+advantage or approved staffing decision is implied. Transport models fixed
+travel time and a shared unit quota, not individual vehicle calendars.
+
+Limits include 60 machines, 100 people, 500 lots, 60 orders, six steps per
+batch, 300 batches and 200,000 potential machine/operator shift windows.
+The last guard counts candidate shifts across every operation before booking.
+Reduce the scope or use larger batches if rejected. Include occupied time and
+stock from other work before solving subsets. Never combine independent
+schedules without reconciling their shared resources.
+
+### Verification and maintenance
+
+Run npm run check, npm run test:layouts and npm run test:suite -- .. with the
+sample dependencies described above. The test suite checks boundaries,
+shipment delays, held stock, source mismatches, duplicate IDs and replay,
+including 200 seeded disruptions with independent resource checks.
+Run node scripts/twin-bench.mjs to reproduce the following Linux x64 Node
+24.24.0 measurements. Fifty trials measured scheduling alone.
+
+| Orders | Batches assigned | Median ms | p95 ms | CPU ms/run | Process peak MiB |
+|---|---|---|---|---|---|
+| 3 | 16 | 0.188 | 0.437 | 0.495 | 68.2 |
+| 15 | 82 | 3.368 | 4.552 | 4.159 | 92.1 |
+| 45 | 238 | 31.108 | 34.075 | 33.722 | 150.5 |
+
+Peak memory is cumulative. The view computes home and network comparisons,
+then renders them separately. Slider movement replays the plan without
+rescheduling. No background timer, new dependency, data migration or backup
+change is needed. Roll back the feature commit to remove the view.
