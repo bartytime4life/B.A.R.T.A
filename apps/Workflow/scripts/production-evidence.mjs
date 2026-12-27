@@ -1,4 +1,6 @@
 // Local operator tool. Never send the private mapping or raw snapshots to Workflow.
+import {allocateCrew} from '../lib/crew-pay.mjs';
+import {registerRuns} from '../lib/run-register.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
@@ -8,16 +10,19 @@ function need(ok) {
   if(!ok) throw Error('Check dates, source identity, unique allocation and approved records.');
 }
 function one(matches) {need(matches.length===1);return matches[0];}
-export function prepareRuns(plan,db,movements,jobs) {
+export function prepareRuns(plan,db,movements,jobs,register=null) {
   const used=new Set();
   function use(key) {need(!used.has(key));used.add(key);}
+  const crewPay=allocateCrew(plan,db,register,use);
   const labor=db.prepare(`SELECT result FROM runs r WHERE id=? AND kind='regular'
     AND status IN ('approved','paid') AND payday<=?
     AND NOT EXISTS(SELECT 1 FROM runs v WHERE v.reverses=r.id)`);
   const runs=plan.runs.map(r=>{
     const rows=r.rows.map(({ref,kind,activity,posting,data})=>{
       let d=data;
-      if(kind==='labor') {
+      if(kind==='labor'&&data.crew) d=crewPay.get(r.id);
+      else if(kind==='labor') {
+        need(!crewPay.has(r.id));
         const {run,employees,benefits}=data;
         need(Number.isSafeInteger(run)&&Array.isArray(employees)&&employees.length>0);
         const source=labor.get(run,plan.asOf);
@@ -63,14 +68,23 @@ export function prepareRuns(plan,db,movements,jobs) {
 }
 
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url) {
-  const [map,pay,stock,service,out]=process.argv.slice(2);
+  const [map,pay,stock,service,out,board]=process.argv.slice(2);
   const read=path=>JSON.parse(readFileSync(path,'utf8'));
   if(map==='--sample') console.log(JSON.stringify(sampleRun(),null,2));
   else {
     const db=new DatabaseSync(pay,{readOnly:true});
     try {
       db.exec('BEGIN');
-      const text=JSON.stringify(prepareRuns(read(map),db,read(stock),read(service)));
+      const plan=read(map);
+      let register;
+      if(board) {
+        const snapshot=new DatabaseSync(board,{readOnly:true});
+        try {
+          snapshot.exec('BEGIN');
+          register=registerRuns(snapshot,plan.site,'review',[]);
+        } finally {snapshot.close();}
+      }
+      const text=JSON.stringify(prepareRuns(plan,db,read(stock),read(service),register));
       need(Buffer.byteLength(text)<=900000);
       writeFileSync(out,text,{flag:'wx',mode:0o600});
     } finally {db.close();}

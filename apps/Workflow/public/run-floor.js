@@ -1,5 +1,34 @@
 import {runStep,floorEstimate} from './run-events.js';
 
+import {scheduleTwin} from './twin.js';
+
+export function crewScenario(source,register) {
+  if(source.workspace!==register.site||source.sample!==false) throw Error('Use a planning snapshot for this workspace.');
+  const before=scheduleTwin(source),s=structuredClone(source),origin=Date.parse(s.start);
+  for(const r of register.runs) {
+    if(!r.crew||r.state==='Cancelled') continue;
+    if(s.orders.some(o=>o.id===r.demand)) throw Error('Remove assigned demand from the remaining queue.');
+    const {stock,start,end,team}=r.crew;
+    const lot=s.lots.find(l=>l.id===stock.lot&&l.site===r.facility&&l.part===stock.sku);
+    if(lot?.state!=='stock'||lot.qty!==stock.opening||source.lots.find(l=>l.id===lot.id).reserved)
+      throw Error('Use the unreserved opening lot for '+r.id);
+    lot.reserved+=r.state==='Complete'?r.consumed:stock.reserve;
+    if(r.state==='Complete') continue;
+    const a=Math.max(0,Math.floor((start-origin)/60000)),b=Math.min(s.horizon,Math.ceil((end-origin)/60000));
+    if(a>=b) continue;
+    for(const t of team) {
+      const m=s.machines.find(x=>x.site===r.facility&&x.id===t.asset);
+      const p=s.people.find(x=>x.site===r.facility&&x.id===t.operator);
+      if(m?.skill!==t.skill||!p?.shifts.some(([l,h])=>l<=a&&b<=h)||
+        !p.skills.some(q=>q.id===t.skill&&q.passed&&q.from<=a&&b<=q.until)||
+        [...m.down,...m.reserved,...p.reserved].some(([l,h])=>l<b&&a<h))
+        throw Error('Check calendars and skills for '+r.id);
+      m.reserved.push([a,b]);p.reserved.push([a,b]);
+    }
+  }
+  return {before,after:scheduleTwin(s)};
+}
+
 export function floorExercise(mining=false) {
   const id=mining?'RUN-52':'RUN-17',at=Date.UTC(2026,11,22,8);
   const fields={facility:mining?'Mill':'Plant',asset:mining?'Screen-3':'M-1',operator:'OP-21',
@@ -82,12 +111,26 @@ export function runFloor(parent,data) {
           if(Object.values(rates).some(x=>!x.value)) {status.textContent='Fill every plan field or leave all empty.';return;}
           values.rates=Object.fromEntries(Object.entries(rates).map(([k,x])=>[k,k==='sku'?x.value.trim():x.valueAsNumber]));
         }
+        if(current.managed) values.approval=current.preview?.fingerprint;
         Object.assign(values,{sale:r.sale,demand:r.demand,units:r.units});
         r.id=values.id;delete values.id;
       }
       const key=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
       load({site:data.site,login:data.login,version:current.version,id:r.id,action,key,reason:reason.value.trim(),fields:values});
     };
+  }
+  function crewCard(c,crew,run) {
+    const section=box(c);
+    el(section,'small','Crew window · '+crew.review);
+    el(section,'p',new Date(crew.start).toISOString()+' → '+new Date(crew.end).toISOString());
+    for(const t of crew.team) el(section,'p',t.operator+' → '+t.asset+' · '+t.skill);
+    const stock=crew.stock,used=run?.consumed??0,free=['Cancelled','Complete'].includes(run?.state);
+    el(section,'strong',stock.sku+' / '+stock.lot+' · '+used+' consumed · '+(free?0:stock.reserve-used)+' reserved');
+    el(section,'p','Local projection · '+stock.perUnit+' per good or scrap unit. Confirm physical movements in Purchasing.');
+    if(run) {
+      const elapsed=run.intervals.reduce((n,x)=>n+x.end-x.start,0);
+      el(section,'p',(elapsed*crew.team.length/3600000).toFixed(2)+' labor hours across closed intervals');
+    }
   }
   function draw(v) {
     content.replaceChildren();
@@ -103,7 +146,8 @@ export function runFloor(parent,data) {
       el(c,'h3',r.good+' of '+r.units+' good units');
       const bar=el(c,'progress');bar.max=r.units;bar.value=r.good;bar.setAttribute('aria-label','Good units');
       el(c,'p',r.sale+' → '+r.demand+' → Job '+r.job);
-      el(c,'p',r.operator+' · '+r.skill+' · '+r.asset);
+      if(r.crew) crewCard(c,r.crew,r);
+      else el(c,'p',r.operator+' · '+r.skill+' · '+r.asset);
       if(r.until) el(c,'p','Clearance '+r.clearance+' through '+new Date(r.until).toISOString());
       const ms=r.intervals.reduce((n,x)=>n+x.end-x.start,0)+(r.state==='Running'?Math.max(0,v.now-r.start):0);
       el(c,'strong',Math.round(ms/60000)+' active min · '+r.wh/1000+' kWh');
@@ -130,7 +174,7 @@ export function runFloor(parent,data) {
         if(['Planned','Ready'].includes(r.state)&&!r.intervals.length) rec('cancel','Cancel plan');
         if(r.state==='Running') {
           rec('pause','Pause interval');
-          rec('issue','Material issue',{ref:'text',sku:'text',lot:'text',units:'number'});
+          if(!r.crew) rec('issue','Material issue',{ref:'text',sku:'text',lot:'text',units:'number'});
           rec('output','Incremental output',{good:'number',scrap:'number',reworked:'number',wh:'number'});
           rec('inspect','Send to inspection');
         }
@@ -140,11 +184,41 @@ export function runFloor(parent,data) {
       }
     }
     if(!data.demo) {
+      if(v.runs.some(r=>r.crew&&r.state!=='Cancelled')) {
+        const card=box(content);
+        el(card,'h3','Remaining orders · digital twin');
+        el(card,'p','Local what-if only. Load a v1 snapshot before crew reservations with opening lots and remaining orders only. Manual runs excluded.');
+        const input=el(card,'input'),result=el(card,'p');
+        input.type='file';input.accept='.json';input.setAttribute('aria-label','Remaining order snapshot');
+        result.setAttribute('role','status');
+        input.onchange=async()=>{
+          const file=input.files[0];
+          if(!file||file.size>1000000) {result.textContent='Select JSON up to 1 MB.';return;}
+          input.disabled=true;
+          try {
+            const {before,after}=crewScenario(JSON.parse(await file.text()),v);
+            result.textContent='Units before → after reservations · '+['onTime','late','unplanned'].map(
+              k=>k+' '+before[k]+' → '+after[k]).join(' · ');
+          } catch(e) {result.textContent=e.message;}
+          finally {input.disabled=false;}
+        };
+      }
       el(content,'h3','Confirmed demand');
       el(content,'p','Use stable run, asset and operator codes. Clearance requires a reviewed qualification and equipment record. Record energy in Wh and quantities as increments.');
       const open=v.orders.filter(o=>o.status==='confirmed'&&!v.runs.some(r=>r.demand===o.demand&&r.state!=='Cancelled'));
-      for(const o of open) record(content,o,'plan',o.sale+' · '+o.demand+' × '+o.units,
-        {id:'text',facility:'text',job:'number',asset:'text',operator:'text',skill:'text'});
+      for(const o of open) {
+        const label=o.sale+' · '+o.demand+' × '+o.units;
+        if(!v.managed) record(content,o,'plan',label,{id:'text',facility:'text',job:'number',asset:'text',operator:'text',skill:'text'});
+        else {
+          const card=box(content);el(card,'h4',label);
+          button(card,'Check crew and lot',()=>load({site:data.site,login:data.login,version:v.version,
+            action:'previewCrew',fields:{sale:o.sale,demand:o.demand,units:o.units}}));
+          if(v.preview?.demand===o.demand) {
+            crewCard(card,v.preview);
+            record(card,o,'plan','Reserve reviewed slot',{id:'text',job:'number'});
+          }
+        }
+      }
       if(!open.length) el(content,'p','No unassigned confirmed Sales demand. Check Desk publication.');
     }
     const history=box(content);el(history,'h3','Shift history · UTC');
@@ -154,9 +228,17 @@ export function runFloor(parent,data) {
   if(!data.demo) {button(actions,'Refresh runs',()=>load());load();return;}
   let step=5;
   const scenario=el(actions,'select');scenario.setAttribute('aria-label','Shift scenario');
-  for(const x of ['Forming line','Salt processing']) el(scenario,'option',x);
+  for(const x of ['Forming line','Salt processing','Paired machines']) el(scenario,'option',x);
   function replay() {
-    const events=floorExercise(scenario.selectedIndex===1),runs=[];
+    const paired=scenario.selectedIndex===2;
+    const events=floorExercise(scenario.selectedIndex===1).filter(x=>!paired||x.action!=='issue'),runs=[];
+    if(paired) {
+      const first=events[0],start=first.at;
+      first.fields.crew={review:'Simulated shift',start,end:start+4*3600000,
+        team:[{operator:'OP-21',asset:'M-1',skill:'Forming'},{operator:'OP-22',asset:'M-2',skill:'Finishing'}],
+        stock:{sku:'STEEL',lot:'LOT-43',perUnit:1,opening:20,reserve:12}};
+      events.forEach((x,i)=>x.seq=i+1);
+    }
     step=Math.max(1,Math.min(step,events.length));
     for(const event of events.slice(0,step)) runStep(runs,event);
     status.textContent='Event '+step+' of '+events.length+' · '+events[step-1].reason;
@@ -166,7 +248,7 @@ export function runFloor(parent,data) {
   button(actions,'First event',()=>{step=1;replay();});
   button(actions,'Back one',()=>{step--;replay();});
   button(actions,'Next event',()=>{step++;replay();});
-  button(actions,'Review hold',()=>{step=11;replay();});
+  button(actions,'Review hold',()=>{step=scenario.selectedIndex===2?9:11;replay();});
   button(actions,'Finish shift',()=>{step=14;replay();});
   replay();
 }
