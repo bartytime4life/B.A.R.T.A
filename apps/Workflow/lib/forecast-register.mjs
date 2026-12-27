@@ -15,9 +15,9 @@ export function forecastRegister(db,site,login,command,load,clock=Date.now()) {
       requireThat(command.basis===workflow.executionBasis && !command.source?.sample && feed.workspace===site,
         'Sources changed. Reload the plan.',409);
       const s=command.source;
-      let prediction;
+      let prediction,result;
       try {
-        const result=projectPulse(s,feed,workflow);
+        result=projectPulse(s,feed,workflow);
         prediction=forecast(s,result,feed.now);
       } catch {requireThat(false,'Plan validation failed. Reload and check the sources.',409);}
       const plan=hash('sha256',JSON.stringify(s));
@@ -34,7 +34,10 @@ export function forecastRegister(db,site,login,command,load,clock=Date.now()) {
           continue;
         }
         requireThat(++count<=10000,'Forecast pilot capacity reached. Review retention before adding cases.',409);
-        write.run(key,JSON.stringify({id,site,plan,basis:command.basis,login,start:s.start,qty:order.qty,
+        const jobs=result.base.jobs.filter(j=>j.order===id);
+        const sites=[...new Set(jobs.map(j=>j.site))];
+        const noticeSeq=result.changes.filter(c=>jobs.some(j=>j.draws.some(d=>d.lot===c.lot))).map(c=>c.seq);
+        write.run(key,JSON.stringify({id,site,facility:sites.length===1?sites[0]:'Network',noticeSeq,plan,basis:command.basis,login,start:s.start,qty:order.qty,
           issued:new Date(feed.now).toISOString(),due:new Date(order.due).toISOString(),
           forecast:order.qty-order.onTime,actual:null,observed:null}));
       }

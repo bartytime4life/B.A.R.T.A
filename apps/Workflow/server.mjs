@@ -1,3 +1,4 @@
+import { historyLedger } from './lib/history-ledger.mjs';
 import { forecastRegister } from './lib/forecast-register.mjs';
 import { executionRegister, executionBasis } from './lib/execution-store.mjs';
 import { executiveRecords } from './lib/executive.mjs';
@@ -39,7 +40,8 @@ const files = new Map([['/sign',['sign.html','text/html']], ['/sign.js',['sign.j
   ['/investment.js',['investment.js','text/javascript']],
   ['/recovery-worker.js',['recovery-worker.js','text/javascript']],
   ['/recovery-view.js',['recovery-view.js','text/javascript']],
-  ...['weather','prevent','prevent-worker','backtest','month','execution','execution-board','execution-outcomes','execution-replay'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']]),
+  ['/history.css',['history.css','text/css']],
+  ...['history-model','history-view','history-sample','reliability','weather','prevent','prevent-worker','backtest','month','execution','execution-board','execution-outcomes','execution-replay'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']]),
   ['/execution.css',['execution.css','text/css']],
   ['/executive',['executive.html','text/html']],
   ['/executive.css',['executive.css','text/css']],
@@ -271,6 +273,11 @@ export function buildServer(config) {
       }
       if (post && !demo && route === '/api/suite-drafts')
         return (await import('./suite-drafts.cjs')).default(req,res,'Workflow',user,input);
+      if (route==='/api/history-ledger') {
+        requireThat(!demo && site && user.role==='manager','Configured manager required.',403);
+        const run=()=>historyLedger(db,site.site,user.login,input);
+        return send(post?board.transaction(run):run());
+      }
       if (route==='/api/forecasts') {
         requireThat(!demo && site && user.role==='manager','Configured manager access required.',403);
         const load=()=>{

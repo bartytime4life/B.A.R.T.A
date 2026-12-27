@@ -375,3 +375,9 @@ Read the [execution guide and limitations](docs/research/execution.md) before a 
 In Executive Command Center select **4 Staff absence → Prevention** to trace the compounded disruption, compare decision times and draft a response for review. **30-day lab** compares three simulated response policies. Generate the offline version with `node scripts/executive-demo.mjs BARTA-Prevention.html`.
 
 Configured managers can attach a matching future snapshot, enter whole-dollar quotes and lead minutes, freeze a redispatch forecast and report observed on-time units after the deadline. Review [forecast scope and scoring](docs/research/prevention.md) before recording any data.
+
+## Phase 7H · History
+
+Open Executive Command Center → History. In the fictional year select **First correction**, then compare **As known then** with **As corrected today**. Inspect the dispatch evidence, follow its forecast and order references, and change the reliability window. Generate the offline exercise with `node scripts/executive-demo.mjs BARTA-History.html`.
+
+On a configured site, only managers can preview and accept local Workflow history. Inspect [scope, data contracts, corrections and rollback](docs/research/history.md) first. Imports never revise original forecasts or write to source applications.
