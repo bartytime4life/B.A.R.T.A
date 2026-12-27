@@ -130,7 +130,7 @@ function auth(setup) {
     <p class="muted">${setup?'Set up the first account on this computer. You can add colleagues under Team.':'Use the account from your Sales manager.'}</p>
     <form class="stack" id="${setup?'setup':'login'}">${credentials(setup)}
     <div class="error" role="alert"></div><button class="button primary">${setup?'Create account':'Sign in'}${icon('arrow')}</button></form>
-    ${setup ? '' : '<button class="link" data-action="forgot">Forgot your password?</button>'}</div><a class="auth-link" target="_blank" rel="noopener noreferrer" href="https://github.com/bartytime4life/Sales/wiki/${setup?'Installation':'Troubleshooting'}">${icon('help')} ${setup?'Setup guide':'Help signing in'} ${icon('launch')}</a></div></section>`;
+    ${setup ? '' : '<button class="link" data-action="forgot">Forgot your password?</button>'}</div><a class="auth-link" target="_blank" rel="noopener noreferrer" href="https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/${setup?'install':'troubleshooting'}.md">${icon('help')} ${setup?'Setup guide':'Help signing in'} ${icon('launch')}</a></div></section>`;
 }
 function forgot() {
   app.innerHTML = `<section class="auth"><div>${brand}<div class="card">

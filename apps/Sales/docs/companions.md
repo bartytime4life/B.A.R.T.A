@@ -10,20 +10,20 @@ Run one copy of each service on the same computer. Keep the databases and shared
 
 ## Prepare one site
 
-1. Reuse the existing site folder. For a new installation create a folder such as `C:\SiteData` or `/srv/site-data` outside every checkout, web root and synced folder. Copy the [site example](https://github.com/bartytime4life/Operations/blob/main/docs/alignment/site.example.json) to `site.json` there. Set a unique site ID, business name, USD and the business time zone. Use the same settings in each app.
-2. Before moving existing records, stop the apps, take backups and follow the [migration guide](https://github.com/bartytime4life/Operations/blob/main/docs/alignment/data-root.md#moving-an-existing-installation-into-a-data-root). Check for older database overrides. Avoid starting a second empty set of books or changing the site ID of existing feeds.
+1. Reuse the existing site folder. For a new installation create a folder such as `C:\SiteData` or `/srv/site-data` outside every checkout, web root and synced folder. Copy the [site example](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Operations/docs/alignment/site.example.json) to `site.json` there. Set a unique site ID, business name, USD and the business time zone. Use the same settings in each app.
+2. Before moving existing records, stop the apps, take backups and follow the [migration guide](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Operations/docs/alignment/data-root.md#moving-an-existing-installation-into-a-data-root). Check for older database overrides. Avoid starting a second empty set of books or changing the site ID of existing feeds.
 3. Set each folder variable below to the **same absolute path** in the corresponding server process. Use a separate terminal or service configuration for each app. Start each from its own repository with Node 24 or, for Ledger, its Python 3.11+ virtual environment and installed requirements. The Ledger command runs the online edition directly on the host.
 4. Keep `SALES_HOME` and `WORKFLOW_HOME` separate from one another and from the shared folder. They default to `.sales` and `.workflow` under the server user's home directory. Both apps remember the first connected site ID. Give them read access to the site file, published outboxes and saved reports, and let Sales write to the folder `sales` in the site folder. Keep data, credentials and backups outside the web root.
 
 | Service | Folder variable | Start command | Local port |
 | --- | --- | --- | --- |
 | [Sales](install.md) | `SALES_DATA_ROOT` | `node server.mjs` | 4360 |
-| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | `DESK_DATA_ROOT` | `node server.cjs` | 4387 |
-| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | `PURCHASING_DATA_ROOT` | `node server.mjs` | 4320 |
-| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | `SHIPPING_DATA_ROOT` | `node server.mjs` | 4340 |
-| [Ledger online](https://github.com/bartytime4life/Accounting#online-edition) | `LEDGER_DATA_ROOT` | `python src/online.py` | 8766 |
-| [Operations](https://github.com/bartytime4life/Operations#connect-an-existing-site) | `OPERATIONS_DATA_ROOT` | `node server.mjs --watch` | 4350 |
-| [Workflow](https://github.com/bartytime4life/Workflow/blob/main/docs/setup.md) (optional) | `WORKFLOW_DATA_ROOT` | `node server.mjs` | 4370 |
+| [Production Demand Desk](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/production-demand-desk) | `DESK_DATA_ROOT` | `node server.cjs` | 4387 |
+| [Purchasing Manager](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager) | `PURCHASING_DATA_ROOT` | `node server.mjs` | 4320 |
+| [Shipping & Receiving](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving) | `SHIPPING_DATA_ROOT` | `node server.mjs` | 4340 |
+| [Ledger online](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting#online-edition) | `LEDGER_DATA_ROOT` | `python src/online.py` | 8766 |
+| [Operations](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations#connect-an-existing-site) | `OPERATIONS_DATA_ROOT` | `node server.mjs --watch` | 4350 |
+| [Workflow](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Workflow/docs/setup.md) (optional) | `WORKFLOW_DATA_ROOT` | `node server.mjs` | 4370 |
 
 Use the runnable dock linked above. A checkout with only the Shipping integration plan cannot produce dispatch records. Never copy sample feeds into a real site.
 
@@ -66,9 +66,9 @@ For automation use `node scripts/check-site.mjs --json`. It emits one object wit
 ## Enable the feeds
 
 - **First accounts.** Visit each app locally at `http://127.0.0.1` with its port. Create the first Sales and Workflow managers before setting their HTTPS origins. Create the first Purchasing and Shipping administrators before setting `PUBLIC_ORIGIN`. Purchasing demo workspaces do not publish.
-- **Ledger.** Set up the company and owner. Under **Settings → Shipping & Receiving**, choose **Share customers and read shipments** only if the team may see customer names and addresses. Under **Settings → Purchasing Manager**, choose **Read orders** for vendor bills. Follow [Ledger's instructions](https://github.com/bartytime4life/Accounting#invoices-for-shipments-from-shipping--receiving) for multiple companies.
+- **Ledger.** Set up the company and owner. Under **Settings → Shipping & Receiving**, choose **Share customers and read shipments** only if the team may see customer names and addresses. Under **Settings → Purchasing Manager**, choose **Read orders** for vendor bills. Follow [Ledger's instructions](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting#invoices-for-shipments-from-shipping--receiving) for multiple companies.
 - **Demand Desk.** Enable sign-in, set Week 1 Monday and check the USD currency, product names, units and planning horizon. Under **Settings → Export files**, select the correct desk. **Only one desk can publish per site and this choice is permanent.** Use **Publish now** for the first check. The planner bundled with Purchasing has a separate workflow.
-- **Sales.** Set `SALES_DESK_ID` to the publishing desk's ID shown beside its name. Supply the same private `DESK_POS_TOKEN` to Sales and standalone Desk, then restart both. Leave sending off until the [Desk connection](https://github.com/bartytime4life/production-demand-desk#orders-from-sales) is ready. Keep the token out of browser settings, URLs and Git.
+- **Sales.** Set `SALES_DESK_ID` to the publishing desk's ID shown beside its name. Supply the same private `DESK_POS_TOKEN` to Sales and standalone Desk, then restart both. Leave sending off until the [Desk connection](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/production-demand-desk#orders-from-sales) is ready. Keep the token out of browser settings, URLs and Git.
 - **Operations.** Check the site name and **Checks & feeds**. With the folder variable set, `node server.mjs --watch --report` saves a summary immediately, prints a detailed private report and exits. Use `node server.mjs --watch` for the dashboard and daily reports from 02:00 site time. Refresh after publication. Repair damaged feeds in the source app.
 - **Workflow.** Open **Connections**, refresh, and assign duties under **Team**. **Order progress** gets the Sales reference from Desk after publication. Duties affect task lists, while approval permissions stay in the source apps. Confirm customer invoice and credit tasks manually after checking Ledger.
 

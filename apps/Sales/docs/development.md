@@ -24,7 +24,7 @@ Sales uses Node.js 24, SQLite and plain browser JavaScript. There are no runtime
 | `public/` | The pages, styles and export |
 | `scripts/` | Setup check, browser test and suite test |
 
-`suite-drafts.cjs`, `suite-restart.cjs`, `disk-drafts.js`, `restart-client.js`, `install-backup.cjs`, the `Ensure-*.ps1` scripts, `Install-Backup.ps1` and `CentralStorage.zip` are shared across the suite. Change them in [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup), not here.
+`suite-drafts.cjs`, `suite-restart.cjs`, `disk-drafts.js`, `restart-client.js`, `install-backup.cjs`, the `Ensure-*.ps1` scripts, `Install-Backup.ps1` and `CentralStorage.zip` are shared across the suite. Change them in [Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup), not here.
 
 ## Run the checks
 
@@ -65,14 +65,12 @@ python .github/art/brief.py       # offline review, one-page PDF and preview
 
 Use Google Chrome and install Inter for the gallery. Every record is fictional. Charts read `.github/art/demo-data.json`, which the first script writes. Edit `.github/art/brief.html` for the review. The brief generator checks the sample totals and order filters at three widths. Inspect the PDF for a single page and compare the commentary with the sample after any data change.
 
-## Update the wiki
+## The guides and the wiki pages
 
-Sales also reads selected guides from `docs/` when a signed-in user opens **Help center**. Keep those files with the application. Restart Sales after editing them to refresh its in-memory copy. Use second-level headings for searchable topics. The in-app reader presents text, lists, code and tables. Use the full wiki for images and linked resources.
+Sales also reads selected guides from `docs/` when a signed-in user opens **Help center**. Keep those files with the application. Restart Sales after editing them to refresh its in-memory copy. Use second-level headings for searchable topics. The in-app reader presents text, lists, code and tables. Use the guides on GitHub for images and linked resources.
 
-The [wiki](https://github.com/bartytime4life/Sales/wiki) is built from these guides and `.github/wiki/`. Edit the files here, not on the wiki. The **Publish wiki** workflow rebuilds it when they change on `main`.
+B.A.R.T.A publishes no wiki, so readers use the guides in `docs`. The command below still builds the pages, which checks every link on the way.
 
 ```sh
 node .github/wiki/build.mjs /tmp/sales-wiki
 ```
-
-GitHub creates a wiki's storage only after someone saves a first page on the website. Until then the workflow stops with that instruction.

@@ -43,7 +43,7 @@ Do not copy `sales.sqlite` while Sales is running. The copy may be incomplete.
 
 A backup you have never opened is a guess. Try this every few months.
 
-**Windows.** Use the [verify and restore commands](https://github.com/bartytime4life/Business-Central-storage-Backup#verify-and-recover-a-live-zip) in the Central Storage Backup guide. They unpack an archive into a new folder without touching your live data. Sales is under `data\sales` in that folder.
+**Windows.** Use the [verify and restore commands](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup#verify-and-recover-a-live-zip) in the Central Storage Backup guide. They unpack an archive into a new folder without touching your live data. Sales is under `data\sales` in that folder.
 
 **Then open the copy.** Stop the live Sales first, and use a separate PowerShell window so these settings disappear when you close it.
 

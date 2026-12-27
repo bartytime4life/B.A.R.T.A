@@ -42,7 +42,7 @@ Four have left the dock. Production has counted those same four. **Six are still
 
 ## Try it in two minutes
 
-1. [Download Sales](https://github.com/bartytime4life/Sales/archive/refs/heads/main.zip) and extract the ZIP.
+1. [Download Sales](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) and extract the ZIP. Open its `apps/Sales` folder.
 2. On Windows, double-click **Demo.cmd**. On Linux, run `node server.mjs --demo` with Node.js 24 or newer.
 3. Choose **Start guided tour** or [open the local tour](http://127.0.0.1:4361/#tour). Follow **SO-1008** through eight chapters, from the quote to a customer asking when the remaining six bikes will arrive.
 
