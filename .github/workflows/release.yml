@@ -8,9 +8,7 @@ on:
   pull_request:
     paths:
       - release/**
-      - apps/Business-Central-storage-Backup/**
-      - apps/Employee-portal/**
-      - apps/product-line-customer-support-/**
+      - apps/**
       - front-door/**
       - .github/workflows/release.yml
   schedule:

@@ -19,6 +19,16 @@ def run(conclusion='success', **values):
             'status': 'completed' if conclusion else 'in_progress', 'conclusion': conclusion, **values}
 
 
+class ReleaseWorkflow(unittest.TestCase):
+    def test_all_app_changes_trigger_the_release_candidate_checks(self):
+        # The Windows install and backup/restore job runs on PRs, so the PR path filter
+        # must cover every app, including future imports, not just the packaging app.
+        workflow = (Path(__file__).resolve().parent.parent / '.github/workflows/release.yml').read_text('utf8')
+        pr = workflow.split('\n  pull_request:\n', 1)[1].split('\n  schedule:', 1)[0]
+        for pattern in ('apps/**', 'front-door/**', 'release/**', '.github/workflows/release.yml'):
+            self.assertIn(f'      - {pattern}', pr.splitlines())
+
+
 class Verdict(unittest.TestCase):
     def check(self, expected, app, **found):
         trees = {'HEAD': 'same', 'here': 'same', 'later': 'same', 'before': 'different'}
