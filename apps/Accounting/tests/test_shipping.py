@@ -291,6 +291,26 @@ class Shipping(OnlineTest):
         self.post("/credits", 400, **return_credit(request_id="second-tab", code="1000"))
         self.assertEqual(self.owner.get(self.base + "/books"), posted)
 
+    def test_selected_receivables(self):
+        from contextlib import closing
+        from src.receivables import export
+        self.connect()
+        self.post("/documents", **invoice())
+        self.post("/payments", document=1, amount="1800", date="2026-01-05", code="1000", request_id="paid")
+        self.send_shipping(shipment(), back("AV-0001", 1))
+        self.post("/credits", **return_credit(code="1000"))
+        with closing(app.connect(self.store.books_dir / f"{self.company}.sqlite3")) as db:
+            db.execute("PRAGMA query_only=ON")
+            data = export(db, "prairie-test", [1])
+            row, = data["rows"]
+            self.assertEqual(row["links"], [dict(shipment="SH-0001", line=1, units=4)])
+            self.assertEqual(row["payments"][0]["cents"], 180000)
+            self.assertEqual(row["credits"][0]["refund"], 45000)
+            self.assertNotIn("Bike Shop", json.dumps(data))
+            for ids in ([1, 1], [2], []):
+                with self.assertRaises(ValueError):
+                    export(db, "prairie-test", ids)
+
     def test_cancellation_reopens_only_the_credited_units(self):
         self.connect()
         self.post("/documents", **invoice())
