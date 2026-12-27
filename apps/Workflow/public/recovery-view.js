@@ -1,4 +1,4 @@
-import { recoveryDefaults } from './optimizer.js';
+import { recoveryDefaults, optimizeRecovery } from './optimizer.js';
 import { investmentPanel } from './investment.js';
 
 function labNode(parent,tag,text='',cls='') {
@@ -171,9 +171,11 @@ export function recoveryPanel(parent,context=null) {
   const actions=labNode(root,'div','','op-controls');
   const status=labNode(root,'p');status.setAttribute('role','status');
   const box=labNode(root,'div');
-  let worker,timer;
+  let worker,timer,resource;
   function stop(msg) {
-    clearTimeout(timer);worker?.terminate();worker=null;box.replaceChildren();status.textContent=msg;
+    clearTimeout(timer);worker?.terminate();worker=null;
+    if(resource) URL.revokeObjectURL(resource);
+    resource=null;box.replaceChildren();status.textContent=msg;
   }
   form.oninput=()=>stop('Inputs changed. Recalculate to review.');
   form.onchange=form.oninput;
@@ -187,19 +189,54 @@ export function recoveryPanel(parent,context=null) {
         options[key]=el.type==='checkbox'?el.checked:el.value===''?null:cash.has(key)?Math.round(el.valueAsNumber*100):el.valueAsNumber;
       }
       const embedded=document.getElementById('rl-worker');
-      const url=embedded?URL.createObjectURL(new Blob([embedded.textContent],{type:'text/javascript'})):null;
-      worker=new Worker(url||'/recovery-worker.js',{type:'module'});
-      if(url) URL.revokeObjectURL(url);
-      timer=setTimeout(()=>stop('Search timed out. Reduce the workload and retry.'),12000);
-      worker.onerror=()=>stop('Worker unavailable. Check browser support.');
-      worker.onmessage=({data})=>{
+      const receive=({data})=>{
         if(data.error) return stop(data.error);
         if(data.progress!==undefined) {status.textContent='Evaluating proposals · '+data.progress+'%';return;}
         stop('Calculation complete · review only');
         labResults(box,data.result,input);
         if(demo) labButton(box,'Save scenario',()=>labSave('recovery-scenario',{version:1,options}));
       };
-      worker.postMessage({input,options});
+      // Local-file browsers may disallow blob workers. The offline fixture
+      // is bounded to three orders. Yield between each decision instead.
+      function localReplay() {
+        worker?.terminate();
+        let cancelled=false;
+        worker={terminate(){cancelled=true;}};
+        const waits=[0,60,240,480,1440,4320,10080],timeline=[];
+        let current;
+        function next() {
+          if(cancelled) return;
+          try {
+            if(!current) current=optimizeRecovery(null,options);
+            else {
+              const wait=waits[timeline.length];
+              const x=wait===options.wait?current:optimizeRecovery(null,{...options,wait});
+              const b=x.best;
+              timeline.push({wait,id:b?.id,onTime:b?.onTime,cost:b?.cost,net:b?.net,
+                expired:x.rejected.filter(e=>e.why==='Window closed').map(e=>e.id),partial:x.timedOut});
+            }
+            if(timeline.length===waits.length) return receive({data:{result:{...current,timeline,incomplete:false}}});
+            receive({data:{progress:Math.round(100*timeline.length/waits.length)}});
+            setTimeout(next,0);
+          } catch(e) {stop(e.message);}
+        }
+        setTimeout(next,0);
+      }
+      timer=setTimeout(()=>stop('Search timed out. Reduce the workload and retry.'),12000);
+      if(embedded && demo && (!navigator.onLine || typeof Worker==='undefined')) return localReplay();
+      try {
+        if(embedded) resource=URL.createObjectURL(new Blob([embedded.textContent],{type:'text/javascript'}));
+        worker=resource?new Worker(resource):new Worker('/recovery-worker.js',{type:'module'});
+        worker.onerror=e=>{
+          if(embedded && demo) {e.preventDefault();localReplay();}
+          else stop('Worker unavailable. Check browser support.');
+        };
+        worker.onmessage=receive;
+        worker.postMessage({input,options});
+      } catch(e) {
+        if(embedded && demo) localReplay();
+        else throw e;
+      }
     } catch(e) {stop(e.message);}
   }
   labButton(actions,'Find Recovery Plans',run);
