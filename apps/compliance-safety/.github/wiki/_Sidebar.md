@@ -1,4 +1,4 @@
-**[Compliance & Safety](https://github.com/bartytime4life/compliance-safety/wiki)**
+**[Compliance & Safety](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/compliance-safety/docs)**
 
 **Start**
 

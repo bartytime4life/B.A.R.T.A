@@ -11,7 +11,7 @@ On Windows, Central Storage Backup copies the register every day at 9 AM while y
 2. Look for **Local backup verified** with today's date.
 3. Under **Databases in last verified set**, find `safety.sqlite`.
 
-The ZIPs are in `Central Storage Backups` in your user folder. They are never deleted automatically and don't help if the disk fails. [Keep a second copy](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/backups.md#keep-a-second-copy).
+The ZIPs are in `Central Storage Backups` in your user folder. They are never deleted automatically and don't help if the disk fails. [Keep a second copy](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/backups.md#keep-a-second-copy).
 
 ## Make an extra copy
 
@@ -25,7 +25,7 @@ CSV exports are for reading. They leave out internal details, so they can't repl
 
 Do this once before you need it. It doesn't touch your live register.
 
-1. Restore a backup ZIP into a new folder, using [Central's recovery steps](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/recovery.md). Your database is at `data\safety\safety.sqlite`.
+1. Restore a backup ZIP into a new folder, using [Central's recovery steps](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/recovery.md). Your database is at `data\safety\safety.sqlite`.
 2. Start a second copy on another port, pointed at the recovered folder. In PowerShell, from the program folder:
 
    ```powershell

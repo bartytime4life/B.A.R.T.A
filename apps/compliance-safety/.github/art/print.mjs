@@ -52,7 +52,7 @@ aside{background:#e2f1fa;border-radius:12px;padding:14px 16px;margin:20px 0 16px
 </section>
 <aside><h2>Try it with your team</h2><p>Choose a recurring review. Ask one operator to find the owner, explain the last change and find the next date without opening a spreadsheet.</p></aside>
 <p class="fine">The register records follow-up. A closed entry alone cannot establish compliance. The sample has no sign-in, so use fictional, non-sensitive data for the demo.</p>
-<footer><span>Fictional demo data · Desktop and phone layouts</span><a href="https://github.com/bartytime4life/compliance-safety/blob/main/docs/tour.md">Open the customer tour →</a></footer>`)
+<footer><span>Fictional demo data · Desktop and phone layouts</span><a href="https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/compliance-safety/docs/tour.md">Open the customer tour →</a></footer>`)
 
 const browser=await chromium.launch()
 const tab=await browser.newPage({viewport:{width:1050,height:382},deviceScaleFactor:2})

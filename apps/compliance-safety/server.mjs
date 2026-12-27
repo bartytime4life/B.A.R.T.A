@@ -111,7 +111,7 @@ if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
   if(!demo) mkdirSync(home,{recursive:true,mode:0o700})
   if(process.argv.includes('--forget-accounts')) {
     console.error('This command was removed, because anyone who uses this computer could take over the injury log. Nothing has changed.\n'+
-      'Use your recovery code, or ask another owner: https://github.com/bartytime4life/compliance-safety/blob/main/docs/security.md#forgotten-passwords')
+      'Use your recovery code, or ask another owner: https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/compliance-safety/docs/security.md#forgotten-passwords')
     process.exit(1)
   }
   const store=openStore(demo?':memory:':join(home,'safety.sqlite'),demo?{}:process.env)
