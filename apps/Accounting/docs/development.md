@@ -14,8 +14,8 @@ Ledger is Python and plain JavaScript. There is nothing to compile, so a change 
 You need [Git](https://git-scm.com/downloads) and [Python](https://www.python.org/downloads/) 3.11 or later. On Windows, in PowerShell:
 
 ```powershell
-git clone https://github.com/bartytime4life/Accounting.git ledger
-cd ledger
+git clone https://github.com/bartytime4life/B.A.R.T.A.git suite
+cd suite\apps\Accounting
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe tools\demo.py
@@ -65,7 +65,7 @@ On a Mac or Linux, use `python3` for the first command and `.venv/bin/python` af
 **The other apps**
 
 - `docs/alignment` and its checksums are the same in all the apps. Change them everywhere at once, or not at all.
-- `CentralStorage.zip`, `src/disk-drafts.js`, `src/restart-client.js`, `src/suite_drafts.py` and `src/suite_restart.py` are copies from [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup). Change them there.
+- `CentralStorage.zip`, `src/disk-drafts.js`, `src/restart-client.js`, `src/suite_drafts.py` and `src/suite_restart.py` are copies from [Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup). Change them there.
 
 **Private information**
 
@@ -87,7 +87,7 @@ GitHub runs all of these on each pull request, on Python 3.11 and 3.13. It also 
 
 ## Change the help, pictures or wiki
 
-The guides in `docs` are the one place where words live. The help inside Ledger and the wiki are made from them.
+The guides in `docs` are the one place where words live. The help inside Ledger is made from them.
 
 | After changing | Run | It updates |
 | --- | --- | --- |
@@ -96,13 +96,12 @@ The guides in `docs` are the one place where words live. The help inside Ledger 
 | How a page of Ledger looks | `python tools/shoot.py NAME` | `docs/images/app/NAME.webp`. `banner` makes the banner and the picture for shared links |
 | The Invoices, Reconcile or Home page | `python tools/film.py` | The moving tour, `docs/images/app/sale.webp` |
 | `tools/overview.html`, or the pictures in it | `python tools/overview.py` | `docs/ledger-overview.pdf`. The top of the script shows how to make a copy with your own name and phone number |
-| Any guide | Nothing | The wiki, by itself, once the change is on `main` |
 
 The top of each script says what it needs. The tests fail when the help page is out of date, a link or picture is missing, or a guide names a button that Ledger doesn't have.
 
 **The assistant in pictures.** The **Ask Qwen** button is on every page, but the pictures leave it out, so they stay the same when it changes. Only `ask.webp` shows it. No picture shows an answer, because each answer is different.
 
-**The wiki.** GitHub starts a wiki only from its website. The first time, turn on **Wikis** under **Settings → General → Features**, open the **Wiki** tab, choose **Create the first page** and save it as it is. Then open **Actions → Wiki → Run workflow**. From then on, every change to a guide on `main` replaces the wiki, so edit the guides and not the wiki.
+**The wiki.** B.A.R.T.A publishes no wiki, so readers use the guides here. The tests still build its pages to check every link.
 
 **Writing.** Short sentences, everyday words, and the name on the button in bold. Say what isn't tested. A reader who trusts the small things trusts the books.
 

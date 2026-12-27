@@ -40,7 +40,7 @@ Attached files are kept once and shared by all the copies.
 
 ## On a Windows computer, every day
 
-`Install.cmd` and the suite installer set up [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup), a small separate program. It makes one ZIP of every installed business app at 9 AM each day and each time an app starts, while you're signed in to Windows. It checks each ZIP by unpacking it. The ZIPs go in `Central Storage Backups`, in your user profile.
+`Install.cmd` and the suite installer set up [Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup), a small separate program. It makes one ZIP of every installed business app at 9 AM each day and each time an app starts, while you're signed in to Windows. It checks each ZIP by unpacking it. The ZIPs go in `Central Storage Backups`, in your user profile.
 
 1. Open **Central Storage Backup** from the **Business Suite** Start menu folder, or `Launch.cmd` in the `Business-Central-storage-Backup` folder.
 2. Check the date of the last verified copy. If it isn't recent, choose **Back up now** and read the message.
@@ -70,7 +70,7 @@ Ledger's own daily backup runs as usual. The server guides add a copy somewhere 
 A backup you haven't tried may not work when you need it. Twice a year:
 
 - **Online edition:** choose **Download** beside the newest backup and check that the file isn't empty. Then make a practice company, add an entry, choose **Back up now**, add another entry and **Restore**.
-- **Central Storage Backup:** its guide has [commands that check the newest ZIP](https://github.com/bartytime4life/Business-Central-storage-Backup#verify-and-recover-a-live-zip) and unpack it to a new folder.
+- **Central Storage Backup:** its guide has [commands that check the newest ZIP](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup#verify-and-recover-a-live-zip) and unpack it to a new folder.
 - **A server:** follow the recovery steps on a spare computer.
 
 ## Backup or export?

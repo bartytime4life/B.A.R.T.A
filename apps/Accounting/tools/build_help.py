@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GUIDES, PAGE = ROOT / "docs" / "help", ROOT / "src" / "help.html"
-ONLINE = "https://github.com/bartytime4life/Accounting/blob/main/docs/"
+ONLINE = "https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Accounting/docs/"
 # The Help link opens the topic for the page you are on. These pages are part of a topic with another name.
 PLACES = {"chart-of-accounts": "journal-chart-of-accounts", "trial-balance": "reports-trial-balance", "balance-sheet": "reports-balance-sheet",
           "income-statement": "reports-income-statement", "cash-flow": "reports-cash-flow", "reconcile": "bank"}

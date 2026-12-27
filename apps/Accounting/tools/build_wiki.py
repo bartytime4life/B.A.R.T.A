@@ -12,8 +12,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "bartytime4life/Accounting"
-WIKI, FILES = f"https://github.com/{REPO}/wiki", f"https://github.com/{REPO}/blob/main/"
-PICTURES = f"https://raw.githubusercontent.com/{REPO}/main/"
+WIKI, FILES = f"https://github.com/{REPO}/wiki", "https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Accounting/"
+PICTURES = "https://raw.githubusercontent.com/bartytime4life/B.A.R.T.A/main/apps/Accounting/"
 # The groups in the sidebar, and the page each guide becomes. A page's name is also its title.
 PAGES = (
     ("Start here", (("docs/tour.md", "Tour of Ledger"), ("docs/install.md", "Install Ledger"), ("docs/help/getting-started.md", "Getting started"),
