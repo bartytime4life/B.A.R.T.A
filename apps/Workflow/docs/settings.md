@@ -173,3 +173,9 @@ Example value with fictional identifiers
 ```
 
 Use the Maintenance state site ID for source and Workflow site ID for site. Map each reported asset to a distinct machine in the planning file. Verify both IDs independently. A different existing Maintenance Workflow binding blocks the connection. Restart after changes. Only managers can read the projection. Disable the reader by removing the setting and restarting. No credentials belong in this value.
+
+## Supplier ETA planning
+
+Set `WORKFLOW_SUPPLY` to `1` and restart Workflow to allow managers to record revised arrivals in Workflow. Default is off. Independent of Maintenance. Use a trusted local workspace with verified Purchasing publications. Confirm every inbound lot in a future twin file against the latest issued or partially received PO. Include the PO ID in `po`, numeric `line` and `rev`, vendor ID in `vendor`, item ID in `part`, and exact `unit`. Total confirmed quantity per line must fit ordered quantity less receipts. Use the same item IDs for component demand. The planned minute remains the earliest usable time. A revised ETA may defer that time, never release stock early.
+
+Open Orders → Operations Pulse, load the snapshot and expand Review supplier ETAs. Choose a line, enter an arrival in UTC and confirm. Correct it with another notice or withdraw it to return to the file plan. Check physical availability and update the snapshot after receipt. A past ETA alone never establishes receipt. Recheck supplier evidence after restoring an older database. Keep exported reviews private because they contain manager names and planning data.

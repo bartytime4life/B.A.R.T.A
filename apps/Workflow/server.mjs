@@ -1,3 +1,4 @@
+import { openLines, notices } from './lib/supply.mjs';
 import { maintenanceReader } from './lib/pulse.mjs';
 import { templates, tokens, editTemplate, mailer, externalState, invite, guest } from './lib/paperwork.mjs';
 import watchUpdates from "./suite-restart.cjs";
@@ -75,6 +76,7 @@ export function buildServer(config) {
   const site = demo ? demoSnapshot().site : root ? readSite(root) : null;
   const pulse=maintenanceReader(config.pulse,site?.site);
   const db = openBoard(home, root);
+  const supply=notices(db,site?.site);
   const tests = trainingTests();
   let board, accounts, since;
   try {
@@ -142,7 +144,12 @@ export function buildServer(config) {
         csv?.state === 'invalid' ? 'Replace the Sales CSV with an original export for this site.' : null};
     if (projection) {
       const sales=work.sales.map(({id,status,item,due,dispatch})=>({id,status,item,due,dispatch:{remaining:dispatch?.remaining}}));
-      return {site:{site:site.site,time_zone},today,feeds:{desk:feeds.desk,shipping:feeds.shipping},sales};
+      let inbound;
+      if(config.supply) {
+        try { inbound={lines:openLines(snapshot),history:supply.read()}; }
+        catch { throw new Problem('Check Purchasing feed and notice history.',409); }
+      }
+      return {inbound,site:{site:site.site,time_zone},today,feeds:{desk:feeds.desk,shipping:feeds.shipping},sales};
     }
     cache = { site:{ site:site.site, name, time_zone }, today, feeds, sales:work.sales };
     cachedAt = Date.now();
@@ -246,11 +253,18 @@ export function buildServer(config) {
       }
       if (post && !demo && route === '/api/suite-drafts')
         return (await import('./suite-drafts.cjs')).default(req,res,'Workflow',user,input);
+      if (post && route==='/api/pulse-supply') {
+        requireThat(!demo && site && config.supply && user.role==='manager','Supplier planning unavailable.',403);
+        const {inbound}=records(true,true);
+        try { return send(board.transaction(()=>supply.append(input,inbound.lines,user.login))); }
+        catch { return send({error:'Check for a changed PO, duplicate notice or invalid ETA. Refresh before retrying.'},409); }
+      }
       if (!post && route==='/api/pulse') {
         requireThat(!demo && user.role==='manager','Manager access required.',403);
-        if (!config.pulse) return send({error:'Maintenance feed disabled on this host.'},409);
+        if (!config.pulse && !config.supply) return send({error:'Maintenance feed disabled on this host.'},409);
         let feed;
-        try { feed=pulse(); }
+        try { feed=config.pulse?pulse():{sample:false,workspace:site?.site,now:Date.now(),
+          equipmentDisabled:true,events:[],through:0,assets:{}}; }
         catch { return send({error:'Maintenance unavailable. Check the site, mapping and availability history.'},409); }
         return send({feed,workflow:{...records(true,true),demo:false}});
       }

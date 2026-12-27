@@ -175,8 +175,14 @@ async function exercise(width, height) {
     const pulse=page.locator('.ops-pulse');
     await pulse.getByText('Report outage',{exact:true}).click();
     await pulse.getByText('SLN-A unavailable',{exact:true}).waitFor();
-    assert.match(await pulse.innerText(),/1,500 illustrative exposure/);
+    assert.match(await pulse.innerText(),/2,000 illustrative exposure/);
     await capture('pulse-down');
+    await pulse.getByText('Supplier +3 days',{exact:true}).click();
+    assert.match(await pulse.innerText(),/10 units short/);
+    assert.equal(await pulse.locator('progress').last().getAttribute('value'),'22');
+    await capture('pulse-supplier');
+    await pulse.getByText('Delay + outage',{exact:true}).click();
+    assert.equal(await pulse.locator('progress').last().getAttribute('value'),'8');
     await pulse.getByText('Return after 1 hour',{exact:true}).click();
     assert.equal(await pulse.locator('progress').last().getAttribute('value'),'32');
     await click('close');
@@ -311,7 +317,7 @@ async function exercise(width, height) {
       const review=twinPage.waitForEvent('download');
       await twinPage.getByText('Save review JSON').click();
       const receipt=JSON.parse(readFileSync(await (await review).path(),'utf8'));
-      assert.equal(receipt.result.hold,14);
+      assert.equal(receipt.result.hold,18);
       await twinPage.setContent(twinDemo());
       await twinPage.locator('.ft-summary').waitFor();
       assert.equal(await twinPage.evaluate(()=>document.documentElement.scrollWidth),width);
