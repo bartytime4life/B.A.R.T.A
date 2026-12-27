@@ -309,3 +309,20 @@ In sample mode choose **Decision Center demo**. For an offline fictional exercis
 run `node scripts/decision-demo.mjs` and open BARTA-Decision-Center.html.
 See the [engineering guide](docs/development.md#decision-center) for the model
 and its limits.
+
+### Compare facilities
+
+Open **Order progress → Facility twin**. The sample compares Salina, Hutchinson
+and Emporia. Drag the time slider to see who is operating each machine, the
+remaining material and which batches are in transit. Expand an order to trace
+each batch through inventory, build, inspection and transfer.
+
+In the fictional exercise, 32 of 38 units arrive on time with routing enabled.
+Turn off confirmed arrivals to see 22. Reset and select the hypothetical E106
+quality renewal to see 38. No qualification is actually issued. Download
+**Sample JSON** to inspect the inputs. In regular mode, open a current planning
+snapshot matching your Workflow workspace. No live roster is downloaded.
+
+For an offline version run `node scripts/twin-demo.mjs`. The resulting
+BARTA-Facility-Twin.html opens locally. See the [facility twin guide](docs/development.md#facility-twin)
+for source ownership, file format, scheduling rules and tests.

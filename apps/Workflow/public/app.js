@@ -1,3 +1,4 @@
+import { facilityTwin } from './twin-view.js';
 import { decisionCenter } from './decisions.js';
 import { packingPanel, connectPacking, connectWindow } from './packing.js';
 const $ = (s, root = document) => root.querySelector(s);
@@ -359,7 +360,7 @@ function describe(e) {
 
 function orders() {
   return `<section class="card panel"><div class="between toolbar"><div><h3>Sales from Demand Desk</h3>
-    <p class="muted">Follow each sale from its parts to the shipping dock.</p></div><button class="button primary" data-action="window">Plan a shared shift</button>${data.demo ? '<button class="button" data-action="exercise">Decision Center demo</button>' : ''}${search('Search sales or records…')}</div><div id="results"></div></section>`;
+    <p class="muted">Follow each sale from its parts to the shipping dock.</p></div><button class="button primary" data-action="window">Plan a shared shift</button><button class="button" data-action="facility">Facility twin</button>${data.demo ? '<button class="button" data-action="exercise">Decision Center demo</button>' : ''}${search('Search sales or records…')}</div><div id="results"></div></section>`;
 }
 const stages = { requested:'Parts requested', ordered:'Parts ordered', received:'Parts received', shipped:'Shipped' };
 function track(s) {
@@ -680,6 +681,10 @@ async function execute(target) {
     return;
   }
   switch (d.action) {
+    case 'facility':
+      active = null;
+      panel('Network planning', '<div id="facilities"></div>');
+      return facilityTwin($('#facilities',drawer),data);
     case 'exercise':
       if (!data.demo) return;
       active = null;
