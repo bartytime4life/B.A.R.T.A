@@ -12,7 +12,7 @@ The [launcher guide](front-door/README.md) covers normal and sample mode, IT Hel
 
 ## Source and maintenance
 
-Use this repository for issues, fixes, installers, guides and release checks. Each app lives under `apps/<name>`. For a source ZIP, extract the whole repository and open the relevant folder before following an app guide. Older app instructions may still point to a standalone repository. Use the directories below and this repository’s releases instead.
+Use this repository for issues, fixes, installers, guides and release checks. Each app lives under `apps/<name>`. For a source ZIP, extract the whole repository and open the relevant folder before following an app guide.
 
 [Repository retirement review](docs/retirement.md)
 

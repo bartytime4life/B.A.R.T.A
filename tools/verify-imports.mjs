@@ -1,4 +1,4 @@
-// Read-only, network-free check of the source imports recorded by tools/sync.mjs.
+// Read-only, network-free check of the source imports recorded in suite.json.
 import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
 import {catalog, repository} from '../front-door/lib/catalog.mjs';

@@ -16,27 +16,11 @@ Since December 25, 2026, `apps/` here is the real copy and PCs update from
 Change it here, in `apps/`, with a pull request. Merging makes a draft release once the app's checks have passed, and PCs
 receive it after you publish the draft. **Never publish another release in the old repository**, because PCs don't look there.
 
-Run `node tools/verify-imports.mjs` in a full clone to check the recorded imports without contacting the old repositories. Read the [retirement review](retirement.md) before retiring a source.
-
-Only if an old main branch actually advanced, use the historical importer for that specific app on a review branch. A difference in the suite folder alone is expected after migration. Never replace newer suite changes with an old snapshot.
-
-```sh
-node tools/sync.mjs --check Sales   # example legacy comparison
-node tools/sync.mjs Sales           # only after reviewing upstream changes
-```
-
-Merge the pull request with **Create a merge commit**. A squash or rebase drops the app's history, and the next
-sync would then bring the same changes in again.
-
-This needs Node.js 24 or newer and a full clone, not a shallow one.
+The old repositories are no longer read by any build, check, release or guide here. `node tools/verify-imports.mjs` in a full clone confirms that every app's old history is in this one. It needs Node.js 24 or newer and contacts nobody. The importer that brought changes over, `tools/sync.mjs`, was removed on December 27, 2026, because no old main branch had moved since the last import.
 
 ## 1. Finish the open work
 
-GitHub can't move pull requests between repositories, so merge or close them where they are. Then sync.
-
-[List the open ones](https://github.com/pulls?q=is%3Aopen+is%3Apr+user%3Abartytime4life).
-
-What you merge in an app's own repository reaches PCs only after it is brought in here and released from here.
+Done. GitHub can't move pull requests between repositories, so they were merged or closed where they were, then imported.
 
 ## 2. Check that releases can come from here
 
@@ -54,7 +38,7 @@ while the repository variable `SUITE_RELEASES` is `on`. PCs never see a draft un
 
 - Every check on `main` is green, including Suite release.
   Shipping's Safari jobs need GitHub's Macs, which are often busy. If those jobs were cancelled, re-run them. The first release waits for them, so check this before step 3.
-- `node tools/sync.mjs --check` finds no differences, and nobody is still changing the old repositories.
+- The app copies here matched the old main branches, and nobody was still changing the old repositories.
 
 Try the package yourself with `python release/publish.py`. It writes to `dist/` and publishes nothing.
 
@@ -90,7 +74,7 @@ After step 3, the way back is a release from here whose updater has the old addr
 the updater expects the app's own repository. Its files and records stay as they are. Move those PCs off Git before
 step 3: let the PC finish an update, close the apps, and run [`release/leave_git.py`](../release/leave_git.py) there. Without
 `--go` it only checks. With `--go` it makes a backup and moves each `.git` folder to `Business Suite Git folders` in the
-user folder. Branches with unfinished work are still in there.
+user folder. Branches with unfinished work are still in there. The Windows check of that script installed Build 71 from the old repositories, so it was removed with them. Try the script on a test PC before using it on another one.
 
 ## 4. Move the copies the updater doesn't reach
 
@@ -101,7 +85,7 @@ archived first, they keep getting the last old version, and nothing says so.
 | --- | --- | --- |
 | Ledger on a Windows server | Someone downloads the Accounting ZIP again and runs setup from it | Follow [Move a Ledger server](move-ledger-server.md#windows), then use the [Windows guide](../apps/Accounting/docs/server-windows.md) |
 | Ledger on a Linux server | `git pull` in a clone of Accounting | Follow [Move a Ledger server](move-ledger-server.md#linux), then use the [Linux guide](../apps/Accounting/docs/server.md) |
-| One app from a ZIP or a clone | Each app's README and install guide link to its own repository | Change those links with the ones in step 5 |
+| One app from a ZIP or a clone | Each app's README and install guide link to its own repository | Its links now lead here |
 
 The Linux move was tried with made-up books. On Windows, only installing and updating from here was. Make a fresh backup first.
 Both server guides now use the suite source. Confirm each existing installation separately.
@@ -109,10 +93,11 @@ Tell anyone who already runs a Ledger server, because an archived repository can
 
 ## 5. Retire the old repositories
 
-- **Don't delete, rename or make private Business-Central-storage-Backup.** A PC that was off during the switch still needs its last release. Archiving keeps downloads working.
-- Archive the other apps' repositories once PCs update from here. Put a link to this repository in each README first.
-- The guides, badges and in-app help link to the old repositories and their wikis. Those links work while the old ones exist, and can be changed app by app.
-- A repository has one wiki, and ten apps publish their own. Leave the old wikis in place until the guides have a new home. The `wiki.yml` files under `apps/` don't run here.
+The [retirement review](retirement.md) lists what was checked, where the copies are and which repositories can go.
+
+- **Business-Central-storage-Backup goes last.** A PC that hasn't updated since December 25, 2026 looks for its next release only there. Deleting it doesn't break the apps on such a PC, but they stop updating without a message. Running `BusinessSuiteSetup.ps1` from [the latest release here](https://github.com/bartytime4life/B.A.R.T.A/releases/latest) moves it.
+- A deleted repository takes its wiki, pull requests and releases with it. The wikis were built from the guides under `apps/`, which stay.
+- The `wiki.yml` and `checks.yml` files under `apps/*/.github` don't run here. The live checks are in `.github/workflows`.
 
 ## What stays the same
 
@@ -122,6 +107,6 @@ Tell anyone who already runs a Ledger server, because an archived repository can
 
 ## Not included
 
-- **Maintenance-** is an earlier version of Maintenance. The installer uses Maintenance, which now has its GoDaddy hosting and Ask Qwen.
+- **Maintenance-** is an earlier version of Maintenance. The installer uses Maintenance, which has its GoDaddy hosting, Ask Qwen and [facilities walkthrough](../apps/Maintenance/docs/facilities-demo.md).
 - **Product Support** is in the installer and the updater, but not in the customer demo kit yet.
 - The daily backup includes Payroll's records, with names and wages, and Employee Portal's, with requests and reports. It is not encrypted.

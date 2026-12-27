@@ -1,5 +1,23 @@
 # Standalone repository retirement review
 
+## Second review, December 27, 2026
+
+Every branch, tag, pull request, issue, wiki and release of the 14 app repositories and of Maintenance- was compared with `apps/` here.
+
+- **Main branches.** All 14 are unchanged since the first review below, and their whole history is in this repository.
+- **Other branches and closed pull requests.** Everything not merged was replaced by later work that is here. The backup changes in Purchasing's `claude/daily-backups` went into its pull request 9. Training passes in Compliance & Safety's pull request 13 came in through 12 and 14.
+- **Maintenance-.** Its app is an older version of Maintenance. Only its facilities walkthrough was missing. It is now in [Maintenance](../apps/Maintenance/docs/facilities-demo.md).
+- **Issues and wikis.** No repository had an issue. Seven had a wiki, all built from guides that are here.
+- **Private data.** A pattern search of every file in every commit found no passwords, keys or databases. The only database addresses are made-up ones for tests.
+- **Links.** The guides, in-app help and printable briefs now lead here. Links to old pull requests lead to the commit that brought the change in.
+- **Copies.** The Git history of every repository and wiki, and its discussions, were saved outside GitHub and restored as a test. Build 71's files are saved too. The files of the 39 earlier releases, Actions logs, secrets and variables are not.
+
+Two leftovers do no harm. The README inside each app's `CentralStorage.zip` still has old links, and five printable briefs still show an old address in print, although the link behind it works.
+
+Still to confirm outside this repository: unpushed work on the owner's PC, any PC that hasn't updated since December 25, and any Ledger server or hosted Maintenance that still updates from an old repository.
+
+## First review, December 25, 2026
+
 Reviewed 25 December 2026 against B.A.R.T.A `549099fec23e0ee937ee9aa3aacccb23fbdd2d72`. The production source is this repository. All 14 main tips matched suite.json and GitHub compared each as an ancestor of the reviewed suite revision. All 356 listed pull requests were closed. The source review found no open issues. This is a point-in-time inventory, not a backup.
 
 | App | Imported main | Branches | Divergent tips | Closed PRs |
@@ -71,6 +89,6 @@ Of 52 non-default branches, 16 were ancestors of their respective main. The 36 d
 
 1. Recheck remote heads, open work and tags. Use `node tools/verify-imports.mjs` from a full clone. The command checks committed ancestry and folder presence, not remote changes, tags, release assets or wiki history.
 2. Preserve independent mirrors including all branch and tag refs, LFS objects where used, wiki repositories, review discussions, attachments and release assets. Restore into an empty location and verify contents before deleting the source. Do not put private support material in this public repository.
-3. Replace remaining legacy install, help, badge and wiki links in guides and packaged applications. Verify all links against the actual release. The website migration is tracked in [website PR 225](https://github.com/bartytime4life/Barta-AI-Solutions/pull/225).
+3. Done on December 27, 2026: the links in guides, in-app help and printable briefs.
 4. Verify a clean installation and an upgrade from the last standalone installer. Check the Ledger server migration on each platform with disposable books and validate restore. Existing installations cannot be inferred from CI.
 5. Keep Business-Central-storage-Backup at its existing address while old clients may still request Build 71. Removing it breaks their update path. Require evidence of migration or an independent recovery route for offline machines. See [switch-over](switch-over.md).
