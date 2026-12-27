@@ -16,8 +16,8 @@ function drill() {
 test('outage, cross-site recovery, direct and displaced orders, return and deterministic replay',()=>{
   const s=drill(),feed=drillFeed(s,1),before=structuredClone(s);
   const r=projectPulse(s,feed,null,125);
-  assert.deepEqual([r.base.onTime,r.hold,r.home.onTime,r.plan.onTime,r.exposure],[28,14,0,16,'1500']);
-  assert.deepEqual(r.orders.map(o=>[o.blocked,o.onTime]),[[6,8],[8,8],[0,0]]);
+  assert.deepEqual([r.base.onTime,r.hold,r.home.onTime,r.plan.onTime,r.exposure],[32,18,0,16,'2000']);
+  assert.deepEqual(r.orders.map(o=>[o.blocked,o.onTime]),[[4,8],[10,8],[0,0]]);
   assert.ok(r.orders[0].lots.includes('SLN-Frame') && r.orders[0].people.includes('E101'));
   assert.ok(r.plan.jobs.every(j=>j.steps.every(x=>x.machine!=='SLN-A')));
   assert.deepEqual(projectPulse(s,feed,null,125),r);
@@ -38,7 +38,7 @@ test('retry, disorder, gaps, conflict, clock skew, missing end and overlapping d
     assert.throws(()=>replayEvents(rows,2,b.at));
   const down=drillFeed(s,1);
   down.events.push({...a,asset:'QC',seq:2});down.through=2;down.assets.QC='SLN-Q';
-  assert.equal(projectPulse(s,down).hold,14);
+  assert.equal(projectPulse(s,down).hold,18);
   s.machines[0].down=[[0,100]];
   assert.deepEqual(projectPulse(s,f).plan,projectPulse(s,drillFeed(s,0)).plan);
 });
@@ -67,8 +67,67 @@ test('Maintenance owner → local desk → read-only manager projection → futu
     assert.equal(db.prepare('SELECT rev FROM desk').get().rev,2);
     for(const patch of [{site:'wrong'},{source:'wrong'},{assets:{X:'SLN-A'}}]) assert.throws(()=>reader(patch)());
     report(false);save(3);
-    assert.equal(projectPulse(s,read()).plan.onTime,28);
+    assert.equal(projectPulse(s,read()).plan.onTime,32);
     assert.throws(()=>projectPulse(s,{...feed,now:Date.parse(s.start)+1}));
     save(2);assert.throws(()=>read());
     desk.availability=[];save(4);assert.throws(()=>read());
   });
+
+import { openLines, notices } from '../lib/supply.mjs';
+import { demoSnapshot } from '../lib/demo.mjs';
+import { compareDispatch } from '../public/pulse.js';
+
+test('same dispatch comparison before, during and after disruption',()=>{
+  const s=drill(),base=compareDispatch(s);
+  assert.deepEqual([base.earliest,base.balanced,base.onTime],[28,32,32]);
+  assert.equal(projectPulse(s,drillFeed(s,2)).plan.onTime,32);
+  s.sites.reverse();s.machines.reverse();s.orders.reverse();
+  assert.deepEqual(compareDispatch(s).jobs,base.jobs);
+});
+
+test('supplier slip blocks original consumption once, preserves stock and shows compounded harm',()=>{
+  const s=drill(),feed=drillFeed(s,0,true);
+  const r=projectPulse(s,feed,null,125);
+  assert.deepEqual([r.base.onTime,r.hold,r.plan.onTime,r.exposure],[32,22,22,'1250']);
+  assert.equal(r.changes[0].short,10);
+  assert.ok(r.changes[0].machines.includes('HUT-A'));
+  assert.ok(r.plan.jobs.every(j=>!j.draws.some(x=>x.lot==='L-51')));
+  assert.equal(s.lots.find(x=>x.id==='L-51').at,120);
+  const both=projectPulse(s,drillFeed(s,1,true));
+  assert.deepEqual([both.hold,both.plan.onTime],[8,8]);
+  const overlap=drillFeed(s,1,true);
+  overlap.assets['HP-01']='HUT-A';
+  const a=projectPulse(s,overlap);
+  assert.equal(a.hold,16);
+  assert.equal(a.orders.reduce((n,o)=>n+o.blocked,0),16);
+  for(const patch of [{item:'bad'},{remaining:9},{rev:2},{unit:'kg'},{vendor:'wrong'}]) {
+    const broken=structuredClone(feed);
+    Object.assign(broken.inbound.lines[0],patch);
+    assert.throws(()=>projectPulse(s,broken),/Reconcile/);
+  }
+  feed.inbound.history.push({...feed.inbound.history[0],seq:2,eta:null});
+  assert.equal(projectPulse(s,feed).plan.onTime,32);
+});
+
+test('Purchasing ownership, partial receipt, duplicate, concurrent edit and correction',t=>{
+  const snapshot=demoSnapshot();
+  snapshot.feeds={purchasing:{state:'verified'}};
+  const lines=openLines(snapshot);
+  const row=lines.find(l=>l.po==='PO-4002');
+  assert.equal(row.remaining,12);
+  assert.ok(!lines.some(l=>l.po==='PO-4001'));
+  const db=new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  db.exec('CREATE TABLE settings (key TEXT PRIMARY KEY,value TEXT NOT NULL)');
+  const book=notices(db,snapshot.site.site);
+  const first={...row,through:0,eta:Date.now()+86400000,site:snapshot.site.site};
+  const write=patch=>book.append({...first,...patch},lines,'manager');
+  for(const bad of [{rev:1},{site:'other'},{eta:0},{line:9}]) assert.throws(()=>write(bad));
+  write({});
+  assert.throws(()=>write({}));
+  assert.throws(()=>write({through:1}));
+  write({through:1,eta:null});
+  assert.deepEqual(book.read().map(e=>e.eta),[first.eta,null]);
+  snapshot.feeds.purchasing.state='invalid';
+  assert.throws(()=>openLines(snapshot));
+});

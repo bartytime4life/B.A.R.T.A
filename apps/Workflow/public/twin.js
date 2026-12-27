@@ -128,7 +128,7 @@ function reserveLot(lots,site,parts,qty,includeInbound) {
   return {draws};
 }
 
-export function scheduleTwin(s,{network=true,inbound=true}={}) {
+export function scheduleTwin(s,{network=true,inbound=true,balance=false}={}) {
   validateTwin(s);
   const lots=s.lots.map(l=>({...l,free:l.qty-l.reserved,used:0})).sort((a,b)=>a.at-b.at||orderById(a,b));
   const lotById=new Map(lots.map(l=>[l.id,l]));
@@ -173,12 +173,26 @@ export function scheduleTwin(s,{network=true,inbound=true}={}) {
     if (arrival>s.horizon) return {site,reason:'Transfer exceeds planning window'};
     return {site,qty,steps,arrival,draws:stock.draws,lane:lane?.id??null};
   }
+  // A short-lived qualification can strand capacity if we always
+  // choose the earliest arrival. Only prioritize it for on-time routes.
+  const load=new Map(s.sites.map(x=>[x.id,0]));
+  function expiry(t,due) {
+    if(t.arrival>due) return Infinity;
+    return Math.min(...t.steps.map(x=>people.find(p=>p.id===x.employee)
+      .skills.find(q=>q.id===x.skill && q.passed).until));
+  }
   for (const o of sequence) {
     const result={id:o.id,item:o.item,due:o.due,qty:o.qty,onTime:0,late:0,unplanned:0,failures:[],moved:0};
     for (let remaining=o.qty; remaining>0; remaining-=o.batch) {
       const qty=Math.min(remaining,o.batch);
       const attempts=sites.filter(t=>network || t.id===o.site).map(t=>trySite(o,t.id,qty));
-      const selected=attempts.filter(t=>!t.reason).sort((a,b)=>a.arrival-b.arrival||Number(!!a.lane)-Number(!!b.lane))[0];
+      const selected=attempts.filter(t=>!t.reason).sort((a,b)=>{
+        if(balance && a.arrival<=o.due && b.arrival<=o.due) {
+          const priority=expiry(a,o.due)-expiry(b,o.due) || load.get(a.site)-load.get(b.site);
+          if(priority) return priority;
+        }
+        return a.arrival-b.arrival || Number(!!a.lane)-Number(!!b.lane);
+      })[0];
       if (!selected) {
         result.unplanned+=qty;
         for (const t of attempts) {
@@ -202,6 +216,7 @@ export function scheduleTwin(s,{network=true,inbound=true}={}) {
         result.moved+=qty;
       }
       result[selected.arrival<=o.due?'onTime':'late']+=qty;
+      load.set(selected.site,load.get(selected.site)+1);
       jobs.push({...selected,order:o.id,destination:o.site,due:o.due});
     }
     results.push(result);

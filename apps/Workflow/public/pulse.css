@@ -17,3 +17,8 @@
 .ops-pulse .op-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}
 .ops-pulse article{background:white;border:1px solid #cedfdb;padding:15px;border-radius:12px;font-size:14px}
 .ops-pulse summary{cursor:pointer;font-weight:650;margin:16px 0}
+
+dialog:has(.ops-pulse){width:min(1080px,100%)}
+.ops-pulse select{display:block;max-width:100%;margin:12px 0;padding:8px}
+.ops-pulse details button{margin:6px 6px 6px 0}
+.ops-pulse article{margin-top:10px}

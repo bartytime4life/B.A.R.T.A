@@ -13,8 +13,8 @@ export function sampleNetwork() {
     for (const [part,qty] of [['Frame',[15,7,10][i]],['Wheel',[30,16,22][i]]])
       lots.push({id:site+'-'+part,site,part,qty,reserved:part==='Frame'?1:2,state:'stock',at:0});
   }
-  lots.push({id:'L-51',site:'HUT',part:'Frame',qty:10,reserved:0,state:'confirmed',at:120,vendor:'Prairie',po:'PO-51'},
-    {id:'L-52',site:'HUT',part:'Wheel',qty:22,reserved:0,state:'confirmed',at:120,vendor:'Prairie',po:'PO-52'},
+  lots.push({id:'L-51',site:'HUT',part:'Frame',qty:10,reserved:0,state:'confirmed',line:1,rev:1,unit:'each',at:120,vendor:'Prairie',po:'PO-51'},
+    {id:'L-52',site:'HUT',part:'Wheel',qty:22,reserved:0,state:'confirmed',line:1,rev:1,unit:'each',at:120,vendor:'Prairie',po:'PO-52'},
     {id:'L-53',site:'SLN',part:'Frame',qty:9,reserved:0,state:'pending',at:1400,vendor:'Forge',po:'PO-53'});
   const orders=[['DS-2003','RIVER-27',8,0,320],['DS-2002','TRAIL-29',18,1400,1740],['DS-2004','COMMUTE-8',12,2800,3240]]
     .map(([id,item,qty,release,due])=>({id,item,qty,release,due,site:'SLN',batch:2,

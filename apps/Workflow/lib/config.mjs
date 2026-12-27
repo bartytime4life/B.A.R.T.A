@@ -48,5 +48,5 @@ export function configuration(env = process.env, demo = false) {
   if (!origin) for (const [name, defaultPort] of Object.entries(ports)) {
     links[name] ??= 'http://127.0.0.1:' + defaultPort;
   }
-  return { pulse:env.WORKFLOW_PULSE, home, root, salesFile, links, mail:mailConfig(env), host, port: listen, tls, origin };
+  return { pulse:env.WORKFLOW_PULSE, supply:env.WORKFLOW_SUPPLY==='1', home, root, salesFile, links, mail:mailConfig(env), host, port: listen, tls, origin };
 }

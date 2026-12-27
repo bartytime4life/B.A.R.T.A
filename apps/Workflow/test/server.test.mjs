@@ -585,3 +585,27 @@ test('authenticated Maintenance outage and return reach Workflow without task cr
     }
     assert.deepEqual((await client('/api/state')).body.tasks.map(x=>x.id),tasks.map(x=>x.id));
   });
+
+test('manager supplier notice survives restart and leaves Purchasing records unchanged',async t=>{
+  const {start,root}=workspace(t);
+  const options={WORKFLOW_SUPPLY:'1'};
+  const client=await start(options),lead=client(),member=client();
+  await lead('/api/setup',manager);
+  const user={login:'casey',role:'member',password:'synthetic password casey',duties:['buyer']};
+  await lead('/api/team',user);
+  await member('/api/login',user);
+  const before=readSnapshot(root);
+  const {workflow}= (await lead('/api/pulse')).body;
+  const line=workflow.inbound.lines.find(l=>l.po==='PO-4002');
+  assert.equal(line.remaining,12);
+  const notice={site:workflow.site.site,po:line.po,line:line.line,rev:line.rev,through:0,eta:Date.now()+259200000};
+  await member('/api/pulse-supply',notice,403);
+  await lead('/api/pulse-supply',notice);
+  await lead('/api/pulse-supply',notice,409);
+  const reopened=(await start(options))();
+  await reopened('/api/login',manager);
+  assert.equal((await reopened('/api/pulse')).body.workflow.inbound.history[0].eta,notice.eta);
+  await reopened('/api/pulse-supply',{...notice,eta:null,through:1});
+  assert.equal((await reopened('/api/pulse')).body.workflow.inbound.history.at(-1).eta,null);
+  assert.deepEqual(readSnapshot(root).events,before.events);
+});

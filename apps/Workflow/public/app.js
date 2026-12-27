@@ -685,7 +685,7 @@ async function execute(target) {
     case 'pulse':
       active = null;
       panel('Operations Pulse','<div id="pulse"></div>');
-      return pulseView($('#pulse',drawer),data,()=>api('pulse'));
+      return pulseView($('#pulse',drawer),data,()=>api('pulse'),body=>api('pulse-supply',body));
     case 'facility':
       active = null;
       panel('Network planning', '<div id="facilities"></div>');

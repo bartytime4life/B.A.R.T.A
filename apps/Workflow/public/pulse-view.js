@@ -9,16 +9,17 @@ function put(parent,tag,text='',cls='') {
   return node;
 }
 
-export function pulseView(root,workflow,read) {
+export function pulseView(root,workflow,read,saveNotice) {
   root.className='ops-pulse';
   const demo=!workflow || workflow.demo;
   let source,feed,context=workflow,step=0;
   const header=put(root,'div','','op-header');
-  put(header,'small',demo?'TRAINING   /   FICTIONAL RECORDS':'MAINTENANCE   /   READ ONLY');
+  put(header,'small',demo?'TRAINING   /   FICTIONAL RECORDS':'OPERATIONS   /   PLANNING ONLY');
   put(header,'h2','Operations Pulse');
-  put(header,'p',demo?'Salina · Hutchinson · Emporia   /   Replay a press outage from the same starting plan.':
-    'Choose a future facility twin JSON snapshot. Checks Maintenance every 30 seconds while visible.');
+  put(header,'p',demo?'Salina · Hutchinson · Emporia   /   Replay supply and press disruptions from the same starting plan.':
+    'Choose a future facility twin JSON snapshot. Checks configured feeds every 30 seconds while visible.');
   const controls=put(root,'div','','op-controls');
+  const editor=put(root,'div');
   const pricing=put(root,'label','Assumed USD per newly at-risk unit ');
   const rate=put(pricing,'input');
   rate.type='number';rate.min=0;rate.max=1000000;rate.step=1;
@@ -38,14 +39,22 @@ export function pulseView(root,workflow,read) {
       if(!rate.validity.valid) throw Error('Use a whole dollar amount from 0 to 1,000,000 or leave blank.');
       const price=rate.value===''?null:rate.valueAsNumber;
       const r=projectPulse(source,feed,context,price);
-      const {base,hold,home,plan,orders,open,log}=r;
-      status.textContent=(demo?'Replay':'Checked')+' · '+new Date(feed.now).toISOString()+' · '+log.length+' events';
-      const hero=put(report,'div','',open.length?'op-alert':'op-clear');
-      put(hero,'h3',open.length?open.join(', ')+' unavailable':'No open Maintenance outages');
+      const {base,hold,home,plan,orders,open,log,changes}=r;
+      status.textContent=(demo?'Replay':'Checked')+' · '+new Date(feed.now).toISOString()+' · '+log.length+' equipment events · '+(demo?'Sample supply':context.inbound?context.inbound.history.length+' supplier notices':'Supply notices off');
+      const hero=put(report,'div','',open.length||changes.length?'op-alert':'op-clear');
+      put(hero,'h3',open.length?open.join(', ')+' unavailable':feed.equipmentDisabled?'Maintenance feed off':'No open Maintenance outages');
       put(hero,'p',open.length?'Assume unavailable through the planning horizon until a return is recorded.':'Existing bookings and planned downtime still apply.');
       const gain=plan.onTime-hold;
       put(hero,'strong',gain>0?'Network replanning recovers '+gain+' on-time units over holding the schedule.':
         gain<0?'Holding the schedule protects '+(-gain)+' more on-time units than replanning.':'Holding and replanning match on total on-time units.');
+      for(const c of changes) {
+        const card=put(report,'article');
+        put(card,'strong',c.po+' · '+c.site+' · '+c.part+' · notice #'+c.seq);
+        put(card,'p',c.qty+' usable units · revised ETA '+new Date(c.eta).toISOString());
+        put(card,'p',c.firstNeed===null?'No original batch interrupted.':
+          c.short+' units short on the original plan. First needed '+new Date(Date.parse(source.start)+c.firstNeed*60000).toISOString()+
+          ' · Equipment affected '+c.machines.join(', '));
+      }
       put(report,'h3','On-time units');
       const total=plan.onTime+plan.late+plan.unplanned;
       for(const [label,n] of [['Original plan',base.onTime],['Hold unaffected jobs',hold],['Home sites only',home.onTime],['Network replan',plan.onTime]]) {
@@ -55,6 +64,8 @@ export function pulseView(root,workflow,read) {
         bar.max=total||1;bar.value=n;bar.setAttribute('aria-label',label);
         put(row,'b',n+' / '+total);
       }
+      put(report,'p','Baseline · earliest arrival '+base.earliest+' / qualification and load '+base.balanced+
+        '. Network · '+plan.strategy+' selected ('+plan.earliest+' / '+plan.balanced+').');
       put(report,'p','Network plan · '+plan.late+' late · '+plan.unplanned+' unscheduled · '+plan.moved+' transferred');
       put(report,'h3',r.exposure===null?'Exposure unpriced':'$'+BigInt(r.exposure).toLocaleString('en-US')+' illustrative exposure');
       put(report,'p',r.lost+' fewer on-time units across orders that deteriorated. Gains on other orders are excluded. This estimate is not a booked loss.');
@@ -75,6 +86,8 @@ export function pulseView(root,workflow,read) {
       }
       put(report,'h3','Review before acting');
       const list=put(report,'ul');
+      for(const c of changes) if(c.short) put(list,'li','Purchasing · Verify a split delivery of '+c.short+' '+c.part+
+        ' for '+c.site+' by first need. Confirm freight and cost before expediting.');
       if(open.length) put(list,'li','Maintenance · Confirm return timing for '+open.join(', ')+'.');
       if(plan.moved) put(list,'li','Planning · Verify staffing, stock and carrier capacity for '+plan.moved+' transferred units.');
       const risk=orders.filter(o=>o.late+o.unplanned).map(o=>o.id);
@@ -88,7 +101,7 @@ export function pulseView(root,workflow,read) {
       save.type='button';
       save.onclick=()=>{
         const a=document.createElement('a');
-        a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,source,feed,price,result:r},null,2)],{type:'application/json'}));
+        a.href=URL.createObjectURL(new Blob([JSON.stringify({version:2,source,feed,inbound:context?.inbound??feed.inbound,price,result:r},null,2)],{type:'application/json'}));
         a.download='pulse-review.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
       };
     } catch(err) {stop(err.message);}
@@ -99,11 +112,11 @@ export function pulseView(root,workflow,read) {
     source.machines.find(m=>m.id==='SLN-A').down=[];
     function replay(i) {
       step=i;
-      feed=drillFeed(source,step);
+      feed=drillFeed(source,[0,1,2,0,1][i],i>=3);
       [...controls.children].forEach((b,k)=>b.setAttribute('aria-pressed',String(k===step)));
       render();
     }
-    ['Baseline','Report outage','Return after 1 hour'].forEach((label,i)=>{
+    ['Baseline','Report outage','Return after 1 hour','Supplier +3 days','Delay + outage'].forEach((label,i)=>{
       const b=put(controls,'button',label);
       b.type='button';b.onclick=()=>replay(i);
     });
@@ -113,9 +126,55 @@ export function pulseView(root,workflow,read) {
   const file=put(put(controls,'label','Planning snapshot '),'input');
   file.type='file';file.accept='.json';
   const dialog=root.closest('dialog');
-  let generation=0,timer;
+  let generation=0,timer,editorKey;
+  function supplierEditor(data) {
+    const inbound=data.workflow.inbound;
+    if(!inbound) return;
+    const key=JSON.stringify(inbound);
+    if(key===editorKey) return;
+    editorKey=key;
+    editor.replaceChildren();
+    const panel=put(editor,'details');
+    put(panel,'summary','Review supplier ETAs · '+inbound.history.length+' notices');
+    put(panel,'p','These planning notices are shared with managers. Purchasing orders and receipts stay unchanged. Use UTC.');
+    for(const e of inbound.history.slice(-8)) put(panel,'p','#'+e.seq+' · '+e.po+' / '+e.line+' r'+e.rev+
+      ' · '+(e.eta===null?'withdrawn':new Date(e.eta).toISOString())+' · '+e.actor);
+    const lines=inbound.lines.filter(l=>source?.lots?.some?.(x=>x.state==='confirmed' && x.po===l.po && x.line===l.line && x.part===l.item && x.vendor===l.vendor && x.unit===l.unit && x.rev===l.rev));
+    if(!lines.length) return put(panel,'p','No matching open PO lines. Check the planning snapshot.');
+    const select=put(panel,'select');
+    select.setAttribute('aria-label','Open purchase order line');
+    lines.forEach((l,i)=>put(select,'option',l.po+' / '+l.line+' r'+l.rev+' · '+l.item+' × '+l.remaining+' · due '+l.due).value=i);
+    const current=put(panel,'p');
+    select.onchange=()=>{
+      const line=lines[select.value];
+      const last=inbound.history.findLast(e=>e.po===line.po && e.line===line.line);
+      current.textContent=last?.eta?'Current notice #'+last.seq+' · '+new Date(last.eta).toISOString()+' · r'+last.rev:'No active ETA notice';
+    };
+    select.onchange();
+    const date=put(put(panel,'label','Revised arrival (UTC) '),'input');
+    date.type='datetime-local';
+    select.addEventListener('change',()=>{date.value='';});
+    const msg=put(panel,'p');
+    for(const withdraw of [false,true]) {
+      const b=put(panel,'button',withdraw?'Withdraw ETA':'Record planning ETA');
+      b.type='button';
+      b.onclick=async()=>{
+        const {po,line,rev}=lines[select.value];
+        const eta=withdraw?null:Date.parse(date.value+'Z');
+        if(!withdraw && !Number.isFinite(eta)) {msg.textContent='Enter a UTC date and time.';return;}
+        if(!confirm((withdraw?'Withdraw ETA for ':'Record '+new Date(eta).toISOString()+' for ')+po+' line '+line+'?')) return;
+        b.disabled=true;
+        const id=generation;
+        try {
+          await saveNotice({site:data.workflow.site.site,po,line,rev,eta,through:inbound.history.length});
+          if(id===generation) {reset();await poll(generation);}
+        } catch(err) {msg.textContent=err.message;}
+        finally {b.disabled=false;}
+      };
+    }
+  }
   function reset() {
-    generation++;
+    generation++;editorKey=null;editor.replaceChildren();
     clearTimeout(timer);
     feed=null;
     stop('Waiting for a fresh Maintenance check.');
@@ -125,10 +184,10 @@ export function pulseView(root,workflow,read) {
     try {
       const data=await read();
       if(id!==generation || !dialog.open || !root.isConnected) return;
-      context=data.workflow;feed=data.feed;render();
+      context=data.workflow;feed=data.feed;supplierEditor(data);render();
     } catch(err) {
       if(id!==generation) return;
-      feed=null;stop(err.message);
+      feed=null;editorKey=null;editor.replaceChildren();stop(err.message);
     }
     timer=setTimeout(()=>poll(id),30000);
   }
