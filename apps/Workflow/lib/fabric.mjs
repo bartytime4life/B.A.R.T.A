@@ -1,3 +1,5 @@
+import { economics } from './order-economics.mjs';
+import { siteDate } from './report.mjs';
 import { hash } from 'node:crypto';
 import { requireThat } from './problem.mjs';
 import { buildReport } from '../src/report.mjs';
@@ -54,7 +56,7 @@ export function fabricSource(snapshot) {
     return {po:x.po,line:x.line,qty:x.qty,receipts:x.receipts,billed:x.billed,unit:x.unit,
       excess,status,refs:x.ledgerRefs};
   });
-  return {site,feeds,events,sales,findings,lines,payableLines,currency:snapshot.site.currency};
+  return {saleLinks:report.sales,site,feeds,events,sales,findings,lines,payableLines,currency:snapshot.site.currency};
 }
 
 const dateOnly=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&
@@ -200,6 +202,12 @@ export function fabric(db,snapshot,login,cmd=null) {
   requireThat(cmd.login===login&&cmd.version===s.version,'Review the latest session and checkpoint.',409);
   const at=new Date().toISOString();
   let applied=0;
+  if(cmd.action==='economics') {
+    const v=view();
+    requireThat(v.current&&cmd.file?.ar?.version===2&&same(ledgerRows(source,cmd.file.ar,s.ar),s.ar),
+      'Complete the matching Ledger v2 checkpoint before reviewing costs.',409);
+    return {...v,economics:economics(cmd.file,v.orders,source.saleLinks,siteDate(snapshot.site.time_zone))};
+  }
   if(cmd.action==='undo') {
     requireThat(!s.queue&&s.lastMapping&&typeof cmd.reason==='string'&&cmd.reason.trim()&&cmd.reason.length<=160,
       'Check mapping history, pending work and reason.',409);

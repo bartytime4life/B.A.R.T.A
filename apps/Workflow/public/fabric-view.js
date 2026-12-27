@@ -32,6 +32,73 @@ export function fabricView(parent,data) {
     q.placeholder='Sync health, pending work or demand ID';q.setAttribute('aria-label','Integration question');
     add(form,'button','Ask BARTA');const response=add(lookup,'p');response.role='status';
     form.onsubmit=e=>{e.preventDefault();response.textContent=fabricAsk(v,q.value);};
+    if(v.economics||data.demo) {
+      const e=v.economics??economicsSample();
+      const panel=box(body);
+      add(panel,'small',(data.demo?'FICTIONAL JOB EXERCISE':'READ-ONLY SNAPSHOT')+' · '+e.asOf);
+      add(panel,'h3','Job profitability');
+      add(panel,'p','Ledger postings only. Verify labor, materials, equipment and overhead coverage before using a margin. Receipts are excluded from revenue.');
+      add(panel,'p','Unassigned expense activity across books · '+cash(e.unassigned)+' absolute movement');
+      const grid=box(panel,'grid');
+      for(const j of e.results) {
+        const cell=box(grid,'card '+(j.gaps.length||j.profit<0?'wx-watch':'wx-base'));
+        add(cell,'small',(j.sale??'No Sales link')+' → '+j.demand+' → Job '+j.job);
+        add(cell,'h3',j.profit==null?'Cost evidence incomplete':cash(j.profit)+' booked result');
+        add(cell,'p',j.invoices.join(', ')+' · '+cash(j.balance)+' outstanding');
+        add(cell,'p',cash(j.revenue)+' revenue · '+cash(j.cost)+' expenses');
+        if(j.profit!=null&&j.revenue>0) add(cell,'strong',(100*j.profit/j.revenue).toFixed(1)+'% booked margin');
+        const trace=add(cell,'details');add(trace,'summary','Check journal entries');
+        for(const p of j.lines) add(trace,'p','#'+p.entry+' · '+p.code+' '+p.kind+' · '+cash(p.kind==='Revenue'?-p.cents:p.cents));
+        for(const gap of j.gaps) add(cell,'p',gap);
+      }
+      const lab=add(panel,'details');
+      add(lab,'summary','Model additional overhead and a cost reduction');
+      add(lab,'p','Use only incremental costs outside the books. Allocate by positive booked expense share. This is a one-cycle estimate for these jobs, separate from cash and journal totals.');
+      const model=add(lab,'form','','row');
+      const entry=(label,value,max)=>{
+        const field=add(add(model,'label',label+' '),'input');
+        field.type='number';field.required=true;field.min=0;field.max=max;field.step=1;field.value=value;
+        field.setAttribute('aria-label',label);field.style.maxWidth='8em';return field;
+      };
+      const pool=entry('Additional overhead USD',data.demo?200:0,1000000);
+      const cut=entry('Expense reduction %',data.demo?10:0,100);
+      const setup=entry('One-time cost USD',data.demo?100:0,1000000);
+      add(model,'button','Compare job scenario');
+      const comparison=add(lab,'div');comparison.role='status';
+      model.oninput=()=>comparison.replaceChildren();
+      model.onsubmit=event=>{
+        event.preventDefault();comparison.replaceChildren();
+        const plan=jobScenario(e.results,100*pool.value,+cut.value,100*setup.value);
+        if(!plan) {add(comparison,'p','Check costs for all jobs before allocating.');return;}
+        add(comparison,'strong',cash(plan.net)+' savings after one-time cost · '+cash(plan.result)+' combined result including extra overhead');
+        for(const j of plan.jobs) add(comparison,'p','Job '+j.job+' · '+cash(j.overhead)+' share · '+cash(j.saving)+' modeled savings · '+cash(j.result)+' before setup cost');
+      };
+      add(panel,'h3','Cash reserve stress test');
+      add(panel,'p','Book cash '+cash(e.opening)+' · unselected receivables '+cash(e.omitted)+'. Open bills and selected invoices only. No future payroll, new sales or unposted obligations.');
+      const controls=box(panel,'row');
+      const choice=(title,values)=>{
+        const el=add(add(controls,'label',title+' '),'select');el.setAttribute('aria-label',title);
+        for(const [value,label] of values) add(el,'option',label).value=value;
+        return el;
+      };
+      const delay=choice('Customer timing',[[0,'On due date'],[30,'30 days late'],[60,'60 days late']]);
+      const reserve=choice('Minimum cash',[[0,'$0'],[100000,'$1,000'],[1000000,'$10,000'],[10000000,'$100,000']]);
+      const horizon=choice('Horizon',[[91,'13 weeks'],[7,'7 days'],[30,'30 days'],[180,'180 days'],[365,'365 days']]);
+      const out=box(panel);
+      function renderCash() {
+        out.replaceChildren();
+        const a=projectBookCash(e,+delay.value,+reserve.value,+horizon.value);
+        add(out,'strong',a.breach?'First reserve shortfall · '+a.breach:'No modeled shortfall in this interval');
+        add(out,'p',cash(a.low)+' low · '+cash(a.close)+' closing · '+cash(a.late)+' past due excluded');
+        add(out,'p','Bills past due hit day one. Bills precede collections each day. Confirm timing with Accounting.');
+        const trail=add(out,'details');add(trail,'summary','Inspect dated cash movements');
+        for(const x of a.events) add(trail,'p',x.day+' · '+x.id+' · '+cash(x.delta)+' → '+cash(x.balance));
+        add(out,'h4','Review priorities');
+        for(const x of a.actions.slice(0,6)) add(out,'p',x.title+' · '+cash(x.amount)+' exposure');
+        if(!a.actions.length) add(out,'p','No flagged items in this selection.');
+      }
+      delay.onchange=reserve.onchange=horizon.onchange=renderCash;renderCash();
+    }
     const selected=v.orders.flatMap(d=>d.invoices??[]);
     if(selected.length||data.demo) {
       const panel=box(body);
@@ -126,7 +193,7 @@ export function fabricView(parent,data) {
     }
     day.oninput=()=>{resolved=false;render();};render();return;
   }
-  const attachment=add(add(controls,'label','Customer receipts · v1 or Ledger v2 JSON '),'input');
+  const attachment=add(add(controls,'label','Customer receipts · v1, Ledger v2 or job snapshot JSON '),'input');
   attachment.type='file';attachment.accept='.json';
   attachment.onchange=()=>{file=null;drain=false;request();};
   const observer=new MutationObserver(()=>{if(!parent.isConnected){clearTimeout(watch);observer.disconnect();}});
@@ -135,14 +202,15 @@ export function fabricView(parent,data) {
     if(busy||!parent.isConnected) return;
     busy=true;clearTimeout(watch);controls.inert=true;
     try {
-      if(action==='preview'&&attachment.files.length) {
+      if(['preview','economics'].includes(action)&&attachment.files.length) {
         if(attachment.files[0].size>900000) throw Error('Select a smaller reviewed export.');
         file=JSON.parse(await attachment.files[0].text());
       }
       const res=await fetch('/api/fabric',action?{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({action,reason,login:data.login,version:view.version,token:view.token,file:['preview','stage'].includes(action)?file:null})}:{cache:'no-store'});
-      view=await res.json();
-      if(!res.ok) throw Error(view.error||'Refresh the workspace.');
+        body:JSON.stringify({action,reason,login:data.login,version:view.version,token:view.token,file:['preview','stage'].includes(action)?(file?.ar??file):action==='economics'?file:null})}:{cache:'no-store'});
+      const next=await res.json();
+      if(res.ok) view=next;
+      if(!res.ok) throw Error(next.error||'Refresh the workspace.');
       if(!parent.isConnected) return;
       draw(view);actions.replaceChildren();
       status.textContent=view.token?'Preview only · inspect all invoice mappings before staging.':view.queue?
@@ -156,6 +224,7 @@ export function fabricView(parent,data) {
           const why=add(undo,'input');why.placeholder='Reason';why.setAttribute('aria-label','Mapping reversal reason');why.maxLength=160;
           button(undo,'Confirm local reversal',()=>request('undo',why.value));
         }
+        if(view.current&&attachment.files.length&&!view.token) button(actions,'Review job snapshot',()=>request('economics'));
         button(actions,'Preview changes',()=>request('preview'));
         if(view.token&&!view.blocked.length&&(view.pending||view.changed||!view.current)&&view.orders.length<=100)
           button(actions,'Stage reviewed batch',()=>request('stage'));
@@ -188,4 +257,64 @@ export function collectionSchedule(rows,asOf,delay=0) {
     else weeks[Math.floor((days+delay)/7)]+=r.balance;
   }
   return {weeks,late:late.sort((a,b)=>b.days-a.days),overdue,later};
+}
+
+export function projectBookCash(e,delay,reserve,horizon) {
+  const start=Date.parse(e.asOf),events=[],actions=[];
+  let low=e.opening,close=low,breach=low<reserve?e.asOf:null,late=0;
+  function include(x,inflow) {
+    const offset=(Date.parse(x.due)-start)/86400000;
+    if(inflow&&offset<0) {
+      late+=x.cents;
+      actions.push({title:'Check overdue receipt '+x.id,amount:x.cents});
+      return;
+    }
+    const n=inflow?offset+delay:Math.max(0,offset);
+    if(n<horizon) events.push({day:new Date(start+n*86400000).toISOString().slice(0,10),id:x.id,delta:inflow?x.cents:-x.cents});
+  }
+  for(const b of e.bills) include(b,false);
+  for(const r of e.receipts) include(r,true);
+  events.sort((a,b)=>a.day.localeCompare(b.day)||a.delta-b.delta||a.id.localeCompare(b.id));
+  for(const x of events) {
+    close+=x.delta;x.balance=close;
+    low=Math.min(low,close);
+    if(close<reserve) {
+      breach??=x.day;
+      if(x.delta<0) actions.push({title:'Review funding before '+x.id+' · '+x.day,amount:-x.delta});
+    }
+  }
+  for(const j of e.results) if(j.profit<0) actions.push({title:'Trace booked loss on job '+j.job,amount:-j.profit});
+  return {events,low,close,breach,late,actions:actions.sort((a,b)=>b.amount-a.amount)};
+}
+
+function economicsSample() {
+  return {asOf:'2026-12-22',opening:220000,unassigned:0,omitted:0,
+    bills:[{id:'B-81',due:'2027-01-09',cents:245000}],
+    receipts:[{id:'INV-73',due:'2027-01-05',cents:85000}],
+    results:[{job:17,sale:'SO-7012-abc01234',demand:'DS-7073',invoices:['INV-73'],balance:85000,
+      revenue:185000,cost:142000,profit:43000,gaps:['Partial payment · verify remaining collection'],
+      lines:[{entry:73,code:'4000',kind:'Revenue',cents:-185000},
+        {entry:74,code:'5000',kind:'Expense',cents:112000},{entry:75,code:'6200',kind:'Expense',cents:30000}]}]};
+}
+
+// Largest remainder keeps a one-cent pool conserved even on equal job weights.
+export function jobScenario(rows,pool,percent,setup) {
+  if(!rows.length||!rows.every(j=>j.profit!=null&&j.cost>0)||
+    ![pool,percent,setup].every(n=>Number.isSafeInteger(n)&&n>=0)||percent>100||pool>1e8||setup>1e8) return null;
+  const weight=rows.reduce((a,j)=>a+BigInt(j.cost),0n);
+  const jobs=rows.map(j=>{
+    const share=BigInt(j.cost)*BigInt(pool);
+    const saving=Number((BigInt(j.cost)*BigInt(percent)+50n)/100n);
+    return {job:j.job,overhead:Number(share/weight),remainder:share%weight,saving,profit:j.profit};
+  }).sort((a,b)=>a.remainder===b.remainder?a.job-b.job:a.remainder>b.remainder?-1:1);
+  const extra=pool-jobs.reduce((a,j)=>a+j.overhead,0);
+  let net=-BigInt(setup),result=net;
+  jobs.forEach((j,i)=>{
+    if(i<extra) j.overhead++;
+    delete j.remainder;
+    j.result=j.profit+j.saving-j.overhead;
+    net+=BigInt(j.saving);result+=BigInt(j.result);
+  });
+  if(![net,result].every(n=>Number.isSafeInteger(Number(n)))) return null;
+  return {jobs:jobs.sort((a,b)=>b.saving-a.saving||a.job-b.job),net:Number(net),result:Number(result)};
 }
