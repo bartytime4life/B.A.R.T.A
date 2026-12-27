@@ -152,3 +152,102 @@ The help inside the app is `public/help.html`. It also opens from disk with **He
 There is no license file in this repository yet. Ask [Barta AI Solutions](https://bartaaisolutions.com) before you reuse the code elsewhere.
 
 **Next:** [bundled Operations checks](operations.md).
+
+## Decision Center
+
+### Operator walkthrough
+
+Use Order progress in the sample workspace. Choose Decision Center demo and
+Combined disruption. River needs 8 bikes at 10 minutes each. Trail needs 18 at
+5 minutes each but only 12 are ready. Of 120 minutes, 40 are lost. River takes
+all 80 remaining minutes. Trail has 18 short at $10 each, so no action costs
+$180 in the model. Restore 30 minutes for $20, add 40 for $55 and expedite
+6 units before shift start for $15. Now 150 productive minutes cover River
+and 14 Trail bikes. Four short cost $40. The combined $130 leaves a projected
+$50 advantage. Spending nothing and changing priority are also available.
+
+Set the recovery budget to zero and examine the new comparison. Select IT
+outage to see a withheld recommendation. Save a scenario in the combined
+exercise and try an actual total of $135. The $5 difference is a forecast
+error, not realized savings. Reset restores inputs. Closing the panel or
+reloading the offline file discards the journal. It is not an audit record.
+
+### Ownership and assumptions
+
+- Demand Desk owns sale IDs and day-level promises. Workflow joins reconciled
+  Shipping counts, receipt stages, linked references and open Maintenance notes.
+  No order is submitted. The shared planner covers all visible sales, even if
+  the list is filtered. Close and refresh when source records change.
+- The operator verifies one station, net break-adjusted minutes, outage overlap
+  and finished units assigned exclusively to each line. Enter the union of
+  overlapping outages once. No device telemetry or skill roster is assumed.
+  A closed receipt is not permission to consume stock. Zero-ready lines from
+  the shared planner stay on hold. Reopen the planner to release them.
+- Operations verifies the staffing and safety of overtime. Maintenance verifies
+  recoverable minutes. Purchasing verifies a rush offer for one sale, usable
+  before packing. The all-in quotes must use separate resources with no shared
+  charges. No substitution, quality release or certification is inferred.
+- The original queue, aggregate time, stock limits and quoted costs are
+  assumptions about this window. The displayed sequence is productive time,
+  not clock time. Packing does not establish carrier or customer delivery.
+  A handoff preview has no write path.
+
+### Calculation contract
+
+`public/recovery.js` takes version 1, USD, ISO day, minutes (0–1440),
+down, budget, first ID or empty string, goal (cost or service), reorder,
+checked, gaps, and lines. Each line has a unique id, due, left, rate,
+available and optional cost. The three optional offers restore, extra and
+rush have amount, price and confirmed. Rush uses target. Inputs are whole
+safe integers. Quote totals and shortfall arithmetic use BigInt in whole USD.
+Do not add revenue, sunk costs, money already booked or an existing penalty
+a second time. Only marginal cost per unit still unpacked by this day belongs
+in the estimate. A missing price on a due line, unknown date, excluded
+dispatch, known stale or invalid feed, or missing operator confirmation blocks
+the recommendation. Freshness otherwise requires manual confirmation.
+
+The graph is fixed and acyclic. Work orders inform the downtime assumption.
+Time and ready stock feed one serial station. For each sale, units equal
+the minimum of ready units and remaining minutes divided by rate rounded
+down. Deduct productive minutes once. Split the gap into unavailable and
+time-limited units. Count each due sale once and add each selected quote
+once. Never sum repeated work-order notes or multiply linked purchase lines.
+There is no arbitrary dependency graph or multi-station solver.
+
+Enumerate subsets of three compatible offers. Drop over-budget combinations.
+Use the current first pick and, when allowed, earliest due and up to twelve
+alternative first picks in reference order. Tie-break remaining lines by ID.
+Deduplicate identical sequences within a subset. Compare cost first or short
+due lines first, then the other criterion, then spend. Stable ties keep the
+first encountered plan. Dominance means no worse on all three measures and
+better on at least one. Net benefit equals baseline total less response total.
+A negative number is additional expense. Optimality is limited to these
+evaluated responses. This is deterministic sensitivity analysis, not a
+probability estimate or a promise of recovery.
+
+### Verification and operating limits
+
+No new packages, schema migration, service, scheduled poll or model are
+required. The browser computes on input. Revert the feature commit to remove
+the view. Run npm run check and npm run test:layouts. The latter also runs the
+generated file without network access. Run node scripts/decision-bench.mjs
+with Node 24 for one queue versus response comparison. Local Linux x64,
+Node 24.24.0, 25 warm trials, initial measurements in milliseconds follow.
+
+| Lines | Plans | Queue p95 | Compare median | Compare p95 | CPU per comparison | Process peak MiB |
+|---|---|---|---|---|---|---|
+| 10 | 80 | 0.03 | 0.78 | 0.94 | 1.18 | 71.2 |
+| 100 | 96 | 0.07 | 6.79 | 7.93 | 7.63 | 105.2 |
+| 500 | 96 | 0.29 | 31.68 | 38.74 | 34.22 | 218.4 |
+
+Peak memory is cumulative across the benchmark process. Review repeated
+p95 above 20 ms at 100 lines or 75 ms at 500 and peak above 300 MiB on
+comparable hardware. These are investigation thresholds. Browser rendering,
+startup on installed PCs and long sessions need separate measurement.
+
+The eight fictional presets change shift inputs. Workforce absence means
+lost qualified time, a cash squeeze limits spend and an IT outage blocks
+reliance on dispatch. They do not simulate payroll, treasury, network recovery
+or a full factory. Before a pilot validate site data age, multi-station
+capacity, shared component reservations, late-arriving supply, actual outcome
+retention and approval routing. Keep the simulation isolated during this work.

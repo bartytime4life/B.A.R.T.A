@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { decisionDemo } from './decision-demo.mjs';
 import { buildServer } from '../server.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -168,6 +169,13 @@ async function exercise(width, height) {
     await view('orders');
     assert.equal(await page.locator('.sale').count(), 4);
     await capture('orders');
+    await click('exercise');
+    const center = page.locator('.decision-center');
+    assert.match(await center.locator('.dc-brief').innerText(), /\$130/);
+    await capture('decision-center');
+    await center.getByRole('combobox',{name:/Disruption/}).selectOption('7');
+    assert.match(await center.locator('.dc-brief').innerText(), /Recommendation withheld/);
+    await click('close');
     await click('window');
     const shift = page.locator('.shift-window');
     await shift.getByLabel('Minutes after breaks').fill('100');
@@ -200,6 +208,11 @@ async function exercise(width, height) {
     await click('close');
     await click('window');
     assert.equal(await shift.getByLabel('Minutes after breaks').inputValue(), '');
+    await shift.getByLabel('Minutes after breaks').fill('120');
+    for (const card of await cards.all()) await card.getByLabel('Ready units').fill('0');
+    await shift.getByRole('button',{name:'Compare recovery plans'}).click();
+    assert.match(await center.locator('.dc-brief').innerText(), /Recommendation withheld/);
+    await capture('decision-review');
     await click('close');
     await page.locator('[data-sale="DS-2002"]').click();
     await page.getByText('Linked records').waitFor();
@@ -234,6 +247,25 @@ async function exercise(width, height) {
     await page.goto(`http://127.0.0.1:${server.address().port}/help`);
     await page.getByRole('heading', { name:'Help', exact:true }).waitFor();
     await capture('help');
+    const offline = await browser.newPage({viewport:{width,height}});
+    try {
+      offline.setDefaultTimeout(7000);
+      offline.on('pageerror',e=>errors.push(String(e)));
+      await offline.context().setOffline(true);
+      await offline.setContent(decisionDemo());
+      await offline.locator('.dc-brief').waitFor();
+      assert.equal(await offline.evaluate(()=>document.documentElement.scrollWidth),width);
+      await offline.screenshot({path:out+'offline-'+width+'.png',fullPage:true});
+      await offline.getByRole('button',{name:'Save scenario for comparison'}).click();
+      await offline.getByLabel('Actual total USD').fill('135');
+      assert.match(await offline.locator('.dc-entry').innerText(), /Actual minus estimate · \$5/);
+      await offline.getByLabel('Recovery budget').fill('0');
+      assert.match(await offline.locator('.dc-brief h3').innerText(),/No intervention/);
+      await offline.getByRole('button',{name:'Revisit assumptions'}).click();
+      assert.equal(await offline.getByLabel('Recovery budget').inputValue(),'200');
+      for (let i=0;i<8;i++) await offline.getByRole('combobox',{name:/Disruption/}).selectOption(String(i));
+      assert.match(await offline.locator('.dc-brief').innerText(),/Recommendation withheld/);
+    } finally { await offline.close(); }
     assert.deepEqual(errors, []);
   } finally { await page.close(); server.close(); server.closeAllConnections(); }
 }

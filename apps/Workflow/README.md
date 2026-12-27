@@ -296,3 +296,16 @@ Use 100 minutes, no downtime and zero ready for DS-2004. Set DS-2003 to
 - Prioritize DS-2002 to pack 18 of those bikes and one DS-2003 bike. The estimate rises to $210.
 - Keep that priority and enter 20 minutes down. The estimate reaches $260.
 - Limit DS-2002 to 12 ready units. Two DS-2003 bikes now fit and the estimate becomes $240.
+
+### Compare recovery plans
+
+In **Order progress**, finish a shared shift and select **Compare recovery plans**.
+The Decision Center keeps that queue as the no-intervention case. Enter a budget
+and only confirm offers that are available together on this shift. Compare total
+cost or the number of short due lines. Expand each sale for timing, remaining
+units and cost. Nothing is sent, reserved or posted. Notes disappear on closing.
+
+In sample mode choose **Decision Center demo**. For an offline fictional exercise,
+run `node scripts/decision-demo.mjs` and open BARTA-Decision-Center.html.
+See the [engineering guide](docs/development.md#decision-center) for the model
+and its limits.

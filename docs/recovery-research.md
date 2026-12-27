@@ -1,0 +1,39 @@
+# Recovery planning | Product and research notes
+
+**Decision for a small shop.** Start with the question a shift lead can answer before handing over the floor. Which promise changes if we spend another dollar or move a job? Show the affected orders, the amount still short, the cost of intervening and the assumptions that could change the choice. Give the operator a way to reject an option without editing business records.
+
+## Competitive evidence
+
+The middle column describes documented capabilities or vendor examples. The last column proposes tests for B.A.R.T.A. These are design targets, not claims of feature parity, missing competitor features or independent performance measurements. Product editions, implementation costs and licensing vary and were not benchmarked.
+
+| Product and evidence | Relevant capability | A useful acceptance test for B.A.R.T.A. |
+|---|---|---|
+| [SAP Integrated Business Planning](https://help.sap.com/docs/sap_integrated_business_planning/343592b029c94595896e51477ca08505/f8f4d95635393f0ae10000000a4450e5.html) | Identifies reasons demand cannot be met by a requested date, including lead time, stock and capacity. | Show which constraint binds for each short line. Remove one constraint and check the residual shortage. |
+| [Oracle NetSuite](https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/section_159187932855.html) | A planning workbench brings demand, supply, inventory exceptions and actions together. | Open the affected record from an exception and preserve its owner. |
+| [Microsoft Dynamics 365](https://learn.microsoft.com/en-us/dynamics365/supply-chain/master-planning/planning-optimization/finite-capacity) | Resource limits can push scheduled completion beyond the requested date. | When a job cannot fit, keep the unmet amount visible and distinguish a due date from a completion forecast. |
+| [Odoo 19](https://www.odoo.com/documentation/19.0/applications/inventory_and_mrp/manufacturing/workflows/work_center_time_off.html) | Work center absences and configured alternatives can change routing during planning. | An unconfirmed machine substitution must not count as available capacity. |
+| [ERPNext](https://docs.frappe.io/erpnext/capacity-planning) | Workstations carry operations, working hours and cost information. Actual operation time can be recorded. | Compare expected minutes per unit against subsequent observations without changing the original estimate. |
+| [Epicor Kinetic](https://www.epicor.com/en-us/products/enterprise-resource-planning-erp/kinetic/production-management/) | Job planning includes material availability and sequential or concurrent operations. | Adding labor must not create missing stock. |
+| [Infor Production Scheduling](https://www.infor.com/solutions/scm/planning/production-scheduling) | Process manufacturers can schedule against constraints on lines, tanks and flows. | Before extending beyond a station, model the actual shared bottleneck and validate its units. |
+| [Siemens Opcenter](https://www.siemens.com/en-us/products/opcenter/advanced-planning-scheduling-aps/advanced-scheduling-software/) | Schedules incorporate resources, materials and limits between operations. | Verify that upstream completion precedes downstream use and count changeover time. |
+| [IBM Maximo Manage](https://www.ibm.com/docs/en/masv-and-l/maximo-manage/cd?topic=schedules-graphical-scheduling-application) | Schedulers can compare scenarios, level resource use and constrain task order. | Preserve the original queue and show which lines lose capacity when another line moves forward. |
+| [ServiceNow Service Mapping](https://www.servicenow.com/docs/r/it-operations-management/service-mapping/c_SvcPlanningAndAnalysisUsingMaps.html) | Service maps help assess which services depend on a component. | An outage should affect only documented dependencies. A shared service must not multiply a single loss. |
+| [Kinaxis Maestro](https://www.kinaxis.com/sites/default/files/resources/Kinaxis-eBook-Navigating-the-deep-waters-of-supply-planning.pdf#page=20) | Scenario comparisons support evaluation of competing priorities. | Show both competing measures when the cheapest option misses more commitments. |
+| [AnyLogic, Intel case](https://www.anylogic.com/resources/case-studies/simple-simulation-model-helps-intel-avoid-production-plant-downtime/) | A simulation examined spare equipment needs under breakdowns and variable repair paths. | Vary repair duration and find the point at which an alternative becomes worthwhile. |
+| [Simio scheduling case](https://www.simio.com/case-studies/simulation-model-risk-based-scheduling-tool-for-high-mix-and-low-volume-manufacturing-facility-with-sequence-dependent-setup-times) | A manufacturing case studies schedule risk with setup times dependent on job sequence. | Measure setup distributions before giving a confidence level for meeting a deadline. |
+
+### What practitioners asked
+
+A [SAP Community discussion](https://community.sap.com/t5/supply-chain-management-q-a/gating-factor-date-view-gating-factors-app-sap-ibp/qaq-p/13682638) illustrates confusion about the date a dependency is needed versus the final demand date. A [historical ERPNext discussion](https://discuss.frappe.io/t/how-does-timesheet-works/19027) describes an operation longer than a workstation's available interval. Treat these as usability prompts, not evidence of current defects. Label every date by purpose and explain whether partial units, split jobs or carryover are permitted.
+
+## Engineering choices and evidence
+
+- **Dependency propagation.** The [2025 Handbook of Ripple Effects in the Supply Chain](https://link.springer.com/book/10.1007/978-3-031-85508-5) covers disruption propagation and mitigation. Preserve event, resource and order identifiers along each path. Use a unique cost owner even if several paths reach one order. A dependency can establish exposure without proving the cause.
+- **Schedule stability.** [Research on minimizing rescheduling changes](https://www.mdpi.com/2673-4052/6/3/30) considers disruption to the original schedule alongside performance. Report how many lines change, who loses units and what that buys. Retain the unchanged plan for comparison.
+- **Model credibility.** [NIST's advanced manufacturing twin research](https://www.nist.gov/programs-projects/digital-twins-advanced-manufacturing) emphasizes validation and uncertainty. Replay known shifts using only records available at decision time. Measure errors in packed quantities, downtime and incremental expense separately. A single-shift scenario does not establish a synchronized digital twin.
+- **Maintenance economics.** [NIST AMS 100-61](https://nvlpubs.nist.gov/nistpubs/ams/NIST.AMS.100-61.pdf) distinguishes observed machine condition from failure predictions. Keep recorded repair time, projected overlapping downtime and remaining capacity separate. Validate a future failure model on held-out equipment histories before estimating probabilities.
+- **Simulation and decision support.** [Simio's scheduling discussion](https://www.simio.com/wp-content/uploads/2024/01/Simulation-and-Scheduling-in-the-Cloud.pdf) distinguishes scheduling from experimentation with random events. Compare deterministic alternatives first. Use event simulation for competing queues and transfer delays when those data exist. For uncertainty, replay identical disruption samples across alternatives and disclose the distribution, seed, sample size and variation.
+
+## Pilot decision
+
+Test with fictional shifts before a customer trial. Ask independent planners to select a defensible response with and without the comparison. Record elapsed time, missed constraints, unnecessary spending and whether they can reproduce the recommendation. Include a deliberately unpriced order and an unavailable alternative. A fast answer that invents capacity or treats unknown costs as zero fails the trial.
