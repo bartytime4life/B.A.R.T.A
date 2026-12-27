@@ -132,7 +132,7 @@ td,th{white-space:normal;text-align:left;vertical-align:top}
 <li>In Purchasing, choose <strong>Use Purchasing Manager</strong>.</li>
 <li>For Sales, save the same private value as <code>DESK_POS_TOKEN</code> for both apps, and give Sales this desk's ID.</li></ol>
 <p><strong>Business apps</strong>, at the top of the desk, opens each app and shows what a connection still needs. A check mark means the desk's side is ready.</p>
-<p><a href="https://github.com/bartytime4life/production-demand-desk/blob/main/docs/connect-apps.md">Read the full guide to connecting apps</a></p></article>
+<p><a href="https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/production-demand-desk/docs/connect-apps.md">Read the full guide to connecting apps</a></p></article>
 
 <article id="backups" data-group="Your PC"><h2>Backups</h2>
 <p>The desk saves a checked copy when it starts and every hour if something changed. It keeps the newest 24 copies, plus the last copy from each of the 30 most recent days with a backup.</p>
@@ -151,7 +151,7 @@ td,th{white-space:normal;text-align:left;vertical-align:top}
 <li>In <a href="#backups">Backups</a>, make and verify a copy. A records download cannot restore the desk.</li>
 <li>Check <code>DESK_DB</code> and <code>DESK_DATA_ROOT</code> before assuming the database is in the program folder. Preserve the matching <code>outbox\desk</code> if you publish records.</li>
 <li>Stop the old desk before starting the replacement. Compare the order and quantity before anyone posts new work.</li></ol>
-<p><a href="https://github.com/bartytime4life/production-demand-desk/wiki/Operator-handoff">Printable handoff sheet on GitHub</a></p></article>
+<p><a href="https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/production-demand-desk/docs/handoff.md">Printable handoff sheet on GitHub</a></p></article>
 <article id="install" data-group="Your PC"><h2>Install, update or move</h2>
 <ul><li><strong>Install or update:</strong> save open edits, then double-click <code>setup.cmd</code> in the desk folder. Your records stay. You do not need to sign out of Windows.</li>
 <li><strong>ZIP update</strong> &mdash; copy in the new program files before running setup. Preserve the database, backups and feeds. <code>Install.cmd</code> alone runs backup and dependency setup.</li>
@@ -162,7 +162,7 @@ td,th{white-space:normal;text-align:left;vertical-align:top}
 <ol><li>Save open edits and verify a recent backup. A failed final backup does not stop removal.</li><li>Double-click <code>uninstall.cmd</code> in the desk folder. Check the records and backup paths before answering <strong>y</strong>. Answer <strong>n</strong> to cancel.</li></ol>
 <p>This stops the desk and removes its shortcuts, icon and background monitor. Your records and backups stay in place. Run <code>setup.cmd</code> to bring everything back.</p>
 <p class="tip">Before you delete the folder, remember that your records are usually inside it. If you use Central Storage Backup, keep the folder. Backups of your other apps stop when it disappears.</p>
-<p><a href="https://github.com/bartytime4life/production-demand-desk/blob/main/docs/uninstall.md">Read the full uninstall guide</a></p></article>
+<p><a href="https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/production-demand-desk/docs/uninstall.md">Read the full uninstall guide</a></p></article>
 
 <article id="drafts" data-group="Get unstuck"><h2>Recover an unsaved draft</h2>
 <p>Reopen the same desk, account and editor in the same browser profile. Compare recovered values with the current record before saving. If the original record changed, copy what you need before discarding the draft.</p>
@@ -192,7 +192,7 @@ td,th{white-space:normal;text-align:left;vertical-align:top}
 <tr><td><strong>ATO</strong></td><td>Assemble to order. Prepares parts from the forecast and builds when sold.</td></tr>
 <tr><td><strong>ETO</strong></td><td>Engineer to order. Waits for approval before anything is planned.</td></tr>
 <tr><td><strong>DS- and MR- numbers</strong></td><td>Permanent IDs for a demand and for a part requirement. Your other apps use the same numbers.</td></tr></table></div></article>
-<p><a style="color:#12634d" href="https://github.com/bartytime4life/production-demand-desk/wiki">Online guides and product tour</a></p>
+<p><a style="color:#12634d" href="https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/production-demand-desk/docs">Online guides and product tour</a></p>
 </main>
 </div>
 <script>

@@ -28,7 +28,7 @@ Use Node 24. No package installation is needed for the default tests. GitHub Act
 Additional checks run on demand.
 
 - `npm run test:browser` uses Playwright and installed Chrome against an in-memory server. GitHub Actions runs it on Linux.
-- `npm run test:shipping -- "../Shipping---Receiving"` runs both apps against temporary databases and shared files. Supply the path to a trusted local checkout that includes [customer returns](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/pull/3). It verifies the remaining quantity to ship, manual confirmations, damaged goods and cancellation, then removes its test folder.
+- `npm run test:shipping -- "../Shipping---Receiving"` runs both apps against temporary databases and shared files. Supply the path to a trusted local checkout that includes [customer returns](https://github.com/bartytime4life/B.A.R.T.A/commit/87675973d47ef13577ae3ac3024e6b7228d78047). It verifies the remaining quantity to ship, manual confirmations, damaged goods and cancellation, then removes its test folder.
 - `npm run test:google-drive` stages a [live Google Drive test](../feeds/README.md#google-drive-options) with a separate OneDrive supplier in each profile. It waits for two changes from Drive web.
 - `npm run test:onedrive` requires Windows and OneDrive Files On-Demand. It creates a temporary `desk-onedrive-*` folder, writes synthetic supplier updates, marks the files online-only and verifies retrieval and replanning. It removes its fixtures on completion. This checks this PC's sync path. It does not test a second device or supplier access.
 
@@ -48,17 +48,9 @@ The guides in `docs` are the only copy. The GitHub wiki is built from them.
 
 The charts and screenshots come from a sample shop in `scripts/docs/sample-desk.cjs`, planned by the desk's own code. `npm test` checks that every link, anchor and image in the guides exists, that the sample figures quoted in them are current, and that the desk's help covers every page.
 
-### Publish the wiki
+### The wiki pages
 
-The [project wiki](https://github.com/bartytime4life/production-demand-desk/wiki) is already initialized. Edit the guides in `docs` and check the [publication run](https://github.com/bartytime4life/production-demand-desk/actions/workflows/wiki.yml) after a merge. For a new repository, initialize it once using these steps.
-
-A site owner does this once:
-
-1. In the repository on GitHub, open **Settings → General → Features** and tick **Wikis**.
-2. Open the **Wiki** tab, choose **Create the first page** and save it as it is.
-3. Open **Actions → Publish wiki** and choose **Run workflow**.
-
-After that, each change to `docs` on `main` updates the wiki. Edit the guides here and not on the wiki, because the next update replaces those pages. Pages you add to the wiki yourself stay.
+B.A.R.T.A publishes no wiki, so readers use the guides in `docs`. `npm test` still builds the pages in a temporary folder to check their links.
 
 ## The profile planner
 
