@@ -173,7 +173,7 @@ async function exercise(width, height) {
     const center = page.locator('.decision-center');
     assert.match(await center.locator('.dc-brief').innerText(), /\$130/);
     await capture('decision-center');
-    await center.getByLabel('Disruption').selectOption('7');
+    await center.getByRole('combobox',{name:/Disruption/}).selectOption('7');
     assert.match(await center.locator('.dc-brief').innerText(), /Recommendation withheld/);
     await click('close');
     await click('window');
@@ -263,7 +263,7 @@ async function exercise(width, height) {
       assert.match(await offline.locator('.dc-brief h3').innerText(),/No intervention/);
       await offline.getByRole('button',{name:'Revisit assumptions'}).click();
       assert.equal(await offline.getByLabel('Recovery budget').inputValue(),'200');
-      for (let i=0;i<8;i++) await offline.getByLabel('Disruption').selectOption(String(i));
+      for (let i=0;i<8;i++) await offline.getByRole('combobox',{name:/Disruption/}).selectOption(String(i));
       assert.match(await offline.locator('.dc-brief').innerText(),/Recommendation withheld/);
     } finally { await offline.close(); }
     assert.deepEqual(errors, []);
