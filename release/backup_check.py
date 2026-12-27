@@ -131,7 +131,10 @@ def main():
         info = json.loads(ZipFile(archive).read('manifest.json'))
         for name in OWN:
             assert name in info['databases'], f'{name} is missing'
-            assert [e for e in info['entries'] if e.endswith('/' + name.split('/')[1])] == [name], f'{name} is there twice'
+            # Launcher databases have one more directory than standalone apps.
+            filename = name.rsplit('/', 1)[-1]
+            matches = [e for e in info['entries'] if e.rsplit('/', 1)[-1] == filename]
+            assert matches == [name], f'Expected one entry for {name}, found {matches}'
         assert central('verify', archive).startswith('Verified')
         print(info['mode'], 'backup verified with', len(info['databases']), 'databases')
         return archive

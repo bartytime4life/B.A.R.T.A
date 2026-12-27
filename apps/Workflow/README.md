@@ -261,3 +261,18 @@ to see when it becomes the cheapest complete option.
 
 These are hypothetical inputs for one order. Verify receipts and open work
 before promising a date. No capacity is reserved and no order changes.
+
+### Plan a shared shift
+
+From **Order progress**, choose **Plan a shared shift**. The snapshot covers all
+confirmed sales, even when the list is filtered. Use minutes available to one
+packing station after downtime. Enter whole minutes per unit or 0 to hold a
+line. Unknown dispatch quantities are shown separately. Fully packed lines
+take no packing time and may still need shipping.
+
+Try 100 minutes, 10 minutes per DS-2003 bike, 5 per DS-2002 bike and 0 for
+DS-2004. Earliest due fits 8 and 4 bikes respectively. Pick DS-2002 first to
+fit 18 of those bikes and only 1 on DS-2003. The simulator fills each line in
+order, breaking ties by reference. Leftover time can fit a shorter job later
+in the queue. It does not optimize for profit, validate material availability
+or reserve time. Close and refresh for new records.
