@@ -26,7 +26,7 @@ Only passes add hours. [Transcripts and hours](../../docs/user-guide.md#transcri
 
 ![A Workflow task opens when training is assigned and closes on a pass](../../docs/images/suite-link.png)
 
-Training is one of ten business apps that [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) installs, updates and backs up. [How they connect](../../docs/suite.md).
+Training is one of ten business apps that [Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) installs, updates and backs up. [How they connect](../../docs/suite.md).
 
 ## Before you decide
 

@@ -1,4 +1,4 @@
-**[Training](https://github.com/bartytime4life/Continuing-Education-Training/wiki)**
+**[Training](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Continuing-Education-Training/docs)**
 
 **Start**
 
