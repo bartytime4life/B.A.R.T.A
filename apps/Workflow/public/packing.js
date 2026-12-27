@@ -68,8 +68,9 @@ export function connectPacking(root, sale) {
 export function allocateWindow(minutes, lines, first = '') {
   if (!Number.isSafeInteger(minutes) || minutes < 0) return null;
   const seen = new Set();
-  for (const { id, left, rate } of lines) {
+  for (const { id, left, rate, available = left } of lines) {
     if (!id || seen.has(id) || !Number.isSafeInteger(left) || left <= 0 ||
+        !Number.isSafeInteger(available) || available < 0 || available > left ||
         !Number.isSafeInteger(rate) || rate <= 0) return null;
     seen.add(id);
   }
@@ -78,7 +79,7 @@ export function allocateWindow(minutes, lines, first = '') {
     || (a.due || '9999-12-31').localeCompare(b.due || '9999-12-31') || a.id.localeCompare(b.id));
   let free = minutes;
   const rows = queue.map(line => {
-    const units = Math.min(line.left, Math.floor(free / line.rate));
+    const units = Math.min(line.available ?? line.left, Math.floor(free / line.rate));
     free -= units * line.rate;
     return { ...line, units, short:line.left - units };
   });
@@ -96,7 +97,44 @@ export function windowLines(sales) {
   return { ready, unknown };
 }
 
-export function connectWindow(root, sales) {
+// Maintenance posts human-readable tasks. Recorded minutes are historical,
+// not a forecast. Keep the source visible and never total cross-role copies.
+export function maintenanceNotes(tasks) {
+  return tasks.filter(t => t.state === 'open' && t.detail?.startsWith('Maintenance / ') &&
+    t.refs?.some(ref => /^WO-\d+$/.test(ref)));
+}
+
+const validDay = day => /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day)) &&
+  new Date(day).toISOString().slice(0,10) === day;
+
+export function shiftImpact(minutes, down, day, lines, first = '') {
+  if (!validDay(day) || !Number.isInteger(minutes) || minutes < 0 || minutes > 1440 ||
+      !Number.isInteger(down) || down < 0 || down > minutes ||
+      lines.some(l => l.cost != null && (!Number.isSafeInteger(l.cost) || l.cost < 0))) return null;
+  const plan = allocateWindow(minutes - down, lines, first);
+  if (!plan) return null;
+  let exposure = 0n, unpriced = 0, dueShort = 0;
+  for (const row of plan.rows) {
+    row.materialGap = row.left - (row.available ?? row.left);
+    row.timeGap = row.short - row.materialGap;
+    row.deadline = !validDay(row.due) ? 'Unknown date' : row.due < day ? 'Past due at shift' :
+      row.due === day ? 'Due on shift date' : 'Due later';
+    if (!row.short || row.deadline === 'Due later') continue;
+    if (row.deadline === 'Unknown date') {
+      unpriced++;
+      continue;
+    }
+    dueShort++;
+    if (row.cost == null) unpriced++;
+    else {
+      row.exposure = BigInt(row.short) * BigInt(row.cost);
+      exposure += row.exposure;
+    }
+  }
+  return { ...plan, dueShort, unpriced, exposure:unpriced ? null : exposure };
+}
+
+export function connectWindow(root, sales, today, tasks) {
   const { ready, unknown } = windowLines(sales);
   const add = (parent, tag, text = '') => {
     const el = document.createElement(tag);
@@ -104,62 +142,87 @@ export function connectWindow(root, sales) {
     parent.append(el);
     return el;
   };
-  if (unknown.length) add(root, 'p', 'Excluded until dispatch is verified · ' + unknown.join(', '));
+  if (unknown.length) add(root, 'p', 'Outside this estimate · verify dispatch for ' + unknown.join(', '));
   if (!ready.length) {
     add(root, 'p', 'No confirmed lines with a known quantity left to pack.');
     return;
   }
-  const field = (parent, label) => {
+  const field = (parent, label, value = '') => {
     const input = add(add(parent, 'label', label), 'input');
     input.inputMode = 'numeric';
     input.autocomplete = 'off';
-    input.maxLength = 6;
+    input.value = value;
     return input;
   };
+  const notes = maintenanceNotes(tasks);
+  if (notes.length) {
+    const details = add(root, 'details');
+    add(details, 'summary', 'Open maintenance tasks · ' + notes.length);
+    add(details, 'small', 'Recorded time can repeat across tasks. Count only the overlap with this station and shift, once.');
+    for (const t of notes) {
+      add(details, 'b', t.title);
+      add(details, 'small', t.detail);
+    }
+  }
   const controls = add(root, 'div');
   controls.className = 'window-controls';
-  const budget = field(controls, 'Available minutes');
+  const day = add(add(controls, 'label', 'Shift date'), 'input');
+  day.type = 'date';
+  day.min = day.value = today;
   const choose = add(add(controls, 'label', 'Pack first'), 'select');
   add(choose, 'option', 'Earliest due').value = '';
+  const budget = field(controls, 'Minutes after breaks');
+  const down = field(controls, 'Equipment downtime (min)', '0');
   const summary = add(root, 'div');
   summary.className = 'window-total';
   summary.setAttribute('role', 'status');
+  add(root, 'small', 'Ready units are finished units available to this line alone. Receipts do not confirm stock. Enter 0 ready to hold. Optional cost is estimated USD per unit left unpacked by its due date.');
   const cards = ready.map(line => {
     const card = add(root, 'section');
     const info = add(card, 'div');
     add(info, 'b', line.id + ' · ' + line.label);
     add(info, 'small', 'Due ' + (line.due || 'unknown') + ' · ' + line.left + ' left');
     const r = line.receipts;
-    if (!r || r.done < r.total) add(info, 'small', r ? 'Check missing receipts' : 'Receipts unverified').className = 'receipt';
-    const rate = field(card, 'Min per unit');
+    add(info, 'small', r ? (r.total ? 'Parts received · ' + r.done + ' of ' + r.total : 'No parts listed') :
+      'Receipts unverified').className = !r || r.done < r.total ? 'receipt' : '';
+    const inputs = add(card, 'div');
+    inputs.className = 'line-inputs';
+    const rate = field(inputs, 'Min per unit');
+    const stock = field(inputs, 'Ready units');
+    const cost = field(inputs, 'USD per late unit');
     const result = add(card, 'div');
     result.className = 'allocation';
-    return { line, rate, result };
+    return { line, rate, stock, cost, result };
   });
+  function read(input) {
+    return /^\d{1,16}$/.test(input.value) && Number.isSafeInteger(+input.value) ? +input.value : NaN;
+  }
   function update() {
     const selected = choose.value;
     choose.length = 1;
     const lines = [];
-    let incomplete = !/^\d{1,6}$/.test(budget.value);
-    for (const { line, rate, result } of cards) {
+    let error = '';
+    for (const { line, rate, stock, cost, result } of cards) {
       result.replaceChildren();
-      if (!/^\d{1,6}$/.test(rate.value)) incomplete = true;
-      else if (+rate.value) {
-        lines.push({ ...line, rate:+rate.value });
-        add(choose, 'option', line.id).value = line.id;
-      } else result.textContent = 'On hold · no minutes assigned';
+      const available = read(stock);
+      const speed = read(rate);
+      const price = cost.value === '' ? null : read(cost);
+      if (!(available >= 0 && available <= line.left)) error ||= line.id + ' · Enter ready units from 0 to ' + line.left + '.';
+      else if (available && !(speed > 0)) error ||= line.id + ' · Enter positive whole minutes per unit.';
+      else if (Number.isNaN(price)) error ||= line.id + ' · Use whole dollars or leave cost blank.';
+      if (available > 0) add(choose, 'option', line.id).value = line.id;
+      // A held row has zero capacity but stays in the deadline and cost totals.
+      lines.push({ ...line, rate:available === 0 ? 1 : speed, available, cost:price });
     }
-    if (lines.some(l => l.id === selected)) choose.value = selected;
-    if (incomplete || !lines.length) {
-      summary.textContent = incomplete ? 'Enter whole minutes for the window and each line. Use 0 to hold a line.' : 'All lines on hold.';
-      return;
-    }
-    const base = allocateWindow(+budget.value, lines);
-    const plan = choose.value ? allocateWindow(+budget.value, lines, choose.value) : base;
-    if (!plan || !base) {
-      summary.textContent = 'Check the order references before planning.';
-      return;
-    }
+    if (lines.some(l => l.id === selected && l.available > 0)) choose.value = selected;
+    const minutes = read(budget), lost = read(down);
+    if (!validDay(day.value) || day.value < today) error = 'Choose a shift date on or after ' + today + '.';
+    else if (!(minutes >= 0 && minutes <= 1440)) error = 'Enter 0 to 1,440 minutes for one day.';
+    else if (!(lost >= 0 && lost <= minutes)) error = 'Downtime must be between 0 and the shift minutes.';
+    if (error) { summary.textContent = error; return; }
+    const plan = shiftImpact(minutes, lost, day.value, lines, choose.value);
+    if (!plan) { summary.textContent = 'Check the sale references and inputs.'; return; }
+    const base = choose.value ? shiftImpact(minutes, lost, day.value, lines) : plan;
     const normal = new Map(base.rows.map(row => [row.id, row.units]));
     const outputs = new Map(cards.map(c => [c.line.id, c.result]));
     const changes = [];
@@ -172,11 +235,22 @@ export function connectWindow(root, sales) {
       bar.max = row.left;
       bar.value = row.units;
       bar.setAttribute('aria-label', row.id + ' planned units');
-      add(result, 'span', row.short ? row.short + ' still to pack' : 'Fits this window');
+      add(result, 'span', row.short ? `${row.materialGap} not ready · ${row.timeGap} short on time` : 'Fits this window');
+      add(result, 'small', row.deadline + (row.exposure != null ? ' · ' + usd.format(row.exposure) + ' estimated' : ''));
     }
-    const missing = plan.rows.filter(r => r.short).length;
-    summary.textContent = `${+budget.value - plan.free} min used · ${plan.free} free · ${missing} of ${lines.length} active lines short`;
-    if (choose.value) add(summary, 'small', changes.length ? 'Units vs earliest due · ' + changes.join(' / ') : 'Same quantities as earliest due.');
+    summary.textContent = `${minutes - lost - plan.free} min used · ${lost} down · ${plan.free} free`;
+    add(summary, 'small', `${plan.dueShort} due or overdue lines short · ${unknown.length} excluded`);
+    add(summary, 'b', plan.unpriced ? 'Estimate incomplete · check dates or costs' :
+      'Estimated shortfall cost · ' + usd.format(plan.exposure));
+    if (lost && plan.exposure != null) {
+      const full = shiftImpact(minutes, 0, day.value, lines, choose.value);
+      if (full.exposure != null) add(summary, 'small', 'Cost vs no downtime · ' + usd.format(plan.exposure - full.exposure));
+    }
+    if (choose.value) {
+      add(summary, 'small', changes.length ? 'Units vs earliest due · ' + changes.join(' / ') : 'Same quantities as earliest due.');
+      if (plan.exposure != null && base.exposure != null)
+        add(summary, 'small', 'Cost vs earliest due · ' + usd.format(plan.exposure - base.exposure));
+    }
   }
   root.addEventListener('input', update);
   update();

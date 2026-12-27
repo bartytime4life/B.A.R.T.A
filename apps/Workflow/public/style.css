@@ -381,7 +381,7 @@ main { padding-bottom:calc(72px + env(safe-area-inset-bottom)) }
 
 .shift-window { display:grid; gap:12px; min-width:0 }
 .window-controls,.shift-window section { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; align-items:end }
-.shift-window section { grid-template-columns:minmax(0,1fr) 108px; padding:14px; border:1px solid var(--line); border-radius:12px }
+.shift-window section { grid-template-columns:minmax(0,1fr); padding:14px; border:1px solid var(--line); border-radius:12px }
 .shift-window small { display:block }
 .shift-window .receipt { color:#8b4915 }
 .shift-window :is(input,select) { font-size:16px; margin-top:4px }
@@ -391,3 +391,13 @@ main { padding-bottom:calc(72px + env(safe-area-inset-bottom)) }
 .allocation:empty { display:none }
 .allocation progress { display:block; width:100%; height:12px; accent-color:var(--accent); margin:4px 0 }
 @media(max-width:420px) { .window-controls { grid-template-columns:1fr } }
+.line-inputs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; align-items:end }
+.shift-window label { min-width:0 }
+.shift-window details { padding:12px; background:var(--page); border-radius:10px }
+.shift-window summary { cursor:pointer; font-weight:650 }
+.shift-window details b,.window-total b { display:block; margin-top:8px }
+.window-total b { font-size:18px }
+@media(max-width:420px) {
+  .line-inputs { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .line-inputs label:last-child { grid-column:1/-1 }
+}
