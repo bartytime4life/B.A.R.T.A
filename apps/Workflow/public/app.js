@@ -681,10 +681,10 @@ async function execute(target) {
   switch (d.action) {
     case 'window':
       active = null;
-      panel('Plan a shared shift', `<p>All confirmed sales, regardless of search. Enter net packing time after breaks and downtime. Hold any line without parts or approval by entering 0.</p>
+      panel('Plan a shared shift', `<p>All confirmed sales, regardless of search. Plan one station for one day. Subtract breaks first. Enter only downtime inside the remaining window.</p>
         <div class="shift-window"></div>
-        <p class="muted">Snapshot at opening. Whole units only. Check pickup times and open work before promising delivery. Closing clears the plan. Nothing is reserved.</p>`);
-      return connectWindow($('.shift-window', drawer), data.sales);
+        <p class="muted">Snapshot at opening. Estimates cover listed lines only. No booked losses or shipping guarantees. Check pickup times and open work before promising delivery. Closing clears the plan. Nothing is reserved.</p>`);
+      return connectWindow($('.shift-window', drawer), data.sales, data.today, data.tasks);
     case 'addTemplate': return templateEditor();
     case 'editTemplate': return templateEditor(d.id);
     case 'insertToken': {

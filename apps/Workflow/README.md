@@ -264,15 +264,35 @@ before promising a date. No capacity is reserved and no order changes.
 
 ### Plan a shared shift
 
-From **Order progress**, choose **Plan a shared shift**. The snapshot covers all
-confirmed sales, even when the list is filtered. Use minutes available to one
-packing station after downtime. Enter whole minutes per unit or 0 to hold a
-line. Unknown dispatch quantities are shown separately. Fully packed lines
-take no packing time and may still need shipping.
+From **Order progress**, choose **Plan a shared shift**. Search filters do not
+limit the snapshot. Choose one day and one packing station. Enter whole minutes
+after breaks but **before downtime**. Subtract equipment downtime only through
+the separate field. Open Maintenance handoffs show recorded history, which
+may repeat across tasks. Enter only the overlapping minutes once.
 
-Try 100 minutes, 10 minutes per DS-2003 bike, 5 per DS-2002 bike and 0 for
-DS-2004. Earliest due fits 8 and 4 bikes respectively. Pick DS-2002 first to
-fit 18 of those bikes and only 1 on DS-2003. The simulator fills each line in
-order, breaking ties by reference. Leftover time can fit a shorter job later
-in the queue. It does not optimize for profit, validate material availability
-or reserve time. Close and refresh for new records.
+For each confirmed line, enter finished units available to this line alone
+and minutes per unit. Use zero ready units to hold it. A receipt can cover
+several sales, so check the physical allocation before entering a cap.
+Unknown dispatch quantities are excluded. Fully packed units still need shipping.
+
+The default is earliest due first, then reference. Shorter jobs can use time
+left over. A priority choice changes the queue. The two gaps on each line
+separate units not ready from ready units without enough packing time.
+
+For a what-if estimate, enter whole USD per unpacked unit on each short line
+due by the shift date. The planner multiplies that cost by units still unpacked,
+including holds. A blank cost on a short due line leaves the estimate incomplete.
+This uses Demand Desk sale dates at day precision. Confirm pickup, transit and
+contract terms separately. It does not model previously incurred costs, book a
+loss or reserve stock. Close to discard assumptions and refresh for new records.
+
+#### Try the sample on December 30, 2026
+
+Use 100 minutes, no downtime and zero ready for DS-2004. Set DS-2003 to
+8 ready, 10 minutes each and $30 per late unit. For DS-2002 use 18 ready,
+5 minutes each and $10 per late unit.
+
+- Earliest due first packs 8 and 4 respectively, leaving $140 estimated.
+- Prioritize DS-2002 to pack 18 of those bikes and one DS-2003 bike. The estimate rises to $210.
+- Keep that priority and enter 20 minutes down. The estimate reaches $260.
+- Limit DS-2002 to 12 ready units. Two DS-2003 bikes now fit and the estimate becomes $240.

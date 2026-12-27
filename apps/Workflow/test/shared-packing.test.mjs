@@ -39,3 +39,48 @@ test('unverified lines remain visible and packed, cancelled or fulfilled lines t
   assert.deepEqual(ready.map(r => r.id), ['A']);
   assert.deepEqual(unknown, ['B','F']);
 });
+
+import { maintenanceNotes, shiftImpact } from '../public/packing.js';
+const priced = lines.map((l, i) => ({ ...l, cost:i ? 30 : 10, available:l.left }));
+const day = '2026-12-30';
+
+test('priority moves costs and lost time changes the same scenario', () => {
+  assert.equal(shiftImpact(100, 0, day, priced).exposure, 140n);
+  assert.equal(shiftImpact(100, 0, day, priced, 'later').exposure, 210n);
+  assert.equal(shiftImpact(100, 20, day, priced, 'later').exposure, 260n);
+  assert.equal(shiftImpact(100, 20, day, [{...priced[0],available:12}, priced[1]], 'later').exposure, 240n);
+});
+test('only short due lines count, including material holds and past due work', () => {
+  const held = priced.map(l => ({...l, available:0}));
+  const plan = shiftImpact(100, 20, '2026-12-29', held);
+  assert.equal(plan.free, 80);
+  assert.equal(plan.dueShort, 1);
+  assert.equal(plan.exposure, 240n);
+  assert.equal(shiftImpact(100, 100, day, priced).exposure, 420n);
+  assert.equal(shiftImpact(100, 100, '2026-12-31', priced).dueShort, 2);
+  assert.equal(shiftImpact(100, 100, '2026-12-28', priced).exposure, 0n);
+  assert.equal(shiftImpact(100, 100, day, lines).exposure, null);
+  assert.equal(shiftImpact(100, 100, day, [{...priced[0],due:null}]).exposure, null);
+  assert.equal(shiftImpact(100, 100, day, [{...priced[0],cost:0}]).exposure, 0n);
+});
+test('invalid scenarios and over-allocation are rejected', () => {
+  for (const d of [101, -1, null, 0.5]) assert.equal(shiftImpact(100, d, day, priced),null);
+  for (const available of [19, -1, 1.5, NaN]) assert.equal(shiftImpact(100, 0, day, [{...priced[0],available}]),null);
+  assert.equal(shiftImpact(100, 0, '2026-02-30', priced), null);
+  assert.equal(shiftImpact(1441, 0, day, priced), null);
+  assert.equal(shiftImpact(100, 0, day, [{...priced[0],cost:-1}]), null);
+});
+test('material and time gaps partition the shortfall at every outage length', () => {
+  for (let down=0; down<=100; down++) for (const first of ['', 'later']) {
+    const plan = shiftImpact(100, down, day, [{...priced[0],available:9},priced[1]], first);
+    assert.equal(plan.rows.reduce((t,r) => t+r.units*r.rate, down+plan.free), 100);
+    for (const r of plan.rows) {
+      assert.ok(r.timeGap>=0 && r.units<=r.available);
+      assert.equal(r.units+r.timeGap+r.materialGap, r.left);
+    }
+  }
+});
+test('maintenance handoffs are evidence only and closed tasks stay out', () => {
+  const task = {state:'open', refs:['WO-0001'], detail:'Maintenance / Sam / desk • HP-01 | 35 minutes down'};
+  assert.deepEqual(maintenanceNotes([task, {...task,state:'done'}, {...task,refs:['MRQ-0001']}, {...task,detail:'Other'}]),[task]);
+});
