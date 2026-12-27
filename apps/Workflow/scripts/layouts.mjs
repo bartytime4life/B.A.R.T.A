@@ -1,3 +1,4 @@
+import { recoveryDemo } from './recovery-demo.mjs';
 import { pulseDemo } from './pulse-demo.mjs';
 // Optional browser check of the sample workspace at phone, tablet and desktop
 // widths. Needs Playwright and Chrome: npm install --no-save playwright
@@ -189,6 +190,11 @@ async function exercise(width, height) {
     await capture('pulse-supplier');
     await pulse.getByText('Delay + outage',{exact:true}).click();
     assert.equal(await pulse.locator('progress').last().getAttribute('value'),'8');
+    await pulse.getByText('Recovery Lab · compare proposals',{exact:true}).click();
+    await pulse.getByRole('button',{name:'Find Recovery Plans'}).click();
+    await pulse.locator('.rl-winner').waitFor();
+    assert.match(await pulse.locator('.rl-winner').innerText(),/540/);
+    await capture('recovery-workbench');
     await pulse.getByText('Return after 1 hour',{exact:true}).click();
     assert.equal(await pulse.locator('progress').last().getAttribute('value'),'32');
     await click('close');
@@ -314,6 +320,22 @@ async function exercise(width, height) {
       twinPage.on('pageerror',e=>errors.push(String(e)));
       twinPage.setDefaultTimeout(7000);
       await twinPage.context().setOffline(true);
+      await twinPage.setContent(recoveryDemo());
+      await twinPage.locator('.rl-winner').waitFor();
+      assert.match(await twinPage.locator('.rl-winner').innerText(),/540/);
+      assert.equal(await twinPage.evaluate(()=>document.documentElement.scrollWidth),width);
+      await twinPage.screenshot({path:out+'recovery-lab-'+width+'.png',fullPage:true});
+      await twinPage.getByLabel('Spending limit').fill('140');
+      assert.equal(await twinPage.locator('.rl-winner').count(),0);
+      await twinPage.getByRole('button',{name:'Find Recovery Plans'}).click();
+      await twinPage.locator('.rl-winner').waitFor();
+      assert.match(await twinPage.locator('.rl-winner').innerText(),/Transfer/);
+      await twinPage.getByText('Review package · human approval required').click();
+      const packageFile=twinPage.waitForEvent('download');
+      await twinPage.getByRole('button',{name:'Export private review'}).click();
+      const proposal=JSON.parse(readFileSync(await (await packageFile).path(),'utf8'));
+      assert.equal(proposal.execution,false);
+      assert.equal(proposal.result.best.cost,14000);
       await twinPage.setContent(pulseDemo());
       await twinPage.getByText('Report outage',{exact:true}).click();
       assert.equal(await twinPage.locator('progress').last().getAttribute('value'),'16');

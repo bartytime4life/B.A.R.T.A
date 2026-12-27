@@ -342,3 +342,11 @@ Open Orders → Operations Pulse and try **Supplier +3 days**. Business Risk Rad
 Use **Keep comparison point** before changing the scenario. Save forecast exports the current forecast. Save review JSON also includes the source and assumptions. Store these privately. The panel retains up to 20 refresh times in memory. Closing it discards the history. Print briefing uses the browser print dialog. Ask BARTA offers preset questions answered from the displayed calculations.
 
 The separate 90-day demo lets you move the day slider, change a delivery delay and restore on-time delivery. Orange cells mark backlog. This training ledger does not extend real schedule coverage. Real future twin snapshots cover at most seven days.
+
+### Recovery Lab
+
+In sample Orders → Operations Pulse choose **Delay + outage**, expand **Recovery Lab** and choose **Find Recovery Plans**. Compare keeping assignments with rescheduling and combinations of freight, a partial lot, an alternate supplier, a dedicated truck and a qualified relief shift. Change the budget from $650 to $140, try protecting an order or remove the Hutchinson inspector. Review the trade-offs and the material and staffing timeline. Use `node scripts/recovery-demo.mjs` for a standalone offline exercise. Saved scenario JSON restores fictional settings. The private review export includes the proposed schedule, quotes, assumptions and responsibilities. No action is executed.
+
+With a current non-sample Pulse snapshot the lab limits proposals to the available schedules and one selected delayed lot. Enter the incremental lane rate, contribution and freight evidence yourself. Only use zero for a verified zero incremental cost. Missing prices exclude the affected actions. No fictional lane, vendor, inspector or inventory is added to a real snapshot. Recheck the proposal when the clock or source changes. Quotes and timing assumptions require human review. Protect every exported file.
+
+Strategic investment sensitivity is a separate exercise using annual estimates, not an extrapolation of simulated savings.

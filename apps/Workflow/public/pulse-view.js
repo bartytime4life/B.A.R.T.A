@@ -1,3 +1,4 @@
+import { recoveryPanel } from './recovery-view.js';
 import { radarControls, outcomePanel, seasonPanel } from './forecast-view.js';
 import { sampleNetwork } from './twin-sample.js';
 import { projectPulse, drillFeed } from './pulse.js';
@@ -29,11 +30,14 @@ export function pulseView(root,workflow,read,saveNotice) {
   const radar=radarControls(root,demo,render);
   const status=put(root,'p');
   status.setAttribute('role','status');
+  const lab=put(root,'div');
   const report=put(root,'div');
   outcomePanel(root);
   if(demo) seasonPanel(root);
+  let labKey,refreshLab;
   function stop(msg) {
     report.replaceChildren();
+    if(msg) {lab.replaceChildren();labKey=null;}
     status.textContent=msg;
   }
   function render() {
@@ -51,6 +55,12 @@ export function pulseView(root,workflow,read,saveNotice) {
       const gain=plan.onTime-hold;
       put(hero,'strong',gain>0?'Network replanning recovers '+gain+' on-time units over holding the schedule.':
         gain<0?'Holding the schedule protects '+(-gain)+' more on-time units than replanning.':'Holding and replanning match on total on-time units.');
+      const revision=JSON.stringify([source,r.log,r.windows,r.changes,context?.inbound]);
+      if(labKey!==revision) {
+        lab.replaceChildren();
+        refreshLab=recoveryPanel(lab,{s:source,r,now:feed.now});
+        labKey=revision;
+      } else refreshLab(feed.now);
       const projection=radar(report,source,r,feed.now,price);
       for(const c of changes) {
         const card=put(report,'article');
