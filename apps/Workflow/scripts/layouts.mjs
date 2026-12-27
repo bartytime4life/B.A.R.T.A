@@ -382,6 +382,15 @@ async function exercise(width, height) {
         assert.equal(await desk.evaluate(()=>document.documentElement.scrollWidth),width);
         await desk.screenshot({path:out+'history-'+suffix+width+'.png',fullPage:true});
         await press('Latest');
+        await press('Production');
+        await press('Review hold');
+        await desk.getByText(/RUN-17 · Quality hold/).waitFor();
+        await desk.getByLabel('Shift scenario').selectOption('Salt processing');
+        await press('Finish shift');
+        await desk.getByText(/430.00 projected result/).waitFor();
+        await desk.getByText(/Finished receipt FG-82/).waitFor();
+        assert.equal(await desk.evaluate(()=>document.documentElement.scrollWidth),width);
+        await desk.screenshot({path:out+'production-'+suffix+width+'.png',fullPage:true});
         await press('Integration');
         const evidenceChoice=desk.getByLabel('Production evidence');
         await desk.getByText(/142.00 per good unit/).waitFor();

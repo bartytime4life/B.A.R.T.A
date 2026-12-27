@@ -1,3 +1,4 @@
+import {runCostCheck} from './run-events.js';
 import {productionReview,sampleRun} from './production-cost.js';
 import { executiveCapabilities } from './capabilities.js';
 import { fabricLab, fabricAsk } from './fabric-lab.js';
@@ -61,6 +62,15 @@ export function fabricView(parent,data) {
         const orders=data.demo?[{id:'DS-7073',qty:10,fulfilled:10,shipped:10,returned:0}]:v.orders;
         const runs=productionReview(pack,e,orders,data.demo?'sample':v.site);
         for(const r of runs) {
+          if(!data.demo) {
+            const captured=v.productionRuns?.find(x=>(x.job===r.job||x.demand===r.demand||x.id===r.id)&&x.state!=='Cancelled');
+            if(captured) {
+              const gaps=runCostCheck(captured,pack.runs.find(x=>x.id===r.id),e.results.find(x=>x.job===r.job));
+              r.issues.push(...gaps);
+              if(gaps.length) r.matched=false;
+              add(result,'p','Floor register · '+captured.id+' · '+captured.state+' · '+(captured.finished?.lot??'Awaiting receipt'));
+            } else add(result,'p','No floor link · legacy cost file only');
+          }
           const card=box(result,'card '+(r.matched?'wx-base':'wx-watch'));
           add(card,'small',r.id+' · Job '+r.job+' · '+r.demand+' · '+r.method.toUpperCase());
           add(card,'h3',r.matched?cash(r.unitCents)+' per good unit':'Hold · cost evidence incomplete');

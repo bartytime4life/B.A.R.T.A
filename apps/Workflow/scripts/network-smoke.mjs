@@ -1,3 +1,4 @@
+import {runDemand} from '../lib/run-register.mjs';
 // Opt in with trusted sibling checkouts. No live site or service is needed.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -86,6 +87,8 @@ async function verify(root) {
     const board = new Board(db);
     function refresh() {
       const snapshot = readSnapshot(root);
+      const actual=runDemand(snapshot).find(x=>x.sale===order.reference);
+      assert.equal(actual?.units,3,'Run register recognizes the published Sales reference and quantity');
       const live = buildReport(snapshot);
       const work = integrate(snapshot, live, { today:live.today, since:'2000-01-01' });
       board.sync(work);

@@ -65,7 +65,7 @@ test('first account is created locally, then HTTPS sign-in protects every record
   assert.throws(() => buildServer(configuration({ ...env, ...secure })), /first manager/);
   const local = (await start())();
   assert.equal((await local('/api/session')).body.setup, true);
-  for (const path of ['/api/state','/api/refresh','/api/history/1','/api/pulse','/api/executive','/api/execution','/api/forecasts','/api/history-ledger','/api/fabric']) await local(path, undefined, 401);
+  for (const path of ['/api/state','/api/refresh','/api/history/1','/api/pulse','/api/executive','/api/execution','/api/forecasts','/api/history-ledger','/api/production-runs','/api/fabric']) await local(path, undefined, 401);
   for (const path of ['/api/tasks','/api/team','/api/password']) await local(path, { action:'create' }, 401);
   await local('/api/setup', { ...manager, password:'short' }, 400);
   assert.match((await local('/api/setup', manager)).issued, /^workflow_local=/);
@@ -106,6 +106,10 @@ test('members work, viewers read, managers run the team', async t => {
   await member('/api/forecasts',undefined,403);
   await viewer('/api/forecasts',{action:'save'},403);
   assert.deepEqual((await lead('/api/forecasts')).body.history,[]);
+  await member('/api/production-runs',undefined,403);
+  await viewer('/api/production-runs',{action:'plan'},403);
+  assert.deepEqual((await lead('/api/production-runs')).body.runs,[]);
+  await lead('/api/production-runs',{login:'manager',site:'wrong'},409);
   await member('/api/fabric',undefined,403);
   await viewer('/api/fabric',{action:'stage'},403);
   const fabric=(await lead('/api/fabric')).body;
@@ -667,4 +671,33 @@ test('reviewed batches survive a session restart and stale retries cannot delive
   assert.ok(sent.current);
   await restored(api,post('advance',3),409);
   assert.equal((await restored(api)).body.pending,0);
+});
+
+test('manager register binds a published Sales reference and survives a retried plan after restart',async t=>{
+  const {root,start}=workspace(t),api='/api/production-runs';
+  const dir=join(root,'outbox','desk'),path=join(dir,'manifest.json');
+  const manifest=JSON.parse(readFileSync(path));
+  for(const item of manifest.files) {
+    const file=join(dir,item.name);
+    const lines=readFileSync(file,'utf8').trim().split('\n').map(line=>{
+      const event=JSON.parse(line);
+      if(event.id==='DS-2002') event.record.order_reference='SO-1234-abc01234';
+      return JSON.stringify(event);
+    });
+    const content=lines.join('\n')+'\n';
+    writeFileSync(file,content);item.bytes=Buffer.byteLength(content);item.sha256=hash('sha256',content);
+  }
+  writeFileSync(path,JSON.stringify(manifest));
+  const client=(await start())();
+  await client('/api/setup',manager);
+  const {site,orders}= (await client(api)).body;
+  const order=orders.find(o=>o.demand==='DS-2002');
+  assert.equal(order?.sale,'SO-1234-abc01234');
+  const cmd={site,login:'manager',version:0,id:'RUN-1',key:'initial',reason:'Confirmed',action:'plan',
+    fields:{facility:'F1',job:1,units:order.units,sale:order.sale,demand:order.demand,operator:'OP-5',skill:'LATHE',asset:'LATHE-3'}};
+  assert.equal((await client(api,cmd)).body.version,1);
+  const again=(await start())();
+  await again('/api/login',manager);
+  assert.equal((await again(api,cmd)).body.runs[0].logs.length,1);
+  await again(api,{...cmd,reason:'Changed'},409);
 });

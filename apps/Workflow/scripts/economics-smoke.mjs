@@ -1,3 +1,6 @@
+import {registerRuns,runDemand} from '../lib/run-register.mjs';
+import {floorExercise} from '../public/run-floor.js';
+import {runCostCheck} from '../public/run-events.js';
 import {productionReview,sampleRun} from '../public/production-cost.js';
 // Opt-in sibling test. Both fixtures are synthetic. Align one shipment key to exercise the wire format.
 import {execFileSync} from 'node:child_process';
@@ -36,6 +39,19 @@ try {
     if(e.id==='DS-2002') e.record.order_reference='SO-1234-abc01234';
     if(['SH-8001','SH-8003'].includes(e.id)) e.record.status='cancelled';
   }
+  const ds=snapshot.events.filter(e=>e.id==='DS-2002').at(-1).record;
+  Object.assign(ds,{qty:4,fulfilled_qty:0,shipments:[],status:'confirmed'});
+  const steps=floorExercise();
+  Object.assign(steps[0].fields,{job:1,sale:ds.order_reference,demand:ds.id,units:4});
+  Object.assign(steps[4].fields,{good:2,wh:90000});
+  Object.assign(steps[8].fields,{good:2,wh:110000});
+  steps[13].fields.units=4;
+  const shift=Date.UTC(2026,0,4,8)-steps[0].at;
+  steps[1].fields.until+=shift;
+  let floor;
+  for(const [version,event] of steps.entries()) floor=board.transaction(()=>registerRuns(db,file.site,
+    'manager',runDemand(snapshot),{...event,site:file.site,login:'manager',version},event.at+shift));
+  assert.equal(floor.runs[0].state,'Complete');
   Object.assign(snapshot.events.filter(e=>e.id==='DS-2002').at(-1).record,
     {qty:4,fulfilled_qty:4,shipments:['SH-8002'],status:'fulfilled'});
   const run=(action,token)=>board.transaction(()=>fabric(db,snapshot,'manager',
@@ -54,9 +70,11 @@ try {
   pack.site=file.site;pack.asOf=evidence.asOf;
   Object.assign(r,{job:1,demand:j.demand,good:4});
   for(const x of r.rows) x.posting='2/5000';
+  r.rows[2].data.hours=200;
   r.rows[5].data.wh=200000;
   r.rows[7].data.cents=10000;
   const v=run('economics');
+  assert.deepEqual(runCostCheck(floor.runs[0],r,j),[]);
   const [result]=productionReview(pack,v.economics,v.orders,v.site);
   assert.deepEqual([result.issues,result.total,result.profit,result.unitCents],[[],110000,70000,27500]);
   console.log('PASS · Ledger to Workflow · 180000 paid, 110000 booked cost, 70000 booked result');

@@ -1,3 +1,4 @@
+import {registerRuns,runDemand} from './lib/run-register.mjs';
 import { fabric } from './lib/fabric.mjs';
 import { historyLedger } from './lib/history-ledger.mjs';
 import { forecastRegister } from './lib/forecast-register.mjs';
@@ -42,7 +43,7 @@ const files = new Map([['/sign',['sign.html','text/html']], ['/sign.js',['sign.j
   ['/recovery-worker.js',['recovery-worker.js','text/javascript']],
   ['/recovery-view.js',['recovery-view.js','text/javascript']],
   ['/history.css',['history.css','text/css']],
-  ...['production-cost','fabric-view','fabric-lab','history-model','history-view','history-sample','reliability','weather','prevent','prevent-worker','backtest','month','execution','execution-board','execution-outcomes','execution-replay'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']]),
+  ...['run-events','run-floor','production-cost','fabric-view','fabric-lab','history-model','history-view','history-sample','reliability','weather','prevent','prevent-worker','backtest','month','execution','execution-board','execution-outcomes','execution-replay'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']]),
   ['/execution.css',['execution.css','text/css']],
   ['/executive',['executive.html','text/html']],
   ['/executive.css',['executive.css','text/css']],
@@ -274,11 +275,25 @@ export function buildServer(config) {
       }
       if (post && !demo && route === '/api/suite-drafts')
         return (await import('./suite-drafts.cjs')).default(req,res,'Workflow',user,input);
+      if(route==='/api/production-runs') {
+        requireThat(!demo&&site&&user.role==='manager','Configured manager required.',403);
+        let orders=[];
+        try {
+          const snapshot=readSnapshot(root);
+          if(snapshot.site.site===site.site) orders=runDemand(snapshot);
+        } catch { /* Keep pause and hold available without publisher data. */ }
+        const run=()=>registerRuns(db,site.site,user.login,orders,input);
+        return send(post?board.transaction(run):run());
+      }
       if (route==='/api/fabric') {
         requireThat(!demo && site && user.role==='manager','Configured manager required.',403);
         const snapshot=readSnapshot(root);
         requireThat(snapshot.site.site===site.site,'Check workspace identity.',409);
-        const run=()=>fabric(db,snapshot,user.login,input);
+        const run=()=>{
+          const view=fabric(db,snapshot,user.login,input);
+          if(view.economics) view.productionRuns=registerRuns(db,site.site,user.login,[]).runs;
+          return view;
+        };
         return send(post?board.transaction(run):run());
       }
       if (route==='/api/history-ledger') {
