@@ -1,3 +1,4 @@
+import { pulseDemo } from './pulse-demo.mjs';
 // Optional browser check of the sample workspace at phone, tablet and desktop
 // widths. Needs Playwright and Chrome: npm install --no-save playwright
 import assert from 'node:assert/strict';
@@ -170,6 +171,15 @@ async function exercise(width, height) {
     await view('orders');
     assert.equal(await page.locator('.sale').count(), 4);
     await capture('orders');
+    await click('pulse');
+    const pulse=page.locator('.ops-pulse');
+    await pulse.getByText('Report outage',{exact:true}).click();
+    await pulse.getByText('SLN-A unavailable',{exact:true}).waitFor();
+    assert.match(await pulse.innerText(),/1,500 illustrative exposure/);
+    await capture('pulse-down');
+    await pulse.getByText('Return after 1 hour',{exact:true}).click();
+    assert.equal(await pulse.locator('progress').last().getAttribute('value'),'32');
+    await click('close');
     await click('facility');
     const network = page.locator('.facility-twin');
     const score = network.locator('.ft-summary h3');
@@ -292,6 +302,16 @@ async function exercise(width, height) {
       twinPage.on('pageerror',e=>errors.push(String(e)));
       twinPage.setDefaultTimeout(7000);
       await twinPage.context().setOffline(true);
+      await twinPage.setContent(pulseDemo());
+      await twinPage.getByText('Report outage',{exact:true}).click();
+      assert.equal(await twinPage.locator('progress').last().getAttribute('value'),'16');
+      assert.equal(await twinPage.evaluate(()=>document.documentElement.scrollWidth),width);
+      await twinPage.screenshot({path:out+'pulse-offline-'+width+'.png',fullPage:true});
+      await twinPage.locator('summary').click();
+      const review=twinPage.waitForEvent('download');
+      await twinPage.getByText('Save review JSON').click();
+      const receipt=JSON.parse(readFileSync(await (await review).path(),'utf8'));
+      assert.equal(receipt.result.hold,14);
       await twinPage.setContent(twinDemo());
       await twinPage.locator('.ft-summary').waitFor();
       assert.equal(await twinPage.evaluate(()=>document.documentElement.scrollWidth),width);

@@ -1,3 +1,4 @@
+import { maintenanceReader } from './lib/pulse.mjs';
 import { templates, tokens, editTemplate, mailer, externalState, invite, guest } from './lib/paperwork.mjs';
 import watchUpdates from "./suite-restart.cjs";
 import { enableBackup, requestStartupBackup } from './lib/central-backup.mjs';
@@ -27,6 +28,9 @@ const files = new Map([['/sign',['sign.html','text/html']], ['/sign.js',['sign.j
   ['/twin.js',['twin.js','text/javascript']],
   ['/twin-sample.js',['twin-sample.js','text/javascript']],
   ['/twin-view.js',['twin-view.js','text/javascript']],
+  ['/pulse.js',['pulse.js','text/javascript']],
+  ['/pulse-view.js',['pulse-view.js','text/javascript']],
+  ['/pulse.css',['pulse.css','text/css']],
   ['/twin.css',['twin.css','text/css']],
   ['/recovery.js',['recovery.js','text/javascript']],
   ['/decisions.js',['decisions.js','text/javascript']],
@@ -69,6 +73,7 @@ const demoTeam = [['alex','manager',['buyer','receiver']], ['jordan','member',['
 export function buildServer(config) {
   const { demo, origin, home, root } = config;
   const site = demo ? demoSnapshot().site : root ? readSite(root) : null;
+  const pulse=maintenanceReader(config.pulse,site?.site);
   const db = openBoard(home, root);
   const tests = trainingTests();
   let board, accounts, since;
@@ -237,6 +242,14 @@ export function buildServer(config) {
       }
       if (post && !demo && route === '/api/suite-drafts')
         return (await import('./suite-drafts.cjs')).default(req,res,'Workflow',user,input);
+      if (!post && route==='/api/pulse') {
+        requireThat(!demo && user.role==='manager','Manager access required.',403);
+        if (!config.pulse) return send({error:'Maintenance feed disabled on this host.'},409);
+        let feed;
+        try { feed=pulse(); }
+        catch { return send({error:'Maintenance unavailable. Check the site, mapping and availability history.'},409); }
+        return send({feed,workflow:{...records(true),demo:false}});
+      }
       if (!post && ['/api/state','/api/refresh'].includes(route)) {
         const data = records(route === '/api/refresh');
         const team = accounts.list();

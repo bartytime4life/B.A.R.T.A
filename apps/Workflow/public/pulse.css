@@ -1,0 +1,19 @@
+.ops-pulse{font:15px/1.5 system-ui,sans-serif;color:#15383c;overflow-wrap:anywhere;max-width:100%;background:#f8faf9;padding:clamp(10px,2vw,22px);border-radius:16px}
+.ops-pulse *{box-sizing:border-box;min-width:0}
+.ops-pulse .op-header{background:linear-gradient(115deg,#092b35,#08575b);color:white;border-radius:14px;padding:22px}
+.ops-pulse .op-header h2{font:700 clamp(24px,4vw,38px)/1.15 system-ui;letter-spacing:-.04em;color:white;margin:8px 0}
+.ops-pulse .op-header small{letter-spacing:.12em;color:#85efda}
+.ops-pulse p{margin:8px 0;color:inherit}
+.ops-pulse h3{margin:20px 0 8px;font-size:18px;color:inherit}
+.ops-pulse .op-controls{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+.ops-pulse button,.ops-pulse input{padding:10px;border:1px solid #a5bcb9;background:white;color:#104548;max-width:100%;border-radius:8px;font:inherit}
+.ops-pulse button{cursor:pointer;font-weight:600}
+.ops-pulse button[aria-pressed=true]{background:#075e59;color:white}
+.ops-pulse .op-alert,.ops-pulse .op-clear{border-radius:10px;background:#d7f4eb;padding:16px}
+.ops-pulse .op-alert{background:#fff0d5;color:#723a07}
+.ops-pulse [class^=op-] h3{margin-top:0}
+.ops-pulse .op-row{display:grid;grid-template-columns:minmax(90px,1fr) 2fr auto;align-items:center;gap:10px;margin:8px 0;font-size:14px}
+.ops-pulse progress{width:100%;accent-color:#10726c}
+.ops-pulse .op-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}
+.ops-pulse article{background:white;border:1px solid #cedfdb;padding:15px;border-radius:12px;font-size:14px}
+.ops-pulse summary{cursor:pointer;font-weight:650;margin:16px 0}

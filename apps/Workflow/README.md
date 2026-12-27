@@ -326,3 +326,9 @@ snapshot matching your Workflow workspace. No live roster is downloaded.
 For an offline version run `node scripts/twin-demo.mjs`. The resulting
 BARTA-Facility-Twin.html opens locally. See the [facility twin guide](docs/development.md#facility-twin)
 for source ownership, file format, scheduling rules and tests.
+
+### Operations Pulse
+
+In the sample workspace open Orders → Operations Pulse. Report an outage, inspect what would miss its deadline and replay a return after one hour. Use the expandable history to save a review containing the full input snapshot, assumptions and proposals. Keep that file private. Run `node scripts/pulse-demo.mjs` for the offline exercise.
+
+For a local desk see [settings](docs/settings.md). Managers select a current, non-sample facility twin JSON with a future UTC start. The panel refreshes while visible. It compares the original plan with keeping unaffected jobs, home-site dispatch and network replanning. Check each order before acting. Results apply only to the jobs in the snapshot and never update operational records.

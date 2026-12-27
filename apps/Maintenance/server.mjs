@@ -69,7 +69,9 @@ export function build(env,demo=false,web=null) {
   if(!web && !demo) {
     try {
       const {s,rev}=desk.load();
-      if(pin(env,s)) check(desk.save(s,rev),stale);
+      const initialize=!!env.CMMS_PULSE_USERS && s.availability===undefined;
+      if(initialize) s.availability=[];
+      if(pin(env,s) || initialize) check(desk.save(s,rev),stale);
     } catch(e) {desk.close();throw e;}
   }
   const load=()=>desk.load();
@@ -135,6 +137,7 @@ export function build(env,demo=false,web=null) {
       if(!actor) return send({error:'Sign in again.'},401);
       if(post && route==='/api/qwen') return (await import('./local-qwen.cjs')).default(req,res,p);
       const today=day();
+      const canReport=demo || (!web && (env.CMMS_PULSE_USERS||'').split(',').includes(actor));
       if(!post && route==='/state') {
         const {s,rev}=await update(s=>{
           const n=s.jobs.length;
@@ -147,7 +150,7 @@ export function build(env,demo=false,web=null) {
           jobs:s.jobs.map(j=>!j.done && needs.get(j.asset).length?{...j,checks:checks(j,needs.get(j.asset),data,today)}:j),
           training:data && {issue:data.issue,source:data.source,courses:data.courses?.filter(c=>!c.archived),
             people:data.people?.filter(p=>!p.archived).map(p=>p.name)},
-          rev,today,actor,demo,ai:!!env.CMMS_MODEL,wf:!demo && !!env.WF_URL});
+          rev,today,actor,demo,canReport,ai:!!env.CMMS_MODEL,wf:!demo && !!env.WF_URL});
       }
       const {s,rev}=await load();
       // Drafts are files beside the Central backups, which a web host doesn't have.
@@ -164,6 +167,7 @@ export function build(env,demo=false,web=null) {
       if(post && route==='/change') {
         check(Object.keys(p).every(k=>!['password','user'].includes(k)));
         check(p.rev===rev,'Records changed. Refresh before trying again.');
+        if(p.action==='availability') check(canReport,'Availability reporting is disabled for this account.');
         if(p.action==='needs') {
           // Titles come from Training, so the browser only sends course numbers.
           check(Array.isArray(p.courses));
