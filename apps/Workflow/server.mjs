@@ -29,6 +29,8 @@ const files = new Map([['/sign',['sign.html','text/html']], ['/sign.js',['sign.j
   ['/twin.js',['twin.js','text/javascript']],
   ['/twin-sample.js',['twin-sample.js','text/javascript']],
   ['/twin-view.js',['twin-view.js','text/javascript']],
+  ['/forecast.js',['forecast.js','text/javascript']],
+  ['/forecast-view.js',['forecast-view.js','text/javascript']],
   ['/pulse.js',['pulse.js','text/javascript']],
   ['/pulse-view.js',['pulse-view.js','text/javascript']],
   ['/pulse.css',['pulse.css','text/css']],

@@ -334,3 +334,11 @@ In the sample workspace open Orders → Operations Pulse. Report an outage, insp
 For a local desk see [settings](docs/settings.md). Managers select a current, non-sample facility twin JSON with a future UTC start. The panel refreshes while visible. It compares the original plan with keeping unaffected jobs, home-site dispatch and network replanning. Check each order before acting. Results apply only to the jobs in the snapshot and never update operational records.
 
 Try **Supplier +3 days** and **Delay + outage** in the sample. Compare the original plan with the network proposal and expand the history to export a review. See [settings](docs/settings.md) for manager-entered supplier notices checked against verified Purchasing lines. No supplier is contacted.
+
+### Rolling forecast and intervention briefing
+
+Open Orders → Operations Pulse and try **Supplier +3 days**. Business Risk Radar shows the first uncovered component draw, qualifications, machine blocks and customer deadlines. Select a forecast window and check coverage. For a delayed lot enter a verified lead in minutes, including approvals and handling, and an optional USD freight quote. Leave unknowns blank. The illustrative demo uses 480 minutes, $300 freight and $125 per exposed unit. No order is issued. Compare the fixed schedule with the network alternatives before acting.
+
+Use **Keep comparison point** before changing the scenario. Save forecast exports the current forecast. Save review JSON also includes the source and assumptions. Store these privately. The panel retains up to 20 refresh times in memory. Closing it discards the history. Print briefing uses the browser print dialog. Ask BARTA offers preset questions answered from the displayed calculations.
+
+The separate 90-day demo lets you move the day slider, change a delivery delay and restore on-time delivery. Orange cells mark backlog. This training ledger does not extend real schedule coverage. Real future twin snapshots cover at most seven days.
