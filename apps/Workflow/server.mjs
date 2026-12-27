@@ -99,7 +99,7 @@ export function buildServer(config) {
 
   // Read every feed, then bring the task list up to date with it.
   let cache, cachedAt = 0;
-  function records(fresh = false) {
+  function records(fresh = false, projection = false) {
     if (!site) return { site:null, today:siteDate('UTC'), feeds:{}, sales:[] };
     if (cache && (demo || (!fresh && Date.now() - cachedAt < 5000))) return cache;
     cache = null;
@@ -127,7 +127,7 @@ export function buildServer(config) {
     // outdated summary can be recomputed locally without writing to the site.
     const checkedReport = found.state === 'invalid' ? null : stale || !report ? current : report;
     const work = integrate(snapshot,current,{today,since,checkedReport,salesFile:config.salesFile,root:demo ? null : root});
-    board.sync(work);
+    if (!projection) board.sync(work);
     const { name, time_zone } = snapshot.site;
     const feeds = Object.fromEntries(Object.entries(snapshot.feeds).map(([m, f]) =>
       [m, { state:demo ? 'sample' : f.state, records:f.records, latestAt:f.latestAt, issue:f.issues[0] ?? null, types:f.types }]));
@@ -140,6 +140,10 @@ export function buildServer(config) {
       references:work.salesCount, records:csv?.count ?? null, waiting:waiting?.count ?? null, types:[],
       issue:waiting?.state === 'invalid' ? 'Workflow cannot read the list of waiting orders. Open Sales to write it again.' :
         csv?.state === 'invalid' ? 'Replace the Sales CSV with an original export for this site.' : null};
+    if (projection) {
+      const sales=work.sales.map(({id,status,item,due,dispatch})=>({id,status,item,due,dispatch:{remaining:dispatch?.remaining}}));
+      return {site:{site:site.site,time_zone},today,feeds:{desk:feeds.desk,shipping:feeds.shipping},sales};
+    }
     cache = { site:{ site:site.site, name, time_zone }, today, feeds, sales:work.sales };
     cachedAt = Date.now();
     return cache;
@@ -248,7 +252,7 @@ export function buildServer(config) {
         let feed;
         try { feed=pulse(); }
         catch { return send({error:'Maintenance unavailable. Check the site, mapping and availability history.'},409); }
-        return send({feed,workflow:{...records(true),demo:false}});
+        return send({feed,workflow:{...records(true,true),demo:false}});
       }
       if (!post && ['/api/state','/api/refresh'].includes(route)) {
         const data = records(route === '/api/refresh');
