@@ -58,6 +58,10 @@ while the repository variable `SUITE_RELEASES` is `on`. PCs never see a draft un
 
 Try the package yourself with `python release/publish.py`. It writes to `dist/` and publishes nothing.
 
+Before publishing a draft, record the Windows **install** job evidence from the relevant pull request or an approved manual run. A green scheduled or main-branch release run alone is not proof of installation or restore: those runs intentionally skip the full install job. Verify both **Install every app twice** and **Back up and recover with a shared folder** completed successfully. Check that the selected app revisions in the draft correspond to the tested candidate; a draft can contain held-back versions when app checks have not passed. If the evidence does not match, leave the draft unpublished until the candidate has been verified. This is a manual review requirement, not an automatic publishing gate.
+
+The shared-folder restore check is not proof of every data store: it excludes Accounting with shared-folder sign-in, and the launcher helpdesk and marketing databases require separate backup and recovery verification.
+
 ## 3. Move the PCs
 
 Done. The steps stay here for the record, and for a PC that was off during the move.
