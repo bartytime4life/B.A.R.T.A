@@ -65,7 +65,7 @@ test('first account is created locally, then HTTPS sign-in protects every record
   assert.throws(() => buildServer(configuration({ ...env, ...secure })), /first manager/);
   const local = (await start())();
   assert.equal((await local('/api/session')).body.setup, true);
-  for (const path of ['/api/state','/api/refresh','/api/history/1','/api/pulse','/api/executive','/api/execution','/api/forecasts','/api/history-ledger']) await local(path, undefined, 401);
+  for (const path of ['/api/state','/api/refresh','/api/history/1','/api/pulse','/api/executive','/api/execution','/api/forecasts','/api/history-ledger','/api/fabric']) await local(path, undefined, 401);
   for (const path of ['/api/tasks','/api/team','/api/password']) await local(path, { action:'create' }, 401);
   await local('/api/setup', { ...manager, password:'short' }, 400);
   assert.match((await local('/api/setup', manager)).issued, /^workflow_local=/);
@@ -106,6 +106,11 @@ test('members work, viewers read, managers run the team', async t => {
   await member('/api/forecasts',undefined,403);
   await viewer('/api/forecasts',{action:'save'},403);
   assert.deepEqual((await lead('/api/forecasts')).body.history,[]);
+  await member('/api/fabric',undefined,403);
+  await viewer('/api/fabric',{action:'stage'},403);
+  const fabric=(await lead('/api/fabric')).body;
+  assert.ok(fabric.pending>0);
+  await lead('/api/fabric',{login:'manager',version:0,action:'stage',token:'wrong'},409);
   await member('/api/history-ledger',undefined,403);
   await viewer('/api/history-ledger',{action:'preview'},403);
   assert.deepEqual((await lead('/api/history-ledger')).body.events,[]);
@@ -645,4 +650,21 @@ test('only a separate authenticated manager can approve and history survives res
   const next=(await start())();
   await next('/api/login',manager);
   assert.deepEqual((await next(api)).body.decisions,a.body.decisions);
+});
+
+test('reviewed batches survive a session restart and stale retries cannot deliver twice',async t=>{
+  const {start}=workspace(t),client=(await start())(),api='/api/fabric';
+  await client('/api/setup',manager);
+  const post=(action,version)=>({action,version,login:'manager'});
+  const {body:p}=await client(api,post('preview',0));
+  assert.ok(p.pending>0);
+  await client(api,{...post('stage',0),token:p.token});
+  await client(api,post('pause',1));
+  const restored=(await start())();await restored('/api/login',manager);
+  assert.ok((await restored(api)).body.paused);
+  await restored(api,post('resume',2));
+  const {body:sent}=await restored(api,post('advance',3));
+  assert.ok(sent.current);
+  await restored(api,post('advance',3),409);
+  assert.equal((await restored(api)).body.pending,0);
 });

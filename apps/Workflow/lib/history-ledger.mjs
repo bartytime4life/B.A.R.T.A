@@ -1,3 +1,4 @@
+import { fabricHistory } from './fabric.mjs';
 import {hash} from 'node:crypto';
 import {requireThat} from './problem.mjs';
 import {notices} from './supply.mjs';
@@ -35,6 +36,11 @@ function collect(db,site) {
       add(ref+h.version,'decision',h.at,'Workflow · '+d.id+' v'+h.version,d.id+' · '+h.action+' · '+h.state,
         h.version>1?[ref+(h.version-1)]:[],h.actualCents!=null?{costCents:h.actualCents}:{});
     }
+  }
+  for(const r of fabricHistory(db,site)) {
+    add('Sync/'+r.version,'synchronization',r.at,'Workflow integration',
+      r.action+' · '+r.applied+' revisions · '+r.remaining+' pending'+(r.complete?' · checkpoint complete':''),
+      r.version>1?['Sync/'+(r.version-1)]:[]);
   }
   // A PO mentioned by multiple notices retains its earliest attested reference.
   const unique=new Map();

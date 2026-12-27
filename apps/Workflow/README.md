@@ -381,3 +381,9 @@ Configured managers can attach a matching future snapshot, enter whole-dollar qu
 Open Executive Command Center → History. In the fictional year select **First correction**, then compare **As known then** with **As corrected today**. Inspect the dispatch evidence, follow its forecast and order references, and change the reliability window. Generate the offline exercise with `node scripts/executive-demo.mjs BARTA-History.html`.
 
 On a configured site, only managers can preview and accept local Workflow history. Inspect [scope, data contracts, corrections and rollback](docs/research/history.md) first. Imports never revise original forecasts or write to source applications.
+
+## Phase 7I · Integration
+
+Open Executive Command Center → Integration. In the demo, disconnect a simulated facility, introduce a duplicate or conflict, and restore the network. Use `node scripts/executive-demo.mjs BARTA-Integration.html` to create a standalone fictional year.
+
+On a configured site, managers can review local publisher revisions, stage a bounded batch, pause and resume, and compare dispatch counts with a separate customer receivables review file. Read the [integration guide](docs/research/integration.md) before testing. Live synchronization is never started automatically.
