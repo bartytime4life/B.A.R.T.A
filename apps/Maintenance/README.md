@@ -94,7 +94,7 @@ Maintenance works alone. In the [Business Suite](docs/suite.md) it can also hand
 - **The trend is a straight line**, not a failure prediction. A qualified person sets the limits.
 - **Tested** on Windows and Linux by [the checks on every change](https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/maintenance-checks.yml). [What they cover](docs/development.md#what-the-checks-cover).
 
-QR labels use the bundled QRCode sources from qrcode-terminal 0.12.0. See [QR-LICENSE.txt](QR-LICENSE.txt). This app continues the [original industrial plant desk](https://github.com/bartytime4life/Maintenance-), where a separate facilities walkthrough remains.
+QR labels use the bundled QRCode sources from qrcode-terminal 0.12.0. See [QR-LICENSE.txt](QR-LICENSE.txt). This app continues the [original industrial plant desk](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Maintenance), where a separate facilities walkthrough remains.
 
 ### Production availability
 

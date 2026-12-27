@@ -2,7 +2,7 @@
 
 This runs the app on [GoDaddy Node.js Hosting](https://www.godaddy.com/hosting/nodejs), so your team can open it over the internet. Records go in GoDaddy's MySQL database, because files saved on the host can be lost in an update.
 
-1. In the [Node.js Hosting dashboard](https://setup.godaddy.com/nodejs), add an app. Connect this GitHub repository, or upload a ZIP of it without `node_modules`.
+1. In the [Node.js Hosting dashboard](https://setup.godaddy.com/nodejs), add an app. Upload a ZIP of the `apps/Maintenance` folder without `node_modules`. The folder's own files have to be at the top of the ZIP.
 2. Turn on the MySQL database. GoDaddy passes its details to the app.
 3. Add these secrets. The app doesn't start without the first one.
 

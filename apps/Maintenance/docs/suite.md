@@ -2,7 +2,7 @@
 
 ![Maintenance writes a draft, Workflow turns it into a task, and one of six roles reviews it](images/suite-handoffs.png)
 
-Maintenance works alone. With [Workflow](https://github.com/bartytime4life/Workflow) it can also show what the other apps know and give their teams a task. It can also [check a technician's training](#check-training). It has no other direct links.
+Maintenance works alone. With [Workflow](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Workflow) it can also show what the other apps know and give their teams a task. It can also [check a technician's training](#check-training). It has no other direct links.
 
 ## What passes between them
 
@@ -19,11 +19,11 @@ Maintenance keeps its own records. It adds nothing to the suite's shared folder 
 
 It places no orders, posts no receipts or journal entries, changes no production plan and sends no payments. Its spare parts are separate from the stock in Purchasing Manager. Closing a task in Workflow doesn't close the work order, and the other way round.
 
-[Compliance & Safety](https://github.com/bartytime4life/compliance-safety) is part of the suite but has no link here.
+[Compliance & Safety](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/compliance-safety) is part of the suite but has no link here.
 
 ## Connect Workflow
 
-1. Set up [Workflow](https://github.com/bartytime4life/Workflow/blob/main/docs/setup.md) with its shared folder first.
+1. Set up [Workflow](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Workflow/docs/setup.md) with its shared folder first.
 2. In Workflow, make an account just for Maintenance. It must be able to create tasks, so not a viewer.
 3. Give Maintenance these settings, then restart it.
 
@@ -40,7 +40,7 @@ It places no orders, posts no receipts or journal entries, changes no production
 
 ## Check training
 
-Maintenance can warn when the person on a work order isn't qualified in [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training). It only reads, and **it never stops a job**.
+Maintenance can warn when the person on a work order isn't qualified in [Continuing Education & Training](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Continuing-Education-Training). It only reads, and **it never stops a job**.
 
 1. In Training, a manager opens **Account > Add account** and makes an account just for Maintenance, with the role **viewer**.
 2. Give Maintenance these settings, then restart it.
@@ -77,15 +77,15 @@ Type a number such as `SO-…`, `PO-…` or `DS-…` in **Suite record ID** and 
 
 | App | Its job |
 | --- | --- |
-| [Sales](https://github.com/bartytime4life/Sales) | Quotes and orders |
-| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | What to build and what is short |
-| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | Requests, purchase orders and stock |
-| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | The dock |
-| [Accounting](https://github.com/bartytime4life/Accounting) | Bills, invoices and the books |
-| [Operations](https://github.com/bartytime4life/Operations) | Checks that the records agree |
-| [Workflow](https://github.com/bartytime4life/Workflow) | Who does what next |
-| [Compliance & Safety](https://github.com/bartytime4life/compliance-safety) | Incidents, inspections and obligations |
-| [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training) | Who is trained, and until when |
-| [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) | Installs, updates and backs up all of them |
+| [Sales](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Sales) | Quotes and orders |
+| [Production Demand Desk](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/production-demand-desk) | What to build and what is short |
+| [Purchasing Manager](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager) | Requests, purchase orders and stock |
+| [Shipping & Receiving](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving) | The dock |
+| [Accounting](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting) | Bills, invoices and the books |
+| [Operations](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations) | Checks that the records agree |
+| [Workflow](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Workflow) | Who does what next |
+| [Compliance & Safety](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/compliance-safety) | Incidents, inspections and obligations |
+| [Continuing Education & Training](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Continuing-Education-Training) | Who is trained, and until when |
+| [Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) | Installs, updates and backs up all of them |
 
 **Next:** [settings](settings.md) or [uninstall](uninstall.md).
