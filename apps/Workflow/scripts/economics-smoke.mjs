@@ -1,3 +1,4 @@
+import {productionReview,sampleRun} from '../public/production-cost.js';
 // Opt-in sibling test. Both fixtures are synthetic. Align one shipment key to exercise the wire format.
 import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
@@ -49,5 +50,14 @@ try {
   assert.deepEqual([j.sale,j.demand,j.revenue,j.cost,j.profit,j.balance,opening],
     ['SO-1234-abc01234','DS-2002',180000,110000,70000,0,70000]);
   assert.deepEqual(j.gaps,[]);
+  const pack=sampleRun(),r=pack.runs[0];
+  pack.site=file.site;pack.asOf=evidence.asOf;
+  Object.assign(r,{job:1,demand:j.demand,good:4});
+  for(const x of r.rows) x.posting='2/5000';
+  r.rows[5].data.wh=200000;
+  r.rows[7].data.cents=10000;
+  const v=run('economics');
+  const [result]=productionReview(pack,v.economics,v.orders,v.site);
+  assert.deepEqual([result.issues,result.total,result.profit,result.unitCents],[[],110000,70000,27500]);
   console.log('PASS · Ledger to Workflow · 180000 paid, 110000 booked cost, 70000 booked result');
 } finally {db.close();}

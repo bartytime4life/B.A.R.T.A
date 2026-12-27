@@ -1,3 +1,4 @@
+import {productionReview,sampleRun} from './production-cost.js';
 import { executiveCapabilities } from './capabilities.js';
 import { fabricLab, fabricAsk } from './fabric-lab.js';
 
@@ -50,6 +51,60 @@ export function fabricView(parent,data) {
         const trace=add(cell,'details');add(trace,'summary','Check journal entries');
         for(const p of j.lines) add(trace,'p','#'+p.entry+' · '+p.code+' '+p.kind+' · '+cash(p.kind==='Revenue'?-p.cents:p.cents));
         for(const gap of j.gaps) add(cell,'p',gap);
+      }
+      const production=box(panel);
+      add(production,'h3','Production cost review');
+      add(production,'p','Reconcile run costs to existing journal lines. Scrap and rework are included in the total. Collection status is separate.');
+      const result=box(production,'stack');
+      function showCosts(pack) {
+        result.replaceChildren();
+        const orders=data.demo?[{id:'DS-7073',qty:10,fulfilled:10,shipped:10,returned:0}]:v.orders;
+        const runs=productionReview(pack,e,orders,data.demo?'sample':v.site);
+        for(const r of runs) {
+          const card=box(result,'card '+(r.matched?'wx-base':'wx-watch'));
+          add(card,'small',r.id+' · Job '+r.job+' · '+r.demand+' · '+r.method.toUpperCase());
+          add(card,'h3',r.matched?cash(r.unitCents)+' per good unit':'Hold · cost evidence incomplete');
+          add(card,'p',r.good+' good · '+r.scrap+' scrapped · '+r.reworked+' reworked within good units');
+          add(card,'strong',cash(r.total)+' submitted costs · '+(r.matched?cash(r.profit)+' reconciled job result':'Result withheld'));
+          for(const [name,value] of Object.entries(r.breakdown)) {
+            const line=add(card,'div','', 'row');
+            const bar=add(line,'progress');bar.max=r.total;bar.value=value;bar.setAttribute('aria-label',name+' cost share');
+            add(line,'span',name+' · '+cash(value));
+          }
+          add(card,'p','Included quality costs · '+cash(r.scrapCost)+' scrap · '+cash(r.reworkCost)+' rework');
+          for(const issue of r.issues) add(card,'p',issue);
+          const trace=add(card,'details');add(trace,'summary','Inspect resource evidence');
+          for(const x of r.lines) add(trace,'p',x.ref+' · '+x.quantity+' '+x.unit+' · '+cash(x.cents)+
+            (x.burden!=null?' including '+cash(x.burden)+' employer burden':'')+' · '+x.activity+' → '+(x.posting??'Unposted'));
+        }
+        if(runs.length<e.results.length) add(result,'p','Only '+runs.length+' of '+e.results.length+' selected jobs have run records.');
+      }
+      if(data.demo) {
+        const scenario=add(production,'select');scenario.setAttribute('aria-label','Production evidence');
+        for(const label of ['Reviewed FIFO','Average valuation','Missing energy']) add(scenario,'option',label);
+        scenario.onchange=()=>{
+          const pack=sampleRun();
+          if(scenario.selectedIndex===1) pack.method='average';
+          if(scenario.selectedIndex===2) pack.runs[0].rows=pack.runs[0].rows.filter(x=>x.kind!=='energy');
+          showCosts(pack);
+        };
+        scenario.onchange();
+      } else {
+        const picker=add(add(production,'label','Local run evidence · JSON '),'input');
+        picker.type='file';picker.accept='.json';
+        add(production,'p','Run evidence stays in this browser view. Refresh to clear it.');
+        let generation=0;
+        picker.onchange=async()=>{
+          const rev=++generation,f=picker.files[0];result.replaceChildren();
+          if(!f) return;
+          if(f.size>900000) return add(result,'p','Select a smaller run file.');
+          try {
+            const text=await f.text();
+            if(rev===generation) showCosts(JSON.parse(text));
+          } catch(err) {
+            if(rev===generation) {result.replaceChildren();add(result,'p',err instanceof SyntaxError?'Check run JSON.':err.message);}
+          }
+        };
       }
       const lab=add(panel,'details');
       add(lab,'summary','Model additional overhead and a cost reduction');
@@ -292,7 +347,7 @@ function economicsSample() {
     bills:[{id:'B-81',due:'2027-01-09',cents:245000}],
     receipts:[{id:'INV-73',due:'2027-01-05',cents:85000}],
     results:[{job:17,sale:'SO-7012-abc01234',demand:'DS-7073',invoices:['INV-73'],balance:85000,
-      revenue:185000,cost:142000,profit:43000,gaps:['Partial payment · verify remaining collection'],
+      revenue:185000,cost:142000,profit:43000,gaps:['Customer balance outstanding'],
       lines:[{entry:73,code:'4000',kind:'Revenue',cents:-185000},
         {entry:74,code:'5000',kind:'Expense',cents:112000},{entry:75,code:'6200',kind:'Expense',cents:30000}]}]};
 }
