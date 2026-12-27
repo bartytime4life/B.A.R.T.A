@@ -121,6 +121,14 @@ export function runFloor(parent,data) {
   }
   function crewCard(c,crew,run) {
     const section=box(c);
+    if(crew.proof) {
+      const proof=run?.logs.findLast(l=>l.resources)?.resources??crew.proof;
+      el(section,'strong','Last resource review · '+new Date(proof.review).toISOString());
+      el(section,'p','Maintenance #'+proof.through+' · Purchasing #'+proof.revision+' · '+proof.qty+' in '+crew.stock.bin+' · '+proof.matched+' matched across this lot');
+      for(const m of run?.materials??[]) el(section,'p','Purchasing issue job '+m.ref+' · '+m.units+' '+crew.stock.unit);
+      if(proof.issues) el(section,'p','Matched physical issues · FIFO $'+(-proof.issues.reduce((n,i)=>n+i.fifo,0)/100).toFixed(2)+' · average $'+(-proof.issues.reduce((n,i)=>n+i.average,0)/100).toFixed(2));
+      if(run?.state==='Paused') el(section,'p','Review the interruption and renew clearance before restart.');
+    }
     el(section,'small','Crew window · '+crew.review);
     el(section,'p',new Date(crew.start).toISOString()+' → '+new Date(crew.end).toISOString());
     for(const t of crew.team) el(section,'p',t.operator+' → '+t.asset+' · '+t.skill);
@@ -170,7 +178,7 @@ export function runFloor(parent,data) {
       if(!data.demo) {
         const rec=(action,label,fields)=>record(c,r,action,label,fields);
         if(['Planned','Ready','Paused'].includes(r.state)) rec('clear','Confirm clearance (local expiry)',{clearance:'text',until:'datetime-local'});
-        if(['Ready','Paused'].includes(r.state)) rec('start','Start interval');
+        if(['Ready','Paused'].includes(r.state)&&r.until&&(!r.crew?.proof||!r.expired)) rec('start','Start interval');
         if(['Planned','Ready'].includes(r.state)&&!r.intervals.length) rec('cancel','Cancel plan');
         if(r.state==='Running') {
           rec('pause','Pause interval');
@@ -237,6 +245,15 @@ export function runFloor(parent,data) {
       first.fields.crew={review:'Simulated shift',start,end:start+4*3600000,
         team:[{operator:'OP-21',asset:'M-1',skill:'Forming'},{operator:'OP-22',asset:'M-2',skill:'Finishing'}],
         stock:{sku:'STEEL',lot:'LOT-43',perUnit:1,opening:20,reserve:12}};
+      const crew=first.fields.crew;
+      Object.assign(crew.stock,{bin:'Plant/B',unit:'each',trace:'TRC-1'});
+      crew.proof={through:4,revision:10,review:start,qty:20,matched:0};
+      events[4].reason='M-2 outage · pause both stations';
+      events.splice(5,0,{...events[1],at:events[5].at,key:'demo-renew',reason:'M-2 returned · renewed clearance',
+        resources:{through:6,revision:11,review:events[5].at,qty:14,matched:6}});
+      events[8].resources={through:6,revision:12,review:events[8].at,qty:9,matched:11,
+        issues:[{fifo:-30000,average:-29400},{fifo:-25000,average:-24500}]};
+      events[8].reason='Simulated Purchasing issues matched · inspect';
       events.forEach((x,i)=>x.seq=i+1);
     }
     step=Math.max(1,Math.min(step,events.length));
@@ -248,7 +265,7 @@ export function runFloor(parent,data) {
   button(actions,'First event',()=>{step=1;replay();});
   button(actions,'Back one',()=>{step--;replay();});
   button(actions,'Next event',()=>{step++;replay();});
-  button(actions,'Review hold',()=>{step=scenario.selectedIndex===2?9:11;replay();});
+  button(actions,'Review hold',()=>{step=scenario.selectedIndex===2?10:11;replay();});
   button(actions,'Finish shift',()=>{step=14;replay();});
   replay();
 }

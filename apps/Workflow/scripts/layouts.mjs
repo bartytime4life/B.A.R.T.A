@@ -394,6 +394,7 @@ async function exercise(width, height) {
         await press('Finish shift');
         await desk.getByText(/11 consumed · 0 reserved/).waitFor();
         await desk.getByText(/4.00 labor hours/).waitFor();
+        await desk.getByText(/Matched physical issues · FIFO .550.00/).waitFor();
         assert.equal(await desk.evaluate(()=>document.documentElement.scrollWidth),width);
         await desk.screenshot({path:out+'production-'+suffix+width+'.png',fullPage:true});
         await press('Integration');

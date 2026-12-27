@@ -18,6 +18,8 @@ export function prepareRuns(plan,db,movements,jobs,register=null) {
     AND status IN ('approved','paid') AND payday<=?
     AND NOT EXISTS(SELECT 1 FROM runs v WHERE v.reverses=r.id)`);
   const runs=plan.runs.map(r=>{
+    const work=register?.runs.find(x=>x.id===r.id);
+    if(work?.crew?.proof) need(work.state==='Complete'&&crewPay.has(r.id)&&work.materials.length===r.rows.filter(x=>x.kind==='material').length);
     const rows=r.rows.map(({ref,kind,activity,posting,data})=>{
       let d=data;
       if(kind==='labor'&&data.crew) d=crewPay.get(r.id);
@@ -43,6 +45,13 @@ export function prepareRuns(plan,db,movements,jobs,register=null) {
         const m=one(movements.filter(x=>x.sku===sku&&x.time===time&&x.bin===bin));
         need(typeof time==='string'&&Number.isFinite(Date.parse(time))&&new Date(time).toISOString().slice(0,10)<=plan.asOf&&
           m.reason?.startsWith('Issue · ')&&!m.transfer&&m.delta<0);
+        if(work?.crew?.proof) {
+          const stock=work.crew.stock;
+          const issue=one(work.logs.find(l=>l.action==='inspect').resources.issues.filter(i=>i.ref===ref));
+          need(m.job===ref&&m.issued===true&&m.trace===stock.trace&&bin===stock.bin&&m.lot===stock.lot&&sku===stock.sku&&
+            time===issue.time&&issue.fifo===m.cost.fifo&&issue.average===m.cost.average&&
+            one(work.materials.filter(x=>x.ref===ref)).units===-m.delta);
+        }
         use(JSON.stringify([sku,time,bin]));
         d={sku,delta:m.delta,cost:{fifo:m.cost.fifo,average:m.cost.average},estimated};
       } else if(kind==='maintenance') {
