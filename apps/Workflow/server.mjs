@@ -1,3 +1,4 @@
+import { forecastRegister } from './lib/forecast-register.mjs';
 import { executionRegister, executionBasis } from './lib/execution-store.mjs';
 import { executiveRecords } from './lib/executive.mjs';
 import { openLines, notices } from './lib/supply.mjs';
@@ -38,7 +39,7 @@ const files = new Map([['/sign',['sign.html','text/html']], ['/sign.js',['sign.j
   ['/investment.js',['investment.js','text/javascript']],
   ['/recovery-worker.js',['recovery-worker.js','text/javascript']],
   ['/recovery-view.js',['recovery-view.js','text/javascript']],
-  ...['execution','execution-board','execution-outcomes','execution-replay'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']]),
+  ...['weather','prevent','prevent-worker','backtest','month','execution','execution-board','execution-outcomes','execution-replay'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']]),
   ['/execution.css',['execution.css','text/css']],
   ['/executive',['executive.html','text/html']],
   ['/executive.css',['executive.css','text/css']],
@@ -73,7 +74,7 @@ async function body(req) {
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    requireThat(size <= (req.url === '/api/suite-drafts' ? 1048576 : 64 * 1024), 'Request too large.', 413);
+    requireThat(size <= (['/api/suite-drafts','/api/forecasts'].includes(req.url) ? 1048576 : 64 * 1024), 'Request too large.', 413);
     chunks.push(chunk);
   }
   let value;
@@ -270,6 +271,17 @@ export function buildServer(config) {
       }
       if (post && !demo && route === '/api/suite-drafts')
         return (await import('./suite-drafts.cjs')).default(req,res,'Workflow',user,input);
+      if (route==='/api/forecasts') {
+        requireThat(!demo && site && user.role==='manager','Configured manager access required.',403);
+        const load=()=>{
+          requireThat(config.pulse||config.supply,'Enable a planning feed.',409);
+          const feed=config.pulse?pulse():{sample:false,workspace:site.site,now:Date.now(),
+            equipmentDisabled:true,events:[],through:0,assets:{}};
+          return {feed,workflow:{...records(true,true,config.pulse?feed:null),demo:false}};
+        };
+        const run=()=>forecastRegister(db,site.site,user.login,input,load);
+        return send(post?board.transaction(run):run());
+      }
       if (route==='/api/execution') {
         requireThat(user.role==='manager','Manager access required.',403);
         requireThat(site,'Connect a Workflow site first.',409);

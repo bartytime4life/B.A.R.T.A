@@ -114,6 +114,7 @@ export function executionBoard(parent,{login,people=[],proposal,demo,transport})
     const limit=cash(g,'Review limit',seed.limitCents,true);
     const date=(p,label,value)=>field(p,label,value?.slice(0,16),'datetime-local');
     const expires=date(g,'Approval expires · UTC',seed.expires);
+    if(seed.reviewBy) node(form,'p','Approve by '+stamp(seed.reviewBy)+'. Recalculate if missed.');
     const readMetrics=metrics(form,seed.predictedMetrics);
     node(form,'h4','Coordinated tasks');
     node(form,'p','Use a unique task ID. List dependency IDs separated by commas. Every dependency requires verification.');
@@ -141,7 +142,7 @@ export function executionBoard(parent,{login,people=[],proposal,demo,transport})
     submit(form,'Submit for review',()=>request({action:revision?'revise':'propose',id:id.value.trim(),version:revision?seed.version:0,
       title:title.value.trim(),source:source.value.trim(),goal:quantity(goal),expires:new Date(expires.value+'Z').toISOString(),
       baselineUnits:quantity(baseline),marginCents:amount(margin),projectedCents:amount(spend),limitCents:amount(limit),
-      predictedMetrics:readMetrics(),tasks:[...rows.values()].map(read=>read())}));
+      reviewBy:seed.reviewBy,predictedMetrics:readMetrics(),tasks:[...rows.values()].map(read=>read())}));
   }
   function sample() {
     const after=h=>new Date(Date.now()+h*3600000).toISOString();
@@ -214,6 +215,7 @@ export function executionBoard(parent,{login,people=[],proposal,demo,transport})
     node(head,'h3',d.title);
     node(head,'p','Proposed by '+d.proposer+(d.approver?' · approved by '+d.approver:'')+' · expires '+stamp(d.expires));
     node(head,'strong',d.goal+' on-time units · '+money(d.projectedCents)+' projected / '+money(d.limitCents)+' limit');
+    if(d.reviewBy) node(head,'p','Schedule decision cutoff '+stamp(d.reviewBy));
     const progress=node(head,'progress');progress.max=d.tasks.length;progress.value=done;
     progress.setAttribute('aria-label','Verified tasks');
     node(head,'span',done+' of '+d.tasks.length+' tasks verified');

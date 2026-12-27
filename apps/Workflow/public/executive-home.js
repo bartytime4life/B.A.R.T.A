@@ -1,3 +1,5 @@
+import { weatherPanel } from './weather.js';
+import { monthPanel } from './month.js';
 import { executionBoard } from './execution-board.js';
 import { outcomeReport } from './execution-outcomes.js';
 import { executionStory, executionProposal, offlineRegister } from './execution-replay.js';
@@ -105,7 +107,7 @@ function drawDesk(data,ctx) {
   let step=0,model=executiveModel(data,ctx),view='Overview',selected='',query='',depth=1;
   let proposal=null;
   const transport=exerciseData?offlineRegister():null;
-  const tabs=['Overview','Decisions','Facilities','Evidence','Recovery','Execution',...(data.demo?['Replay']:[]),'Suite','Briefing'];
+  const tabs=['Overview','Prevention','Decisions','Facilities','Evidence','Recovery','Execution',...(data.demo?['Replay','30-day lab']:[]),'Suite','Briefing'];
   const scenes=[
     'Check the original plan. Six units already miss their commitment.',
     'PO-51 slips by 72 hours. Trace the material to customer orders.',
@@ -208,6 +210,7 @@ function drawDesk(data,ctx) {
     if(['Overview','Briefing'].includes(view)) {
       if(view==='Overview') {
         const links=exBox(p,'row');
+        actEx(links,'Explore early warnings →',()=>jump('Prevention'));
         actEx(links,'Review assignments →',()=>jump('Execution'));
         if(data.demo) actEx(links,'Run 15-stage exercise →',()=>jump('Replay'));
       }
@@ -319,6 +322,15 @@ function drawDesk(data,ctx) {
       }});
     }
     if(!ctx&&['Facilities','Recovery'].includes(view)) ex(p,'p','Attach a future planning snapshot above to enable this view.');
+    if(view==='30-day lab'&&data.demo) monthPanel(p);
+    if(view==='Prevention') weatherPanel(p,ctx,data,prediction,(x,deadline)=>{
+      proposal=executionProposal(x,data.login||'alex',Date.now(),ctx.basis);
+      if(deadline) {
+        proposal.source+= ' · schedule cutoff '+deadline;
+        if(!data.demo) proposal.reviewBy=deadline;
+      }
+      jump('Execution');
+    },trace);
     if(view==='Execution') {
       if(exerciseData) ex(p,'p','Offline practice · Decisions stay in this tab until you reload.');
       executionBoard(p,{login:data.login||'alex',demo:data.demo,transport,proposal});

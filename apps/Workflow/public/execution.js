@@ -99,6 +99,10 @@ export function executeDecision(previous,c,actorLogin,now) {
   let d;
   if(action==='propose'||action==='revise') {
     d=decisionProposal(c,actor,at);
+    if(c.reviewBy!=null || previous?.reviewBy) {
+      d.reviewBy=decisionTime(previous?.reviewBy??c.reviewBy);
+      decisionCheck(at<=d.reviewBy,'Decision window closed. Recalculate a new plan.');
+    }
     // Preserve the full approved scope across later revisions.
     receipt.plan=structuredClone(d);
   } else {
@@ -109,6 +113,7 @@ export function executeDecision(previous,c,actorLogin,now) {
     if(at>=d.expires) decisionCheck(['expire','cancel','invalidate'].includes(action),'Authorization expired. Revise the plan.');
     switch(action) {
       case 'approve':
+        decisionCheck(!d.reviewBy||at<=d.reviewBy,'Decision window closed. Recalculate a new plan.');
         decisionCheck(pending && actor!==d.proposer,'A different manager must approve a pending proposal.');
         decisionCheck(d.projectedCents<=d.limitCents,'Projected cost exceeds the approval limit.');
         d.state='approved';d.approver=actor;
