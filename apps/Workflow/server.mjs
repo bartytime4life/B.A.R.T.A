@@ -1,3 +1,4 @@
+import { executiveRecords } from './lib/executive.mjs';
 import { openLines, notices } from './lib/supply.mjs';
 import { maintenanceReader } from './lib/pulse.mjs';
 import { templates, tokens, editTemplate, mailer, externalState, invite, guest } from './lib/paperwork.mjs';
@@ -36,6 +37,11 @@ const files = new Map([['/sign',['sign.html','text/html']], ['/sign.js',['sign.j
   ['/investment.js',['investment.js','text/javascript']],
   ['/recovery-worker.js',['recovery-worker.js','text/javascript']],
   ['/recovery-view.js',['recovery-view.js','text/javascript']],
+  ['/executive',['executive.html','text/html']],
+  ['/executive.css',['executive.css','text/css']],
+  ['/executive-home.js',['executive-home.js','text/javascript']],
+  ['/executive-model.js',['executive-model.js','text/javascript']],
+  ['/capabilities.js',['capabilities.js','text/javascript']],
   ['/pulse.js',['pulse.js','text/javascript']],
   ['/pulse-view.js',['pulse-view.js','text/javascript']],
   ['/recovery-lab.css',['recovery-lab.css','text/css']],
@@ -261,6 +267,19 @@ export function buildServer(config) {
       }
       if (post && !demo && route === '/api/suite-drafts')
         return (await import('./suite-drafts.cjs')).default(req,res,'Workflow',user,input);
+      if (!post && route==='/api/executive') {
+        requireThat(user.role==='manager','Manager access required.',403);
+        requireThat(site,'Connect a Workflow site first.',409);
+        const snapshot=demo?demoSnapshot():readSnapshot(root);
+        requireThat(snapshot.site.site===site.site,'Reconnect the original workspace.',409);
+        const ownership=executiveRecords(snapshot,user,demo);
+        // Board.list schedules recurring tasks. This view must be observational.
+        const tasks=db.prepare("SELECT id,title,duty,due,severity,app,refs FROM tasks WHERE state='open' AND listed=1 ORDER BY due IS NULL,due,id").all()
+          .map(t=>({...t,refs:JSON.parse(t.refs)}));
+        const feeds=Object.entries(snapshot.feeds).map(([id,f])=>({id,state:f.state,latest:f.latestAt??null}));
+        return send({version:1,demo:!!demo,login:user.login,site:site.site,name:site.name,
+          today:demo?'2026-12-22':siteDate(site.time_zone),checked:Date.now(),tasks,feeds,...ownership});
+      }
       if (post && route==='/api/pulse-supply') {
         requireThat(!demo && site && config.supply && user.role==='manager','Supplier planning unavailable.',403);
         const {inbound}=records(true,true);

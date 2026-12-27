@@ -40,6 +40,13 @@ function build(app) {
   text.append(make('h3', '', app.name), make('p', 'about', app.about));
   const note = make('p', 'note');
   text.append(note);
+  const executive=app.id==='workflow'?make('a','','Executive Command Center'):null;
+  if(executive) {
+    executive.hidden=true;
+    executive.target='_blank';
+    executive.rel='noopener';
+    text.append(executive);
+  }
   const state = make('p', 'state');
   const actions = make('div', 'actions');
   const button = make('button', 'button');
@@ -52,7 +59,7 @@ function build(app) {
   more.append(make('summary', '', 'What the app said'), output);
   item.append(text, state, actions, more);
   button.addEventListener('click', () => act(button.dataset.action, app.id));
-  return { item, note, state, button, link, more, output };
+  return { item, note, state, button, link, more, output, executive };
 }
 
 // Update a row in place, so a refresh never takes focus away from a button.
@@ -77,6 +84,11 @@ function paint(row, app) {
   row.button.disabled = !connected || app.state === 'stopping' || waiting.has(app.id) || waiting.has('all');
 
   const url = app.state === 'running' ? app.url : app.state === 'absent' ? app.repository : null;
+  if(row.executive) {
+    row.executive.hidden=app.state!=='running'||!url;
+    if(row.executive.hidden) row.executive.removeAttribute('href');
+    else row.executive.href=new URL('/executive',url).href;
+  }
   row.link.hidden = !url;
   if (url) row.link.href = url; else row.link.removeAttribute('href');
   put(row.link, app.state === 'absent' ? 'Get it' : 'Open');
