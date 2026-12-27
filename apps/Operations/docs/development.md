@@ -44,7 +44,7 @@ The optional `sourceDigest` fingerprints the site, report date, four feeds and e
 | `scripts/` | Sample files, browser checks, pictures, wiki and the size test |
 | `test/` | Automated tests and captured files from the real apps |
 
-`suite-drafts.cjs`, `suite-restart.cjs`, `disk-drafts.js`, `restart-client.js`, `central-backup.cjs`, `install-backup.cjs`, the `Ensure-*.ps1` scripts, `Install-Backup.ps1` and `CentralStorage.zip` are shared across the suite. Change them in [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup), not here.
+`suite-drafts.cjs`, `suite-restart.cjs`, `disk-drafts.js`, `restart-client.js`, `central-backup.cjs`, `install-backup.cjs`, the `Ensure-*.ps1` scripts, `Install-Backup.ps1` and `CentralStorage.zip` are shared across the suite. Change them in [Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup), not here.
 
 ## Run the tests
 
@@ -64,7 +64,7 @@ npm run test:browser
 
 They walk through the sample at 1440×900, 1024×768, 768×1024, 390×844 and 320×640, and save screenshots to `dist/layouts`.
 
-**The whole suite.** Sales has a [test](https://github.com/bartytime4life/Sales/blob/main/docs/development.md#run-the-checks) that sends one order through the real code of every app, Operations included.
+**The whole suite.** Sales has a [test](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/development.md#run-the-checks) that sends one order through the real code of every app, Operations included.
 
 **Size.** `node scripts/size.mjs` times a refresh as a site grows. [Results](verification.md#size-test)
 
@@ -76,7 +76,7 @@ The checks follow [reconciliation.json](alignment/reconciliation.json) in the sh
 
 1. Change the code in `src` and add a test with made-up records.
 2. Update [The 23 checks](checks.md) and the help page. A test compares the page with the code.
-3. Update Workflow. It carries an unchanged copy of `src` and the contract, pinned to a commit in its [docs/operations.md](https://github.com/bartytime4life/Workflow/blob/main/docs/operations.md). Its own tests do not notice when that copy is old.
+3. Update Workflow. It carries an unchanged copy of `src` and the contract, pinned to a commit in its [docs/operations.md](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Workflow/docs/operations.md). Its own tests do not notice when that copy is old.
 4. Keep `operations.report/1` compatible. Sales and Workflow read the saved summary.
 
 **Changing the contract** means a new version and matching changes in every app. [The contract's own steps](alignment/README.md#changing-the-spec) cover that. A test here fails if a file no longer matches its checksum.
@@ -110,11 +110,7 @@ The pictures and the brief come from the sample business and the app's own repor
 
 ## The wiki
 
-The [wiki](https://github.com/bartytime4life/Operations/wiki) holds the same guides with a sidebar. The **Publish wiki** workflow rebuilds it when `docs` changes on `main`. To run it by hand, open **Actions → Publish wiki** and choose **Run workflow**.
-
-Edit the guides here and not on the wiki, because the next update replaces those pages. Pages you add to the wiki under other names stay.
-
-A page's address follows its title in `scripts/wiki.mjs`. Keep the titles steady, because renaming one leaves the old page behind and breaks links to it. In a fork, turn on **Wikis** under **Settings → General → Features** and save a first page before the workflow can publish.
+B.A.R.T.A publishes no wiki, so readers use the guides in `docs`. `npm run wiki` still builds the pages in `dist/wiki`, which checks every link on the way.
 
 ## What reaches a client's PC
 

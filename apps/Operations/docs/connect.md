@@ -69,10 +69,10 @@ Then finish each app's own setup and turn on sharing where it asks for it:
 
 | App | Setting | In the app |
 | --- | --- | --- |
-| [Purchasing](https://github.com/bartytime4life/purchasing-manager) | `PURCHASING_DATA_ROOT` | In a new installation, choose **Empty workspace**. A **Demo workspace** shares nothing. Then look in **Settings** for sharing errors. |
-| [Demand Desk](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/connect-apps.md) | `DESK_DATA_ROOT` | Save the Week 1 Monday, then **Settings → Export files → Turn on**. One desk can share per site, and **that choice is permanent**. |
-| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | `SHIPPING_DATA_ROOT` | Create the first account. After that it shares each arrival and shipment by itself. |
-| [Ledger](https://github.com/bartytime4life/Accounting), online edition | `LEDGER_DATA_ROOT` | Create an account and a company, then **Settings → Purchasing Manager → Read orders**. This shares bills and payments for those orders. For [R17](checks.md#shipping), also choose **Settings → Shipping & Receiving → Share customers and read shipments**. |
+| [Purchasing](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager) | `PURCHASING_DATA_ROOT` | In a new installation, choose **Empty workspace**. A **Demo workspace** shares nothing. Then look in **Settings** for sharing errors. |
+| [Demand Desk](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/production-demand-desk/docs/connect-apps.md) | `DESK_DATA_ROOT` | Save the Week 1 Monday, then **Settings → Export files → Turn on**. One desk can share per site, and **that choice is permanent**. |
+| [Shipping & Receiving](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving) | `SHIPPING_DATA_ROOT` | Create the first account. After that it shares each arrival and shipment by itself. |
+| [Ledger](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting), online edition | `LEDGER_DATA_ROOT` | Create an account and a company, then **Settings → Purchasing Manager → Read orders**. This shares bills and payments for those orders. For [R17](checks.md#shipping), also choose **Settings → Shipping & Receiving → Share customers and read shipments**. |
 
 Good to know:
 
@@ -83,7 +83,7 @@ Good to know:
 - **Link old receipts in Purchasing.** If goods were received before Shipping recorded the arrival, choose **Link receipt** in Purchasing. A match made inside Shipping stays inside Shipping, and Operations keeps asking about it.
 - **Mark what is not for production.** Tick **Not for production** on orders for things like office supplies. Otherwise Operations asks which material need they belong to.
 
-Sales reaches the others through Demand Desk. [Its guide](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md) covers that step.
+Sales reaches the others through Demand Desk. [Its guide](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/companions.md) covers that step.
 
 ## 3. Tell Operations
 

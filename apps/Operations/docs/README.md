@@ -52,8 +52,8 @@ The numbers come from the fictional bicycle maker built into the app. [More char
 
 ## Try it in two minutes
 
-1. [Download Operations](https://github.com/bartytime4life/Operations/archive/refs/heads/main.zip). On Windows, right-click the ZIP, choose **Properties**, tick **Unblock** and select **OK**.
-2. Extract it. Double-click **Demo.cmd** on Windows, or run `node server.mjs --demo` on Linux with Node.js 24 or newer.
+1. [Download Operations](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip). On Windows, right-click the ZIP, choose **Properties**, tick **Unblock** and select **OK**.
+2. Extract it and open its `apps/Operations` folder. Double-click **Demo.cmd** on Windows, or run `node server.mjs --demo` on Linux with Node.js 24 or newer.
 3. Open [127.0.0.1:4350](http://127.0.0.1:4350/) and follow the [two-minute review](tour.md#try-it-yourself-a-two-minute-review).
 
 It needs no account and saves nothing. When you are ready, [install it for real](install.md).
@@ -65,6 +65,6 @@ It needs no account and saves nothing. When you are ready, [install it for real]
 
 ## Ask a question
 
-Open an [issue on GitHub](https://github.com/bartytime4life/Operations/issues). Issues are public, so leave out names, prices and screenshots of your own records. The sample data is a good way to show a problem.
+Open an [issue on GitHub](https://github.com/bartytime4life/B.A.R.T.A/issues). Issues are public, so leave out names, prices and screenshots of your own records. The sample data is a good way to show a problem.
 
 For setup help or a version for your business, contact [Barta AI Solutions](https://bartaaisolutions.com).

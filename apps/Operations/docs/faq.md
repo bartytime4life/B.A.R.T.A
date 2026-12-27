@@ -68,7 +68,7 @@ No. The page fits a narrow window on the PC, but the PC is the only place it ans
 No. Select **Refresh** to read the files again. You decide when the picture changes.
 
 **Can I mark an item as done?**
-No. It goes away when the records agree. If you want tasks with owners and notes, [Workflow](https://github.com/bartytime4life/Workflow) turns the items into a task list.
+No. It goes away when the records agree. If you want tasks with owners and notes, [Workflow](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Workflow) turns the items into a task list.
 
 **Is it quick enough for years of records?**
 On a 4-core Linux test machine, a refresh read and checked 20,000 record changes in about half a second and 40,000 in about a second. Windows opens many small files more slowly, so expect it to take longer there. [How that was measured](verification.md#size-test)
@@ -82,6 +82,6 @@ US dollars only.
 The code is public so you can read it, but the repository does not include a license yet and sets no price. [Ask first](https://bartaaisolutions.com) about using it in your business, reusing it or changing it.
 
 **Who built it, and who helps me?**
-[Barta AI Solutions](https://bartaaisolutions.com). Get in touch there about setup or a version for your business. For a public question about the software, open an [issue](https://github.com/bartytime4life/Operations/issues) without any of your own data.
+[Barta AI Solutions](https://bartaaisolutions.com). Get in touch there about setup or a version for your business. For a public question about the software, open an [issue](https://github.com/bartytime4life/B.A.R.T.A/issues) without any of your own data.
 
 **Next:** [try the sample](install.md#try-the-sample) or [see what it takes to install](install.md).

@@ -67,6 +67,6 @@ On Windows, a normal start also asks the backup app to run. [Settings](settings.
 
 The shared file format is [contract 0.2.3](alignment/README.md), and Operations also reads older 0.2 files. An older Shipping version may share arrivals and shipments without the links that returns need. [Tests against the real apps](verification.md) records which versions were run together.
 
-The format was agreed in [Demand Desk #24](https://github.com/bartytime4life/production-demand-desk/pull/24), [Ledger #45](https://github.com/bartytime4life/Accounting/pull/45) and [Purchasing #20](https://github.com/bartytime4life/purchasing-manager/pull/20). [Shipping #2](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/pull/2) and older 0.2 files still work. Never edit a site's version or a manifest to turn a feature on.
+The format was agreed in [Demand Desk #24](https://github.com/bartytime4life/B.A.R.T.A/commit/baf1a6fe84640bffac58b10fd1d98629ba6795b5), [Ledger #45](https://github.com/bartytime4life/B.A.R.T.A/commit/1bb512717f682c4ab0de886568b39f7fd99a26d4) and [Purchasing #20](https://github.com/bartytime4life/B.A.R.T.A/commit/3737f653f0ec065798caa0a462ef5d92a434cfa2). [Shipping #2](https://github.com/bartytime4life/B.A.R.T.A/commit/8f83ad95d2afa664adc9e85e40f13f9f9a05f1ea) and older 0.2 files still work. Never edit a site's version or a manifest to turn a feature on.
 
 **Next:** [what each check means](checks.md) or [connect your site](connect.md).

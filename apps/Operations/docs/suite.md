@@ -11,14 +11,14 @@ Operations is one of eight apps that work together. Each does one job and keeps 
 
 | App | Its job | What Operations gets from it |
 | --- | --- | --- |
-| [Sales](https://github.com/bartytime4life/Sales) | Quotes and customer orders | The order number, passed on by Demand Desk, so you can search for SO-1002 |
-| [Demand Desk](https://github.com/bartytime4life/production-demand-desk) | The production plan, material needs and finished goods | Sales, forecasts, material requirements and the returns it has counted |
-| [Purchasing](https://github.com/bartytime4life/purchasing-manager) | Requests, purchase orders, receipts and purchased stock | Vendors, items, stock by bin, requests, purchase orders and receipts |
-| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | The dock: arrivals, shipments and returns | Arrivals, shipments and both kinds of return |
-| [Ledger](https://github.com/bartytime4life/Accounting) | Bills, invoices, payments and the books | Vendor bills for shared orders, whether they are paid, and each payment. Also [a summary of its books](checks.md#what-ledger-says-about-its-books) |
+| [Sales](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Sales) | Quotes and customer orders | The order number, passed on by Demand Desk, so you can search for SO-1002 |
+| [Demand Desk](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/production-demand-desk) | The production plan, material needs and finished goods | Sales, forecasts, material requirements and the returns it has counted |
+| [Purchasing](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager) | Requests, purchase orders, receipts and purchased stock | Vendors, items, stock by bin, requests, purchase orders and receipts |
+| [Shipping & Receiving](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving) | The dock: arrivals, shipments and returns | Arrivals, shipments and both kinds of return |
+| [Ledger](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting) | Bills, invoices, payments and the books | Vendor bills for shared orders, whether they are paid, and each payment. Also [a summary of its books](checks.md#what-ledger-says-about-its-books) |
 | **Operations** | Compares the four apps above | |
-| [Workflow](https://github.com/bartytime4life/Workflow) | A task list for the team | Nothing. It turns what Operations finds into tasks |
-| [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) | The Windows installer, updates and daily backups | Nothing. It keeps the apps current and backed up |
+| [Workflow](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Workflow) | A task list for the team | Nothing. It turns what Operations finds into tasks |
+| [Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) | The Windows installer, updates and daily backups | Nothing. It keeps the apps current and backed up |
 
 ## Start with the apps you have
 
@@ -102,9 +102,9 @@ Sales, Workflow and Purchasing have a shortcut that opens Operations at [127.0.0
 
 | Topic | Guide |
 | --- | --- |
-| Setting up all the apps together | [Connect the apps](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md), in Sales |
-| Turning on sharing in Demand Desk | [Connect your apps](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/connect-apps.md), in Demand Desk |
-| Installer, updates and backups | [Business Suite for Windows](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/suite/README.md), in Central Storage Backup |
+| Setting up all the apps together | [Connect the apps](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/companions.md), in Sales |
+| Turning on sharing in Demand Desk | [Connect your apps](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/production-demand-desk/docs/connect-apps.md), in Demand Desk |
+| Installer, updates and backups | [Business Suite for Windows](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/suite/README.md), in Central Storage Backup |
 | The shared file format | [Alignment contract](alignment/README.md) |
 
 **Next:** [connect your site](connect.md) or [install the suite](install.md).
