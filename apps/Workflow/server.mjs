@@ -42,7 +42,7 @@ const files = new Map([['/sign',['sign.html','text/html']], ['/sign.js',['sign.j
   ['/recovery-worker.js',['recovery-worker.js','text/javascript']],
   ['/recovery-view.js',['recovery-view.js','text/javascript']],
   ['/history.css',['history.css','text/css']],
-  ...['fabric-view','fabric-lab','history-model','history-view','history-sample','reliability','weather','prevent','prevent-worker','backtest','month','execution','execution-board','execution-outcomes','execution-replay'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']]),
+  ...['production-cost','fabric-view','fabric-lab','history-model','history-view','history-sample','reliability','weather','prevent','prevent-worker','backtest','month','execution','execution-board','execution-outcomes','execution-replay'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']]),
   ['/execution.css',['execution.css','text/css']],
   ['/executive',['executive.html','text/html']],
   ['/executive.css',['executive.css','text/css']],

@@ -383,6 +383,11 @@ async function exercise(width, height) {
         await desk.screenshot({path:out+'history-'+suffix+width+'.png',fullPage:true});
         await press('Latest');
         await press('Integration');
+        const evidenceChoice=desk.getByLabel('Production evidence');
+        await desk.getByText(/142.00 per good unit/).waitFor();
+        await evidenceChoice.selectOption({index:2});
+        await desk.getByText(/Missing resource evidence · energy/).waitFor();
+        await evidenceChoice.selectOption({index:0});
         await desk.getByText('Model additional overhead and a cost reduction').click();
         await press('Compare job scenario');
         await desk.getByText(/42.00 savings after one-time cost/).waitFor();
