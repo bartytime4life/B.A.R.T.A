@@ -163,3 +163,47 @@ test('supplier quantities remain separate from customer cash',t=>{
   assert.deepEqual([x.qty,x.receipts,x.billed,x.excess],[48,36,42,6]);
   assert.equal(v.orders.find(r=>r.id==='DS-2002').balance,null);
 });
+
+import {projectBookCash} from '../public/fabric-view.js';
+test('costs are read only, job-scoped and gated by reviewed receipt evidence',t=>{
+  const {run,s}=fixture(t),ar=ledgerFile(s.site.site);
+  const file={version:1,asOf:'2026-12-16',opening:10000,bills:[],openAR:0,unassignedMagnitude:0,ar,
+    batches:[{job:1,invoices:['INV-1','INV-2']}],
+    postings:[{job:1,entry:1,code:'4000',kind:'Revenue',cents:-600},
+      {job:1,entry:2,code:'4000',kind:'Revenue',cents:-400}]};
+  const read=()=>run('economics',{file}).economics.results[0];
+  assert.throws(read,/checkpoint/);
+  run('stage',{file:ar,token:run('preview',{file:ar}).token});run('advance');
+  const before=run();
+  assert.equal(read().profit,null);
+  file.postings.push({job:1,entry:4,code:'5000',kind:'Expense',cents:701});
+  assert.equal(read().profit,299);
+  assert.deepEqual(before,run());
+  file.postings.push(file.postings.at(-1));
+  assert.throws(read,/job links/);
+  file.postings.pop();
+  ar.rows[0].payments[0].cents--;
+  assert.throws(read);
+});
+test('reserve stress excludes late AR, pays overdue obligations first and preserves source',()=>{
+  const e={opening:100,asOf:'2026-12-31',results:[],
+    bills:[{id:'B-1',due:'2026-12-15',cents:130}],
+    receipts:[{id:'X',due:'2026-12-29',cents:555},{id:'Y',due:'2026-12-31',cents:60}]};
+  const before=structuredClone(e);
+  const a=projectBookCash(e,0,0,7);
+  assert.deepEqual([a.low,a.close,a.breach,a.late],[-30,30,'2026-12-31',555]);
+  assert.equal(projectBookCash(e,30,0,30).close,-30);
+  assert.equal(projectBookCash(e,30,0,31).close,30);
+  assert.deepEqual(e,before);
+});
+
+import {jobScenario} from '../public/fabric-view.js';
+test('conserve a penny across three jobs with deterministic ties and a single setup cost',()=>{
+  const rows=[3,2,1].map(job=>({job,cost:105,profit:20}));
+  const a=jobScenario(rows,1,10,10);
+  assert.deepEqual(a.jobs.map(j=>j.overhead),[1,0,0]);
+  assert.equal(a.net,23);
+  assert.equal(a.result,82);
+  assert.deepEqual(jobScenario(rows.reverse(),1,10,10),a);
+  assert.equal(jobScenario([{cost:0,profit:null}],1,10,10),null);
+});

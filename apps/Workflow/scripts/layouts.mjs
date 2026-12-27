@@ -383,6 +383,11 @@ async function exercise(width, height) {
         await desk.screenshot({path:out+'history-'+suffix+width+'.png',fullPage:true});
         await press('Latest');
         await press('Integration');
+        await desk.getByText('Model additional overhead and a cost reduction').click();
+        await press('Compare job scenario');
+        await desk.getByText(/42.00 savings after one-time cost/).waitFor();
+        await desk.getByLabel('Customer timing').selectOption('30');
+        await desk.getByText(/First reserve shortfall · 2027-01-09/).waitFor();
         await desk.getByLabel('Collection delay').selectOption('30');
         await desk.getByText(/825.00 later/).waitFor();
         await desk.getByLabel('Disconnect',{exact:true}).selectOption('HUT');

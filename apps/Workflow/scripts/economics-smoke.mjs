@@ -1,0 +1,53 @@
+// Opt-in sibling test. Both fixtures are synthetic. Align one shipment key to exercise the wire format.
+import {execFileSync} from 'node:child_process';
+import {resolve} from 'node:path';
+import assert from 'node:assert/strict';
+import {openBoard} from '../lib/storage.mjs';
+import {Board} from '../lib/board.mjs';
+import {demoSnapshot} from '../lib/demo.mjs';
+import {fabric} from '../lib/fabric.mjs';
+
+const accounting=resolve(import.meta.dirname,'../../Accounting');
+const raw=execFileSync(process.env.SALES_SMOKE_PYTHON||'python',['-c',`
+from tests.test_shipping import Shipping, invoice, shipment
+import sys, subprocess
+case = Shipping('test_an_invoice_follows_its_shipment')
+try:
+    case.setUp()
+    case.connect()
+    case.send_shipping(shipment(key='SH-8002'))
+    case.post('/jobs', name='Synthetic job')
+    case.post('/documents', **invoice(shipment='SH-8002',job=1))
+    case.post('/entries', date='2026-01-05', description='Direct cost', request_id='wood',
+              lines=[dict(code='5000',debit='1100',credit=''),dict(code='1000',debit='',credit='1100')])
+    case.post('/jobs', entries=[2], job=1)
+    case.post('/payments', document=1, amount='1800', date='2026-01-05', code='1000', request_id='deposit')
+    path = case.store.books_dir / f'{case.company}.sqlite3'
+    target = case.root / 'selected.json'
+    subprocess.run([sys.executable,'src/order_economics.py',str(path),'smoky-hill-demo','2026-01-06',str(target),'1'],check=True)
+    print(target.read_text())
+finally:
+    case.doCleanups()
+`],{cwd:accounting,encoding:'utf8',env:{...process.env,CENTRAL_BACKUP_ON_START:'0'}});
+const evidence=JSON.parse(raw),file=evidence.ar,snapshot=demoSnapshot(),db=openBoard(),board=new Board(db);
+try {
+  for(const e of snapshot.events) {
+    if(e.id==='DS-2002') e.record.order_reference='SO-1234-abc01234';
+    if(['SH-8001','SH-8003'].includes(e.id)) e.record.status='cancelled';
+  }
+  Object.assign(snapshot.events.filter(e=>e.id==='DS-2002').at(-1).record,
+    {qty:4,fulfilled_qty:4,shipments:['SH-8002'],status:'fulfilled'});
+  const run=(action,token)=>board.transaction(()=>fabric(db,snapshot,'manager',
+    {login:'manager',action,token,file:action==="economics"?evidence:file,version:fabric(db,snapshot,'manager').version}));
+  const preview=run('preview');
+  run('stage',preview.token);
+  const order=run('advance').orders.find(r=>r.id==='DS-2002');
+  assert.equal(order.balance,0);
+  assert.equal(order.invoices[0].units,4);
+  assert.equal(run('preview').changed,false);
+  const {results:[j],opening}=run('economics').economics;
+  assert.deepEqual([j.sale,j.demand,j.revenue,j.cost,j.profit,j.balance,opening],
+    ['SO-1234-abc01234','DS-2002',180000,110000,70000,0,70000]);
+  assert.deepEqual(j.gaps,[]);
+  console.log('PASS · Ledger to Workflow · 180000 paid, 110000 booked cost, 70000 booked result');
+} finally {db.close();}
