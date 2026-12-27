@@ -12,10 +12,10 @@ export function executiveDemo() {
     feeds:Object.entries(snapshot.feeds).map(([id,f])=>({id,state:f.state,latest:f.latestAt??null})),
     ...executiveRecords(snapshot,{role:'manager'},true)};
   const files=['twin','twin-sample','pulse','forecast','feasible','optimizer','investment',
-    'recovery-view','capabilities','executive-model','executive-home'];
+    'recovery-view','capabilities','executive-model','execution-outcomes','execution','execution-replay','execution-board','executive-home'];
   const source=files.map(f=>read(f+'.js').replace(/^import .*;$/gm,'').replace(/^export /gm,'')).join('\n');
   return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
-    '<title>B.A.R.T.A. | Executive exercise</title><style>'+['pulse.css','recovery-lab.css','executive.css'].map(read).join('\n')+
+    '<title>B.A.R.T.A. | Executive exercise</title><style>'+['pulse.css','recovery-lab.css','executive.css','execution.css'].map(read).join('\n')+
     '</style><main id="executive"></main>'+workerTag()+'<script id="exercise" type="application/json">'+
     JSON.stringify(data).replaceAll('<','\\u003c')+'</script><script type="module">'+source+'</script></html>';
 }

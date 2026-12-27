@@ -65,7 +65,7 @@ test('first account is created locally, then HTTPS sign-in protects every record
   assert.throws(() => buildServer(configuration({ ...env, ...secure })), /first manager/);
   const local = (await start())();
   assert.equal((await local('/api/session')).body.setup, true);
-  for (const path of ['/api/state','/api/refresh','/api/history/1','/api/pulse','/api/executive']) await local(path, undefined, 401);
+  for (const path of ['/api/state','/api/refresh','/api/history/1','/api/pulse','/api/executive','/api/execution']) await local(path, undefined, 401);
   for (const path of ['/api/tasks','/api/team','/api/password']) await local(path, { action:'create' }, 401);
   await local('/api/setup', { ...manager, password:'short' }, 400);
   assert.match((await local('/api/setup', manager)).issued, /^workflow_local=/);
@@ -101,6 +101,8 @@ test('members work, viewers read, managers run the team', async t => {
   await lead('/api/pulse',undefined,409);
   await member('/api/executive',undefined,403);
   await viewer('/api/executive',undefined,403);
+  await member('/api/execution',undefined,403);
+  await viewer('/api/execution',{action:'approve'},403);
   const desk=(await lead('/api/executive')).body;
   assert.equal(desk.demo,false);
   assert.equal(desk.records.length,62);
@@ -614,4 +616,26 @@ test('manager supplier notice survives restart and leaves Purchasing records unc
   await reopened('/api/pulse-supply',{...notice,eta:null,through:1});
   assert.equal((await reopened('/api/pulse')).body.workflow.inbound.history.at(-1).eta,null);
   assert.deepEqual(readSnapshot(root).events,before.events);
+});
+
+test('only a separate authenticated manager can approve and history survives restart',async t=>{
+  const {start}=workspace(t),client=await start(),lead=client(),second=client();
+  await lead('/api/setup',manager);
+  const robin={role:'manager',login:'robin',password:'separate synthetic reviewer',duties:[]};
+  await lead('/api/team',robin);
+  await second('/api/login',robin);
+  const api='/api/execution', {basis}= (await lead(api)).body;
+  const expires=new Date(Date.now()+86400000).toISOString();
+  const plan={action:'propose',id:'A',version:0,basis,expires,goal:11,title:'Review',source:'TEST',
+    projectedCents:200,limitCents:300,tasks:[{id:'A1',title:'Review',team:'Operations',depends:[],owner:'manager',minutes:1,due:expires}]};
+  await lead(api,{...plan,simulate:'robin'},403);
+  await lead(api,plan);
+  const approval={action:'approve',id:'A',version:1,basis};
+  await lead(api,approval,409);
+  const [a,b]=await Promise.all([second(api,approval),second(api,approval)]);
+  assert.deepEqual(a.body,b.body);
+  assert.equal(a.body.decisions[0].approver,'robin');
+  const next=(await start())();
+  await next('/api/login',manager);
+  assert.deepEqual((await next(api)).body.decisions,a.body.decisions);
 });

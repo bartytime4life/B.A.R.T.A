@@ -1,3 +1,6 @@
+import { executionBoard } from './execution-board.js';
+import { outcomeReport } from './execution-outcomes.js';
+import { executionStory, executionProposal, offlineRegister } from './execution-replay.js';
 import { executiveScene, executiveModel, execSearch, execReach, execScenes, execAnswer } from './executive-model.js';
 import { executiveCapabilities } from './capabilities.js';
 import { projectPulse } from './pulse.js';
@@ -27,6 +30,54 @@ async function deskGet(url) {
   if(!res.ok) throw Error((await res.json()).error||'Manager sign-in required.');
   return res.json();
 }
+function showStory(p) {
+  const intro=exBox(p,'card');
+  ex(intro,'small','FICTIONAL REPLAY / SMOKY HILL CYCLES');
+  ex(intro,'h3','Can we still meet the delivery promise?');
+  ex(intro,'p','Explore a staffing change at three plants. Replay uses simulated managers and never writes to the execution register.');
+  const form=ex(intro,'form','','row');
+  const param=(name,value,max)=>{
+    const el=ex(ex(form,'label',name+' '),'input');
+    el.type='number';el.step=1;el.min=0;el.max=max;el.required=true;el.value=value;
+    return el;
+  };
+  const budget=param('Budget · USD',650,10000),units=param('Delivered on time',9,38),cost=param('Final cost · USD',320,10000);
+  ex(form,'button','Recalculate replay');
+  const nav=exBox(intro,'row'),frame=exBox(p,'card');
+  let steps,index=0;
+  const back=actEx(nav,'Previous',()=>draw(index-1));
+  const select=ex(nav,'select');select.setAttribute('aria-label','Replay stage');
+  select.onchange=()=>draw(Number(select.value));
+  const next=actEx(nav,'Next stage',()=>draw(index+1));
+  actEx(nav,'Restart',()=>draw(0));
+  function draw(i) {
+    index=i;select.value=i;back.disabled=i===0;next.disabled=i===steps.length-1;
+    frame.replaceChildren();
+    const {label,text,decision:d}=steps[i];
+    ex(frame,'small','STEP '+(i+1)+' OF '+steps.length);
+    ex(frame,'h3',label).role='status';ex(frame,'p',text);
+    if(!d) return;
+    const row=exBox(frame,'metrics');
+    for(const [name,value] of [['Decision',d.state],['On-time target',d.goal],['Estimate',exCash(d.projectedCents)],['Verified',d.tasks.filter(t=>t.state==='verified').length+'/'+d.tasks.length]]) {
+      const tile=exBox(row);ex(tile,'small',name);ex(tile,'strong',value);
+    }
+    if(d.state==='closed') {
+      for(const m of outcomeReport(d).metrics.slice(0,3))
+        ex(frame,'p',m.label+' · expected '+m.forecast+' · reported scenario '+m.actual+' · difference '+m.delta);
+    }
+    for(const t of d.tasks) ex(frame,'p',t.team+' / '+t.owner+' · '+t.title+' — '+t.state);
+  }
+  function run() {
+    try {
+      steps=executionStory(100*budget.valueAsNumber,units.valueAsNumber,100*cost.valueAsNumber);
+      select.replaceChildren();
+      steps.forEach((s,i)=>{ex(select,'option',(i+1)+' · '+s.label).value=i;});
+      draw(index);
+    } catch(e) {frame.replaceChildren();ex(frame,'p',e.message).role='alert';}
+  }
+  form.onsubmit=e=>{e.preventDefault();run();};run();
+}
+
 let exEpoch=0;
 async function startDesk(source=null) {
   const ticket=++exEpoch;
@@ -38,7 +89,7 @@ async function startDesk(source=null) {
     if(data.demo) context=executiveScene(0);
     else if(source) {
       const {feed,workflow}=await deskGet('/api/pulse');
-      context={s:source,r:projectPulse(source,feed,workflow),now:feed.now,equipmentDisabled:feed.equipmentDisabled};
+      context={basis:workflow.executionBasis,s:source,r:projectPulse(source,feed,workflow),now:feed.now,equipmentDisabled:feed.equipmentDisabled};
     }
     if(ticket===exEpoch) drawDesk(data,context);
   } catch(e) {
@@ -52,7 +103,9 @@ async function startDesk(source=null) {
 function drawDesk(data,ctx) {
   deskRoot.dataset.account=data.login??'';
   let step=0,model=executiveModel(data,ctx),view='Overview',selected='',query='',depth=1;
-  const tabs=['Overview','Decisions','Facilities','Evidence','Recovery','Suite','Briefing'];
+  let proposal=null;
+  const transport=exerciseData?offlineRegister():null;
+  const tabs=['Overview','Decisions','Facilities','Evidence','Recovery','Execution',...(data.demo?['Replay']:[]),'Suite','Briefing'];
   const scenes=[
     'Check the original plan. Six units already miss their commitment.',
     'PO-51 slips by 72 hours. Trace the material to customer orders.',
@@ -153,6 +206,11 @@ function drawDesk(data,ctx) {
     const {alerts,ideas,facilities,prediction}=model;
     const r=ctx?.r;
     if(['Overview','Briefing'].includes(view)) {
+      if(view==='Overview') {
+        const links=exBox(p,'row');
+        actEx(links,'Review assignments →',()=>jump('Execution'));
+        if(data.demo) actEx(links,'Run 15-stage exercise →',()=>jump('Replay'));
+      }
       const metrics=exBox(p,'metrics');
       for(const [label,value,note] of [
         ['Decision groups',alerts.length,'Workflow & planning'],
@@ -254,9 +312,19 @@ function drawDesk(data,ctx) {
         const total=x.selectedPlan.orders.reduce((n,o)=>n+o.qty,0);
         for(const [l,n] of [['Original',x.original],['Hold',x.baseline.onTime],['Best found',x.best.onTime]]) exMeter(result,l,n,total);
         ex(result,'p','Extra cost '+exCash(x.best.cost)+' · estimated net '+exCash(x.best.net)+'. No schedule changed.');
+        if(!x.timedOut) actEx(result,'Prepare decision for review',()=>{
+          proposal=executionProposal(x,data.login||'alex',Date.now(),ctx.basis);
+          jump('Execution');
+        });
       }});
     }
     if(!ctx&&['Facilities','Recovery'].includes(view)) ex(p,'p','Attach a future planning snapshot above to enable this view.');
+    if(view==='Execution') {
+      if(exerciseData) ex(p,'p','Offline practice · Decisions stay in this tab until you reload.');
+      executionBoard(p,{login:data.login||'alex',demo:data.demo,transport,proposal});
+      proposal=null;
+    }
+    if(view==='Replay'&&data.demo) showStory(p);
     if(view==='Suite') {
       ex(p,'p','15 business destinations · ownership guide only. Check availability in the launcher.');
       const grid=exBox(p,'grid');

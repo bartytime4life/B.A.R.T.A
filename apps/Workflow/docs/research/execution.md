@@ -1,0 +1,29 @@
+# Decision execution pilot
+
+## Read the evidence before approving
+
+The [suite audit](executive-audit.md) maps the 15 destinations. Phase 7F reuses their existing ownership boundaries. The [Executive page](../../public/executive-home.js) consumes the Recovery worker's selected proposal and asks the [register](../../lib/execution-store.mjs) to record manager coordination tasks. Operations checks the order, inventory and equipment. Proposed actions add Purchasing or staffing checks. Training, Production, Shipping and Accounting review dependencies. Assign other teams manually as needed. These are departmental coordination lanes inside Workflow. No records are written to another application. There are no external notifications, financial postings or automated production changes.
+
+Workflow's existing general tasks can finish without two-person evidence and can create recurring work. The register therefore stores its own verified tasks alongside the board in the same SQLite database. It uses existing accounts, site pinning, request checks, backup and immediate transaction handling. Members and viewers cannot view or submit decisions. Managers must coordinate with employees through existing channels. Never place passwords, personal data or confidential customer details in evidence. Record references instead.
+
+## Approval and recovery
+
+1. Check the source timestamp, quote validity, approval authority and applicable limits. Confirm the proposed coordinator schedule. The generated hourly deadlines and one-day expiry are placeholders. Validate actual production times in the planning tools.
+2. The proposer sets an explicit spending ceiling. A second manager reviews it. This is a per-plan control. It does not enforce corporate signing limits. Reassignment resets approval. Reject, invalidate or cancel with a reason. Cancellation is final. Revise to replace the scope, reset work and seek fresh approval. Earlier evidence remains in history.
+3. Follow the nominal critical path. The displayed path uses planned minutes. Check warnings for potential deadline misses or parallel work assigned to one person. Approvals check for competing reservations across decisions using duration immediately before each deadline. This approximation does not prove actual staff availability. Revalidate qualifications, transport and material with their owners.
+4. Every register request checks the site, four publisher snapshots, enabled supplier notices, enabled maintenance history and manager availability. Differences hold active work for revision. Expiry is checked on access. Recheck the register before acting. Changes to external quotes, uploaded files, staffing or other unconnected systems must be entered manually by invalidating the plan. Run Recovery again to evaluate alternatives. No background monitoring runs.
+5. Verify completion evidence independently. Close with the dispatch and accounting references. The comparison reports incremental contribution using the hold baseline and a uniform unit margin. All cost and revenue inputs are USD, stored as integer cents. Missing observations stay unknown. The register cannot verify an accounting entry, capital commitment or avoided loss. Do not total overlapping cases. Related decisions require matching team and facility sets and exclude shared source or closure references. Descriptive comparisons cannot establish causality.
+
+Try asking “Which decisions need approval?”, “Who owns D-42?” or “Which tasks are overdue?” using an actual decision ID. This is a bounded local lookup. Ask BARTA declines speculative savings. Use Recovery to explore delay assumptions.
+
+## Exercise and validation
+
+The sample 38-unit network loses supply, a press and shift coverage. With a $650 limit, the first recommendation delivers 14 on time for $540. Withdrawal of relief coverage invalidates that authorization. The revised proposal delivers 10 for $300. Entered exercise outcomes of 9 and $320 show a one-unit miss and a $20 overrun versus forecast. No real observation is inferred. The guided replay simulates both reviewers. The separate Execution tab lets a reviewer exercise each transition manually.
+
+Run the Workflow tests and browser layouts. The browser suite covers hosted and disconnected use at five widths. The register tests cover retries, stale commands, reversals of approval, resource conflicts, duplicate work, independent evidence, SQLite restart and backup recovery. Sources for the design include [sequential reviews](https://learn.microsoft.com/power-automate/set-up-sequential-approvals) and [idempotent retries](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/).
+
+Local Node 24.24 timing, synthetic in-memory SQLite reads including serialization, five warmups and 50 timed runs per size, one task per pending decision. Median / p95 in milliseconds measured 0.005 / 0.013 empty, 0.19 / 0.29 at ten and 1.34 / 1.65 at 100. This excludes file reads, active task contention, network and rendering. The prior build has no register. Test large active histories before rollout since the entire register loads at once and conflict checks compare active plans.
+
+## Storage and rollback
+
+Deploy matching Workflow server and static assets together after review. Back up Workflow first. No new table or migration is required. Each accepted command writes a revision event and current head under execution:v1 in settings, with a previous receipt pointer. A duplicate of the latest request returns existing work. Older retries fail version checks. Receipt digests detect accidental changes to the current snapshot. They are neither signatures nor a complete historical integrity audit. Keep independent backups. Rolling back the Workflow application leaves these settings preserved and unread by older versions. Suspend active decisions and reconcile outstanding obligations before rollback. Reverting software never reverses an external action.

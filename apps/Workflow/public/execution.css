@@ -1,0 +1,67 @@
+.xb-board{font-variant-numeric:tabular-nums}
+.xb-board :is(h3,h4,p){margin:0 0 10px}
+.xb-board h4{font-size:17px}
+.xb-content,.xb-detail,.xb-list,.xb-links,.xb-lane{display:grid;gap:12px;align-content:start;grid-template-columns:minmax(0,1fr)}
+.xb-box,.xb-bar,.xb-index,.xb-task{padding:clamp(14px,1.7vw,22px);border-radius:15px;background:white;border:1px solid #cfdbd5}
+.xb-bar,.xb-row,.xb-ask{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+.xb-bar h3{margin:0 auto 0 0}
+.xb-row{margin-bottom:8px}
+.xb-row button{font-size:14px;padding:7px 10px}
+.xb-ask{align-items:end;margin:4px 0}
+.xb-ask label{flex:1 1 260px}
+.xb-board label{display:grid;gap:4px;font-size:14px;font-weight:600;color:#2b4948}
+.xb-board :is(input,select){width:100%;font-weight:400;font-size:16px}
+.xb-board form:not(.xb-ask) :is(label,button){margin:7px 0}
+.xb-board button+button{margin-left:4px}
+.xb-board button.xb-go{background:#0a655a;color:white;border-color:#0a655a}
+.xb-board button.xb-go:hover{background:#08433e}
+.xb-message:empty,.xb-answer:empty{display:none}
+.xb-answer,.xb-message,.xb-warning{padding:12px 16px;background:#fff0c9;border-radius:10px;color:#68411c;white-space:pre-line}
+.xb-message button{margin-left:10px}
+.xb-answer{background:#cff0e3;color:#143c39}
+.xb-message:focus{outline:2px solid #a0560f}
+.xb-board details{margin:12px 0 0}
+.xb-board summary{font-weight:650;color:#116153;cursor:pointer;padding:9px 0}
+.xb-board fieldset{border:1px solid #c2d1ca;border-radius:12px;margin:9px 0 0;padding:12px}
+.xb-fields,.xb-lanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.xb-lanes{grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+.xb-workspace{display:grid;grid-template-columns:minmax(210px,24%) minmax(0,1fr);align-items:start;gap:15px}
+.xb-links{max-height:75vh;overflow:auto;margin-top:12px;gap:6px;padding:3px}
+.xb-links button{display:grid;gap:3px;text-align:left;font-size:14px}
+.xb-board .xb-links button{margin:0}
+.xb-links span{font-size:12px}
+.xb-summary{background:linear-gradient(115deg,#102e35,#124e48);color:white;padding:clamp(18px,2vw,28px);border-radius:17px}
+.xb-summary small{color:#9be1cb}
+.xb-summary h3{font-size:clamp(22px,3vw,32px);letter-spacing:-.03em}
+.xb-summary progress{accent-color:#7bdfbc;margin:12px 0 0;height:10px}
+.xb-phase{display:inline-block;color:#153b36;background:#a1ebcf;border-radius:30px;font-size:13px;font-weight:750;text-transform:uppercase;padding:5px 11px;margin-bottom:10px}
+.xb-totals{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.xb-totals div{display:grid;padding:12px clamp(10px,2vw,24px);background:#d6e8e1;border-radius:12px}
+.xb-totals div:first-child{background:#ffebbe}
+.xb-totals b{font-size:28px}
+.xb-totals span{font-size:14px}
+.xb-lane{padding:9px;background:#d9e4df;border-radius:16px}
+.xb-lane h4{margin:5px 9px}
+.xb-task{border-top:4px solid #7f9795;padding:14px}
+.xb-task[data-state=verified]{border-color:#368962;background:#f2fff6}
+.xb-task[data-state=ready]{border-top-color:#008771}
+.xb-task[data-state=blocked]{border-top-color:#c76d16}
+.xb-task[data-state=submitted]{border-top-color:#5978af}
+.xb-task:focus{outline:3px solid #cb7815}
+.xb-board table{table-layout:fixed;width:100%;border-collapse:collapse;font-size:14px;margin:15px 0}
+.xb-board :is(th,td){padding:8px 4px;border-bottom:1px solid #dbe6e0;text-align:right}
+.xb-board th:first-child{text-align:left;width:34%}
+.xb-board thead{background:#e6f0ea}
+.xb-history{padding:0 0 0 8px;list-style:none;margin-bottom:0}
+.xb-history li{border-left:2px solid #c1dad1;padding:0 0 18px 20px;position:relative}
+.xb-history li::before{content:'';position:absolute;left:-6px;top:4px;width:10px;height:10px;border-radius:50%;background:#128575}
+.xb-history small{margin-bottom:2px}
+@media(max-width:850px){
+  .xb-workspace{grid-template-columns:minmax(0,1fr)}
+  .xb-links{max-height:210px;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+}
+@media(max-width:550px){
+  .xb-totals{grid-template-columns:repeat(2,1fr)}
+  .xb-board table{font-size:12px}
+  .xb-board .xb-ask button{width:100%}
+}
