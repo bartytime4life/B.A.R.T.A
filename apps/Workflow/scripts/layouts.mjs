@@ -168,6 +168,25 @@ async function exercise(width, height) {
     await view('orders');
     assert.equal(await page.locator('.sale').count(), 4);
     await capture('orders');
+    await click('window');
+    const shift = page.locator('.shift-window');
+    await shift.getByLabel('Available minutes').fill('100');
+    const cards = shift.locator('section');
+    for (const card of await cards.all()) {
+      const id = await card.innerText();
+      await card.locator('input').fill(id.includes('DS-2002') ? '5' : id.includes('DS-2003') ? '10' : '0');
+    }
+    const totals = shift.locator('.window-total');
+    assert.match(await totals.innerText(), /100 min used/);
+    await shift.locator('select').selectOption('DS-2002');
+    assert.match(await totals.innerText(), /DS-2002 \+14.*DS-2003 -7/);
+    await capture('shared-shift');
+    await shift.getByLabel('Available minutes').fill('');
+    assert.equal(await shift.locator('progress').count(), 0);
+    await click('close');
+    await click('window');
+    assert.equal(await shift.getByLabel('Available minutes').inputValue(), '');
+    await click('close');
     await page.locator('[data-sale="DS-2002"]').click();
     await page.getByText('Linked records').waitFor();
     await page.getByRole('button', { name:'Count finished bikes' }).waitFor();

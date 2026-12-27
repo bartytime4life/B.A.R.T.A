@@ -1,4 +1,4 @@
-import { packingPanel, connectPacking } from './packing.js';
+import { packingPanel, connectPacking, connectWindow } from './packing.js';
 const $ = (s, root = document) => root.querySelector(s);
 const app = $('#app'), drawer = $('#drawer'), notice = $('#notice'), tip = $('#tip');
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
@@ -358,7 +358,7 @@ function describe(e) {
 
 function orders() {
   return `<section class="card panel"><div class="between toolbar"><div><h3>Sales from Demand Desk</h3>
-    <p class="muted">Follow each sale from its parts to the shipping dock.</p></div>${search('Search sales or records…')}</div><div id="results"></div></section>`;
+    <p class="muted">Follow each sale from its parts to the shipping dock.</p></div><button class="button primary" data-action="window">Plan a shared shift</button>${search('Search sales or records…')}</div><div id="results"></div></section>`;
 }
 const stages = { requested:'Parts requested', ordered:'Parts ordered', received:'Parts received', shipped:'Shipped' };
 function track(s) {
@@ -679,6 +679,12 @@ async function execute(target) {
     return;
   }
   switch (d.action) {
+    case 'window':
+      active = null;
+      panel('Plan a shared shift', `<p>All confirmed sales, regardless of search. Enter net packing time after breaks and downtime. Hold any line without parts or approval by entering 0.</p>
+        <div class="shift-window"></div>
+        <p class="muted">Snapshot at opening. Whole units only. Check pickup times and open work before promising delivery. Closing clears the plan. Nothing is reserved.</p>`);
+      return connectWindow($('.shift-window', drawer), data.sales);
     case 'addTemplate': return templateEditor();
     case 'editTemplate': return templateEditor(d.id);
     case 'insertToken': {
