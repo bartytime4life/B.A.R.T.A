@@ -42,7 +42,7 @@
 <div class="card"><label for="qty">Brackets received out of 40</label><input id="qty" type="range" min="0" max="40" value="24">
 <div class="bar"><div id="fill"></div></div><output id="totals" for="qty" aria-live="polite">24 received · $600<br>16 outstanding · $400</output></div></article></section>
 <section id="handoff"><small>04 &nbsp; / &nbsp; FINANCE</small><h2>Does the bill match the delivery?</h2><p>Open the order and compare the receipt with the vendor bill. A bill for all 40 brackets may show <b>Awaiting delivery</b> while 16 are outstanding. In a live workspace, Finance records the bill and payment in Ledger. Purchasing shows the shared status.</p></section>
-</main><footer><a href="https://bartaaisolutions.com/#contact">Discuss a pilot</a> &nbsp; · &nbsp; Illustrative purchase and synthetic demand &nbsp; · &nbsp; <a href="https://github.com/bartytime4life/purchasing-manager/wiki">Open the help center</a></footer>
+</main><footer><a href="https://bartaaisolutions.com/#contact">Discuss a pilot</a> &nbsp; · &nbsp; Illustrative purchase and synthetic demand &nbsp; · &nbsp; <a href="https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager/docs">Open the help center</a></footer>
 <script>
 const slider=document.querySelector('#qty');
 slider.oninput=()=>{const n=Number(slider.value);document.querySelector('#fill').style.width=n*2.5+'%';document.querySelector('#totals').innerHTML=n+' received · $'+(n*25).toLocaleString('en-US')+'<br>'+(40-n)+' outstanding · $'+((40-n)*25).toLocaleString('en-US')};

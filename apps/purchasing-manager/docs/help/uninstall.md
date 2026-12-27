@@ -16,7 +16,7 @@ There is no uninstall button yet, so you remove it by hand. It takes about ten m
 | Get rid of the sample company | [Delete one folder](#remove-the-sample-company). |
 | Use it on another PC instead | [Move to a new PC](backups.md#move-to-a-new-pc). |
 
-The steps for the whole suite and for a single app were run in order on 24 December 2026, by a script on a clean Windows Server 2025 machine with an ordinary user account. Nobody has gone through them by hand on a Windows 10 or 11 PC yet, so look at each folder before you delete it, and [tell us](https://github.com/bartytime4life/purchasing-manager/issues) if something looks different.
+The steps for the whole suite and for a single app were run in order on 24 December 2026, by a script on a clean Windows Server 2025 machine with an ordinary user account. Nobody has gone through them by hand on a Windows 10 or 11 PC yet, so look at each folder before you delete it, and [tell us](https://github.com/bartytime4life/B.A.R.T.A/issues) if something looks different.
 
 ## If other people use it
 
@@ -52,7 +52,7 @@ The archive holds everything needed to come back later. [Backups and restoring](
 An older copy of the Demand Desk has no `uninstall.cmd`. Right-click its icon beside the clock and choose **Quit**. Then delete **Production Demand Desk** in `shell:programs` and **Production Demand Desk Monitor** in `shell:startup`.
 
 > [!NOTE]
-> If someone also put Ledger online with its own server setup, that has separate tasks, firewall rules and a folder in `%ProgramData%`. Its [own guide](https://github.com/bartytime4life/Accounting) covers those.
+> If someone also put Ledger online with its own server setup, that has separate tasks, firewall rules and a folder in `%ProgramData%`. Its [own guide](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting) covers those.
 
 ### Then decide about the records
 

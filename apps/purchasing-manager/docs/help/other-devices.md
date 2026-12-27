@@ -45,7 +45,7 @@ Then allow that port in the Windows firewall, for private networks only. Neither
 
 If you already have a web server that handles certificates, such as Caddy, let it pass requests on to `127.0.0.1:4320`. Start the app with the same kind of file, but with only the `PUBLIC_ORIGIN` line, set to the exact address people type. Leave the browser's `Host` and `Origin` headers as they are.
 
-For the whole suite this is the better way, because one web server can serve every app. The [Sales guide](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#private-access) has a complete example.
+For the whole suite this is the better way, because one web server can serve every app. The [Sales guide](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/companions.md#private-access) has a complete example.
 
 ## From outside the building
 

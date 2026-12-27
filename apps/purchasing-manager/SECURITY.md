@@ -4,8 +4,8 @@
 
 Found a way to see or change something that you shouldn't be able to? Please don't describe it in a public issue.
 
-1. Open the [Security page](https://github.com/bartytime4life/purchasing-manager/security) of this repository. If it shows **Report a vulnerability**, use that. Only the maintainers can read it.
-2. If the button isn't there, [open an issue](https://github.com/bartytime4life/purchasing-manager/issues/new) that says only that you want to report a security problem, and ask for a private way to send it. Leave out every detail.
+1. Open the [Security page](https://github.com/bartytime4life/B.A.R.T.A/security) of this repository. If it shows **Report a vulnerability**, use that. Only the maintainers can read it.
+2. If the button isn't there, [open an issue](https://github.com/bartytime4life/B.A.R.T.A/issues/new) that says only that you want to report a security problem, and ask for a private way to send it. Leave out every detail.
 
 Then tell us what you did, what happened and what you expected instead. Use the [sample company](docs/help/install.md#try-the-sample-company-first) to show it, and never send real records, passwords, certificates or a copy of a records file.
 

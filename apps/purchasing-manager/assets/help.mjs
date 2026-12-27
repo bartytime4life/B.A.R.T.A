@@ -268,7 +268,7 @@ export const addresses = (guide) => {
     image: (src) => from("http://app/docs/", src).pathname,
   };
 };
-export const source = "https://github.com/bartytime4life/purchasing-manager/";
+export const source = "https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager";
 
 const esc = (v) =>
   String(v).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt() + ";");
