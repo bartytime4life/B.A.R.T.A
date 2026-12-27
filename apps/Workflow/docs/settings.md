@@ -161,3 +161,15 @@ Anyone holding the link can sign once within 72 hours. The link identifies acces
 Before upgrading, back up Workflow. On startup it adds nullable columns to the events table. Templates, invitations and the queue use the existing settings table. After a restore, check for outstanding invitations and queued messages before enabling mail. To roll back, stop Workflow and restore the previous application and matching database backup. Retain a copy of newer records first.
 
 **Next:** [backups and updates](backup-and-updates.md).
+
+## Local equipment feed
+
+`WORKFLOW_PULSE` is optional. Set it only for a trusted local Maintenance SQLite desk on the same host. Grant the Workflow process read-only access to that database. This grants the host process access to sensitive records. Use a dedicated service account and restrict access to the host. Never point it at a network share, backup copy or uploaded file.
+
+Example value with fictional identifiers
+
+```json
+{"path":"/srv/example/desk.sqlite","source":"maintenance-site-id","site":"workflow-site-id","assets":{"HP-01":"SLN-A"}}
+```
+
+Use the Maintenance state site ID for source and Workflow site ID for site. Map each reported asset to a distinct machine in the planning file. Verify both IDs independently. A different existing Maintenance Workflow binding blocks the connection. Restart after changes. Only managers can read the projection. Disable the reader by removing the setting and restarting. No credentials belong in this value.

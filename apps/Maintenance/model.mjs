@@ -66,6 +66,17 @@ export function apply(s,p,actor,today) {
   };
   const point=()=>({x:num(p.x,3,97),y:num(p.y,3,97)});
   switch(p.action) {
+    case 'availability': {
+      check(a && typeof p.down==='boolean' && !!a.unavailable!==p.down,'Check the asset and its current availability.');
+      const at=Date.now();
+      const previous=s.availability?.at(-1);
+      check(!previous || at>=previous.at,'Check the server clock.');
+      const event={v:1,seq:(s.availability?.length||0)+1,asset:a.id,down:p.down,at};
+      (s.availability??=[]).push(event);
+      a.unavailable=p.down;
+      p={action:'availability',...event};
+      break;
+    }
     case 'asset':
       check(!s.assets.some(x=>x.id===id()),'Asset already exists.');
       s.assets.push({id:id(),name:str(p.name),zone:str(p.zone),...point(),plan:str(p.plan),

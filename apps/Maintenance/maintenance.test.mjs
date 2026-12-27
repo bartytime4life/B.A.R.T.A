@@ -96,6 +96,8 @@ test('login, origin, stale changes, persistence, QR, site binding',async t=>{
   assert.equal((await api('change',p,'https://other.invalid')).status,403);
   assert.equal((await api('change',p)).status,200);
   assert.equal((await api('change',p)).status,400);
+  const outage={action:'availability',rev:rev+1,asset:'AX1',down:true};
+  assert.equal((await api('change',outage)).status,400);
   assert.match(await (await api('qr/AX1')).text(),/<svg.*<path/);
   assert.match(await (await api('orders.csv')).text(),/Downtime minutes/);
   const file=await snapshot(dir,join(dir,'copies'));
@@ -108,9 +110,12 @@ test('login, origin, stale changes, persistence, QR, site binding',async t=>{
     assert.deepEqual(await copy.json(),await (await api('state')).json());
   } finally {await close(restored);}
   await close(server);
-  server=build(env);base=await start(server);
+  server=build({...env,CMMS_PULSE_USERS:'pat'});base=await start(server);
   await login();
   assert.equal((await (await api('state')).json()).assets[0].name,'Pump');
+  outage.rev=(await (await api('state')).json()).rev;
+  assert.equal((await api('change',outage)).status,200);
+  assert.equal((await (await api('state')).json()).availability[0].down,true);
   await api('logout',{});
   assert.equal((await api('state')).status,401);
   assert.throws(()=>build({...env,WF_SITE:'two'}),/Restore/);
@@ -141,4 +146,19 @@ test('every file the page asks for is served',async t=>{
   const files=[...page.matchAll(/(?:src|href)="(\/[^"]+)"/g)].map(m=>m[1]);
   assert.ok(files.includes('/qwen.js'));
   for(const file of [...files,'/qwen.css']) assert.equal((await fetch(base+file)).status,200,file);
+});
+
+test('availability transitions use server time, ignore supplied sequence and preserve separate repair history',()=>{
+  const s=sample('2026-12-22'), jobs=JSON.stringify(s.jobs);
+  const report=(down,asset='HP-01')=>apply(s,{action:'availability',asset,down,seq:900,at:1},'alex','2026-12-22');
+  assert.throws(()=>report(false));
+  assert.throws(()=>report(true,'missing'));
+  assert.throws(()=>report('yes'));
+  report(true);
+  assert.throws(()=>report(true));
+  report(false);
+  assert.deepEqual(s.availability.map(x=>[x.seq,x.down]),[[1,true],[2,false]]);
+  assert.ok(s.availability[0].at>1);
+  assert.equal(s.events.at(-1).actor,'alex');
+  assert.equal(JSON.stringify(s.jobs),jobs);
 });

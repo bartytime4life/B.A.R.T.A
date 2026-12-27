@@ -65,7 +65,7 @@ test('first account is created locally, then HTTPS sign-in protects every record
   assert.throws(() => buildServer(configuration({ ...env, ...secure })), /first manager/);
   const local = (await start())();
   assert.equal((await local('/api/session')).body.setup, true);
-  for (const path of ['/api/state','/api/refresh','/api/history/1']) await local(path, undefined, 401);
+  for (const path of ['/api/state','/api/refresh','/api/history/1','/api/pulse']) await local(path, undefined, 401);
   for (const path of ['/api/tasks','/api/team','/api/password']) await local(path, { action:'create' }, 401);
   await local('/api/setup', { ...manager, password:'short' }, 400);
   assert.match((await local('/api/setup', manager)).issued, /^workflow_local=/);
@@ -96,6 +96,9 @@ test('members work, viewers read, managers run the team', async t => {
   await lead('/api/team', casey); await lead('/api/team', vic);
   await lead('/api/team', { ...casey, login:'other', duties:['king'] }, 400);
   await member('/api/login', casey); await viewer('/api/login', vic);
+  await member('/api/pulse',undefined,403);
+  await viewer('/api/pulse',undefined,403);
+  await lead('/api/pulse',undefined,409);
   await member('/api/team', { action:'duties', login:'casey', duties:[] }, 403);
   const state = (await member('/api/state')).body;
   assert.deepEqual([state.user.duties, state.team], [['buyer'], []]);
@@ -539,3 +542,46 @@ test('custom suite document, signed review, notification retry and private invit
   assert.equal((await detail()).external.signed.name,'Pat Signer');
   assert.equal(messages.at(-1).to,mail.recipients.buyer);
 });
+
+const maintenance=new URL('../../Maintenance/server.mjs',import.meta.url);
+test('authenticated Maintenance outage and return reach Workflow without task creation',
+  {skip:!existsSync(maintenance)},async t=>{
+    const {build}=await import(maintenance);
+    const {start,root}=workspace(t);
+    const home=mkdtempSync(join(tmpdir(),'pulse-owner-'));
+    const password='synthetic operator password';
+    const desk=build({CMMS_HOME:home,CMMS_USERS:JSON.stringify({pat:password}),CMMS_PULSE_USERS:'pat'});
+    await once(desk.listen(0,'127.0.0.1'),'listening');
+    t.after(async()=>{
+      await new Promise(resolve=>desk.close(resolve));
+      rmSync(home,{recursive:true,force:true,maxRetries:3});
+    });
+    const origin='http://127.0.0.1:'+desk.address().port;
+    let cookie='';
+    async function requestDesk(route,p) {
+      const res=await fetch(origin+'/'+route,{method:p?'POST':'GET',
+        headers:{cookie,origin,'content-type':'application/json'},body:JSON.stringify(p)});
+      if(route==='login') cookie=res.headers.get('set-cookie').split(';')[0];
+      const body=await res.json();
+      assert.equal(res.status,200,body.error);
+      return body;
+    }
+    await requestDesk('login',{user:'pat',password});
+    const owner=await requestDesk('state');
+    await requestDesk('change',{rev:owner.rev,action:'asset',id:'AX1',name:'Pump',zone:'West',
+      x:10,y:15,limit:5,interval:20,next:owner.today,plan:'Inspect'});
+    const site=readSnapshot(root).site.site;
+    const client=(await start({WORKFLOW_PULSE:JSON.stringify({source:owner.site,site,
+      path:join(home,'desk.sqlite'),assets:{AX1:'SLN-A'}})}))();
+    await client('/api/setup',manager);
+    const tasks=(await client('/api/state')).body.tasks;
+    assert.equal((await client('/api/pulse')).body.feed.through,0);
+    for(const down of [true,false]) {
+      const {rev}=await requestDesk('state');
+      await requestDesk('change',{rev,action:'availability',asset:'AX1',down});
+      const {body}=await client('/api/pulse');
+      assert.equal(body.feed.events.at(-1).down,down);
+      assert.equal(body.workflow.site.site,site);
+    }
+    assert.deepEqual((await client('/api/state')).body.tasks.map(x=>x.id),tasks.map(x=>x.id));
+  });

@@ -1,3 +1,4 @@
+import { maintenanceReader } from './lib/pulse.mjs';
 import { templates, tokens, editTemplate, mailer, externalState, invite, guest } from './lib/paperwork.mjs';
 import watchUpdates from "./suite-restart.cjs";
 import { enableBackup, requestStartupBackup } from './lib/central-backup.mjs';
@@ -27,6 +28,9 @@ const files = new Map([['/sign',['sign.html','text/html']], ['/sign.js',['sign.j
   ['/twin.js',['twin.js','text/javascript']],
   ['/twin-sample.js',['twin-sample.js','text/javascript']],
   ['/twin-view.js',['twin-view.js','text/javascript']],
+  ['/pulse.js',['pulse.js','text/javascript']],
+  ['/pulse-view.js',['pulse-view.js','text/javascript']],
+  ['/pulse.css',['pulse.css','text/css']],
   ['/twin.css',['twin.css','text/css']],
   ['/recovery.js',['recovery.js','text/javascript']],
   ['/decisions.js',['decisions.js','text/javascript']],
@@ -69,6 +73,7 @@ const demoTeam = [['alex','manager',['buyer','receiver']], ['jordan','member',['
 export function buildServer(config) {
   const { demo, origin, home, root } = config;
   const site = demo ? demoSnapshot().site : root ? readSite(root) : null;
+  const pulse=maintenanceReader(config.pulse,site?.site);
   const db = openBoard(home, root);
   const tests = trainingTests();
   let board, accounts, since;
@@ -94,7 +99,7 @@ export function buildServer(config) {
 
   // Read every feed, then bring the task list up to date with it.
   let cache, cachedAt = 0;
-  function records(fresh = false) {
+  function records(fresh = false, projection = false) {
     if (!site) return { site:null, today:siteDate('UTC'), feeds:{}, sales:[] };
     if (cache && (demo || (!fresh && Date.now() - cachedAt < 5000))) return cache;
     cache = null;
@@ -122,7 +127,7 @@ export function buildServer(config) {
     // outdated summary can be recomputed locally without writing to the site.
     const checkedReport = found.state === 'invalid' ? null : stale || !report ? current : report;
     const work = integrate(snapshot,current,{today,since,checkedReport,salesFile:config.salesFile,root:demo ? null : root});
-    board.sync(work);
+    if (!projection) board.sync(work);
     const { name, time_zone } = snapshot.site;
     const feeds = Object.fromEntries(Object.entries(snapshot.feeds).map(([m, f]) =>
       [m, { state:demo ? 'sample' : f.state, records:f.records, latestAt:f.latestAt, issue:f.issues[0] ?? null, types:f.types }]));
@@ -135,6 +140,10 @@ export function buildServer(config) {
       references:work.salesCount, records:csv?.count ?? null, waiting:waiting?.count ?? null, types:[],
       issue:waiting?.state === 'invalid' ? 'Workflow cannot read the list of waiting orders. Open Sales to write it again.' :
         csv?.state === 'invalid' ? 'Replace the Sales CSV with an original export for this site.' : null};
+    if (projection) {
+      const sales=work.sales.map(({id,status,item,due,dispatch})=>({id,status,item,due,dispatch:{remaining:dispatch?.remaining}}));
+      return {site:{site:site.site,time_zone},today,feeds:{desk:feeds.desk,shipping:feeds.shipping},sales};
+    }
     cache = { site:{ site:site.site, name, time_zone }, today, feeds, sales:work.sales };
     cachedAt = Date.now();
     return cache;
@@ -237,6 +246,14 @@ export function buildServer(config) {
       }
       if (post && !demo && route === '/api/suite-drafts')
         return (await import('./suite-drafts.cjs')).default(req,res,'Workflow',user,input);
+      if (!post && route==='/api/pulse') {
+        requireThat(!demo && user.role==='manager','Manager access required.',403);
+        if (!config.pulse) return send({error:'Maintenance feed disabled on this host.'},409);
+        let feed;
+        try { feed=pulse(); }
+        catch { return send({error:'Maintenance unavailable. Check the site, mapping and availability history.'},409); }
+        return send({feed,workflow:{...records(true,true),demo:false}});
+      }
       if (!post && ['/api/state','/api/refresh'].includes(route)) {
         const data = records(route === '/api/refresh');
         const team = accounts.list();

@@ -95,3 +95,9 @@ Maintenance works alone. In the [Business Suite](docs/suite.md) it can also hand
 - **Tested** on Windows and Linux by [the checks on every change](https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/maintenance-checks.yml). [What they cover](docs/development.md#what-the-checks-cover).
 
 QR labels use the bundled QRCode sources from qrcode-terminal 0.12.0. See [QR-LICENSE.txt](QR-LICENSE.txt). This app continues the [original industrial plant desk](https://github.com/bartytime4life/Maintenance-), where a separate facilities walkthrough remains.
+
+### Production availability
+
+For a local SQLite desk, set `CMMS_PULSE_USERS` to a comma-separated list of exact existing logins (no spaces) and restart. This initializes empty history for previously untracked equipment. Verify current outages with site personnel before using the plan. Authorized staff can open an asset and report an outage or return. The server records actual report time, operator and sequence with the same revision check as other changes. Return is a planning observation only. Follow site return-to-service rules. Repair minutes and ticket completion do not change availability.
+
+Workflow can read this history locally using its optional Pulse setting. Configure every reported asset. Hosted MySQL and demo desks do not publish to Workflow. Remove the setting to disable reporting. Preserve the database and reconcile open outages after any restore.

@@ -356,3 +356,13 @@ Peak memory is cumulative. The view computes home and network comparisons,
 then renders them separately. Slider movement replays the plan without
 rescheduling. No background timer, new dependency, data migration or backup
 change is needed. Roll back the feature commit to remove the view.
+
+## Phase 6 equipment workflow
+
+Start with Maintenance on a synthetic local desk, enable its availability reporters, verify the baseline and map equipment in Workflow settings. Older desks without history fail closed. The local reader uses one SQLite statement per refresh. The HTTP response omits Maintenance credentials, notes, private file paths and actor names. Each version 1 event carries a desk sequence, asset, boolean down state and UTC epoch milliseconds. Latest state must match the desk. The client checks current site, mode, day, feeds and confirmed dispatch bounds on every calculation. Earlier report times round down and returns round up to whole minutes. Open outages block through the horizon.
+
+Run `node --test test/pulse.test.mjs test/server.test.mjs` with Maintenance alongside Workflow. Run the Maintenance tests too, then `npm run test:layouts` for the sample panel and offline export. Close or hide the panel to stop polling. A read failure clears projections. Unchanged history is allowed. Successful reads prove database access only, not that a reporter is on duty. The reader caps the database at 32 MiB and history at 4096 rows. Review retention before reaching either limit. Never truncate a sequence. Reconcile before restarting after restore, since the high-water mark lives only in the server process.
+
+Sample acceptance uses a clean Salina calendar. Of 38 units, 28 are initially on time. Holding unaffected jobs leaves 14, and full replanning delivers 16 on time during the outage. A one-hour return gives 32 in the retrospective simulation. The greedy scheduler may find better assignments when constrained. Do not infer that downtime improves productivity. Exposure sums order-specific declines times one assumed whole-dollar value without netting improvements. A blank value means unknown.
+
+The live panel handles future windows only. Production calendars, staff, supply and transfer assumptions still come from the file. The sample clock is isolated. No telemetry subscription, in-progress rescheduling, automated approvals, accounting postings or outbound alerts. Disable Workflow first, then Maintenance reporting for rollback. No table migration. Retain all history and reconcile after recovery.

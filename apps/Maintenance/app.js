@@ -79,6 +79,11 @@ function equipment(a) {
     ${box('Vibration · mm/s',row('Site limit '+a.limit,'Estimate uses the last three rising daily observations.',tag(a.predicted?'Review by '+a.predicted:'No projection',!!a.predicted))+
       a.readings.slice(-5).map(r=>row(r.day,'',tag(r.value,r.value>=a.limit))).join('')+
       form('reading',key+field('day','Reading date','date',s.today)+num('value','Whole mm/s'),'Record'))}
+    ${s.canReport || a.unavailable ? box('Production availability',
+      tag(a.unavailable?'Unavailable':'No open outage',!!a.unavailable)+
+      (s.canReport?form('availability',key+hidden('down',a.unavailable?'no':'yes')+
+      '<small>Records the server time for planning only. Follow site procedures before reporting a return to service.</small>',
+      a.unavailable?'Report return to service':'Report outage'):'')):''}
     ${box('Service history',jobs(s.jobs.filter(j=>j.asset===a.id))+fold('New work order',newJob(a.id)))}
     ${box('Local troubleshooting',s.ai?'For qualified review only. Never use model output to authorize work.'+
       form('assist',key+field('symptoms','Observed symptoms'),'Ask local model')+'<pre id="answer"></pre>':'Ollama is off. Configure CMMS_MODEL on the server to enable local review.')}
@@ -197,6 +202,7 @@ document.onsubmit=async e=>{
   e.preventDefault();message();
   const f=e.target,action=f.dataset.action,p=Object.fromEntries(new FormData(f));
   for(const el of f.querySelectorAll('[type=number]')) p[el.name]=el.valueAsNumber;
+  if(action==='availability') p.down=p.down==='yes';
   if(action==='needs') p.courses=[...f.querySelectorAll('[name=courses]:checked')].map(x=>Number(x.value));
   const submit=e.submitter||f.querySelector('button');submit.disabled=true;
   try {
