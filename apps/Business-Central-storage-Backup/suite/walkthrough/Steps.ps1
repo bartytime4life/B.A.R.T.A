@@ -9,7 +9,7 @@ $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Business Suite'
 $store = "$env:USERPROFILE\Central Storage Backups"
 $purchasing = 'http://127.0.0.1:4320'
 $login = @{ login = 'pat'; password = 'practice only 2026' }  # Made-up company on a machine that is thrown away.
-$central = 'https://github.com/bartytime4life/Business-Central-storage-Backup/releases'
+$central = 'https://github.com/bartytime4life/B.A.R.T.A/releases'
 
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @'
@@ -351,11 +351,13 @@ function Step-RemoveOne {
 
 function Step-SingleApp {
     # "Install just this app", the sample company, and "Remove a single-app installation".
-    $zip = "$env:USERPROFILE\Downloads\purchasing-manager-main.zip"
-    Get-File 'https://github.com/bartytime4life/purchasing-manager/archive/refs/heads/main.zip' $zip
+    $zip = "$env:USERPROFILE\Downloads\B.A.R.T.A-main.zip"
+    Get-File 'https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip' $zip
     $parent = 'C:\Purchasing Manager'
-    Expand-Archive $zip $parent
+    Expand-Archive $zip 'C:\Walk\source'
     $folder = "$parent\purchasing-manager-main"
+    [void](New-Item -ItemType Directory $parent -Force)
+    Move-Item 'C:\Walk\source\B.A.R.T.A-main\apps\purchasing-manager' $folder
     Show-Profile 'before'
     $window = Open-It "$folder\Demo.cmd"
     Check 'The sample company opens at 127.0.0.1:4321' { Wait-For { (Invoke-RestMethod 'http://127.0.0.1:4321/api/session').tour } 180 }

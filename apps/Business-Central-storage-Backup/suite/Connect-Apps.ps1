@@ -123,7 +123,7 @@ try {
         Write-Host "Accounting now opens the edition that connects. Books from the single-user app open with 'Launch.cmd single' in $($roots['Accounting'])."
     }
     if (!(Get-Saved 'SALES_DESK_ID')) { Write-Host 'After you create your desk, run this again and enter its ID so Sales can send it orders.' }
-    Write-Host 'Then turn on sharing in Demand Desk and Accounting: https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#enable-the-feeds'
+    Write-Host 'Then turn on sharing in Demand Desk and Accounting: https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/companions.md#enable-the-feeds'
     $code = 0
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)

@@ -36,6 +36,6 @@ Central is the infrastructure product; thirteen departmental applications have s
 ## Source references
 
 - [Central README](../README.md), [live inventory](../live.py), [archive validation](../backup.py)
-- [Maintenance](https://github.com/bartytime4life/Maintenance/blob/main/README.md)
-- [Safety](https://github.com/bartytime4life/compliance-safety/blob/main/README.md)
-- [Training](https://github.com/bartytime4life/Continuing-Education-Training/blob/main/README.md)
+- [Maintenance](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Maintenance/README.md)
+- [Safety](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/compliance-safety/README.md)
+- [Training](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Continuing-Education-Training/README.md)

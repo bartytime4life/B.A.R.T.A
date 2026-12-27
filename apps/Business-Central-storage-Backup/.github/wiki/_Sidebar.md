@@ -1,4 +1,4 @@
-**[Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup/wiki)**
+**[Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup/docs)**
 
 **Start**
 

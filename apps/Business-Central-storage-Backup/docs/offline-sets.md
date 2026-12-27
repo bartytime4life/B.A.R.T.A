@@ -4,19 +4,19 @@ This is the older way to copy one integrated site, with every app stopped. The [
 
 The following commands apply only to the original backup.py directory format. They are independent of the daily ZIP schedule. Its archives need `backup.py`, not `live.py`.
 
-Use Python 3.12 or newer on the host running the seven apps. No packages are needed. This utility creates a full offline recovery set for one initialized, integrated USD site using the [shared data layout](https://github.com/bartytime4life/Operations/blob/main/docs/alignment/data-root.md). Each app continues to own its records.
+Use Python 3.12 or newer on the host running the seven apps. No packages are needed. This utility creates a full offline recovery set for one initialized, integrated USD site using the [shared data layout](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Operations/docs/alignment/data-root.md). Each app continues to own its records.
 
 ## What goes into each set
 
 | App | Source | Recovery location |
 | --- | --- | --- |
-| [Operations](https://github.com/bartytime4life/Operations) | Shared site configuration, outbox and existing reconcile, model, exports and intake folders | `site/` |
-| [Sales](https://github.com/bartytime4life/Sales) | Full SALES_HOME, defaulting to ~/.sales. An older Sales folder, whose name ends in `-sales`, is found by itself | `sales/` |
-| [Workflow](https://github.com/bartytime4life/Workflow) | Full WORKFLOW_HOME, defaulting to ~/.workflow, plus WORKFLOW_SALES_CSV if set | `workflow/` and optional `inputs/sales.csv` |
-| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | purchasing folder or PURCHASING_DB file | `site/purchasing/purchasing.sqlite` |
-| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | shipping folder or SHIPPING_DB file, paired with the outbox | `site/shipping/shipping.sqlite` |
-| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | desk folder or DESK_DB file | `site/desk/desk.sqlite` |
-| [Accounting](https://github.com/bartytime4life/Accounting) | Online Ledger folder or LEDGER_DATA, including directory, books and receipt files | `site/ledger/` |
+| [Operations](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations) | Shared site configuration, outbox and existing reconcile, model, exports and intake folders | `site/` |
+| [Sales](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Sales) | Full SALES_HOME, defaulting to ~/.sales. An older Sales folder, whose name ends in `-sales`, is found by itself | `sales/` |
+| [Workflow](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Workflow) | Full WORKFLOW_HOME, defaulting to ~/.workflow, plus WORKFLOW_SALES_CSV if set | `workflow/` and optional `inputs/sales.csv` |
+| [Purchasing Manager](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager) | purchasing folder or PURCHASING_DB file | `site/purchasing/purchasing.sqlite` |
+| [Shipping & Receiving](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving) | shipping folder or SHIPPING_DB file, paired with the outbox | `site/shipping/shipping.sqlite` |
+| [Production Demand Desk](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/production-demand-desk) | desk folder or DESK_DB file | `site/desk/desk.sqlite` |
+| [Accounting](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting) | Online Ledger folder or LEDGER_DATA, including directory, books and receipt files | `site/ledger/` |
 
 ## Make a backup
 
