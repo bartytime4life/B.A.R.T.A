@@ -372,6 +372,16 @@ async function exercise(width, height) {
         await desk.getByText('Day 30 of 30 · cumulative comparison',{exact:true}).waitFor();
         assert.equal(await desk.evaluate(()=>document.documentElement.scrollWidth),width);
         await desk.screenshot({path:out+'month-'+suffix+width+'.png',fullPage:true});
+        await press('History');
+        await press('First correction');
+        await desk.getByText('Reported late · 6',{exact:true}).waitFor();
+        await press('As corrected today');
+        await desk.getByText('Reported late · 3',{exact:true}).waitFor();
+        await desk.getByLabel('Rolling window').selectOption('10');
+        await desk.getByText('Forecast reliability',{exact:true}).waitFor();
+        assert.equal(await desk.evaluate(()=>document.documentElement.scrollWidth),width);
+        await desk.screenshot({path:out+'history-'+suffix+width+'.png',fullPage:true});
+        await press('Latest');
         await desk.getByRole('button',{name:'1 Baseline'}).click();
         await desk.getByText('Redispatch · 32',{exact:true}).waitFor();
       };

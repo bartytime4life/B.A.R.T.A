@@ -1,0 +1,17 @@
+.hist-root{display:grid;gap:16px;font-variant-numeric:tabular-nums}
+.hist-root>:empty,.hist-root .row:empty{display:none}
+.hist-root .mast h3{font-size:clamp(26px,4vw,42px);letter-spacing:-.04em}
+.hist-root .mast input[type=range]{width:100%;padding:0;accent-color:#86edcb;cursor:pointer}
+.hist-root .mast .story{margin:16px 0 0}
+.hist-root .mast button[aria-pressed=true]{background:#95f3cf;color:#0d3d39}
+.hist-root label{display:grid;gap:5px;font-weight:650}
+.hist-root form{margin:16px 0}
+.hist-root form label{flex:1 1 260px;margin-bottom:10px}
+.hist-root .row{align-items:end}
+.hist-root .hist-results{max-height:425px;overflow:auto;padding:4px}
+.hist-root .hist-record{display:block;width:100%;margin-top:6px;text-align:left}
+.hist-root .hist-detail{background:#eff6f3;border-radius:14px;padding:16px}
+.hist-root .hist-detail p{margin-top:8px}
+.hist-root .hist-warning{background:#fff0c8;padding:10px;border-radius:10px;color:#693d05}
+.hist-root summary{cursor:pointer;color:#12675c;font-weight:700;padding:12px 0}
+@media(max-width:820px){.hist-root .hist-results{max-height:180px}}

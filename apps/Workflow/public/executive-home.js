@@ -1,3 +1,4 @@
+import { historyView } from './history-view.js';
 import { weatherPanel } from './weather.js';
 import { monthPanel } from './month.js';
 import { executionBoard } from './execution-board.js';
@@ -107,7 +108,7 @@ function drawDesk(data,ctx) {
   let step=0,model=executiveModel(data,ctx),view='Overview',selected='',query='',depth=1;
   let proposal=null;
   const transport=exerciseData?offlineRegister():null;
-  const tabs=['Overview','Prevention','Decisions','Facilities','Evidence','Recovery','Execution',...(data.demo?['Replay','30-day lab']:[]),'Suite','Briefing'];
+  const tabs=['Overview','History','Prevention','Decisions','Facilities','Evidence','Recovery','Execution',...(data.demo?['Replay','30-day lab']:[]),'Suite','Briefing'];
   const scenes=[
     'Check the original plan. Six units already miss their commitment.',
     'PO-51 slips by 72 hours. Trace the material to customer orders.',
@@ -322,6 +323,7 @@ function drawDesk(data,ctx) {
       }});
     }
     if(!ctx&&['Facilities','Recovery'].includes(view)) ex(p,'p','Attach a future planning snapshot above to enable this view.');
+    if(view==='History') historyView(p,{demo:data.demo,login:data.login,site:data.site});
     if(view==='30-day lab'&&data.demo) monthPanel(p);
     if(view==='Prevention') weatherPanel(p,ctx,data,prediction,(x,deadline)=>{
       proposal=executionProposal(x,data.login||'alex',Date.now(),ctx.basis);
