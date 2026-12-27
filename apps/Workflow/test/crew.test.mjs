@@ -1,0 +1,131 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {writeFileSync,mkdtempSync,rmSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {openBoard} from '../lib/storage.mjs';
+import {Board} from '../lib/board.mjs';
+import {registerRuns} from '../lib/run-register.mjs';
+import {allocateCrew,splitCents} from '../lib/crew-pay.mjs';
+import {runCostCheck} from '../public/run-events.js';
+
+const now=Date.UTC(2026,11,22,8);
+function example(t) {
+  const dir=mkdtempSync(join(tmpdir(),'workflow-team-')),path=join(dir,'policy.json'),training=join(dir,'training.db');
+  const db=openBoard(),board=new Board(db),tr=new DatabaseSync(training);
+  t.after(()=>{db.close();tr.close();rmSync(dir,{recursive:true,force:true});});
+  tr.exec(`CREATE TABLE draft_workspace(id,value);INSERT INTO draft_workspace VALUES(1,'test');
+    CREATE TABLE people(id,role);INSERT INTO people VALUES(1,'operator'),(2,'operator'),(3,'operator');
+    CREATE TABLE requirements(role,course);
+    CREATE TABLE courses(id);INSERT INTO courses VALUES(7);
+    CREATE TABLE assignments(id,person,course,passed,due);
+    INSERT INTO assignments VALUES(1,1,7,'2026-12-01','2026-12-22'),(2,2,7,'2026-12-02',NULL),(3,3,7,'2026-12-02',NULL);
+    CREATE TABLE plan(assignment,ended);CREATE TABLE archive(kind,id);`);
+  const station=n=>({operator:'OP-'+n,person:n,asset:'M-'+n,skill:'PRESS',courses:[7],available:true,restricted:false,maintenanceReleased:true});
+  const slot={demand:'DS-1',sale:'SO-1000-abc01234',units:4,facility:'A',review:'OK-1',released:true,
+    start:new Date(now).toISOString(),end:new Date(now+36000000).toISOString(),stations:[station(1),station(2)],
+    lot:{sku:'KIT',id:'LOT-1',opening:16,reserve:10,perUnit:2,available:true}};
+  const slots=[slot,{...slot,demand:'DS-2',stations:[station(3),station(2)]}];
+  const save=()=>writeFileSync(path,JSON.stringify({version:1,site:'demo',zone:'UTC',workspace:'test',training,slots}));
+  save();
+  const orders=slots.map(x=>({...x,status:'confirmed'}));
+  let seq=0;
+  const read=()=>registerRuns(db,'demo','manager',orders,null,now,path);
+  function send(action,fields={},n=1,at=now,cmd=null) {
+    const input=cmd??{id:'R-'+n,site:'demo',login:'manager',version:read().version,key:'K-'+(++seq),reason:'test',fields,action};
+    return board.transaction(()=>registerRuns(db,'demo','manager',orders,input,at,path));
+  }
+  const preview=n=>send('previewCrew',{demand:'DS-'+n,sale:slot.sale,units:4},n).preview;
+  const plan=n=>send('plan',{job:n,demand:'DS-'+n,sale:slot.sale,units:4,approval:preview(n).fingerprint},n);
+  function begin() {plan(1);send('clear',{clearance:'review',until:now+36000000});send('start');}
+  return {db,tr,read,send,plan,preview,slots,save,begin};
+}
+test('qualified crew, reserve, consume, hold and receive with repeat-safe cost evidence',t=>{
+  const {begin,read,send}=example(t);begin();
+  const cmd={action:'output',id:'R-1',key:'count',version:3,site:'demo',login:'manager',reason:'count',
+    fields:{good:4,scrap:1,reworked:1,wh:400}};
+  for(let k=0;k<2;k++) send('',{},1,now+3600000,cmd);
+  const finish=(a,f)=>send(a,f,1,now+3600000);
+  finish('inspect',{});finish('hold',{ref:'Q-1'});
+  assert.throws(()=>finish('receive',{ref:'FG',lot:'L',units:4}));
+  finish('recheck',{ref:'Q-2'});finish('pass',{ref:'Q-3'});finish('receive',{ref:'FG',lot:'L',units:4});
+  const r=read().runs[0];
+  assert.deepEqual([r.consumed,r.materials.length,r.finished.units,r.crew.team.length],[10,1,4,2]);
+  const card={id:r.id,good:4,scrap:1,reworked:1,rows:[
+    {kind:'material',ref:'USE-4',data:{sku:'KIT',delta:-10}},
+    {kind:'equipment',data:{asset:'M-1',minutes:60}},{kind:'equipment',data:{asset:'M-2',minutes:60}},
+    {kind:'energy',data:{wh:400}},{kind:'labor',data:{hours:200}}]};
+  assert.deepEqual(runCostCheck(r,card,r),[]);
+  card.rows[1].data.minutes=120;assert.equal(runCostCheck(r,card,r).length,1);
+  assert.ok(!JSON.stringify(read()).includes('person'));
+});
+test('secondary station and lot conflicts rollback and cancellation releases reservations',t=>{
+  const {slots,save,send,plan}=example(t);plan(1);
+  assert.throws(()=>plan(2),/overlap/);
+  slots[1].stations.pop();save();
+  assert.throws(()=>plan(2),/Insufficient/);
+  send('cancel');assert.equal(plan(2).runs.length,2);
+});
+test('revocation after start blocks output and still permits pause',t=>{
+  const {begin,send,tr,read}=example(t);begin();
+  assert.throws(()=>send('output',{good:4,scrap:2,reworked:0,wh:10}),/reserved/);
+  tr.exec("INSERT INTO archive VALUES('person',2)");
+  assert.throws(()=>send('output',{good:1,scrap:0,reworked:0,wh:10}),/pass/);
+  send('pause');assert.equal(read().runs[0].consumed,0);
+});
+test('shift expiration, role course, withdrawn and stale preview fail closed',t=>{
+  const {slots,save,send,preview,tr}=example(t);
+  const approval=preview(1).fingerprint;
+  slots[0].end='2026-12-23T01:00:00Z';save();
+  assert.throws(()=>preview(1),/expires/);
+  tr.exec("UPDATE assignments SET due=NULL");
+  assert.throws(()=>send('plan',{demand:'DS-1',sale:slots[0].sale,units:4,approval}),/Preview/);
+  tr.exec("INSERT INTO requirements VALUES('operator',9)");
+  assert.throws(()=>preview(1),/pass/);
+  tr.exec("DELETE FROM requirements; INSERT INTO plan VALUES(1,'2026-12-02')");
+  assert.throws(()=>preview(1),/pass/);
+});
+test('exact split by registered hours with cent residuals and approved payroll only',t=>{
+  const pay=new DatabaseSync(':memory:');t.after(()=>pay.close());
+  pay.exec('CREATE TABLE runs(id,kind,status,payday,start,end,result,reverses)');
+  const person={employee:10,gross:200000,hours:4000,employerSs:7,employerMedicare:0,futa:0,suta:0};
+  pay.prepare("INSERT INTO runs VALUES(1,'regular','approved','2026-12-23','2026-12-18','2026-12-22',?,NULL)").run(JSON.stringify([person]));
+  const plan={site:'demo',asOf:'2026-12-24',zone:'UTC',runs:[]},register={site:'demo',runs:[]};
+  for(const [i,h] of [20,12,8].entries()) {
+    const start=now-(3-i)*86400000;
+    const row={id:'R'+i,job:i+1,demand:'DS-'+i};
+    plan.runs.push({...row,rows:[{kind:'labor',data:{run:1,crew:[{employee:10,operator:'OP1',benefits:1}]}}]});
+    register.runs.push({...row,state:'Complete',crew:{team:[{operator:'OP1'}]},intervals:[{start,end:start+h*3600000}]});
+  }
+  const run=()=>[...allocateCrew(plan,pay,register,()=>{}).values()];
+  assert.deepEqual(run().map(x=>x.gross),[100000,60000,40000]);
+  assert.equal(run().reduce((a,b)=>a+b.employerSs+b.benefits,0),8);
+  assert.deepEqual([...splitCents(1,[{id:'b',hours:1},{id:'a',hours:1}])],[['a',1],['b',0]]);
+  register.runs[0].intervals[0].end-=3600000;
+  assert.throws(run);
+  register.runs[0].intervals[0].end+=3600000;
+  pay.exec("UPDATE runs SET status='draft'");assert.throws(run);
+});
+
+import {crewScenario} from '../public/run-floor.js';
+import {sampleNetwork} from '../public/twin-sample.js';
+
+test('remaining queue reserves crew and stock once and rejects maintenance conflicts',()=>{
+  const s=sampleNetwork();
+  s.sample=false;s.lots[0].reserved=0;
+  const start=Date.parse(s.start)+300*60000;
+  const r={facility:'SLN',demand:'DS-99',state:'Ready',crew:{start,end:start+180*60000,
+    stock:{sku:'Frame',lot:'SLN-Frame',opening:15,reserve:14},
+    team:[{operator:'E101',asset:'SLN-A',skill:'Assembly'}]}};
+  const compare=()=>crewScenario(s,{site:s.workspace,runs:[r]});
+  const {before,after}=compare();
+  assert.notDeepEqual(before.jobs,after.jobs);
+  assert.equal(after.lots.find(l=>l.id==='SLN-Frame').reserved,14);
+  assert.equal(s.lots[0].reserved,0);
+  assert.deepEqual(s.people[0].reserved,[]);
+  s.machines[0].down.push([310,320]);
+  assert.throws(compare,/calendars/);
+  r.demand=s.orders[0].id;
+  assert.throws(compare,/assigned demand/);
+});

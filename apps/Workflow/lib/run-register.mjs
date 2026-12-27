@@ -1,3 +1,4 @@
+import {enforceCrew} from './crew.mjs';
 import {hash} from 'node:crypto';
 import {runStep} from '../public/run-events.js';
 import {requireThat} from './problem.mjs';
@@ -18,7 +19,7 @@ export function runDemand(snapshot) {
 }
 
 // Caller holds the board transaction for the complete append. No edits to publisher data.
-export function registerRuns(db,site,login,orders,cmd=null,now=Date.now()) {
+export function registerRuns(db,site,login,orders,cmd=null,now=Date.now(),policy=null) {
   const rows=db.prepare("SELECT key,value FROM settings WHERE key GLOB 'production:v1:*' ORDER BY key").all();
   const runs=[],seen=new Map();
   let previous='',version=0;
@@ -30,7 +31,7 @@ export function registerRuns(db,site,login,orders,cmd=null,now=Date.now()) {
   }
   const head=db.prepare("SELECT value FROM settings WHERE key='runHead:v1'").get()?.value;
   requireThat((!version&&!head)||previous===head,'Check production history and restore boundary.',409);
-  const view=()=>({site,now,version,runs,orders,checksum:previous});
+  const view=()=>({site,now,managed:!!policy,version,runs,orders:orders.map(({sale,demand,units,status})=>({sale,demand,units,status})),checksum:previous});
   if(!cmd) return view();
   const {id,key,action,reason,fields}=cmd;
   requireThat(cmd.site===site&&cmd.login===login&&fields&&typeof fields==='object'&&!Array.isArray(fields),
@@ -42,13 +43,15 @@ export function registerRuns(db,site,login,orders,cmd=null,now=Date.now()) {
   }
   requireThat(version===cmd.version&&(version<5000||['pause','hold','cancel'].includes(action)),'Reload the run register or review capacity.',409);
   const r=runs.find(x=>x.id===id);
-  const link=action==='plan'?fields:r;
+  const link=['plan','previewCrew'].includes(action)?fields:r;
   if(!['pause','cancel','hold'].includes(action)) {
     requireThat(link&&orders.some(o=>o.sale===link.sale&&o.demand===link.demand&&o.units===link.units&&
       (action!=='plan'||o.status==='confirmed')),'Check current Sales and Desk evidence.',409);
   }
   requireThat(!rows.length||now>=JSON.parse(rows.at(-1).value).event.at,'Server clock precedes the last event.',409);
   const event={site,login,id,key,action,fields,reason,at:now,seq:version+1,previous,request};
+  const preview=enforceCrew(policy,site,action,link,event);
+  if(preview) return {...view(),preview:{...preview,demand:fields.demand}};
   try {runStep(runs,event);} catch(error) {requireThat(false,error.message,409);}
   previous=digest(event);
   db.prepare('INSERT INTO settings VALUES(?,?)').run(keyFor(++version),JSON.stringify({event,checksum:previous}));

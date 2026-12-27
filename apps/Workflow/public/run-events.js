@@ -7,9 +7,11 @@ export function runStep(runs,event) {
   const keys=(...names)=>need(f&&Object.keys(f).length===names.length&&names.every(k=>Object.hasOwn(f,k)));
   need(code(id)&&Number.isSafeInteger(at)&&at>0&&code(event.key)&&typeof event.reason==='string'&&
     event.reason.trim()&&event.reason.length<=120);
+  const team=x=>x.crew?.team??[x];
+  const clashes=(a,b)=>team(a).some(l=>team(b).some(m=>l.operator===m.operator||l.asset===m.asset));
   const r=runs.find(x=>x.id===id);
   if(action==='plan') {
-    keys('facility','demand','sale','job','units','asset','operator','skill',...(f.rates?['rates']:[]));
+    keys('facility','demand','sale','job','units','asset','operator','skill',...(f.crew?['crew']:[]),...(f.rates?['rates']:[]));
     if(f.rates) need(Object.keys(f.rates).length===6&&code(f.rates.sku)&&
       ['hour','kwh','material','fixed','revenue'].every(k=>qty(f.rates[k]))&&f.rates.revenue>0,
       'Check the planned cost and revenue assumptions.');
@@ -17,7 +19,22 @@ export function runStep(runs,event) {
       /^SO-\d{4,9}-[0-9a-f]{8}$/.test(f.sale)&&qty(f.units)&&f.units&&qty(f.job)&&f.job);
     need(!runs.some(x=>x.state!=='Cancelled'&&(x.job===f.job||x.demand===f.demand)),
       'Demand or job already assigned. Review the original run.');
-    runs.push({...f,id,state:'Planned',logs:[event],intervals:[],materials:[],good:0,scrap:0,reworked:0,wh:0});
+    if(f.crew) {
+      const {stock,start,end}=f.crew;
+      let reserved=0;
+      for(const x of runs) {
+        if(!x.crew||x.state==='Cancelled') continue;
+        if(x.state!=='Complete'&&start<x.crew.end&&x.crew.start<end)
+          need(!clashes(f,x),'Resource windows overlap. Review the schedule.');
+        const prior=x.crew.stock;
+        if(x.facility===f.facility&&prior.sku===stock.sku&&prior.lot===stock.lot) {
+          need(prior.opening===stock.opening,'Opening stock changed. Reconcile this lot.');
+          reserved+=x.state==='Complete'?x.consumed:prior.reserve;
+        }
+      }
+      need(reserved+stock.reserve<=stock.opening,'Insufficient unreserved stock for this lot.');
+    }
+    runs.push({...(f.crew?{consumed:0}:{}),...f,id,state:'Planned',logs:[event],intervals:[],materials:[],good:0,scrap:0,reworked:0,wh:0});
     return;
   }
   need(r&&at>=r.logs.at(-1).at&&!['Complete','Cancelled'].includes(r.state));
@@ -28,30 +45,39 @@ export function runStep(runs,event) {
     if(at>=r.until) r.expired=true;
     delete r.start;
   };
-  const unique=ref=>need(code(ref)&&!runs.some(x=>x.logs.some(l=>l.fields.ref===ref)),
+  const unique=ref=>need(code(ref)&&!runs.some(x=>x.logs.some(l=>l.fields.ref===ref)||x.materials.some(m=>m.ref===ref)),
     'Resource or inspection reference already used or invalid.');
   switch(action) {
     case 'clear':
       keys('clearance','until');
       need(['Planned','Paused','Ready'].includes(r.state)&&code(f.clearance)&&Number.isSafeInteger(f.until)&&f.until>at&&f.until<=8640000000000000,
         'Record a current qualification and equipment review before starting.');
-      r.clearance=f.clearance;r.until=f.until;r.state='Ready';break;
+      r.clearance=f.clearance;r.until=r.crew?r.crew.end:f.until;r.state='Ready';break;
     case 'start':
       keys();need(['Ready','Paused'].includes(r.state)&&r.until>at,'Check readiness and clearance expiry.');
-      need(!runs.some(x=>x.state==='Running'&&(x.asset===r.asset||x.operator===r.operator)),
+      need(!runs.some(x=>x.state==='Running'&&clashes(r,x)),
         'Operator or machine already in use.');
       r.start=at;r.state='Running';break;
     case 'pause':
       keys();stop();r.state='Paused';break;
     case 'issue':
       keys('ref','sku','lot','units');unique(f.ref);
-      need(running&&at<r.until&&code(f.sku)&&code(f.lot)&&qty(f.units)&&f.units>0);
+      need(!r.crew&&running&&at<r.until&&code(f.sku)&&code(f.lot)&&qty(f.units)&&f.units>0);
       r.materials.push({...f});break;
     case 'output':
       keys('good','scrap','reworked','wh');
       need(running&&at<r.until&&[f.good,f.scrap,f.reworked,f.wh].every(qty)&&f.good+f.scrap>0&&
-        f.reworked<=f.good&&r.good+f.good<=r.units&&r.materials.length>0,
+        f.reworked<=f.good&&r.good+f.good<=r.units&&(r.crew||r.materials.length>0),
         'Check issued material, approved time, output and remaining units.');
+      if(r.crew) {
+        const {sku,lot,perUnit,reserve}=r.crew.stock;
+        const units=(f.good+f.scrap)*perUnit;
+        need(units<=reserve-r.consumed,'Output exceeds reserved stock. Review consumption.');
+        const ref='USE-'+event.seq;
+        need(!runs.some(x=>x.materials.some(m=>m.ref===ref)),'Consumption reference in use.');
+        r.materials.push({sku,lot,units,ref});
+        r.consumed+=units;
+      }
       for(const k of ['good','scrap','reworked','wh']) r[k]+=f[k];
       break;
     case 'inspect':
@@ -87,9 +113,11 @@ export function runCostCheck(r,card,job) {
     x.ref===m.ref&&x.data.sku===m.sku&&-x.data.delta===m.units))) gaps.push('Check material issue references and quantities');
   const ms=r.intervals.reduce((n,x)=>n+x.end-x.start,0);
   const sum=(kind,key)=>rows(kind).reduce((n,x)=>n+x.data[key],0);
-  if(!ms||Math.round(ms/60000)!==sum('equipment','minutes')||rows('equipment').some(x=>x.data.asset!==r.asset))
+  const team=r.crew?.team??[r];
+  if(!ms||team.some(t=>Math.round(ms/60000)!==rows('equipment').filter(x=>x.data.asset===t.asset).reduce((n,x)=>n+x.data.minutes,0))||
+    rows('equipment').some(x=>!team.some(t=>t.asset===x.data.asset)))
     gaps.push('Check machine identity and elapsed minutes');
-  if(Math.round(ms/36000)!==sum('labor','hours')) gaps.push('Check labor hundredths against active intervals');
+  if(Math.round(ms/36000)*team.length!==sum('labor','hours')) gaps.push('Check labor hundredths against active intervals');
   if(r.wh!==sum('energy','wh')) gaps.push('Check metered energy');
   return gaps;
 }

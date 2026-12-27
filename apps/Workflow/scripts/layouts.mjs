@@ -390,6 +390,11 @@ async function exercise(width, height) {
         await desk.getByText(/430.00 projected result/).waitFor();
         await desk.getByText(/Finished receipt FG-82/).waitFor();
         assert.equal(await desk.evaluate(()=>document.documentElement.scrollWidth),width);
+        await desk.getByLabel('Shift scenario').selectOption('Paired machines');
+        await press('Finish shift');
+        await desk.getByText(/11 consumed · 0 reserved/).waitFor();
+        await desk.getByText(/4.00 labor hours/).waitFor();
+        assert.equal(await desk.evaluate(()=>document.documentElement.scrollWidth),width);
         await desk.screenshot({path:out+'production-'+suffix+width+'.png',fullPage:true});
         await press('Integration');
         const evidenceChoice=desk.getByLabel('Production evidence');
