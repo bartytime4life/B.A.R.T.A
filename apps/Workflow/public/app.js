@@ -1,3 +1,4 @@
+import { decisionCenter } from './decisions.js';
 import { packingPanel, connectPacking, connectWindow } from './packing.js';
 const $ = (s, root = document) => root.querySelector(s);
 const app = $('#app'), drawer = $('#drawer'), notice = $('#notice'), tip = $('#tip');
@@ -358,7 +359,7 @@ function describe(e) {
 
 function orders() {
   return `<section class="card panel"><div class="between toolbar"><div><h3>Sales from Demand Desk</h3>
-    <p class="muted">Follow each sale from its parts to the shipping dock.</p></div><button class="button primary" data-action="window">Plan a shared shift</button>${search('Search sales or records…')}</div><div id="results"></div></section>`;
+    <p class="muted">Follow each sale from its parts to the shipping dock.</p></div><button class="button primary" data-action="window">Plan a shared shift</button>${data.demo ? '<button class="button" data-action="exercise">Decision Center demo</button>' : ''}${search('Search sales or records…')}</div><div id="results"></div></section>`;
 }
 const stages = { requested:'Parts requested', ordered:'Parts ordered', received:'Parts received', shipped:'Shipped' };
 function track(s) {
@@ -679,12 +680,20 @@ async function execute(target) {
     return;
   }
   switch (d.action) {
+    case 'exercise':
+      if (!data.demo) return;
+      active = null;
+      panel('Recovery exercise', '<div id="responses"></div>');
+      return decisionCenter($('#responses',drawer));
     case 'window':
       active = null;
       panel('Plan a shared shift', `<p>All confirmed sales, regardless of search. Plan one station for one day. Subtract breaks first. Enter only downtime inside the remaining window.</p>
         <div class="shift-window"></div>
         <p class="muted">Snapshot at opening. Estimates cover listed lines only. No booked losses or shipping guarantees. Check pickup times and open work before promising delivery. Closing clears the plan. Nothing is reserved.</p>`);
-      return connectWindow($('.shift-window', drawer), data.sales, data.today, data.tasks);
+      return connectWindow($('.shift-window', drawer), data.sales, data.today, data.tasks, data.feeds, snapshot => {
+        panel('Recovery review', '<div id="responses"></div>');
+        decisionCenter($('#responses', drawer), snapshot);
+      });
     case 'addTemplate': return templateEditor();
     case 'editTemplate': return templateEditor(d.id);
     case 'insertToken': {

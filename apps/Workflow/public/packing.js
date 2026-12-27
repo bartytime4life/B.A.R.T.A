@@ -1,3 +1,4 @@
+import { evidenceGaps } from './evidence.js';
 // Keep Dispatch as the only owner of shipment arithmetic. Capacity is local
 // to this sale, net of work already promised to other customers.
 export function unitsToPlan(sale) {
@@ -92,7 +93,7 @@ export function windowLines(sales) {
     if (sale.status !== 'confirmed' || sale.dispatch?.remaining === 0) continue;
     const left = unitsToPlan(sale);
     if (left === null) unknown.push(sale.id);
-    else ready.push({ id:sale.id, due:sale.due, label:sale.label, left, receipts:sale.stages?.received });
+    else ready.push({ id:sale.id, due:sale.due, label:sale.label, left, receipts:sale.stages?.received, refs:(sale.documents ?? []).map(d => d.id) });
   }
   return { ready, unknown };
 }
@@ -134,7 +135,7 @@ export function shiftImpact(minutes, down, day, lines, first = '') {
   return { ...plan, dueShort, unpriced, exposure:unpriced ? null : exposure };
 }
 
-export function connectWindow(root, sales, today, tasks) {
+export function connectWindow(root, sales, today, tasks, feeds, onReview) {
   const { ready, unknown } = windowLines(sales);
   const add = (parent, tag, text = '') => {
     const el = document.createElement(tag);
@@ -177,6 +178,11 @@ export function connectWindow(root, sales, today, tasks) {
   summary.className = 'window-total';
   summary.setAttribute('role', 'status');
   add(root, 'small', 'Ready units are finished units available to this line alone. Receipts do not confirm stock. Enter 0 ready to hold. Optional cost is estimated USD per unit left unpacked by its due date.');
+  const review = add(root, 'button', 'Compare recovery plans');
+  review.className = 'button primary';
+  review.type = 'button';
+  let snapshot;
+  review.onclick = () => { if (snapshot) onReview(snapshot); };
   const cards = ready.map(line => {
     const card = add(root, 'section');
     const info = add(card, 'div');
@@ -198,6 +204,8 @@ export function connectWindow(root, sales, today, tasks) {
     return /^\d{1,16}$/.test(input.value) && Number.isSafeInteger(+input.value) ? +input.value : NaN;
   }
   function update() {
+    snapshot = null;
+    review.disabled = true;
     const selected = choose.value;
     choose.length = 1;
     const lines = [];
@@ -222,6 +230,11 @@ export function connectWindow(root, sales, today, tasks) {
     if (error) { summary.textContent = error; return; }
     const plan = shiftImpact(minutes, lost, day.value, lines, choose.value);
     if (!plan) { summary.textContent = 'Check the sale references and inputs.'; return; }
+    snapshot = {version:1, title:day.value+' shift', currency:'USD', day:day.value, minutes, down:lost,
+      budget:0, goal:'cost', checked:false, reorder:false, first:choose.value, target:lines[0].id,
+      lines:lines.map(l => ({...l, hold:l.available === 0})), gaps:evidenceGaps(feeds,unknown),
+      notes:notes.map(n => n.title+' · '+n.detail)};
+    review.disabled = false;
     const base = choose.value ? shiftImpact(minutes, lost, day.value, lines) : plan;
     const normal = new Map(base.rows.map(row => [row.id, row.units]));
     const outputs = new Map(cards.map(c => [c.line.id, c.result]));

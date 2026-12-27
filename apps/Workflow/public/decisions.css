@@ -1,0 +1,50 @@
+dialog:has(.decision-center) { width:min(1080px,100%) }
+.decision-center { --deep:#0e3534; --leaf:#206453; --rule:#d9e4df; color:var(--deep); font:15px/1.45 system-ui,sans-serif; overflow-wrap:anywhere; min-width:0; font-variant-numeric:tabular-nums }
+.decision-center * { box-sizing:border-box; min-width:0 }
+.decision-center :is(h2,h3,h4,p) { margin:0 }
+.decision-center h2 { font-size:clamp(26px,4vw,36px); letter-spacing:-.05em }
+.decision-center h3 { font-size:19px; letter-spacing:-.025em }
+.decision-center h4 { margin-top:14px }
+.decision-center small { display:block; color:#506960; font-size:13px; line-height:1.45 }
+.dc-head,.dc-layout,.dc-figures,.dc-time,.dc-pair { display:grid; align-items:center; gap:14px }
+.dc-head { grid-template-columns:1fr auto auto; margin-bottom:12px }
+.dc-head>div small,.dc-brief>small { font-weight:720; font-size:11px; letter-spacing:.12em }
+.decision-center :is(input,select,textarea,button) { background:white; color:var(--deep); font:inherit; padding:10px; border:1px solid #bdd0ca; border-radius:9px; width:100%; max-width:100% }
+.decision-center :is(button,summary) { cursor:pointer; font-weight:650 }
+.decision-center button:hover { background:#f1f8f5 }
+.decision-center :focus-visible { outline:3px solid #b76c27; outline-offset:2px }
+.decision-center label { display:grid; color:#39574f; gap:4px; font-size:13px; line-height:1.4; font-weight:570 }
+.decision-center :is(input,select,textarea) { font-size:16px; font-weight:400 }
+.decision-center label:has(input[type=checkbox]) { display:flex; flex-direction:row-reverse; align-items:center; justify-content:flex-end; gap:8px }
+.decision-center input[type=checkbox] { flex:none; width:17px; height:17px; margin:0; accent-color:var(--leaf) }
+.dc-brief { background:linear-gradient(120deg,#0c3332,#14564a); color:white; padding:20px 24px; border-radius:16px; margin:18px 0 }
+.dc-brief small { color:#dcf4ea }
+.dc-brief h3 { font-size:clamp(21px,3vw,28px); color:#d5fb9c; margin:5px 0 }
+.dc-figures { grid-template-columns:repeat(3,1fr); border-top:1px solid #ffffff42; margin-top:15px; padding-top:12px; align-items:start }
+.dc-figures b { display:block; font-size:clamp(17px,3vw,27px); letter-spacing:-.04em }
+.dc-layout { grid-template-columns:minmax(245px,32%) 1fr; align-items:start }
+.dc-side,.dc-block,.dc-journal,.dc-entry { display:grid; gap:12px; padding:18px; border:1px solid var(--rule); border-radius:14px; background:white }
+.dc-side { background:#f1f6f3 }
+.dc-side details>*+*,.dc-journal>*,.dc-entry { margin-top:9px }
+.dc-work { display:grid; gap:14px }
+.dc-pair { grid-template-columns:1fr 1fr; align-items:end; gap:10px }
+.dc-offer { display:grid; gap:10px; border-top:1px solid #c9d6d1; padding-top:12px }
+.dc-list { display:grid; gap:6px; padding:4px; max-height:340px; overflow:auto; position:relative }
+.dc-list button { display:grid; grid-template-columns:1fr auto; text-align:left; align-items:center; gap:10px }
+.dc-list button[aria-pressed=true] { background:#e5f6ea; border-color:var(--leaf); box-shadow:inset 4px 0 var(--leaf) }
+.dc-list small { font-weight:430 }
+.dc-list b { font-size:17px }
+.dc-time { grid-template-columns:1fr 1fr auto; font-size:13px }
+.dc-time progress { width:100%; accent-color:var(--leaf) }
+.dc-line { border-top:1px solid var(--rule); padding-top:10px }
+.dc-line p { margin-top:7px }
+.decision-center .dc-warn { color:#92490d }
+.dc-journal { display:block; margin-top:14px }
+@media(max-width:700px) {
+  .dc-layout,.dc-head { grid-template-columns:1fr }
+  .dc-work { grid-row:1 }
+  .dc-side,.dc-block,.dc-brief,.dc-journal { padding:13px }
+  .dc-figures { gap:6px }
+  .dc-figures small { font-size:12px }
+  .dc-list button { font-size:14px }
+}
