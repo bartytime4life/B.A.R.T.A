@@ -52,3 +52,9 @@ nav.row,button,a,.mast .row,.rail{display:none}
 .card{break-inside:avoid}
 .split,.grid{display:block}
 }
+.wx-line{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;padding:14px 8px;border-bottom:1px solid #d6dfd8;font-variant-numeric:tabular-nums}
+.wx-line:nth-child(odd){background:#eef7f2}
+.wx-base{border-top:5px solid #127566}
+.wx-watch{border-top:5px solid #e5ac44}
+.wx-stop{border-top:5px solid #c35c39}
+@media(max-width:880px){.wx-line{grid-template-columns:repeat(2,minmax(0,1fr))}}

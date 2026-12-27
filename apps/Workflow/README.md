@@ -369,3 +369,9 @@ Open **Executive Command Center → Execution**. Use **New decision** or **Prepa
 In the demo, switch between Alex, Robin and Sam using **Demo manager**. Try the **Replay** tab for the 15-stage example and adjust the budget and outcome assumptions. Build the offline exercise with `node scripts/executive-demo.mjs BARTA-Decision-Execution.html`. Offline changes disappear on reload. Configured sites use authenticated manager accounts and the Workflow database.
 
 Read the [execution guide and limitations](docs/research/execution.md) before a pilot. Approval coordinates internal review tasks only. Payments, shipments, purchases, production edits, staffing changes and messages stay in the responsible systems.
+
+## Phase 7G · Preventive planning
+
+In Executive Command Center select **4 Staff absence → Prevention** to trace the compounded disruption, compare decision times and draft a response for review. **30-day lab** compares three simulated response policies. Generate the offline version with `node scripts/executive-demo.mjs BARTA-Prevention.html`.
+
+Configured managers can attach a matching future snapshot, enter whole-dollar quotes and lead minutes, freeze a redispatch forecast and report observed on-time units after the deadline. Review [forecast scope and scoring](docs/research/prevention.md) before recording any data.
