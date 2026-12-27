@@ -22,3 +22,26 @@ dialog:has(.ops-pulse){width:min(1080px,100%)}
 .ops-pulse select{display:block;max-width:100%;margin:12px 0;padding:8px}
 .ops-pulse details button{margin:6px 6px 6px 0}
 .ops-pulse article{margin-top:10px}
+.ops-pulse .fc-fields,.ops-pulse .fc-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));margin:12px 0}
+.ops-pulse .fc-fields :is(input,select){display:block;width:100%;margin:5px 0}
+.ops-pulse .fc-box{margin:16px 0;background:#fff;border:1px solid #cbded9;border-radius:14px;padding:clamp(10px,2vw,21px);font-variant-numeric:tabular-nums}
+.ops-pulse .fc-box h3{font-size:21px;margin:10px 0}
+.ops-pulse .fc-deadline{color:#fff;background:#143b44;border-left:6px solid #e9a247;padding:14px;border-radius:8px}
+.ops-pulse .fc-deadline strong{display:block;font-size:clamp(17px,2vw,23px);line-height:1.25;margin-top:6px}
+.ops-pulse .fc-deadline small{color:#ffdb93;letter-spacing:.06em}
+.ops-pulse .fc-line{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;padding:9px 0;border-bottom:1px solid #d4e4df;font-size:14px}
+.ops-pulse .fc-line span:last-child{text-align:right}
+.ops-pulse .fc-window{background:#eff6f4;border-radius:10px;padding:12px;margin-bottom:14px}
+.ops-pulse .fc-grid span{border-left:3px solid #2b9078;background:white;padding:6px}
+.ops-pulse .fc-grid .fc-low{border-color:#b54819;color:#8a3200}
+.ops-pulse .fc-days{display:grid;grid-template-columns:repeat(15,1fr);gap:4px;margin:10px 0}
+.ops-pulse .fc-bar{height:16px;background:#268572;border-radius:2px}
+.ops-pulse .fc-gap{background:#e48436}
+.ops-pulse .fc-today{outline:2px solid #162d33;outline-offset:1px}
+.ops-pulse input[type=range]{width:100%}
+@media print{
+  body:has(dialog[open] .ops-pulse)>:not(dialog){display:none!important}
+  dialog[open]:has(.ops-pulse),dialog[open]:has(.ops-pulse) .drawer-body{position:static!important;display:block!important;width:100%!important;height:auto!important;max-height:none!important;overflow:visible!important}
+  .ops-pulse :is(button,details,.op-controls),dialog:has(.ops-pulse) .drawer-head{display:none!important}
+  .ops-pulse .fc-deadline,.ops-pulse .op-header,.ops-pulse .fc-deadline small,.ops-pulse .op-header h2{background:white;color:black}
+}
