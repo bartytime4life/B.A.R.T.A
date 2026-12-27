@@ -28,7 +28,7 @@ This is about **BusinessSuiteSetup.ps1**, the [setup of the whole suite](install
 | **Incomplete installation at** … | Files are missing in the folder it names. Put them back from a [backup](backup-and-updates.md#restore-a-backup), or move the folder aside if it holds no records |
 | **Registered folder missing at** … | An app was there before and is gone. Put its folder back. If you removed Workflow on purpose, look for **Missing projects/Workflow** in the [uninstall guide](uninstall.md#if-the-backup-complains) |
 
-The [guide of the backup app](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/troubleshooting.md#the-installer) explains the other messages.
+The [guide of the backup app](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/troubleshooting.md#the-installer) explains the other messages.
 
 ## It does not start
 
@@ -189,7 +189,7 @@ You cannot select the button while a task is open. Copy the text you need and cl
 
 ## Backup messages
 
-Open **Central Storage Backup** on Windows. It shows the result of the last backup. These are the common messages. [Its own guide](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/troubleshooting.md) has them all.
+Open **Central Storage Backup** on Windows. It shows the result of the last backup. These are the common messages. [Its own guide](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/troubleshooting.md) has them all.
 
 | The message says | What to do |
 | --- | --- |
@@ -207,7 +207,7 @@ Open **Central Storage Backup** on Windows. It shows the result of the last back
 
 ## Still stuck?
 
-[Open an issue](https://github.com/bartytime4life/Workflow/issues) and include:
+[Open an issue](https://github.com/bartytime4life/B.A.R.T.A/issues) and include:
 
 - what you did, what you expected and what you saw,
 - the exact message, copied as text,

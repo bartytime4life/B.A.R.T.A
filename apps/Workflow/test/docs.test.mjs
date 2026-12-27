@@ -67,7 +67,7 @@ test('the help page has every topic and nothing that needs a server', () => {
   const views = /const pages = \{([^}]+)\}/.exec(app)[1].match(/\w+(?=:)/g);
   for (const topic of [...views, 'start', 'sign-in', ...[...page.matchAll(/href="#([^"]+)"/g)].map(m => m[1])]) assert(topics.has(topic), topic);
   assert.doesNotMatch(page, /<script|<style| style=| on\w+=|(?:src|href)="\//);
-  for (const [, link] of page.matchAll(/href="https:\/\/github\.com\/bartytime4life\/Workflow\/blob\/main\/([^"]+)"/g)) follow('README.md', link);
+  for (const [, link] of page.matchAll(/href="https:\/\/github\.com\/bartytime4life\/B\.A\.R\.T\.A\/blob\/main\/apps\/Workflow\/([^"]+)"/g)) follow('README.md', link);
 });
 
 test('the files the customer demo kit copies are still here', () => {

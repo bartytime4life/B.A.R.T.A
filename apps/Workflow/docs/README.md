@@ -1,6 +1,6 @@
 # Workflow guides
 
-New here? Take the [tour](tour.md), then [install](install.md) it. For everyday help, select the question mark inside the app. These guides are also on the [wiki](https://github.com/bartytime4life/Workflow/wiki).
+New here? Take the [tour](tour.md), then [install](install.md) it. For everyday help, select the question mark inside the app.
 
 ## See it
 

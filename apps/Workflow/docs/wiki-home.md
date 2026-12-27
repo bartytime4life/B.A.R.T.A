@@ -51,13 +51,13 @@ A late delivery, from “four days late” to done, in 40 seconds. [Read what ha
 
 ## Try it in two minutes
 
-1. [Download Workflow](https://github.com/bartytime4life/Workflow/archive/refs/heads/main.zip). On Windows, right-click the ZIP, choose **Properties**, tick **Unblock** and choose **OK**. Then extract it.
+1. [Download Workflow](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip). On Windows, right-click the ZIP, choose **Properties**, tick **Unblock** and choose **OK**. Then extract it and open its `apps/Workflow` folder.
 2. On Windows, double-click **Demo.cmd**. On Linux, run `node server.mjs --demo` with Node.js 24.
 3. Open the [sample workspace](http://127.0.0.1:4371/) if your browser does not open it for you.
 
 It is a complete little company with fictional records. Click on anything. Everything resets when you close it. When you are ready, [install it for real](install.md).
 
-You would rather not start a program yet? The [customer demo kit](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip) shows an example of every app in the suite. Extract the ZIP and open **Start here.html** in your browser.
+You would rather not start a program yet? The [customer demo kit](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteDemoKit.zip) shows an example of every app in the suite. Extract the ZIP and open **Start here.html** in your browser.
 
 ## Part of a suite
 

@@ -3,8 +3,8 @@
 Workflow is plain Node.js 24. There is no build step, no framework and nothing to install.
 
 ```sh
-git clone https://github.com/bartytime4life/Workflow.git
-cd Workflow
+git clone https://github.com/bartytime4life/B.A.R.T.A.git suite
+cd suite/apps/Workflow
 node server.mjs --demo     # the sample, on http://127.0.0.1:4371/
 npm run check              # syntax and unit tests, no network needed
 ```
@@ -56,8 +56,8 @@ Some files are copies that must stay identical. Change them where they come from
 
 | Files | Come from | How to update |
 | --- | --- | --- |
-| `src/` and `docs/alignment/` | [Operations](https://github.com/bartytime4life/Operations) | [Bundled Operations checks](operations.md) |
-| `CentralStorage.zip`, `disk-drafts.js`, `suite-drafts.cjs`, `suite-restart.cjs`, `restart-client.js`, `Install-Backup.ps1`, `install-backup.cjs`, `Ensure-Node.ps1`, `Ensure-Python.ps1`, `Install.cmd`, `lib/central-backup.mjs` | [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) | Change them there. It rolls them out to every app |
+| `src/` and `docs/alignment/` | [Operations](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations) | [Bundled Operations checks](operations.md) |
+| `CentralStorage.zip`, `disk-drafts.js`, `suite-drafts.cjs`, `suite-restart.cjs`, `restart-client.js`, `Install-Backup.ps1`, `install-backup.cjs`, `Ensure-Node.ps1`, `Ensure-Python.ps1`, `Install.cmd`, `lib/central-backup.mjs` | [Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) | Change them there. It rolls them out to every app |
 | `local-qwen.cjs`, `public/qwen.js` and `public/qwen.css` | Seven apps of the suite have a copy | Only the words about Workflow differ. Change all of them in the same round |
 | `BUSINESS-SUITE.md` | The same text is in nine repositories | Change it in all of them |
 
@@ -65,7 +65,7 @@ Other repositories rely on these. Keep them stable, or change the others in the 
 
 - Workflow’s settings and its API. Maintenance, Compliance & Safety, and Training send their tasks through it, and tests in Sales and Maintenance start a Workflow of their own.
 - The path `docs/setup.md`, which the guides of the other apps link to.
-- `docs/late-delivery.html`, `docs/workflow-brief.pdf` and `docs/screens/my-work.webp`. They go into the [customer demo kit](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/suite/README.md#customer-demo-kit) under these names.
+- `docs/late-delivery.html`, `docs/workflow-brief.pdf` and `docs/screens/my-work.webp`. They go into the [customer demo kit](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/suite/README.md#customer-demo-kit) under these names.
 
 [BUSINESS-SUITE.md](../BUSINESS-SUITE.md) says which repository owns what, and [AGENTS.md](../AGENTS.md) has the ground rules for coding assistants.
 
@@ -121,21 +121,10 @@ npm run brief          # the one-page PDF, made from the pictures above
 
 ## The guides and the wiki
 
-Everything is written once, in `docs/`. The [wiki](https://github.com/bartytime4life/Workflow/wiki) is made from it. Do not edit wiki pages, because the next change replaces them.
+Everything is written once, in `docs/`. B.A.R.T.A publishes no wiki, but the wiki pages are still built to check every link.
 
 ```sh
 npm run wiki       # builds the pages in dist/wiki and checks every link
-```
-
-After a merge to `main` that changes the guides, [an action](../.github/workflows/wiki.yml) publishes the wiki by itself. GitHub creates the wiki’s storage only when somebody saves a first page by hand, so do that once in a new copy of the repository.
-
-To publish without waiting for GitHub:
-
-```sh
-git clone https://github.com/bartytime4life/Workflow.wiki.git ../Workflow.wiki
-node scripts/wiki.mjs ../Workflow.wiki
-cd ../Workflow.wiki
-git add -A && git commit -m "Update from docs" && git push
 ```
 
 The help inside the app is `public/help.html`. It also opens from disk with **Help.cmd**, so it uses no script and no outside files.

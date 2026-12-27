@@ -25,7 +25,7 @@ To show it to somebody who is not at a computer, print the [one-page summary](wo
 | 12:15 | The order shows what comes next for the customer. |
 | 12:16 | The calendar shows the whole week, for everyone. |
 
-Would you rather click through it? [Follow the missing wheels](late-delivery.html) tells the same story step by step. On GitHub, choose **Download raw file**, then open the saved file in your browser. It needs no installation and no internet. The [customer demo kit](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip) has it too, together with an example of every other app in the suite.
+Would you rather click through it? [Follow the missing wheels](late-delivery.html) tells the same story step by step. On GitHub, choose **Download raw file**, then open the saved file in your browser. It needs no installation and no internet. The [customer demo kit](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteDemoKit.zip) has it too, together with an example of every other app in the suite.
 
 ## The morning problem
 
@@ -137,7 +137,7 @@ When a customer asks “where is my order?”, the answer is one page, not four 
 
 ## Problems worth money
 
-Workflow runs the same checks as [Operations](https://github.com/bartytime4life/Operations) on every record the apps share. When two apps disagree, the disagreement becomes a task.
+Workflow runs the same checks as [Operations](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations) on every record the apps share. When two apps disagree, the disagreement becomes a task.
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/bill-dark.svg">

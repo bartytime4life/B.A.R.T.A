@@ -31,7 +31,7 @@ Do this before you open the other apps for the first time. Then they keep their 
 2. Press **Enter** to accept the folder `C:\SiteData`. Type the name of your business. Press **Enter** again if the time zone it suggests is right.
 3. Close the apps that are open and start them again. In Demand Desk, choose **Restart desk** in the tray menu. Create the first account in each app that asks for one.
 4. Create your desk in Demand Desk. Then open **Connect the apps** once more and type the ID shown after the desk’s name. Now Sales can send orders there.
-5. Turn on sharing in Demand Desk and in Ledger, as described in [Enable the feeds](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#enable-the-feeds).
+5. Turn on sharing in Demand Desk and in Ledger, as described in [Enable the feeds](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/companions.md#enable-the-feeds).
 6. [Check the connections](#check-the-connections).
 
 The shortcut checks everything before it changes anything. If something is in the way, it says what and stops. The usual reason is an app that already has records in its old place. The message then lists the files to move.
@@ -43,7 +43,7 @@ The shortcut checks everything before it changes anything. If something is in th
 
 **1. Find the site folder.** If Sales, Purchasing or Operations already uses one, you have it. It contains `site.json` and a folder named `outbox`.
 
-If not, create it by following [Prepare one site](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#prepare-one-site) and [Enable the feeds](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#enable-the-feeds). Those steps cover every app in the right order.
+If not, create it by following [Prepare one site](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/companions.md#prepare-one-site) and [Enable the feeds](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/companions.md#enable-the-feeds). Those steps cover every app in the right order.
 
 **2. Point Workflow at it.** On Windows, save the folder as a permanent setting. Paste this into PowerShell with your own path:
 
@@ -134,7 +134,7 @@ Before you start:
 
 [Caddy](https://caddyserver.com/) is a small free web server that handles HTTPS for all the apps at once. Choose this if you also share Sales, Purchasing or Ledger.
 
-1. Follow [Same-host HTTPS with Caddy](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#same-host-https-with-caddy). Its example file already has a block for Workflow. If you share only Workflow, start from [this shorter example](Caddyfile.example).
+1. Follow [Same-host HTTPS with Caddy](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/companions.md#same-host-https-with-caddy). Its example file already has a block for Workflow. If you share only Workflow, start from [this shorter example](Caddyfile.example).
 2. Tell Workflow its address, then restart it. On Linux, set the same variable in the service file.
 
    ```powershell
@@ -223,7 +223,7 @@ First [connect the shared folder](#connect-the-other-apps), because these apps c
 
 On Linux, add the same variables to the service file of each app.
 
-The guides of [Maintenance](https://github.com/bartytime4life/Maintenance/blob/main/docs/suite.md#connect-workflow), [Compliance & Safety](https://github.com/bartytime4life/compliance-safety#optional-workflow-handoff) and [Training](https://github.com/bartytime4life/Continuing-Education-Training/blob/main/docs/suite.md#automatic-workflow-handoffs) describe the same step from their side.
+The guides of [Maintenance](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Maintenance/docs/suite.md#connect-workflow), [Compliance & Safety](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/compliance-safety/docs/suite.md#connect-workflow) and [Training](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Continuing-Education-Training/docs/suite.md#automatic-workflow-handoffs) describe the same step from their side.
 
 ### Training integration test
 
