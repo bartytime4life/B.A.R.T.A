@@ -20,7 +20,7 @@ It already knows what's on order and what's been sold, so people count instead o
 
 Yes. [The sample dock](../README.md#try-it-in-two-minutes) takes about two minutes, needs no account and touches nothing else on the PC.
 
-To look at the whole suite, get the [demo kit](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip) (ZIP). Extract it and open **Start here.html**. It has a small example for each app, and works without installing anything.
+To look at the whole suite, get the [demo kit](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteDemoKit.zip) (ZIP). Extract it and open **Start here.html**. It has a small example for each app, and works without installing anything.
 
 ### What does it need?
 
@@ -148,4 +148,4 @@ There's no single uninstall button. The [uninstall guide](uninstall.md) goes thr
 
 ---
 
-Didn't find yours? Look in [Troubleshooting](troubleshooting.md), or [open an issue](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/issues).
+Didn't find yours? Look in [Troubleshooting](troubleshooting.md), or [open an issue](https://github.com/bartytime4life/B.A.R.T.A/issues).

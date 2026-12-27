@@ -11,5 +11,5 @@
 
 **[See every screen](../../docs/tour.md)** · **[Try it in two minutes](../../README.md#try-it-in-two-minutes)** · **[Install it](../../docs/install.md)** · **[See how the apps fit together](../../docs/suite.md)**
 
-**Want to look without installing?** Get the [demo kit for the whole suite](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip) (ZIP), extract it and open **Start here.html**. Or print the [one-page brief](../../docs/brief.pdf).
+**Want to look without installing?** Get the [demo kit for the whole suite](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteDemoKit.zip) (ZIP), extract it and open **Start here.html**. Or print the [one-page brief](../../docs/brief.pdf).
 

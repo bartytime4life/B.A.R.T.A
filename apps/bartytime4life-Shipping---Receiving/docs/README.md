@@ -35,7 +35,7 @@ Everything about Shipping & Receiving, from the first install to taking it off a
 - [Questions and answers](faq.md): what people ask before they start, and after
 - [The brief](brief.pdf): one page to pass on to someone who hasn't seen it (PDF)
 - [Count a delivery](dock-count.html): a small example that works offline. Choose **Download raw file** on GitHub, then open it
-- [Demo kit for the whole suite](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip): an example for each app, with nothing to install (ZIP). Extract it and open **Start here.html**
+- [Demo kit for the whole suite](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteDemoKit.zip): an example for each app, with nothing to install (ZIP). Extract it and open **Start here.html**
 
 **Set it up**
 

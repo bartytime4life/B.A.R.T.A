@@ -28,12 +28,12 @@ This is about **BusinessSuiteSetup.ps1**, the [first step of the install guide](
 | **The download is damaged** | Run it again |
 | **Backup setup is disabled in this environment** | `CENTRAL_BACKUP_ON_START` is set to `0`, and the suite needs its backup. Press **Start**, type **environment**, open **Edit environment variables for your account** and delete it |
 | **Incomplete installation at …** | That app's folder lacks some of its files. Put the folder back from a [backup](backup-and-restore.md), or move it aside if it holds no records |
-| **Registered folder missing at …** | An app was there before and is gone. Put its folder back. If you took it off on purpose, [tell the backup](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/uninstall.md#remove-one-app-completely) first |
+| **Registered folder missing at …** | An app was there before and is gone. Put its folder back. If you took it off on purpose, [tell the backup](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/uninstall.md#remove-one-app-completely) first |
 | **Multiple folders found for …** | There are two copies of that app side by side. Move one somewhere else |
 | **The existing backup task is disabled or belongs to a different installation** | Turn on **Central Storage Backup** in Task Scheduler, and use the Windows account that first installed the suite |
 | **The existing automatic update task is disabled** | [Turn updates back on](updates.md#choose-your-own-moment) |
 
-The backup's own guide has [a few more](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/troubleshooting.md#the-installer).
+The backup's own guide has [a few more](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/troubleshooting.md#the-installer).
 
 ## Connect the apps
 
@@ -223,7 +223,7 @@ Start it again from the Start menu. Save open forms first.
 
 ## Ask for help
 
-[Open an issue](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/issues). It helps to include:
+[Open an issue](https://github.com/bartytime4life/B.A.R.T.A/issues). It helps to include:
 
 - what you did, and the exact words on the screen
 - the message in the black window, if there is one

@@ -5,7 +5,7 @@ If you used the suite installer, updates arrive by themselves. Your records aren
 ![How an update reaches your PC: a new version on GitHub, a quiet look every 15 minutes, a backup, the program files are swapped, and the app restarts when its pages are idle.](images/updates.png)
 
 > [!NOTE]
-> On December 24, 2026, a clean Windows machine at GitHub updated itself from an older release, with nobody at the keyboard. Every app got its new version, the app that was open came back by itself, and its records were still there. We haven't watched one on an ordinary office PC yet. If yours doesn't go as described, please [tell us](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/issues).
+> On December 24, 2026, a clean Windows machine at GitHub updated itself from an older release, with nobody at the keyboard. Every app got its new version, the app that was open came back by itself, and its records were still there. We haven't watched one on an ordinary office PC yet. If yours doesn't go as described, please [tell us](https://github.com/bartytime4life/B.A.R.T.A/issues).
 
 ## What happens
 
@@ -69,8 +69,8 @@ If you downloaded only this app, you update it yourself.
 
 1. Run `npm run backup` in the app's folder, or choose **Back up now** in Central Storage Backup.
 2. Close the app's black window.
-3. [Download the new ZIP](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/archive/refs/heads/main.zip), and **Unblock** it as you did [the first time](install.md#only-this-app).
-4. Rename the old folder, for example by adding `-old`. Extract the new one under the old name, so that the backup still finds it.
+3. [Download the new ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip), and **Unblock** it as you did [the first time](install.md#only-this-app).
+4. Rename the old folder, for example by adding `-old`. Extract the new ZIP, and copy its `apps/bartytime4life-Shipping---Receiving` folder to the old name, so that the backup still finds it.
 5. Start it with **Launch.cmd** and check that your latest arrival and shipment are there. Then delete the old folder.
 
 This works because your records are in the shared folder, not in the app's folder. If the app's folder holds a file called `shipping.sqlite`, the shared folder was never set. [Set it](install.md#tell-the-apps-where-it-is) first.
@@ -83,6 +83,6 @@ If you used Git, run `git pull` in the folder and start the app again.
 2. Close the app. [Open the last backup](backup-and-restore.md#open-a-backup-of-the-whole-suite) from before the update, and find `data\projects\Shipping & Receiving` in it.
 3. Rename the current program folder, and put the one from the backup in its place.
 4. Start the app. If it can't read your records, put those back from the same backup too.
-5. [Tell us what happened](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/issues). Leave out customer names and addresses, because issues are public.
+5. [Tell us what happened](https://github.com/bartytime4life/B.A.R.T.A/issues). Leave out customer names and addresses, because issues are public.
 
 [What changed in each version](../CHANGELOG.md)
