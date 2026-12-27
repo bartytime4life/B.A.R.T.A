@@ -115,7 +115,7 @@ function labResults(box,r,input) {
 
 export function recoveryPanel(parent,context=null) {
   const standalone=!context,demo=standalone||context.s.sample;
-  const input=demo?null:context;
+  const input=demo?null:{s:context.s,r:context.r,now:context.now};
   const root=labNode(parent,standalone?'section':'details','','rl-root');
   if(!standalone) labNode(root,'summary','Recovery Lab · compare proposals');
   const head=labNode(root,'div','','op-header');
@@ -125,6 +125,7 @@ export function recoveryPanel(parent,context=null) {
   const defaults=recoveryDefaults();
   if(context && demo) {
     defaults.outage=context.r.open.includes('SLN-A');
+    defaults.absent=context.options?.absent===true;
     defaults.delay=context.r.changes.length?72:0;
   }
   if(!demo) for(const key of ['margin','budget','lead','freight','laneRate']) defaults[key]=null;
@@ -173,6 +174,7 @@ export function recoveryPanel(parent,context=null) {
   const box=labNode(root,'div');
   let worker,timer,resource;
   function stop(msg) {
+    context?.onResult?.(null);
     clearTimeout(timer);worker?.terminate();worker=null;
     if(resource) URL.revokeObjectURL(resource);
     resource=null;box.replaceChildren();status.textContent=msg;
@@ -194,6 +196,7 @@ export function recoveryPanel(parent,context=null) {
         if(data.progress!==undefined) {status.textContent='Evaluating proposals · '+data.progress+'%';return;}
         stop('Calculation complete · review only');
         labResults(box,data.result,input);
+        context?.onResult?.(data.result);
         if(demo) labButton(box,'Save scenario',()=>labSave('recovery-scenario',{version:1,options}));
       };
       // Local-file browsers may disallow blob workers. The offline fixture
@@ -263,6 +266,7 @@ export function recoveryPanel(parent,context=null) {
   else {
     const observer=new MutationObserver(()=>{if(!root.isConnected){stop('');observer.disconnect();}});
     observer.observe(document.body,{childList:true,subtree:true});
+    if(context?.auto) {root.open=true;run();}
     root.closest('dialog')?.addEventListener('close',()=>{stop('');observer.disconnect();},{once:true});
   }
   return now=>{

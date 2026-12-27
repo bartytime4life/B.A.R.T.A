@@ -1,3 +1,4 @@
+import { executiveDemo } from './executive-demo.mjs';
 import { recoveryDemo } from './recovery-demo.mjs';
 import { pulseDemo } from './pulse-demo.mjs';
 // Optional browser check of the sample workspace at phone, tablet and desktop
@@ -297,6 +298,36 @@ async function exercise(width, height) {
     await page.getByRole('heading', { name:'Help', exact:true }).waitFor();
     await capture('help');
     const offline = await browser.newPage({viewport:{width,height}});
+    const desk=await browser.newPage({viewport:{width,height}});
+    try {
+      desk.setDefaultTimeout(12000);
+      desk.on('pageerror',e=>errors.push(String(e)));
+      const checkDesk=async suffix=>{
+        await desk.getByRole('button',{name:'4 Staff absence'}).click();
+        await desk.getByText('Hold after disruption · 4',{exact:true}).waitFor();
+        assert.equal(await desk.evaluate(()=>document.documentElement.scrollWidth),width);
+        await desk.screenshot({path:out+'executive-'+suffix+width+'.png',fullPage:true});
+        await desk.getByRole('button',{name:'Evidence',exact:true}).click();
+        await desk.getByLabel("Ask about a record").fill("Who owns PO-4002?");
+        await desk.getByRole("button",{name:"Look up"}).click();
+        await desk.getByText("Source · PO-4002",{exact:true}).waitFor();
+        await desk.getByLabel('Search evidence').fill('PO-4002');
+        await desk.locator('.path button').first().waitFor();
+        await desk.getByRole('button',{name:'Facilities',exact:true}).click();
+        assert.equal(await desk.locator('.page .grid .card').count(),3);
+        await desk.getByRole('button',{name:'8 Compare'}).click();
+        await desk.getByText('Best found · 14',{exact:true}).waitFor();
+        assert.equal(await desk.evaluate(()=>document.documentElement.scrollWidth),width);
+        await desk.getByRole('button',{name:'1 Baseline'}).click();
+        await desk.getByText('Redispatch · 32',{exact:true}).waitFor();
+      };
+      await desk.goto('http://127.0.0.1:'+server.address().port+'/executive');
+      await checkDesk('host-');
+      await desk.goto('about:blank');
+      await desk.context().setOffline(true);
+      await desk.setContent(executiveDemo());
+      await checkDesk('offline-');
+    } finally { await desk.close(); }
     try {
       offline.setDefaultTimeout(7000);
       offline.on('pageerror',e=>errors.push(String(e)));

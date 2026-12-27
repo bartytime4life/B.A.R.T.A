@@ -65,7 +65,7 @@ test('first account is created locally, then HTTPS sign-in protects every record
   assert.throws(() => buildServer(configuration({ ...env, ...secure })), /first manager/);
   const local = (await start())();
   assert.equal((await local('/api/session')).body.setup, true);
-  for (const path of ['/api/state','/api/refresh','/api/history/1','/api/pulse']) await local(path, undefined, 401);
+  for (const path of ['/api/state','/api/refresh','/api/history/1','/api/pulse','/api/executive']) await local(path, undefined, 401);
   for (const path of ['/api/tasks','/api/team','/api/password']) await local(path, { action:'create' }, 401);
   await local('/api/setup', { ...manager, password:'short' }, 400);
   assert.match((await local('/api/setup', manager)).issued, /^workflow_local=/);
@@ -99,6 +99,12 @@ test('members work, viewers read, managers run the team', async t => {
   await member('/api/pulse',undefined,403);
   await viewer('/api/pulse',undefined,403);
   await lead('/api/pulse',undefined,409);
+  await member('/api/executive',undefined,403);
+  await viewer('/api/executive',undefined,403);
+  const desk=(await lead('/api/executive')).body;
+  assert.equal(desk.demo,false);
+  assert.equal(desk.records.length,62);
+  assert.deepEqual(desk.tasks,[]);
   await member('/api/team', { action:'duties', login:'casey', duties:[] }, 403);
   const state = (await member('/api/state')).body;
   assert.deepEqual([state.user.duties, state.team], [['buyer'], []]);

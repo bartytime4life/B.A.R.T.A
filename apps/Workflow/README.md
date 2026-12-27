@@ -350,3 +350,14 @@ In sample Orders → Operations Pulse choose **Delay + outage**, expand **Recove
 With a current non-sample Pulse snapshot the lab limits proposals to the available schedules and one selected delayed lot. Enter the incremental lane rate, contribution and freight evidence yourself. Only use zero for a verified zero incremental cost. Missing prices exclude the affected actions. No fictional lane, vendor, inspector or inventory is added to a real snapshot. Recheck the proposal when the clock or source changes. Quotes and timing assumptions require human review. Protect every exported file.
 
 Strategic investment sensitivity is a separate exercise using annual estimates, not an extrapolation of simulated savings.
+
+## Executive Command Center
+
+Open Workflow as a manager and select **Executive Command Center** or open `/executive`. The demo includes a guided eight-step exercise. Generate the self-contained fictional version with `node scripts/executive-demo.mjs` and open `BARTA-Executive-Command.html` in a modern browser. No account or server is needed for that file.
+
+- Start at Baseline, advance through Staff absence, then compare service under Hold and Redispatch. The absence also changes the original schedule. Compare shows all four scenarios and a separate editable Recovery Lab proposal.
+- Open Evidence and ask “Who owns PO-4002?” Follow direct links through the material requirement and demand signal to the shipment. The local lookup answers only a single exact ID. It sends no questions to a model.
+- On a configured site, the desk reads available publishers and currently listed open work. It never synchronizes the task list. Check Workflow for newly arrived work. To add facility projections, enable the existing Pulse integration and attach a matching future plan. Refreshing or hiding the page clears the plan. Refresh before acting. Dates and quantities are snapshots, not a monitoring service.
+- Team filters change presentation only. The server restricts the data to managers. Print only to a private destination. All decisions, payments, assignments and notices remain with their source teams. The directory shows ownership, not connection health.
+
+See the [integration audit](docs/research/executive-audit.md) and [design notes](docs/research/executive-design.md). Run `npm test` and `npm run test:layouts` with browser prerequisites to check hosted and standalone behavior. Reverting the change removes the page and links without a database migration.

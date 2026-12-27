@@ -209,6 +209,7 @@ function render() {
         ${page === 'team' ? button('addMember', 'Add member', 'primary', 'plus') : ''}</div>
       </div>
       <div class="error" role="alert"></div>
+      ${manager && page==='mine'?'<p><a class="button primary" href="/executive">Executive Command Center →</a></p>':''}
       ${trouble()}
       ${page !== 'team' && alone() ? `<div class="demo-note">${icon('info')}<button data-page="team">You are the only manager. Make a recovery code, in case you forget your password.</button></div>` : ''}
       ${{ mine, all, orders, paperwork, connections, team }[page]()}
