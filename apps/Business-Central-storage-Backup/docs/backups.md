@@ -53,6 +53,8 @@ Central knows only the folder. It never asks for your cloud password. Turning a 
 > [!WARNING]
 > The ZIPs are not encrypted. Anyone who can open that folder can read your books, customers and notes. Don't use a shared folder.
 
+The launcher databases are included in new local verified archives once created. Existing secondary destinations do not imply approval to transfer these newly included records. When a ZIP contains them, Central verifies the local copy but reports a failed secondary copy until the operator explicitly approves the expanded scope with the Windows user variable `CENTRAL_LAUNCHER_SECONDARY=1` (sign out and in after setting it). Review the destination and confidentiality first; unset the variable to revoke approval. Existing secondary archives remain untouched. This can also defer an update if it requires successful secondary copies. The variable is intentionally not restored with old configuration.
+
 An external disk works too, if you copy ZIPs to it yourself.
 
 ## Make room

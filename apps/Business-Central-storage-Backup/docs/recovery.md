@@ -43,6 +43,7 @@ It ends with **Recovered to**. If the folder exists already, choose another name
 | `sales`, `workflow` | Those apps' private folders |
 | `maintenance`, `safety`, `training`, `payroll`, `support` | One database each |
 | `portal` | The Employee Portal's database, and its uploads in `files`. Put both back together |
+| `launcher/helpdesk`, `launcher/marketing` | Persistent IT tickets and campaign history, one verified SQLite database each |
 | `site` | The folder that apps share, if you have one |
 | `overrides`, `inputs` | Files you pointed an app at with a setting |
 | `drafts` | Unfinished forms |
@@ -72,6 +73,8 @@ It ends with **Recovered to**. If the folder exists already, choose another name
    - Before you start any app, put each of those folders back inside the new `site`. Take them from the folder you renamed if they are undamaged and you want the newest records, or from the recovered `payroll`, `portal`, `support`, `training` and `safety` folders if not. Name them `Payroll`, `Portal`, `Support`, `Training` and `Safety`.
 6. Start the apps, check the newest records and enter again what came after the backup.
 7. Choose **Back up now** and look for **Local backup verified**.
+
+For IT Helpdesk or Marketing & Advertising, completely close the B.A.R.T.A launcher (not just its browser tab). Rename the original database and any SQLite WAL, SHM or journal alongside it; keep those files as a rollback set. Return only the restored database to its original location under your user folder's `.barta/helpdesk` or `.barta/marketing`. Open the launcher and check the known record and its history. Sample mode contains no persistent records and is not recovered. Never start a second regular-mode launcher to inspect a trial copy because it opens your live home.
 
 Each database was copied at its own moment. After a recovery, look at orders and shipments that were on their way between two apps at that time.
 

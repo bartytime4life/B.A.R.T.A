@@ -46,6 +46,10 @@ SITE_APPS = {"sales/sales.sqlite": "Sales", "workflow/workflow.sqlite": "Workflo
              "site/shipping/shipping.sqlite": "Shipping & Receiving",
              "site/desk/desk.sqlite": "Production-demand-desk",
              "site/ledger/directory.sqlite3": "Accounting"}
+LAUNCHER_DATABASES = {
+    "launcher/helpdesk/tickets.sqlite": ("helpdesk", "tickets.sqlite"),
+    "launcher/marketing/campaigns.sqlite": ("marketing", "campaigns.sqlite"),
+}
 PROVIDERS = ("Dropbox", "Google Drive", "OneDrive")
 BASE = Path(__file__).resolve().parent.parent
 HOME = Path.home() / "Central Storage Backups"
@@ -78,6 +82,33 @@ def project_folder(base, name):
     found = [path for path in choices if installed(path, name)]
     require(len(found) <= 1, f"Multiple folders for {name}. Keep one active installation in {base}.")
     return found[0] if found else base / name
+
+
+def launcher_paths(home):
+    """Only the two persistent launcher DBs, not sibling files or sample memory stores."""
+    root = home / ".barta"
+    paths = {}
+    for label, (folder, filename) in LAUNCHER_DATABASES.items():
+        source = root / folder / filename
+        for candidate in (root, source.parent, source):
+            if os.path.lexists(candidate):
+                safe(candidate)
+        if source.exists():
+            require(source.is_file(), f"Invalid launcher database at {source}")
+            paths[label] = source
+    return paths
+
+
+def validate_launcher(db):
+    columns = {row[1] for row in db.execute("PRAGMA table_info(tickets)")}
+    require({"id", "data"} <= columns, "Invalid launcher database schema")
+    for (data,) in db.execute("SELECT data FROM tickets"):
+        try:
+            record = json.loads(data)
+        except (ValueError, TypeError):
+            raise ValueError("Invalid launcher record") from None
+        require(isinstance(record, dict) and isinstance(record.get("title"), str) and
+                isinstance(record.get("history"), list), "Invalid launcher record")
 
 
 def discover(base, home, env):
@@ -140,6 +171,11 @@ def discover(base, home, env):
         for existing in paths.values():
             separate([existing, source])
     paths.update(portal)
+    launcher = launcher_paths(home)
+    for source in launcher.values():
+        for existing in paths.values():
+            separate([existing, source])
+    paths.update(launcher)
     roots = {absolute(env[k + "_DATA_ROOT"]) for k in ROOTS if env.get(k + "_DATA_ROOT")}
     require(len(roots) <= 1, "Configured site roots disagree")
     if roots:
@@ -155,6 +191,8 @@ def discover(base, home, env):
             outside(root, support, home)
         for source in portal.values():
             outside(root, source, home)
+        for source in launcher.values():
+            separate([root, source])
         paths["site"] = root
     for key, dest in (("LEDGER_DATA", "overrides/ledger"), ("WORKFLOW_SALES_CSV", "inputs/sales.csv"),
                       ("DESK_DB", "overrides/desk.sqlite"), ("PURCHASING_DB", "overrides/purchasing.sqlite"),
@@ -377,11 +415,16 @@ def validate(data, info):
         require(PORTAL_DB in info["databases"], "Unverified Employee Portal database")
     if TRAINING_DB in actual:
         require(TRAINING_DB in info["databases"] and TRAINING in projects, "Unlisted training database")
+    for name in LAUNCHER_DATABASES:
+        if name in actual:
+            require(name in info["databases"], "Unverified launcher database")
     for name in info["databases"]:
         require(name in actual and DB.search(name), "Invalid database entry")
         with closing(sqlite3.connect((data / name).as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
             db.execute("PRAGMA trusted_schema=OFF")
             require(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], f"Damaged: {name}")
+            if name in LAUNCHER_DATABASES:
+                validate_launcher(db)
             if name == MAINTENANCE:
                 validate_maintenance(db)
             if name == SAFETY:
@@ -488,12 +531,14 @@ def archive(paths, store, frozen, previous=(), previous_projects=(), *, operatio
     return output, info
 
 
-def secondary(archive_path, options, paths):
+def secondary(archive_path, options, paths, *, includes_launcher=False, allow_launcher=False):
     results = {}
     for provider in PROVIDERS:
         if not options.get(provider):
             continue
         try:
+            require(not includes_launcher or allow_launcher,
+                    "Launcher databases added; review confidentiality and approve secondary scope")
             folder = absolute(options[provider])
             require(folder.is_dir(), "Sync folder unavailable")
             dest = folder / "Central Storage Backups"
@@ -550,7 +595,10 @@ def run():
                          drafts=info["drafts"], draft_status=info["draft_status"],
                          projects=info["projects"], mode=info["mode"], result="Local backup verified", copies={})
             save(status, state)
-            state["copies"] = secondary(output, load(HOME / "cloud.json"), paths)
+            state["copies"] = secondary(
+                output, load(HOME / "cloud.json"), paths,
+                includes_launcher=any(name in info["databases"] for name in LAUNCHER_DATABASES),
+                allow_launcher=os.environ.get("CENTRAL_LAUNCHER_SECONDARY") == "1")
             save(status, state)
             if HOME == suite_drafts.HOME and (HOME / "draft-sync.json").exists():
                 try:

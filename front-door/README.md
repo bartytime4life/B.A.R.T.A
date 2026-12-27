@@ -36,7 +36,7 @@ With sample data, Accounting needs Python set up once: run `Demo.cmd` in `apps/A
 | [Accounting](../apps/Accounting/README.md) | | [Employee Portal](../apps/Employee-portal/README.md) |
 | [Product Support](../apps/product-line-customer-support-/README.md) | | |
 
-Each app keeps its own records and still works alone. IT Helpdesk and Marketing & Advertising keep their own local records in regular mode. Back up both as described below.
+Each app keeps its own records and still works alone. IT Helpdesk and Marketing & Advertising keep their own local records in regular mode. Current Central Storage includes their databases in verified local archives; check the database inventory after updating Central.
 
 ## Get around
 
@@ -106,10 +106,10 @@ Select **IT Helpdesk** in the launcher. Log internal hardware, software, account
 - **Cybersecurity** lists open security tickets, with High as the minimum priority. Contact the security lead separately using your established channel. Record only a reference and a brief summary. Confirm the review at resolution and closure.
 - Close a resolved ticket after the requester confirms the fix. Reopen it with a new note and date if the issue returns.
 
-In sample mode, tickets last until the launcher stops. In regular mode the local SQLite file is ~/.barta/helpdesk/tickets.sqlite under the operator’s home directory. Stop the launcher before copying the folder for backup. The desk has no automatic backup, separate user accounts, identity verification or private incident vault. Anyone with access to the local launcher can view and edit tickets. Keep credentials, personal records and detailed incident evidence out. Review checkboxes record operator statements. The desk does not send notifications or perform remediation.
+In sample mode, tickets last until the launcher stops. In regular mode the local SQLite file is ~/.barta/helpdesk/tickets.sqlite under the operator’s home directory. Central Storage includes it in local archives after the database is first created. Confirm coverage in its database inventory and follow the [recovery guide](../apps/Business-Central-storage-Backup/docs/recovery.md#put-records-back-in-service). The desk has no separate user accounts, identity verification or private incident vault. Anyone with access to the local launcher can view and edit tickets. Keep credentials, personal records and detailed incident evidence out. Review checkboxes record operator statements. The desk does not send notifications or perform remediation.
 
 ## Marketing & Advertising
 
 Use the launcher search to open Marketing & Advertising. Enter an audience, copy, owner, channel and launch date. Update actual spending and lead counts manually. The stage filter also filters totals. Cost per lead is combined spend divided by combined leads and stays blank (—) with zero leads. Overspending remains visible.
 
-These two workspaces run inside the launcher and need no separate start. Normal mode saves campaign history in ~/.barta/marketing/campaigns.sqlite on this computer. Protect and back it up separately with the launcher closed. Sample mode uses memory. No automatic publishing, advertising purchases, customer imports or accounting entries are made.
+These two workspaces run inside the launcher and need no separate start. Normal mode saves campaign history in ~/.barta/marketing/campaigns.sqlite on this computer. Central Storage includes it in verified local archives once created. Check the backup inventory and [review secondary destination scope](../apps/Business-Central-storage-Backup/docs/backups.md#keep-a-second-copy). Sample mode uses memory. No automatic publishing, advertising purchases, customer imports or accounting entries are made.
