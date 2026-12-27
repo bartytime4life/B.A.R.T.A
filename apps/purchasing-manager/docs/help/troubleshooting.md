@@ -101,9 +101,9 @@ These appear under **Settings**, or above a list that comes from another app. Th
 
 ## Still stuck?
 
-1. Look for the message in the [issues on GitHub](https://github.com/bartytime4life/purchasing-manager/issues). Someone may have had it before.
+1. Look for the message in the [issues on GitHub](https://github.com/bartytime4life/B.A.R.T.A/issues). Someone may have had it before.
 2. If not, try to make it happen again in the [sample company](install.md#try-the-sample-company-first). Then you can describe it with made-up records.
-3. [Open a new issue](https://github.com/bartytime4life/purchasing-manager/issues/new) with the exact message, the steps that lead to it, what you expected instead, your role and your version of Windows. The last lines from the app's window help too.
+3. [Open a new issue](https://github.com/bartytime4life/B.A.R.T.A/issues/new) with the exact message, the steps that lead to it, what you expected instead, your role and your version of Windows. The last lines from the app's window help too.
 
 > [!IMPORTANT]
 > The issues are public. Leave out names, prices and passwords, and never attach your records file, a backup, `site.json` or a picture of real orders. For a security problem, follow [SECURITY.md](../../SECURITY.md) instead.

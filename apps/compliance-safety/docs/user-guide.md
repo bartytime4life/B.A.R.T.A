@@ -98,7 +98,7 @@ Choose **Add action** on an open record. The action gets its own owner and due d
 - Choose a training result to remove it, with a reason.
 - **No longer works here** takes a person off the list. Their past records stay.
 
-This is a short list for safety courses. [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training) has assignments, hours and transcripts. Connect it, and this page [shows its records instead](suite.md#show-training-from-the-training-app).
+This is a short list for safety courses. [Continuing Education & Training](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Continuing-Education-Training) has assignments, hours and transcripts. Connect it, and this page [shows its records instead](suite.md#show-training-from-the-training-app).
 
 ## Chemicals
 

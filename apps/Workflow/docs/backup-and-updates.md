@@ -82,7 +82,7 @@ If there is no `.workflow` folder, skip the first line. If you use `WORKFLOW_HOM
 Workflow now reads the current shared records and brings the list up to date. Notes, hand-overs and typed-in tasks from after the backup are gone.
 
 > [!IMPORTANT]
-> If the shared site folder was lost as well, restore it from the **same** backup. You find it in `Restored backup\data\site`. The other apps need their own records too, so follow the [recovery guide for the whole suite](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/recovery.md).
+> If the shared site folder was lost as well, restore it from the **same** backup. You find it in `Restored backup\data\site`. The other apps need their own records too, so follow the [recovery guide for the whole suite](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/recovery.md).
 
 ### Practice once
 
@@ -143,7 +143,7 @@ A ZIP installation stays as it is until you replace it. Your data is in another 
 1. Select **Back up now** in Central Storage Backup.
 2. [Stop Workflow](uninstall.md#stop-workflow).
 3. Rename the old program folder, for example to `Workflow old`.
-4. [Download the ZIP](https://github.com/bartytime4life/Workflow/archive/refs/heads/main.zip), [unblock it](install.md#windows-only-workflow) and extract it to the same place and name as before.
+4. [Download the ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip), [unblock it](install.md#windows-only-workflow) and extract it. Copy its `apps/Workflow` folder to the same place and name as before.
 5. Double-click **Launch.cmd**, sign in and check **Connections**. Then delete the old folder.
 
 To get automatic updates from then on, run the [suite installer](install.md#windows-the-whole-suite) right after step 5. It keeps your folder and adds the other apps.
@@ -165,7 +165,7 @@ systemctl --user start workflow
 **Update.**
 
 ```sh
-cd ~/Workflow
+cd ~/suite/apps/Workflow   # or where you cloned the suite
 git pull
 systemctl --user restart workflow
 ```

@@ -10,12 +10,12 @@ All apps run on the same PC and use **one shared folder** on its own disk. Each 
 
 | App | It gives Purchasing Manager | It gets from Purchasing Manager |
 | --- | --- | --- |
-| [Sales](https://github.com/bartytime4life/Sales) | The customer order that each part is for, through the Demand Desk | Stock, requests and orders, to answer customers |
-| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | The parts production needs, and when | Stock, open orders and costs, to plan with |
-| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | What reached the dock and what went back to a vendor | The orders to expect |
-| [Ledger](https://github.com/bartytime4life/Accounting) | Each bill with its amount, due date and status, and the budgets you choose to share | Orders and receipts, to enter and check bills |
-| [Operations](https://github.com/bartytime4life/Operations) | Nothing. It only checks | Everything shared, to compare it with the other apps |
-| [Workflow](https://github.com/bartytime4life/Workflow) | Nothing. It only reminds | Open requests, late orders and arrivals to post, as tasks |
+| [Sales](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Sales) | The customer order that each part is for, through the Demand Desk | Stock, requests and orders, to answer customers |
+| [Production Demand Desk](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/production-demand-desk) | The parts production needs, and when | Stock, open orders and costs, to plan with |
+| [Shipping & Receiving](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving) | What reached the dock and what went back to a vendor | The orders to expect |
+| [Ledger](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting) | Each bill with its amount, due date and status, and the budgets you choose to share | Orders and receipts, to enter and check bills |
+| [Operations](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations) | Nothing. It only checks | Everything shared, to compare it with the other apps |
+| [Workflow](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Workflow) | Nothing. It only reminds | Open requests, late orders and arrivals to post, as tasks |
 
 ### One order through all of them
 
@@ -99,7 +99,7 @@ Nothing to turn on. Issued orders appear under **Expected**. Choose **Record arr
 
 #### Sales
 
-To send customer orders to the desk, Sales needs the desk's ID and a password that both share. The [Sales guide](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md) has the steps. Without them, Sales can still show stock and orders.
+To send customer orders to the desk, Sales needs the desk's ID and a password that both share. The [Sales guide](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/companions.md) has the steps. Without them, Sales can still show stock and orders.
 
 #### Operations and Workflow
 
@@ -107,7 +107,7 @@ Nothing to turn on. **Operations** lists what doesn't agree between the apps. **
 
 #### Maintenance
 
-[Maintenance](https://github.com/bartytime4life/Maintenance) looks after machines, with equipment, recurring jobs and spare parts. When a spare runs low, someone there can send a task to the buyer in Workflow. The buyer then makes the request here, because Maintenance orders nothing itself. [Its guide](https://github.com/bartytime4life/Maintenance#readme) shows how to connect it to Workflow.
+[Maintenance](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Maintenance) looks after machines, with equipment, recurring jobs and spare parts. When a spare runs low, someone there can send a task to the buyer in Workflow. The buyer then makes the request here, because Maintenance orders nothing itself. [Its guide](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Maintenance#readme) shows how to connect it to Workflow.
 
 ## Check the connection
 

@@ -6,8 +6,8 @@
 
 | Guest | Installed | Scheduled update | Verification |
 | --- | --- | --- | --- |
-| A | [Build 23](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/tag/suite-23-1-809fd331e8) | [Build 25](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/tag/suite-25-1-62de6d8ab6) | Windows verified the release download after Python failed to establish the issuer. Retrying the scheduled task updated five components. The saved desk survived. |
-| B | Build 23 | [Build 26](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/tag/suite-26-1-94ea6e9b60) | Reproduced the missing issuer on a clean machine. Installed the corrected updater in the guest and ran the scheduled task. Seven components updated. A repeat check reported all enrolled apps current. |
+| A | [Build 23](https://github.com/bartytime4life/B.A.R.T.A/commit/e656d831f527beb77e294541d88c853f835edf77) | [Build 25](https://github.com/bartytime4life/B.A.R.T.A/commit/daac7e9ab4249dfc5160107d3ff863fd99841ac3) | Windows verified the release download after Python failed to establish the issuer. Retrying the scheduled task updated five components. The saved desk survived. |
+| B | Build 23 | [Build 26](https://github.com/bartytime4life/B.A.R.T.A/commit/db898fbc4a984592d3f03a91dc4cd38066bbb84d) | Reproduced the missing issuer on a clean machine. Installed the corrected updater in the guest and ran the scheduled task. Seven components updated. A repeat check reported all enrolled apps current. |
 
 Both guests ran Windows Sandbox x64 with a clean per-user profile. The setup executable matched the release SHA-256 value `1929522702ae03d5b5cee597adb24ce6c88cc4cae99e5163e996055531b4a2db`. Setup installed private Node.js 24.24.0 and Python 3.14.11 runtimes. Only test inputs and a dedicated output directory were mapped from the host.
 

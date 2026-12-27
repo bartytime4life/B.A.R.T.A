@@ -14,7 +14,7 @@ from tools import build_help, build_wiki
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 GUIDES = sorted([*ROOT.glob("*.md"), *DOCS.glob("*.md"), *(DOCS / "help").glob("*.md")])
-HERE = f"https://github.com/{build_wiki.REPO}/blob/main/"
+HERE = "https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Accounting/"
 # Names that the pages put together from parts, so they can't be found whole.
 BUILT = {f"{verb} {kind}" for verb in ("New", "Post") for kind in ("invoice", "bill")} | {"New customer", "New vendor", "Show more", "Starts …"}
 

@@ -68,6 +68,6 @@ export function brief(report, overview) {
       <div class="three"><div><h3>What it catches</h3>${ticks(['Bills for more than arrived, or above the agreed price', 'Deliveries nobody booked into stock', 'Needs that changed after the order went out', 'Packed orders that no longer match the sale', 'Shipments cancelled after they left'])}</div>
         <div><h3>What it takes</h3>${ticks(['One Windows or Linux PC that you control', 'Two apps to start: Purchasing and Ledger', 'One setup file on Windows, with daily backups and updates', 'No account, and no internet to run it'])}</div>
         <div><h3>Good to know</h3>${ticks(['It only reads. It never edits, approves or pays', 'US dollars, one computer, no sign-in', '22 of its 23 checks run today. The other one says what it is waiting for'])}</div></div>
-      <div class="next"><div><b>See it in two minutes</b>Download it, double-click <b>Demo.cmd</b> and follow this same bill.<a href="https://github.com/bartytime4life/Operations">github.com/bartytime4life/Operations</a></div>
+      <div class="next"><div><b>See it in two minutes</b>Download it, double-click <b>Demo.cmd</b> and follow this same bill.<a href="https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations">github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations</a></div>
         <div><b>Try it on your own orders</b>Ask about setup, a pilot or a version for your business.<a href="https://bartaaisolutions.com">bartaaisolutions.com</a></div></div></div>${foot(2)}</article>`;
 }

@@ -134,6 +134,6 @@ Workflow has no screen for deleting a person or a note, because the history is m
 
 ## Report a security problem
 
-Please do not describe it in a public issue. [Report it privately on GitHub](https://github.com/bartytime4life/Workflow/security/advisories/new), so that it can be fixed before others learn about it. Leave out real business data.
+Please do not describe it in a public issue. [Report it privately on GitHub](https://github.com/bartytime4life/B.A.R.T.A/security/advisories/new), so that it can be fixed before others learn about it. Leave out real business data.
 
 **Next:** [the Business Suite](suite.md).

@@ -62,4 +62,4 @@ Open **Start > Business Suite > Central Storage Backup**. The message is at the 
 
 ## Still stuck?
 
-Run [`live.py check`](../README.md#app-setup) and [open an issue](https://github.com/bartytime4life/Business-Central-storage-Backup/issues) with the message. Issues are public, so remove names and paths that are private, and never attach a backup.
+Run [`live.py check`](../README.md#app-setup) and [open an issue](https://github.com/bartytime4life/B.A.R.T.A/issues) with the message. Issues are public, so remove names and paths that are private, and never attach a backup.

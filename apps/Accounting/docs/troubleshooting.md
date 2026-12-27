@@ -120,7 +120,7 @@ If the newest list of people and companies is damaged, `recover` stops and chang
 
 ## Ask for help
 
-Ask the person who set up your Ledger first. If you are that person, [open an issue](https://github.com/bartytime4life/Accounting/issues) with:
+Ask the person who set up your Ledger first. If you are that person, [open an issue](https://github.com/bartytime4life/B.A.R.T.A/issues) with:
 
 - the page you were on, and what you did
 - the exact message

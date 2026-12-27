@@ -50,4 +50,4 @@ Choose one machine and one stocked part. Ask a technician to record a job, then 
 
 > This example isolates parts cost. Record labor and downtime separately. Preparing a purchasing review places no order.
 
-[Install it](install.md) · [All guides](README.md) · [Explore the other suite demos](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/tour.md#try-the-other-teams-demos)
+[Install it](install.md) · [All guides](README.md) · [Explore the other suite demos](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/tour.md#try-the-other-teams-demos)

@@ -19,7 +19,7 @@ The newest first. The suite updates itself, so you don't need to do anything for
 - **Half-filled forms are kept with only this app too**, not only with the whole suite.
 - **A newer backup program comes with the app.** It doesn't stop at an app that nobody has opened yet, finds the records of Sales in their new folder, and lets apps clear out their own old copies.
 - **Tested on Windows too.** Every change now runs the app's own tests on one of GitHub's Windows machines, as well as on Linux.
-- **Something to try before you install.** [Count a delivery](docs/dock-count.html) is one small example that works offline. The [demo kit](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip) has one for each app.
+- **Something to try before you install.** [Count a delivery](docs/dock-count.html) is one small example that works offline. The [demo kit](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteDemoKit.zip) has one for each app.
 
 ## December 23, 2026
 
@@ -28,7 +28,7 @@ The newest first. The suite updates itself, so you don't need to do anything for
 - **A sample dock.** Double-click `Demo.cmd` to open the app with a made-up bike maker's two weeks of deliveries and shipments. Nothing you do there is kept. [Try it](README.md#try-it-in-two-minutes)
 - **Help inside the app.** Every page has a **Help** link, and it works without the internet.
 - **Bars show where every unit is.** Each order shows what's received, waiting and expected. Each sale shows what's fulfilled, packed and still to ship.
-- **New guides** for installing, updating, backing up, uninstalling and every daily task, with pictures. They're in [docs](docs/README.md) and in the [wiki](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/wiki).
+- **New guides** for installing, updating, backing up, uninstalling and every daily task, with pictures. They're in [docs](docs/README.md).
 - **Two pages to print.** A [dock card](docs/dock-card.pdf) to hang by the door, and a [brief](docs/brief.pdf) to pass on.
 - **Your records in a spreadsheet.** A small script turns the shared files into two spreadsheets. [Your data](docs/your-data.md)
 

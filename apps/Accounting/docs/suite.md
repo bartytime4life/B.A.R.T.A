@@ -18,19 +18,19 @@ Ledger is complete on its own. It is also the bookkeeper in a suite of eleven bu
 
 | App | What it keeps | What passes between it and Ledger |
 | --- | --- | --- |
-| [Sales](https://github.com/bartytime4life/Sales) | Quotes and customer orders | Reads Ledger's customers. Its orders reach Ledger through Production Demand Desk, with their price and order number |
-| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | What to make, when, and from what | Ledger reads each sale and its price. The desk reads Ledger's customers, and any budget you share |
-| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | Requests, orders to vendors, receipts and stock | Ledger enters bills from its orders. Purchasing shows which are billed and paid |
-| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | What arrives, what leaves and what comes back | Ledger creates invoices from shipments and credits for returns. Shipping reads Ledger's customers |
+| [Sales](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Sales) | Quotes and customer orders | Reads Ledger's customers. Its orders reach Ledger through Production Demand Desk, with their price and order number |
+| [Production Demand Desk](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/production-demand-desk) | What to make, when, and from what | Ledger reads each sale and its price. The desk reads Ledger's customers, and any budget you share |
+| [Purchasing Manager](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager) | Requests, orders to vendors, receipts and stock | Ledger enters bills from its orders. Purchasing shows which are billed and paid |
+| [Shipping & Receiving](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving) | What arrives, what leaves and what comes back | Ledger creates invoices from shipments and credits for returns. Shipping reads Ledger's customers |
 | **Ledger** | Customers, invoices, bills, payments, budgets and the books | It shares customers, which bills are paid, and the budgets you choose |
-| [Operations](https://github.com/bartytime4life/Operations) | Findings. It checks the other apps against each other | Checks Ledger's bills and payments against what was ordered and received, and points out shipments with no invoice |
-| [Workflow](https://github.com/bartytime4life/Workflow) | Who does what next | Builds its task list from what the other apps share |
+| [Operations](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations) | Findings. It checks the other apps against each other | Checks Ledger's bills and payments against what was ordered and received, and points out shipments with no invoice |
+| [Workflow](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Workflow) | Who does what next | Builds its task list from what the other apps share |
 
 ### Payroll
 
-[Payroll](https://github.com/bartytime4life/Payroll) turns hours and salaries into pay, taxes and deductions, and a second person approves them. For each approved payroll it makes a file with one balanced journal. In Ledger, somebody [chooses that file, checks the entry and posts it](help/journal.md#post-a-payday-from-payroll). Nothing is posted by itself, and Ledger refuses to post the same payroll twice.
+[Payroll](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Payroll) turns hours and salaries into pay, taxes and deductions, and a second person approves them. For each approved payroll it makes a file with one balanced journal. In Ledger, somebody [chooses that file, checks the entry and posts it](help/journal.md#post-a-payday-from-payroll). Nothing is posted by itself, and Ledger refuses to post the same payroll twice.
 
-Ledger gets totals only. Names, pay rates and bank details stay in Payroll, which doesn't use the shared folder. Payroll is new. [Read what it doesn't do](https://github.com/bartytime4life/Payroll/blob/main/docs/limits.md) before you pay anyone from it.
+Ledger gets totals only. Names, pay rates and bank details stay in Payroll, which doesn't use the shared folder. Payroll is new. [Read what it doesn't do](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Payroll/docs/limits.md) before you pay anyone from it.
 
 ### Equipment, safety and training
 
@@ -38,19 +38,19 @@ These three come with the suite too. They keep their own records and exchange no
 
 | App | What it keeps |
 | --- | --- |
-| [Maintenance](https://github.com/bartytime4life/Maintenance) | Equipment, work orders, spare parts and what each repair cost |
-| [Compliance & Safety](https://github.com/bartytime4life/compliance-safety) | Incidents, hazards, inspections and who follows them up |
-| [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training) | Courses, who has passed them and what is due for renewal |
+| [Maintenance](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Maintenance) | Equipment, work orders, spare parts and what each repair cost |
+| [Compliance & Safety](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/compliance-safety) | Incidents, hazards, inspections and who follows them up |
+| [Continuing Education & Training](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Continuing-Education-Training) | Courses, who has passed them and what is due for renewal |
 
 A repair that cost money still needs a bill or a journal entry in Ledger.
 
 ### Employee Portal
 
-The [Employee Portal](https://github.com/bartytime4life/Employee-portal) is a home page for your staff, with news, policies, shifts and links to the other apps. It exchanges no records with Ledger, and the suite installer doesn't include it. [Install it](https://github.com/bartytime4life/Employee-portal/blob/main/docs/install.md) on its own.
+The [Employee Portal](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Employee-portal) is a home page for your staff, with news, policies, shifts and links to the other apps. It exchanges no records with Ledger, and the suite installer doesn't include it. [Install it](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Employee-portal/docs/install.md) on its own.
 
 ### What holds them together
 
-[Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) saves a daily copy of all eleven apps, and the [suite installer](install.md#with-the-other-business-apps) sets everything up at once.
+[Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) saves a daily copy of all eleven apps, and the [suite installer](install.md#with-the-other-business-apps) sets everything up at once.
 
 Each app has its own database, and none opens another's. The seven that follow an order share files through one folder instead, called the outbox. Records are added and never edited, and each batch has a checksum, so an app can tell when something is missing or was changed. [The shared rules](alignment/README.md) describe the files.
 
@@ -138,11 +138,11 @@ foreach ($app in "LEDGER", "PURCHASING", "SHIPPING", "DESK", "SALES", "OPERATION
 notepad C:\SiteData\site.json
 ```
 
-In Notepad, change `site` to a short ID in lowercase letters, digits and hyphens, change `name` and `time_zone`, and save. Everyone who uses the computer can open a new folder on `C:`, so limit who can. [Move the records](alignment/data-root.md#moving-an-existing-installation-into-a-data-root) that the apps already have. To let Sales send orders, follow [its own guide](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#connect-sales-to-demand-desk).
+In Notepad, change `site` to a short ID in lowercase letters, digits and hyphens, change `name` and `time_zone`, and save. Everyone who uses the computer can open a new folder on `C:`, so limit who can. [Move the records](alignment/data-root.md#moving-an-existing-installation-into-a-data-root) that the apps already have. To let Sales send orders, follow [its own guide](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/companions.md#connect-sales-to-demand-desk).
 
 ## Connect them on a server
 
-On your own Windows server, one command connects Ledger to the folder. See [Connect the other apps](server-windows.md#connect-the-other-apps). To let your team open the apps from other computers in the office, follow [the Sales guide](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#private-access), which covers all of them.
+On your own Windows server, one command connects Ledger to the folder. See [Connect the other apps](server-windows.md#connect-the-other-apps). To let your team open the apps from other computers in the office, follow [the Sales guide](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/companions.md#private-access), which covers all of them.
 
 The Linux setup with Docker doesn't include the shared folder yet.
 

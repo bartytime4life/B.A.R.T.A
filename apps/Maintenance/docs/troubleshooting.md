@@ -64,4 +64,4 @@ Until this is fixed, **no** app on that computer is backed up or updated.
 
 ## Still stuck?
 
-[Open an issue](https://github.com/bartytime4life/Maintenance/issues) with the message, your system and what you did. Issues are public, so leave out names, passwords and plant details.
+[Open an issue](https://github.com/bartytime4life/B.A.R.T.A/issues) with the message, your system and what you did. Issues are public, so leave out names, passwords and plant details.

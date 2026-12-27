@@ -3,7 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "description": "Shared purchasing workflows with role-based approvals and Production Demand Desk integration",
-  "repository": "github:bartytime4life/purchasing-manager",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bartytime4life/B.A.R.T.A.git",
+    "directory": "apps/purchasing-manager"
+  },
   "engines": {
     "node": ">=24"
   },

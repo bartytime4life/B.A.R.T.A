@@ -1,4 +1,11 @@
-const wiki='https://github.com/bartytime4life/Sales/wiki/';
+const online='https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/';
+// The file each guide is in.
+const files={
+  'Quick-Reference':'quick-help','User-Guide':'user-guide',Troubleshooting:'troubleshooting','Order-Review':'order-review',
+  Installation:'install','Connect-the-Apps':'companions','Backup-and-Restore':'backup',Uninstall:'uninstall',
+  Settings:'configuration','Ask-AI':'assistant','Security-and-Privacy':'security','Pilot-Checklist':'pilot'
+};
+const address=id=>online+files[id]+'.md';
 const titles = {
   'Quick-Reference':'Quick reference','User-Guide':'Using Sales',Troubleshooting:'Troubleshooting',
   'Order-Review':'Demo walkthrough',Installation:'Installation','Connect-the-Apps':'Suite connections',
@@ -6,7 +13,7 @@ const titles = {
   'Ask-AI':'Ask AI','Security-and-Privacy':'Security and privacy','Pilot-Checklist':'Pilot checklist'
 };
 
-// Read local Markdown as text. Only our fixed wiki destinations become links.
+// Read local Markdown as text. Only our fixed GitHub destinations become links.
 function article(text,esc) {
   const inline=s=>esc(s.replace(/!\[.*?\]\(.*?\)/g,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1'))
     .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/`([^`]+)`/g,'<code>$1</code>');
@@ -35,15 +42,15 @@ export function openHelp(root,docs,esc,icon,preferred) {
     const [name,...lines]=section.trim().split('\n');
     return `<details data-guide="${id}"><summary><small>${titles[id]}</small>${esc(name)}</summary>
       <div class="reading">${id==='Uninstall'?'<p class="message warn">Verify a backup and locate the actual database before removing files. Keep shared runtimes and scheduled tasks if other apps still use them.</p>':''}${article(lines.join('\n'),esc)}
-      <a target="_blank" rel="noopener noreferrer" href="${wiki+id}">Full illustrated guide ${icon('launch')}</a></div></details>`;
+      <a target="_blank" rel="noopener noreferrer" href="${address(id)}">Full illustrated guide ${icon('launch')}</a></div></details>`;
   }));
   root.innerHTML=`<div class="guide">
     <label class="search">${icon('search')}<input type="search" id="guide-query" placeholder="Search guides, settings, or messages" aria-label="Search help"></label>
     <select aria-label="Filter by guide"><option value="">All guides</option>
       ${guides.filter(id=>docs[id]).map(id=>`<option value="${id}">${titles[id]}</option>`).join('')}</select>
-    <div class="between wrap"><small role="status"></small><a href="${wiki}" target="_blank" rel="noopener noreferrer">Sales wiki ${icon('launch')}</a></div>
+    <div class="between wrap"><small role="status"></small><a href="${online}README.md" target="_blank" rel="noopener noreferrer">All Sales guides ${icon('launch')}</a></div>
     ${sections.join('')}
-    <div class="resources" hidden>${guides.map(id=>`<a href="${wiki+id}" target="_blank" rel="noopener noreferrer">${titles[id]} ${icon('launch')}</a>`).join('')}</div></div>`;
+    <div class="resources" hidden>${guides.map(id=>`<a href="${address(id)}" target="_blank" rel="noopener noreferrer">${titles[id]} ${icon('launch')}</a>`).join('')}</div></div>`;
   const input=root.querySelector('input');
   const select=root.querySelector('select');
   if(preferred==='Order-Review' && docs[preferred])select.value=preferred;

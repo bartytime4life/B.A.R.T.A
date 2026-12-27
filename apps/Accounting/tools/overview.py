@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from src import twostep
 
-SITE = "https://github.com/bartytime4life/Accounting"
+SITE = "https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting"
 MARK = '<svg viewBox="0 0 28 28"><rect width="28" height="28" rx="6.5" fill="#9de3c3"/><path d="M8 7v14h13M13 7v9h8" fill="none" stroke="#133431" stroke-width="2.5"/></svg>'
 EDGE = 33  # The clear space for the shadow around a picture from shoot.py.
 

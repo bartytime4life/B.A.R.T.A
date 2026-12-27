@@ -24,7 +24,7 @@ An export or a summary cannot rebuild an app's records. Only a backup can.
 
 ## The daily backup on Windows
 
-[Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) makes one ZIP of the installed suite apps and their data every day at 9 AM while you are signed in, and again when an app starts. If the PC was off at 9 AM, it runs once you are back.
+[Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) makes one ZIP of the installed suite apps and their data every day at 9 AM while you are signed in, and again when an app starts. If the PC was off at 9 AM, it runs once you are back.
 
 An archive counts only after it has been unpacked again, every file matches its fingerprint and every database passes an integrity test. A backup that fails leaves the earlier ones alone.
 
@@ -126,12 +126,12 @@ This shows that the shared files came back whole. The backup app has tested the 
 
    | App | Its restore steps |
    | --- | --- |
-   | Sales | [Restore for real](https://github.com/bartytime4life/Sales/blob/main/docs/backup.md#restore-for-real) |
-   | Demand Desk | [Update, recover or retire](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/handoff.md#update-recover-or-retire) |
-   | Purchasing | [Back up, recover and update](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/guide/Recovery.md) |
-   | Shipping & Receiving | [Backups](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving#backups) |
-   | Ledger | [Online edition](https://github.com/bartytime4life/Accounting#online-edition) |
-   | Everything in one archive | [Verify and recover a live ZIP](https://github.com/bartytime4life/Business-Central-storage-Backup#verify-and-recover-a-live-zip) |
+   | Sales | [Restore for real](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/backup.md#restore-for-real) |
+   | Demand Desk | [Update, recover or retire](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/production-demand-desk/docs/handoff.md#update-recover-or-retire) |
+   | Purchasing | [Back up, recover and update](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/purchasing-manager/docs/guide/Recovery.md) |
+   | Shipping & Receiving | [Backups](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving#backups) |
+   | Ledger | [Online edition](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting#online-edition) |
+   | Everything in one archive | [Verify and recover a live ZIP](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup#verify-and-recover-a-live-zip) |
 
 5. Start one app at a time. After each one, look in Operations for **Verified** and the newest record you expect.
 6. Work entered after the backup is gone from that app, but may still be in the others. Compare before you enter anything again.

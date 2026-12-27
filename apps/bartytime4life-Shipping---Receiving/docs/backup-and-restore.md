@@ -86,7 +86,7 @@ Apps you don't use have no folder in it. The other three aren't records: `data\p
 
 To replace a lost PC, [install the suite](install.md) on the new one. Before you open the apps, copy each folder to the place in the table. Then follow [Move to another PC](install.md#move-to-another-pc) from **Connect the apps** on.
 
-The backup has a [recovery guide](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/recovery.md) of its own. It shows how to practice this, and how to look up one old value.
+The backup has a [recovery guide](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/recovery.md) of its own. It shows how to practice this, and how to look up one old value.
 
 ## If a backup fails
 
@@ -108,4 +108,4 @@ Open **Central Storage Backup** and read the result. Nothing is lost when one fa
 
 **No data in the shared folder yet** isn't a failure. It lists the apps that nobody has opened so far. The rest is backed up.
 
-Another message? [The backup's own list](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/troubleshooting.md) has them all.
+Another message? [The backup's own list](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/troubleshooting.md) has them all.

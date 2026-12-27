@@ -95,7 +95,7 @@ Don't run **Launch.cmd** again after step 2. It sets the backup up again.
 
 ## Remove the whole suite
 
-Some apps keep their records inside the program folder, so the order matters. Follow [the suite's removal guide](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/uninstall.md#remove-the-whole-suite). Maintenance's own records are in `.maintenance-desk` in your user folder.
+Some apps keep their records inside the program folder, so the order matters. Follow [the suite's removal guide](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/uninstall.md#remove-the-whole-suite). Maintenance's own records are in `.maintenance-desk` in your user folder.
 
 ## Linux and macOS
 

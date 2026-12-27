@@ -81,6 +81,6 @@ The files in docs/help and docs/reference are the only copy of the guides. The a
 2. Run `node --test help.test.mjs`. It follows every link, heading and picture, and checks that the app and the wiki can show each guide.
 3. When a screen has changed, take its picture again with `node scripts/pictures.mjs` and the picture's name. Without a name it takes all of them and prints the one-page brief. `node scripts/film.mjs` films the purchase on the front page. Both use the sample company, never real records, and need Chrome and ffmpeg. The drawings are in scripts/drawings.mjs.
 4. `node docs/build-tour.mjs` puts the offline walkthrough and the demand chart together from the template, the sample CSV and the artwork. If the CSV changes, check the totals and dates in the template too.
-5. After a merge, .github/workflows/wiki.yml publishes the guides to the wiki. It replaces the pages it made, so change those here. A page that someone writes in the wiki by hand stays. To look at the pages first, run `node scripts/wiki.mjs` with the name of a new folder.
+5. B.A.R.T.A publishes no wiki. To check the wiki pages anyway, run `node scripts/wiki.mjs` with the name of a new folder.
 
 The suite's updater copies these files to people's PCs. Windows can't tell `Install.md` from `install.md`, so never add a name that differs from another one only in capitals. The short pages in docs/guide keep links from the other apps working.

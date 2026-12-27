@@ -9,13 +9,13 @@ Sales is one of eight apps that work together. Each does one job and works by it
 | App | Its job | What it adds to Sales |
 | --- | --- | --- |
 | **Sales** | Quotes, orders and the view of each order | |
-| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | Plans production and works out what materials are needed | Orders go to production with one button. You see the units fulfilled |
-| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | Requests, purchase orders, receipts and stock | You see part availability and the purchase orders behind an order |
-| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | Dispatches, arrivals and returns at the dock | You see shipments, tracking numbers and returns |
-| [Accounting](https://github.com/bartytime4life/Accounting) | Customers, bills, invoices and payments | You pick customers from a shared list. Shipped units are ready to review for invoicing |
-| [Operations](https://github.com/bartytime4life/Operations) | Compares everyone's records and flags what does not match | You see how many findings are open |
-| [Workflow](https://github.com/bartytime4life/Workflow) | A shared task list built from those records | You can look up an order's tasks by its reference |
-| [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) | Daily backups, draft recovery, and the Windows installer and updater | Your orders are backed up and Sales stays current |
+| [Production Demand Desk](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/production-demand-desk) | Plans production and works out what materials are needed | Orders go to production with one button. You see the units fulfilled |
+| [Purchasing Manager](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager) | Requests, purchase orders, receipts and stock | You see part availability and the purchase orders behind an order |
+| [Shipping & Receiving](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving) | Dispatches, arrivals and returns at the dock | You see shipments, tracking numbers and returns |
+| [Accounting](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting) | Customers, bills, invoices and payments | You pick customers from a shared list. Shipped units are ready to review for invoicing |
+| [Operations](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations) | Compares everyone's records and flags what does not match | You see how many findings are open |
+| [Workflow](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Workflow) | A shared task list built from those records | You can look up an order's tasks by its reference |
+| [Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) | Daily backups, draft recovery, and the Windows installer and updater | Your orders are backed up and Sales stays current |
 
 You do not need all of them. Add an app when its job starts to matter to you.
 

@@ -4,7 +4,7 @@
 
 ![With confirmed supply 250 bikes fit and 264 are unscheduled. With proposed purchases all 514 fit.](img/supply.svg)
 
-**Try it offline.** Open `docs/compare.html` from the extracted [repository ZIP](https://github.com/bartytime4life/production-demand-desk/archive/refs/heads/main.zip). The [standalone comparison](compare.html) also works if you download that file alone from GitHub using **Download raw file**. Open the saved HTML in your browser and switch the supply rule. No server, account or real order is involved. Print the selected view for a planning meeting.
+**Try it offline.** Open `apps/production-demand-desk/docs/compare.html` from the extracted [repository ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip). The [standalone comparison](compare.html) also works if you download that file alone from GitHub using **Download raw file**. Open the saved HTML in your browser and switch the supply rule. No server, account or real order is involved. Print the selected view for a planning meeting.
 
 ## Three questions for the meeting
 

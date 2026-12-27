@@ -18,7 +18,7 @@ Training owns learner IDs, course definitions, assignments, assessment history a
 
 ## Automatic Workflow handoffs
 
-Set up a [Workflow site](https://github.com/bartytime4life/Workflow/blob/main/docs/setup.md). Create a dedicated Workflow member. Configure the following environment settings in the Training process and restart. Keep credentials outside the source tree, scripts, archives and shared folders. Do not point a test or restored copy at production.
+Set up a [Workflow site](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Workflow/docs/setup.md). Create a dedicated Workflow member. Configure the following environment settings in the Training process and restart. Keep credentials outside the source tree, scripts, archives and shared folders. Do not point a test or restored copy at production.
 
 | Setting | Value |
 | --- | --- |
@@ -48,7 +48,7 @@ Training creates a temporary learner, a two-hour course and a 30-day renewal usi
 
 The test uses the regular assignment, handoff and task rules with two private, in-memory databases. Task numbers in the result belong only to that run. They can repeat. Sample records stay out of the team queue, transcripts, drafts and backups. The check closes both databases on completion or failure. Workflow automatically expires an abandoned board after two minutes. If cleanup cannot be confirmed, wait two minutes and try again. No manual deletion or server restart is needed.
 
-Install [Workflow with test support](https://github.com/bartytime4life/Workflow/commit/a3e65b4fbd1d9b6a86d523b314053adcc1d29b21) before updating Training. Earlier Workflow versions still handle normal handoffs. If the check reports an update is required, finish the Workflow update and try again. No migration is needed. To roll back, restore the earlier Training program first. No business database restore is necessary.
+Install [Workflow with test support](https://github.com/bartytime4life/B.A.R.T.A/commit/a3e65b4fbd1d9b6a86d523b314053adcc1d29b21) before updating Training. Earlier Workflow versions still handle normal handoffs. If the check reports an update is required, finish the Workflow update and try again. No migration is needed. To roll back, restore the earlier Training program first. No business database restore is necessary.
 
 ## Who is qualified, in the other apps
 
@@ -73,13 +73,13 @@ Restore into a separate private directory. Stop Training, set CENTRAL_BACKUP_ON_
 
 | Project | How to work together |
 | --- | --- |
-| [Maintenance](https://github.com/bartytime4life/Maintenance) | [Connect it](#who-is-qualified-in-the-other-apps) and it warns when a technician isn't qualified. Keep equipment and work orders in Maintenance. Reference the relevant assessment document in Training. |
-| [Compliance & Safety](https://github.com/bartytime4life/compliance-safety) | [Connect it](#who-is-qualified-in-the-other-apps) and its Training page shows the passes recorded here. Keep incident reporting and inspections in Safety. Share a filtered history export only with authorized reviewers. |
-| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) and [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | Review dock orientation, lift truck evaluations and shift training before scheduling work. |
-| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) and [Accounting](https://github.com/bartytime4life/Accounting) | Track buyer and controller education here. Keep supplier approvals, expenses and financial evidence in their original systems. |
-| [Sales](https://github.com/bartytime4life/Sales) and [Operations](https://github.com/bartytime4life/Operations) | Assign handover training to staff without copying client or order data into the register. |
-| [Employee Portal](https://github.com/bartytime4life/Employee-portal) | Link to Training under **Apps and links**. With a [learner account](security.md#learners), each person opens their own record. |
-| [Payroll](https://github.com/bartytime4life/Payroll) | Hours here are education credits, not paid time. Enter paid class time in Payroll. |
-| [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) | It installs, updates and backs up all of them. |
+| [Maintenance](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Maintenance) | [Connect it](#who-is-qualified-in-the-other-apps) and it warns when a technician isn't qualified. Keep equipment and work orders in Maintenance. Reference the relevant assessment document in Training. |
+| [Compliance & Safety](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/compliance-safety) | [Connect it](#who-is-qualified-in-the-other-apps) and its Training page shows the passes recorded here. Keep incident reporting and inspections in Safety. Share a filtered history export only with authorized reviewers. |
+| [Shipping & Receiving](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving) and [Production Demand Desk](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/production-demand-desk) | Review dock orientation, lift truck evaluations and shift training before scheduling work. |
+| [Purchasing Manager](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager) and [Accounting](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting) | Track buyer and controller education here. Keep supplier approvals, expenses and financial evidence in their original systems. |
+| [Sales](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Sales) and [Operations](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations) | Assign handover training to staff without copying client or order data into the register. |
+| [Employee Portal](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Employee-portal) | Link to Training under **Apps and links**. With a [learner account](security.md#learners), each person opens their own record. |
+| [Payroll](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Payroll) | Hours here are education credits, not paid time. Enter paid class time in Payroll. |
+| [Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) | It installs, updates and backs up all of them. |
 
 **Next:** [backups and recovery](backup.md) or [uninstall](uninstall.md).

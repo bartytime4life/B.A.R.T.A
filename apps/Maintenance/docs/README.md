@@ -5,6 +5,7 @@ Find what you need by what you are trying to do.
 | I want to… | Go to |
 | --- | --- |
 | See what it does before installing | [Tour](tour.md) |
+| Show a facilities team a shift board that needs no installation | [Facilities walkthrough](facilities-demo.md) |
 | Put it on a computer and sign in | [Install](install.md) |
 | Record a repair, a reading or a delivery | [User guide](user-guide.md) |
 | Understand the numbers and dates it shows | [How it works](how-it-works.md) |

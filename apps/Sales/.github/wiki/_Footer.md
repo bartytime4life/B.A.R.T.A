@@ -1,1 +1,1 @@
-[Sales on GitHub](https://github.com/bartytime4life/Sales) · [Barta AI Solutions](https://bartaaisolutions.com) · Built from the guides in the repository. Pictures show fictional records.
+[Sales on GitHub](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Sales) · [Barta AI Solutions](https://bartaaisolutions.com) · Built from the guides in the repository. Pictures show fictional records.

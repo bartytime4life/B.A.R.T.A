@@ -3,6 +3,8 @@
   "pages": {
     "docs/README.md": "Help",
     "docs/tour.md": "Tour",
+    "docs/facilities-demo.md": "Facilities-Walkthrough",
+    "docs/facilities-presenter.md": "Facilities-Presenter-Notes",
     "docs/install.md": "Install",
     "docs/godaddy.md": "Put-It-On-GoDaddy",
     "docs/user-guide.md": "User-Guide",

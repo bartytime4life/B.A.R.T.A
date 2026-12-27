@@ -1,5 +1,5 @@
 // What the Sales app relies on when it books an order here: the request it sends, and the answers
-// it recognizes. Its side is lib/demand.mjs in bartytime4life/Sales. Change both together.
+// it recognizes. Its side is lib/demand.mjs in apps/Sales. Change both together.
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const {once}=require("node:events");

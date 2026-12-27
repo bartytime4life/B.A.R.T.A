@@ -3,7 +3,7 @@ import { badge, chip, icon, number } from "./diagrams.mjs";
 
 const css = (text) => `<style>${text}</style>`;
 const repo =
-  "https://github.com/bartytime4life/bartytime4life-Shipping---Receiving";
+  "https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving";
 const contact = "https://bartaaisolutions.com/#contact";
 
 const sheet = css(`

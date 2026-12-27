@@ -86,7 +86,7 @@ Without --root, Operations reads the folder named by OPERATIONS_DATA_ROOT, then
 the one in operations-root.txt beside server.mjs. With neither, it shows the
 sample data. OPERATIONS_PORT also sets the port.
 
-Guides: https://github.com/bartytime4life/Operations/blob/main/docs/README.md`;
+Guides: https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Operations/docs/README.md`;
 
 async function main() {
   const { values } = parseArgs({ options: {

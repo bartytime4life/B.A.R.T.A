@@ -1,8 +1,8 @@
 # Business Suite for Windows
 
-[Download the latest Windows setup script](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1) or [view the release and checksums](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest).
+[Download the latest Windows setup script](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1) or [view the release and checksums](https://github.com/bartytime4life/B.A.R.T.A/releases/latest).
 
-The [release workflow](https://github.com/bartytime4life/Business-Central-storage-Backup/actions/workflows/windows-suite.yml) runs on Central Storage main pushes and checks all fourteen main branches every ten minutes. GitHub can delay scheduled runs. A manual **Run workflow** checks for changes immediately. Unchanged versions reuse the existing download.
+The [release workflow](https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/release.yml) runs after a change to an app, the front door or the release code reaches `main`, and on a schedule. GitHub can delay scheduled runs. A manual **Run workflow** checks for changes immediately. Unchanged versions reuse the existing download.
 
 The workflow only prepares a draft. PCs, the setup script and the download links keep using the published release until you [publish the draft](#publish-a-release).
 
@@ -12,7 +12,7 @@ Each release includes versions.json and SHA256SUMS.txt.
 
 ## Publish a release
 
-1. Sign in to GitHub and open the [releases](https://github.com/bartytime4life/Business-Central-storage-Backup/releases). A build that is waiting is marked **Draft**. Only people who can edit this repository see it. **Changed since** lists what is new in each app.
+1. Sign in to GitHub and open the [releases](https://github.com/bartytime4life/B.A.R.T.A/releases). A build that is waiting is marked **Draft**. Only people who can edit this repository see it. **Changed since** lists what is new in each app.
 2. Try it on a test PC, in a Windows account that doesn't have the suite. Setup keeps apps that are already there, so it wouldn't show you the new versions. Download BusinessSuiteSetup.ps1 and BusinessSuiteUpdate.zip from the draft into one folder, open PowerShell in it and run:
 
    ```powershell
@@ -31,7 +31,7 @@ Don't make a release by hand. PCs accept only releases made by the workflow. The
 
 ## Customer demo kit
 
-[Download BusinessSuiteDemoKit.zip](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip), extract the entire ZIP and open **Start here.html** in a browser. All 13 examples, for every component except Product Support, work offline. BusinessSuiteUpdate.zip is the separate update package.
+[Download BusinessSuiteDemoKit.zip](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteDemoKit.zip), extract the entire ZIP and open **Start here.html** in a browser. All 13 examples, for every component except Product Support, work offline. BusinessSuiteUpdate.zip is the separate update package.
 
 The publisher reads the HTML demos, screenshots and PDF briefs from the commits listed in versions.json. If an asset moves, update the paths in `suite/demo_kit.py` and the matching links in `suite/demo-index.html`. The release checksum file covers both ZIPs.
 
@@ -143,7 +143,7 @@ On a PC that already has the suite, run the new installer once to add this short
 
 1. Start the apps again and create the first account in each.
 2. Create your desk in Demand Desk, then run **Connect the apps** again and enter the desk's ID.
-3. [Turn on sharing](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#enable-the-feeds) in Demand Desk and Accounting. The apps ask first because it shows customer names to the team.
+3. [Turn on sharing](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/companions.md#enable-the-feeds) in Demand Desk and Accounting. The apps ask first because it shows customer names to the team.
 
 The folder's ID and the publishing desk can't be changed later, so practice on a PC without real records. Once connected, **Accounting** opens Ledger's online edition. Books kept in the single-user app stay where they are and open with `Launch.cmd single` in the Accounting folder.
 

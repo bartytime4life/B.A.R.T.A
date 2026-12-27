@@ -182,7 +182,7 @@ Before you ask, note:
 - what **Checks & feeds** shows for each app,
 - the first line of the window Operations runs in.
 
-Then open an [issue on GitHub](https://github.com/bartytime4life/Operations/issues). Issues are public, so leave out names, prices, file contents and screenshots of your own records. If you can, show the problem with the sample data.
+Then open an [issue on GitHub](https://github.com/bartytime4life/B.A.R.T.A/issues). Issues are public, so leave out names, prices, file contents and screenshots of your own records. If you can, show the problem with the sample data.
 
 Whoever looks after your PC can [print the state of each app](reports.md#use-a-report-in-a-script) without opening the page.
 

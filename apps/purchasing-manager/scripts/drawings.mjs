@@ -400,9 +400,9 @@ export const drawings = {
         <section class="facts">
           <div><h3>What you need</h3><ul>${["One PC with Windows 10 or 11", "A browser on every other device", "No cloud account needed"].map((line) => `<li>${icon("check")}${line}</li>`).join("")}</ul></div>
           <div><h3>Alone or connected</h3><p>It works by itself, or passes orders along with its sister apps for sales, production, shipping and the books.</p></div>
-          <div><h3>Try it in two minutes</h3><p>A made-up bike maker with a year of purchasing comes with it. <a href="https://github.com/bartytime4life/purchasing-manager#see-it-in-two-minutes">Download it from GitHub</a></p></div></section></main>
+          <div><h3>Try it in two minutes</h3><p>A made-up bike maker with a year of purchasing comes with it. <a href="https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager#see-it-in-two-minutes">Download it from GitHub</a></p></div></section></main>
         <footer><div><p><b>Planning a pilot?</b> Bring one example order, one delivery that went wrong and the names of the teams involved.</p><a href="https://bartaaisolutions.com/#contact">bartaaisolutions.com</a></div>
-          <small>Every record on this page is made up. github.com/bartytime4life/purchasing-manager</small></footer>`,
+          <small>Every record on this page is made up. github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager</small></footer>`,
       ),
   },
 

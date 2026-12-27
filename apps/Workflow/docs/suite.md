@@ -13,17 +13,17 @@ Workflow is one of the apps that run a small manufacturer or workshop together. 
 
 | App | Its job | What Workflow gets from it | Its guide |
 | --- | --- | --- | --- |
-| **Sales** | Quotes and customer orders | The order number on each sale, through Demand Desk, and a list of confirmed orders that were not sent yet | [Sales wiki](https://github.com/bartytime4life/Sales/wiki) |
-| **Production Demand Desk** | Plans production and works out which parts are needed | Sales, needed parts, what is left to build and counted returns | [Demand Desk wiki](https://github.com/bartytime4life/production-demand-desk/wiki) |
-| **Purchasing Manager** | Requests, approvals, orders, receipts and stock | Requests, orders, approvals still needed, stock counts to approve, receipts and vendor names | [Purchasing wiki](https://github.com/bartytime4life/purchasing-manager/wiki) |
-| **Shipping & Receiving** | What arrives at the dock and what leaves it | Arrivals, returns and shipments | [Shipping wiki](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/wiki) |
-| **Ledger**, in the Accounting repository | Bills, invoices and payments | Vendor bills for shared orders, payments, and customer names if you choose | [Ledger guides](https://github.com/bartytime4life/Accounting/blob/main/docs/README.md) |
-| **Operations** | Compares the records and lists what disagrees | The same checks, which are built into Workflow | [Operations wiki](https://github.com/bartytime4life/Operations/wiki) |
-| **Maintenance** | Machines, work orders, spare parts and downtime | A task for each work order or low part that somebody sends over | [Maintenance guides](https://github.com/bartytime4life/Maintenance/blob/main/docs/README.md) |
-| **Compliance & Safety** | Inspections, incidents, hazards and obligations | A task to review a record. Names, places and notes stay there | [Compliance & Safety](https://github.com/bartytime4life/compliance-safety#readme) |
-| **Continuing Education & Training** | Courses, renewals and who has passed what | A task for each training that is due. It finishes by itself | [Training guides](https://github.com/bartytime4life/Continuing-Education-Training/blob/main/docs/README.md) |
+| **Sales** | Quotes and customer orders | The order number on each sale, through Demand Desk, and a list of confirmed orders that were not sent yet | [Sales guides](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Sales/docs) |
+| **Production Demand Desk** | Plans production and works out which parts are needed | Sales, needed parts, what is left to build and counted returns | [Demand Desk guides](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/production-demand-desk/docs) |
+| **Purchasing Manager** | Requests, approvals, orders, receipts and stock | Requests, orders, approvals still needed, stock counts to approve, receipts and vendor names | [Purchasing guides](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager/docs) |
+| **Shipping & Receiving** | What arrives at the dock and what leaves it | Arrivals, returns and shipments | [Shipping guides](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving/docs) |
+| **Ledger**, in the Accounting folder | Bills, invoices and payments | Vendor bills for shared orders, payments, and customer names if you choose | [Ledger guides](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Accounting/docs/README.md) |
+| **Operations** | Compares the records and lists what disagrees | The same checks, which are built into Workflow | [Operations guides](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations/docs) |
+| **Maintenance** | Machines, work orders, spare parts and downtime | A task for each work order or low part that somebody sends over | [Maintenance guides](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Maintenance/docs/README.md) |
+| **Compliance & Safety** | Inspections, incidents, hazards and obligations | A task to review a record. Names, places and notes stay there | [Compliance & Safety](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/compliance-safety#readme) |
+| **Continuing Education & Training** | Courses, renewals and who has passed what | A task for each training that is due. It finishes by itself | [Training guides](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Continuing-Education-Training/docs/README.md) |
 | **Workflow** | Who has to do what next | | You are here |
-| **Central Storage Backup** | Installs, updates and backs up all of them | Nothing. It protects Workflow’s data | [Backup guides](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/README.md) |
+| **Central Storage Backup** | Installs, updates and backs up all of them | Nothing. It protects Workflow’s data | [Backup guides](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/README.md) |
 
 ## Which ones do you need?
 
@@ -91,7 +91,7 @@ C:\SiteData
 | Operations | `OPERATIONS_DATA_ROOT` | 4350 |
 | **Workflow** | `WORKFLOW_DATA_ROOT` | 4370 |
 
-[Connect and share](setup.md) has the steps for Workflow. The [Sales companion guide](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md) covers all the apps in order.
+[Connect and share](setup.md) has the steps for Workflow. The [Sales companion guide](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/companions.md) covers all the apps in order.
 
 ### Tasks from other apps
 
@@ -105,7 +105,7 @@ Three apps do not use the shared folder. They sign in to Workflow with an accoun
 
 A task from Maintenance carries the details of the work order, such as the machine, the note and the cost so far. A training task names the learner only by number, and a safety task names nobody. [Let other apps send tasks](setup.md#let-other-apps-send-tasks) has the steps.
 
-Maintenance can also ask Training whether the person on a work order is qualified, and warn if not. Workflow has no part in that. [Check training](https://github.com/bartytime4life/Maintenance/blob/main/docs/suite.md#check-training) in the Maintenance guide has the steps.
+Maintenance can also ask Training whether the person on a work order is qualified, and warn if not. Workflow has no part in that. [Check training](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Maintenance/docs/suite.md#check-training) in the Maintenance guide has the steps.
 
 ### Links between the apps
 
@@ -130,7 +130,7 @@ On the computer that runs everything, the links work without any settings. Once 
 
 ### The backup and the installer
 
-Central Storage Backup puts every app on a Windows computer, keeps them up to date and copies their data every day. It expects every app it has protected before to stay in place, so follow the [uninstall guide](uninstall.md) if you ever remove one. [Backups and updates](backup-and-updates.md) has the details, and [this list](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/suite.md#where-each-app-keeps-its-records) shows where each app keeps its records.
+Central Storage Backup puts every app on a Windows computer, keeps them up to date and copies their data every day. It expects every app it has protected before to stay in place, so follow the [uninstall guide](uninstall.md) if you ever remove one. [Backups and updates](backup-and-updates.md) has the details, and [this list](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/suite.md#where-each-app-keeps-its-records) shows where each app keeps its records.
 
 ## Who decides what
 

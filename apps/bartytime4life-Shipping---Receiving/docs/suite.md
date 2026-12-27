@@ -50,7 +50,7 @@ What you save here reaches Purchasing Manager and the desk within about a minute
 
 If the delivery already has a receipt, choose **Link receipt** there instead of posting a second one. Goods you return to a vendor appear under **Receiving → Vendor returns**, where **Take out of stock** finishes the job.
 
-[Purchasing Manager's own guides](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/README.md) · [Receiving there](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/help/receiving-and-quality.md)
+[Purchasing Manager's own guides](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/purchasing-manager/docs/README.md) · [Receiving there](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/purchasing-manager/docs/help/receiving-and-quality.md)
 
 ### Production Demand Desk
 
@@ -68,7 +68,7 @@ Was the desk open while you connected the apps? Then right-click its icon near t
 
 Now and then a shipment waits under **Sales & POS** because the desk can't tell where the goods came from. Choose **Count shipment** and the location, or **Already recorded here** if someone had taken those units out by hand.
 
-[The desk's own guides](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/README.md) · [Its connections](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/connect-apps.md)
+[The desk's own guides](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/production-demand-desk/docs/README.md) · [Its connections](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/production-demand-desk/docs/connect-apps.md)
 
 ### Accounting
 
@@ -85,9 +85,9 @@ Now and then a shipment waits under **Sales & POS** because the desk can't tell 
 
 When goods come back, the same list says what to credit, at the price that was invoiced. A shipment without an invoice after five days is pointed out there too.
 
-If your Accounting holds several companies, whoever runs it [chooses the one that ships](https://github.com/bartytime4life/Accounting/blob/main/docs/suite.md#3-turn-on-what-they-share).
+If your Accounting holds several companies, whoever runs it [chooses the one that ships](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Accounting/docs/suite.md#3-turn-on-what-they-share).
 
-[Accounting's own guides](https://github.com/bartytime4life/Accounting/blob/main/docs/README.md) · [Invoices from shipments there](https://github.com/bartytime4life/Accounting/blob/main/docs/suite.md#invoices-from-shipments)
+[Accounting's own guides](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Accounting/docs/README.md) · [Invoices from shipments there](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Accounting/docs/suite.md#invoices-from-shipments)
 
 ### Sales
 
@@ -97,9 +97,9 @@ If your Accounting holds several companies, whoever runs it [chooses the one tha
 
 **You get** its orders by way of the desk, under the number the customer knows, such as SO-1001. **It gets** the shipment, the carrier and the tracking number on each order, so the person on the phone can answer without walking to the dock.
 
-It has to know which desk to send orders to. Once you've made your desk, choose **Connect the apps** again and enter the desk's ID, which is shown after the desk's name. Then close Sales and open it again. Without the suite, [set the ID and the private token by hand](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#enable-the-feeds).
+It has to know which desk to send orders to. Once you've made your desk, choose **Connect the apps** again and enter the desk's ID, which is shown after the desk's name. Then close Sales and open it again. Without the suite, [set the ID and the private token by hand](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/companions.md#enable-the-feeds).
 
-[Sales' own guides](https://github.com/bartytime4life/Sales/blob/main/docs/README.md) · [A tour of Sales](https://github.com/bartytime4life/Sales/blob/main/docs/tour.md)
+[Sales' own guides](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/README.md) · [A tour of Sales](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/tour.md)
 
 ### Operations
 
@@ -109,7 +109,7 @@ It has to know which desk to send orders to. Once you've made your desk, choose 
 
 It compares the records of all the apps and points out where they disagree. It changes nothing, and it has no sign-in, so open it on the PC itself. The three [checks](checks.md) on the dock's own page use the same rules.
 
-[Its own guides](https://github.com/bartytime4life/Operations/blob/main/docs/README.md) · [Review a shift with it](https://github.com/bartytime4life/Operations/blob/main/docs/user-guide.md)
+[Its own guides](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Operations/docs/README.md) · [Review a shift with it](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Operations/docs/user-guide.md)
 
 ### Workflow
 
@@ -123,7 +123,7 @@ A task closes when the records show that the work is done, so nobody has to tick
 
 Under **Team**, choose who has which duty.
 
-[Its own guides](https://github.com/bartytime4life/Workflow/blob/main/docs/README.md) · [A tour of Workflow](https://github.com/bartytime4life/Workflow/blob/main/docs/tour.md)
+[Its own guides](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Workflow/docs/README.md) · [A tour of Workflow](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Workflow/docs/tour.md)
 
 ## Four more in the suite
 
@@ -131,10 +131,10 @@ The installer brings these too. They keep their own records and don't use the sh
 
 | App | What it's for | Opens at |
 | --- | --- | --- |
-| [Maintenance](https://github.com/bartytime4life/Maintenance/blob/main/docs/README.md) | Equipment, work orders, spare parts and downtime | <http://127.0.0.1:4388> |
-| [Compliance & Safety](https://github.com/bartytime4life/compliance-safety/blob/main/docs/README.md) | Incidents, hazards, inspections, and duties that come around again | <http://127.0.0.1:4410> |
-| [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training/blob/main/docs/README.md) | Who has passed what, and when it has to be renewed | <http://127.0.0.1:4400> |
-| [Payroll](https://github.com/bartytime4life/Payroll#readme) | Hours, pay and payroll taxes, approved by a second person | <http://127.0.0.1:4420> |
+| [Maintenance](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Maintenance/docs/README.md) | Equipment, work orders, spare parts and downtime | <http://127.0.0.1:4388> |
+| [Compliance & Safety](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/compliance-safety/docs/README.md) | Incidents, hazards, inspections, and duties that come around again | <http://127.0.0.1:4410> |
+| [Continuing Education & Training](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Continuing-Education-Training/docs/README.md) | Who has passed what, and when it has to be renewed | <http://127.0.0.1:4400> |
+| [Payroll](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Payroll#readme) | Hours, pay and payroll taxes, approved by a second person | <http://127.0.0.1:4420> |
 
 At a dock, a door that won't close is a job for Maintenance. A blocked fire exit goes into Compliance & Safety. And Training knows whose lift truck evaluation is due.
 
@@ -144,7 +144,7 @@ Payroll is the newest. It doesn't move money or file tax forms, and its own guid
 
 *Central Storage Backup, the safety net.* It copies the records of every app each morning at 9, and each time an app starts. See [Backup and restore](backup-and-restore.md).
 
-[Its own guides](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/README.md) · [A tour of the backup](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/tour.md)
+[Its own guides](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/README.md) · [A tour of the backup](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/tour.md)
 
 ## Who keeps what
 
@@ -167,7 +167,7 @@ Each record has one home. To correct something, go to the app that keeps it.
 The app listens only to the PC it runs on. To open it from a phone at the dock door or a laptop in the office, that PC needs a private secure address on your own network. It's a job for whoever looks after your network, and takes some care:
 
 1. Create the first account on the PC itself, at <http://127.0.0.1:4340>. After this change it can't be done.
-2. Follow [Private access](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#private-access) in the Sales guide. It sets up a small free program, Caddy, that gives each app a name such as `https://dock.example.internal`.
+2. Follow [Private access](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/companions.md#private-access) in the Sales guide. It sets up a small free program, Caddy, that gives each app a name such as `https://dock.example.internal`.
 3. Start the app with that name. Save this as `Start dock.cmd` on the desktop, with your own name in it, and use it instead of the Start menu:
 
    ```bat

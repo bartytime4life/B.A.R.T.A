@@ -2,7 +2,7 @@
 
 ![Workflow gets the record number, due date and urgency. Names, places, notes, injuries, training and chemicals stay in the register.](images/suite-link.png)
 
-It works alone. The suite adds daily backups, automatic updates, an optional task in [Workflow](https://github.com/bartytime4life/Workflow) and an optional view of [Training](https://github.com/bartytime4life/Continuing-Education-Training). [B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A) starts and opens it with the other apps from one page.
+It works alone. The suite adds daily backups, automatic updates, an optional task in [Workflow](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Workflow) and an optional view of [Training](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Continuing-Education-Training). [B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A) starts and opens it with the other apps from one page.
 
 ## What passes between them
 
@@ -16,7 +16,7 @@ It adds nothing to the suite's shared folder and doesn't open another app's data
 
 ## Connect Workflow
 
-1. Set up [Workflow](https://github.com/bartytime4life/Workflow/blob/main/docs/setup.md) first.
+1. Set up [Workflow](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Workflow/docs/setup.md) first.
 2. In Workflow, make an account just for this app. It must be able to create tasks, so not a viewer.
 3. Give Compliance & Safety these settings, then restart it.
 
@@ -42,7 +42,7 @@ If you see **Task unconfirmed**, look for the CS number in Workflow, then send t
 
 ## Show training from the Training app
 
-[Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training) can be the one place where training is kept. The **Training** page here then shows its people and courses, read only, and the notices count its gaps.
+[Continuing Education & Training](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Continuing-Education-Training) can be the one place where training is kept. The **Training** page here then shows its people and courses, read only, and the notices count its gaps.
 
 1. In Training, make an account just for this app, with the **viewer** role.
 2. Give Compliance & Safety these settings, then restart it.
@@ -58,15 +58,15 @@ Courses and certificates you entered here are kept but not shown while it is con
 
 | App | Its job |
 | --- | --- |
-| [Sales](https://github.com/bartytime4life/Sales) | Quotes and orders |
-| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | What to build and what is short |
-| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | Requests, purchase orders and stock |
-| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | The dock |
-| [Accounting](https://github.com/bartytime4life/Accounting) | Bills, invoices and the books |
-| [Operations](https://github.com/bartytime4life/Operations) | Checks that the records agree |
-| [Workflow](https://github.com/bartytime4life/Workflow) | Who does what next |
-| [Maintenance](https://github.com/bartytime4life/Maintenance) | Machines, repairs and spare parts |
-| [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training) | Who is trained, and until when |
-| [Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) | Installs, updates and backs up all of them |
+| [Sales](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Sales) | Quotes and orders |
+| [Production Demand Desk](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/production-demand-desk) | What to build and what is short |
+| [Purchasing Manager](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager) | Requests, purchase orders and stock |
+| [Shipping & Receiving](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving) | The dock |
+| [Accounting](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting) | Bills, invoices and the books |
+| [Operations](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations) | Checks that the records agree |
+| [Workflow](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Workflow) | Who does what next |
+| [Maintenance](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Maintenance) | Machines, repairs and spare parts |
+| [Continuing Education & Training](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Continuing-Education-Training) | Who is trained, and until when |
+| [Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) | Installs, updates and backs up all of them |
 
 **Next:** [settings](settings.md) or [uninstall](uninstall.md).

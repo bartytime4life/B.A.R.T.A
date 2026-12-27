@@ -4,7 +4,7 @@
 
 At Prairie Cycle Works, a fictional bicycle shop, Shipping has 24 wheels ready. Sales order **#1042** now says **12**. The buyer is on the phone. Can the team see what the order said this morning without rolling back everyone’s work?
 
-[Download the offline walkthrough](https://github.com/bartytime4life/Business-Central-storage-Backup/raw/refs/heads/main/docs/demo.html) · [Share the one-page brief](customer-brief.pdf) · [Try the recovery code](#run-a-real-recovery-with-sample-data)
+[Download the offline walkthrough](https://github.com/bartytime4life/B.A.R.T.A/raw/refs/heads/main/apps/Business-Central-storage-Backup/docs/demo.html) · [Share the one-page brief](customer-brief.pdf) · [Try the recovery code](#run-a-real-recovery-with-sample-data)
 
 Open the downloaded HTML file in a browser. Use the four numbered buttons to move between stages. **Print customer brief** produces a handout. The walkthrough simulates the decisions with fictional records and never connects to your apps.
 
@@ -34,7 +34,7 @@ The team now knows the quantity changed. The buyer still needs to confirm which 
 
 ## Run a real recovery with sample data
 
-Use a [downloaded copy of this repository](https://github.com/bartytime4life/Business-Central-storage-Backup/archive/refs/heads/main.zip) and Python 3.13 or later. Extract the ZIP, open PowerShell in the folder containing `live.py` and run the command below.
+Use a [downloaded copy of this repository](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) and Python 3.13 or later. Extract the ZIP, open PowerShell in its `apps/Business-Central-storage-Backup` folder and run the command below.
 
 ```powershell
 python docs/recovery_demo.py
@@ -67,7 +67,7 @@ A draft can help someone resume an edit. It cannot replace the saved order datab
 - [ ] Record how long it took to find the original value. Confirm the current order still shows your change.
 - [ ] Assign someone to review failures and storage space. Agree on how long to keep the unencrypted archives.
 
-[Windows installer and checksums](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest) · [All guides](README.md)
+[Windows installer and checksums](https://github.com/bartytime4life/B.A.R.T.A/releases/latest) · [All guides](README.md)
 
 ## Try the other teams’ demos
 
@@ -75,15 +75,15 @@ Choose a question your team hears often. On GitHub, select **Download raw file**
 
 | Customer question | Offline example | Printable overview |
 | --- | --- | --- |
-| Where are the rest of my bikes? | [Sales order review](https://github.com/bartytime4life/Sales/blob/main/docs/order-review.html) | [Sales PDF](https://github.com/bartytime4life/Sales/blob/main/docs/sales-brief.pdf) |
-| Which delivery dates depend on new parts? | [Demand Desk supply comparison](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/compare.html) | [Planning PDF](https://github.com/bartytime4life/production-demand-desk/blob/main/docs/buyer-brief.pdf) |
-| How much of the order is still open? | [Purchasing Manager partial delivery](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/Tour.html) | [Purchasing PDF](https://github.com/bartytime4life/purchasing-manager/blob/main/docs/brief.pdf) |
-| How many tires arrived undamaged? | [Shipping & Receiving dock count](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/blob/main/docs/dock-count.html) | [Dock PDF](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving/blob/main/docs/brief.pdf) |
-| Why flag a bill below the order total? | [Operations invoice review](https://github.com/bartytime4life/Operations/blob/main/docs/bill-review.html) | [Operations PDF](https://github.com/bartytime4life/Operations/blob/main/docs/Operations-brief.pdf) |
-| What does the customer owe after a deposit? | [Ledger payment example](https://github.com/bartytime4life/Accounting/blob/main/docs/payment.html) | [Ledger PDF](https://github.com/bartytime4life/Accounting/blob/main/docs/ledger-overview.pdf) |
-| Who’s following up on the late delivery? | [Workflow shift timeline](https://github.com/bartytime4life/Workflow/blob/main/docs/late-delivery.html) | [Workflow PDF](https://github.com/bartytime4life/Workflow/blob/main/docs/workflow-brief.pdf) |
-| What did the repair cost in parts? | [Maintenance](https://github.com/bartytime4life/Maintenance/blob/main/docs/demo.html) | [Maintenance PDF](https://github.com/bartytime4life/Maintenance/blob/main/docs/brief.pdf) |
-| When is the next inspection due? | [Compliance & Safety](https://github.com/bartytime4life/compliance-safety/blob/main/docs/demo.html) | [Compliance & Safety PDF](https://github.com/bartytime4life/compliance-safety/blob/main/docs/brief.pdf) |
-| Did the assessment change the renewal date? | [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training/blob/main/docs/demo.html) | [Continuing Education & Training PDF](https://github.com/bartytime4life/Continuing-Education-Training/blob/main/docs/brief.pdf) |
-| Who may approve Friday’s payroll? | [Payroll](https://github.com/bartytime4life/Payroll/blob/main/docs/demo.html) | [Payroll PDF](https://github.com/bartytime4life/Payroll/blob/main/docs/brief.pdf) |
-| What does a new hire need to do today? | [Employee Portal](https://github.com/bartytime4life/Employee-portal/blob/main/docs/demo.html) | [Employee Portal PDF](https://github.com/bartytime4life/Employee-portal/blob/main/docs/brief.pdf) |
+| Where are the rest of my bikes? | [Sales order review](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/order-review.html) | [Sales PDF](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/sales-brief.pdf) |
+| Which delivery dates depend on new parts? | [Demand Desk supply comparison](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/production-demand-desk/docs/compare.html) | [Planning PDF](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/production-demand-desk/docs/buyer-brief.pdf) |
+| How much of the order is still open? | [Purchasing Manager partial delivery](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/purchasing-manager/docs/Tour.html) | [Purchasing PDF](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/purchasing-manager/docs/brief.pdf) |
+| How many tires arrived undamaged? | [Shipping & Receiving dock count](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/bartytime4life-Shipping---Receiving/docs/dock-count.html) | [Dock PDF](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/bartytime4life-Shipping---Receiving/docs/brief.pdf) |
+| Why flag a bill below the order total? | [Operations invoice review](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Operations/docs/bill-review.html) | [Operations PDF](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Operations/docs/Operations-brief.pdf) |
+| What does the customer owe after a deposit? | [Ledger payment example](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Accounting/docs/payment.html) | [Ledger PDF](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Accounting/docs/ledger-overview.pdf) |
+| Who’s following up on the late delivery? | [Workflow shift timeline](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Workflow/docs/late-delivery.html) | [Workflow PDF](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Workflow/docs/workflow-brief.pdf) |
+| What did the repair cost in parts? | [Maintenance](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Maintenance/docs/demo.html) | [Maintenance PDF](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Maintenance/docs/brief.pdf) |
+| When is the next inspection due? | [Compliance & Safety](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/compliance-safety/docs/demo.html) | [Compliance & Safety PDF](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/compliance-safety/docs/brief.pdf) |
+| Did the assessment change the renewal date? | [Continuing Education & Training](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Continuing-Education-Training/docs/demo.html) | [Continuing Education & Training PDF](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Continuing-Education-Training/docs/brief.pdf) |
+| Who may approve Friday’s payroll? | [Payroll](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Payroll/docs/demo.html) | [Payroll PDF](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Payroll/docs/brief.pdf) |
+| What does a new hire need to do today? | [Employee Portal](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Employee-portal/docs/demo.html) | [Employee Portal PDF](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Employee-portal/docs/brief.pdf) |

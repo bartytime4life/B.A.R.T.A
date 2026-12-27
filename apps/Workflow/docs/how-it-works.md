@@ -97,7 +97,7 @@ Only one copy of Workflow can use this file at a time, so nobody works on two di
 | Server | One Node.js program with no installed packages |
 | Page | Plain HTML, CSS and JavaScript, with no framework and nothing loaded from the internet |
 | Database | SQLite, built into Node.js |
-| Checks | The same modules as the [Operations](https://github.com/bartytime4life/Operations) app, [copied and tested against it](operations.md) |
+| Checks | The same modules as the [Operations](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations) app, [copied and tested against it](operations.md) |
 
 Fewer parts means less to update, less to break and less to explain to whoever looks after it next.
 

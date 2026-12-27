@@ -1,4 +1,4 @@
-**[Maintenance](https://github.com/bartytime4life/Maintenance/wiki)**
+**[Maintenance](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Maintenance/docs)**
 
 **Start**
 

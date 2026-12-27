@@ -25,7 +25,7 @@ sequenceDiagram
     Note over L: Invoice
 ```
 
-[Operations](https://github.com/bartytime4life/Operations) and [Workflow](https://github.com/bartytime4life/Workflow) only read the shared files. Operations compares records and points out what does not match. Workflow turns them into tasks for the team.
+[Operations](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations) and [Workflow](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Workflow) only read the shared files. Operations compares records and points out what does not match. Workflow turns them into tasks for the team.
 
 ## What each app shares
 
@@ -33,27 +33,27 @@ The desk plans production. Each of the other apps does its own part, and they sh
 
 | App | Gives the desk | Gets from the desk |
 | --- | --- | --- |
-| [Sales](https://github.com/bartytime4life/Sales) | Confirmed orders, through the [register connection](#orders-from-sales) | Which `DS-` number each line has, and how much is fulfilled |
-| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | [Stock, open orders, costs and vendor names](#stock-and-orders-from-purchasing-manager) for purchased parts | Material requirements to buy |
-| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | [Shipments and returns](#shipments-from-shipping--receiving) | Sales to ship, with customer and address |
-| [Ledger](https://github.com/bartytime4life/Accounting) | The customer list and a [purchasing budget](#budget-from-ledger) | Agreed prices, for invoices |
-| [Operations](https://github.com/bartytime4life/Operations) | Nothing. It only checks the shared files | Sales and requirements to compare with the other apps |
-| [Workflow](https://github.com/bartytime4life/Workflow) | Reads the shared files without changing the plan | Shared records for team tasks |
-| [Product Support](https://github.com/bartytime4life/product-line-customer-support-) | Nothing. It only reads the shared files | Orders to show beside a customer's case |
+| [Sales](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Sales) | Confirmed orders, through the [register connection](#orders-from-sales) | Which `DS-` number each line has, and how much is fulfilled |
+| [Purchasing Manager](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager) | [Stock, open orders, costs and vendor names](#stock-and-orders-from-purchasing-manager) for purchased parts | Material requirements to buy |
+| [Shipping & Receiving](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving) | [Shipments and returns](#shipments-from-shipping--receiving) | Sales to ship, with customer and address |
+| [Ledger](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting) | The customer list and a [purchasing budget](#budget-from-ledger) | Agreed prices, for invoices |
+| [Operations](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations) | Nothing. It only checks the shared files | Sales and requirements to compare with the other apps |
+| [Workflow](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Workflow) | Reads the shared files without changing the plan | Shared records for team tasks |
+| [Product Support](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/product-line-customer-support-) | Nothing. It only reads the shared files | Orders to show beside a customer's case |
 
 These apps belong to the suite but share nothing with the desk directly. Each keeps its own records.
 
 | App | How it fits |
 | --- | --- |
-| [Maintenance](https://github.com/bartytime4life/Maintenance) | Machines and repairs. It can send the desk's planner a task through Workflow, and link a work order to a `DS-` number. When a machine is down, change its hours in **Shift calendar** yourself |
-| [Compliance & Safety](https://github.com/bartytime4life/compliance-safety) | Inspections and incidents. Its tasks go to Workflow |
-| [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training) | Courses and renewals |
-| [Payroll](https://github.com/bartytime4life/Payroll) | Hours and pay. The desk's labor rates are planning estimates and are not read from it |
-| [Employee Portal](https://github.com/bartytime4life/Employee-portal) | News, forms and questions |
+| [Maintenance](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Maintenance) | Machines and repairs. It can send the desk's planner a task through Workflow, and link a work order to a `DS-` number. When a machine is down, change its hours in **Shift calendar** yourself |
+| [Compliance & Safety](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/compliance-safety) | Inspections and incidents. Its tasks go to Workflow |
+| [Continuing Education & Training](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Continuing-Education-Training) | Courses and renewals |
+| [Payroll](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Payroll) | Hours and pay. The desk's labor rates are planning estimates and are not read from it |
+| [Employee Portal](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Employee-portal) | News, forms and questions |
 
-[Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) handles installation and archives separately from this order flow. Use the [handoff checklist](handoff.md#verify-a-suite-handoff) to verify each connection.
+[Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) handles installation and archives separately from this order flow. Use the [handoff checklist](handoff.md#verify-a-suite-handoff) to verify each connection.
 
-To connect them, set up the desk in this order. Sales has [a guide to the other apps' settings](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md).
+To connect them, set up the desk in this order. Sales has [a guide to the other apps' settings](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Sales/docs/companions.md).
 
 1. Set `DESK_DATA_ROOT` to the shared data folder, with its `site.json`.
 2. Save the Week 1 Monday, and match item IDs with Purchasing Manager.
@@ -147,7 +147,7 @@ If a batch was damaged, move that file outside the export folder for review and 
 
 ## Shipments from Shipping & Receiving
 
-[Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) can ship the sales of the desk that has [export files](#export-files-for-purchasing-manager-and-ledger) turned on. Both apps need the same [shared data folder](administration.md#shared-data-folder). The desk only reads the other app's files.
+[Shipping & Receiving](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving) can ship the sales of the desk that has [export files](#export-files-for-purchasing-manager-and-ledger) turned on. Both apps need the same [shared data folder](administration.md#shared-data-folder). The desk only reads the other app's files.
 
 1. In **Sales & POS**, give a sale its customer, address and customer order when you record it, or later under **Customer and delivery**. All are optional. Sales with the same customer and customer order are packed together, so a new customer or address applies to every open line of that order. The list of customers comes from Ledger when an owner shares it there.
 2. The sale shows in Shipping & Receiving within a minute. A sale can leave in several shipments.
@@ -169,7 +169,7 @@ Older desks may have returns without shipment numbers. When the desk cannot tell
 
 ## Budget from Ledger
 
-If [Ledger](https://github.com/bartytime4life/Accounting) shares budgets in the same [shared data folder](administration.md#shared-data-folder), choose one under **Financials → Purchasing budget → Use Ledger's budget**. The amount then follows Ledger within 15 seconds and can't be changed in the desk. In Ledger, tick **Share with Production Demand Desk and the other apps** on the budget first.
+If [Ledger](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting) shares budgets in the same [shared data folder](administration.md#shared-data-folder), choose one under **Financials → Purchasing budget → Use Ledger's budget**. The amount then follows Ledger within 15 seconds and can't be changed in the desk. In Ledger, tick **Share with Production Demand Desk and the other apps** on the budget first.
 
 - Choose the budget for the account your parts are billed to. Each budget can be used by one desk.
 - The desk compares it with everything it counts from Week 1 on, and says so when the budget starts later than that. When the period ends, choose the next budget.

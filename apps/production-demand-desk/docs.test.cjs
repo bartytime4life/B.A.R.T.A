@@ -33,7 +33,7 @@ test("the help inside the desk covers every page and links to real guides",()=>{
   const wanted=[...topics,...[...help.matchAll(/href="#([^"]+)"/g)].map(m=>m[1]),
     ...["desk.js","operations.html","planning.html","index.html"].flatMap(file=>[...read(file).matchAll(/help\.html#([\w-]+)/g)].map(m=>m[1]))];
   for(const id of wanted)assert.ok(ids.has(id),id);
-  for(const [,file] of help.matchAll(/blob\/main\/([^"#]+)/g))assert.ok(fs.existsSync(path.join(__dirname,file)),file);
+  for(const [,file] of help.matchAll(/blob\/main\/apps\/production-demand-desk\/([^"#]+)/g))assert.ok(fs.existsSync(path.join(__dirname,file)),file);
   assert.match(read("server.cjs"),/"help\.html"/);
 });
 

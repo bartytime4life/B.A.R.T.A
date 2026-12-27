@@ -28,7 +28,7 @@ These come from Central Storage Backup, so change them there: `suite-*.cjs`, `re
 
 ## What the checks cover
 
-[GitHub runs them](https://github.com/bartytime4life/Maintenance/actions/workflows/checks.yml) on Windows and Linux for every change.
+[GitHub runs them](https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/maintenance-checks.yml) on Windows and Linux for every change.
 
 | Check | Covers |
 | --- | --- |
@@ -43,8 +43,8 @@ Not covered: the Windows installer from start to finish, printing and scanning a
 
 ## The guides, pictures and wiki
 
-The guides in `docs` are the only copy. The wiki is built from them, so never edit it by hand. [How the pictures are made](https://github.com/bartytime4life/Maintenance/blob/main/.github/art/README.md).
+The guides in `docs` are the only copy. [How the pictures are made](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Maintenance/.github/art/README.md).
 
 `docs/demo.html`, `docs/brief.pdf` and `docs/workspace.png` go into the suite's demo kit. If you move one, change `suite/demo_kit.py` in Central Storage Backup too.
 
-GitHub creates a wiki only when a person saves its first page. Until then the publishing job says so and stops. Open the [Wiki tab](https://github.com/bartytime4life/Maintenance/wiki), save any page, then run **Publish wiki** again under **Actions**.
+B.A.R.T.A publishes no wiki. `node .github/wiki/build.mjs` builds the pages in `dist/wiki` and checks every link in the guides on the way.

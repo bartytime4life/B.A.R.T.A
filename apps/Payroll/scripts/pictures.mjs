@@ -51,7 +51,7 @@ footer{border:0;border-top:1px solid #b9cdc6;padding:12px 0 0;margin-top:14px;fo
 <div class="steps">${step('1. Bring in the hours','Import approved time sheets from Employee Portal or a time clock. Hours over 40 in a week become overtime.')}${step('2. Check what changed','Each raise, new person and changed deduction is listed with who entered it. Someone else approves.')}${step('3. Pay and post','Pay people through your bank or your payroll service. Ledger fills in the journal entry from one file.')}</div>
 <div class="try"><h2>Try it with your team</h2><p>Open the sample. Ask one person to change a pay rate and submit the payroll, and another to say what is different before approving it.</p></div>
 <p>Version 0.1. Federal tables for 2026 and 2027. It moves no money, files no tax forms and holds no state tax tables. Run it beside your current payroll for at least two paydays.</p>
-<footer><span>Fictional demo data · Desktop and phone layouts</span><a href="https://github.com/bartytime4life/Payroll/blob/main/docs/user-guide.md">Open the user guide →</a></footer></html>`)
+<footer><span>Fictional demo data · Desktop and phone layouts</span><a href="https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Payroll/docs/user-guide.md">Open the user guide →</a></footer></html>`)
 await sheet.pdf({path:docs('brief.pdf'),format:'Letter',printBackground:true,margin:{top:'0.45in',bottom:'0.45in',left:'0.45in',right:'0.45in'}})
 await browser.close()
 server.closeAllConnections()

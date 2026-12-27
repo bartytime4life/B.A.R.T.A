@@ -129,7 +129,7 @@ After that you can delete the folder **Business-Central-storage-Backup** next to
 
 ### If you are removing every app
 
-Save the data of each app first, because some keep it [inside their program folder](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/suite.md#where-each-app-keeps-its-records). The backup guide has [the steps for the whole suite](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/docs/uninstall.md#remove-the-whole-suite), in the right order. Workflow’s own data is the folder `.workflow` in your user folder.
+Save the data of each app first, because some keep it [inside their program folder](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/suite.md#where-each-app-keeps-its-records). The backup guide has [the steps for the whole suite](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/uninstall.md#remove-the-whole-suite), in the right order. Workflow’s own data is the folder `.workflow` in your user folder.
 
 ## If the backup complains
 

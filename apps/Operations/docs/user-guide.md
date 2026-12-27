@@ -162,7 +162,7 @@ The file downloads to this computer. It holds business information, so keep it p
 
 ## Hand over at the end of the shift
 
-Operations has no notes, no owners and no way to mark an item as done. Put these in the place your team already uses, such as [Workflow](https://github.com/bartytime4life/Workflow) or a shared list:
+Operations has no notes, no owners and no way to mark an item as done. Put these in the place your team already uses, such as [Workflow](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Workflow) or a shared list:
 
 - the record numbers, such as `PO-4002` and `VI-7002`,
 - the question that is still open,

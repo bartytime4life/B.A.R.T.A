@@ -59,7 +59,7 @@ a { color:${t.accent}; font-weight:600; text-decoration:none }
 <p>Your records stay with you.</p></div>
 </section>
 </main>
-<footer><span><a href="https://github.com/bartytime4life/Workflow">github.com/bartytime4life/Workflow</a> &nbsp;·&nbsp; <a href="https://bartaaisolutions.com">bartaaisolutions.com</a></span><span>Every record on this page is a sample.</span></footer>
+<footer><span><a href="https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Workflow">github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Workflow</a> &nbsp;·&nbsp; <a href="https://bartaaisolutions.com">bartaaisolutions.com</a></span><span>Every record on this page is a sample.</span></footer>
 </body></html>`;
 
 const browser = await chromium.launch(process.env.BROWSER_EXE ? { executablePath:process.env.BROWSER_EXE } : {});

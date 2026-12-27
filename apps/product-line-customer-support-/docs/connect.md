@@ -10,7 +10,7 @@ The suite's apps share records in one folder, such as `C:\SiteData`. If yours do
 [Environment]::SetEnvironmentVariable('SUPPORT_DATA_ROOT','C:\SiteData','User')
 ```
 
-If they don't yet, start with [Start > Business Suite > Connect the apps](https://github.com/bartytime4life/Business-Central-storage-Backup/blob/main/suite/README.md#connect-the-apps).
+If they don't yet, start with [Start > Business Suite > Connect the apps](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/suite/README.md#connect-the-apps).
 
 | From | What it gives |
 | --- | --- |

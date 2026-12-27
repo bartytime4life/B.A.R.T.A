@@ -99,7 +99,7 @@ Available stock of `Unknown` means there is no balance for that part. It does no
 | Update status says **deferred** | Read the reason beside the app in `%LOCALAPPDATA%\Programs\Business Suite\Updates\status.txt` |
 | Scripts are blocked by Windows policy | Your organization controls this. Ask its administrator |
 
-More in the [Central Storage Backup guide](https://github.com/bartytime4life/Business-Central-storage-Backup).
+More in the [Central Storage Backup guide](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup).
 
 ## Unsaved work
 
@@ -110,7 +110,7 @@ More in the [Central Storage Backup guide](https://github.com/bartytime4life/Bus
 
 ## Still stuck
 
-Open an [issue](https://github.com/bartytime4life/Sales/issues) with:
+Open an [issue](https://github.com/bartytime4life/B.A.R.T.A/issues) with:
 
 - what you did and the exact message
 - Windows or Linux, and whether you use Sales alone or in the suite
