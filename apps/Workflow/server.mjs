@@ -1,3 +1,4 @@
+import { fabric } from './lib/fabric.mjs';
 import { historyLedger } from './lib/history-ledger.mjs';
 import { forecastRegister } from './lib/forecast-register.mjs';
 import { executionRegister, executionBasis } from './lib/execution-store.mjs';
@@ -41,7 +42,7 @@ const files = new Map([['/sign',['sign.html','text/html']], ['/sign.js',['sign.j
   ['/recovery-worker.js',['recovery-worker.js','text/javascript']],
   ['/recovery-view.js',['recovery-view.js','text/javascript']],
   ['/history.css',['history.css','text/css']],
-  ...['history-model','history-view','history-sample','reliability','weather','prevent','prevent-worker','backtest','month','execution','execution-board','execution-outcomes','execution-replay'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']]),
+  ...['fabric-view','fabric-lab','history-model','history-view','history-sample','reliability','weather','prevent','prevent-worker','backtest','month','execution','execution-board','execution-outcomes','execution-replay'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']]),
   ['/execution.css',['execution.css','text/css']],
   ['/executive',['executive.html','text/html']],
   ['/executive.css',['executive.css','text/css']],
@@ -76,7 +77,7 @@ async function body(req) {
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    requireThat(size <= (['/api/suite-drafts','/api/forecasts'].includes(req.url) ? 1048576 : 64 * 1024), 'Request too large.', 413);
+    requireThat(size <= (['/api/suite-drafts','/api/forecasts','/api/fabric'].includes(req.url) ? 1048576 : 64 * 1024), 'Request too large.', 413);
     chunks.push(chunk);
   }
   let value;
@@ -273,6 +274,13 @@ export function buildServer(config) {
       }
       if (post && !demo && route === '/api/suite-drafts')
         return (await import('./suite-drafts.cjs')).default(req,res,'Workflow',user,input);
+      if (route==='/api/fabric') {
+        requireThat(!demo && site && user.role==='manager','Configured manager required.',403);
+        const snapshot=readSnapshot(root);
+        requireThat(snapshot.site.site===site.site,'Check workspace identity.',409);
+        const run=()=>fabric(db,snapshot,user.login,input);
+        return send(post?board.transaction(run):run());
+      }
       if (route==='/api/history-ledger') {
         requireThat(!demo && site && user.role==='manager','Configured manager required.',403);
         const run=()=>historyLedger(db,site.site,user.login,input);
