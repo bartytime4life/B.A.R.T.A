@@ -43,12 +43,74 @@ export function fabricSource(snapshot) {
       note:d.note,mr,po,received,refs:d.refs};
   });
   const findings=report.findings.map(({code,title,severity,refs,resolver})=>({code,title,severity,refs,resolver}));
-  return {site,feeds,events,sales,findings,currency:snapshot.site.currency};
+  const lines=new Map();
+  for(const sh of rows('shipment')) if(sh.kind==='sale'&&['shipped','delivered'].includes(sh.status))
+    for(const line of sh.lines) lines.set(sh.id+'/'+line.line,line);
+  const payableLines=report.orders.filter(x=>x.status!=='cancelled').map(x=>{
+    const missing=x.mismatch||![x.qty,x.receipts,x.billed].every(Number.isSafeInteger);
+    const excess=missing?null:Math.max(0,x.billed-x.receipts);
+    const status=missing?'Check source coverage':excess?'Billed above receipt':
+      x.billed===x.receipts&&x.qty===x.receipts?'Quantities agree':'Review partial or excess quantities';
+    return {po:x.po,line:x.line,qty:x.qty,receipts:x.receipts,billed:x.billed,unit:x.unit,
+      excess,status,refs:x.ledgerRefs};
+  });
+  return {site,feeds,events,sales,findings,lines,payableLines,currency:snapshot.site.currency};
+}
+
+const dateOnly=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&
+  Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
+const positive=x=>Number.isSafeInteger(x)&&x>0&&x<=1e9;
+const journal=x=>Number.isSafeInteger(x)&&x>0;
+const sum=(rows,key)=>rows.reduce((n,r)=>n+r[key],0);
+const outstanding=r=>r.void?0:r.totalCents-sum(r.credits,'cents')-sum(r.payments.filter(p=>!p.reversal),'cents')+sum(r.credits,'refund');
+
+// Version 2 derives order identity from verified shipment lines, never from a memo or amount.
+function ledgerRows(source,file,prior) {
+  const ids=new Set(),used=new Map(),rows=[];
+  const check=(ok,msg='Check Ledger allocation or journal evidence.')=>requireThat(ok,msg,409);
+  const unique=id=>!ids.has(id)&&ids.add(id);
+  check(only(file,['version','site','currency','rows'])&&file.site===source.site&&file.currency==='USD'&&
+    source.currency==='USD'&&Array.isArray(file.rows)&&file.rows.length>0&&file.rows.length<=500);
+  for(const r of file.rows) {
+    check(only(r,['invoice','issued','due','totalCents','void','links','payments','credits'])&&validId(r.invoice)&&
+      /^INV-[1-9]\d*$/.test(r.invoice)&&unique(r.invoice)&&dateOnly(r.issued)&&dateOnly(r.due)&&r.due>=r.issued&&
+      cents(r.totalCents)&&(r.void===null||journal(r.void))&&
+      [r.links,r.payments,r.credits].every(a=>Array.isArray(a)&&a.length<=100)&&r.links.length);
+    let demand;
+    for(const l of r.links) {
+      check(only(l,['shipment','line','units'])&&validId(l.shipment)&&positive(l.line)&&positive(l.units));
+      const key=l.shipment+'/'+l.line,line=source.lines.get(key);
+      check(line&&source.sales.some(d=>d.id===line.demand_signal)&&(!demand||demand===line.demand_signal),
+        'Check shipment, cancellation or multiple orders on one invoice.');
+      demand=line.demand_signal;
+      if(!r.void) used.set(key,(used.get(key)||0)+l.units);
+      check((used.get(key)||0)<=line.qty,'Invoiced units exceed shipment.');
+    }
+    for(const p of r.payments) check(only(p,['id','cents','reversal'])&&validId(p.id)&&
+      /^P-[1-9]\d*-[1-9]\d*$/.test(p.id)&&p.id.split('-')[2]===r.invoice.slice(4)&&unique(p.id)&&
+      cents(p.cents)&&(p.reversal===null||journal(p.reversal)));
+    for(const c of r.credits) check(only(c,['id','cents','refund','refundEntry'])&&validId(c.id)&&
+      /^C-[1-9]\d*$/.test(c.id)&&unique(c.id)&&cents(c.cents)&&Number.isSafeInteger(c.refund)&&
+      c.refund>=0&&c.refund<=c.cents&&(c.refund?journal(c.refundEntry):c.refundEntry===null));
+    check(r.void?!r.payments.length&&!r.credits.length:
+      sum(r.credits,'cents')<=r.totalCents&&outstanding(r)>=0&&outstanding(r)<=r.totalCents-sum(r.credits,'cents'));
+    rows.push({...r,demand,units:sum(r.links,'units')});
+  }
+  for(const old of prior) {
+    const r=rows.find(x=>x.invoice===old.invoice);
+    check(old.links&&r&&same({...r,void:old.void,payments:old.payments,credits:old.credits},old)&&
+      (!old.void||old.void===r.void)&&old.credits.every(c=>r.credits.some(x=>same(x,c)))&&
+      old.payments.every(p=>r.payments.some(x=>x.id===p.id&&x.cents===p.cents&&(!p.reversal||x.reversal===p.reversal))),
+      'Earlier evidence missing or changed. Review versions and journal history.');
+  }
+  return rows.sort((a,b)=>a.invoice.localeCompare(b.invoice));
 }
 
 function receivables(source,file,prior) {
   const rows=[],invoices=new Set(),orders=new Set(),payments=new Set(),sales=new Set();
   if(!file) return prior;
+  if(file.version===2) return ledgerRows(source,file,prior);
+  requireThat(!prior.some(r=>r.links),'Continue with the full Ledger export.',409);
   requireThat(only(file,['site','version','currency','rows'])&&file.version===1&&file.site===source.site&&source.currency==='USD'&&file.currency==='USD'&&
     Array.isArray(file.rows)&&file.rows.length<=500,'Check receivables version, workspace, currency or size.');
   for(const r of file.rows) {
@@ -73,20 +135,28 @@ function receivables(source,file,prior) {
 }
 export function fabricReconcile(source,ar) {
   return source.sales.map(d=>{
-    const r=ar.find(x=>x.demand===d.id);
+    const invoices=ar.filter(x=>x.links&&x.demand===d.id);
+    const active=invoices.filter(x=>!x.void);
+    const r=invoices.length?(active.length?{units:sum(active,'units')}:null):ar.find(x=>x.demand===d.id);
     const problems=[];
     const available=id=>source.feeds.find(f=>f.id===id)?.state==='verified';
     if(!available('shipping')||!Number.isSafeInteger(d.shipped)) problems.push('Shipping evidence unavailable');
     if(!available('purchasing')) problems.push('Purchasing evidence unavailable');
     if(d.note&&(d.fulfilled!==d.qty||d.remaining!==0||d.returned!==0||d.shipped!==d.qty)) problems.push(d.note);
     if(!d.mr.length) problems.push('Check material coverage');
+    const used=new Map();
+    for(const row of active) for(const l of row.links) {
+      const key=l.shipment+'/'+l.line,line=source.lines.get(key);
+      used.set(key,(used.get(key)||0)+l.units);
+      if(!line||line.demand_signal!==d.id||line.qty<used.get(key)) problems.push('Shipment link changed · recheck Ledger');
+    }
     if(!r) problems.push('Customer invoice unknown');
     if(r&&d.shipped!==r.units) problems.push('Invoice and shipment quantities differ');
     if(d.returned!==0) problems.push('Review returns and credits');
     if(d.fulfilled!==d.qty||d.shipped!==d.qty||d.remaining!==0) problems.push('Delivery reconciliation open');
-    const balance=r?r.totalCents-r.payments.reduce((a,p)=>a+p.cents,0):null;
+    const balance=active.length?active.reduce((n,x)=>n+outstanding(x),0):r?r.totalCents-r.payments.reduce((a,p)=>a+p.cents,0):null;
     if(balance>0) problems.push('Customer balance outstanding');
-    return {...d,ar:r??null,balance,problems,state:problems.length?'Review':'Matched quantities and payment'};
+    return {...d,invoices:invoices.map(x=>({...x,balance:outstanding(x)})),ar:invoices.length?null:r??null,balance,problems,state:problems.length?'Review':'Matched quantities and payment'};
   });
 }
 
@@ -117,11 +187,13 @@ export function fabric(db,snapshot,login,cmd=null) {
     .map(r=>[r.key.slice(16),digest(JSON.parse(r.value))]));
   const pending=events.filter(e=>!seen.has(e.key));
   const blocked=feeds.filter(f=>f.state!=='verified').map(f=>f.id+' · '+f.state);
+  for(const r of s.ar) if(!source.sales.some(x=>x.id===r.demand))
+    blocked.push('Missing demand for reviewed invoice · '+r.invoice);
   const incoming=new Map(events.map(e=>[e.key,e]));
   for(const [k,v] of seen) if(!incoming.has(k)||digest(incoming.get(k))!==v) blocked.push('Missing or divergent revision · '+k);
   if(events.length>cap) blocked.push('Pilot capacity exceeded');
   const stale=!!s.queue&&s.queue.basis!==basis;
-  const view=()=>({site,feeds,blocked,stale,version:s.version,pending:pending.length,duplicates:events.length-pending.length,
+  const view=()=>({site,feeds,payableLines:source.payableLines,blocked,stale,version:s.version,pending:pending.length,duplicates:events.length-pending.length,
     canUndo:!!s.lastMapping,paused:s.paused,queue:s.queue?{reviewer:s.queue.reviewer,at:s.queue.at,remaining:s.queue.keys.length,total:s.queue.total}:null,
     checkpoint:s.checkpoint,current:s.checkpoint?.basis===basis&&!s.queue&&!blocked.length,orders:fabricReconcile(source,s.ar),staged:s.queue?.ar??null,findings:source.findings});
   if(!cmd) return view();

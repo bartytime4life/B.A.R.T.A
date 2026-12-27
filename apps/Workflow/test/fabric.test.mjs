@@ -111,3 +111,55 @@ test('mapping reversals require reasons, preserve history and invalidate the che
   assert.equal(fabricHistory(db,s.site.site).at(-1).action,'undo');
   assert.equal(db.prepare("SELECT count(*) n FROM settings WHERE key GLOB 'fabric:v1:mapping:*'").get().n,2);
 });
+
+import {collectionSchedule} from '../public/fabric-view.js';
+
+function ledgerFile(site) {
+  const row=(n,shipment,units)=>({invoice:'INV-'+n,issued:'2026-12-15',due:'2026-12-30',void:null,
+    totalCents:units*100,links:[{shipment,line:1,units}],payments:[{id:'P-3-'+n,cents:units*100,reversal:null}],credits:[]});
+  return {version:2,currency:'USD',site,rows:[row(1,'SH-8001',6),row(2,'SH-8002',4)]};
+}
+test('Ledger split invoices and shared payment survive replay, credit, refund and reversal',t=>{
+  const {s,run}=fixture(t),file=ledgerFile(s.site.site);
+  const order=v=>v.orders.find(d=>d.id==='DS-2002');
+  const apply=()=>{
+    const {token}=run('preview',{file});
+    run('stage',{file,token});return order(run('advance'));
+  };
+  const [a,b]=file.rows;
+  b.payments[0].cents=200;
+  assert.equal(apply().balance,200);
+  b.payments.push({id:'P-4-2',cents:200,reversal:null});
+  a.credits.push({id:'C-5',cents:150,refund:150,refundEntry:6});
+  assert.equal(apply().balance,0);
+  assert.equal(run('preview',{file}).changed,false);
+  b.payments[1].reversal=7;
+  assert.equal(apply().balance,200);
+  b.payments[1].reversal=null;
+  assert.throws(()=>run('preview',{file}),/Earlier/);
+  file.rows.pop();
+  assert.throws(()=>run('preview',{file}),/Earlier/);
+  assert.equal(order(run()).balance,200);
+});
+test('Ledger rejects quantity overlap, wrong site, false refunds, IDs and duplicates',t=>{
+  const {s,run}=fixture(t);
+  for(const corrupt of [f=>f.site='other',f=>f.rows.push(f.rows[0]),f=>f.rows[0].links[0].units++,
+    f=>f.rows[0].payments[0].id='vendor',f=>f.rows[0].credits.push({id:'C-5',cents:1,refund:5,refundEntry:6}),
+    f=>f.rows[0].due='2026-02-30',f=>f.rows[0].payments[0].cents=0.01,f=>f.rows[0].void=3]) {
+    const file=ledgerFile(s.site.site);corrupt(file);
+    assert.throws(()=>run('preview',{file}));
+  }
+});
+test('13-week schedule isolates past due and moves delayed receipts beyond day 90',()=>{
+  const rows=['2025-12-31','2026-01-01','2026-04-01','2026-04-02'].map((due,i)=>({due,balance:i+1}));
+  const a=collectionSchedule(rows,'2026-01-01');
+  assert.deepEqual([a.overdue,a.weeks[0],a.weeks[12],a.later],[1,2,3,4]);
+  const b=collectionSchedule(rows,'2026-01-01',30);
+  assert.deepEqual([b.overdue,b.weeks[4],b.later],[1,2,7]);
+});
+test('supplier quantities remain separate from customer cash',t=>{
+  const {run}=fixture(t);
+  const v=run(),x=v.payableLines.find(r=>r.po==='PO-4002');
+  assert.deepEqual([x.qty,x.receipts,x.billed,x.excess],[48,36,42,6]);
+  assert.equal(v.orders.find(r=>r.id==='DS-2002').balance,null);
+});

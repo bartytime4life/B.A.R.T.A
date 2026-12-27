@@ -383,6 +383,8 @@ async function exercise(width, height) {
         await desk.screenshot({path:out+'history-'+suffix+width+'.png',fullPage:true});
         await press('Latest');
         await press('Integration');
+        await desk.getByLabel('Collection delay').selectOption('30');
+        await desk.getByText(/825.00 later/).waitFor();
         await desk.getByLabel('Disconnect',{exact:true}).selectOption('HUT');
         await desk.getByText(/Exercise hold/).waitFor();
         await press('Restore network');
