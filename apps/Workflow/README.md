@@ -361,3 +361,11 @@ Open Workflow as a manager and select **Executive Command Center** or open `/exe
 - Team filters change presentation only. The server restricts the data to managers. Print only to a private destination. All decisions, payments, assignments and notices remain with their source teams. The directory shows ownership, not connection health.
 
 See the [integration audit](docs/research/executive-audit.md) and [design notes](docs/research/executive-design.md). Run `npm test` and `npm run test:layouts` with browser prerequisites to check hosted and standalone behavior. Reverting the change removes the page and links without a database migration.
+
+## Phase 7F · Decision execution and accountability
+
+Open **Executive Command Center → Execution**. Use **New decision** or **Prepare decision for review** on a completed Recovery search. Confirm the evidence, target, cost, spending ceiling, task owners and UTC deadlines. Generated deadlines are editable review placeholders. A second active manager must approve. Each coordinator submits evidence and another manager verifies it before dependent work can start. Record outcome evidence and any known actuals before closing.
+
+In the demo, switch between Alex, Robin and Sam using **Demo manager**. Try the **Replay** tab for the 15-stage example and adjust the budget and outcome assumptions. Build the offline exercise with `node scripts/executive-demo.mjs BARTA-Decision-Execution.html`. Offline changes disappear on reload. Configured sites use authenticated manager accounts and the Workflow database.
+
+Read the [execution guide and limitations](docs/research/execution.md) before a pilot. Approval coordinates internal review tasks only. Payments, shipments, purchases, production edits, staffing changes and messages stay in the responsible systems.

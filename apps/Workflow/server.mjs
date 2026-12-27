@@ -1,3 +1,4 @@
+import { executionRegister, executionBasis } from './lib/execution-store.mjs';
 import { executiveRecords } from './lib/executive.mjs';
 import { openLines, notices } from './lib/supply.mjs';
 import { maintenanceReader } from './lib/pulse.mjs';
@@ -37,6 +38,8 @@ const files = new Map([['/sign',['sign.html','text/html']], ['/sign.js',['sign.j
   ['/investment.js',['investment.js','text/javascript']],
   ['/recovery-worker.js',['recovery-worker.js','text/javascript']],
   ['/recovery-view.js',['recovery-view.js','text/javascript']],
+  ...['execution','execution-board','execution-outcomes','execution-replay'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']]),
+  ['/execution.css',['execution.css','text/css']],
   ['/executive',['executive.html','text/html']],
   ['/executive.css',['executive.css','text/css']],
   ['/executive-home.js',['executive-home.js','text/javascript']],
@@ -115,7 +118,7 @@ export function buildServer(config) {
 
   // Read every feed, then bring the task list up to date with it.
   let cache, cachedAt = 0;
-  function records(fresh = false, projection = false) {
+  function records(fresh = false, projection = false, equipment = null) {
     if (!site) return { site:null, today:siteDate('UTC'), feeds:{}, sales:[] };
     if (cache && (demo || (!fresh && Date.now() - cachedAt < 5000))) return cache;
     cache = null;
@@ -163,7 +166,7 @@ export function buildServer(config) {
         try { inbound={lines:openLines(snapshot),history:supply.read()}; }
         catch { throw new Problem('Check Purchasing feed and notice history.',409); }
       }
-      return {inbound,site:{site:site.site,time_zone},today,feeds:{desk:feeds.desk,shipping:feeds.shipping},sales};
+      return {executionBasis:executionBasis(snapshot,inbound?.history??null,equipment),inbound,site:{site:site.site,time_zone},today,feeds:{desk:feeds.desk,shipping:feeds.shipping},sales};
     }
     cache = { site:{ site:site.site, name, time_zone }, today, feeds, sales:work.sales };
     cachedAt = Date.now();
@@ -267,6 +270,16 @@ export function buildServer(config) {
       }
       if (post && !demo && route === '/api/suite-drafts')
         return (await import('./suite-drafts.cjs')).default(req,res,'Workflow',user,input);
+      if (route==='/api/execution') {
+        requireThat(user.role==='manager','Manager access required.',403);
+        requireThat(site,'Connect a Workflow site first.',409);
+        const snapshot=demo?demoSnapshot():readSnapshot(root);
+        requireThat(snapshot.site.site===site.site,'Reconnect the original workspace.',409);
+        const people=demo?['alex','robin','sam']:accounts.list().filter(a=>a.active&&a.role==='manager').map(a=>a.login);
+        const basis=executionBasis(snapshot,config.supply?supply.read():null,config.pulse?pulse():null);
+        const run=()=>executionRegister(db,{site:site.site,basis,people,login:user.login,demo},input);
+        return send(post?board.transaction(run):run());
+      }
       if (!post && route==='/api/executive') {
         requireThat(user.role==='manager','Manager access required.',403);
         requireThat(site,'Connect a Workflow site first.',409);
@@ -293,7 +306,7 @@ export function buildServer(config) {
         try { feed=config.pulse?pulse():{sample:false,workspace:site?.site,now:Date.now(),
           equipmentDisabled:true,events:[],through:0,assets:{}}; }
         catch { return send({error:'Maintenance unavailable. Check the site, mapping and availability history.'},409); }
-        return send({feed,workflow:{...records(true,true),demo:false}});
+        return send({feed,workflow:{...records(true,true,config.pulse?feed:null),demo:false}});
       }
       if (!post && ['/api/state','/api/refresh'].includes(route)) {
         const data = records(route === '/api/refresh');
