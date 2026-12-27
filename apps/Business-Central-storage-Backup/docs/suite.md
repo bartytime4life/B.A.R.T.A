@@ -23,6 +23,8 @@ These are the places unless you chose others. "Program folder" is the app's own 
 | [Payroll](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Payroll) | `Business Suite Data\Payroll` in your user folder | `PAYROLL_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
 | [Employee Portal](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Employee-portal) | `Business Suite Data\Portal` in your user folder | `PORTAL_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
 | [Product Support](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/product-line-customer-support-) | `Business Suite Data\Support` in your user folder | `SUPPORT_HOME` | [Steps](uninstall.md#remove-one-app-completely) |
+| IT Helpdesk | `.barta/helpdesk/tickets.sqlite` in your user folder | Fixed launcher location | [Recovery](recovery.md#put-records-back-in-service) |
+| Marketing & Advertising | `.barta/marketing/campaigns.sqlite` in your user folder | Fixed launcher location | [Recovery](recovery.md#put-records-back-in-service) |
 
 > [!IMPORTANT]
 > Settings must be Windows user variables. One that you type into a PowerShell window is invisible to the daily backup.

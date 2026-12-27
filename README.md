@@ -8,7 +8,7 @@ Every Business Suite app in one repository.
 
 Download **BusinessSuiteSetup.ps1** from the [latest B.A.R.T.A release](https://github.com/bartytime4life/B.A.R.T.A/releases/latest) for Windows. Open **Start → Business Suite → B.A.R.T.A** for your installed apps. The demo kit contains fictional exercises only.
 
-The [launcher guide](front-door/README.md) covers normal and sample mode, IT Helpdesk and Marketing & Advertising. Stop the launcher before backing up its local helpdesk and marketing folders separately. For an existing standalone Ledger server, [move the server](docs/move-ledger-server.md) before changing your update procedure.
+The [launcher guide](front-door/README.md) covers normal and sample mode, IT Helpdesk and Marketing & Advertising. Check Central Storage's verified database inventory for the local helpdesk and marketing records; stop the launcher before putting recovered databases back. For an existing standalone Ledger server, [move the server](docs/move-ledger-server.md) before changing your update procedure.
 
 ## Source and maintenance
 

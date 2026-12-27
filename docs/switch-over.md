@@ -45,7 +45,7 @@ packaging code from `apps/`. It changes three things:
 
 - The setup script and the updater in the package look for releases here.
 - An app's version is the commit on `main` that last changed its folder.
-- The package also holds [`front-door/`](../front-door), the page that opens every app. Setup puts it under **Start > Business Suite > B.A.R.T.A**. The old repository's releases don't have it, so PCs get it by running the setup from here once. In normal mode its built-in helpdesk and campaign planner have separate databases. See the [launcher backup notes](../front-door/README.md).
+- The package also holds [`front-door/`](../front-door), the page that opens every app. Setup puts it under **Start > Business Suite > B.A.R.T.A**. The old repository's releases don't have it, so PCs get it by running the setup from here once. In normal mode its built-in helpdesk and campaign planner have separate databases, included in Central's verified local archives once created. See the [launcher backup notes](../front-door/README.md).
 
 An app whose checks here fail, or don't finish within 20 minutes, keeps its last released version. Without Central's own checks nothing goes out.
 
@@ -60,7 +60,7 @@ Try the package yourself with `python release/publish.py`. It writes to `dist/` 
 
 Before publishing a draft, record the Windows **install** job evidence from the relevant pull request or an approved manual run. A green scheduled or main-branch release run alone is not proof of installation or restore: those runs intentionally skip the full install job. Verify both **Install every app twice** and **Back up and recover with a shared folder** completed successfully. Check that the selected app revisions in the draft correspond to the tested candidate; a draft can contain held-back versions when app checks have not passed. If the evidence does not match, leave the draft unpublished until the candidate has been verified. This is a manual review requirement, not an automatic publishing gate.
 
-The shared-folder restore check is not proof of every data store: it excludes Accounting with shared-folder sign-in, and the launcher helpdesk and marketing databases require separate backup and recovery verification.
+The shared-folder restore check is not proof of every data store: it excludes Accounting with shared-folder sign-in, and launcher helpdesk and marketing recovery requires passing the dedicated record-and-history assertions in the Windows check.
 
 ## 3. Move the PCs
 

@@ -19,6 +19,8 @@ Central is the infrastructure product; thirteen departmental applications have s
 | Payroll | payroll/payroll.sqlite; known approved payroll and its history |
 | Employee Portal | portal/portal.sqlite and portal/files; known entry with its picture, and a sign-in |
 | Product Support | support/support.sqlite; known case with its messages, and a registered serial number |
+| IT Helpdesk | launcher/helpdesk/tickets.sqlite; known ticket and full history |
+| Marketing & Advertising | launcher/marketing/campaigns.sqlite; known campaign and full history |
 | Central Storage & Backup | Archive verification, installation manifest, configuration and recovery receipts |
 
 ## Evidence gates

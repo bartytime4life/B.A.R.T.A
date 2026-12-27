@@ -22,7 +22,7 @@ HOME = Path.home()
 SHARED = HOME / 'Business Suite Data'  # The apps with folders of their own in here once stopped the backup.
 ARCHIVES = HOME / 'Central Storage Backups'
 OWN = {'training/training.sqlite', 'safety/safety.sqlite', 'payroll/payroll.sqlite', 'support/support.sqlite',
-       'portal/portal.sqlite'}
+       'portal/portal.sqlite', 'launcher/helpdesk/tickets.sqlite', 'launcher/marketing/campaigns.sqlite'}
 # With a shared folder, Accounting opens the edition with companies and sign-in, which records.py doesn't know.
 APPS = [name for name in records.APPS if name != 'Accounting']
 
@@ -37,7 +37,11 @@ def answer(command):
 
 
 def page(path, body=None):
-    with urlopen(Request(PAGE + path, body, {'Origin': PAGE}), timeout=90) as reply:
+    headers = {'Origin': PAGE}
+    if isinstance(body, dict):
+        body = json.dumps(body).encode()
+        headers['Content-Type'] = 'application/json'
+    with urlopen(Request(PAGE + path, body, headers), timeout=90) as reply:
         return json.load(reply)
 
 
@@ -60,6 +64,34 @@ def use(action):
             add(records.App(name))
         assert records.MARK in json.dumps(read(records.App(name)), ensure_ascii=False), f'{name} lost its record'
         print(name, 'has its record')
+
+
+def launcher_records(add, expected=None):
+    fixtures = {
+        '/api/it': dict(title=records.MARK, requester='Practice shop', category='Hardware',
+                        owner='Pat', priority='Normal', note='Fictional ticket', due='2027-01-10'),
+        '/api/marketing': dict(title=records.MARK, owner='Pat', audience='Practice customers',
+                               message='Fictional campaign', date='2027-01-10', channel='Print',
+                               stage='Draft', budget=5000, spend=0, leads=0),
+    }
+    actual = {}
+    for path, fixture in fixtures.items():
+        if add:
+            created = page(path, fixture)
+            update = {**fixture, 'id': created['id'], 'version': len(created['history'])}
+            if path == '/api/it':
+                update.update(state='In progress', note='Fictional follow-up')
+            else:
+                update.update(stage='In review', spend=125)
+            page(path, update)
+        response = page(path)
+        assert not response['sample'], path
+        row, = [row for row in response['rows'] if row['title'] == records.MARK]
+        assert len(row['history']) == 2, path
+        actual[path] = row
+    if expected is not None:
+        assert expected == actual, 'Launcher record or history changed after recovery'
+    return actual
 
 
 def main():
@@ -104,18 +136,28 @@ def main():
         print(info['mode'], 'backup verified with', len(info['databases']), 'databases')
         return archive
 
-    door = subprocess.Popen(['node', 'server.mjs'], cwd=root / publish.FRONT_DOOR, env=env)
-    try:
+    def start_door():
+        door = subprocess.Popen(['node', 'server.mjs'], cwd=root / publish.FRONT_DOOR, env=env)
         for _ in range(60):
             try:
                 page('/api/status')
-                break
+                return door
             except OSError:
                 time.sleep(1)
+        door.terminate()
+        door.wait(timeout=30)
+        raise AssertionError('Launcher did not start')
+
+    door = start_door()
+    try:
         open_all()
         use('add')
+        expected = launcher_records(True)
         archive = [back_up(ordinary) for ordinary in (False, True)][-1]
         page('/api/stop/all', b'')
+        # The launcher owns the two persistent databases; close it before the swap.
+        door.terminate()
+        door.wait(timeout=30)
 
         sources = dict(line.split(' = ', 1) for line in central('check').splitlines())
         trial = work / 'recovered'
@@ -124,17 +166,26 @@ def main():
         for label in sorted((name for name in sources if not name.startswith('projects/')), key=lambda name: name != 'site'):
             live, copy = Path(sources[label]), trial / 'data' / label
             assert copy.exists(), f'{label} is not in the recovered folder'
+            if label.startswith('launcher/'):
+                for suffix in ('-wal', '-shm', '-journal'):
+                    sidecar = live.with_name(live.name + suffix)
+                    if sidecar.exists():
+                        sidecar.rename(sidecar.with_name(sidecar.name + '.before'))
             if live.exists():
                 live.rename(live.with_name(live.name + '.before'))
             live.parent.mkdir(parents=True, exist_ok=True)
             (shutil.copytree if copy.is_dir() else shutil.copy2)(copy, live)
             print(label, 'is back')
+        door = start_door()
         open_all()
         use('check')
+        launcher_records(False, expected)
         back_up(True)
         page('/api/stop/all', b'')
     finally:
-        door.terminate()
+        if door.poll() is None:
+            door.terminate()
+            door.wait(timeout=30)
     print('PASS: every record came back from a backup of a shared folder.')
 
 
