@@ -220,3 +220,63 @@ export function optimizeRecovery(input,o,progress=()=>{},timeLimit=5000) {
     disrupted:r.plan.onTime,alternative,options:o,...result,best,selectedPlan,rejected:[...rejected,...rows.filter(x=>x.why)],
     validated:rows.length,timedOut,elapsed:performance.now()-started};
 }
+
+// Hold every still-feasible batch fixed. Rebuild only the uncovered demand,
+// using stock at the producing facility and confirmed finished-goods lanes.
+export function facilityRecovery(input,options,orderId,quotes,exerciseStock=false) {
+  const {s,r,now}=input??recoveryFixture(options);
+  insist(!input?.equipmentDisabled,'Verify Maintenance before comparing facilities.');
+  insist(amountOK(options.wait)&&amountOK(options.budget)&&
+    [options.margin,options.laneRate].every(x=>x===null||amountOK(x)),'Review timing and dollar inputs.');
+  insist(!options.disabled.includes('replan'),'Replanning excluded.');
+  insist(!exerciseStock||!input,'Extra exercise stock is fictional only.');
+  const effective=disrupted(s,r);
+  if(exerciseStock) for(const part of ['Frame','Wheel']) lookup(effective.lots,'HUT-'+part).qty+=10;
+  const fixed=retained(effective,r.base);
+  const hold=assemble(effective,fixed);
+  const prior=lookup(hold.orders,orderId);
+  insist(prior?.unplanned>0,'No uncovered units for this order.');
+  const at=Math.max(0,Math.ceil((now-Date.parse(s.start))/60000)+options.wait);
+  insist(at<s.horizon,'Decision delay exceeds the planning window.');
+  const work=remainingSnapshot(effective,fixed,at);
+  work.orders=work.orders.filter(o=>o.id===orderId);
+  const order=work.orders[0];
+  validateTwin(work);
+  insist(hold.onTime===r.hold&&order.qty===prior.unplanned,'Refresh the disrupted schedule.');
+  const candidates=[];
+  for(const facility of [...s.sites].sort(byKey).concat([null])) {
+    const id=facility?.id??null;
+    const machines=id?work.machines.filter(m=>m.site===id):work.machines;
+    if(!machines.length) {
+      candidates.push({id,reason:'No equipment at this facility'});
+      continue;
+    }
+    const extra=scheduleTwin({...work,machines},{inbound:false});
+    const plan=assemble(effective,[...fixed,...extra.jobs]);
+    const recovered=lookup(plan.orders,orderId);
+    const units=recovered.onTime-prior.onTime;
+    const moved=extra.moved;
+    const used=[...new Set(extra.jobs.map(j=>j.site))];
+    const freight=!moved?0:options.laneRate===null?null:moved*options.laneRate;
+    let production=0;
+    for(const site of used) {
+      const rates=quotes.filter(q=>q.site===site);
+      if(rates.length!==1||!amountOK(rates[0].setup)||!amountOK(rates[0].unit)) {production=null;break;}
+      production+=rates[0].setup+rates[0].unit*totalOf(extra.jobs.filter(j=>j.site===site),j=>j.qty);
+    }
+    const cost=production===null||freight===null?null:production+freight;
+    const net=cost===null||options.margin===null?null:units*options.margin-cost;
+    const failures=extra.orders[0].failures.filter(f=>!id||f.startsWith(id+' · '));
+    const reason=extra.unplanned?extra.unplanned+' unplanned · '+failures.join(' / '):
+      options.lock&&lookup(plan.orders,options.lock)?.onTime!==lookup(plan.orders,options.lock)?.qty?'Protected order would miss deadline':
+      recovered.late?'Order would still have late units':
+      net===null?'Missing quote or contribution':cost>options.budget?'Over budget':
+      net<0?'Negative modeled contribution':null;
+    candidates.push({id,units,moved,production,freight,cost,net,reason,jobs:extra.jobs,
+      arrival:extra.jobs.length?Math.max(...extra.jobs.map(j=>j.arrival)):null});
+  }
+  const eligible=candidates.filter(c=>!c.reason).sort((a,b)=>b.net-a.net||a.arrival-b.arrival||a.moved-b.moved);
+  return {version:1,execution:false,sample:s.sample,workspace:s.workspace,start:s.start,asOf:now,
+    order:orderId,home:order.site,due:order.due,remaining:order.qty,fixedUnits:prior.qty-prior.unplanned,
+    exerciseStock,protectedOrder:options.lock,budget:options.budget,margin:options.margin,laneRate:options.laneRate,at,quotes,candidates,winner:eligible[0]??null};
+}

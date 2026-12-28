@@ -467,6 +467,14 @@ async function exercise(width, height) {
       assert.match(await twinPage.locator('.rl-winner').innerText(),/540/);
       assert.equal(await twinPage.evaluate(()=>document.documentElement.scrollWidth),width);
       await twinPage.screenshot({path:out+'recovery-lab-'+width+'.png',fullPage:true});
+      await twinPage.getByText('Facility comparison · recover one order',{exact:true}).click();
+      await twinPage.getByRole('button',{name:'Compare facilities'}).click();
+      await twinPage.getByText('HUT · 4 units recovered on time',{exact:true}).waitFor();
+      assert.equal(await twinPage.evaluate(()=>document.documentElement.scrollWidth),width);
+      await twinPage.getByLabel('HUT setup').fill('700');
+      assert.equal(await twinPage.locator('.rl-winner-facility').count(),0);
+      await twinPage.getByRole('button',{name:'Compare facilities'}).click();
+      await twinPage.getByText('No qualifying route',{exact:true}).waitFor();
       await twinPage.getByLabel('Spending limit').fill('140');
       assert.equal(await twinPage.locator('.rl-winner').count(),0);
       await twinPage.getByRole('button',{name:'Find Recovery Plans'}).click();

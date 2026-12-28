@@ -1,4 +1,4 @@
-import { recoveryDefaults, optimizeRecovery } from './optimizer.js';
+import { facilityRecovery, recoveryDefaults, optimizeRecovery } from './optimizer.js';
 import { investmentPanel } from './investment.js';
 
 function labNode(parent,tag,text='',cls='') {
@@ -196,6 +196,7 @@ export function recoveryPanel(parent,context=null) {
         if(data.progress!==undefined) {status.textContent='Evaluating proposals · '+data.progress+'%';return;}
         stop('Calculation complete · review only');
         labResults(box,data.result,input);
+        facilityPanel(box,data.result,input,context?.equipmentDisabled);
         context?.onResult?.(data.result);
         if(demo) labButton(box,'Save scenario',()=>labSave('recovery-scenario',{version:1,options}));
       };
@@ -275,4 +276,66 @@ export function recoveryPanel(parent,context=null) {
       if(box.childElementCount || worker) stop('Feed refreshed. Recalculate for the new decision time.');
     }
   };
+}
+
+function facilityPanel(parent,result,input,disabled) {
+  const open=result.baseline.orders.filter(o=>o.unplanned>0);
+  if(!open.length||result.options.disabled.includes('replan')) return;
+  const panel=labNode(parent,'details','','rl-facility');
+  labNode(panel,'summary','Facility comparison · recover one order');
+  if(disabled) {labNode(panel,'p','Maintenance feed unavailable. Check releases before comparing.');return;}
+  labNode(panel,'p','Separate scenario starting from Hold. Keep surviving batches fixed. Use on-hand stock at each plant and ship finished units home on confirmed lanes. Other uncovered orders remain unresolved.');
+  const order=labSelect(panel,'Uncovered demand',open.map(o=>[o.id,o.id+' · '+o.unplanned+' units']));
+  const sites=input?.s.sites??[{id:'SLN'},{id:'HUT'},{id:'EMP'}];
+  let boost;
+  if(!input) {
+    boost=labNode(labNode(panel,'label',' Simulate ten extra frames and ten wheels on hand at Hutchinson '),'input');
+    boost.type='checkbox';boost.checked=true;
+  }
+  labNode(panel,'p','Incremental USD above normal production cost. Setup applies once per used plant. Exclude freight here. The lab’s per-unit lane charge, contribution, delay and budget apply.');
+  const grid=labNode(panel,'div','','fc-fields');
+  function price(label,example) {
+    const field=labNode(labNode(grid,'label',label),'input');
+    field.type='number';field.min=0;field.step='0.01';field.max=1000000;
+    if(!input) field.value=example;
+    field.placeholder='Unknown';
+    return ()=>{
+      if(!field.validity.valid) throw Error('Use nonnegative dollar amounts with at most two decimal places.');
+      return field.value===''?null:Math.round(field.valueAsNumber*100);
+    };
+  }
+  const fields=sites.map(({id},i)=>({site:id,setup:price(id+' setup',i?60:0),unit:price(id+' per unit',i?15:0)}));
+  const output=labNode(panel,'div');
+  output.setAttribute('role','status');
+  const clear=()=>{output.textContent='Inputs changed. Compare again.';};
+  panel.oninput=panel.onchange=clear;
+  const compare=labButton(panel,'Compare facilities',()=>{
+    output.replaceChildren();
+    try {
+      const quotes=fields.map(f=>({site:f.site,setup:f.setup(),unit:f.unit()}));
+      const review=facilityRecovery(input,result.options,order.value,quotes,!!boost?.checked);
+      const when=m=>new Date(Date.parse(review.start)+60000*m).toISOString().slice(0,16).replace('T',' ')+' UTC';
+      const label=c=>c.id??'Automatic routing';
+      const hero=labNode(output,'section','','rl-winner-facility');
+      labNode(hero,'small',review.sample?'FICTIONAL · REVIEW ONLY':'SNAPSHOT · REVIEW ONLY');
+      labNode(hero,'h3',review.winner?label(review.winner)+' · '+review.remaining+' units recovered on time':'No qualifying route');
+      labNode(hero,'p',review.order+' → '+review.home+' · '+review.fixedUnits+' units retained · due '+when(review.due));
+      if(review.winner) labNode(hero,'p',labMoney(review.winner.net)+' modeled contribution after '+labMoney(review.winner.cost)+' extra cost');
+      labNode(output,'p','Highest modeled contribution among complete, on-time, nonnegative options within budget. Earlier arrival breaks ties. Check qualifications, releases, stock and quotes before approval.');
+      for(const c of review.candidates) {
+        const card=labNode(output,'details');
+        labNode(card,'summary',label(c)+' · '+(c.units??0)+' of '+review.remaining+' on time · '+(c.reason?'Blocked':labMoney(c.net)+' net'));
+        if(c.reason) labNode(card,'p',c.reason);
+        if(!c.jobs?.length) continue;
+        labNode(card,'p','Production '+labMoney(c.production)+' · freight '+labMoney(c.freight)+' · moved '+c.moved);
+        for(const job of c.jobs) {
+          labNode(card,'strong',job.qty+' units · '+job.site+' → '+job.destination+' · '+(job.lane??'local')+' · arrival '+when(job.arrival));
+          labNode(card,'p',job.draws.map(d=>d.lot+' × '+d.qty).join(' · '));
+          for(const step of job.steps) labNode(card,'p',step.operation+' · '+step.machine+' / '+step.employee+' · '+when(step.start)+' – '+when(step.end));
+        }
+      }
+      labButton(output,'Export private facility comparison',()=>labSave('facility-comparison',review));
+    } catch(e) {output.textContent=e.message;}
+  });
+  panel.insertBefore(compare,output);
 }

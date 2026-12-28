@@ -58,7 +58,7 @@ export function pulseView(root,workflow,read,saveNotice) {
       const revision=JSON.stringify([source,r.log,r.windows,r.changes,context?.inbound]);
       if(labKey!==revision) {
         lab.replaceChildren();
-        refreshLab=recoveryPanel(lab,{s:source,r,now:feed.now});
+        refreshLab=recoveryPanel(lab,{s:source,r,now:feed.now,equipmentDisabled:feed.equipmentDisabled});
         labKey=revision;
       } else refreshLab(feed.now);
       const projection=radar(report,source,r,feed.now,price);
