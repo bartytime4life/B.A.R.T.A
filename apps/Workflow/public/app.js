@@ -1,4 +1,5 @@
 import { pulseView } from './pulse-view.js';
+import {orderFit} from './order-fit-view.js';
 import { facilityTwin } from './twin-view.js';
 import { decisionCenter } from './decisions.js';
 import { packingPanel, connectPacking, connectWindow } from './packing.js';
@@ -362,7 +363,7 @@ function describe(e) {
 
 function orders() {
   return `<section class="card panel"><div class="between toolbar"><div><h3>Sales from Demand Desk</h3>
-    <p class="muted">Follow each sale from its parts to the shipping dock.</p></div><button class="button primary" data-action="window">Plan a shared shift</button><button class="button" data-action="facility">Facility twin</button>${data.user.role==='manager'?'<button class="button" data-action="pulse">Operations Pulse</button>':''}${data.demo ? '<button class="button" data-action="exercise">Decision Center demo</button>' : ''}${search('Search sales or records…')}</div><div id="results"></div></section>`;
+    <p class="muted">Follow each sale from its parts to the shipping dock.</p></div><button class="button primary" data-action="window">Plan a shared shift</button><button class="button" data-action="facility">Facility twin</button><button class="button" data-action="quote-lab">Order strategy lab</button>${data.user.role==='manager'?'<button class="button" data-action="pulse">Operations Pulse</button>':''}${data.demo ? '<button class="button" data-action="exercise">Decision Center demo</button>' : ''}${search('Search sales or records…')}</div><div id="results"></div></section>`;
 }
 const stages = { requested:'Parts requested', ordered:'Parts ordered', received:'Parts received', shipped:'Shipped' };
 function track(s) {
@@ -687,6 +688,10 @@ async function execute(target) {
       active = null;
       panel('Operations Pulse','<div id="pulse"></div>');
       return pulseView($('#pulse',drawer),data,()=>api('pulse'),body=>api('pulse-supply',body));
+    case 'quote-lab':
+      active = null;
+      panel('Order strategy lab','<div id="fit-panel"></div>');
+      return orderFit($('#fit-panel',drawer));
     case 'facility':
       active = null;
       panel('Network planning', '<div id="facilities"></div>');

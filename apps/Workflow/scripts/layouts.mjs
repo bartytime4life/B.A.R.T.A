@@ -14,6 +14,7 @@ import { mkdirSync, readFileSync, mkdtempSync, rmSync, existsSync } from 'node:f
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { twinDemo } from './twin-demo.mjs';
+import {orderFitLab} from "./order-fit-lab.mjs";
 import { decisionDemo } from './decision-demo.mjs';
 import { buildServer } from '../server.mjs';
 
@@ -210,6 +211,9 @@ async function exercise(width, height) {
     await capture('recovery-workbench');
     await pulse.getByText('Return after 1 hour',{exact:true}).click();
     assert.equal(await pulse.locator('progress').last().getAttribute('value'),'32');
+    await click('close');
+    await click('quote-lab');
+    await page.locator('.fit article').getByText('Later promise').waitFor();
     await click('close');
     await click('facility');
     const network = page.locator('.facility-twin');
@@ -480,6 +484,23 @@ async function exercise(width, height) {
       twinPage.on('pageerror',e=>errors.push(String(e)));
       twinPage.setDefaultTimeout(7000);
       await twinPage.context().setOffline(true);
+      await twinPage.setContent(orderFitLab());
+      const fit=twinPage.locator('.fit');
+      await fit.locator('article').getByText('Later promise').waitFor();
+      await fit.getByLabel('Rank profitable offers').selectOption('service');
+      assert.match(await fit.locator('article').innerText(),/94,558/);
+      await fit.getByLabel('Timeline minute').fill('2016');
+      assert.match(await fit.locator('.fit-live').innerText(),/58 arrived/);
+      assert.equal(await twinPage.evaluate(()=>document.documentElement.scrollWidth),width);
+      await twinPage.screenshot({path:out+'strategy-'+width+'.png',fullPage:true});
+      const receipt=twinPage.waitForEvent('download');
+      await fit.locator('.fit-export').click();
+      const offer=JSON.parse(readFileSync(await (await receipt).path(),'utf8'));
+      assert.equal(offer.pick,'Transfer + OT + rush');
+      await fit.getByLabel('Offer units').fill('0');
+      assert.equal(await fit.locator('article').count(),0);
+      await fit.getByText('Reset assumptions').click();
+      await fit.locator('article').getByText('Later promise').waitFor();
       await twinPage.setContent(recoveryDemo());
       await twinPage.locator('.rl-winner').waitFor();
       assert.match(await twinPage.locator('.rl-winner').innerText(),/540/);
