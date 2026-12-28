@@ -377,6 +377,7 @@ In Executive Command Center select **4 Staff absence → Prevention** to trace t
 Configured managers can attach a matching future snapshot, enter whole-dollar quotes and lead minutes, freeze a redispatch forecast and report observed on-time units after the deadline. Review [forecast scope and scoring](docs/research/prevention.md) before recording any data.
 See the [supplier shortage watch](docs/research/shortage-watch.md) for historical delivery stress and paired scoring. Generate the fictional offline exercise with `node scripts/executive-demo.mjs BARTA-Shortage-Watch.html --watch`.
 [Delivery evidence and forecast learning](docs/research/outcome-learning.md) explains the manager review queue and offline replay.
+[Decision effectiveness and job reconciliation](docs/research/decision-value.md) covers explicit recovery allocations, financial replay and the offline lab.
 
 ## Phase 7H · History
 
