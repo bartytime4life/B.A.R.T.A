@@ -1,3 +1,5 @@
+import {stockProof} from './lib/custody-stock.mjs';
+import {custodyRegister} from './lib/custody.mjs';
 import {registerRuns,runDemand} from './lib/run-register.mjs';
 import { fabric } from './lib/fabric.mjs';
 import { historyLedger } from './lib/history-ledger.mjs';
@@ -43,7 +45,7 @@ const files = new Map([['/sign',['sign.html','text/html']], ['/sign.js',['sign.j
   ['/recovery-worker.js',['recovery-worker.js','text/javascript']],
   ['/recovery-view.js',['recovery-view.js','text/javascript']],
   ['/history.css',['history.css','text/css']],
-  ...['run-events','run-floor','production-cost','fabric-view','fabric-lab','history-model','history-view','history-sample','reliability','weather','prevent','prevent-worker','backtest','month','execution','execution-board','execution-outcomes','execution-replay'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']]),
+  ...['custody','run-events','run-floor','production-cost','fabric-view','fabric-lab','history-model','history-view','history-sample','reliability','weather','prevent','prevent-worker','backtest','month','execution','execution-board','execution-outcomes','execution-replay'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']]),
   ['/execution.css',['execution.css','text/css']],
   ['/executive',['executive.html','text/html']],
   ['/executive.css',['executive.css','text/css']],
@@ -311,6 +313,23 @@ export function buildServer(config) {
         };
         const run=()=>forecastRegister(db,site.site,user.login,input,load);
         return send(post?board.transaction(run):run());
+      }
+      if(route==='/api/custody') {
+        requireThat(!demo&&site&&user.role==='manager','Configured manager required.',403);
+        const run=()=>{
+          let decisions=[];
+          try {
+            const snapshot=readSnapshot(root);
+            const people=accounts.list().filter(a=>a.active&&a.role==='manager').map(a=>a.login);
+            if(snapshot.site.site===site.site) {
+              const basis=executionBasis(snapshot,config.supply?supply.read():null,config.pulse?pulse():null);
+              decisions=executionRegister(db,{site:site.site,basis,people,login:user.login,demo:false}).decisions;
+            }
+          } catch { /* Still permit observation, receipt and isolation. */ }
+          const proof=(row,event)=>stockProof(config.crew,site.site,row,event,registerRuns(db,site.site,user.login,[]).runs);
+          return custodyRegister(db,{site:site.site,login:user.login,decisions,proof},input);
+        };
+        return send(board.transaction(run));
       }
       if (route==='/api/execution') {
         requireThat(user.role==='manager','Manager access required.',403);
