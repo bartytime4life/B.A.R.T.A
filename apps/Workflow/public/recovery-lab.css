@@ -18,3 +18,11 @@
 .ops-pulse .rl-delay{padding:15px 18px;background:#e3efed;border-radius:12px;margin:20px 0}
 .ops-pulse .rl-delay p{border-top:1px solid #b6cfc9;padding-top:7px}
 @media(max-width:650px){.ops-pulse .rl-row{grid-template-columns:1fr;gap:3px}.ops-pulse .rl-root .op-controls label{max-width:100%}.ops-pulse .rl-root input[type=file]{width:90%}}
+.ops-pulse .rl-facility{padding:14px;margin:18px 0;background:#e3efed;border:1px solid #9fbfb9;border-radius:14px}
+.ops-pulse .rl-facility summary{cursor:pointer;font-weight:700;padding:8px 0}
+.ops-pulse .rl-facility select{max-width:100%;font:inherit;padding:6px}
+.ops-pulse .rl-facility>button{background:#076257;color:white}
+.ops-pulse .rl-facility details{padding:6px 12px;margin:6px 0;border-radius:8px;background:white}
+.ops-pulse .rl-winner-facility{background:#0c3843;color:white;border-radius:10px;margin-top:14px;padding:16px}
+.ops-pulse .rl-winner-facility h3{margin:6px 0;font-size:21px}
+.ops-pulse .rl-winner-facility small{color:#9eead4;letter-spacing:.07em}
