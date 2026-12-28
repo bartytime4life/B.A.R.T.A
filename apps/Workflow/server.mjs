@@ -6,7 +6,9 @@ import {supplierHistory} from './lib/supplier-history.mjs';
 import {stockProof} from './lib/custody-stock.mjs';
 import {custodyRegister} from './lib/custody.mjs';
 import {registerRuns,runDemand} from './lib/run-register.mjs';
-import { fabric } from './lib/fabric.mjs';
+import {upload} from './lib/ledger-upload.mjs';
+import {orderJournal,orderHistory} from './lib/order-journal.mjs';
+import { fabric,fabricVersion } from './lib/fabric.mjs';
 import { historyLedger } from './lib/history-ledger.mjs';
 import { forecastRegister } from './lib/forecast-register.mjs';
 import { executionRegister, executionBasis, closedContext } from './lib/execution-store.mjs';
@@ -51,7 +53,7 @@ const files = new Map([['/sign',['sign.html','text/html']], ['/sign.js',['sign.j
   ['/recovery-worker.js',['recovery-worker.js','text/javascript']],
   ['/recovery-view.js',['recovery-view.js','text/javascript']],
   ['/history.css',['history.css','text/css']],
-  ...['value','learning','shortage','custody','run-events','run-floor','production-cost','fabric-view','fabric-lab','history-model','history-view','history-sample','reliability','weather','prevent','prevent-worker','backtest','month','execution','execution-board','execution-outcomes','execution-replay'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']]),
+  ...['value','learning','shortage','custody','run-events','run-floor','production-cost','fabric-view','fabric-lab','order-review','history-model','history-view','history-sample','reliability','weather','prevent','prevent-worker','backtest','month','execution','execution-board','execution-outcomes','execution-replay'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']]),
   ['/execution.css',['execution.css','text/css']],
   ['/executive',['executive.html','text/html']],
   ['/executive.css',['executive.css','text/css']],
@@ -316,12 +318,36 @@ export function buildServer(config) {
         }
         return send(watch.status());
       }
+      if (route==='/api/ledger-upload') {
+        requireThat(!demo&&site&&user.role==='manager','Configured manager required.',403);
+        return send(board.transaction(()=>upload(db,site.site,user.login,input,fabricVersion(db,site.site))));
+      }
+      if (route==='/api/order-journal') {
+        requireThat(post&&!demo&&site&&user.role==='manager','Configured manager required.',403);
+        requireThat(input.login===user.login&&typeof input.demand==='string'&&/^DS-[0-9]{4,9}$/.test(input.demand),'Check demand ID.');
+        if(input.action==='history') return send({history:orderHistory(db,site.site,input.demand)});
+        const snapshot=readSnapshot(root);
+        requireThat(snapshot.site.site===site.site,'Check workspace identity.',409);
+        return send(board.transaction(()=>{
+          const file=input.upload?upload(db,site.site,user.login,{action:'load',login:user.login,id:input.upload},
+            fabricVersion(db,site.site),true):null;
+          return orderJournal(db,snapshot,user.login,{...input,file});
+        }));
+      }
       if (route==='/api/fabric') {
         requireThat(!demo && site && user.role==='manager','Configured manager required.',403);
         const snapshot=readSnapshot(root);
         requireThat(snapshot.site.site===site.site,'Check workspace identity.',409);
         const run=()=>{
+          if(input?.upload) {
+            requireThat(['preview','stage','economics'].includes(input.action)&&!input.file,'Check staged source.');
+            const file=upload(db,site.site,user.login,{login:user.login,action:'load',id:input.upload},
+              fabricVersion(db,site.site),true);
+            input.file=input.action==='economics'?file:file.ar??file;
+          }
           const view=fabric(db,snapshot,user.login,input,true);
+          if(input?.upload&&input.action==='stage') upload(db,site.site,user.login,
+            {login:user.login,id:input.upload,action:'discard'},view.version);
           if(view.economics) {
             view.productionRuns=registerRuns(db,site.site,user.login,[]).runs;
             view.value=financialReview(db,snapshot,user.login,view,input.allocation);

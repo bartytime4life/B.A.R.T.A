@@ -1,3 +1,4 @@
+import {orderLab} from './order-lab.mjs';
 import {valueLab} from './value-lab.mjs';
 import { executiveDemo } from './executive-demo.mjs';
 import { recoveryDemo } from './recovery-demo.mjs';
@@ -575,6 +576,17 @@ async function exercise(width, height) {
       await lab.locator('[name=returns]').fill('100');
       await lab.getByText('Run scenario',{exact:true}).click();
       await lab.getByText(/ABSTAIN · no confirmed cohort/).waitFor();
+      assert.equal(await lab.evaluate(()=>document.documentElement.scrollWidth),width);
+      await lab.setContent(await orderLab());
+      await lab.getByRole('button',{name:/Balance paid/}).click();
+      await lab.getByText('Shipping delivery still open',{exact:true}).waitFor();
+      await lab.getByRole('button',{name:/Delivery recorded/}).click();
+      await lab.getByText('$700.00',{exact:true}).waitFor();
+      await lab.getByRole('button',{name:/Payment reversed/}).click();
+      await lab.getByText('Held',{exact:true}).waitFor();
+      await lab.getByRole('button',{name:/Replacement received/}).click();
+      await lab.getByText('$700.00',{exact:true}).waitFor();
+      await lab.locator('#proof').evaluate(el=>el.parentElement.open=true);
       assert.equal(await lab.evaluate(()=>document.documentElement.scrollWidth),width);
     } finally {await lab.close();}
     assert.deepEqual(errors, []);

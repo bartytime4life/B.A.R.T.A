@@ -59,6 +59,14 @@ export function fabricAsk(view,q) {
       state.feeds.map(f=>f.id+' · '+f.state+' · batches waiting '+(f.pending??'unknown')+
         (f.at?' · last success '+new Date(f.at).toISOString():'')+(f.reason?' · '+f.reason:'')).join(' / ');
   }
+  if(/journal|booked result|order balance/.test(x)) {
+    const r=view.journal;
+    if(!r||!x.toUpperCase().split(/[^A-Z0-9-]/).includes(r.demand)) return 'ABSTAIN · Inspect one demand ID at a current checkpoint.';
+    const money=n=>n==null?'unverified':(n/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
+    return 'ANSWER · '+r.demand+' · '+r.state+' · balance '+money(r.balance)+' · booked result '+money(r.bookedProfit)+
+      ' · checkpoint '+r.version+' · '+r.shipments.concat(r.invoices.map(x=>x.invoice)).join(', ')+
+      (r.issues.length?' · '+r.issues.join(' / '):'')+' · Open the order journal for source revisions.';
+  }
   if(/reconsider|outdated|review first|affected/.test(x)) {
     if(!view.value?.checks) return 'ABSTAIN · Attach the current Ledger job snapshot to check prior reviews.';
     const issues=view.value.checks.filter(c=>!['VERIFIED','SUPERSEDED'].includes(c.state));

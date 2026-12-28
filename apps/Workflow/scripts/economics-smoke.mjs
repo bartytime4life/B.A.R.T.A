@@ -1,3 +1,6 @@
+import {orderJournal} from '../lib/order-journal.mjs';
+import {upload} from '../lib/ledger-upload.mjs';
+import {transfer} from '../public/order-review.js';
 import {registerRuns,runDemand} from '../lib/run-register.mjs';
 import {floorExercise} from '../public/run-floor.js';
 import {runCostCheck} from '../public/run-events.js';
@@ -13,13 +16,16 @@ import {fabric} from '../lib/fabric.mjs';
 
 const accounting=resolve(import.meta.dirname,'../../Accounting');
 const raw=execFileSync(process.env.SALES_SMOKE_PYTHON||'python',['-c',`
-from tests.test_shipping import Shipping, invoice, shipment
+from tests.test_shipping import Shipping, invoice, shipment, sale, publish
 import sys, subprocess
 case = Shipping('test_an_invoice_follows_its_shipment')
 try:
     case.setUp()
     case.connect()
-    case.send_shipping(shipment(key='SH-8002'))
+    publish(case.out, 'desk', 'demand_signal', sale(key='DS-2002', item='TRAIL-29', qty=4, order_reference='SO-1234-abc01234'))
+    sent = shipment(key='SH-8002')
+    sent['record']['lines'][0].update(demand_signal='DS-2002', item='TRAIL-29')
+    case.send_shipping(sent)
     case.post('/jobs', name='Synthetic job')
     case.post('/documents', **invoice(shipment='SH-8002',job=1))
     case.post('/entries', date='2026-01-05', description='Direct cost', request_id='wood',
@@ -56,6 +62,10 @@ try {
     {qty:4,fulfilled_qty:4,shipments:['SH-8002'],status:'fulfilled'});
   const run=(action,token)=>board.transaction(()=>fabric(db,snapshot,'manager',
     {login:'manager',action,token,file:action==="economics"?evidence:file,version:fabric(db,snapshot,'manager').version}));
+  const send=cmd=>board.transaction(()=>upload(db,file.site,'manager',{...cmd,login:'manager'},0));
+  const staged=await transfer(new Blob([raw]),0,send,()=>{});
+  const loaded=upload(db,file.site,'manager',{action:'load',id:staged.id,login:'manager'},0,true);
+  assert.deepEqual(loaded,evidence);
   const preview=run('preview');
   run('stage',preview.token);
   const order=run('advance').orders.find(r=>r.id==='DS-2002');
@@ -77,5 +87,14 @@ try {
   assert.deepEqual(runCostCheck(floor.runs[0],r,j),[]);
   const [result]=productionReview(pack,v.economics,v.orders,v.site);
   assert.deepEqual([result.issues,result.total,result.profit,result.unitCents],[[],110000,70000,27500]);
+  const trace=(action,token)=>board.transaction(()=>orderJournal(db,snapshot,'manager',
+    {action,token,login:'manager',demand:ds.id,file:loaded}));
+  assert.equal(trace('inspect').evidence.bookedProfit,null);
+  const sh=snapshot.events.find(e=>e.id==='SH-8002');
+  snapshot.events.push({...sh,rev:sh.rev+1,record:{...sh.record,status:'delivered'}});
+  run('stage',run('preview').token);
+  run('advance');
+  const reviewed=trace('record',trace('inspect').token);
+  assert.deepEqual([reviewed.history.length,reviewed.evidence.bookedProfit],[1,70000]);
   console.log('PASS · Ledger to Workflow · 180000 paid, 110000 booked cost, 70000 booked result');
 } finally {db.close();}

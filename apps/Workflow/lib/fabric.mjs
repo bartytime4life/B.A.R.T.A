@@ -366,3 +366,20 @@ function applyPrepared(db,source,basis,zone,login,cmd,paged) {
   db.prepare('INSERT OR REPLACE INTO settings VALUES(?,?)').run(stateKey,JSON.stringify({...s,checksum:digest(s)}));
   return {...view(),pending:pendingCount-applied,duplicates:events.length-pendingCount+applied};
 }
+
+// Never expose raw upload data through the transport endpoint.
+export function fabricVersion(db,site) {return stateFor(db,site).version;}
+export function reviewedOrder(db,snapshot,login,demand,file) {
+  const {source,basis}=prepare(snapshot);
+  const view=applyPrepared(db,source,basis,snapshot.site.time_zone,login,null,true);
+  const s=stateFor(db,source.site);
+  const sales=source.sales.filter(d=>d.id===demand);
+  requireThat(view.current&&sales.length===1,'Complete a fresh checkpoint for this demand.',409);
+  const [order]=fabricReconcile({...source,sales},s.ar.filter(x=>x.demand===demand));
+  const sale=source.saleLinks.find(x=>x.signals.includes(demand));
+  const ids=new Set([demand,...order.mr,...order.po,...order.received,...order.invoices.flatMap(i=>i.links.map(l=>l.shipment))]);
+  const refs=source.events.filter(e=>ids.has(e.id));
+  const jobs=file?applyPrepared(db,source,basis,snapshot.site.time_zone,login,
+    {action:'economics',file,version:view.version,login},true).economics:null;
+  return {order,sale,refs,version:view.version,checkpoint:view.checkpoint,jobs};
+}
