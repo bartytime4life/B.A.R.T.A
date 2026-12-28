@@ -36,7 +36,7 @@ export function openBoard(home, root) {
     const tables=db.prepare("SELECT name FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' AND type!='index'").all();
     const names=new Set(tables.map(row=>row.name));
     if (tables.length && (!names.has('settings') || !names.has('users') ||
-       tables.some(({name})=>!['settings','users','tasks','events'].includes(name)))) {
+       tables.some(({name})=>!['settings','users','tasks','events','observer_heads'].includes(name)))) {
       throw Error('Incompatible database. Keep it intact and choose a separate WORKFLOW_HOME.');
     }
     db.exec('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY,value TEXT NOT NULL); COMMIT;');

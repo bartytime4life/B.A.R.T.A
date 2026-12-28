@@ -56,6 +56,8 @@ const canWrite = () => data.user.role !== 'viewer';
 let parked;
 window.suiteEditor = {busy: () => busy};
 function requireLogin() {
+  invalidateTasks();
+  windows.clear();
   if (!data) return;
   if (drawer.open) {
     parked = {
@@ -93,16 +95,43 @@ function resumeEditor() {
   drawer.scrollTop = draft.scroll;
 }
 
+// One in-memory copy. No storage, service worker or shared HTTP cache.
+let taskCopy, stateGeneration=0;
+function invalidateTasks() { taskCopy=undefined; stateGeneration++; }
 async function api(path, body) {
+  if(body || path==='refresh') invalidateTasks();
+  const conditional=path==='state' && !body && location.hash==='#compact-reads';
+  const prior=conditional ? taskCopy : undefined;
+  const generation=conditional ? ++stateGeneration : stateGeneration;
   const res = await fetch('/api/' + path, body ? {
     method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body)
-  } : path==='pulse' ? {signal:AbortSignal.timeout(10000)} : {});
+  } : conditional ? {headers:{'X-Workflow-Tasks':prior?.tag || 'initial'}} : path==='pulse' ? {signal:AbortSignal.timeout(10000)} : {});
   const reply = await res.json();
   if (!res.ok) {
     if (res.status === 401 && !['login','password','recover','recovery'].includes(path)) {
       requireLogin();
     }
     throw Error(reply.error || 'Check the Workflow server.');
+  }
+  if(conditional) {
+    if(generation!==stateGeneration) throw Error('State request superseded.');
+    const tag=res.headers.get('X-Workflow-Tasks');
+    if(reply.tasksUnchanged===true) {
+      if(!prior || tag!==prior.tag || reply.user.login!==prior.login || reply.user.role!==prior.role) {
+        invalidateTasks();
+        throw Error('Refresh the task list.');
+      }
+      // Other views may edit local objects. Recover a clean array every time.
+      const copy=JSON.parse(prior.text);
+      reply.tasks=copy.tasks;
+      if(reply.salesUnchanged===true) reply.sales=copy.sales;
+      delete reply.salesUnchanged;
+      delete reply.tasksUnchanged;
+    } else {
+      taskCopy=tag && Array.isArray(reply.tasks)
+        ? {tag,text:JSON.stringify({tasks:reply.tasks,sales:reply.sales}),login:reply.user.login,role:reply.user.role}
+        : undefined;
+    }
   }
   return reply;
 }
@@ -179,6 +208,7 @@ if (window.suiteDrafts) new MutationObserver(() => {
 
 async function refresh(force = false) {
   data = await api(force ? 'refresh' : 'state');
+  snapshotNumber++;
   render();
   startDrafts();
 }
@@ -266,10 +296,10 @@ function mine() {
     ${kpi('soon', 'Due in 7 days', week.length, 'across the whole team', 'calendar')}
     ${kpi('free', 'Nobody yet', data.tasks.filter(t => open(t) && !t.assignee).length, 'open tasks to hand out', 'people')}</section>
     <section class="stack"><div class="card panel"><div class="section-title"><h3>Assigned to me<span>${own.length}</span></h3></div>
-      ${own.length ? taskList(own) : `<p class="muted foot">Nothing assigned to you.${next.length ? ' Take a task below to let the team know you are on it.' : ''}</p>`}</div>
+      ${own.length ? windowed('assigned',own,taskList) : `<p class="muted foot">Nothing assigned to you.${next.length ? ' Take a task below to let the team know you are on it.' : ''}</p>`}</div>
     <div class="card panel"><div class="section-title"><h3>Ready for someone with your duties<span>${next.length}</span></h3>
       <p class="muted">${esc(data.user.duties.map(d => data.duties[d]).join(', ') || 'A manager can give you duties under Team.')}</p></div>
-      ${next.length ? taskList(next) : '<p class="muted foot">No open tasks match your duties.</p>'}</div></section>`;
+      ${next.length ? windowed('ready',next,taskList) : '<p class="muted foot">No open tasks match your duties.</p>'}</div></section>`;
 }
 
 const filters = { open:['All open', open], late:['Late', late], soon:['Due in 7 days', soon], free:['Nobody yet', t => open(t) && !t.assignee],
@@ -311,6 +341,35 @@ function exportTasks() {
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
+// Limit DOM work, never trim the underlying snapshot, counts or CSV export.
+// Each section keeps a stable first visible ID across a refresh when possible.
+const windows=new Map();
+const sizes=[25,50,100,250,500];
+let pageSize=50,snapshotNumber=1;
+function windowed(name,list,draw) {
+  const key=JSON.stringify([page,query,duty,filter,data.user.login,data.user.role]);
+  let w=windows.get(name);
+  if(!w || w.key!==key) w={key,offset:0};
+  let changed=false;
+  if(w.snapshot && w.snapshot!==snapshotNumber) {
+    const at=list.findIndex(v=>v.id===w.anchor);
+    if(at>=0) w.offset=Math.floor(at/pageSize)*pageSize;
+    changed=true;
+  }
+  w.offset=Math.max(0,Math.min(w.offset,Math.max(0,Math.floor((list.length-1)/pageSize)*pageSize)));
+  const start=w.offset,end=Math.min(list.length,start+pageSize);
+  w.anchor=list[start]?.id;
+  w.snapshot=snapshotNumber;
+  windows.set(name,w);
+  const suffix=changed?' · Snapshot refreshed. Check for changed rows.':'';
+  if(list.length<=25 && !start && !changed) return draw(list);
+  return `<div class="between toolbar" role="group" aria-label="${name} pages">
+    <small role="status">${start+1}–${end} of ${list.length}${suffix}</small>
+    <div class="row"><button class="button slim" data-step="-1" data-section="${name}" ${start?'':'disabled'}>Previous</button>
+    <button class="button slim" data-step="1" data-section="${name}" ${end===list.length?'disabled':''}>Next</button>
+    <label>Rows <select data-limit="${name}">${sizes.map(n=>`<option ${n===pageSize?'selected':''}>${n}</option>`).join('')}</select></label></div>
+  </div>`+draw(list.slice(start,end));
+}
 function showResults() {
   const target = $('#results');
   if (page === 'orders') { target.innerHTML = saleRows(); return paint(target); }
@@ -318,7 +377,7 @@ function showResults() {
   $('#matchCount').textContent=plural(rows.length, 'matching task');
   $('[data-action="export"]').disabled=!rows.length;
   target.innerHTML = rows.length ? view === 'calendar' && filter !== 'finished' ? calendar(rows)
-      : taskList(rows) + `<div class="foot">${plural(rows.length, 'task')}</div>`
+      : windowed('tasks',rows,taskList) + `<div class="foot">${plural(rows.length, 'task')}</div>`
     : empty(data.tasks.some(open) || query || filter !== 'open' ? 'No matching tasks' : 'All clear',
       data.site ? 'New steps appear here when the other apps publish them.' : 'Connect the other apps, or add a task by hand.',
       query || duty || filter !== 'open' ? button('clear', 'Show all open tasks') : '');
@@ -391,11 +450,11 @@ function saleRows() {
     .sort((a, b) => Number(a.status !== 'confirmed') - Number(b.status !== 'confirmed'));
   if (!rows.length) return empty(data.sales.length ? 'No matching sales' : 'No sales shared yet',
     data.sales.length ? 'Check the spelling or clear the search.' : 'Turn on Export files in Demand Desk to follow its sales here.');
-  return rows.map(s => {
+  return windowed('sales',rows,items=>items.map(s => {
     return `<article class="sale"><div><h4><button class="link" data-sale="${s.id}">${s.id}</button> ${esc(s.qty)} × ${esc(s.label)}</h4>
       <small>${esc([s.customer, s.reference, 'due ' + date(s.due)].filter(Boolean).join(' · '))}</small></div>${track(s)}
       <div>${saleStatus(s)}</div></article>`;
-  }).join('');
+   }).join(''));
 }
 
 function connections() {
@@ -661,10 +720,21 @@ async function change(task, fields, message) {
 }
 async function execute(target) {
   const d = target.dataset;
+  if (d.step) {
+    const w=windows.get(d.section);
+    if(!w) return;
+    w.offset=Math.max(0,w.offset+Number(d.step)*pageSize);
+    render();
+    const first=$(`[data-section="${d.section}"]:not(:disabled)`);
+    first?.focus();
+    first?.scrollIntoView({block:'nearest'});
+    return;
+  }
   if (d.take) return change(data.tasks.find(t => t.id === Number(d.take)), { action:'take' }, 'This task is yours');
   if (d.task) return detail(Number(d.task));
   if (d.sale) return saleDetail(d.sale);
   if (d.page) {
+    windows.clear();
     drawer.close();
     page = d.page; filter = 'open'; query = ''; duty = '';
     await refresh();
@@ -729,7 +799,7 @@ async function execute(target) {
     case 'refresh': await refresh(true); return toast('Records refreshed');
     case 'new': return taskForm();
     case 'close': if (!editing || confirm('Discard what you typed?')) drawer.close(); return;
-    case 'logout': window.suiteDrafts?.stop(); await api('logout', {}); data = null; page = 'mine'; return auth(false);
+    case 'logout': windows.clear(); window.suiteDrafts?.stop(); await api('logout', {}); data = null; page = 'mine'; return auth(false);
     case 'addMember': return accountForm('team');
     case 'recovery': return recoveryForm();
     case 'forgot': return forgot();
@@ -750,7 +820,7 @@ async function guarded(run) {
   try { await run(); } catch (error) { fail(error); } finally { busy = false; }
 }
 document.addEventListener('click', e => {
-  const target = e.target.closest('[data-take],[data-action],[data-task],[data-sale],[data-page],[data-filter],[data-view],[data-rows],[data-toggle],[data-duties]');
+  const target = e.target.closest('[data-step],[data-take],[data-action],[data-task],[data-sale],[data-page],[data-filter],[data-view],[data-rows],[data-toggle],[data-duties]');
   if (target) guarded(() => execute(target));
 });
 drawer.addEventListener('cancel', e => {
@@ -763,6 +833,13 @@ document.addEventListener('input', e => {
   if (e.target.name === 'repeat') e.target.form.due.required = !!e.target.value;
 });
 document.addEventListener('change', e => {
+  if(e.target.dataset.limit && sizes.includes(Number(e.target.value))) {
+    const section=e.target.dataset.limit;
+    pageSize=Number(e.target.value);
+    for(const w of windows.values()) w.offset=0;
+    render(); $(`[data-limit="${section}"]`)?.focus();
+    return;
+  }
   if (e.target.name === 'template') {
     const text = $('#templateText');
     text.textContent = data.templates.find(t => t.id === e.target.value)?.body || '';
@@ -827,7 +904,7 @@ document.addEventListener('submit', e => {
 // Keep a page that is left open up to date, without disturbing anyone's typing.
 setInterval(() => {
   if (!data || busy || drawer.open || document.hidden || document.activeElement?.id === 'search') return;
-  api('state').then(next => { if (data && !busy && !drawer.open) { data = next; render(); } }).catch(() => {});
+  api('state').then(next => { if (data && !busy && !drawer.open) { data = next; snapshotNumber++; render(); } }).catch(() => {});
 }, 60_000);
 start().catch(error => {
   app.innerHTML = `<div class="loading"><h3>Unable to open Workflow</h3><p>${esc(error.message)}</p></div>`;

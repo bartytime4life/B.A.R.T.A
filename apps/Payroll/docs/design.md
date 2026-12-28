@@ -69,3 +69,7 @@ The tax tables were read from the IRS files, compared with a second published co
 
 1. Run it beside a real payroll for two paydays and compare.
 2. Try each service's file in a test account.
+
+### Ordering rapid edits
+
+The store assigns one logical UTC timestamp to a write and its activity entry under the SQLite writer lock. If two writes share a millisecond, the later revision advances by one millisecond. This keeps deduction changes distinct from approvals across connections and restarts. A clock more than one second behind the last recorded action stops new writes until the clock catches up. Review the machine clock before retrying. Existing history is never rewritten. A prior ambiguous timestamp needs independent review.

@@ -1,3 +1,4 @@
+import {reportAhead} from './lib/report-ahead.mjs';
 import {delivery as orderDelivery} from './lib/order-delivery.mjs';
 import {inspectValues} from './lib/freshness.mjs';
 import {financialReview,valueHistory} from './lib/value-register.mjs';
@@ -34,6 +35,7 @@ import { Board } from './lib/board.mjs';
 import { configuration } from './lib/config.mjs';
 import { demoSnapshot } from './lib/demo.mjs';
 import { Problem, requireThat } from './lib/problem.mjs';
+import {taskView,taskResponses,sealSales} from './lib/task-view.mjs';
 import {observer} from './lib/observer.mjs';
 import { readSite, readSnapshot } from './lib/reader.mjs';
 import { digestOf, readReport, siteDate } from './lib/report.mjs';
@@ -135,12 +137,19 @@ export function buildServer(config) {
     }
   } catch (error) { db.close(); throw error; }
 
+  const taskResponse=taskResponses(taskView(db,board));
   const watch=!demo&&site?observer(db,board,root,site):null;
   // Read every feed, then bring the task list up to date with it.
+  const ahead=config.reportAhead && !demo && site ? reportAhead(root) : null;
   let cache, cachedAt = 0;
   function records(fresh = false, projection = false, equipment = null) {
     if (!site) return { site:null, today:siteDate('UTC'), feeds:{}, sales:[] };
-    if (cache && (demo || (!fresh && Date.now() - cachedAt < 5000))) return cache;
+    const age=Date.now()-cachedAt;
+    if (cache && (demo || (!fresh && age>=0 && age<5000))) {
+      if(age>=4500) ahead?.prepare();
+      return cache;
+    }
+    if(fresh || age<0) ahead?.invalidate();
     cache = null;
     let snapshot, found;
     try {
@@ -154,7 +163,7 @@ export function buildServer(config) {
     requireThat(snapshot.site.site === site.site, 'The shared site changed. Restore the original site.', 503);
     const today = demo ? '2026-12-22' : siteDate(snapshot.site.time_zone);
     const { report } = found;
-    const current = buildReport(snapshot,{demo});
+    const current = (!fresh && ahead?.take(snapshot,today)) || buildReport(snapshot,{demo});
     // Drive status and dated controls affect the report but aren't part of the four outboxes.
     // Ledger's summary of its books has its own digest.
     const stale = !!report && !demo && (
@@ -194,7 +203,7 @@ export function buildServer(config) {
       }
       return {executionBasis:executionBasis(snapshot,inbound?.history??null,equipment),inbound,site:{site:site.site,time_zone},today,feeds:{desk:feeds.desk,shipping:feeds.shipping},sales};
     }
-    cache = { site:{ site:site.site, name, time_zone }, today, feeds, sales:work.sales };
+    cache = { site:{ site:site.site, name, time_zone }, today, feeds, sales:sealSales(work.sales) };
     cachedAt = Date.now();
     return cache;
   }
@@ -205,6 +214,13 @@ export function buildServer(config) {
   const mail = demo ? null : config.mail;
   const delivery = mailer(db,mail,origin);
   const external = !!(mail?.external && origin);
+  // Short-lived aggregate pressure only. Never retain users or request data.
+  let lastRead=-Infinity, slowest=0;
+  function pressure() {
+    const value=performance.now()-lastRead<5000 ? slowest : 0;
+    slowest=0;
+    return value;
+  }
   async function handle(req,res) {
     const expected = origin || 'http://127.0.0.1:' + req.socket.localPort;
     const send = (value, status = 200, type = 'application/json') => {
@@ -313,7 +329,9 @@ export function buildServer(config) {
           requireThat(input.login===user.login&&input.version===before.version,'Refresh publisher controls.',409);
           if(input.action==='start') {
             requireThat(!before.running&&[5000,15000,60000].includes(input.interval),'Check interval or refresh.',409);
-            watch.start(user.login,input.interval,()=>accounts.current(key)?.role==='manager');
+            const adaptive=config.adaptiveObserver && input.interval===5000;
+            watch.start(user.login,input.interval,()=>accounts.current(key)?.role==='manager',
+              adaptive ? {minDelay:1500,responseMs:pressure} : undefined);
           } else if(input.action==='stop') watch.stop();
           else {
             requireThat(input.action==='inspect'&&before.feeds.some(f=>f.id===input.id),'Choose a publisher.',400);
@@ -474,17 +492,26 @@ export function buildServer(config) {
         return send({feed,workflow:{...records(true,true,config.pulse?feed:null),demo:false}});
       }
       if (!post && ['/api/state','/api/refresh'].includes(route)) {
+        const began=performance.now();
         const data = records(route === '/api/refresh');
         const team = accounts.list();
-        return send({ ...data, user, demo:!!demo, links:config.links, duties, since:since ?? null,
-          pages:Object.fromEntries(Object.entries(kinds).map(([k, { page }]) => [k, page ?? null])), tasks:board.list(), papers:board.papers(),
+        const {payload,tag}=taskResponse({ ...data, user, demo:!!demo, links:config.links, duties, since:since ?? null,
+          pages:Object.fromEntries(Object.entries(kinds).map(([k, { page }]) => [k, page ?? null])), papers:board.papers(),
           templates:templates(db), tokens, external,
           notifications:user.role !== 'manager' ? null : { enabled:!!mail,
             mapped:team.filter(u => mail && Object.hasOwn(mail.recipients,u.login)).map(u => u.login),
             ...db.prepare("SELECT count(*) pending, count(*) FILTER (WHERE json_extract(value,'$.attempts')>0) failed FROM settings WHERE key GLOB 'mail:*'").get() },
           people:team.filter(u => u.active && u.role !== 'viewer').map(({ login, duties }) => ({ login, duties })),
           team:user.role === 'manager' ? team : [],
-          recovery:user.role === 'manager' && !demo ? accounts.recovery(user.login) : null });
+          recovery:user.role === 'manager' && !demo ? accounts.recovery(user.login) : null },demo?null:accounts.sessions.get(key),req.headers['x-workflow-tasks'],route==='/api/refresh');
+        if(config.adaptiveObserver) {
+          const end=performance.now();
+          slowest=Math.max(end-lastRead<5000?slowest:0,end-began);
+          lastRead=end;
+        }
+        if(tag) res.setHeader('X-Workflow-Tasks',tag);
+        res.writeHead(200,{...headers,'Content-Type':'application/json; charset=utf-8'});
+        return res.end(payload);
       }
       if (!post && /^\/api\/papers\/[1-9]\d{0,14}$/.test(route)) {
         const [entry] = board.papers(Number(route.split('/').pop()));
@@ -535,7 +562,7 @@ export function buildServer(config) {
   }, 5 * 60_000).unref();
   server.trainingBusy = tests.busy;
   if (!demo) enableBackup(db, home, server);
-  server.once('close', () => { watch?.stop(); delivery.close(); clearInterval(follow); tests.dispose(); db.close(); });
+  server.once('close', () => { ahead?.close(); watch?.stop(); delivery.close(); clearInterval(follow); tests.dispose(); db.close(); });
   return server;
 }
 

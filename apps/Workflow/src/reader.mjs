@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readFileSync, realpathSync,
 } from 'node:fs';
-import { isAbsolute, join, resolve } from 'node:path';
+import { isAbsolute, join, resolve, sep } from 'node:path';
 import conventions from '../docs/alignment/conventions.json' with { type: 'json' };
 import ids from '../docs/alignment/ids.json' with { type: 'json' };
 import ownership from '../docs/alignment/ownership.json' with { type: 'json' };
@@ -434,25 +434,40 @@ function readFeeds(path, site) {
 
 // Observation only. Reuse the full reader's path, manifest, identity and
 // schema rules. A cursor is never permission to approve cached records.
-export function observePublisher(root,expected,module) {
+// A private token limits reuse to one observer feed. Never cache file stamps.
+const indexes=new WeakMap();
+export function observePublisher(root,expected,module,token) {
   const {path,site}=openSite(root);
   check(isDeepStrictEqual(site,expected)&&ownership.modules.includes(module),'Publisher or site changed.');
   const out=join(path,'outbox'),dir=join(out,module);
   check(stat(out)?.isDirectory()&&stat(dir)?.isDirectory(),'Publisher directory unavailable.');
   const pathOfManifest=join(dir,'manifest.json');
-  const stamp=file=>{
+  const stamp=(file,bytes)=>{
     const s=lstatSync(file,{bigint:true});
     check(s.isFile(),'Publisher file unavailable.');
-    return [s.dev,s.ino,s.size,s.mtimeNs,s.ctimeNs].join(':');
+    if(file===pathOfManifest) check(s.size<=4194304n,'Manifest exceeds observer budget.');
+    if(bytes!==undefined) check(s.size===BigInt(bytes),'Check batch size or split publication.');
+    return s.dev+':'+s.ino+':'+s.size+':'+s.mtimeNs+':'+s.ctimeNs;
   };
   const before=stamp(pathOfManifest);
-  check(stat(pathOfManifest).size<=4194304,'Manifest exceeds observer budget.');
-  const manifest=parse(decode(readFile(pathOfManifest)));
-  const batches=listBatches(manifest,site,module,new Set(readdirSync(dir).filter(n=>n.endsWith('.jsonl'))));
-  const entries=batches.map(b=>{
-    const file=join(dir,b.name);
-    check(b.bytes<=8388608&&b.records<=10000&&stat(file)?.size===b.bytes,'Check batch size or split publication.');
-    return {...b,stamp:stamp(file)};
+  const raw=readFile(pathOfManifest);
+  const present=new Set();
+  for(const name of readdirSync(dir)) if(name.endsWith('.jsonl')) present.add(name);
+  let index=token&&indexes.get(token);
+  if(!index||index.dir!==dir||index.site!==site.site||index.before!==before||!raw.equals(index.raw)) {
+    const batches=listBatches(parse(decode(raw)),site,module,present);
+    // Only fully validated single-component names enter this path index.
+    index={dir,site:site.site,before,raw,batches,paths:batches.map(b=>dir+sep+b.name)};
+    if(token) indexes.set(token,index);
+  } else {
+    // Even if manifest bytes are unchanged, reject missing or unlisted files.
+    for(const b of index.batches) check(present.delete(b.name),'Listed batch is missing.');
+    check(!present.size,'Unlisted JSONL batch.');
+  }
+  const entries=index.batches.map((b,i)=>{
+    check(b.bytes<=8388608&&b.records<=10000,'Check batch size or split publication.');
+    const {name,type,sequence,sha256,bytes,records}=b;
+    return {name,type,sequence,sha256,bytes,records,stamp:stamp(index.paths[i],bytes)};
   });
   function stable() {
     check(stamp(pathOfManifest)===before,'Publisher changed during observation.');

@@ -194,7 +194,7 @@ export function openStore(file=':memory:',{today=localDay,sample=false}={}) {
     for(const {employee:id} of r.result) {
       const past=list.filter(x=>final(x) && x.kind!=='reversal' && x.result.some(row=>row.employee===id))
       const reviewed=new Set(past.flatMap(x=>[...basis(x,id,x.approved_at).keys()]))
-      for(const [record,actor] of basis(r,id,new Date().toISOString())) if(!reviewed.has(record)) people.add(actor)
+      for(const [record,actor] of basis(r,id,'9999-12-31T23:59:59.999Z')) if(!reviewed.has(record)) people.add(actor)
       for(const d of all('SELECT * FROM deductions WHERE employee=? AND ended IS NOT NULL',id)) {
         const applies=x=>x.kind==='regular' || JSON.parse(d.data).percent
         if(!applies(r) || !reviewed.has('deduction '+d.id) || past.some(x=>applies(x) && x.approved_at>=d.ended)) continue
@@ -289,7 +289,7 @@ export function openStore(file=':memory:',{today=localDay,sample=false}={}) {
       const rate=decimal(x.rate,'the pay rate',{max:kind==='hourly'?100000:1e9})
       need(rate>0,'Enter a pay rate.')
       if(kind==='hourly') need(weekday(starts)===settings().weekStart,'An hourly rate starts on the first day of a workweek, so a week never has two rates.')
-      run('INSERT INTO terms(employee,kind,starts,data,at,actor) VALUES(?,?,?,?,?,?)',e.id,'pay',starts,JSON.stringify({kind,rate}),new Date().toISOString(),actor)
+      run('INSERT INTO terms(employee,kind,starts,data,at,actor) VALUES(?,?,?,?,?,?)',e.id,'pay',starts,JSON.stringify({kind,rate}),stamp,actor)
       return 'Pay for '+e.name+' from '+starts
     },
     tax(x,actor) {
@@ -300,7 +300,7 @@ export function openStore(file=':memory:',{today=localDay,sample=false}={}) {
       if(method==='amount') state.amount=decimal(x.stateAmount,'the state amount')
       const data={status:choice(x.status,filingStatuses,'a filing status'),step2:x.step2==='on' || x.step2===true,exempt:x.exempt==='on' || x.exempt===true,
         credits:decimal(x.credits,'Step 3'),other:decimal(x.other,'Step 4(a)'),deductions:decimal(x.deductions,'Step 4(b)'),extra:decimal(x.extra,'Step 4(c)'),state}
-      run('INSERT INTO terms(employee,kind,starts,data,at,actor) VALUES(?,?,?,?,?,?)',e.id,'tax',starts,JSON.stringify(data),new Date().toISOString(),actor)
+      run('INSERT INTO terms(employee,kind,starts,data,at,actor) VALUES(?,?,?,?,?,?)',e.id,'tax',starts,JSON.stringify(data),stamp,actor)
       return 'Tax details for '+e.name+' from '+starts
     },
     leave(x,actor) {
@@ -321,7 +321,7 @@ export function openStore(file=':memory:',{today=localDay,sample=false}={}) {
         if(limit) p.limit=limit
         data[kind]=p
       }
-      run('INSERT INTO terms(employee,kind,starts,data,at,actor) VALUES(?,?,?,?,?,?)',e.id,'leave',starts,JSON.stringify(data),new Date().toISOString(),actor)
+      run('INSERT INTO terms(employee,kind,starts,data,at,actor) VALUES(?,?,?,?,?,?)',e.id,'leave',starts,JSON.stringify(data),stamp,actor)
       return (Object.keys(data).length?'Time off plan for ':'No time off balances for ')+e.name+' from '+starts
     },
     deduction(x,actor) {
@@ -332,13 +332,13 @@ export function openStore(file=':memory:',{today=localDay,sample=false}={}) {
       need(data.percent || data.amount,'Enter an amount.')
       const limit=decimal(x.limit,'the yearly limit')
       if(limit) data.limit=limit
-      run('INSERT INTO deductions(employee,data,at,actor) VALUES(?,?,?,?)',e.id,JSON.stringify(data),new Date().toISOString(),actor)
+      run('INSERT INTO deductions(employee,data,at,actor) VALUES(?,?,?,?)',e.id,JSON.stringify(data),stamp,actor)
       return data.name+' for '+e.name
     },
     endDeduction(x) {
       const d=one('SELECT d.*,e.name FROM deductions d JOIN employees e ON e.id=d.employee WHERE d.id=? AND ended IS NULL',whole(x.id,'the deduction'))
       need(d,'Choose a deduction.')
-      run('UPDATE deductions SET ended=? WHERE id=?',new Date().toISOString(),d.id)
+      run('UPDATE deductions SET ended=? WHERE id=?',stamp,d.id)
       return 'Ended '+JSON.parse(d.data).name+' for '+d.name
     },
     opening(x) {
@@ -387,7 +387,7 @@ export function openStore(file=':memory:',{today=localDay,sample=false}={}) {
       need(r.status==='draft','This payroll was already submitted.')
       const p=preview(r)
       need(!p.problems.length,p.problems[0])
-      run("UPDATE runs SET status='review',result=?,submitted=?,submitted_at=?,hands=? WHERE id=?",JSON.stringify(p.rows),actor,new Date().toISOString(),JSON.stringify([...new Set([...r.hands,actor])]),r.id)
+      run("UPDATE runs SET status='review',result=?,submitted=?,submitted_at=?,hands=? WHERE id=?",JSON.stringify(p.rows),actor,stamp,JSON.stringify([...new Set([...r.hands,actor])]),r.id)
       return 'Payroll #'+r.id+' submitted'
     },
     return(x) {
@@ -445,7 +445,7 @@ export function openStore(file=':memory:',{today=localDay,sample=false}={}) {
         const now=preview(r)
         need(!now.problems.length && JSON.stringify(now.rows)===JSON.stringify(r.result),'Pay, tax details or settings changed after this was submitted. Return it to draft and submit it again.')
       }
-      run("UPDATE runs SET status='approved',approved=?,approved_at=?,sole=? WHERE id=?",actor,new Date().toISOString(),s.sole && (set || r.hands.includes(actor))?1:0,r.id)
+      run("UPDATE runs SET status='approved',approved=?,approved_at=?,sole=? WHERE id=?",actor,stamp,s.sole && (set || r.hands.includes(actor))?1:0,r.id)
       return 'Payroll #'+r.id+' approved'
     },
     paid(x) {
@@ -466,7 +466,7 @@ export function openStore(file=':memory:',{today=localDay,sample=false}={}) {
       const result=r.result.map(row=>({...row,...Object.fromEntries(amounts.map(k=>[k,row[k]?-row[k]:0])),
         lines:row.lines.map(l=>({...l,amount:-l.amount,...(l.hours?{hours:-l.hours}:{})})),deductions:row.deductions.map(d=>({...d,amount:-d.amount}))}))
       const {lastInsertRowid:id}=run(`INSERT INTO runs(kind,frequency,start,"end",payday,status,source,entries,result,hands,submitted,submitted_at,reverses,note)
-        VALUES('reversal',?,?,?,?,'review',?,'{}',?,?,?,?,?,?)`,r.frequency,r.start,r.end,payday,r.source,JSON.stringify(result),JSON.stringify([actor]),actor,new Date().toISOString(),r.id,note)
+        VALUES('reversal',?,?,?,?,'review',?,'{}',?,?,?,?,?,?)`,r.frequency,r.start,r.end,payday,r.source,JSON.stringify(result),JSON.stringify([actor]),actor,stamp,r.id,note)
       return 'Reversal #'+id+' of payroll #'+r.id+'. '+note
     },
     deposit(x,actor) {
@@ -536,12 +536,25 @@ export function openStore(file=':memory:',{today=localDay,sample=false}={}) {
   }
   function log(actor,action,detail) {
     const next=version()+1
-    run('INSERT INTO activity VALUES(?,?,?,?,?)',next,new Date().toISOString(),actor,action,detail)
+    run('INSERT INTO activity VALUES(?,?,?,?,?)',next,stamp,actor,action,detail)
     run('UPDATE revision SET value=?',next)
   }
+  // A single sortable instant per committed action. The lock makes the
+  // previous version authoritative across connections and process restarts.
+  // Resolve millisecond ties in revision order without mutating past rows.
+  let stamp
   function transaction(work) {
     db.exec('BEGIN IMMEDIATE')
-    try { const result=work(); db.exec('COMMIT'); return result }
+    try {
+      const previous=one('SELECT at FROM activity ORDER BY version DESC LIMIT 1')
+      const now=Date.now()
+      const last=previous ? Date.parse(previous.at) : -Infinity
+      need(last<=now+1000,'Check the system clock before saving payroll changes.',409)
+      stamp=new Date(Math.max(now,last+1)).toISOString()
+      const result=work()
+      db.exec('COMMIT')
+      return result
+    }
     catch(e) {
       db.exec('ROLLBACK')
       if(e.errcode===2067) throw new Problem('That employee number is already used.')
