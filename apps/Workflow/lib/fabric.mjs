@@ -16,6 +16,31 @@ const cap=8000;
 
 // Only source-owned, reader-validated fields enter the local mirror. Supplier
 // payments and customer remittances belong to distinct namespaces.
+export function materialLinks(dispatch,requirements,orders,receipts) {
+  // Preserve source order and line-level identity without rescanning every PO per sale.
+  const group=(records,keys)=>{
+    const map=new Map();
+    for(const r of records) for(const k of new Set(keys(r))) if(k) {
+      if(!map.has(k)) map.set(k,[]);
+      map.get(k).push(r.id);
+    }
+    return map;
+  };
+  const byDemand=group(requirements,r=>r.sources??[]);
+  const byRequirement=group(orders,r=>r.lines.map(l=>l.mr));
+  const byPO=group(receipts,r=>[r.purchase_order]);
+  const ordered=records=>new Map(records.map((r,i)=>[r.id,i]));
+  const poOrder=ordered(orders),receiptOrder=ordered(receipts);
+  const gather=(ids,map,order)=>[...new Set(ids.flatMap(id=>map.get(id)??[]))].sort((a,b)=>order.get(a)-order.get(b));
+  return dispatch.map(d=>{
+    const mr=byDemand.get(d.id)??[];
+    const po=gather(mr,byRequirement,poOrder);
+    const received=gather(po,byPO,receiptOrder);
+    return {id:d.id,qty:d.qty,fulfilled:d.fulfilled,shipped:d.shipped,returned:d.returned,remaining:d.remaining,due:d.due,
+      note:d.note,mr,po,received,refs:d.refs};
+  });
+}
+
 export function fabricSource(snapshot) {
   const site=snapshot.site.site;
   const feeds=owners.map(id=>{
@@ -37,13 +62,7 @@ export function fabricSource(snapshot) {
   const latest=new Map(snapshot.events.filter(e=>types.includes(e.type)&&feeds.some(f=>f.id===e.module&&f.state==='verified')).map(e=>[e.type+'/'+e.id,e.record]));
   const rows=type=>[...latest].filter(([k])=>k.startsWith(type+'/')).map(([,r])=>r);
   const requirements=rows('material_requirement'),orders=rows('purchase_order'),receipts=rows('receipt');
-  const sales=report.dispatch.map(d=>{
-    const mr=requirements.filter(r=>r.sources?.includes(d.id)).map(r=>r.id);
-    const po=orders.filter(r=>r.lines.some(l=>mr.includes(l.mr))).map(r=>r.id);
-    const received=receipts.filter(r=>po.includes(r.purchase_order)).map(r=>r.id);
-    return {id:d.id,qty:d.qty,fulfilled:d.fulfilled,shipped:d.shipped,returned:d.returned,remaining:d.remaining,due:d.due,
-      note:d.note,mr,po,received,refs:d.refs};
-  });
+  const sales=materialLinks(report.dispatch,requirements,orders,receipts);
   const findings=report.findings.map(({code,title,severity,refs,resolver})=>({code,title,severity,refs,resolver}));
   const lines=new Map();
   for(const sh of rows('shipment')) if(sh.kind==='sale'&&['shipped','delivered'].includes(sh.status))
@@ -136,10 +155,16 @@ function receivables(source,file,prior) {
   return rows;
 }
 export function fabricReconcile(source,ar) {
+  const indexed=new Map();
+  for(const x of ar) {
+    if(!indexed.has(x.demand)) indexed.set(x.demand,[]);
+    indexed.get(x.demand).push(x);
+  }
   return source.sales.map(d=>{
-    const invoices=ar.filter(x=>x.links&&x.demand===d.id);
+    const linked=indexed.get(d.id)??[];
+    const invoices=linked.filter(x=>x.links);
     const active=invoices.filter(x=>!x.void);
-    const r=invoices.length?(active.length?{units:sum(active,'units')}:null):ar.find(x=>x.demand===d.id);
+    const r=invoices.length?(active.length?{units:sum(active,'units')}:null):linked[0];
     const problems=[];
     const available=id=>source.feeds.find(f=>f.id===id)?.state==='verified';
     if(!available('shipping')||!Number.isSafeInteger(d.shipped)) problems.push('Shipping evidence unavailable');
@@ -184,7 +209,10 @@ export function fabricHistory(db,site) {
 export function fabric(db,snapshot,login,cmd=null) {
   const source=fabricSource(snapshot),{site,feeds,events}=source;
   const s=stateFor(db,site);
-  const basis=digest([site,source.currency,feeds,events,source.sales]);
+  // Stock IDs may contain warehouse separators. Keep these records out of the
+  // path-keyed event mirror but bind all their revisions to the checkpoint.
+  const supplemental=snapshot.events.filter(e=>['stock_balance','arrival'].includes(e.type));
+  const basis=digest([site,source.currency,feeds,events,source.sales,digest(supplemental)]);
   const seen=new Map(db.prepare("SELECT key,value FROM settings WHERE key GLOB 'fabric:v1:event:*'").all()
     .map(r=>[r.key.slice(16),digest(JSON.parse(r.value))]));
   const pending=events.filter(e=>!seen.has(e.key));

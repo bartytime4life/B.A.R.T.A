@@ -1,3 +1,5 @@
+import {inspectValues} from './lib/freshness.mjs';
+import {financialReview,valueHistory} from './lib/value-register.mjs';
 import {reconcile} from './lib/reconcile.mjs';
 import {hash} from 'node:crypto';
 import {supplierHistory} from './lib/supplier-history.mjs';
@@ -48,7 +50,7 @@ const files = new Map([['/sign',['sign.html','text/html']], ['/sign.js',['sign.j
   ['/recovery-worker.js',['recovery-worker.js','text/javascript']],
   ['/recovery-view.js',['recovery-view.js','text/javascript']],
   ['/history.css',['history.css','text/css']],
-  ...['learning','shortage','custody','run-events','run-floor','production-cost','fabric-view','fabric-lab','history-model','history-view','history-sample','reliability','weather','prevent','prevent-worker','backtest','month','execution','execution-board','execution-outcomes','execution-replay'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']]),
+  ...['value','learning','shortage','custody','run-events','run-floor','production-cost','fabric-view','fabric-lab','history-model','history-view','history-sample','reliability','weather','prevent','prevent-worker','backtest','month','execution','execution-board','execution-outcomes','execution-replay'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']]),
   ['/execution.css',['execution.css','text/css']],
   ['/executive',['executive.html','text/html']],
   ['/executive.css',['executive.css','text/css']],
@@ -302,7 +304,10 @@ export function buildServer(config) {
         requireThat(snapshot.site.site===site.site,'Check workspace identity.',409);
         const run=()=>{
           const view=fabric(db,snapshot,user.login,input);
-          if(view.economics) view.productionRuns=registerRuns(db,site.site,user.login,[]).runs;
+          if(view.economics) {
+            view.productionRuns=registerRuns(db,site.site,user.login,[]).runs;
+            view.value=financialReview(db,snapshot,user.login,view,input.allocation);
+          }
           return view;
         };
         return send(post?board.transaction(run):run());
@@ -322,6 +327,8 @@ export function buildServer(config) {
         };
         const run=()=>forecastRegister(db,site.site,user.login,input,load);
         const result=post?board.transaction(run):run();
+        try {result.values=valueHistory(db,site.site);}
+        catch {result.valueError='Check financial evidence integrity.';}
         if(result.history.length) {
           try {
             const snapshot=readSnapshot(root);
@@ -332,6 +339,12 @@ export function buildServer(config) {
             result.learning={rows,digest,checked:new Date(now).toISOString()};
             try { result.learning.decisions=closedContext(db,site.site,result.history); }
             catch { result.learning.decisions=null; }
+            if(result.values?.length&&result.learning.decisions) {
+              try {
+                result.checks=inspectValues(result.values,fabric(db,snapshot,user.login),rows,
+                  registerRuns(db,site.site,user.login,[]).runs,result.learning.decisions);
+              } catch { result.valueError='Refresh unavailable. Review source coverage and register integrity.'; }
+            }
           } catch { result.learningError='Delivery evidence unavailable. Check shared records and coverage.'; }
         }
         return send(result);
