@@ -130,6 +130,12 @@ export function orderFit(root) {
   form.onsubmit=e=>{e.preventDefault();e.stopPropagation();};
   form.addEventListener("input",e=>e.stopPropagation());
   form.oninput=refresh;
-  form.onreset=()=>{minute=0;queueMicrotask(refresh);};
+  form.onreset=e=>{
+    e.preventDefault();
+    for(const [key,v] of Object.entries(fitDefaults())) form.elements.namedItem(key).value=v;
+    form.elements.namedItem("priority").value="margin";
+    minute=0;
+    refresh();
+  };
   refresh();
 }
