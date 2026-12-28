@@ -139,15 +139,21 @@ test('mixed revision batches retain exact seeds, reject missing evidence and rep
   const copy=join(dir,'backup.db');
   await backup(db,copy);
   const restored=new DatabaseSync(copy);
-  t.after(()=>restored.close());
-  const r=observer(restored,new Board(restored),root,site);
-  assert.equal(r.status().running,false);
-  assert.deepEqual(r.tick('desk',4000001),tick(4000001));
-  const good=drain(4000002);
-  let v;
-  for(let i=0;i<100;i++) {v=r.tick('desk',4000002);if(!v.pending)break;}
-  assert.deepEqual(v,good);
-  assert.equal(good.count,readSnapshot(root).events.filter(e=>e.module==='desk').length);
+  // Close the restored handle before the fixture removes its directory.
+  // Windows cannot unlink a database that is still open.
+  let good;
+  try {
+    const r=observer(restored,new Board(restored),root,site);
+    assert.equal(r.status().running,false);
+    assert.deepEqual(r.tick('desk',4000001),tick(4000001));
+    good=drain(4000002);
+    let v;
+    for(let i=0;i<100;i++) {v=r.tick('desk',4000002);if(!v.pending)break;}
+    assert.deepEqual(v,good);
+    assert.equal(good.count,readSnapshot(root).events.filter(e=>e.module==='desk').length);
+  } finally {
+    restored.close();
+  }
   db.prepare('DELETE FROM settings WHERE key=?').run(seeds[0].key);
   writeFileSync(path,body);
   let rejected;
