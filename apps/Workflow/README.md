@@ -375,6 +375,7 @@ Read the [execution guide and limitations](docs/research/execution.md) before a 
 In Executive Command Center select **4 Staff absence → Prevention** to trace the compounded disruption, compare decision times and draft a response for review. **30-day lab** compares three simulated response policies. Generate the offline version with `node scripts/executive-demo.mjs BARTA-Prevention.html`.
 
 Configured managers can attach a matching future snapshot, enter whole-dollar quotes and lead minutes, freeze a redispatch forecast and report observed on-time units after the deadline. Review [forecast scope and scoring](docs/research/prevention.md) before recording any data.
+See the [supplier shortage watch](docs/research/shortage-watch.md) for historical delivery stress and paired scoring. Generate the fictional offline exercise with `node scripts/executive-demo.mjs BARTA-Shortage-Watch.html --watch`.
 
 ## Phase 7H · History
 
