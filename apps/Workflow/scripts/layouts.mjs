@@ -493,9 +493,9 @@ async function exercise(width, height) {
       assert.match(await fit.locator('.fit-live').innerText(),/58 arrived/);
       assert.equal(await twinPage.evaluate(()=>document.documentElement.scrollWidth),width);
       await twinPage.screenshot({path:out+'strategy-'+width+'.png',fullPage:true});
-      const receipt=twinPage.waitForEvent('download');
+      const fitDownload=twinPage.waitForEvent('download');
       await fit.locator('.fit-export').click();
-      const offer=JSON.parse(readFileSync(await (await receipt).path(),'utf8'));
+      const offer=JSON.parse(readFileSync(await (await fitDownload).path(),'utf8'));
       assert.equal(offer.pick,'Transfer + OT + rush');
       await fit.getByLabel('Offer units').fill('0');
       assert.equal(await fit.locator('article').count(),0);
