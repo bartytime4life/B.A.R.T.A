@@ -61,34 +61,35 @@ export function observer(db,board,root,site) {
         if(batch) {
           const checking=!!files[batch.name];
           // Rechecks start from the archived first revision of each ID.
+          // A batch that starts entirely at revision one needs only one
+          // authenticated flag. Legacy and mixed batches retain per-ID seeds.
+          const zero=checking&&files[batch.name].startsAtOne===true;
+          const seeds=new Map();
           const heads=new Map(),prefix=id+':head:';
-          const first=new Set();
           const revisions={
             get(k) {
               if(!heads.has(k)) {
-                const previous=checking?read(id+':first:'+batch.name+':'+digest(k)):read(prefix+digest(k))??0;
+                const previous=checking?(zero?0:read(id+':first:'+batch.name+':'+digest(k))):read(prefix+digest(k))??0;
                 if(!Number.isSafeInteger(previous)) throw Error('Missing historical revision.');
-                first.add(k);
+                if(!checking) seeds.set(k,previous);
                 heads.set(k,previous);
               }
               return heads.get(k);
             },
             set(k,v) {
-              if(!checking&&first.has(k)) {
-                save(id+':first:'+batch.name+':'+digest(k),v-1);
-                first.delete(k);
-              }
               heads.set(k,v);
             }
           };
           source.visit(batch,revisions,()=>{});
+          const startsAtOne=checking?zero:[...seeds.values()].every(n=>n===0);
           if(!checking) {
+            if(!startsAtOne) for(const [k,n] of seeds) save(id+':first:'+batch.name+':'+digest(k),n);
             for(const [k,v] of heads) save(prefix+digest(k),v);
             count+=batch.records;
             receipt=digest([site.site,id,receipt??null,batch.name,batch.sha256,count]);
             save(id+':journal:'+ ++sequence,{name:batch.name,sha:batch.sha256,count,receipt});
           }
-          files[batch.name]={sha:batch.sha256,stamp:batch.stamp,checked:now,records:batch.records};
+          files[batch.name]={startsAtOne,sha:batch.sha256,stamp:batch.stamp,checked:now,records:batch.records};
           pending--;
         }
         source.stable();

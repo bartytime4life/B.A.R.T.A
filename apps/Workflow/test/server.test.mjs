@@ -746,3 +746,27 @@ test('publisher observation is manager only, opt-in, conflict checked and stoppe
   const {body:v}=await next(api);
   assert.equal(v.running,false);assert.ok(v.feeds[0].count>0);
 });
+
+test('manager-only staged delivery uses the same approval and current checkpoint gates',async t=>{
+  const {transfer}=await import('../public/order-review.js');
+  const open=await workspace(t).start(),lead=open(),viewer=open(),api='/api/ledger-upload',journal='/api/order-journal';
+  await lead('/api/setup',manager);
+  const person={login:'audit',role:'viewer',duties:[],password:'fictional audit password'};
+  await lead('/api/team',person);await viewer('/api/login',person);
+  await viewer(api,undefined,403);await viewer(journal,{action:'history'},403);
+  const login='manager',demand='DS-2002';
+  const ar={version:2,site:'smoky-hill-demo',currency:'USD',rows:[{invoice:'INV-1',issued:'2026-01-01',
+    due:'2026-02-01',totalCents:10000,void:null,payments:[],credits:[],links:[{shipment:'SH-8001',line:1,units:6}]}]};
+  const s=await transfer(new Blob([' '.repeat(75000),JSON.stringify(ar)]),0,
+    async cmd=>(await lead(api,{login,...cmd})).body,()=>{});
+  const base={login,version:0,upload:s.id},url='/api/fabric';
+  await lead(journal,{login,demand,action:'inspect'},409);
+  const {body:p}=await lead(url,{...base,action:'preview'});
+  await lead(url,{...base,action:'stage',token:p.token});
+  assert.equal((await lead(api)).body,null);
+  await lead(url,{login,version:1,action:'advance'});
+  const {body:v}=await lead(journal,{login,demand,action:'inspect'});
+  assert.equal(v.evidence.balance,10000);
+  const {body:r}=await lead(journal,{login,demand,action:'record',token:v.token});
+  assert.equal(r.history.length,1);
+});

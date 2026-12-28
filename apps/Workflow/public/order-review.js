@@ -1,0 +1,90 @@
+const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+const size=32768;
+export async function transfer(file,version,post,progress) {
+  if(!file?.size||file.size>12*1024*1024) throw Error('Choose a Ledger JSON file up to 12 MiB.');
+  const hashes=[];
+  const read=async i=>new Uint8Array(await file.slice(i*size,(i+1)*size).arrayBuffer());
+  for(let i=0;i*size<file.size;i++) hashes.push(await digest(await read(i)));
+  const root=await digest(new TextEncoder().encode(hashes.join('')));
+  const {id,next}=await post({action:'begin',size:file.size,version,root});
+  for(let index=next;index<hashes.length;index++) {
+    const data=btoa(String.fromCharCode(...await read(index)));
+    await post({action:'part',id,index,data,hash:hashes[index]});
+    progress(index+1,hashes.length);
+  }
+  return post({action:'seal',id});
+}
+
+export function orderReview(parent,login,version,refresh) {
+  function el(parent,tag,label='') {
+    const x=document.createElement(tag);x.textContent=label;parent.append(x);return x;
+  }
+  const panel=el(parent,'details');
+  el(panel,'summary','Order journal and resumable Ledger upload');
+  el(panel,'p','Upload a Ledger v2, multipart v3 or job snapshot. Preview and approve mappings separately. After the checkpoint, upload the job snapshot again to verify costs.');
+  const pick=el(el(panel,'label','Ledger JSON · up to 12 MiB '),'input');
+  pick.type='file';pick.accept='.json';
+  const actions=el(panel,'div');actions.className='row';
+  const demand=el(el(panel,'label','Demand ID '),'input');demand.placeholder='DS-2002';
+  const choices=el(panel,'div');choices.className='row';
+  const status=el(panel,'p');status.role='status';
+  const out=el(panel,'div');
+  let active=null;
+  const detach=()=>{active=null;out.replaceChildren();status.textContent='No staged file selected.';};
+  const api=async(path,body)=>{
+    const res=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,login})}:{cache:'no-store'});
+    const json=await res.json();
+    if(!res.ok) throw Error(json.error||'Refresh evidence.');
+    return json;
+  };
+  const post=body=>api('ledger-upload',body);
+  function button(p,label,run) {
+    const b=el(p,'button',label);b.type='button';
+    b.onclick=async()=>{
+      panel.inert=true;
+      try {await run();}
+      catch(error){status.textContent=error.message;out.replaceChildren();}
+      finally {panel.inert=false;}
+    };
+  }
+  pick.onchange=()=>{detach();refresh();};
+  demand.oninput=()=>out.replaceChildren();
+  button(actions,'Upload or resume',async()=>{
+    detach();
+    const s=await transfer(pick.files[0],version(),post,(a,b)=>status.textContent='Saved '+a+' / '+b+' chunks');
+    active=s.id;status.textContent='File verified for transport · '+s.size+' bytes. Preview changes to reconcile.';refresh();
+  });
+  button(actions,'Discard staged file',async()=>{
+    const s=await post();
+    if(s) await post({id:s.id,action:'discard'});
+    detach();refresh();
+  });
+  async function inspect(action,token) {
+    const result=await api('order-journal',{action,demand:demand.value.trim(),upload:active,token});
+    out.replaceChildren();
+    const d=result.evidence;
+    if(d) {
+      const cash=n=>n==null?'Unverified':(n/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
+      el(out,'h3',d.state+' · '+d.demand);
+      el(out,'p','Gross '+cash(d.face)+' · credits '+cash(d.credits)+' · collected '+cash(d.paid)+' · refunded '+cash(d.refunded));
+      el(out,'p','Outstanding '+cash(d.balance)+' · booked result '+cash(d.bookedProfit));
+      for(const issue of d.issues) el(out,'p',issue);
+      for(const [label,items] of [['Sales',[d.sale].filter(Boolean)],['Materials',d.materials],['Purchases',d.purchases],
+        ['Receipts',d.receipts],['Production',d.production.map(r=>r.id)],['Shipments',d.shipments],['Invoices',d.invoices.map(i=>i.invoice)]]) {
+        const detail=el(out,'details');el(detail,'summary',label+' · '+(items.join(', ')||'No link'));
+        for(const ref of d.refs.filter(r=>items.includes(r.id))) el(detail,'p',ref.owner+' · '+ref.id+' v'+ref.rev+' · '+ref.status+' · '+ref.at);
+        if(label==='Invoices') for(const row of d.invoices) el(detail,'p',row.invoice+' · '+row.payments.map(p=>p.id+(p.reversal?' reversed':'')).join(', '));
+      }
+      if(!result.recorded) button(out,'Record reviewed evidence',()=>inspect('record',result.token));
+    }
+    el(out,'h4','Historical evidence · '+result.history.length+' reviews');
+    for(const row of result.history.slice().reverse()) {
+      const detail=el(out,'details');el(detail,'summary',row.sequence+' · '+row.recordedAt+' · '+row.state);
+      el(detail,'p','Reviewer '+row.actor+' · approval '+row.checkpoint.reviewer);
+      const pre=el(detail,'pre',JSON.stringify(row,null,2));pre.style.whiteSpace='pre-wrap';pre.style.overflowWrap='anywhere';
+    }
+  }
+  button(choices,'Inspect order',()=>inspect('inspect'));
+  button(choices,'Replay history',()=>inspect('history'));
+  return {active:()=>active,detach};
+}

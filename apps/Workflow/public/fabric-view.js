@@ -1,3 +1,4 @@
+import {orderReview} from './order-review.js';
 import {valuePanel} from './value.js';
 import {runCostCheck} from './run-events.js';
 import {productionReview,sampleRun} from './production-cost.js';
@@ -71,7 +72,16 @@ export function fabricView(parent,data) {
           if(r.ok) observer=await r.json();
         } catch { /* Ask abstains without evidence. */ }
       }
-      if(question===q.value) response.textContent=fabricAsk({...v,observer},question);
+      let journal;
+      const ids=question.toUpperCase().split(/[^A-Z0-9-]/).filter(id=>/^DS-[0-9]{4,9}$/.test(id));
+      if(!data.demo&&ids.length===1&&/journal|booked result|order balance/i.test(question)&&!/password|salary|payroll|personal/i.test(question)) {
+        try {
+          const r=await fetch('/api/order-journal',{method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({login:data.login,demand:ids[0],action:'inspect',upload:review.active()})});
+          if(r.ok) journal=(await r.json()).evidence;
+        } catch { /* Abstain without a current checkpoint. */ }
+      }
+      if(question===q.value) response.textContent=fabricAsk({...v,observer,journal},question);
     };
     if(v.economics||data.demo) {
       const e=v.economics??economicsSample();
@@ -368,7 +378,8 @@ export function fabricView(parent,data) {
   panel.ontoggle=()=>panel.open?update():clearTimeout(poll);
   const attachment=add(add(controls,'label','Customer receipts · v1, Ledger v2, multipart v3 or job snapshot JSON '),'input');
   attachment.type='file';attachment.accept='.json';
-  attachment.onchange=()=>{file=null;drain=false;request();};
+  const review=orderReview(controls,data.login,()=>view?.version,()=>{attachment.value='';file=null;drain=false;request();});
+  attachment.onchange=()=>{review.detach();file=null;drain=false;request();};
   const observer=new MutationObserver(()=>{if(!parent.isConnected){clearTimeout(watch);observer.disconnect();}});
   observer.observe(document.body,{childList:true,subtree:true});
   async function request(action=null,reason=null,allocation=null,page=0) {
@@ -380,9 +391,10 @@ export function fabricView(parent,data) {
         file=JSON.parse(await attachment.files[0].text());
       }
       const res=await fetch('/api/fabric',action?{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({action,page,reason,allocation,login:data.login,version:view.version,token:view.token,file:['preview','stage'].includes(action)?(file?.ar??file):action==='economics'?file:null})}:{cache:'no-store'});
+        body:JSON.stringify({action,page,reason,allocation,upload:['preview','stage','economics'].includes(action)?review.active():null,login:data.login,version:view.version,token:view.token,file:['preview','stage'].includes(action)?(file?.ar??file):action==='economics'?file:null})}:{cache:'no-store'});
       const next=await res.json();
       if(res.ok) view=next;
+      if(res.ok&&action==='stage') review.detach();
       if(!res.ok) throw Error(next.error||'Refresh the workspace.');
       if(!parent.isConnected) return;
       draw(view);actions.replaceChildren();
@@ -397,7 +409,7 @@ export function fabricView(parent,data) {
           const why=add(undo,'input');why.placeholder='Reason';why.setAttribute('aria-label','Mapping reversal reason');why.maxLength=160;
           button(undo,'Confirm local reversal',()=>request('undo',why.value));
         }
-        if(view.current&&attachment.files.length&&!view.token) button(actions,'Review job snapshot',()=>request('economics'));
+        if(view.current&&(attachment.files.length||review.active())&&!view.token) button(actions,'Review job snapshot',()=>request('economics'));
         button(actions,'Preview changes',()=>request('preview'));
         if(view.token&&view.page+1<view.pages)
           button(actions,'Review next 100 orders',()=>request('preview',null,null,view.page+1));
