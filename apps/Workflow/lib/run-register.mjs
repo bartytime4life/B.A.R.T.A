@@ -19,7 +19,7 @@ export function runDemand(snapshot) {
 }
 
 // Caller holds the board transaction for the complete append. No edits to publisher data.
-export function registerRuns(db,site,login,orders,cmd=null,now=Date.now(),policy=null) {
+export function registerRuns(db,site,login,orders,cmd=null,now=Date.now(),policy=null,pulse=null) {
   const rows=db.prepare("SELECT key,value FROM settings WHERE key GLOB 'production:v1:*' ORDER BY key").all();
   const runs=[],seen=new Map();
   let previous='',version=0;
@@ -50,8 +50,16 @@ export function registerRuns(db,site,login,orders,cmd=null,now=Date.now(),policy
   }
   requireThat(!rows.length||now>=JSON.parse(rows.at(-1).value).event.at,'Server clock precedes the last event.',409);
   const event={site,login,id,key,action,fields,reason,at:now,seq:version+1,previous,request};
-  const preview=enforceCrew(policy,site,action,link,event);
+  const preview=enforceCrew(policy,site,action,link,event,pulse,runs);
   if(preview) return {...view(),preview:{...preview,demand:fields.demand}};
+  if(r?.crew?.proof&&action==='pause') {
+    try {
+      const feed=pulse(now),start=r.logs.findLast(l=>l.action==='start');
+      const outage=feed.events.find(e=>e.down&&e.seq>start.resources.through&&r.crew.team.some(t=>t.asset===feed.assets[e.asset]));
+      if(feed.through<start.resources.through||outage&&outage.at<r.logs.at(-1).at) event.unverified=true;
+      else if(outage) event.stopped=outage.at;
+    } catch {event.unverified=true;}
+  }
   try {runStep(runs,event);} catch(error) {requireThat(false,error.message,409);}
   previous=digest(event);
   db.prepare('INSERT INTO settings VALUES(?,?)').run(keyFor(++version),JSON.stringify({event,checksum:previous}));

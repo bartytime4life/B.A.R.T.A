@@ -58,3 +58,30 @@ test('source projection excludes identity, blocks reused payroll, transfers and 
   db.exec("INSERT INTO runs VALUES(2,'reversal','review','2026-12-22',NULL,1)");
   assert.throws(run);
 });
+
+test('reviewed physical issues and payroll tie to one completed run and reject changed costs',t=>{
+  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+  const expected=sampleRun(),plan=structuredClone(expected),r=plan.runs[0],rows=r.rows;
+  plan.zone='UTC';
+  db.exec('CREATE TABLE runs(id,kind,status,payday,result,reverses,start,end)');
+  const person={...rows[2].data,employee:23};
+  db.prepare("INSERT INTO runs VALUES(1,'regular','paid','2026-12-21',?,NULL,'2026-12-19','2026-12-20')").run(JSON.stringify([person]));
+  rows[2].data={run:1,crew:[{operator:'OP1',employee:23,benefits:person.benefits}]};
+  const jobs=[{...rows[6].data,id:'WO-42',done:'2026-12-21'}];
+  rows[6].data={id:'WO-42'};
+  const stock={sku:'STEEL',lot:'L',trace:'TRC-1',bin:'A/B'};
+  const moves=rows.slice(0,2).map((row,i)=>{
+    const m={...row.data,...stock,job:row.ref,time:'2026-12-20T10:00:0'+i+'Z',issued:true,reason:'Issue · test'};
+    row.data={sku:m.sku,time:m.time,bin:m.bin,estimated:false};
+    return m;
+  });
+  const issues=moves.map(m=>({ref:m.job,time:m.time,...m.cost}));
+  const start=Date.UTC(2026,11,20);
+  const work={...r,state:'Complete',crew:{proof:{},stock,team:[{operator:'OP1'}]},
+    materials:moves.map(m=>({ref:m.job,units:-m.delta})),intervals:[{start,end:start+36000000}],
+    logs:[{action:'inspect',resources:{issues}}]};
+  const run=()=>prepareRuns(plan,db,moves,jobs,{site:plan.site,runs:[work]});
+  assert.deepEqual(run(),expected);
+  moves[0].cost.fifo--;assert.throws(run);moves[0].cost.fifo++;
+  moves[1].trace='TRC-2';assert.throws(run);
+});

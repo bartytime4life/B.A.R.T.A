@@ -1,3 +1,4 @@
+import {resourceCheck} from './resource-check.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {isAbsolute} from 'node:path';
@@ -12,7 +13,7 @@ const unique=a=>new Set(a).size===a.length;
 const check=(v,m='Check approved crew, resources and lot evidence.')=>requireThat(v,m,409);
 
 // Manager-controlled local policy. Only opaque codes and decision evidence leave the reader.
-export function crewEvidence(path,site,link,now) {
+export function crewEvidence(path,site,link,now,pulse,event,runs) {
   check(path&&isAbsolute(path),'Crew policy unavailable.');
   const policy=JSON.parse(readFileSync(path,'utf8'));
   const {workspace,zone,training,slots}=policy;
@@ -56,22 +57,26 @@ export function crewEvidence(path,site,link,now) {
       }
       return {operator,asset,skill};
     });
-    const fingerprint=hash('sha256',JSON.stringify([workspace,zone,s]));
+    const live=Object.hasOwn(policy,'resources');
+    const proof=live?resourceCheck(policy,s,pulse,event,link,runs):null;
+    if(live) event.resources=proof;
+    const fingerprint=hash('sha256',JSON.stringify(live?[workspace,zone,s,policy.resources.purchasing]:[workspace,zone,s]));
     return {facility,start,end,team,review:s.review,fingerprint,
-      stock:{sku:lot.sku,lot:lot.id,opening:lot.opening,reserve:lot.reserve,perUnit:lot.perUnit}};
+      ...(live?{proof}:{}),stock:{...(live?{trace:lot.trace,unit:lot.unit,bin:lot.bin}:{}),sku:lot.sku,lot:lot.id,opening:lot.opening,reserve:lot.reserve,perUnit:lot.perUnit}};
   } finally {db.close();}
 }
 
-export function enforceCrew(path,site,action,link,event) {
+export function enforceCrew(path,site,action,link,event,pulse,runs) {
   if(!['previewCrew','plan','clear','start','output','issue','inspect'].includes(action)) return;
   if(!path&&!link?.crew&&action!=='previewCrew') return;
   check(path,'Restore the approved crew policy before continuing.');
   let crew;
-  try {crew=crewEvidence(path,site,link,event.at);}
+  try {crew=crewEvidence(path,site,link,event.at,pulse,event,runs);}
   catch(e) {if(e.status===409) throw e;check(false,'Crew policy or Training unavailable.');}
-  if(action==='previewCrew') return crew;
+  const token=crew.proof?hash('sha256',JSON.stringify([crew.fingerprint,crew.proof])):crew.fingerprint;
+  if(action==='previewCrew') return {...crew,fingerprint:token};
   if(action==='plan') {
-    check(event.fields.approval===crew.fingerprint,'Preview the current crew before reserving.');
+    check(event.fields.approval===token,'Preview the current crew before reserving.');
     const {approval,...fields}=event.fields;
     check(!link.crew,'Use the server-approved crew only.');
     const {operator,asset,skill}=crew.team[0];

@@ -282,7 +282,7 @@ export function buildServer(config) {
           const snapshot=readSnapshot(root);
           if(snapshot.site.site===site.site) orders=runDemand(snapshot);
         } catch { /* Keep pause and hold available without publisher data. */ }
-        const run=()=>registerRuns(db,site.site,user.login,orders,input,Date.now(),config.crew);
+        const run=()=>registerRuns(db,site.site,user.login,orders,input,Date.now(),config.crew,pulse);
         return send(post?board.transaction(run):run());
       }
       if (route==='/api/fabric') {

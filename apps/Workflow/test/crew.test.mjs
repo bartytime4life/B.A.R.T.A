@@ -14,7 +14,8 @@ const now=Date.UTC(2026,11,22,8);
 function example(t) {
   const dir=mkdtempSync(join(tmpdir(),'workflow-team-')),path=join(dir,'policy.json'),training=join(dir,'training.db');
   const db=openBoard(),board=new Board(db),tr=new DatabaseSync(training);
-  t.after(()=>{db.close();tr.close();rmSync(dir,{recursive:true,force:true});});
+  const handles=[db,tr];
+  t.after(()=>{for(const handle of handles) handle.close();rmSync(dir,{recursive:true,force:true});});
   tr.exec(`CREATE TABLE draft_workspace(id,value);INSERT INTO draft_workspace VALUES(1,'test');
     CREATE TABLE people(id,role);INSERT INTO people VALUES(1,'operator'),(2,'operator'),(3,'operator');
     CREATE TABLE requirements(role,course);
@@ -27,19 +28,20 @@ function example(t) {
     start:new Date(now).toISOString(),end:new Date(now+36000000).toISOString(),stations:[station(1),station(2)],
     lot:{sku:'KIT',id:'LOT-1',opening:16,reserve:10,perUnit:2,available:true}};
   const slots=[slot,{...slot,demand:'DS-2',stations:[station(3),station(2)]}];
-  const save=()=>writeFileSync(path,JSON.stringify({version:1,site:'demo',zone:'UTC',workspace:'test',training,slots}));
+  let resources,pulse;
+  const save=()=>writeFileSync(path,JSON.stringify({version:1,site:'demo',zone:'UTC',workspace:'test',training,slots,resources}));
   save();
   const orders=slots.map(x=>({...x,status:'confirmed'}));
   let seq=0;
   const read=()=>registerRuns(db,'demo','manager',orders,null,now,path);
   function send(action,fields={},n=1,at=now,cmd=null) {
     const input=cmd??{id:'R-'+n,site:'demo',login:'manager',version:read().version,key:'K-'+(++seq),reason:'test',fields,action};
-    return board.transaction(()=>registerRuns(db,'demo','manager',orders,input,at,path));
+    return board.transaction(()=>registerRuns(db,'demo','manager',orders,input,at,path,pulse));
   }
   const preview=n=>send('previewCrew',{demand:'DS-'+n,sale:slot.sale,units:4},n).preview;
   const plan=n=>send('plan',{job:n,demand:'DS-'+n,sale:slot.sale,units:4,approval:preview(n).fingerprint},n);
   function begin() {plan(1);send('clear',{clearance:'review',until:now+36000000});send('start');}
-  return {db,tr,read,send,plan,preview,slots,save,begin};
+  return {dir,handles,configure:(a,b)=>{resources=a;pulse=b;save();},db,tr,read,send,plan,preview,slots,save,begin};
 }
 test('qualified crew, reserve, consume, hold and receive with repeat-safe cost evidence',t=>{
   const {begin,read,send}=example(t);begin();
@@ -128,4 +130,61 @@ test('remaining queue reserves crew and stock once and rejects maintenance confl
   assert.throws(compare,/calendars/);
   r.demand=s.orders[0].id;
   assert.throws(compare,/assigned demand/);
+});
+
+import {maintenanceReader} from '../lib/pulse.mjs';
+test('physical release, mid-run outage, renewed clearance and matched Purchasing issue',t=>{
+  const {dir,handles,configure,slots,send,preview,begin,read,save}=example(t);
+  const purchasing=join(dir,'stock.db'),path=join(dir,'maintenance.db');
+  const stock=new DatabaseSync(purchasing),plant=new DatabaseSync(path);
+  handles.push(stock,plant);
+  stock.exec('CREATE TABLE workspace(id,revision,data)');
+  plant.exec('CREATE TABLE desk(id,rev,data)');
+  const availability=[],assets=[{id:'A1',unavailable:false},{id:'A2',unavailable:false}];
+  const transition=(i,down,at)=>{
+    assets[i].unavailable=down;
+    availability.push({seq:availability.length+1,v:1,at,asset:assets[i].id,down});
+    plant.exec('DELETE FROM desk');
+    plant.prepare('INSERT INTO desk VALUES(1,?,?)').run(availability.length,JSON.stringify({site:'plant',availability,assets}));
+  };
+  const bin='A/B',batch={id:'TRC-1',lot:'LOT-1',hold:false,bins:{[bin]:16}};
+  Object.assign(slots[0].lot,{bin,trace:batch.id,unit:'each'});
+  const resources={purchasing,revision:1,through:4,reviewedAt:new Date(now).toISOString()};
+  const publish=(qty,movements=[])=>{
+    batch.bins[bin]=qty;
+    stock.exec('DELETE FROM workspace');
+    stock.prepare('INSERT INTO workspace VALUES(1,?,?)').run(resources.revision,JSON.stringify({
+      warehouses:[{code:'A',bins:[{code:'B',available:true}]}],movements,
+      inventory:[{id:'KIT',tracking:'Lot',unit:'each',lots:[batch],balances:{[bin]:qty},onHand:qty}]}));
+  };
+  for(const i of [0,1]) {transition(i,true,now-100);transition(i,false,now-100);}
+  configure(resources,maintenanceReader(JSON.stringify({path,site:'demo',source:'plant',assets:{A1:'M-1',A2:'M-2'}}),'demo'));
+  publish(15);assert.throws(()=>preview(1),/Reconcile/);
+  batch.hold=true;publish(16);assert.throws(()=>preview(1),/held/);
+  batch.hold=false;publish(16);begin();
+  transition(1,true,now+60000);
+  const output={good:4,scrap:1,reworked:0,wh:1000};
+  assert.throws(()=>send('output',output,1,now+62000),/Maintenance/);
+  transition(1,false,now+120000);
+  resources.through=6;resources.reviewedAt=new Date(now+120000).toISOString();save();
+  assert.throws(()=>send('output',output,1,now+120000),/Outage/);
+  send('pause',{},1,now+120000);
+  assert.equal(read().runs[0].intervals[0].end,now+60000);
+  assert.throws(()=>send('start',{},1,now+120000),/Renew clearance/);
+  send('clear',{until:now+36000000,clearance:'OK'},1,now+120000);
+  send('start',{},1,now+120000);
+  assert.throws(()=>send('output',output,1,now+1200000),/15-minute/);
+  send('output',output,1,now+180000);
+  const issue={sku:'KIT',trace:batch.id,bin,lot:batch.lot,issued:true,job:'USE-7',cost:{fifo:-500,average:-480},delta:-10,time:new Date(now+180001).toISOString()};
+  assert.throws(()=>send('inspect',{},1,now+190000),/Reconcile/);
+  resources.revision++;publish(6,[issue]);
+  assert.throws(()=>send('inspect',{},1,now+190000),/Purchasing changed/);
+  resources.reviewedAt=new Date(now+190000).toISOString();save();
+  publish(6,[issue,issue]);assert.throws(()=>send('inspect',{},1,now+190000),/Reconcile/);
+  publish(6,[issue]);
+  send('inspect',{},1,now+190000);
+  send('pass',{ref:'QA'},1,now+190000);
+  send('receive',{ref:'FG',lot:'FIN',units:4},1,now+190000);
+  assert.equal(read().runs[0].state,'Complete');
+  assert.equal(read().runs[0].logs.find(l=>l.action==='inspect').resources.matched,10);
 });

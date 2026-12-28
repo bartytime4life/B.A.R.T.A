@@ -41,8 +41,8 @@ export function runStep(runs,event) {
   const running=r.state==='Running';
   const stop=()=>{
     need(running);
-    r.intervals.push({start:r.start,end:at,operator:r.operator,asset:r.asset,clearance:r.clearance});
-    if(at>=r.until) r.expired=true;
+    r.intervals.push({start:r.start,end:event.stopped??at,operator:r.operator,asset:r.asset,clearance:r.clearance});
+    if(event.unverified||(event.stopped??at)>=r.until) r.expired=true;
     delete r.start;
   };
   const unique=ref=>need(code(ref)&&!runs.some(x=>x.logs.some(l=>l.fields.ref===ref)||x.materials.some(m=>m.ref===ref)),
@@ -54,12 +54,12 @@ export function runStep(runs,event) {
         'Record a current qualification and equipment review before starting.');
       r.clearance=f.clearance;r.until=r.crew?r.crew.end:f.until;r.state='Ready';break;
     case 'start':
-      keys();need(['Ready','Paused'].includes(r.state)&&r.until>at,'Check readiness and clearance expiry.');
+      keys();need(['Ready','Paused'].includes(r.state)&&(!r.crew?.proof||!r.expired)&&r.until>at,'Check readiness and clearance expiry.');
       need(!runs.some(x=>x.state==='Running'&&clashes(r,x)),
         'Operator or machine already in use.');
       r.start=at;r.state='Running';break;
     case 'pause':
-      keys();stop();r.state='Paused';break;
+      keys();stop();if(r.crew?.proof) r.until=0;r.state='Paused';break;
     case 'issue':
       keys('ref','sku','lot','units');unique(f.ref);
       need(!r.crew&&running&&at<r.until&&code(f.sku)&&code(f.lot)&&qty(f.units)&&f.units>0);
