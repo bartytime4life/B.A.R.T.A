@@ -794,3 +794,16 @@ test('manager-only staged delivery uses the same approval and current checkpoint
   }
   assert.equal(r.history.length,1);
 });
+
+test('adaptive observation requires a manager start and respects fixed choices',async t=>{
+  const {start}=workspace(t);
+  const lead=(await start({WORKFLOW_ADAPTIVE_OBSERVER:'1',WORKFLOW_REPORT_AHEAD:'1'}))();
+  await lead('/api/setup',manager);
+  const api='/api/observer';
+  const request={action:'start',login:'manager',version:0,interval:5000};
+  assert.equal((await lead(api)).body.running,false);
+  assert.ok((await lead(api,request)).body.policy);
+  await lead(api,{...request,action:'stop',version:1});
+  const fixed=await lead(api,{...request,interval:15000,version:2});
+  assert.equal(fixed.body.policy,undefined);
+});

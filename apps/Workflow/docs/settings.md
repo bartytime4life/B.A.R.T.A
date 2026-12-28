@@ -189,3 +189,9 @@ Use only a trusted local Training database with read-only permissions. Keep the 
 ## Order recovery pilot
 
 `WORKFLOW_ORDER_RECOVERY` defaults off. In an isolated synthetic workspace only, set it to `1` and restart to allow managers to transfer reviewed order evidence to the adjacent Operations module. No background delivery. Workflow home must be private. Include both workflow.sqlite and operations-reviews.sqlite in a matched recovery copy. See [Order recovery](research/order-recovery.md) before testing. Do not enable on a live workspace.
+
+## Optional display experiment
+
+Set `WORKFLOW_REPORT_AHEAD` to `1` only in a test installation to prepare an Operations report during the last half-second of a busy Workflow display cache. This uses an extra worker and may increase memory and disk reads. The owner reads the source again before using any result. Manual refresh and business actions still follow the full verification path. Leave this setting unset for ordinary operation.
+
+Set `WORKFLOW_ADAPTIVE_OBSERVER` to `1` in a test installation to enable an adaptive budget when a manager explicitly starts observation at five seconds. Under backlog this permits an interval as short as 1.5 seconds. CPU, free memory, timer delay and recent display processing time can reduce the batch allowance. The policy returned in the manager observer status estimates deadline risk. It cannot guarantee an hourly audit. The 15- and 60-second choices remain fixed. Unset both experimental settings and restart to return to the normal path.
