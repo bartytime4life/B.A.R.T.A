@@ -1,12 +1,25 @@
+import {shortageWatch} from '../public/shortage.js';
 import { requireThat } from './problem.mjs';
 import { evaluateForecast,forecast } from '../public/forecast.js';
 import { projectPulse } from '../public/pulse.js';
 import { hash } from 'node:crypto';
 
+// Detect accidental changes to new rows. Legacy records remain readable.
+function seal(row) {
+  return JSON.stringify({...row,checksum:hash('sha256',JSON.stringify(row))});
+}
+function decode(value) {
+  const row=JSON.parse(value);
+  const {checksum,...fields}=row;
+  if('challenger' in fields||checksum!==undefined)
+    requireThat(checksum===hash('sha256',JSON.stringify(fields)),'Check forecast record integrity.',409);
+  return row;
+}
+
 const prefix='forecast:v1:';
 export function forecastRegister(db,site,login,command,load,clock=Date.now()) {
   const rows=()=>db.prepare("SELECT value FROM settings WHERE key GLOB 'forecast:v1:*' ORDER BY key").all()
-    .map(r=>JSON.parse(r.value));
+    .map(r=>decode(r.value));
   const write=db.prepare('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)');
   if(command) {
     requireThat(command.login===login,'Manager session changed.',403);
@@ -20,6 +33,11 @@ export function forecastRegister(db,site,login,command,load,clock=Date.now()) {
         result=projectPulse(s,feed,workflow);
         prediction=forecast(s,result,feed.now);
       } catch {requireThat(false,'Plan validation failed. Reload and check the sources.',409);}
+      let shadow;
+      if(!feed.equipmentDisabled && workflow.inbound?.supplierHistory) {
+        const risk=shortageWatch(s,result,feed.now,workflow.inbound.supplierHistory);
+        if(risk?.orders&&!risk.unknown.length) shadow=risk;
+      }
       const plan=hash('sha256',JSON.stringify(s));
       let count=db.prepare("SELECT count(*) n FROM settings WHERE key GLOB 'forecast:v1:*'").get().n;
       for(const order of prediction.orders) {
@@ -28,7 +46,7 @@ export function forecastRegister(db,site,login,command,load,clock=Date.now()) {
         const key=prefix+id;
         const old=db.prepare('SELECT value FROM settings WHERE key=?').get(key);
         if(old) {
-          const previous=JSON.parse(old.value);
+          const previous=decode(old.value);
           requireThat(previous.plan===plan && previous.basis===command.basis && previous.site===site,
             'Order already has a frozen forecast. Keep the original for scoring.',409);
           continue;
@@ -37,7 +55,9 @@ export function forecastRegister(db,site,login,command,load,clock=Date.now()) {
         const jobs=result.base.jobs.filter(j=>j.order===id);
         const sites=[...new Set(jobs.map(j=>j.site))];
         const noticeSeq=result.changes.filter(c=>jobs.some(j=>j.draws.some(d=>d.lot===c.lot))).map(c=>c.seq);
-        write.run(key,JSON.stringify({id,site,facility:sites.length===1?sites[0]:'Network',noticeSeq,plan,basis:command.basis,login,start:s.start,qty:order.qty,
+        const challenger=shadow?{model:shadow.model,late:order.qty-shadow.orders.find(x=>x.id===id).after,
+          evidence:hash('sha256',JSON.stringify(shadow.lots))}:null;
+        write.run(key,seal({challenger,id,site,facility:sites.length===1?sites[0]:'Network',noticeSeq,plan,basis:command.basis,login,start:s.start,qty:order.qty,
           issued:new Date(feed.now).toISOString(),due:new Date(order.due).toISOString(),
           forecast:order.qty-order.onTime,actual:null,observed:null}));
       }
@@ -52,7 +72,8 @@ export function forecastRegister(db,site,login,command,load,clock=Date.now()) {
         evaluateForecast({...identity,orders:[order],asOf:Date.parse(item.issued)},
           {...identity,orders:[{...order,onTime:command.onTime}],observedAt:clock});
       } catch {requireThat(false,'Delivery not due or quantity invalid.',409);}
-      write.run(prefix+item.id,JSON.stringify({...item,actual:item.qty-command.onTime,observed:new Date(clock).toISOString(),
+      const {checksum,...frozen}=item;
+      write.run(prefix+item.id,seal({...frozen,actual:item.qty-command.onTime,observed:new Date(clock).toISOString(),
         reporter:login,evidence:command.evidence.trim()}));
     }
   }

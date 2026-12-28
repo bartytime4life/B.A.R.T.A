@@ -95,7 +95,7 @@ async function startDesk(source=null) {
     if(data.demo) context=executiveScene(0);
     else if(source) {
       const {feed,workflow}=await deskGet('/api/pulse');
-      context={basis:workflow.executionBasis,s:source,r:projectPulse(source,feed,workflow),now:feed.now,equipmentDisabled:feed.equipmentDisabled};
+      context={supplierHistory:workflow.inbound?.supplierHistory,basis:workflow.executionBasis,s:source,r:projectPulse(source,feed,workflow),now:feed.now,equipmentDisabled:feed.equipmentDisabled};
     }
     if(ticket===exEpoch) drawDesk(data,context);
   } catch(e) {
@@ -108,7 +108,7 @@ async function startDesk(source=null) {
 }
 function drawDesk(data,ctx) {
   deskRoot.dataset.account=data.login??'';
-  let step=0,model=executiveModel(data,ctx),view=exerciseData&&data.transfers?'Transfers':'Overview',selected='',query='',depth=1;
+  let step=0,model=executiveModel(data,ctx),view=exerciseData&&data.transfers?'Transfers':exerciseData&&data.watch?'Prevention':'Overview',selected='',query='',depth=1;
   let proposal=null;
   const transport=exerciseData?offlineRegister():null;
   const tabs=['Overview','Production','Integration','History','Prevention','Decisions','Facilities','Evidence','Recovery','Execution','Transfers',...(data.demo?['Replay','30-day lab']:[]),'Suite','Briefing'];

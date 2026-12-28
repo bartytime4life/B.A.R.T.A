@@ -1,3 +1,4 @@
+import {supplierHistory} from './lib/supplier-history.mjs';
 import {stockProof} from './lib/custody-stock.mjs';
 import {custodyRegister} from './lib/custody.mjs';
 import {registerRuns,runDemand} from './lib/run-register.mjs';
@@ -45,7 +46,7 @@ const files = new Map([['/sign',['sign.html','text/html']], ['/sign.js',['sign.j
   ['/recovery-worker.js',['recovery-worker.js','text/javascript']],
   ['/recovery-view.js',['recovery-view.js','text/javascript']],
   ['/history.css',['history.css','text/css']],
-  ...['custody','run-events','run-floor','production-cost','fabric-view','fabric-lab','history-model','history-view','history-sample','reliability','weather','prevent','prevent-worker','backtest','month','execution','execution-board','execution-outcomes','execution-replay'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']]),
+  ...['shortage','custody','run-events','run-floor','production-cost','fabric-view','fabric-lab','history-model','history-view','history-sample','reliability','weather','prevent','prevent-worker','backtest','month','execution','execution-board','execution-outcomes','execution-replay'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']]),
   ['/execution.css',['execution.css','text/css']],
   ['/executive',['executive.html','text/html']],
   ['/executive.css',['executive.css','text/css']],
@@ -172,6 +173,12 @@ export function buildServer(config) {
       if(config.supply) {
         try { inbound={lines:openLines(snapshot),history:supply.read()}; }
         catch { throw new Problem('Check Purchasing feed and notice history.',409); }
+        try {
+          const history=supplierHistory(snapshot,today);
+          const key=(vendor,item,unit)=>JSON.stringify([vendor,item,unit]);
+          const open=new Set(inbound.lines.map(l=>key(l.vendor,l.item,l.unit)));
+          if(history) inbound.supplierHistory={...history,profiles:history.profiles.filter(p=>open.has(key(p.vendor,p.part,p.unit)))};
+        } catch { inbound.supplierHistory=null; }
       }
       return {executionBasis:executionBasis(snapshot,inbound?.history??null,equipment),inbound,site:{site:site.site,time_zone},today,feeds:{desk:feeds.desk,shipping:feeds.shipping},sales};
     }

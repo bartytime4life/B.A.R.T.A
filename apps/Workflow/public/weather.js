@@ -1,3 +1,4 @@
+import {shortageWatch,sampleSupplyHistory,shadowScore} from './shortage.js';
 import { prevent } from './prevent.js';
 import { recoveryDefaults } from './optimizer.js';
 import { backtestPanel } from './backtest.js';
@@ -13,12 +14,59 @@ export function weatherPanel(parent,ctx,data,prediction,handoff,trace) {
     const el=add(add(p,'label',label+' '),'input');
     el.type='number';el.min=0;el.max=max;el.step=1;el.required=true;el.value=value??'';return el;
   };
+  function showPair(node,rows) {
+    const x=shadowScore(rows);
+    node.textContent=x?'Paired orders '+x.n+' · mean absolute error in late units · schedule '+x.base.toFixed(2)+' · stress '+x.stress.toFixed(2)+' · stress bias '+x.bias.toFixed(2)+' (positive means overprediction)':'No matured forecast pairs yet.';
+  }
   const header=box(parent,'mast');
   add(header,'small',data.demo?'SYNTHETIC / PLANNING EXERCISE':'MANAGER / SNAPSHOT');
   add(header,'h3','Business Weather Map');
   add(header,'p','Trace supply risk to customer deadlines. Estimates use the attached schedule and entered costs. No failure probabilities are inferred.');
   if(ctx) {
     add(header,'p','As of '+new Date(ctx.now).toISOString()+' · through '+new Date(prediction.through).toISOString());
+    const watch=box(parent);
+    add(watch,'h3','Supplier shortage watch');
+    let risk;
+    try {risk=shortageWatch(ctx.s,ctx.r,ctx.now,data.demo?sampleSupplyHistory(ctx.now):ctx.supplierHistory);}
+    catch {risk=null;}
+    if(!risk?.orders) add(watch,'p','No estimate. Check verified Purchasing history and confirmed lots. Each match needs five completed orders and an update within 180 days.');
+    if(risk?.unknown.length) add(watch,'p','Incomplete coverage · unchanged lots with insufficient evidence · '+risk.unknown.join(', '));
+    if(risk?.orders) {
+      add(watch,'small',(data.demo?'FICTIONAL HISTORY':'PURCHASING')+' / SUPPLIER-P75-V1 · '+risk.excluded+' closed lines excluded');
+      add(watch,'h3',risk.exposed+' additional units at risk across '+risk.orders.filter(o=>o.lost).length+' orders');
+      add(watch,'p','On-time units · current schedule '+risk.baseline+' · stressed network '+risk.stress+' · stressed home facilities only '+risk.home);
+      add(watch,'p','Test the 75th percentile of historical delays together. Later notices take precedence. This is a timing scenario, not a probability.');
+      if(ctx.equipmentDisabled) add(watch,'p','Equipment feed disabled. Outages unknown. Scenario excluded from scoring.');
+      const cards=box(watch,'grid');
+      for(const l of risk.lots) {
+        const card=box(cards);
+        add(card,'strong',l.site+' · '+l.part+' · '+l.po);
+        add(card,'p',l.vendor+' · '+l.late+' of '+l.n+' late · 75th percentile +'+l.days+' days');
+        add(card,'p',l.stress===l.current?'Already covered by current timing':l.stress>ctx.s.horizon?'Beyond planning window':'Moves to minute '+l.stress);
+        const details=add(card,'details');
+        add(details,'summary','Comparable orders');
+        add(details,'p',l.orders.join(', ')+' · latest update '+new Date(l.latest).toISOString());
+      }
+      for(const d of risk.deficits) add(watch,'p',d.site+' · '+d.part+' first short '+new Date(Date.parse(ctx.s.start)+60000*d.first).toISOString()+' · peak gap '+d.peak+' against original work');
+      for(const o of risk.orders.filter(o=>o.before!==o.after))
+        add(watch,'p',o.id+' · '+o.before+' → '+o.after+' of '+o.qty+' on time · due '+new Date(Date.parse(ctx.s.start)+60000*o.due).toISOString());
+      const price=field(watch,'Contribution per exposed unit · whole USD',data.demo?125:null);
+      const amount=add(watch,'p');
+      price.oninput=()=>amount.textContent='Gross contribution exposed · '+usd(price.validity.valid?price.valueAsNumber*100*risk.exposed:null)+' · assumes uniform margin, excludes recovery costs and offsetting gains.';
+      price.oninput();
+      add(watch,'p','Confirm timing with Purchasing. Compare interventions below using the current plan. This scenario cannot authorize a change.');
+      if(data.demo) {
+        const trial=box(watch,'row'),entries=risk.orders.map(o=>field(trial,o.id+' simulated on time',null,o.qty));
+        const score=add(watch,'p');
+        for(const el of entries) el.oninput=()=>score.textContent='';
+        click(watch,'Score fictional delivery',()=>{
+          if(entries.some(el=>!el.reportValidity())) return;
+          showPair(score,risk.orders.map((o,i)=>({qty:o.qty,issued:ctx.s.start,due:new Date(Date.parse(ctx.s.start)+60000*o.due).toISOString(),
+            observed:new Date(Date.parse(ctx.s.start)+60000*ctx.s.horizon).toISOString(),forecast:o.qty-o.before,
+            challenger:{model:risk.model,late:o.qty-o.after},actual:o.qty-entries[i].valueAsNumber})));
+        });
+      }
+    }
     const sites=box(parent,'grid');
     for(const site of ctx.s.sites) {
       const cell=box(sites);
@@ -128,10 +176,17 @@ export function weatherPanel(parent,ctx,data,prediction,handoff,trace) {
       if(!res.ok) throw Error(reply.error);
       msg.textContent='First redispatch forecast per order · reported outcomes require dispatch evidence. Check entries before saving. Records are permanent.';
       if(ctx) click(list,'Freeze order forecasts',()=>refresh({action:'save',basis:ctx.basis,source:ctx.s}));
+      showPair(add(list,'p'),reply.history);
       if(reply.history.length) backtestPanel(list,reply.history);
       for(const h of reply.history) {
         const item=box(list);
         add(item,'strong',h.id+' / '+h.forecast+' of '+h.qty+' predicted late');
+        if(h.challenger) {
+          add(item,'p',h.challenger.model+' · '+h.challenger.late+' predicted late under stress');
+          const proof=add(item,'details');
+          add(proof,'summary','Frozen scenario evidence');
+          add(proof,'p','SHA-256 · '+h.challenger.evidence);
+        }
         add(item,'p','Issued '+h.issued+' · due '+h.due);
         if(h.actual!=null) add(item,'p','Reported late '+h.actual+' · '+h.reporter+' / '+h.evidence);
         else if(Date.parse(h.due)<=Date.now()) {

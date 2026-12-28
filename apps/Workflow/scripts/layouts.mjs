@@ -354,6 +354,7 @@ async function exercise(width, height) {
         assert.equal(await desk.evaluate(()=>document.documentElement.scrollWidth),width);
         await press('4 Staff absence');
         await press('Prevention');
+        await desk.getByText('Supplier shortage watch',{exact:true}).waitFor();
         await desk.getByText('Cost of waiting',{exact:true}).waitFor();
         assert.equal(await desk.locator('.wx-line').count(),8);
         await desk.getByLabel('Ask about a delay').fill('What if we wait 4 hours?');
