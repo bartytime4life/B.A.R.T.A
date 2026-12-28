@@ -4,7 +4,7 @@ import { backup, DatabaseSync } from 'node:sqlite';
 import { mkdtempSync,rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { executionRegister,executionBasis } from '../lib/execution-store.mjs';
+import { executionRegister,executionBasis,closedContext } from '../lib/execution-store.mjs';
 import { Board } from '../lib/board.mjs';
 import { Accounts } from '../lib/accounts.mjs';
 import { openBoard } from '../lib/storage.mjs';
@@ -45,6 +45,8 @@ test('retry, stale reviewer, delegation and competing reservations',t=>{
   assert.equal(run({...done,version:3,action:'verify'},'robin')[0].tasks[0].state,'verified');
   const [closed]=run({action:'close',id:'A',version:4,actualUnits:9,actualCents:32000,evidence:'dispatch'});
   assert.ok(outcomeReport(closed).verified);
+  assert.deepEqual(closedContext(db,env.site,[{basis:'b'}]),[]);
+  assert.equal(closedContext(db,env.site,[{basis:'a'}])[0].cost,32000);
   assert.equal(db.prepare('SELECT count(*) n FROM tasks').get().n,0);
   assert.equal(db.prepare("SELECT count(*) n FROM settings WHERE key GLOB 'execution:v1:revision:*'").get().n,6);
 });

@@ -1,3 +1,4 @@
+import {siteDate} from './report.mjs';
 import {shortageWatch} from '../public/shortage.js';
 import { requireThat } from './problem.mjs';
 import { evaluateForecast,forecast } from '../public/forecast.js';
@@ -57,7 +58,9 @@ export function forecastRegister(db,site,login,command,load,clock=Date.now()) {
         const noticeSeq=result.changes.filter(c=>jobs.some(j=>j.draws.some(d=>d.lot===c.lot))).map(c=>c.seq);
         const challenger=shadow?{model:shadow.model,late:order.qty-shadow.orders.find(x=>x.id===id).after,
           evidence:hash('sha256',JSON.stringify(shadow.lots))}:null;
-        write.run(key,seal({challenger,id,site,facility:sites.length===1?sites[0]:'Network',noticeSeq,plan,basis:command.basis,login,start:s.start,qty:order.qty,
+        const sale=workflow.sales.find(x=>x.id===id);
+        const scope={item:sale.item,day:sale.due,from:siteDate(s.zone,new Date(feed.now)),zone:s.zone};
+        write.run(key,seal({scope,challenger,id,site,facility:sites.length===1?sites[0]:'Network',noticeSeq,plan,basis:command.basis,login,start:s.start,qty:order.qty,
           issued:new Date(feed.now).toISOString(),due:new Date(order.due).toISOString(),
           forecast:order.qty-order.onTime,actual:null,observed:null}));
       }

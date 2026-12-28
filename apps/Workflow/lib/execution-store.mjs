@@ -28,6 +28,25 @@ function overlaps(decision,others) {
   return [...conflicts];
 }
 
+function checkedHeads(db,site) {
+  return db.prepare("SELECT key,value FROM settings WHERE key GLOB 'execution:v1:head:*' ORDER BY key").all().map(row=>{
+    const {receipt,...entry}=JSON.parse(row.value);
+    requireThat(receipt===digest(entry)&&entry.site===site&&row.key===prefix+'head:'+entry.decision.id,
+      'Decision history needs review.',409);
+    return {...entry,receipt};
+  });
+}
+
+// The basis identifies a shared snapshot, never an order-level allocation.
+export function closedContext(db,site,history) {
+  const bases=new Set(history.map(x=>x.basis));
+  return checkedHeads(db,site).filter(x=>x.decision.state==='closed'&&bases.has(x.basis))
+    .map(({basis,decision:d,receipt})=>({basis,receipt,id:d.id,title:d.title,
+      approved:d.history.findLast(e=>e.action==='approve')?.at,closed:d.history.at(-1).at,
+      owners:[...new Set(d.tasks.map(t=>t.owner))],goal:d.goal,reported:d.actualUnits,
+      projected:d.projectedCents,cost:d.actualCents}));
+}
+
 // Run within Board.transaction for every POST. No GET creates tasks or edits
 // decisions. A changed source renders the stored approval ineffective.
 export function executionRegister(db,{site,basis,people,login,demo,now=new Date().toISOString()},command=null) {
@@ -35,12 +54,7 @@ export function executionRegister(db,{site,basis,people,login,demo,now=new Date(
   requireThat(!command?.expectedLogin||command.expectedLogin===login,'Session changed. Reload before recording work.',403);
   requireThat(!command || !Object.hasOwn(command,'simulate') || demo,'Simulation is limited to demo mode.',403);
   requireThat(people.includes(login)&&people.includes(actor),'Active manager required.',403);
-  const items=db.prepare("SELECT key,value FROM settings WHERE key GLOB 'execution:v1:head:*' ORDER BY key").all().map(row=>{
-    const {receipt,...entry}=JSON.parse(row.value);
-    requireThat(receipt===digest(entry)&&entry.site===site&&row.key===prefix+'head:'+entry.decision.id,
-      'Decision history needs review.',409);
-    return {...entry,receipt};
-  });
+  const items=checkedHeads(db,site);
   function view(item) {
     const d=structuredClone(item.decision);
     d.receipt=item.receipt;
