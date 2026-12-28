@@ -67,8 +67,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The iPad test is paused, because GitHub often has no Mac free for it. Add iPad here to bring it back.
-        device: [macOS, iPhone]
+        # The macOS and iPad tests are paused, because GitHub often has no Mac free. Add them here to bring them back.
+        device: [iPhone]
     steps:
       - uses: actions/checkout@v4
         with:
