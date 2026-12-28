@@ -85,6 +85,9 @@ test("Simulator Safari on " + device, async (t) => {
   ];
   let progress = "none";
   let ready = false;
+  let opens = 0;
+  let visits = 0;
+  let started = false;
   const [app] = server.listeners("request");
   server.removeListener("request", app);
   server.on("request", async (req, res) => {
@@ -104,6 +107,10 @@ test("Simulator Safari on " + device, async (t) => {
     }
     if (req.url === "/ready") {
       if (req.method === "POST") ready = true;
+      else {
+        visits++;
+        if (started) console.log("Late readiness page", device);
+      }
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       return res.end(req.method === "POST" ? "" : readyPage);
     }
@@ -162,12 +169,16 @@ test("Simulator Safari on " + device, async (t) => {
   const deadline = Date.now() + 480000;
   while (!ready) {
     assert.ok(Date.now() < deadline, "Safari never became ready");
+    opens++;
     await open(origin + "/ready").catch((err) =>
       console.log("Safari is not ready:", err.message),
     );
     for (let i = 0; i < 60 && !ready; i++) await sleep(500);
   }
-  console.log("Safari ready", device);
+  // A request that timed out can still open its page later, over the app.
+  for (let i = 0; i < 120 && visits < opens; i++) await sleep(500);
+  console.log("Safari ready", device, `(${visits} of ${opens} pages opened)`);
+  started = true;
   await open(url);
   const timer = setTimeout(
     () => result.reject(Error("Timed out waiting for " + steps[0])),
