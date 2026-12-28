@@ -1,3 +1,4 @@
+import {valuePanel} from './value.js';
 import {runCostCheck} from './run-events.js';
 import {productionReview,sampleRun} from './production-cost.js';
 import { executiveCapabilities } from './capabilities.js';
@@ -53,6 +54,12 @@ export function fabricView(parent,data) {
         for(const p of j.lines) add(trace,'p','#'+p.entry+' · '+p.code+' '+p.kind+' · '+cash(p.kind==='Revenue'?-p.cents:p.cents));
         for(const gap of j.gaps) add(cell,'p',gap);
       }
+      if(v.value) {
+        valuePanel(panel,v.value.history);
+        add(panel,'h3','Review recovery allocation');
+        add(panel,'p','Only link a decision dedicated to this whole order. Confirm delivery, production evidence and all journal lines. A shared snapshot alone cannot establish attribution.');
+        if(!v.value.rows.length) add(panel,'p','No eligible matches. Check frozen forecast, approved decision, complete floor run, delivery evidence and Ledger coverage.');
+      }
       const production=box(panel);
       add(production,'h3','Production cost review');
       add(production,'p','Reconcile run costs to existing journal lines. Scrap and rework are included in the total. Collection status is separate.');
@@ -82,6 +89,30 @@ export function fabricView(parent,data) {
             add(line,'span',name+' · '+cash(value));
           }
           add(card,'p','Included quality costs · '+cash(r.scrapCost)+' scrap · '+cash(r.reworkCost)+' rework');
+          for(const x of r.lines.filter(x=>x.kind==='maintenance'))
+            add(card,'p',x.unit+' · '+x.quantity+' · '+cash(x.cents)+' maintenance cost included. Lost output value unknown.');
+          if(r.matched&&v.value) for(const candidate of v.value.rows.filter(c=>c.job===r.job&&c.run===r.id)) {
+            const section=add(card,'details');
+            add(section,'summary',candidate.decision+' · '+candidate.title+' · reported recovery '+cash(candidate.reportedCost));
+            add(section,'p',candidate.order+' · '+candidate.owners.join(', ')+' · approved '+candidate.approved+' · '+candidate.actual+' late');
+            const checks=candidate.expenses.map(p=>{
+              const label=add(section,'label',p.key+' · '+cash(p.cents)+' ');
+              const check=add(label,'input');check.type='checkbox';
+              return {check,key:p.key};
+            });
+            const reason=add(add(section,'label','Allocation evidence reference '),'input');
+            reason.maxLength=200;reason.required=true;
+            const confirm=add(add(section,'label','I verified exclusive allocation to this order '),'input');
+            confirm.type='checkbox';confirm.required=true;
+            const note=add(section,'p');
+            button(section,'Record reviewed allocation',()=>{
+              if(!confirm.reportValidity()||!reason.reportValidity()) return;
+              const postings=checks.filter(x=>x.check.checked).map(x=>x.key);
+              if(!postings.length){note.textContent='Choose the recovery lines.';return;}
+              request('economics',null,{order:candidate.order,decision:candidate.decision,token:candidate.token,
+                reason:reason.value,postings,previous:v.value.history.at(-1)?.checksum??''});
+            });
+          }
           for(const issue of r.issues) add(card,'p',issue);
           const trace=add(card,'details');add(trace,'summary','Inspect resource evidence');
           for(const x of r.lines) add(trace,'p',x.ref+' · '+x.quantity+' '+x.unit+' · '+cash(x.cents)+
@@ -263,7 +294,7 @@ export function fabricView(parent,data) {
   attachment.onchange=()=>{file=null;drain=false;request();};
   const observer=new MutationObserver(()=>{if(!parent.isConnected){clearTimeout(watch);observer.disconnect();}});
   observer.observe(document.body,{childList:true,subtree:true});
-  async function request(action=null,reason=null) {
+  async function request(action=null,reason=null,allocation=null) {
     if(busy||!parent.isConnected) return;
     busy=true;clearTimeout(watch);controls.inert=true;
     try {
@@ -272,7 +303,7 @@ export function fabricView(parent,data) {
         file=JSON.parse(await attachment.files[0].text());
       }
       const res=await fetch('/api/fabric',action?{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({action,reason,login:data.login,version:view.version,token:view.token,file:['preview','stage'].includes(action)?(file?.ar??file):action==='economics'?file:null})}:{cache:'no-store'});
+        body:JSON.stringify({action,reason,allocation,login:data.login,version:view.version,token:view.token,file:['preview','stage'].includes(action)?(file?.ar??file):action==='economics'?file:null})}:{cache:'no-store'});
       const next=await res.json();
       if(res.ok) view=next;
       if(!res.ok) throw Error(next.error||'Refresh the workspace.');

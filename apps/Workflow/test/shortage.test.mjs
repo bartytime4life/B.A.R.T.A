@@ -1,3 +1,7 @@
+import {executionRegister} from '../lib/execution-store.mjs';
+import {financialReview} from '../lib/value-register.mjs';
+import {floorExercise} from '../public/run-floor.js';
+import {registerRuns} from '../lib/run-register.mjs';
 import {backup,DatabaseSync} from 'node:sqlite';
 import {tmpdir} from 'node:os';
 import {mkdtempSync,rmSync} from 'node:fs';
@@ -90,6 +94,30 @@ test('server freezes both estimates before outcomes and scores the same evidence
       event('demand_signal',id,{kind:'sale',status:'fulfilled',item:item.scope.item,due_date:item.scope.day,
         qty:18,fulfilled_qty:18,shipments:['SH-1001','SH-1002'],returns:[]},asOf)]};
     assert.deepEqual(shadowScore(reconcile(frozen,feedCopy,asOf)),{n:1,base:4,stress:0,bias:0});
+    // Reuse the same frozen order through approval, floor receipt and allocation.
+    const stamp=n=>new Date(start+n*60000).toISOString();
+    const decide=(login,version,action,extra={})=>board.transaction(()=>executionRegister(db,
+      {site,basis:'a',people:['lead','peer'],login,demo:false,now:stamp(version+1)},
+      {action,id:'REC',basis:'a',version,...extra}));
+    decide('lead',0,'propose',{title:'Expedite',source:id,goal:16,projectedCents:25000,limitCents:32000,
+      expires:stamp(300),tasks:[{id:'work',title:'Review',team:'Operations',owner:'lead',due:stamp(90),minutes:10,depends:[]}]});
+    decide('peer',1,'approve');decide('lead',2,'complete',{task:'work',evidence:'reviewed'});
+    decide('peer',3,'verify',{task:'work',evidence:'confirmed'});
+    decide('lead',4,'close',{actualUnits:null,actualCents:30000,evidence:'Approved freight expense'});
+    const events=floorExercise(),plan=events[0].fields;
+    Object.assign(plan,{demand:id,units:18});
+    events[8].fields.good=12;events.at(-1).fields.units=18;
+    const delta=start-events[0].at;events[1].fields.until+=delta;
+    for(const [version,e] of events.entries()) board.transaction(()=>registerRuns(db,site,'lead',[{...plan,status:'confirmed'}],
+      {...e,login:'lead',site,version},e.at+delta));
+    const view={productionRuns:registerRuns(db,site,'lead',[]).runs,economics:{asOf:siteDate(source.zone,new Date(asOf)),
+      results:[{job:17,demand:id,sale:plan.sale,profit:43000,cost:142000,revenue:185000,balance:0,invoices:['INV-73'],gaps:[],
+        lines:[{entry:74,code:'5000',kind:'Expense',cents:112000},{entry:75,code:'6200',kind:'Expense',cents:30000}]}]}};
+    feedCopy.site.currency='USD';
+    const review=cmd=>board.transaction(()=>financialReview(db,feedCopy,'lead',view,cmd,asOf));
+    const [eligible]=review().rows;
+    const [saved]=review({order:id,decision:'REC',previous:'',token:eligible.token,reason:'freight reference',postings:['75/6200']}).history;
+    assert.deepEqual([saved.actual,saved.profit,saved.reportedCost-saved.projected],[4,43000,5000]);
   } finally {copy.close();}
 
   workflow.inbound.supplierHistory.profiles[0].days=0;
