@@ -34,6 +34,7 @@ import { Board } from './lib/board.mjs';
 import { configuration } from './lib/config.mjs';
 import { demoSnapshot } from './lib/demo.mjs';
 import { Problem, requireThat } from './lib/problem.mjs';
+import {taskView,taskResponses,sealSales} from './lib/task-view.mjs';
 import {observer} from './lib/observer.mjs';
 import { readSite, readSnapshot } from './lib/reader.mjs';
 import { digestOf, readReport, siteDate } from './lib/report.mjs';
@@ -135,12 +136,13 @@ export function buildServer(config) {
     }
   } catch (error) { db.close(); throw error; }
 
+  const taskResponse=taskResponses(taskView(db,board));
   const watch=!demo&&site?observer(db,board,root,site):null;
   // Read every feed, then bring the task list up to date with it.
   let cache, cachedAt = 0;
   function records(fresh = false, projection = false, equipment = null) {
     if (!site) return { site:null, today:siteDate('UTC'), feeds:{}, sales:[] };
-    if (cache && (demo || (!fresh && Date.now() - cachedAt < 5000))) return cache;
+    if (cache && (demo || (!fresh && Date.now() >= cachedAt && Date.now() - cachedAt < 5000))) return cache;
     cache = null;
     let snapshot, found;
     try {
@@ -194,7 +196,7 @@ export function buildServer(config) {
       }
       return {executionBasis:executionBasis(snapshot,inbound?.history??null,equipment),inbound,site:{site:site.site,time_zone},today,feeds:{desk:feeds.desk,shipping:feeds.shipping},sales};
     }
-    cache = { site:{ site:site.site, name, time_zone }, today, feeds, sales:work.sales };
+    cache = { site:{ site:site.site, name, time_zone }, today, feeds, sales:sealSales(work.sales) };
     cachedAt = Date.now();
     return cache;
   }
@@ -476,15 +478,18 @@ export function buildServer(config) {
       if (!post && ['/api/state','/api/refresh'].includes(route)) {
         const data = records(route === '/api/refresh');
         const team = accounts.list();
-        return send({ ...data, user, demo:!!demo, links:config.links, duties, since:since ?? null,
-          pages:Object.fromEntries(Object.entries(kinds).map(([k, { page }]) => [k, page ?? null])), tasks:board.list(), papers:board.papers(),
+        const {payload,tag}=taskResponse({ ...data, user, demo:!!demo, links:config.links, duties, since:since ?? null,
+          pages:Object.fromEntries(Object.entries(kinds).map(([k, { page }]) => [k, page ?? null])), papers:board.papers(),
           templates:templates(db), tokens, external,
           notifications:user.role !== 'manager' ? null : { enabled:!!mail,
             mapped:team.filter(u => mail && Object.hasOwn(mail.recipients,u.login)).map(u => u.login),
             ...db.prepare("SELECT count(*) pending, count(*) FILTER (WHERE json_extract(value,'$.attempts')>0) failed FROM settings WHERE key GLOB 'mail:*'").get() },
           people:team.filter(u => u.active && u.role !== 'viewer').map(({ login, duties }) => ({ login, duties })),
           team:user.role === 'manager' ? team : [],
-          recovery:user.role === 'manager' && !demo ? accounts.recovery(user.login) : null });
+          recovery:user.role === 'manager' && !demo ? accounts.recovery(user.login) : null },demo?null:accounts.sessions.get(key),req.headers['x-workflow-tasks'],route==='/api/refresh');
+        if(tag) res.setHeader('X-Workflow-Tasks',tag);
+        res.writeHead(200,{...headers,'Content-Type':'application/json; charset=utf-8'});
+        return res.end(payload);
       }
       if (!post && /^\/api\/papers\/[1-9]\d{0,14}$/.test(route)) {
         const [entry] = board.papers(Number(route.split('/').pop()));
