@@ -431,3 +431,45 @@ function readFeeds(path, site) {
   const books = feeds.ledger.state === 'verified' ? readBooks(path, site) : null;
   return { site, feeds, events, ...(books && { books }) };
 }
+
+// Observation only. Reuse the full reader's path, manifest, identity and
+// schema rules. A cursor is never permission to approve cached records.
+export function observePublisher(root,expected,module) {
+  const {path,site}=openSite(root);
+  check(isDeepStrictEqual(site,expected)&&ownership.modules.includes(module),'Publisher or site changed.');
+  const out=join(path,'outbox'),dir=join(out,module);
+  check(stat(out)?.isDirectory()&&stat(dir)?.isDirectory(),'Publisher directory unavailable.');
+  const pathOfManifest=join(dir,'manifest.json');
+  const stamp=file=>{
+    const s=lstatSync(file,{bigint:true});
+    check(s.isFile(),'Publisher file unavailable.');
+    return [s.dev,s.ino,s.size,s.mtimeNs,s.ctimeNs].join(':');
+  };
+  const before=stamp(pathOfManifest);
+  check(stat(pathOfManifest).size<=4194304,'Manifest exceeds observer budget.');
+  const manifest=parse(decode(readFile(pathOfManifest)));
+  const batches=listBatches(manifest,site,module,new Set(readdirSync(dir).filter(n=>n.endsWith('.jsonl'))));
+  const entries=batches.map(b=>{
+    const file=join(dir,b.name);
+    check(b.bytes<=8388608&&b.records<=10000&&stat(file)?.size===b.bytes,'Check batch size or split publication.');
+    return {...b,stamp:stamp(file)};
+  });
+  function stable() {
+    check(stamp(pathOfManifest)===before,'Publisher changed during observation.');
+  }
+  stable();
+  return {entries,stable,visit(batch,revisions,accept) {
+    check(entries.includes(batch),'Unexpected batch.');
+    const file=join(dir,batch.name),body=readFile(file);
+    check(body.length===batch.bytes&&hash('sha256',body)===batch.sha256,'Batch checksum mismatch.');
+    const source=decode(body),lines=source.replace(/\n$/,'').split('\n');
+    check(!source.includes('\r')&&lines.length===batch.records,'Batch framing mismatch.');
+    for(const line of lines) {
+      const event=parse(line);
+      validateEvent(event,site,module,batch.type,revisions);
+      accept(event);
+    }
+    check(stamp(file)===batch.stamp,'Batch changed during observation.');
+    stable();
+  }};
+}
