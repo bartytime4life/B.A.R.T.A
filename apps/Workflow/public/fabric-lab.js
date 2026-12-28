@@ -52,6 +52,13 @@ export function fabricAsk(view,q) {
   if(!x) return 'ERROR · Enter a question.';
   if(/password|salary|payroll|personal/.test(x)) return 'DENY · Private fields excluded.';
   if(/backup|recoverable|restor/.test(x)) return 'ABSTAIN · No verified restore exercise is attached to this workspace.';
+  if(/publisher|applications.*behind|quarantin|observation/.test(x)) {
+    const state=view.observer;
+    if(!state?.feeds.some(f=>f.at||f.failures)) return 'ABSTAIN · No publisher observations. Open Publisher monitor.';
+    return 'ANSWER · '+(state.running?'Watching':'Stopped')+' · Last samples only, not approval. '+
+      state.feeds.map(f=>f.id+' · '+f.state+' · batches waiting '+(f.pending??'unknown')+
+        (f.at?' · last success '+new Date(f.at).toISOString():'')+(f.reason?' · '+f.reason:'')).join(' / ');
+  }
   if(/reconsider|outdated|review first|affected/.test(x)) {
     if(!view.value?.checks) return 'ABSTAIN · Attach the current Ledger job snapshot to check prior reviews.';
     const issues=view.value.checks.filter(c=>!['VERIFIED','SUPERSEDED'].includes(c.state));

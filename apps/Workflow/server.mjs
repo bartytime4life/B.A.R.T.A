@@ -31,6 +31,7 @@ import { Board } from './lib/board.mjs';
 import { configuration } from './lib/config.mjs';
 import { demoSnapshot } from './lib/demo.mjs';
 import { Problem, requireThat } from './lib/problem.mjs';
+import {observer} from './lib/observer.mjs';
 import { readSite, readSnapshot } from './lib/reader.mjs';
 import { digestOf, readReport, siteDate } from './lib/report.mjs';
 import { duties, kinds } from './lib/steps.mjs';
@@ -128,6 +129,7 @@ export function buildServer(config) {
     }
   } catch (error) { db.close(); throw error; }
 
+  const watch=!demo&&site?observer(db,board,root,site):null;
   // Read every feed, then bring the task list up to date with it.
   let cache, cachedAt = 0;
   function records(fresh = false, projection = false, equipment = null) {
@@ -298,6 +300,22 @@ export function buildServer(config) {
         const run=()=>registerRuns(db,site.site,user.login,orders,input,Date.now(),config.crew,pulse);
         return send(post?board.transaction(run):run());
       }
+      if (route==='/api/observer') {
+        requireThat(watch&&user.role==='manager','Configured manager required.',403);
+        if(post) {
+          const before=watch.status();
+          requireThat(input.login===user.login&&input.version===before.version,'Refresh publisher controls.',409);
+          if(input.action==='start') {
+            requireThat(!before.running&&[5000,15000,60000].includes(input.interval),'Check interval or refresh.',409);
+            watch.start(user.login,input.interval,()=>accounts.current(key)?.role==='manager');
+          } else if(input.action==='stop') watch.stop();
+          else {
+            requireThat(input.action==='inspect'&&before.feeds.some(f=>f.id===input.id),'Choose a publisher.',400);
+            watch.tick(input.id,Date.now(),true);
+          }
+        }
+        return send(watch.status());
+      }
       if (route==='/api/fabric') {
         requireThat(!demo && site && user.role==='manager','Configured manager required.',403);
         const snapshot=readSnapshot(root);
@@ -466,7 +484,7 @@ export function buildServer(config) {
   }, 5 * 60_000).unref();
   server.trainingBusy = tests.busy;
   if (!demo) enableBackup(db, home, server);
-  server.once('close', () => { delivery.close(); clearInterval(follow); tests.dispose(); db.close(); });
+  server.once('close', () => { watch?.stop(); delivery.close(); clearInterval(follow); tests.dispose(); db.close(); });
   return server;
 }
 
