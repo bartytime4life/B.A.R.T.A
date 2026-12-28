@@ -1,3 +1,4 @@
+import {valuePanel} from './value.js';
 import {learningPanel} from './learning.js';
 import {shortageWatch,sampleSupplyHistory,shadowScore} from './shortage.js';
 import { prevent } from './prevent.js';
@@ -178,6 +179,8 @@ export function weatherPanel(parent,ctx,data,prediction,handoff,trace) {
       msg.textContent='First redispatch forecast per order · reported outcomes require dispatch evidence. Check entries before saving. Records are permanent.';
       if(ctx) click(list,'Freeze order forecasts',()=>refresh({action:'save',basis:ctx.basis,source:ctx.s}));
       if(reply.learning) learningPanel(box(list),reply.learning);
+      valuePanel(list,reply.values);
+      if(reply.valueError) add(list,'p',reply.valueError);
       if(reply.learningError) add(list,'p',reply.learningError);
       add(list,'h3','Manager reports');
       showPair(add(list,'p'),reply.history);
