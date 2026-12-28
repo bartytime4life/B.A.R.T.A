@@ -54,3 +54,18 @@ get('play').onclick=()=>{
   timer=setInterval(()=>{const n=Math.min(365,+get('cut').value+7);get('cut').value=n;draw();if(n===365) stop();},350);
 };
 form.oninput();run();
+
+let position=0;
+function showReceipt(n) {
+  position=n;
+  const row=replay.receipts[n],count=replay.total-row.remaining;
+  get('bar').max=replay.total;get('bar').value=count;
+  get('checkpoint').textContent=(row.complete?'CURRENT':row.action.toUpperCase())+' · '+count+' of '+replay.total+
+    ' mirrored revisions · '+row.applied+' added · transaction '+(n+1)+' / '+replay.receipts.length;
+  get('proof').textContent='Progress SHA-256 · '+row.progress;
+  get('next').disabled=row.complete;
+}
+get('rewind').onclick=()=>showReceipt(0);
+get('next').onclick=()=>showReceipt(position+1);
+get('jump').onclick=()=>showReceipt(replay.receipts.length-1);
+showReceipt(0);

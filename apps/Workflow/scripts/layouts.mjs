@@ -400,6 +400,11 @@ async function exercise(width, height) {
         await desk.getByText(/Matched physical issues · FIFO .550.00/).waitFor();
         assert.equal(await desk.evaluate(()=>document.documentElement.scrollWidth),width);
         await desk.screenshot({path:out+'production-'+suffix+width+'.png',fullPage:true});
+        await desk.getByLabel('Shift scenario').selectOption('Shift handoff');
+        await press('Finish shift');
+        await desk.getByText(/Handoff from Simulated shift · 0 units/).waitFor();
+        await desk.getByText(/60.0 min · OP-21 on M-1, OP-33 on M-3/).waitFor();
+        assert.equal(await desk.evaluate(()=>document.documentElement.scrollWidth),width);
         await press('Transfers');
         await desk.getByText('2 quarantined · 4 in transit',{exact:true}).waitFor();
         await press('Reconcile example');
@@ -549,8 +554,12 @@ async function exercise(width, height) {
       await lab.getByLabel('Include historical results').check();
       await lab.getByText(/HISTORICAL REPLAY/).waitFor();
       assert.equal(await lab.locator('details').count(),10);
+      const labStart=Date.now();
       await lab.setContent(yearLab());
       await lab.getByText('Held for review',{exact:true}).waitFor();
+      console.log('SYNC UI width',width,'generation and first result ms',Date.now()-labStart);
+      await lab.getByText('Final receipt',{exact:true}).click();
+      await lab.getByText(/CURRENT · 3327 of 3327/).waitFor();
       await lab.locator('[name=returns]').fill('100');
       await lab.getByText('Run scenario',{exact:true}).click();
       await lab.getByText(/ABSTAIN · no confirmed cohort/).waitFor();

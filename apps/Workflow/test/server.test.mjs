@@ -44,8 +44,9 @@ function workspace(t) {
         if (issued) cookie = issued.split(';')[0];
         let text = '';
         for await (const part of res.setEncoding('utf8')) text += part;
-        assert.equal(res.statusCode, status, path + ' ' + text.slice(0,200));
-        return { body:res.headers['content-type'].startsWith('application/json') ? JSON.parse(text) : text, issued, headers:res.headers };
+        if(Array.isArray(status)) assert.ok(status.includes(res.statusCode),path+" "+res.statusCode);
+        else assert.equal(res.statusCode, status, path + ' ' + text.slice(0,200));
+        return { status:res.statusCode, body:res.headers['content-type'].startsWith('application/json') ? JSON.parse(text) : text, issued, headers:res.headers };
       };
     };
   }
@@ -700,4 +701,29 @@ test('manager register binds a published Sales reference and survives a retried 
   await again('/api/login',manager);
   assert.equal((await again(api,cmd)).body.runs[0].logs.length,1);
   await again(api,{...cmd,reason:'Changed'},409);
+});
+
+test('two managers compete for the same checkpoint and read one consistent result',async t=>{
+  const open=await workspace(t).start(),a=open(),b=open(),api='/api/fabric';
+  const other={login:'second',password:'another synthetic password'};
+  await a('/api/setup',manager);
+  await a('/api/team',{...other,role:'manager',duties:[]});
+  await b('/api/login',other);
+  const entries=[[a,manager.login],[b,other.login]];
+  const requests=await Promise.all(entries.map(async ([client,login])=>{
+    const {body:v}=await client(api,{action:'preview',login,version:0});
+    return {action:'stage',token:v.token,login,version:0};
+  }));
+  const responses=await Promise.all(entries.map(([client],i)=>client(api,requests[i],[200,409])));
+  assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
+  const winner=requests[responses.findIndex(r=>r.status===200)].login;
+  const samples=[];
+  for(let i=0;i<25;i++) await Promise.all([a,b,a,b].map(async client=>{
+    const start=performance.now(),{body:v}=await client(api);
+    samples.push(performance.now()-start);
+    assert.equal(v.queue.reviewer,winner);
+    assert.equal(v.version,1);
+  }));
+  samples.sort((a,b)=>a-b);
+  console.log('SYNC HTTP 100 demo reads, concurrency 4, p50/p95 ms',samples[49],samples[94]);
 });

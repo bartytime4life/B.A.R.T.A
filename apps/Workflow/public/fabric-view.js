@@ -28,11 +28,18 @@ export function fabricView(parent,data) {
       const readiness=box(body);
       add(readiness,'h3','Enterprise readiness · manager review');
       add(readiness,'p','Publisher coverage · '+v.feeds.filter(f=>f.state==='verified').length+' / '+v.feeds.length+
-        ' verified feeds · '+v.orders.length+' orders · '+v.findings.length+' findings');
+        ' verified feeds · '+(v.orderCount??v.orders.length)+' orders · '+v.findings.length+' findings');
       add(readiness,'p','Checkpoint · '+(v.current?'CURRENT':v.stale?'STALE':'REVIEW REQUIRED')+
         ' · '+(v.checkpoint?.at??'No completed checkpoint'));
       add(readiness,'p','Runtime availability, installed versions and last successful restore · unknown');
-      if(v.orders.length>100) add(readiness,'p','Review capacity exceeded. Import is blocked above 100 orders.');
+      add(readiness,'p','Review page · '+(v.page+1)+' / '+Math.max(1,Math.ceil(v.orderCount/100))+' · up to 100 revisions per transaction');
+      if(v.queue) {
+        const age=Date.now()-Date.parse(v.queue.at);
+        add(readiness,'p','Queue age at refresh · '+(Number.isFinite(age)&&age>=0?Math.floor(age/1000)+' seconds':'unknown'));
+        const progress=add(readiness,'progress');progress.max=Math.max(1,v.queue.total);progress.value=v.queue.total-v.queue.remaining;
+        progress.setAttribute('aria-label','Checkpoint processing');
+        add(readiness,'p','Staged by '+v.queue.reviewer+' · '+v.queue.at+' · '+v.pending+' new revisions waiting · '+(v.stale?'Source changed':v.paused?'Paused':'Resumable'));
+      }
       const duty=add(add(readiness,'label','Work by responsible role '),'select');
       for(const role of ['All',...new Set(v.findings.map(f=>f.resolver))]) add(duty,'option',role);
       const tasks=add(readiness,'div');
@@ -260,7 +267,7 @@ export function fabricView(parent,data) {
       for(const problem of d.problems) add(cell,'p',problem);
     }
     if(!v.orders.length) add(body,'p','No eligible demand signals. Check publisher coverage.');
-    if(v.orders.length>100) add(body,'p','Showing first 100 orders. Narrow the source before reviewing mappings.');
+    if(v.orderCount>100) add(body,'p','Order page '+(v.page+1)+' · review every page before staging. Invoice schedule covers this page.');
     if(v.payableLines?.length) {
       const pay=box(body);
       add(pay,'h3','Supplier invoices · three-way quantity review');
@@ -309,12 +316,12 @@ export function fabricView(parent,data) {
     }
     day.oninput=()=>{resolved=false;render();};render();return;
   }
-  const attachment=add(add(controls,'label','Customer receipts · v1, Ledger v2 or job snapshot JSON '),'input');
+  const attachment=add(add(controls,'label','Customer receipts · v1, Ledger v2, multipart v3 or job snapshot JSON '),'input');
   attachment.type='file';attachment.accept='.json';
   attachment.onchange=()=>{file=null;drain=false;request();};
   const observer=new MutationObserver(()=>{if(!parent.isConnected){clearTimeout(watch);observer.disconnect();}});
   observer.observe(document.body,{childList:true,subtree:true});
-  async function request(action=null,reason=null,allocation=null) {
+  async function request(action=null,reason=null,allocation=null,page=0) {
     if(busy||!parent.isConnected) return;
     busy=true;clearTimeout(watch);controls.inert=true;
     try {
@@ -323,14 +330,14 @@ export function fabricView(parent,data) {
         file=JSON.parse(await attachment.files[0].text());
       }
       const res=await fetch('/api/fabric',action?{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({action,reason,allocation,login:data.login,version:view.version,token:view.token,file:['preview','stage'].includes(action)?(file?.ar??file):action==='economics'?file:null})}:{cache:'no-store'});
+        body:JSON.stringify({action,page,reason,allocation,login:data.login,version:view.version,token:view.token,file:['preview','stage'].includes(action)?(file?.ar??file):action==='economics'?file:null})}:{cache:'no-store'});
       const next=await res.json();
       if(res.ok) view=next;
       if(!res.ok) throw Error(next.error||'Refresh the workspace.');
       if(!parent.isConnected) return;
       draw(view);actions.replaceChildren();
       status.textContent=view.token?'Preview only · inspect all invoice mappings before staging.':view.queue?
-        view.queue.remaining+' revisions remain in the reviewed batch.':'Automatic synchronization off · '+data.site;
+        view.queue.remaining+' source positions remain in the reviewed batch.':'Automatic synchronization off · '+data.site;
       button(actions,'Refresh',()=>{drain=false;request();});
       if(!view.queue) {
         drain=false;
@@ -342,7 +349,9 @@ export function fabricView(parent,data) {
         }
         if(view.current&&attachment.files.length&&!view.token) button(actions,'Review job snapshot',()=>request('economics'));
         button(actions,'Preview changes',()=>request('preview'));
-        if(view.token&&!view.blocked.length&&(view.pending||view.changed||!view.current)&&view.orders.length<=100)
+        if(view.token&&view.page+1<view.pages)
+          button(actions,'Review next 100 orders',()=>request('preview',null,null,view.page+1));
+        else if(view.token&&!view.blocked.length&&(view.pending||view.changed||!view.current))
           button(actions,'Stage reviewed batch',()=>request('stage'));
       } else {
         button(actions,view.paused?'Resume':'Pause',()=>{drain=false;request(view.paused?'resume':'pause');});

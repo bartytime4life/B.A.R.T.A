@@ -303,7 +303,7 @@ export function buildServer(config) {
         const snapshot=readSnapshot(root);
         requireThat(snapshot.site.site===site.site,'Check workspace identity.',409);
         const run=()=>{
-          const view=fabric(db,snapshot,user.login,input);
+          const view=fabric(db,snapshot,user.login,input,true);
           if(view.economics) {
             view.productionRuns=registerRuns(db,site.site,user.login,[]).runs;
             view.value=financialReview(db,snapshot,user.login,view,input.allocation);
