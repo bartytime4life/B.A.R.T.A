@@ -1,3 +1,4 @@
+import {custodyPanel} from './custody.js';
 import {runFloor} from './run-floor.js';
 import { fabricView } from './fabric-view.js';
 import { historyView } from './history-view.js';
@@ -107,10 +108,10 @@ async function startDesk(source=null) {
 }
 function drawDesk(data,ctx) {
   deskRoot.dataset.account=data.login??'';
-  let step=0,model=executiveModel(data,ctx),view='Overview',selected='',query='',depth=1;
+  let step=0,model=executiveModel(data,ctx),view=exerciseData&&data.transfers?'Transfers':'Overview',selected='',query='',depth=1;
   let proposal=null;
   const transport=exerciseData?offlineRegister():null;
-  const tabs=['Overview','Production','Integration','History','Prevention','Decisions','Facilities','Evidence','Recovery','Execution',...(data.demo?['Replay','30-day lab']:[]),'Suite','Briefing'];
+  const tabs=['Overview','Production','Integration','History','Prevention','Decisions','Facilities','Evidence','Recovery','Execution','Transfers',...(data.demo?['Replay','30-day lab']:[]),'Suite','Briefing'];
   const scenes=[
     'Check the original plan. Six units already miss their commitment.',
     'PO-51 slips by 72 hours. Trace the material to customer orders.',
@@ -337,6 +338,7 @@ function drawDesk(data,ctx) {
       }
       jump('Execution');
     },trace);
+    if(view==='Transfers') custodyPanel(p,data);
     if(view==='Execution') {
       if(exerciseData) ex(p,'p','Offline practice · Decisions stay in this tab until you reload.');
       executionBoard(p,{login:data.login||'alex',demo:data.demo,transport,proposal});

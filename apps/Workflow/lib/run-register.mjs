@@ -1,3 +1,4 @@
+import {custodyStockGate} from './custody.mjs';
 import {enforceCrew} from './crew.mjs';
 import {hash} from 'node:crypto';
 import {runStep} from '../public/run-events.js';
@@ -51,6 +52,8 @@ export function registerRuns(db,site,login,orders,cmd=null,now=Date.now(),policy
   requireThat(!rows.length||now>=JSON.parse(rows.at(-1).value).event.at,'Server clock precedes the last event.',409);
   const event={site,login,id,key,action,fields,reason,at:now,seq:version+1,previous,request};
   const preview=enforceCrew(policy,site,action,link,event,pulse,runs);
+  if(preview||action==='plan'||['clear','start','output','inspect'].includes(action))
+    custodyStockGate(db,site,(preview??event.fields.crew??r?.crew)?.stock);
   if(preview) return {...view(),preview:{...preview,demand:fields.demand}};
   if(r?.crew?.proof&&action==='pause') {
     try {

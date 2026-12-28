@@ -397,6 +397,11 @@ async function exercise(width, height) {
         await desk.getByText(/Matched physical issues · FIFO .550.00/).waitFor();
         assert.equal(await desk.evaluate(()=>document.documentElement.scrollWidth),width);
         await desk.screenshot({path:out+'production-'+suffix+width+'.png',fullPage:true});
+        await press('Transfers');
+        await desk.getByText('2 quarantined · 4 in transit',{exact:true}).waitFor();
+        await press('Reconcile example');
+        await desk.getByText('9 consumed · 1 loss · 10 accounted for',{exact:true}).waitFor();
+        assert.equal(await desk.evaluate(()=>document.documentElement.scrollWidth),width);
         await press('Integration');
         const evidenceChoice=desk.getByLabel('Production evidence');
         await desk.getByText(/142.00 per good unit/).waitFor();
