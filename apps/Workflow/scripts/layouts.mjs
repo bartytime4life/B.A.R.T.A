@@ -10,7 +10,7 @@ import { once } from 'node:events';
 import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import { mkdirSync, readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { twinDemo } from './twin-demo.mjs';
@@ -588,6 +588,23 @@ async function exercise(width, height) {
       await lab.getByText('$700.00',{exact:true}).waitFor();
       await lab.locator('#proof').evaluate(el=>el.parentElement.open=true);
       assert.equal(await lab.evaluate(()=>document.documentElement.scrollWidth),width);
+      if(existsSync(new URL('../../Operations/order-inbox.mjs',import.meta.url))) {
+        const {recoveryLab}=await import('./recovery-lab.mjs');
+        await lab.setContent(await recoveryLab());
+        await lab.getByText('Recover acknowledgement',{exact:true}).waitFor();
+        await lab.getByRole('button',{name:'Recover existing receipt'}).click();
+        await lab.getByText('Review 3 acknowledged',{exact:true}).waitFor();
+        await lab.getByRole('button',{name:'Older backup'}).click();
+        await lab.getByText('Restore mismatch',{exact:true}).waitFor();
+        await lab.getByRole('button',{name:'Compare matched copies'}).click();
+        await lab.getByText('Matched copies verified',{exact:true}).waitFor();
+        await lab.getByLabel('Restart Workflow after').selectOption('0');
+        await lab.getByRole('button',{name:'Receiver offline'}).click();
+        await lab.getByRole('button',{name:'Replay approved retry'}).click();
+        await lab.getByText('Review 2 acknowledged',{exact:true}).waitFor();
+        assert.equal(await lab.evaluate(()=>document.documentElement.scrollWidth),width);
+        console.log('Recovery lab replay passed',width);
+      }
     } finally {await lab.close();}
     assert.deepEqual(errors, []);
   } finally { await page.close(); server.close(); server.closeAllConnections(); }

@@ -749,7 +749,7 @@ test('publisher observation is manager only, opt-in, conflict checked and stoppe
 
 test('manager-only staged delivery uses the same approval and current checkpoint gates',async t=>{
   const {transfer}=await import('../public/order-review.js');
-  const open=await workspace(t).start(),lead=open(),viewer=open(),api='/api/ledger-upload',journal='/api/order-journal';
+  const {start}=workspace(t),open=await start({WORKFLOW_ORDER_RECOVERY:'1'}),lead=open(),viewer=open(),api='/api/ledger-upload',journal='/api/order-journal';
   await lead('/api/setup',manager);
   const person={login:'audit',role:'viewer',duties:[],password:'fictional audit password'};
   await lead('/api/team',person);await viewer('/api/login',person);
@@ -768,5 +768,29 @@ test('manager-only staged delivery uses the same approval and current checkpoint
   const {body:v}=await lead(journal,{login,demand,action:'inspect'});
   assert.equal(v.evidence.balance,10000);
   const {body:r}=await lead(journal,{login,demand,action:'record',token:v.token});
+  const channel='/api/order-delivery',payload={login,demand,action:'status'};
+  await viewer(channel,payload,403);
+  if(existsSync(new URL('../../Operations/order-inbox.mjs',import.meta.url))) {
+    const {body:before}=await lead(channel,payload);
+    assert.equal(before.mode,'Awaiting approval');
+    const queue={...payload,action:'queue',token:before.token};
+    const competing=await Promise.all([lead(channel,queue,[200,409]),lead(channel,queue,[200,409])]);
+    assert.deepEqual(competing.map(x=>x.status).sort(),[200,409]);
+    const {body:queued}=await lead(channel,payload);
+    const {body:sent}=await lead(channel,{...payload,action:'deliver',token:queued.token});
+    assert.equal(sent.mode,'Acknowledged');
+    const fresh=(await start({WORKFLOW_ORDER_RECOVERY:'1'}))();
+    await fresh('/api/login',manager);
+    assert.deepEqual((await fresh(channel,payload)).body,sent);
+    for(const concurrent of [1,5,10,25,50,100]) {
+      const samples=await Promise.all(Array.from({length:concurrent},async()=>{
+        const start=performance.now();
+        assert.equal((await fresh(channel,payload)).body.ack,sent.ack);
+        return performance.now()-start;
+      }));
+      samples.sort((a,b)=>a-b);
+      console.log('Recovery status requests',concurrent,'p50 p95 p99 ms',...[.5,.95,.99].map(p=>samples[Math.ceil(concurrent*p)-1]));
+    }
+  }
   assert.equal(r.history.length,1);
 });

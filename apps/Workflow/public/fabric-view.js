@@ -72,7 +72,7 @@ export function fabricView(parent,data) {
           if(r.ok) observer=await r.json();
         } catch { /* Ask abstains without evidence. */ }
       }
-      let journal;
+      let journal,delivery;
       const ids=question.toUpperCase().split(/[^A-Z0-9-]/).filter(id=>/^DS-[0-9]{4,9}$/.test(id));
       if(!data.demo&&ids.length===1&&/journal|booked result|order balance/i.test(question)&&!/password|salary|payroll|personal/i.test(question)) {
         try {
@@ -81,7 +81,14 @@ export function fabricView(parent,data) {
           if(r.ok) journal=(await r.json()).evidence;
         } catch { /* Abstain without a current checkpoint. */ }
       }
-      if(question===q.value) response.textContent=fabricAsk({...v,observer,journal},question);
+      if(!data.demo&&ids.length===1&&/operations receipt|delivery recovery/i.test(question)&&!/password|salary|payroll|personal/i.test(question)) {
+        try {
+          const r=await fetch('/api/order-delivery',{method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({login:data.login,demand:ids[0],action:'status'})});
+          if(r.ok) delivery=await r.json();
+        } catch { /* No receiver evidence. */ }
+      }
+      if(question===q.value) response.textContent=fabricAsk({...v,observer,journal,delivery},question);
     };
     if(v.economics||data.demo) {
       const e=v.economics??economicsSample();

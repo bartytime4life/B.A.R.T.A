@@ -64,9 +64,11 @@ test('qualified crew, reserve, consume, hold and receive with repeat-safe cost e
   assert.ok(!JSON.stringify(read()).includes('person'));
 });
 test('secondary station and lot conflicts rollback and cancellation releases reservations',t=>{
-  const {slots,save,send,plan}=example(t);plan(1);
+  const {slots,save,send,plan,preview}=example(t);plan(1);
+  assert.throws(()=>preview(2),/overlap/);
   assert.throws(()=>plan(2),/overlap/);
   slots[1].stations.pop();save();
+  assert.throws(()=>preview(2),/Insufficient/);
   assert.throws(()=>plan(2),/Insufficient/);
   send('cancel');assert.equal(plan(2).runs.length,2);
 });

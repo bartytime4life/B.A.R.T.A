@@ -185,3 +185,7 @@ Open Orders → Operations Pulse, load the snapshot and expand Review supplier E
 Set `WORKFLOW_CREW_POLICY` to the absolute path of a private JSON policy on the Workflow host. Restart Workflow and use Executive → Production → Check crew and lot. Omit this setting to retain the original manager-recorded single-operator pilot. A blank or unreadable setting blocks new managed assignments. Do not change modes mid-run.
 
 Use only a trusted local Training database with read-only permissions. Keep the policy, personnel mappings and database outside the repository, published folders and backups exposed to other users. The Workflow host needs access to sensitive records. Restrict this option to approved hosts and test with isolated workspaces first. Review role courses, the full shift window, equipment release, restrictions and stock independently. Reservations and consumption are local projections. No stock or payroll transactions are posted. The policy contract and synthetic examples are in the Workflow source guide at docs/research/crew-planning.md.
+
+## Order recovery pilot
+
+`WORKFLOW_ORDER_RECOVERY` defaults off. In an isolated synthetic workspace only, set it to `1` and restart to allow managers to transfer reviewed order evidence to the adjacent Operations module. No background delivery. Workflow home must be private. Include both workflow.sqlite and operations-reviews.sqlite in a matched recovery copy. See [Order recovery](research/order-recovery.md) before testing. Do not enable on a live workspace.

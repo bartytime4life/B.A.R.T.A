@@ -84,6 +84,26 @@ export function orderReview(parent,login,version,refresh) {
       const pre=el(detail,'pre',JSON.stringify(row,null,2));pre.style.whiteSpace='pre-wrap';pre.style.overflowWrap='anywhere';
     }
   }
+  async function recovery(action='status',token) {
+    const v=await api('order-delivery',{action,demand:demand.value.trim(),login,upload:active,token});
+    out.replaceChildren();
+    el(out,'h4','Operations review · '+v.mode);
+    el(out,'p','Review '+v.review+' · queued '+(v.queued??'none')+' · attempts '+v.attempts);
+    el(out,'p','Evidence only. An acknowledgement confirms receipt of a review, never customer acceptance or an instruction to move stock or money.');
+    const controls=el(out,'div');controls.className='row';
+    const next=(label,a)=>button(controls,label,()=>recovery(a,v.token));
+    if(v.mode==='Awaiting approval') next('Queue reviewed evidence','queue');
+    if(['Queued','Retry required'].includes(v.mode)) next('Check and deliver to Operations','deliver');
+    if(v.mode==='Recover acknowledgement') next('Recover existing receipt','recover');
+    if(['Queued','Retry required','Quarantined','Superseded'].includes(v.mode)) next('Withdraw undelivered review','withdraw');
+    if(v.mode==='Restore mismatch') el(out,'p','Stop delivery. Compare matched Workflow and Operations backups and their receipt histories.');
+    if(v.mode==='Quarantined') el(out,'p','Check publisher revisions, totals and receiver availability before withdrawing and reviewing again.');
+    for(const e of v.events.slice().reverse()) {
+      const d=el(out,'details');el(d,'summary',e.at+' · '+e.action+' · review '+e.review);
+      const body=el(d,'pre',JSON.stringify(e,null,2));body.style.whiteSpace='pre-wrap';body.style.overflowWrap='anywhere';
+    }
+  }
+  button(choices,'Operations recovery',()=>recovery());
   button(choices,'Inspect order',()=>inspect('inspect'));
   button(choices,'Replay history',()=>inspect('history'));
   return {active:()=>active,detach};

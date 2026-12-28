@@ -1,3 +1,4 @@
+import {delivery} from './lib/order-delivery.mjs';
 import {inspectValues} from './lib/freshness.mjs';
 import {financialReview,valueHistory} from './lib/value-register.mjs';
 import {reconcile} from './lib/reconcile.mjs';
@@ -321,6 +322,27 @@ export function buildServer(config) {
       if (route==='/api/ledger-upload') {
         requireThat(!demo&&site&&user.role==='manager','Configured manager required.',403);
         return send(board.transaction(()=>upload(db,site.site,user.login,input,fabricVersion(db,site.site))));
+      }
+      if (route==='/api/order-delivery') {
+        requireThat(post&&!demo&&site&&user.role==='manager','Configured manager required.',403);
+        requireThat(config.orderRecovery,'Local Operations review is disabled.',409);
+        requireThat(input.login===user.login&&typeof input.demand==='string'&&/^DS-[0-9]{4,9}$/.test(input.demand),'Check demand ID.');
+        let receiver;
+        try {
+          const {openInbox}=await import('../Operations/order-inbox.mjs');
+          requireThat(accounts.current(key)?.role==='manager','Refresh manager access.',403);
+          receiver=openInbox(home,root);
+        } catch {throw new Problem('Operations review store unavailable. Check installation and recovery copies.',409);}
+        try {
+          const channel=delivery(db,board,site.site,input.demand,receiver);
+          if(input.action==='status') return send(channel.status());
+          const fresh=['queue','deliver'].includes(input.action);
+          const snapshot=fresh?readSnapshot(root):null;
+          if(fresh) requireThat(snapshot.site.site===site.site,'Check workspace identity.',409);
+          const file=fresh&&input.upload?upload(db,site.site,user.login,{action:'load',login:user.login,id:input.upload},
+            fabricVersion(db,site.site),true):null;
+          return send(channel.act(user.login,input,snapshot,file));
+        } finally { receiver.close(); }
       }
       if (route==='/api/order-journal') {
         requireThat(post&&!demo&&site&&user.role==='manager','Configured manager required.',403);

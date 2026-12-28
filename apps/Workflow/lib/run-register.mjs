@@ -1,7 +1,7 @@
 import {custodyStockGate} from './custody.mjs';
 import {enforceCrew} from './crew.mjs';
 import {hash} from 'node:crypto';
-import {runStep} from '../public/run-events.js';
+import {runStep,checkReservation} from '../public/run-events.js';
 import {requireThat} from './problem.mjs';
 import {salesOrder} from '../src/sales.mjs';
 
@@ -54,6 +54,10 @@ export function registerRuns(db,site,login,orders,cmd=null,now=Date.now(),policy
   const preview=enforceCrew(policy,site,action,link,event,pulse,runs);
   if(preview||action==='plan'||['clear','start','output','inspect','handoff'].includes(action))
     custodyStockGate(db,site,(preview??event.fields.crew??r?.crew)?.stock);
+  if(action==='previewCrew') {
+    try {checkReservation(runs,{facility:preview.facility,crew:preview});}
+    catch(error) {requireThat(false,error.message,409);}
+  }
   if(preview) return {...view(),preview:{...preview,demand:fields.demand}};
   if(r?.crew?.proof&&action==='pause') {
     try {
