@@ -51,6 +51,13 @@ export function fabricAsk(view,q) {
   const x=q.trim().toLowerCase();
   if(!x) return 'ERROR · Enter a question.';
   if(/password|salary|payroll|personal/.test(x)) return 'DENY · Private fields excluded.';
+  if(/backup|recoverable|restor/.test(x)) return 'ABSTAIN · No verified restore exercise is attached to this workspace.';
+  if(/reconsider|outdated|review first|affected/.test(x)) {
+    if(!view.value?.checks) return 'ABSTAIN · Attach the current Ledger job snapshot to check prior reviews.';
+    const issues=view.value.checks.filter(c=>!['VERIFIED','SUPERSEDED'].includes(c.state));
+    return 'ANSWER · '+issues.length+' held at Ledger cutoff '+view.economics.asOf+' · latest reviews compared with current evidence. '+
+      issues.slice(0,5).map(c=>c.order+' v'+c.version+' · '+c.owner+' · '+c.reason).join(' / ');
+  }
   if(/pending|queue|waiting/.test(x)) return 'Queue · '+view.pending+' revisions awaiting review or delivery.';
   if(/offline|stale|health|trust|sync/.test(x)) return view.current&&!view.blocked.length?
     'Checkpoint matches loaded evidence. Inspect publication dates for freshness.':'Review required · '+(view.blocked[0]??'Check pending records and source coverage.');

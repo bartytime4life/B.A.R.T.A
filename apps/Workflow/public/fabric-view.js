@@ -24,6 +24,26 @@ export function fabricView(parent,data) {
       [data.demo?'Received':'Checkpoint',data.demo?v.accepted:v.current?'Current':'Review']]){
       const tile=box(metrics);add(tile,'small',label);add(tile,'b',value);
     }
+    if(!data.demo) {
+      const readiness=box(body);
+      add(readiness,'h3','Enterprise readiness · manager review');
+      add(readiness,'p','Publisher coverage · '+v.feeds.filter(f=>f.state==='verified').length+' / '+v.feeds.length+
+        ' verified feeds · '+v.orders.length+' orders · '+v.findings.length+' findings');
+      add(readiness,'p','Checkpoint · '+(v.current?'CURRENT':v.stale?'STALE':'REVIEW REQUIRED')+
+        ' · '+(v.checkpoint?.at??'No completed checkpoint'));
+      add(readiness,'p','Runtime availability, installed versions and last successful restore · unknown');
+      if(v.orders.length>100) add(readiness,'p','Review capacity exceeded. Import is blocked above 100 orders.');
+      const duty=add(add(readiness,'label','Work by responsible role '),'select');
+      for(const role of ['All',...new Set(v.findings.map(f=>f.resolver))]) add(duty,'option',role);
+      const tasks=add(readiness,'div');
+      duty.onchange=()=>{
+        tasks.replaceChildren();
+        const rows=v.findings.filter(f=>!duty.selectedIndex||f.resolver===duty.value);
+        add(tasks,'p',rows.length+' findings · showing up to ten');
+        for(const f of rows.slice(0,10)) add(tasks,'p',f.resolver+' · '+f.title+' · '+f.refs.join(', '));
+      };
+      duty.onchange();
+    }
     if(v.staged){const details=add(body,'details','','card');add(details,'summary','Staged mappings · reviewed by '+v.queue.reviewer+' · '+v.queue.at);for(const r of v.staged) add(details,'p',(r.sale??'Ledger')+' → '+r.demand+' → '+r.invoice+' · '+cash(r.totalCents)+' · '+r.payments.map(x=>x.id+' '+cash(x.cents)).join(', '));}
     if(v.checkpoint) add(body,'p','Last completed batch · '+v.checkpoint.at+' · '+v.checkpoint.count+' revisions');
     if(v.blocked.length||v.stale) {
@@ -55,7 +75,7 @@ export function fabricView(parent,data) {
         for(const gap of j.gaps) add(cell,'p',gap);
       }
       if(v.value) {
-        valuePanel(panel,v.value.history);
+        valuePanel(panel,v.value.history,v.value.checks??[]);
         add(panel,'h3','Review recovery allocation');
         add(panel,'p','Only link a decision dedicated to this whole order. Confirm delivery, production evidence and all journal lines. A shared snapshot alone cannot establish attribution.');
         if(!v.value.rows.length) add(panel,'p','No eligible matches. Check frozen forecast, approved decision, complete floor run, delivery evidence and Ledger coverage.');

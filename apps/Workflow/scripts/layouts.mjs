@@ -1,3 +1,4 @@
+import {yearLab} from './year-lab.mjs';
 import {valueLab} from './value-lab.mjs';
 import { executiveDemo } from './executive-demo.mjs';
 import { recoveryDemo } from './recovery-demo.mjs';
@@ -541,6 +542,18 @@ async function exercise(width, height) {
       await lab.locator('summary').first().click();
       assert.match(await lab.locator('body').innerText(),/16 matching orders.*24 reviewed/);
       assert.match(await lab.locator('body').innerText(),/Hypothetical supplier exposure/);
+      assert.equal(await lab.evaluate(()=>document.documentElement.scrollWidth),width);
+      await lab.setContent(valueLab(true));
+      await lab.getByText(/ABSTAIN · no verified orders/).waitFor();
+      assert.equal(await lab.locator('details').count(),0);
+      await lab.getByLabel('Include historical results').check();
+      await lab.getByText(/HISTORICAL REPLAY/).waitFor();
+      assert.equal(await lab.locator('details').count(),10);
+      await lab.setContent(yearLab());
+      await lab.getByText('Held for review',{exact:true}).waitFor();
+      await lab.locator('[name=returns]').fill('100');
+      await lab.getByText('Run scenario',{exact:true}).click();
+      await lab.getByText(/ABSTAIN · no confirmed cohort/).waitFor();
       assert.equal(await lab.evaluate(()=>document.documentElement.scrollWidth),width);
     } finally {await lab.close();}
     assert.deepEqual(errors, []);

@@ -1,3 +1,4 @@
+import {dependencies,inspectValues} from './freshness.mjs';
 import {hash} from 'node:crypto';
 import {requireThat} from './problem.mjs';
 import {reconcile} from './reconcile.mjs';
@@ -91,5 +92,11 @@ export function financialReview(db,snapshot,login,view,cmd,now=Date.now()) {
     catch {check(!cmd,'Review delivery evidence.');}
   }
   const rows=valueCandidates(history,decisions,outcomes,view.economics,view.productionRuns);
-  return {rows,history:cmd?recordValue(db,site,login,rows,cmd,now):valueHistory(db,site)};
+  const evidence=dependencies(view,outcomes,view.productionRuns,decisions);
+  for(const r of rows) {
+    r.dependencies=evidence(r);
+    r.token=digest([r.token,r.dependencies]);
+  }
+  const reviews=cmd?recordValue(db,site,login,rows,cmd,now):valueHistory(db,site);
+  return {rows,history:reviews,checks:inspectValues(reviews,view,outcomes,view.productionRuns,decisions,rows)};
 }

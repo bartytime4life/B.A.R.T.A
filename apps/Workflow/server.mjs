@@ -1,3 +1,4 @@
+import {inspectValues} from './lib/freshness.mjs';
 import {financialReview,valueHistory} from './lib/value-register.mjs';
 import {reconcile} from './lib/reconcile.mjs';
 import {hash} from 'node:crypto';
@@ -338,6 +339,12 @@ export function buildServer(config) {
             result.learning={rows,digest,checked:new Date(now).toISOString()};
             try { result.learning.decisions=closedContext(db,site.site,result.history); }
             catch { result.learning.decisions=null; }
+            if(result.values?.length&&result.learning.decisions) {
+              try {
+                result.checks=inspectValues(result.values,fabric(db,snapshot,user.login),rows,
+                  registerRuns(db,site.site,user.login,[]).runs,result.learning.decisions);
+              } catch { result.valueError='Refresh unavailable. Review source coverage and register integrity.'; }
+            }
           } catch { result.learningError='Delivery evidence unavailable. Check shared records and coverage.'; }
         }
         return send(result);

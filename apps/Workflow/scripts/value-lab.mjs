@@ -4,7 +4,7 @@ import {valueCandidates,recordValue} from '../lib/value-register.mjs';
 import {openBoard} from '../lib/storage.mjs';
 import {valueFixture} from './value-sample.mjs';
 
-export function valueLab() {
+export function valueLab(held=false) {
   const db=openBoard();let rows=[];
   try {
     for(let i=0;i<25;i++) {
@@ -30,7 +30,7 @@ summary,select,button{cursor:pointer}</style><main><small>OFFLINE EXERCISE / FIC
 <h1>What did recovery cost?</h1><p>24 orders · 25 reviews. Compare review 24 with 25 to replay a corrected invoice for DS-10001. Filter for overruns and expand the supporting records.</p>
 <p>Enter a margin to test supplier exposure. The input changes only the hypothetical amount. The recorded job result stays fixed.</p>
 <section id="lab"></section></main><script type="module">${script}
-valuePanel(document.querySelector('#lab'),${JSON.stringify(rows).replaceAll('<','\\u003c')});
+valuePanel(document.querySelector('#lab'),${JSON.stringify(rows).replaceAll('<','\\u003c')}${held?',[]':''});
 </script></html>`;
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)
