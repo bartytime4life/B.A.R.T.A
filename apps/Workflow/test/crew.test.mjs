@@ -28,8 +28,9 @@ function example(t) {
     start:new Date(now).toISOString(),end:new Date(now+36000000).toISOString(),stations:[station(1),station(2)],
     lot:{sku:'KIT',id:'LOT-1',opening:16,reserve:10,perUnit:2,available:true}};
   const slots=[slot,{...slot,demand:'DS-2',stations:[station(3),station(2)]}];
+  const handoffs=[];
   let resources,pulse;
-  const save=()=>writeFileSync(path,JSON.stringify({version:1,site:'demo',zone:'UTC',workspace:'test',training,slots,resources}));
+  const save=()=>writeFileSync(path,JSON.stringify({version:1,site:'demo',zone:'UTC',workspace:'test',training,slots,resources,handoffs}));
   save();
   const orders=slots.map(x=>({...x,status:'confirmed'}));
   let seq=0;
@@ -41,7 +42,7 @@ function example(t) {
   const preview=n=>send('previewCrew',{demand:'DS-'+n,sale:slot.sale,units:4},n).preview;
   const plan=n=>send('plan',{job:n,demand:'DS-'+n,sale:slot.sale,units:4,approval:preview(n).fingerprint},n);
   function begin() {plan(1);send('clear',{clearance:'review',until:now+36000000});send('start');}
-  return {dir,handles,configure:(a,b)=>{resources=a;pulse=b;save();},db,tr,read,send,plan,preview,slots,save,begin};
+  return {dir,handles,handoffs,configure:(a,b)=>{resources=a;pulse=b;save();},db,tr,read,send,plan,preview,slots,save,begin};
 }
 test('qualified crew, reserve, consume, hold and receive with repeat-safe cost evidence',t=>{
   const {begin,read,send}=example(t);begin();
@@ -133,14 +134,14 @@ test('remaining queue reserves crew and stock once and rejects maintenance confl
 });
 
 import {maintenanceReader} from '../lib/pulse.mjs';
-test('physical release, mid-run outage, renewed clearance and matched Purchasing issue',t=>{
-  const {dir,handles,configure,slots,send,preview,begin,read,save}=example(t);
+for(const relief of [false,true]) test('physical issue after outage with '+(relief?'replacement shift':'renewed clearance'),t=>{
+  const {dir,handles,handoffs,tr,configure,slots,send,preview,begin,read,save}=example(t);
   const purchasing=join(dir,'stock.db'),path=join(dir,'maintenance.db');
   const stock=new DatabaseSync(purchasing),plant=new DatabaseSync(path);
   handles.push(stock,plant);
   stock.exec('CREATE TABLE workspace(id,revision,data)');
   plant.exec('CREATE TABLE desk(id,rev,data)');
-  const availability=[],assets=[{id:'A1',unavailable:false},{id:'A2',unavailable:false}];
+  const availability=[],assets=[{id:'A1',unavailable:false},{id:'A2',unavailable:false},{id:'A3',unavailable:false}];
   const transition=(i,down,at)=>{
     assets[i].unavailable=down;
     availability.push({seq:availability.length+1,v:1,at,asset:assets[i].id,down});
@@ -158,12 +159,14 @@ test('physical release, mid-run outage, renewed clearance and matched Purchasing
       inventory:[{id:'KIT',tracking:'Lot',unit:'each',lots:[batch],balances:{[bin]:qty},onHand:qty}]}));
   };
   for(const i of [0,1]) {transition(i,true,now-100);transition(i,false,now-100);}
-  configure(resources,maintenanceReader(JSON.stringify({path,site:'demo',source:'plant',assets:{A1:'M-1',A2:'M-2'}}),'demo'));
+  configure(resources,maintenanceReader(JSON.stringify({path,site:'demo',source:'plant',assets:{A1:'M-1',A2:'M-2',A3:'M-3'}}),'demo'));
   publish(15);assert.throws(()=>preview(1),/Reconcile/);
   batch.hold=true;publish(16);assert.throws(()=>preview(1),/held/);
   batch.hold=false;publish(16);begin();
+  const earlier=[];
+  if(relief) send('output',{good:2,scrap:0,reworked:0,wh:500},1,now+30000);
   transition(1,true,now+60000);
-  const output={good:4,scrap:1,reworked:0,wh:1000};
+  const output={good:relief?2:4,scrap:1,reworked:0,wh:1000};
   assert.throws(()=>send('output',output,1,now+62000),/Maintenance/);
   transition(1,false,now+120000);
   resources.through=6;resources.reviewedAt=new Date(now+120000).toISOString();save();
@@ -171,20 +174,69 @@ test('physical release, mid-run outage, renewed clearance and matched Purchasing
   send('pause',{},1,now+120000);
   assert.equal(read().runs[0].intervals[0].end,now+60000);
   assert.throws(()=>send('start',{},1,now+120000),/Renew clearance/);
+  if(relief) {
+    transition(2,true,now+120000);transition(2,false,now+120000);
+    resources.through=8;
+    const next={...slots[0],review:'NEXT',after:'OK-1',start:new Date(now+120000).toISOString(),
+      stations:[slots[0].stations[0],slots[1].stations[0]]};
+    handoffs.push(next);save();
+    const review=()=>send('previewHandoff',{},1,now+120000).preview;
+    assert.throws(review,/Reconcile/);
+    earlier.push({sku:'KIT',trace:batch.id,bin,lot:batch.lot,issued:true,job:'USE-4',cost:{fifo:-200,average:-180},
+      delta:-4,time:new Date(now+31000).toISOString()});
+    resources.revision++;publish(12,earlier);save();
+    const approval=review().fingerprint;
+    tr.exec('UPDATE assignments SET passed=NULL WHERE person=3');
+    assert.throws(()=>send('handoff',{approval},1,now+120000),/pass/);
+    tr.exec("UPDATE assignments SET passed='2026-12-02' WHERE person=3");
+    next.start=new Date(now+119000).toISOString();save();
+    assert.throws(()=>send('handoff',{approval},1,now+120000),/Preview/);
+    const cmd={id:'R-1',site:'demo',login:'manager',version:read().version,key:'transfer',reason:'replacement',
+      fields:{approval:review().fingerprint},action:'handoff'};
+    for(let i=0;i<2;i++) send('',{},1,now+120000,cmd);
+    assert.equal(read().runs[0].state,'Planned');
+    assert.throws(()=>send('start',{},1,now+120000),/clearance/);
+  }
   send('clear',{until:now+36000000,clearance:'OK'},1,now+120000);
   send('start',{},1,now+120000);
   assert.throws(()=>send('output',output,1,now+1200000),/15-minute/);
   send('output',output,1,now+180000);
-  const issue={sku:'KIT',trace:batch.id,bin,lot:batch.lot,issued:true,job:'USE-7',cost:{fifo:-500,average:-480},delta:-10,time:new Date(now+180001).toISOString()};
+  const issue={sku:'KIT',trace:batch.id,bin,lot:batch.lot,issued:true,job:relief?'USE-9':'USE-7',cost:{fifo:-500,average:-480},delta:relief?-6:-10,time:new Date(now+180001).toISOString()};
   assert.throws(()=>send('inspect',{},1,now+190000),/Reconcile/);
-  resources.revision++;publish(6,[issue]);
+  resources.revision++;publish(6,[...earlier,issue]);
   assert.throws(()=>send('inspect',{},1,now+190000),/Purchasing changed/);
   resources.reviewedAt=new Date(now+190000).toISOString();save();
-  publish(6,[issue,issue]);assert.throws(()=>send('inspect',{},1,now+190000),/Reconcile/);
-  publish(6,[issue]);
+  publish(6,[...earlier,issue,issue]);assert.throws(()=>send('inspect',{},1,now+190000),/Reconcile/);
+  publish(6,[...earlier,issue]);
   send('inspect',{},1,now+190000);
   send('pass',{ref:'QA'},1,now+190000);
   send('receive',{ref:'FG',lot:'FIN',units:4},1,now+190000);
   assert.equal(read().runs[0].state,'Complete');
+  if(relief) {
+    const r=read().runs[0];
+    assert.deepEqual([r.good,r.scrap,r.consumed,r.wh,r.materials.length],[4,1,10,1500,2]);
+    assert.deepEqual(r.intervals.map(x=>x.team[1].operator),['OP-2','OP-3']);
+    const rows=[...r.materials.map(m=>({ref:m.ref,kind:'material',data:{sku:'KIT',delta:-m.units}})),
+      ...[2,1,1].map((minutes,i)=>({kind:'equipment',data:{asset:'M-'+(i+1),minutes}})),
+      {kind:'energy',data:{wh:1500}},{kind:'labor',data:{hours:8}}];
+    const gaps=()=>runCostCheck(r,{...r,rows},r);
+    assert.deepEqual(gaps(),[]);
+    rows[3].data.minutes++;assert.match(gaps()[0],/machine/);
+  }
   assert.equal(read().runs[0].logs.find(l=>l.action==='inspect').resources.matched,10);
+});
+
+test('each operator gets only their own intervals when a station changes hands',t=>{
+  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+  db.exec('CREATE TABLE runs(id,kind,status,payday,start,end,result,reverses)');
+  const crew=['A','B','C'].map((operator,i)=>({operator,employee:i+1,benefits:0}));
+  const pay=[300,100,200].map((hours,i)=>({employee:i+1,hours,gross:hours*20,employerSs:0,employerMedicare:0,futa:0,suta:0}));
+  db.prepare("INSERT INTO runs VALUES(1,'regular','paid','2026-12-23','2026-12-18','2026-12-22',?,NULL)").run(JSON.stringify(pay));
+  const row={id:'R',job:1,demand:'DS-1',rows:[{kind:'labor',data:{run:1,crew}}]};
+  const work={...row,state:'Complete',crew:{team:[crew[0],crew[2]]},intervals:[
+    {start:now,end:now+3600000,team:crew.slice(0,2)},
+    {start:now+7200000,end:now+14400000,team:[crew[0],crew[2]]}]};
+  const run=()=>allocateCrew({site:'test',asOf:'2026-12-24',zone:'UTC',runs:[row]},db,{site:'test',runs:[work]},()=>{}).get('R');
+  assert.equal(run().hours,600);assert.equal(run().gross,12000);
+  crew.splice(1,1);assert.throws(run);
 });

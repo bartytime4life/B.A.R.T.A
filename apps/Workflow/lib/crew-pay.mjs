@@ -25,13 +25,15 @@ export function allocateCrew(plan,db,register,use) {
     check(register?.site===plan.site&&natural(run)&&run>0&&Array.isArray(crew)&&crew.length);
     const work=register.runs.find(x=>x.id===r.id);
     check(work?.state==='Complete'&&work.crew&&!work.expired&&work.job===r.job&&work.demand===r.demand&&
-      work.crew.team.length===crew.length&&!out.has(r.id));
+      new Set(work.intervals.flatMap(x=>(x.team??work.crew.team).map(t=>t.operator))).size===crew.length&&!out.has(r.id));
     const amount={hours:0,gross:0,employerSs:0,employerMedicare:0,futa:0,suta:0,benefits:0};
     out.set(r.id,amount);
-    const hours=Math.round(work.intervals.reduce((a,x)=>a+x.end-x.start,0)/36000);
-    check(hours>0&&new Set(crew.map(x=>x.operator)).size===crew.length&&typeof plan.zone==='string');
+
+    check(new Set(crew.map(x=>x.operator)).size===crew.length&&typeof plan.zone==='string');
     for(const {operator,employee,benefits} of crew) {
-      check(work.crew.team.some(x=>x.operator===operator)&&natural(employee)&&employee>0&&natural(benefits));
+      const intervals=work.intervals.filter(x=>(x.team??work.crew.team).some(t=>t.operator===operator));
+      const hours=Math.round(intervals.reduce((a,x)=>a+x.end-x.start,0)/36000);
+      check(hours>0&&natural(employee)&&employee>0&&natural(benefits));
       check(!mapped.has(operator)||mapped.get(operator)===employee);
       for(const [other,id] of mapped) check(id!==employee||operator===other);
       mapped.set(operator,employee);
@@ -47,7 +49,7 @@ export function allocateCrew(plan,db,register,use) {
         groups.set(key,{record,pay:{...list[0],benefits},parts:[]});
       }
       const {record,pay,parts}=groups.get(key);
-      check(pay.benefits===benefits&&work.intervals.every(x=>x.end>x.start&&
+      check(pay.benefits===benefits&&intervals.every(x=>x.end>x.start&&
         siteDate(plan.zone,new Date(x.start))>=record.start&&siteDate(plan.zone,new Date(x.end-1))<=record.end));
       parts.push({id:r.id,hours});amount.hours+=hours;
     }

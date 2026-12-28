@@ -397,6 +397,11 @@ async function exercise(width, height) {
         await desk.getByText(/Matched physical issues · FIFO .550.00/).waitFor();
         assert.equal(await desk.evaluate(()=>document.documentElement.scrollWidth),width);
         await desk.screenshot({path:out+'production-'+suffix+width+'.png',fullPage:true});
+        await desk.getByLabel('Shift scenario').selectOption('Shift handoff');
+        await press('Finish shift');
+        await desk.getByText(/Handoff from Simulated shift · 0 units/).waitFor();
+        await desk.getByText(/60.0 min · OP-21 on M-1, OP-33 on M-3/).waitFor();
+        assert.equal(await desk.evaluate(()=>document.documentElement.scrollWidth),width);
         await press('Integration');
         const evidenceChoice=desk.getByLabel('Production evidence');
         await desk.getByText(/142.00 per good unit/).waitFor();
