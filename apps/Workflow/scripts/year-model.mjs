@@ -48,5 +48,5 @@ export function yearModel({seed=73,orders=10000,sites=3,delay=12,outage=4,return
   for(const [i,x] of results.entries()) Object.assign(records[i],{actual:x.actual,hold:x.reason,refs:x.refs,warning:x.challenger.late});
   const scored=records.filter(x=>x.actual!=null);
   const mean=f=>scored.length?scored.reduce((a,r)=>a+f(r),0)/scored.length:null;
-  return {records,events:events.length,score:{n:scored.length,base:mean(r=>r.actual),stress:mean(r=>Math.abs(r.warning-r.actual))}};
+  return {journal:events,records,events:events.length,score:{n:scored.length,base:mean(r=>r.actual),stress:mean(r=>Math.abs(r.warning-r.actual))}};
 }

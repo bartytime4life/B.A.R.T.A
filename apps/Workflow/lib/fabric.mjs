@@ -12,7 +12,12 @@ const only=(row,keys)=>row&&typeof row==='object'&&Object.keys(row).every(k=>key
 const validId=x=>typeof x==='string'&&/^[A-Za-z0-9_.-]{1,64}$/.test(x);
 const cents=n=>Number.isSafeInteger(n)&&n>0&&n<=1e12;
 const same=(a,b)=>digest(a)===digest(b);
-const cap=8000;
+const windowSize=8000, pageSize=100;
+const left=q=>q?.cursor!=null?q.total-q.cursor:q?.keys.length??0;
+function pageOf(source,ar,start,limit) {
+  if(!limit) return fabricReconcile(source,ar);
+  return fabricReconcile({...source,sales:source.sales.slice(start,start+pageSize)},ar);
+}
 
 // Only source-owned, reader-validated fields enter the local mirror. Supplier
 // payments and customer remittances belong to distinct namespaces.
@@ -87,38 +92,50 @@ const outstanding=r=>r.void?0:r.totalCents-sum(r.credits,'cents')-sum(r.payments
 
 // Version 2 derives order identity from verified shipment lines, never from a memo or amount.
 function ledgerRows(source,file,prior) {
-  const ids=new Set(),used=new Map(),rows=[];
+  if(file?.version===2) return ledgerParts(source,[file],prior);
+  requireThat(file?.version===3&&only(file,['version','parts'])&&Array.isArray(file.parts),'Check Ledger parts.',409);
+  return ledgerParts(source,file.parts,prior);
+}
+
+// All parts share the same uniqueness and quantity indexes. Only a complete,
+// validated set can be staged. Each part retains the v2 contract.
+export function ledgerParts(source,parts,prior=[]) {
+  const ids=new Set(),used=new Map(),rows=[],demands=new Set(source.sales.map(d=>d.id));
   const check=(ok,msg='Check Ledger allocation or journal evidence.')=>requireThat(ok,msg,409);
   const unique=id=>!ids.has(id)&&ids.add(id);
-  check(only(file,['version','site','currency','rows'])&&file.site===source.site&&file.currency==='USD'&&
-    source.currency==='USD'&&Array.isArray(file.rows)&&file.rows.length>0&&file.rows.length<=500);
-  for(const r of file.rows) {
-    check(only(r,['invoice','issued','due','totalCents','void','links','payments','credits'])&&validId(r.invoice)&&
-      /^INV-[1-9]\d*$/.test(r.invoice)&&unique(r.invoice)&&dateOnly(r.issued)&&dateOnly(r.due)&&r.due>=r.issued&&
-      cents(r.totalCents)&&(r.void===null||journal(r.void))&&
-      [r.links,r.payments,r.credits].every(a=>Array.isArray(a)&&a.length<=100)&&r.links.length);
-    let demand;
-    for(const l of r.links) {
-      check(only(l,['shipment','line','units'])&&validId(l.shipment)&&positive(l.line)&&positive(l.units));
-      const key=l.shipment+'/'+l.line,line=source.lines.get(key);
-      check(line&&source.sales.some(d=>d.id===line.demand_signal)&&(!demand||demand===line.demand_signal),
-        'Check shipment, cancellation or multiple orders on one invoice.');
-      demand=line.demand_signal;
-      if(!r.void) used.set(key,(used.get(key)||0)+l.units);
-      check((used.get(key)||0)<=line.qty,'Invoiced units exceed shipment.');
+  check(parts.length>0);
+  for(const file of parts) {
+    check(file?.version===2&&only(file,['version','site','currency','rows'])&&file.site===source.site&&file.currency==='USD'&&
+      source.currency==='USD'&&Array.isArray(file.rows)&&file.rows.length>0&&file.rows.length<=500);
+    for(const r of file.rows) {
+      check(only(r,['invoice','issued','due','totalCents','void','links','payments','credits'])&&validId(r.invoice)&&
+        /^INV-[1-9]\d*$/.test(r.invoice)&&unique(r.invoice)&&dateOnly(r.issued)&&dateOnly(r.due)&&r.due>=r.issued&&
+        cents(r.totalCents)&&(r.void===null||journal(r.void))&&
+        [r.links,r.payments,r.credits].every(a=>Array.isArray(a)&&a.length<=100)&&r.links.length);
+      let demand;
+      for(const l of r.links) {
+        check(only(l,['shipment','line','units'])&&validId(l.shipment)&&positive(l.line)&&positive(l.units));
+        const key=l.shipment+'/'+l.line,line=source.lines.get(key);
+        check(line&&demands.has(line.demand_signal)&&(!demand||demand===line.demand_signal),
+          'Check shipment, cancellation or multiple orders on one invoice.');
+        demand=line.demand_signal;
+        if(!r.void) used.set(key,(used.get(key)||0)+l.units);
+        check((used.get(key)||0)<=line.qty,'Invoiced units exceed shipment.');
+      }
+      for(const p of r.payments) check(only(p,['id','cents','reversal'])&&validId(p.id)&&
+        /^P-[1-9]\d*-[1-9]\d*$/.test(p.id)&&p.id.split('-')[2]===r.invoice.slice(4)&&unique(p.id)&&
+        cents(p.cents)&&(p.reversal===null||journal(p.reversal)));
+      for(const c of r.credits) check(only(c,['id','cents','refund','refundEntry'])&&validId(c.id)&&
+        /^C-[1-9]\d*$/.test(c.id)&&unique(c.id)&&cents(c.cents)&&Number.isSafeInteger(c.refund)&&
+        c.refund>=0&&c.refund<=c.cents&&(c.refund?journal(c.refundEntry):c.refundEntry===null));
+      check(r.void?!r.payments.length&&!r.credits.length:
+        sum(r.credits,'cents')<=r.totalCents&&outstanding(r)>=0&&outstanding(r)<=r.totalCents-sum(r.credits,'cents'));
+      rows.push({...r,demand,units:sum(r.links,'units')});
     }
-    for(const p of r.payments) check(only(p,['id','cents','reversal'])&&validId(p.id)&&
-      /^P-[1-9]\d*-[1-9]\d*$/.test(p.id)&&p.id.split('-')[2]===r.invoice.slice(4)&&unique(p.id)&&
-      cents(p.cents)&&(p.reversal===null||journal(p.reversal)));
-    for(const c of r.credits) check(only(c,['id','cents','refund','refundEntry'])&&validId(c.id)&&
-      /^C-[1-9]\d*$/.test(c.id)&&unique(c.id)&&cents(c.cents)&&Number.isSafeInteger(c.refund)&&
-      c.refund>=0&&c.refund<=c.cents&&(c.refund?journal(c.refundEntry):c.refundEntry===null));
-    check(r.void?!r.payments.length&&!r.credits.length:
-      sum(r.credits,'cents')<=r.totalCents&&outstanding(r)>=0&&outstanding(r)<=r.totalCents-sum(r.credits,'cents'));
-    rows.push({...r,demand,units:sum(r.links,'units')});
   }
+  const byInvoice=new Map(rows.map(r=>[r.invoice,r]));
   for(const old of prior) {
-    const r=rows.find(x=>x.invoice===old.invoice);
+    const r=byInvoice.get(old.invoice);
     check(old.links&&r&&same({...r,void:old.void,payments:old.payments,credits:old.credits},old)&&
       (!old.void||old.void===r.void)&&old.credits.every(c=>r.credits.some(x=>same(x,c)))&&
       old.payments.every(p=>r.payments.some(x=>x.id===p.id&&x.cents===p.cents&&(!p.reversal||x.reversal===p.reversal))),
@@ -130,12 +147,13 @@ function ledgerRows(source,file,prior) {
 function receivables(source,file,prior) {
   const rows=[],invoices=new Set(),orders=new Set(),payments=new Set(),sales=new Set();
   if(!file) return prior;
-  if(file.version===2) return ledgerRows(source,file,prior);
+  if([2,3].includes(file.version)) return ledgerRows(source,file,prior);
   requireThat(!prior.some(r=>r.links),'Continue with the full Ledger export.',409);
   requireThat(only(file,['site','version','currency','rows'])&&file.version===1&&file.site===source.site&&source.currency==='USD'&&file.currency==='USD'&&
     Array.isArray(file.rows)&&file.rows.length<=500,'Check receivables version, workspace, currency or size.');
+  const index=new Map(source.sales.map(d=>[d.id,d]));
   for(const r of file.rows) {
-    const d=source.sales.find(x=>x.id===r?.demand);
+    const d=index.get(r?.demand);
     requireThat(d&&only(r,['sale','invoice','demand','units','totalCents','payments'])&&validId(r.sale)&&validId(r.invoice)&&!sales.has(r.sale)&&!orders.has(r.demand)&&!invoices.has(r.invoice)&&
       Number.isSafeInteger(r.units)&&r.units>0&&r.units<=d.qty&&cents(r.totalCents)&&Array.isArray(r.payments)&&r.payments.length<=100,
       'Unknown order, duplicate identity or invalid invoice. Resolve at source.',409);
@@ -206,35 +224,76 @@ export function fabricHistory(db,site) {
 
 // POSTs are wrapped by Board.transaction. A reviewed set is immutable until
 // drained or discarded. A changed source requires a fresh preview.
-export function fabric(db,snapshot,login,cmd=null) {
+export function fabric(db,snapshot,login,cmd=null,paged=false) {
+  const {source,basis}=prepare(snapshot);
+  return applyPrepared(db,source,basis,snapshot.site.time_zone,login,cmd,paged);
+}
+
+function prepare(snapshot) {
   const source=fabricSource(snapshot),{site,feeds,events}=source;
-  const s=stateFor(db,site);
+
   // Stock IDs may contain warehouse separators. Keep these records out of the
   // path-keyed event mirror but bind all their revisions to the checkpoint.
   const supplemental=snapshot.events.filter(e=>['stock_balance','arrival'].includes(e.type));
   const basis=digest([site,source.currency,feeds,events,source.sales,digest(supplemental)]);
-  const seen=new Map(db.prepare("SELECT key,value FROM settings WHERE key GLOB 'fabric:v1:event:*'").all()
-    .map(r=>[r.key.slice(16),digest(JSON.parse(r.value))]));
-  const pending=events.filter(e=>!seen.has(e.key));
+  return {source,basis};
+}
+
+// A fresh publisher read is required on every live request. The offline runner
+// may pin a normalized snapshot when it exclusively owns the fixture.
+export function pinnedFabric(snapshot) {
+  const {source,basis}=prepare(snapshot);
+  const zone=snapshot.site.time_zone;
+  return (db,login,cmd=null)=>applyPrepared(db,source,basis,zone,login,cmd,true);
+}
+
+function applyPrepared(db,source,basis,zone,login,cmd,paged) {
+  const {site,feeds,events}=source,s=stateFor(db,site);
+  const large=events.length>windowSize||source.sales.length>pageSize;
   const blocked=feeds.filter(f=>f.state!=='verified').map(f=>f.id+' · '+f.state);
-  for(const r of s.ar) if(!source.sales.some(x=>x.id===r.demand))
-    blocked.push('Missing demand for reviewed invoice · '+r.invoice);
-  const incoming=new Map(events.map(e=>[e.key,e]));
-  for(const [k,v] of seen) if(!incoming.has(k)||digest(incoming.get(k))!==v) blocked.push('Missing or divergent revision · '+k);
-  if(events.length>cap) blocked.push('Pilot capacity exceeded');
+  const q=s.queue;
+  const middle=cmd?.action==='advance'&&q?.cursor!=null&&q.basis===basis&&left(q)>pageSize;
+  let pendingCount=0,first=events.length;
+  const incoming=new Map();
+  if(middle) pendingCount=q.pending;
+  else {
+    const ids=s.ar.length?new Set(source.sales.map(x=>x.id)):null;
+    for(const r of s.ar) if(!ids.has(r.demand)) blocked.push('Missing demand for reviewed invoice · '+r.invoice);
+    // Limit the transient key index to one window. The ordered mirror count
+    // also catches a publisher that dropped a previously accepted revision.
+    const find=db.prepare('SELECT value FROM settings WHERE key=?');
+    const count=db.prepare("SELECT count(*) n FROM settings WHERE key GLOB 'fabric:v1:event:*'").get().n;
+    let matched=0;
+    if(!count&&large&&!q?.keys) {pendingCount=events.length;first=0;}
+    else for(let i=0;i<events.length;i+=windowSize) {
+      const batch=events.slice(i,i+windowSize);
+      for(const [offset,e] of batch.entries()) {
+        const row=find.get('fabric:v1:event:'+e.key);
+        if(!row) {
+          pendingCount++;first=Math.min(first,i+offset);
+          if(!large||q?.keys) incoming.set(e.key,e);
+        } else {
+          matched++;
+          if(!same(JSON.parse(row.value),e)) blocked.push('Missing or divergent revision · '+e.key);
+        }
+      }
+    }
+    if(count!==matched)
+      blocked.push('Missing or divergent revision · review source history');
+  }
+  let applied=0;
   const stale=!!s.queue&&s.queue.basis!==basis;
-  const view=()=>({site,feeds,payableLines:source.payableLines,blocked,stale,version:s.version,pending:pending.length,duplicates:events.length-pending.length,
-    canUndo:!!s.lastMapping,paused:s.paused,queue:s.queue?{reviewer:s.queue.reviewer,at:s.queue.at,remaining:s.queue.keys.length,total:s.queue.total}:null,
-    checkpoint:s.checkpoint,current:s.checkpoint?.basis===basis&&!s.queue&&!blocked.length,orders:fabricReconcile(source,s.ar),staged:s.queue?.ar??null,findings:source.findings});
+  const view=()=>({site,feeds,payableLines:source.payableLines,blocked,stale,version:s.version,pending:pendingCount,duplicates:events.length-pendingCount,
+    canUndo:!!s.lastMapping,paused:s.paused,queue:s.queue?{reviewer:s.queue.reviewer,at:s.queue.at,remaining:left(s.queue),total:s.queue.total}:null,
+    checkpoint:s.checkpoint,current:s.checkpoint?.basis===basis&&!s.queue&&!blocked.length&&pendingCount===applied,orderCount:source.sales.length,page:0,orders:pageOf(source,s.ar,0,paged&&cmd?.action!=='economics'),staged:s.queue?.ar??null,findings:source.findings});
   if(!cmd) return view();
   requireThat(cmd.login===login&&cmd.version===s.version,'Review the latest session and checkpoint.',409);
   const at=new Date().toISOString();
-  let applied=0;
   if(cmd.action==='economics') {
     const v=view();
-    requireThat(v.current&&cmd.file?.ar?.version===2&&same(ledgerRows(source,cmd.file.ar,s.ar),s.ar),
+    requireThat(v.current&&[2,3].includes(cmd.file?.ar?.version)&&same(ledgerRows(source,cmd.file.ar,s.ar),s.ar),
       'Complete the matching Ledger v2 checkpoint before reviewing costs.',409);
-    return {...v,economics:economics(cmd.file,v.orders,source.saleLinks,siteDate(snapshot.site.time_zone))};
+    return {...v,economics:economics(cmd.file,v.orders,source.saleLinks,siteDate(zone))};
   }
   if(cmd.action==='undo') {
     requireThat(!s.queue&&s.lastMapping&&typeof cmd.reason==='string'&&cmd.reason.trim()&&cmd.reason.length<=160,
@@ -245,14 +304,22 @@ export function fabric(db,snapshot,login,cmd=null) {
     requireThat(entry.site===site&&digest(entry)===checksum&&same(entry.after,s.ar),'Review mapping evidence.',409);
     s.ar=entry.before;s.lastMapping=entry.previous;s.checkpoint=null;
   } else if(['preview','stage'].includes(cmd.action)) {
-    requireThat(source.sales.length<=100,'Review capacity exceeded. No import permitted.',409);
+
     requireThat(!s.queue,'Finish or discard the staged batch.',409);
     const ar=receivables(source,cmd.file,s.ar);
-    const token=digest([site,login,s.version,basis,ar]);
-    if(cmd.action==='preview') return {...view(),token,orders:fabricReconcile(source,ar),changed:!same(ar,s.ar)};
-    requireThat((pending.length||!same(ar,s.ar)||s.checkpoint?.basis!==basis)&&!blocked.length&&cmd.token===token,'Evidence changed or blocked. Review again.',409);
-    const keys=pending.map(e=>e.key);
-    s.queue={keys,total:keys.length,basis,ar,reviewer:login,at};s.paused=false;
+    const pages=Math.max(1,Math.ceil(source.sales.length/pageSize));
+    const page=cmd.page??0;
+    const tokenFor=n=>digest([site,login,s.version,basis,ar,n]);
+    requireThat(Number.isSafeInteger(page)&&page>=0&&page<pages,'Check review page.',409);
+    if(cmd.action==='preview') {
+      requireThat(page===0||cmd.token===tokenFor(page-1),'Evidence changed. Restart preview.',409);
+      return {...view(),page,pages,token:tokenFor(page),orders:pageOf(source,ar,page*pageSize,true),changed:!same(ar,s.ar)};
+    }
+    const token=tokenFor(pages-1);
+    requireThat((pendingCount||!same(ar,s.ar)||s.checkpoint?.basis!==basis)&&!blocked.length&&cmd.token===token,'Evidence changed or blocked. Review again.',409);
+    s.queue=large?{cursor:first,total:events.length,pending:pendingCount,basis,ar,reviewer:login,at}:
+      {keys:[...incoming.keys()],total:pendingCount,basis,ar,reviewer:login,at};
+    s.paused=false;
   } else {
     requireThat(s.queue,'No reviewed batch.',409);
     if(cmd.action==='discard'){s.queue=null;s.paused=false;}
@@ -260,10 +327,26 @@ export function fabric(db,snapshot,login,cmd=null) {
     else {
       requireThat(cmd.action==='advance'&&!s.paused&&!stale&&!blocked.length,'Paused or changed evidence. Review before continuing.',409);
       const put=db.prepare('INSERT INTO settings VALUES(?,?)');
-      const keys=s.queue.keys.splice(0,100);
-      for(const k of keys) put.run('fabric:v1:event:'+k,JSON.stringify(incoming.get(k)));
-      applied=keys.length;
-      if(!s.queue.keys.length) {
+      if(q.cursor!=null) {
+        const find=db.prepare('SELECT value FROM settings WHERE key=?');
+        const end=Math.min(q.total,q.cursor+pageSize);
+        for(;q.cursor<end;q.cursor++) {
+          const e=events[q.cursor],key='fabric:v1:event:'+e.key;
+          const old=find.get(key);
+          if(old) requireThat(same(JSON.parse(old.value),e),'Divergent accepted revision.',409);
+          else {put.run(key,JSON.stringify(e));applied++;}
+        }
+        q.pending-=applied;
+        requireThat(q.pending>=0&&(left(q)>0||q.pending===0&&pendingCount===applied),'Restore boundary mismatch.',409);
+      } else {
+        const keys=q.keys.splice(0,pageSize);
+        for(const k of keys) {
+          requireThat(incoming.has(k),'Missing queued evidence.',409);
+          put.run('fabric:v1:event:'+k,JSON.stringify(incoming.get(k)));
+        }
+        applied=keys.length;
+      }
+      if(!left(s.queue)) {
         if(!same(s.ar,s.queue.ar)) {
           const entry={site,previous:s.lastMapping??null,before:s.ar,after:s.queue.ar,reviewer:s.queue.reviewer,at};
           s.lastMapping=s.version+1;
@@ -276,9 +359,10 @@ export function fabric(db,snapshot,login,cmd=null) {
     }
   }
   s.version++;
-  const receipt={site,login,at,version:s.version,action:cmd.action,applied,basis,remaining:s.queue?.keys.length??0,
+  const receipt={site,login,at,version:s.version,action:cmd.action,applied,basis,remaining:left(s.queue),
+    progress:digest([site,basis,s.version,cmd.action,applied,left(s.queue),digest(s.ar)]),
     mapping:digest(s.ar),reason:cmd.action==='undo'?cmd.reason.trim():null,complete:cmd.action==='advance'&&!s.queue};
   db.prepare('INSERT INTO settings VALUES(?,?)').run('fabric:v1:receipt:'+String(s.version).padStart(12,'0'),JSON.stringify({...receipt,checksum:digest(receipt)}));
   db.prepare('INSERT OR REPLACE INTO settings VALUES(?,?)').run(stateKey,JSON.stringify({...s,checksum:digest(s)}));
-  return {...view(),pending:pending.length-applied,duplicates:events.length-pending.length+applied};
+  return {...view(),pending:pendingCount-applied,duplicates:events.length-pendingCount+applied};
 }

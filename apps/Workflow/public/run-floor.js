@@ -115,6 +115,7 @@ export function runFloor(parent,data) {
         Object.assign(values,{sale:r.sale,demand:r.demand,units:r.units});
         r.id=values.id;delete values.id;
       }
+      if(action==='handoff') values.approval=current.preview?.fingerprint;
       const key=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
       load({site:data.site,login:data.login,version:current.version,id:r.id,action,key,reason:reason.value.trim(),fields:values});
     };
@@ -135,9 +136,14 @@ export function runFloor(parent,data) {
     const stock=crew.stock,used=run?.consumed??0,free=['Cancelled','Complete'].includes(run?.state);
     el(section,'strong',stock.sku+' / '+stock.lot+' · '+used+' consumed · '+(free?0:stock.reserve-used)+' reserved');
     el(section,'p','Local projection · '+stock.perUnit+' per good or scrap unit. Confirm physical movements in Purchasing.');
-    if(run) {
-      const elapsed=run.intervals.reduce((n,x)=>n+x.end-x.start,0);
-      el(section,'p',(elapsed*crew.team.length/3600000).toFixed(2)+' labor hours across closed intervals');
+    if(run&&!crew.handoff) {
+      for(const interval of run.intervals.filter(x=>x.team)) {
+        el(section,'p',interval.review+' · '+((interval.end-interval.start)/60000).toFixed(1)+' min · '+
+          interval.team.map(t=>t.operator+' on '+t.asset).join(', '));
+      }
+      if(crew.after) el(section,'p','Handoff from '+crew.after+' · '+(run.units-run.good)+' units remaining. Original rate forecast withheld.');
+      const elapsed=run.intervals.reduce((n,x)=>n+(x.end-x.start)*(x.team??crew.team).length,0);
+      el(section,'p',(elapsed/3600000).toFixed(2)+' labor hours across closed intervals');
     }
   }
   function draw(v) {
@@ -177,6 +183,16 @@ export function runFloor(parent,data) {
       if(r.expired||r.state==='Running'&&r.until<=v.now) el(c,'p','Clearance expired during work. Pause and escalate for review.');
       if(!data.demo) {
         const rec=(action,label,fields)=>record(c,r,action,label,fields);
+        if(r.state==='Paused'&&r.crew?.proof&&!r.expired&&r.good<r.units) {
+          button(c,'Review next crew',()=>load({site:data.site,login:data.login,version:v.version,
+            id:r.id,action:'previewHandoff',fields:{}}));
+          if(v.preview?.handoff===r.id) {
+            const next=box(c);
+            el(next,'h4','Proposed shift · '+(r.units-r.good)+' units remaining');
+            crewCard(next,v.preview,{consumed:r.consumed,logs:[],materials:[]});
+            rec('handoff','Accept handoff');
+          }
+        }
         if(['Planned','Ready','Paused'].includes(r.state)) rec('clear','Confirm clearance (local expiry)',{clearance:'text',until:'datetime-local'});
         if(['Ready','Paused'].includes(r.state)&&r.until&&(!r.crew?.proof||!r.expired)) rec('start','Start interval');
         if(['Planned','Ready'].includes(r.state)&&!r.intervals.length) rec('cancel','Cancel plan');
@@ -236,9 +252,9 @@ export function runFloor(parent,data) {
   if(!data.demo) {button(actions,'Refresh runs',()=>load());load();return;}
   let step=5;
   const scenario=el(actions,'select');scenario.setAttribute('aria-label','Shift scenario');
-  for(const x of ['Forming line','Salt processing','Paired machines']) el(scenario,'option',x);
+  for(const x of ['Forming line','Salt processing','Paired machines','Shift handoff']) el(scenario,'option',x);
   function replay() {
-    const paired=scenario.selectedIndex===2;
+    const paired=scenario.selectedIndex>=2;
     const events=floorExercise(scenario.selectedIndex===1).filter(x=>!paired||x.action!=='issue'),runs=[];
     if(paired) {
       const first=events[0],start=first.at;
@@ -254,6 +270,13 @@ export function runFloor(parent,data) {
       events[8].resources={through:6,revision:12,review:events[8].at,qty:9,matched:11,
         issues:[{fifo:-30000,average:-29400},{fifo:-25000,average:-24500}]};
       events[8].reason='Simulated Purchasing issues matched · inspect';
+      if(scenario.selectedIndex===3) {
+        const next={...crew,facility:first.fields.facility,after:crew.review,review:'Relief shift',start:events[5].at,
+          team:[crew.team[0],{operator:'OP-33',asset:'M-3',skill:'Finishing'}],proof:events[5].resources};
+        events[5].reason='Relief crew clearance confirmed';
+        events.splice(5,0,{...events[5],key:'demo-handoff',action:'handoff',fields:{crew:next},
+          reason:'Supervisor transferred four unfinished units to the relief crew'});
+      }
       events.forEach((x,i)=>x.seq=i+1);
     }
     step=Math.max(1,Math.min(step,events.length));
