@@ -1,4 +1,4 @@
-import {delivery} from './lib/order-delivery.mjs';
+import {delivery as orderDelivery} from './lib/order-delivery.mjs';
 import {inspectValues} from './lib/freshness.mjs';
 import {financialReview,valueHistory} from './lib/value-register.mjs';
 import {reconcile} from './lib/reconcile.mjs';
@@ -334,7 +334,7 @@ export function buildServer(config) {
           receiver=openInbox(home,root);
         } catch {throw new Problem('Operations review store unavailable. Check installation and recovery copies.',409);}
         try {
-          const channel=delivery(db,board,site.site,input.demand,receiver);
+          const channel=orderDelivery(db,board,site.site,input.demand,receiver);
           if(input.action==='status') return send(channel.status());
           const fresh=['queue','deliver'].includes(input.action);
           const snapshot=fresh?readSnapshot(root):null;
