@@ -1,4 +1,3 @@
-import {yearLab} from './year-lab.mjs';
 import {valueLab} from './value-lab.mjs';
 import { executiveDemo } from './executive-demo.mjs';
 import { recoveryDemo } from './recovery-demo.mjs';
@@ -7,7 +6,10 @@ import { pulseDemo } from './pulse-demo.mjs';
 // widths. Needs Playwright and Chrome: npm install --no-save playwright
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdirSync, readFileSync } from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import { mkdirSync, readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { twinDemo } from './twin-demo.mjs';
@@ -17,6 +19,13 @@ import { buildServer } from '../server.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const out = fileURLToPath(new URL('../dist/layouts/', import.meta.url));
 mkdirSync(out, { recursive:true });
+const trial=mkdtempSync(join(tmpdir(),'publisher-layout-'));
+let measured;
+try {
+  const sample=join(trial,'trial.html');
+  execFileSync(process.execPath,[fileURLToPath(new URL('./observer-bench.mjs',import.meta.url)),'--smoke',sample]);
+  measured=readFileSync(sample,'utf8');
+} finally {rmSync(trial,{recursive:true,force:true});}
 const browser = await chromium.launch(process.env.BROWSER_EXE ? { executablePath:process.env.BROWSER_EXE }
   : process.env.CI ? { channel:'chrome' } : {});
 
@@ -555,9 +564,12 @@ async function exercise(width, height) {
       await lab.getByText(/HISTORICAL REPLAY/).waitFor();
       assert.equal(await lab.locator('details').count(),10);
       const labStart=Date.now();
-      await lab.setContent(yearLab());
+      await lab.setContent(measured);
+      await lab.getByLabel('Added demand IDs').selectOption('1');
+      await lab.locator('#comparison7z').getByText(/One correction · 1 row/).waitFor();
+      assert.equal(JSON.parse(await lab.locator('#raw7z').textContent()).n,1000);
       await lab.getByText('Held for review',{exact:true}).waitFor();
-      console.log('SYNC UI width',width,'generation and first result ms',Date.now()-labStart);
+      console.log('SYNC UI width',width,'load and workload selection ms',Date.now()-labStart);
       await lab.getByText('Final receipt',{exact:true}).click();
       await lab.getByText(/CURRENT · 3327 of 3327/).waitFor();
       await lab.locator('[name=returns]').fill('100');

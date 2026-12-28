@@ -59,9 +59,20 @@ export function fabricView(parent,data) {
       for(const msg of v.blocked.slice(0,12)) add(hold,'p',msg);
     }
     const lookup=box(body),form=add(lookup,'form','','row'),q=add(form,'input');
-    q.placeholder='Sync health, pending work or demand ID';q.setAttribute('aria-label','Integration question');
+    q.placeholder='Publisher status, sync health or demand ID';q.setAttribute('aria-label','Integration question');
     add(form,'button','Ask BARTA');const response=add(lookup,'p');response.role='status';
-    form.onsubmit=e=>{e.preventDefault();response.textContent=fabricAsk(v,q.value);};
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      const question=q.value;
+      let observer;
+      if(!data.demo&&/publisher|applications.*behind|quarantin|observation/i.test(question)) {
+        try {
+          const r=await fetch('/api/observer',{cache:'no-store'});
+          if(r.ok) observer=await r.json();
+        } catch { /* Ask abstains without evidence. */ }
+      }
+      if(question===q.value) response.textContent=fabricAsk({...v,observer},question);
+    };
     if(v.economics||data.demo) {
       const e=v.economics??economicsSample();
       const panel=box(body);
@@ -316,6 +327,45 @@ export function fabricView(parent,data) {
     }
     day.oninput=()=>{resolved=false;render();};render();return;
   }
+  // The manager may observe publications without approving a business change.
+  const panel=add(controls,'details');
+  add(panel,'summary','Publisher monitor · local evidence only');
+  add(panel,'p','Inspect one batch per turn. Observation ends on sign-out or restart. Approval always requires a separate full review.');
+  const pace=add(add(panel,'label','Seconds between publisher turns '),'select');
+  for(const n of [15,5,60]) add(pace,'option',String(n)).value=n*1000;
+  const monitor=add(panel,'div');
+  monitor.role='status';
+  let poll,working=false;
+  async function update(action,id) {
+    if(working||!parent.isConnected||!panel.open) return;
+    working=true;clearTimeout(poll);
+    try {
+      const res=await fetch('/api/observer',action?{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action,id,interval:+pace.value,login:data.login,version:panel.version})}:{cache:'no-store'});
+      if(!res.ok) throw Error();
+      const state=await res.json();
+      panel.version=state.version;
+      monitor.replaceChildren();
+      add(monitor,'p',state.fault?'Stopped · inspect local storage':state.running?'Watching · '+state.owner+' · next interval '+state.delay/1000+'s':'Stopped · saved observations only');
+      button(monitor,state.running?'Pause observation':'Start observation',()=>update(state.running?'stop':'start'));
+      for(const f of state.feeds) {
+        const row=box(monitor);
+        add(row,'h4',f.id+' · '+f.state);
+        add(row,'p',f.count+' revisions · '+f.batches+' batches · waiting '+(f.pending??'unknown')+
+          ' · last read '+(f.read??'unknown')+' records · retries '+f.failures);
+        if(f.at) add(row,'p','Last successful check '+new Date(f.at).toLocaleString());
+        if(f.oldestCheck&&f.batches) add(row,'p','Oldest batch verification '+new Date(f.oldestCheck).toLocaleString());
+        if(f.reason) add(row,'p',f.reason);
+        if(f.receipt) add(row,'small','Receipt '+f.receipt).style.overflowWrap='anywhere';
+        button(row,'Inspect '+f.id+' batch',()=>update('inspect',f.id));
+      }
+      if(state.running&&panel.open&&parent.isConnected) poll=setTimeout(()=>update(),5000);
+    } catch {
+      monitor.replaceChildren();add(monitor,'p','Status unavailable. Check manager access and reload.');
+      button(monitor,'Refresh monitor',()=>update());
+    } finally {working=false;}
+  }
+  panel.ontoggle=()=>panel.open?update():clearTimeout(poll);
   const attachment=add(add(controls,'label','Customer receipts · v1, Ledger v2, multipart v3 or job snapshot JSON '),'input');
   attachment.type='file';attachment.accept='.json';
   attachment.onchange=()=>{file=null;drain=false;request();};

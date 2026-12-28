@@ -727,3 +727,22 @@ test('two managers compete for the same checkpoint and read one consistent resul
   samples.sort((a,b)=>a-b);
   console.log('SYNC HTTP 100 demo reads, concurrency 4, p50/p95 ms',samples[49],samples[94]);
 });
+
+test('publisher observation is manager only, opt-in, conflict checked and stopped on restart',async t=>{
+  const {start}=workspace(t),open=await start(),lead=open(),viewer=open(),api='/api/observer';
+  await viewer(api,undefined,401);
+  await lead('/api/setup',manager);
+  const account={login:'auditor',role:'viewer',password:'synthetic viewer password',duties:[]};
+  await lead('/api/team',account);await viewer('/api/login',account);
+  await viewer(api,undefined,403);
+  const startWatch={action:'start',version:0,login:'manager',interval:60000};
+  await viewer(api,startWatch,403);
+  assert.equal((await lead(api)).body.running,false);
+  assert.equal((await lead(api,startWatch)).body.running,true);
+  await lead(api,startWatch,409);
+  assert.equal((await lead(api,{...startWatch,action:'stop',version:1})).body.running,false);
+  await lead(api,{...startWatch,version:2});
+  const next=(await start())();await next('/api/login',manager);
+  const {body:v}=await next(api);
+  assert.equal(v.running,false);assert.ok(v.feeds[0].count>0);
+});
