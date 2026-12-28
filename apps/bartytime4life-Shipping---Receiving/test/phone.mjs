@@ -106,7 +106,8 @@ const server = http.createServer(async (req, res) => {
         "application/json",
       );
     // This page is for the test only, so it never reaches the computer's own AI.
-    if (req.url === "/api/qwen") return res.writeHead(404).end();
+    if (req.url.split("?")[0] === "/api/qwen")
+      return res.writeHead(404).end();
     if (req.url === "/progress") {
       req.resume();
       return res.end();
