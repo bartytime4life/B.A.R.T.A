@@ -1,3 +1,8 @@
+import {backup,DatabaseSync} from 'node:sqlite';
+import {tmpdir} from 'node:os';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {join} from 'node:path';
+import {reconcile} from '../lib/reconcile.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {journal} from '../scripts/shortage-bench.mjs';
@@ -45,7 +50,7 @@ test('validated stress preserves outages and existing notices without compoundin
     assert.equal(shortageWatch(s,r,now,h).orders,undefined);
   }
 });
-test('server freezes both estimates before outcomes and scores the same evidenced cases',t=>{
+test('server freezes both estimates before outcomes and scores the same evidenced cases',async t=>{
   const db=openBoard(),board=new Board(db);
   t.after(()=>db.close());
   const {s:source}=executiveScene(0);
@@ -66,6 +71,27 @@ test('server freezes both estimates before outcomes and scores the same evidence
   const rows=run(save),id='DS-2002',item=rows.find(x=>x.id===id);
   assert.equal(shadowScore(rows),null);
   assert.equal(item.challenger.late,4);
+  const dir=mkdtempSync(join(tmpdir(),'workflow-evidence-'));
+  const file=join(dir,'copy.sqlite');
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  await backup(db,file);
+  const copy=new DatabaseSync(file,{readOnly:true});
+  try {
+    const frozen=forecastRegister(copy,site,'lead',null).history;
+    assert.deepEqual(frozen,rows);
+    const asOf=Date.parse(item.due)+86400000;
+    const event=(type,key,record,at)=>({type,id:key,site,rev:1,at:new Date(at).toISOString(),
+      module:type==='shipment'?'shipping':'desk',record:{id:key,...record}});
+    const shipment=(key,qty,at)=>event('shipment',key,{kind:'sale',status:'delivered',shipped_date:siteDate(source.zone,new Date(at)),
+      lines:[{line:1,demand_signal:id,item:item.scope.item,qty,stock_module:'desk'}]},at);
+    const feedCopy={site:workflow.site,feeds:{desk:{state:'verified',types:['demand_signal']},
+      shipping:{state:'verified',types:['shipment','arrival']}},events:[
+      shipment('SH-1001',14,Date.parse(item.due)-60000),shipment('SH-1002',4,asOf),
+      event('demand_signal',id,{kind:'sale',status:'fulfilled',item:item.scope.item,due_date:item.scope.day,
+        qty:18,fulfilled_qty:18,shipments:['SH-1001','SH-1002'],returns:[]},asOf)]};
+    assert.deepEqual(shadowScore(reconcile(frozen,feedCopy,asOf)),{n:1,base:4,stress:0,bias:0});
+  } finally {copy.close();}
+
   workflow.inbound.supplierHistory.profiles[0].days=0;
   assert.deepEqual(run(save),rows);
   const observe={action:'observe',id,onTime:15,login:'lead',evidence:'Shipping fixture'};

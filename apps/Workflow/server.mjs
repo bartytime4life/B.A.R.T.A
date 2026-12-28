@@ -1,3 +1,5 @@
+import {reconcile} from './lib/reconcile.mjs';
+import {hash} from 'node:crypto';
 import {supplierHistory} from './lib/supplier-history.mjs';
 import {stockProof} from './lib/custody-stock.mjs';
 import {custodyRegister} from './lib/custody.mjs';
@@ -5,7 +7,7 @@ import {registerRuns,runDemand} from './lib/run-register.mjs';
 import { fabric } from './lib/fabric.mjs';
 import { historyLedger } from './lib/history-ledger.mjs';
 import { forecastRegister } from './lib/forecast-register.mjs';
-import { executionRegister, executionBasis } from './lib/execution-store.mjs';
+import { executionRegister, executionBasis, closedContext } from './lib/execution-store.mjs';
 import { executiveRecords } from './lib/executive.mjs';
 import { openLines, notices } from './lib/supply.mjs';
 import { maintenanceReader } from './lib/pulse.mjs';
@@ -46,7 +48,7 @@ const files = new Map([['/sign',['sign.html','text/html']], ['/sign.js',['sign.j
   ['/recovery-worker.js',['recovery-worker.js','text/javascript']],
   ['/recovery-view.js',['recovery-view.js','text/javascript']],
   ['/history.css',['history.css','text/css']],
-  ...['shortage','custody','run-events','run-floor','production-cost','fabric-view','fabric-lab','history-model','history-view','history-sample','reliability','weather','prevent','prevent-worker','backtest','month','execution','execution-board','execution-outcomes','execution-replay'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']]),
+  ...['learning','shortage','custody','run-events','run-floor','production-cost','fabric-view','fabric-lab','history-model','history-view','history-sample','reliability','weather','prevent','prevent-worker','backtest','month','execution','execution-board','execution-outcomes','execution-replay'].map(name=>['/'+name+'.js',[name+'.js','text/javascript']]),
   ['/execution.css',['execution.css','text/css']],
   ['/executive',['executive.html','text/html']],
   ['/executive.css',['executive.css','text/css']],
@@ -319,7 +321,20 @@ export function buildServer(config) {
           return {feed,workflow:{...records(true,true,config.pulse?feed:null),demo:false}};
         };
         const run=()=>forecastRegister(db,site.site,user.login,input,load);
-        return send(post?board.transaction(run):run());
+        const result=post?board.transaction(run):run();
+        if(result.history.length) {
+          try {
+            const snapshot=readSnapshot(root);
+            requireThat(snapshot.site.site===site.site,'Workspace mismatch.',409);
+            const now=Date.now();
+            const rows=reconcile(result.history,snapshot,now);
+            const digest=hash('sha256',JSON.stringify(['delivery-v1',site.site,rows.map(({observed,...r})=>r)]));
+            result.learning={rows,digest,checked:new Date(now).toISOString()};
+            try { result.learning.decisions=closedContext(db,site.site,result.history); }
+            catch { result.learning.decisions=null; }
+          } catch { result.learningError='Delivery evidence unavailable. Check shared records and coverage.'; }
+        }
+        return send(result);
       }
       if(route==='/api/custody') {
         requireThat(!demo&&site&&user.role==='manager','Configured manager required.',403);
