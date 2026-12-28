@@ -41,13 +41,23 @@ export function runStep(runs,event) {
   const running=r.state==='Running';
   const stop=()=>{
     need(running);
-    r.intervals.push({start:r.start,end:event.stopped??at,operator:r.operator,asset:r.asset,clearance:r.clearance});
+    r.intervals.push({...(r.crew?{team:r.crew.team,review:r.crew.review}:{}),start:r.start,end:event.stopped??at,operator:r.operator,asset:r.asset,clearance:r.clearance});
     if(event.unverified||(event.stopped??at)>=r.until) r.expired=true;
     delete r.start;
   };
   const unique=ref=>need(code(ref)&&!runs.some(x=>x.logs.some(l=>l.fields.ref===ref)||x.materials.some(m=>m.ref===ref)),
     'Resource or inspection reference already used or invalid.');
   switch(action) {
+    case 'handoff': {
+      keys('crew');
+      need(r.state==='Paused'&&!r.expired&&r.crew?.proof&&f.crew?.proof&&f.crew.after===r.crew.review&&
+        r.good<r.units&&f.crew.facility===r.facility&&JSON.stringify(f.crew.stock)===JSON.stringify(r.crew.stock));
+      r.crew=f.crew;
+      const {operator,asset,skill}=f.crew.team[0];
+      Object.assign(r,{operator,asset,skill,state:'Planned',until:0});
+      delete r.clearance;
+      break;
+    }
     case 'clear':
       keys('clearance','until');
       need(['Planned','Paused','Ready'].includes(r.state)&&code(f.clearance)&&Number.isSafeInteger(f.until)&&f.until>at&&f.until<=8640000000000000,
@@ -111,13 +121,18 @@ export function runCostCheck(r,card,job) {
   const materials=rows('material');
   if(materials.length!==r.materials.length||r.materials.some(m=>!materials.some(x=>
     x.ref===m.ref&&x.data.sku===m.sku&&-x.data.delta===m.units))) gaps.push('Check material issue references and quantities');
-  const ms=r.intervals.reduce((n,x)=>n+x.end-x.start,0);
+  const machines=new Map(),people=new Map();
+  for(const interval of r.intervals) for(const t of interval.team??r.crew?.team??[r]) {
+    const ms=interval.end-interval.start;
+    machines.set(t.asset,(machines.get(t.asset)??0)+ms);
+    people.set(t.operator,(people.get(t.operator)??0)+ms);
+  }
+  if(!machines.size||[...machines].some(([asset,ms])=>!ms||Math.round(ms/60000)!==
+    rows('equipment').filter(x=>x.data.asset===asset).reduce((n,x)=>n+x.data.minutes,0))||
+    rows('equipment').some(x=>!machines.has(x.data.asset))) gaps.push('Check machine identity and elapsed minutes');
+  if([...people.values()].reduce((n,ms)=>n+Math.round(ms/36000),0)!==rows('labor').reduce((n,x)=>n+x.data.hours,0))
+    gaps.push('Check labor hundredths against active intervals');
   const sum=(kind,key)=>rows(kind).reduce((n,x)=>n+x.data[key],0);
-  const team=r.crew?.team??[r];
-  if(!ms||team.some(t=>Math.round(ms/60000)!==rows('equipment').filter(x=>x.data.asset===t.asset).reduce((n,x)=>n+x.data.minutes,0))||
-    rows('equipment').some(x=>!team.some(t=>t.asset===x.data.asset)))
-    gaps.push('Check machine identity and elapsed minutes');
-  if(Math.round(ms/36000)*team.length!==sum('labor','hours')) gaps.push('Check labor hundredths against active intervals');
   if(r.wh!==sum('energy','wh')) gaps.push('Check metered energy');
   return gaps;
 }
@@ -125,7 +140,7 @@ export function runCostCheck(r,card,job) {
 // Rates describe one planning scenario, never Ledger postings. Round each driver once.
 export function floorEstimate(run,now) {
   const p=run.rates;
-  if(!p||run.state==='Cancelled'||run.expired||run.state==='Running'&&now>=run.until||
+  if(run.crew?.after||!p||run.state==='Cancelled'||run.expired||run.state==='Running'&&now>=run.until||
     run.materials.some(m=>m.sku!==p.sku)) return null;
   const elapsed=run.intervals.reduce((n,x)=>n+x.end-x.start,0)+(run.state==='Running'?Math.max(0,now-run.start):0);
   const round=(value,base)=>(value+base/2n)/base;

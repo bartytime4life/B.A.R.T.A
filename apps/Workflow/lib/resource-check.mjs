@@ -54,7 +54,7 @@ export function resourceCheck(policy,slot,pulse,event,run,runs) {
       check(stock.trace===trace&&stock.bin===bin&&stock.unit===unit&&stock.opening===opening);
       for(const m of r.materials) {
         const rows=data.movements.filter(x=>x.job===m.ref);
-        if(!rows.length&&!(event.action==='inspect'&&r.id===run.id)) continue;
+        if(!rows.length&&!(['inspect','previewHandoff','handoff'].includes(event.action)&&r.id===run.id)) continue;
         const issue=one(rows);
         check(issue.issued===true&&issue.sku===sku&&issue.trace===trace&&issue.bin===bin&&issue.lot===id&&
           issue.delta===-m.units&&Date.parse(issue.time)>=r.logs.find(l=>'USE-'+l.seq===m.ref).at&&Date.parse(issue.time)<=review);
