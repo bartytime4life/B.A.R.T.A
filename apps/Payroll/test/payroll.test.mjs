@@ -55,7 +55,9 @@ test('sole-operator mode is recorded on the payroll',()=>{
   assert.equal(done.sole,1)
   assert.match(exportRun(done,'register',act('settings',{...base,sole:true}).settings).text,/sole-operator mode/)
 })
-test('whoever changed pay, taxes or deductions can’t approve the first payroll that uses them',()=>{
+for(const tied of [false,true]) test('whoever changed pay, taxes or deductions can’t approve the first payroll that uses them'+(tied?' (same millisecond)':''),t=>{
+  // A fast host can record approval and a deduction change in the same millisecond.
+  if(tied) t.mock.timers.enable({apis:['Date'],now:Date.UTC(2027,2,31)})
   const {store,act,start,hours,finish}=shop()
   const period=(n,x={})=>({start:['2027-01-04','2027-01-18','2027-02-01','2027-02-15'][n],end:['2027-01-17','2027-01-31','2027-02-14','2027-02-28'][n],payday:['2027-01-22','2027-02-05','2027-02-19','2027-03-05'][n],...x})
   const approve=(run,actor)=>act('approve',{run},actor).runs.find(r=>r.id===run)
@@ -291,4 +293,15 @@ test('the sample works on any day',()=>{
     seed(store)
     assert.equal(store.read().runs[0].status,'review',day)
   }
+})
+
+test('a large backwards clock step stops a write without advancing the version',t=>{
+  const now=Date.UTC(2027,2,31)
+  t.mock.timers.enable({apis:['Date'],now})
+  const {store,act}=shop()
+  t.after(()=>store.close())
+  const before=store.read().version
+  t.mock.timers.setTime(now-60000)
+  assert.throws(()=>act('employee',{name:'Test Clerk',number:'33'}),/system clock/)
+  assert.equal(store.read().version,before)
 })
