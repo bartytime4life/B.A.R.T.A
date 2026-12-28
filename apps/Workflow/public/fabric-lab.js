@@ -51,6 +51,12 @@ export function fabricAsk(view,q) {
   const x=q.trim().toLowerCase();
   if(!x) return 'ERROR · Enter a question.';
   if(/password|salary|payroll|personal/.test(x)) return 'DENY · Private fields excluded.';
+  if(/operations receipt|delivery recovery/.test(x)) {
+    const v=view.delivery;
+    if(!v?.events?.length||!x.toUpperCase().split(/[^A-Z0-9-]/).includes(v.demand)) return 'ABSTAIN · No Operations receipt history for this demand.';
+    return 'ANSWER · '+v.demand+' · '+v.mode+' · last event '+v.events.at(-1).at+' · attempts '+v.attempts+
+      ' · Open Operations recovery for the receipt chain. This is review delivery only.';
+  }
   if(/backup|recoverable|restor/.test(x)) return 'ABSTAIN · No verified restore exercise is attached to this workspace.';
   if(/publisher|applications.*behind|quarantin|observation/.test(x)) {
     const state=view.observer;

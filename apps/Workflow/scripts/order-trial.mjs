@@ -1,3 +1,4 @@
+import {Accounts} from '../lib/accounts.mjs';
 import {openBoard} from '../lib/storage.mjs';
 import {Board} from '../lib/board.mjs';
 import {demoSnapshot} from '../lib/demo.mjs';
@@ -8,9 +9,10 @@ import {orderJournal} from '../lib/order-journal.mjs';
 import {upload} from '../lib/ledger-upload.mjs';
 import {transfer} from '../public/order-review.js';
 
-export function trial() {
+export function trial({home,policy,interruptAt}={}) {
   const snapshot=demoSnapshot(),site=snapshot.site.site,login='manager',demand='DS-2002';
-  const db=openBoard(),board=new Board(db);
+  let db=openBoard(home),board=new Board(db),recovery;
+  if(home) new Accounts(db);
   const sale='SO-1234-abc01234';
   for(const e of snapshot.events) {
     if(e.id===demand) e.record.order_reference=sale;
@@ -23,8 +25,25 @@ export function trial() {
   Object.assign(steps[4].fields,{good:2,wh:90000});
   Object.assign(steps[8].fields,{good:2,wh:110000});
   steps[13].fields.units=4;
-  for(const [version,event] of steps.entries()) board.transaction(()=>registerRuns(db,site,login,
-    runDemand(snapshot),{...event,site,login,version},event.at));
+  const events=policy?steps.filter(x=>x.action!=='issue'):steps;
+  for(const [version,event] of events.entries()) {
+    const run=cmd=>board.transaction(()=>registerRuns(db,site,login,runDemand(snapshot),cmd,event.at,policy));
+    if(policy&&event.action==='plan') {
+      const fields={demand,sale,units:4};
+      const preview=run({site,login,version,key:'preview',action:'previewCrew',fields}).preview;
+      event.fields={...fields,job:1,approval:preview.fingerprint};
+    }
+    const cmd={...event,site,login,version};
+    const committed=run(cmd);
+    if(version===interruptAt&&home) {
+      db.close();
+      const start=performance.now();
+      db=openBoard(home);board=new Board(db);
+      const replay=run(cmd);
+      if(replay.checksum!==committed.checksum||replay.version!==version+1) throw Error('Duplicate production effect');
+      recovery={action:event.action,version:replay.version,checksum:replay.checksum,ms:performance.now()-start};
+    }
+  }
   Object.assign(ds,{fulfilled_qty:4,shipments:['SH-8002'],status:'fulfilled'});
   const invoice={invoice:'INV-1',issued:'2026-12-22',due:'2026-12-28',totalCents:180000,void:null,
     links:[{shipment:'SH-8002',line:1,units:4}],payments:[{id:'P-1-1',cents:80000,reversal:null}],credits:[]};
@@ -55,5 +74,5 @@ export function trial() {
     const sh=snapshot.events.filter(e=>e.id==='SH-8002').at(-1);
     snapshot.events.push({...sh,rev:sh.rev+1,record:{...sh.record,status:'delivered'}});
   }
-  return {site,login,demand,db,board,snapshot,invoice,file,commit,journal,post,settle,deliver};
+  return {site,login,demand,db,board,recovery,snapshot,invoice,file,commit,journal,post,settle,deliver};
 }

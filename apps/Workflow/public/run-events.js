@@ -1,3 +1,24 @@
+const team=x=>x.crew?.team??[x];
+const clashes=(a,b)=>team(a).some(l=>team(b).some(m=>l.operator===m.operator||l.asset===m.asset));
+export function checkReservation(runs,f) {
+  const need=(ok,message)=>{if(!ok) throw Error(message);};
+  if(f.crew) {
+    const {stock,start,end}=f.crew;
+    let reserved=0;
+    for(const x of runs) {
+      if(!x.crew||x.state==='Cancelled') continue;
+      if(x.state!=='Complete'&&start<x.crew.end&&x.crew.start<end)
+        need(!clashes(f,x),'Resource windows overlap. Review the schedule.');
+      const prior=x.crew.stock;
+      if(x.facility===f.facility&&prior.sku===stock.sku&&prior.lot===stock.lot) {
+        need(prior.opening===stock.opening,'Opening stock changed. Reconcile this lot.');
+        reserved+=x.state==='Complete'?x.consumed:prior.reserve;
+      }
+    }
+    need(reserved+stock.reserve<=stock.opening,'Insufficient unreserved stock for this lot.');
+  }
+}
+
 // Shared by the manager register and disconnected exercise. Times are server UTC milliseconds.
 export function runStep(runs,event) {
   const {id,action,at,fields:f}=event;
@@ -7,8 +28,6 @@ export function runStep(runs,event) {
   const keys=(...names)=>need(f&&Object.keys(f).length===names.length&&names.every(k=>Object.hasOwn(f,k)));
   need(code(id)&&Number.isSafeInteger(at)&&at>0&&code(event.key)&&typeof event.reason==='string'&&
     event.reason.trim()&&event.reason.length<=120);
-  const team=x=>x.crew?.team??[x];
-  const clashes=(a,b)=>team(a).some(l=>team(b).some(m=>l.operator===m.operator||l.asset===m.asset));
   const r=runs.find(x=>x.id===id);
   if(action==='plan') {
     keys('facility','demand','sale','job','units','asset','operator','skill',...(f.crew?['crew']:[]),...(f.rates?['rates']:[]));
@@ -19,21 +38,7 @@ export function runStep(runs,event) {
       /^SO-\d{4,9}-[0-9a-f]{8}$/.test(f.sale)&&qty(f.units)&&f.units&&qty(f.job)&&f.job);
     need(!runs.some(x=>x.state!=='Cancelled'&&(x.job===f.job||x.demand===f.demand)),
       'Demand or job already assigned. Review the original run.');
-    if(f.crew) {
-      const {stock,start,end}=f.crew;
-      let reserved=0;
-      for(const x of runs) {
-        if(!x.crew||x.state==='Cancelled') continue;
-        if(x.state!=='Complete'&&start<x.crew.end&&x.crew.start<end)
-          need(!clashes(f,x),'Resource windows overlap. Review the schedule.');
-        const prior=x.crew.stock;
-        if(x.facility===f.facility&&prior.sku===stock.sku&&prior.lot===stock.lot) {
-          need(prior.opening===stock.opening,'Opening stock changed. Reconcile this lot.');
-          reserved+=x.state==='Complete'?x.consumed:prior.reserve;
-        }
-      }
-      need(reserved+stock.reserve<=stock.opening,'Insufficient unreserved stock for this lot.');
-    }
+    if(f.crew) checkReservation(runs,f);
     runs.push({...(f.crew?{consumed:0}:{}),...f,id,state:'Planned',logs:[event],intervals:[],materials:[],good:0,scrap:0,reworked:0,wh:0});
     return;
   }
