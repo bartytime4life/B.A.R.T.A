@@ -58,9 +58,11 @@ function evaluate(x,[name,a]) {
   const quote=orders.find(o=>o.id==='Offer'),units=quote?.qty??0;
   const jobs=plan.jobs.filter(j=>j.order==='Offer');
   let minutes=0,extra=0,rush=0;
-  for(const j of jobs) {
+  // A rush order can displace booked work onto premium hours or express stock.
+  // Decline has neither premium, so charge their full schedule-wide delta.
+  for(const j of plan.jobs) {
     for(const step of j.steps) {
-      minutes+=step.end-step.start;
+      if(j.order==="Offer") minutes+=step.end-step.start;
       for(const start of [480,1920])
         extra+=Math.max(0,Math.min(step.end,start+x.extra)-Math.max(step.start,start));
     }

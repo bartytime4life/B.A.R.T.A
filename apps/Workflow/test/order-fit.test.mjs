@@ -72,3 +72,12 @@ test('receipt repeats exactly, changing price refreshes results, blinded history
   assert.equal(r.history.score.scored[1].baseline,r.history.cases[0].actual);
   assert.equal(fitReceipt({...x,price:5001},'service').rows[9].finance.margin-r.rows[9].finance.margin,5000);
 });
+test('an early quote pays the premium on stock it displaces from Grove',()=>{
+  const r=compareFit({...fitDefaults(),units:20,absent:0,due:1700,cycle:10}).rows[5];
+  assert.deepEqual(r.reasons,[]);
+  const displaced=r.plan.jobs.filter(j=>j.order==='Grove').flatMap(j=>j.draws)
+    .filter(d=>d.lot==='ALT-1').reduce((n,d)=>n+d.qty,0);
+  assert.equal(displaced,4);
+  assert.equal(r.finance.costs.express,(8+20-18)*40000);
+  assert.equal(r.finance.total,20*(270000+18*165)+250000+400000);
+});
