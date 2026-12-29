@@ -164,6 +164,19 @@ billing@example.com,,,,,,
                                         "Not-active,Old Mill,,,,,,\n", "customer")
         self.assertEqual([(c["name"], c["address"], c["terms"]) for c in found], [("Harbor Street Cafe", "14 Harbor St", 0)])
 
+    def test_account_types_from_names_and_from_the_order_of_the_list(self):
+        def kinds(*names):
+            rows = "".join(f"{name},1.00,\n" for name in names)
+            return [a["kind"] for a in importing.read_accounts("Account name,Debit,Credit\n" + rows)]
+        self.assertEqual(kinds("Equipment Rental", "Repairs:Equipment Repairs", "Bank Service Charges", "Equipment", "Rental Income", "Prepaid Expenses", "Accrued Expenses", "Loan Payable"),
+                         ["Expense", "Expense", "Expense", "Asset", "Revenue", "Asset", "Liability", "Liability"])
+        self.assertEqual(kinds("Utilities:Telephone", "Truck:Original Cost", "Garden Work:Repairs"), ["Expense", None, None])
+        listed = ("Checking", "Savings", "Truck", "Accounts Payable", "Loan Payable", "Opening Balance Equity", "Design income", "Garden Work", "Garden Work:Labor", "Sales", "Odd Jobs", "Cost of Goods Sold", "Automobile", "Insurance", "Sundries")
+        found = kinds(*listed)
+        self.assertEqual([found[i] for i in (7, 8, 12)], ["Revenue", "Revenue", "Expense"])
+        self.assertEqual([listed[i] for i, kind in enumerate(found) if kind is None], ["Truck", "Odd Jobs", "Sundries"])
+        self.assertIn(None, kinds(*sorted(listed)))
+
     def test_a_trial_balance_with_empty_columns_first(self):
         found = importing.read_accounts(',,"Nov 30, 26",\n,,Debit,Credit\n,1000 · Checking,"5.00",\n,30000 · Opening Balance Equity,,5.00\nTOTAL,,5.00,5.00\n')
         self.assertEqual([(a["code"], a["name"], a["cents"]) for a in found], [("1000", "Checking", 500), ("30000", "Opening Balance Equity", -500)])

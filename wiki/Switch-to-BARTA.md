@@ -3,7 +3,7 @@
 Bring your customers, suppliers, items, stock and opening balances from the software you use now. You practice first, and one step takes it back.
 
 > [!IMPORTANT]
-> This has been tested with made-up files in the layout of QuickBooks, **not yet with a real export**. Keep your old system open, and compare the totals before you rely on it.
+> No business has switched with this yet. Keep your old system open, and compare the totals before you rely on it.
 
 <img src="../docs/images/screens/switch-preview.webp" width="100%" alt="The guide with made-up files. It lists things that need an answer, such as an email address that isn't right and a customer who is in the list twice">
 
@@ -16,6 +16,17 @@ Bring your customers, suppliers, items, stock and opening balances from the soft
 | Account balances, unpaid invoices and unpaid bills, on one day | Employees, pay, health and injury records. The guide sets such files aside when it recognizes them |
 
 Customers go to Accounting. Sales keeps its own list, which this doesn't fill.
+
+## What has been tested
+
+| From | Tested with |
+| --- | --- |
+| **QuickBooks Online** | Real Excel exports from Intuit's sample company in the United States, on December 29, 2026: Trial Balance, Open Invoices, Unpaid Bills, Customer Contact List, Vendor Contact List and Product/Service List. They went through the practice import, and every count and total matched |
+| **QuickBooks Online**, CSV files, other reports or other countries | Not tested with a real export |
+| **QuickBooks Desktop** | Made-up files only |
+| **Spreadsheets** | Made-up files only |
+
+QuickBooks Online's Product/Service List had no item codes or suppliers, so the guide asks for them.
 
 ## Do it
 

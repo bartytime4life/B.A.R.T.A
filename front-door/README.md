@@ -64,7 +64,7 @@ A confirmed sale stays visible if units still need packing, are packed but await
 
 ## Switch from other software
 
-**Switch to B.A.R.T.A** brings customers, suppliers, items, stock and opening balances from QuickBooks or spreadsheets into Purchasing and Accounting. The [step-by-step guide](../wiki/Switch-to-BARTA.md) shows how to use it. It has been tested with made-up files only, not with a real export.
+**Switch to B.A.R.T.A** brings customers, suppliers, items, stock and opening balances from QuickBooks or spreadsheets into Purchasing and Accounting. The [step-by-step guide](../wiki/Switch-to-BARTA.md) shows how to use it. It passed a practice import with six real Excel exports from QuickBooks Online's sample company. QuickBooks Desktop and spreadsheets have been tested with made-up files only.
 
 - The browser reads the files. B.A.R.T.A's server never receives them.
 - Practice uses extra, empty copies of both apps, on ports 4322 and 8771. They keep nothing, and stop with B.A.R.T.A.
@@ -106,7 +106,7 @@ npm run test:switch  # moves a made-up workshop through the switch guide, in a b
 
 Each app is described once, in [lib/catalog.mjs](lib/catalog.mjs): folder names, start command, port and page title. Update it when an app changes any of those, and add new apps there. The **All apps** button is the same three files in every app: `suite-menu.json` (names, addresses), `suite-menu.js` (the button) and `suite-menu.cjs` (the server's part, or `suite_menu.py` in Accounting). Change every copy together. The tests here compare them with each other and with the catalog.
 
-The switch guide is `public/switch*`. `switch-files.js` reads the files, `switch-model.js` recognizes, checks and compares them, and `switch-systems.js` lists the systems. Leave `tested: false` there until a real export from that system has gone through the whole guide. The guide hands lists to an app's own page with `postMessage`, and only the app writes its records.
+The switch guide is `public/switch*`. `switch-files.js` reads the files, `switch-model.js` recognizes, checks and compares them, and `switch-systems.js` lists the systems. Leave `tested: false` there until a real export from that system has gone through the practice import, the comparison and the undo, then say what was tested. Intuit's files are not kept here. `test/switch.test.mjs` repeats their layout with made-up records. The guide hands lists to an app's own page with `postMessage`, and only the app writes its records.
 
 ## IT Helpdesk
 

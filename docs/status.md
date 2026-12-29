@@ -23,7 +23,7 @@ This is young software. Use this page to decide what to try yourself before you 
 | --- | --- |
 | **A person's sign-off on recovering all apps together** | The [acceptance checklist](../apps/Business-Central-storage-Backup/docs/suite-recovery-acceptance.md) is still open |
 | **Payroll with real employees** | Nobody has paid people from it, and no tax professional has reviewed it. No file has been uploaded to ADP, Paychex, Gusto, QuickBooks or Xero |
-| **Switching from other software** | The guide passed with a made-up workshop. No real export from QuickBooks or any other system has been tried |
+| **Switching from other software** | The practice import passed with six real Excel exports from QuickBooks Online's sample company, on December 29, 2026. No business has switched with it. QuickBooks Desktop, CSV files from QuickBooks and every other system are untested with real exports |
 | **Product Support on a real desk** | It has only been used with sample cases |
 | **Real bank files, email services and carriers** | Tested with stand-ins and sample files, including UPS WorldShip and FedEx Ship Manager |
 | **How good the assistant's answers are** | Never measured |
