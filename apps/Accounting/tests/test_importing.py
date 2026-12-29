@@ -205,6 +205,18 @@ class Repeats(Books):
         self.assertEqual(app.act(self.db, "/import/undo", dict(id=1))[1], 400)
         self.bring(**self.FILES)  # And it can be brought in again.
 
+    def test_undo_keeps_a_contact_with_any_correction(self):
+        for change in ("name='Ash & Sons'", "exempt=1", "active=0", "contractor=1"):
+            with self.subTest(change):
+                found = self.files(customers="Name,Email\nBirch,b@example.com\nCedar,c@example.com\n")
+                self.assertEqual(app.act(self.db, "/import", dict(accounts=[], contacts=found["contacts"]))[1], 201)
+                self.db.execute(f"UPDATE contacts SET {change} WHERE name='Birch'")
+                self.db.commit()
+                self.assertEqual(self.undo()[0]["removed"], 1)
+                self.assertEqual(self.db.execute("SELECT count(*) FROM contacts").fetchone()[0], 1)
+                self.db.execute("DELETE FROM contacts")
+                self.db.commit()
+
     def test_the_same_files_again_add_nothing(self):
         self.bring(**self.FILES)
         before = self.state()

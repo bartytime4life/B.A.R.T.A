@@ -26,6 +26,9 @@ const wanted = () => Object.entries(lists()).filter(([, batch]) => batch).map(([
 function changed() { // New files or answers: what was tried before no longer counts.
   state.practice.done = {}; state.practice.said = {}; state.real.done = {}; state.real.said = {}; state.real.undone = {};
   state.far = Math.min(state.far, state.step);
+  // A window that still holds the old lists can no longer report back. Opening it again hands it the new ones.
+  for (const link of windows.values()) clearInterval(link.timer);
+  windows.clear();
 }
 
 const views = {
@@ -162,7 +165,9 @@ async function add(chosen) {
         const { kind, head } = recognize(found);
         // A private file is only named here. Its rows are let go at once.
         const kept = kind === 'private' ? { ...found, rows: [], kind, head: 0, map: {} } : { ...found, kind, head, map: kinds[kind] ? match(kind, found.rows, head) : {} };
-        const twin = state.files.findIndex(f => f.name === found.name && f.sheet === found.sheet);
+        // The same list again replaces the first. A different list that happens to share its name doesn't.
+        const twin = state.files.findIndex(f => f.name === kept.name && f.sheet === kept.sheet && f.kind === kept.kind);
+        if (twin < 0) for (let n = 2; state.files.some(f => f.name === kept.name && f.sheet === kept.sheet); n++) kept.name = `${found.name} (${n})`;
         if (twin >= 0) state.files[twin] = kept; else state.files.push(kept);
       }
     } catch (error) { state.problem = [state.problem, error.message].filter(Boolean).join(' '); }

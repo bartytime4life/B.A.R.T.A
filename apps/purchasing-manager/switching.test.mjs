@@ -165,3 +165,14 @@ test("the practice copy opens empty, beside the sample and the real app", async 
     child.kill();
   }
 });
+
+test("undo keeps an item whose other settings were changed here", () => {
+  for (const change of [{ inspection: true }, { safety: 3, point: 4, target: 9 }, { multiple: 5 }, { barcode: "B-1" }, { nonProduction: true }]) {
+    const db = initial("empty");
+    bring(db);
+    const glue = db.inventory.find((x) => x.id === "GLUE");
+    apply(db, buyer, { type: "inventory", id: "GLUE", data: { ...glue, ...change } });
+    assert.match(undo(db), /kept: GLUE/, JSON.stringify(change));
+    assert.deepEqual(db.inventory.map((x) => x.id), ["GLUE"]);
+  }
+});

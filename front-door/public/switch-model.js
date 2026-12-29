@@ -345,14 +345,14 @@ export function check(files, answers = {}, { style = 'MDY', date = '9999-12-31' 
     if (Number.isNaN(stock)) ask(r, 'stock', `${what}’s stock isn’t a number`, `The file says “${r.onHand}”.`, [{ id: 'zero', label: 'Start at 0', does: () => { r.onHand = '0'; } }, out(r)], { label: 'In stock', does: amount });
     else if (stock < 0) ask(r, 'negative', `${what} has less than nothing in stock`, `The old system says ${r.onHand}. This often means a delivery was never recorded. Count the shelf if you can.`, [{ id: 'zero', label: 'Start at 0', does: () => { r.onHand = '0'; } }, out(r)], { label: 'What you counted', does: amount });
     else if (!Number.isInteger(stock)) ask(r, 'part', `${what} has part of a unit in stock`, `The file says ${r.onHand}. B.A.R.T.A counts whole units.`, [{ id: 'down', label: `Use ${Math.floor(stock)}`, does: () => { r.onHand = String(Math.floor(stock)); } }, out(r)], { label: 'In stock', does: amount });
-    else r.onHand = String(stock);
+    else if (r.onHand !== '') r.onHand = String(stock); // Blank says nothing, which is not the same as 0.
     if (r.skip) continue;
     const cost = v => { const n = cents(v); return v && n >= 0 && n <= 1e8 ? void (r.price = decimal(n)) : false; };
     const price = cents(r.price), bare = r.price.replace(/[$,\s]/g, '');
-    if (Number.isNaN(price) || price < 0) ask(r, 'cost', `${what}’s cost isn’t an amount`, `The file says “${r.price}”.`, [{ id: 'zero', label: 'Leave the cost at $0', does: () => { r.price = '0.00'; } }, out(r)], { label: 'What you pay for one', does: cost });
-    else if (!price && !bare.match(/[1-9]/) && Number(r.onHand) > 0) ask(r, 'nocost', `${what} has stock but no cost`, `${r.onHand} in stock with no cost would make your stock worth less than it is.`, [{ id: 'zero', label: 'Leave the cost at $0', does: () => { r.price = '0.00'; } }, out(r)], { label: 'What you pay for one', does: cost });
+    if (Number.isNaN(price) || price < 0) ask(r, 'cost', `${what}’s cost isn’t an amount`, `The file says “${r.price}”.`, [{ id: 'zero', label: 'Leave the cost at $0', does: () => { r.price = ''; } }, out(r)], { label: 'What you pay for one', does: cost });
+    else if (!price && !bare.match(/[1-9]/) && Number(r.onHand) > 0) ask(r, 'nocost', `${what} has stock but no cost`, `${r.onHand} in stock with no cost would make your stock worth less than it is.`, [{ id: 'zero', label: 'Leave the cost at $0', does: () => { r.price = ''; } }, out(r)], { label: 'What you pay for one', does: cost });
     else if (/\.\d\d\d*[1-9]\d*$/.test(bare) && Math.abs(Number(bare) * 100 - price) > 1e-7) ask(r, 'fraction', `${what} costs part of a cent`, `The file says ${r.price}. B.A.R.T.A keeps whole cents, so ${r.onHand} in stock would count as ${money(price * Number(r.onHand))}.`, [{ id: 'round', label: `Use ${money(price)}`, does: () => { r.price = decimal(price); } }, out(r)]);
-    else r.price = decimal(price);
+    else if (bare) r.price = decimal(price);
     for (const f of ['point', 'target', 'lead']) { const n = number(r[f]); r[f] = r[f] !== '' && n >= 0 && n <= (f === 'lead' ? 52 : 1e6) ? String(Math.ceil(n)) : ''; }
     if (r.target && Number(r.target) <= Number(r.point || 0)) r.target = '';
     if (r.barcode && !/^[\w-]{1,40}$/.test(r.barcode)) r.barcode = '';

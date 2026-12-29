@@ -180,3 +180,23 @@ test('formulas that Excel has not worked out never read as zero', async () => {
   await assert.rejects(read([['A', { f: 'VLOOKUP(1,C1:D9,2)' }]]), /Enable Editing/);
   await assert.rejects(read([['A', { f: 'B1+1' }]]), /Enable Editing/);
 });
+
+test('a newer list without costs or stock says nothing about them', async () => {
+  const db = initial('empty'), buyer = { id: 2, name: 'Pat', role: 'Buyer' };
+  const bring = async rows => {
+    const list = await sheet('Items.csv', rows), first = check(list, {}, { date });
+    const given = Object.fromEntries(first.open.map(q => [q.id, { choice: q.choices[0].id }]));
+    return apply(db, buyer, { type: 'switchImport', ...batches(check(list, given, { date }), 'x', date).purchasing });
+  };
+  await bring([['SKU', 'Name', 'Supplier', 'Unit cost', 'On hand'], ['HINGE', 'Hinge', 'Keystone', '4.20', '40']]);
+  await bring([['SKU', 'Name', 'Supplier'], ['HINGE', 'Hinge', 'Keystone']]);
+  await bring([['SKU', 'Name', 'Supplier', 'On hand'], ['HINGE', 'Hinge', 'Keystone', '40']]);
+  assert.deepEqual([db.inventory[0].price, db.inventory[0].onHand], [4.2, 40]);
+  await bring([['SKU', 'Name', 'Supplier', 'Unit cost', 'On hand'], ['HINGE', 'Hinge', 'Keystone', '4.50', '40'], ['NEW', 'New', 'Keystone', '', '']]);
+  assert.deepEqual(db.inventory.map(x => [x.price, x.onHand]), [[4.5, 40], [0, 0]]);
+});
+
+test('files with the same name in different folders of a ZIP are all kept', async () => {
+  const pack = zip({ 'customers/Contacts.csv': csv([['Customer', 'Email'], ['Ash', 'a@example.com']]), 'vendors/Contacts.csv': csv([['Vendor', 'Email'], ['Oak', 'o@example.com']]), 'x/Items.csv': csv([['SKU', 'Name'], ['A', 'B']]) });
+  assert.deepEqual((await load({ 'all.zip': pack })).map(f => [f.name, f.kind]), [['customers/Contacts.csv', 'customers'], ['vendors/Contacts.csv', 'suppliers'], ['Items.csv', 'items']]);
+});

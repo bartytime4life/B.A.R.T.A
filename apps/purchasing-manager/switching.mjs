@@ -9,6 +9,8 @@ const fields = {
   suppliers: ["category", "email", "terms", "contact", "notes"],
   items: ["name", "supplier", "price", "point", "target", "lead"],
 };
+// Settings a later import leaves alone. If one was changed here, undo keeps the item.
+const settings = ["unit", "safety", "multiple", "inspection", "site", "defaultBin", "nonProduction", "tracking", "rotation", "barcode"];
 const words = {
   category: "category",
   email: "email",
@@ -137,7 +139,7 @@ export function switchImport(db, user, c, save) {
   for (const data of plan.items.add)
     named(data.id, () => {
       save({ type: "inventory", data });
-      added.push({ kind: "items", key: data.id, now: pick(stock(db, data.id), fields.items) });
+      added.push({ kind: "items", key: data.id, now: pick(stock(db, data.id), fields.items), rest: pick(stock(db, data.id), settings) });
     });
   for (const { key, name, was, now } of plan.suppliers.change)
     named(name, () => {
@@ -209,11 +211,11 @@ export function switchUndo(db, c, save, accounts = []) {
       kept.push(here.name);
     }
   }
-  for (const { key, now } of last.added.filter((a) => a.kind === "items")) {
+  for (const { key, now, rest } of last.added.filter((a) => a.kind === "items")) {
     const here = stock(db, key);
     if (!here) continue;
     try {
-      if (here.auto || !same(here, now)) throw Error();
+      if (here.auto || !same(here, { ...now, ...rest })) throw Error();
       save({ type: "removeItem", id: key });
       removed++;
     } catch {

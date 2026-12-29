@@ -266,7 +266,7 @@ def apply(db, obj, field):
         made = db.execute("""INSERT INTO contacts(kind,name,email,phone,address,terms) VALUES(?,?,?,?,?,?)
                              ON CONFLICT(kind,name) DO NOTHING""", (kind, name, *values.values()))
         if made.rowcount:
-            added.append(dict(id=made.lastrowid, **values))
+            added.append(dict(id=made.lastrowid, name=name, **values))
     done, before = [], brought(db) if changes else {}
     for c in changes:
         now = c.get("now") if isinstance(c, dict) else None
@@ -306,7 +306,7 @@ def posting(db, work):
     added = last["added"]
     added["entries"] = [r[0] for r in db.execute("SELECT entry FROM opening_entries ORDER BY entry")]
     added["accounts"] += [dict(r) for r in db.execute("SELECT code,name,kind FROM accounts") if r["code"] not in codes]
-    added["contacts"] += [{k: r[k] for k in ("id", *DETAILS)} for r in db.execute("SELECT * FROM contacts WHERE id>?", (top,))]
+    added["contacts"] += [{k: r[k] for k in ("id", "name", *DETAILS)} for r in db.execute("SELECT * FROM contacts WHERE id>?", (top,))]
     db.execute("UPDATE imports SET added=? WHERE id=?", (json.dumps(added), last["id"]))
 
 
@@ -332,7 +332,9 @@ def undo(db, obj):
         here = db.execute("SELECT * FROM contacts WHERE id=?", (c["id"],)).fetchone()
         if not here:
             continue
-        if any(here[f] != c[f] for f in DETAILS) or not drop(db, "contacts", "id", c["id"]):
+        # An import leaves the other settings as they start, so anything else there was set by a person.
+        corrected = any(here[f] != c[f] for f in ("name", *DETAILS)) or here["exempt"] or here["contractor"] or not here["active"]
+        if corrected or not drop(db, "contacts", "id", c["id"]):
             kept.append(here["name"])
         else:
             removed += 1

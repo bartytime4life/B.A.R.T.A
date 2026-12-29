@@ -211,8 +211,9 @@ export async function readFile(name, bytes, inside = false) {
     if (files.has('xl/workbook.xml')) return (await workbook(files)).map((s, i, all) => ({ name, sheet: all.length > 1 ? s.sheet : '', rows: s.rows }));
     const wanted = [...files.keys()].filter(path => /\.(xlsx|csv)$/i.test(path) && !/(^|\/)(\.|__MACOSX)/.test(path));
     if (inside || !wanted.length) throw Error(`${name} holds no Excel or CSV files.`);
-    const found = [];
-    for (const path of wanted.slice(0, 60)) found.push(...await readFile(path.split('/').at(-1), await files.get(path)(), true));
+    if (wanted.length > 60) throw Error(`${name} holds more than 60 files. Add only the ones you need.`);
+    const found = [], short = path => path.split('/').at(-1);
+    for (const path of wanted) found.push(...await readFile(wanted.filter(p => short(p) === short(path)).length > 1 ? path : short(path), await files.get(path)(), true));
     return found;
   }
   if (bytes[0] === 0xd0 && bytes[1] === 0xcf) throw Error(`${name} is an older Excel file, or has a password. Open it in Excel and save it as .xlsx.`);

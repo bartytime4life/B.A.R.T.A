@@ -305,6 +305,7 @@ async function change(command, follow = false) {
           (o) => o.id === (state.result || command.order || command.id),
         ),
       );
+    return true;
   } catch (e) {
     if ((e.status === 409 && !e.keep) || (command.type === "deliver" && e.status === 502)) {
       modal.close();
@@ -12767,8 +12768,9 @@ function reviewSwitch() {
             ? btn(
                 "Copy my records, then import",
                 async () => {
-                  await change({ type: "switchImport", source, suppliers, items });
-                  if (!modal.open) switched();
+                  if (await change({ type: "switchImport", source, suppliers, items })) switched();
+                  // Someone else saved something first, so show what an import would do now.
+                  else if (!modal.open) reviewSwitch();
                 },
                 "check",
                 "primary",
@@ -12818,9 +12820,8 @@ function undoSwitch() {
       btn(
         "Undo this import",
         async () => {
-          await change({ type: "switchUndo", id: last.id });
-          if (!modal.open && lastSwitch(db)?.id !== last.id)
-            tell({ undone: true });
+          if (await change({ type: "switchUndo", id: last.id })) tell({ undone: true });
+          else if (!modal.open) undoSwitch();
         },
         "undo-2",
         "primary",

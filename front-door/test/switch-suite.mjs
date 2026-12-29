@@ -59,6 +59,18 @@ try {
   await buying.locator('.seat').click();
   await buying.getByText('12 new suppliers').waitFor();
   await shot('5-purchasing', buying);
+  // Someone else saves something while the review is open: nothing is imported, and the review opens again.
+  const change = (body, p = buying) => p.evaluate(async body => {
+    const s = await (await fetch('/api/state')).json();
+    return (await fetch('/api/change', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid: s.user.id, revision: s.revision, ...body }) })).status;
+  }, body);
+  assert.equal(await change({ type: 'policy', data: { second: null, maximum: null, solo: false } }), 200);
+  const refused = buying.waitForResponse(r => r.url().endsWith('/api/change'));
+  await buying.getByRole('button', { name: 'Copy my records, then import' }).click();
+  assert.equal((await refused).status(), 409);
+  await buying.getByText('Check before importing').waitFor();
+  assert.equal(await page.getByText('Imported', { exact: true }).count(), 0);
+  console.log('✓ an import that another change got in the way of is not called done');
   await buying.getByRole('button', { name: 'Copy my records, then import' }).click();
   await buying.getByText('Go back to the guide').waitFor();
   const books = await open('accounting');
@@ -104,7 +116,19 @@ try {
   await buying.getByRole('button', { name: 'Undo this import' }).click();
   await buying.waitForFunction(() => fetch('/api/state').then(r => r.json()).then(s => !s.db.suppliers.length && !s.db.inventory.length));
   console.log('✓ undo leaves both apps empty again');
-  assert.deepEqual(errors, []);
+
+  // Files change in the guide while an app still shows the old lists: what that window then does no longer counts.
+  await page.locator('[data-do=send][data-app=purchasing]').click();
+  await buying.getByText('Check before importing').waitFor();
+  await page.locator('[data-step="2"]').click();
+  await page.locator('[data-do=style]').dispatchEvent('change');
+  await buying.getByRole('button', { name: 'Copy my records, then import' }).click();
+  await buying.getByText('Go back to the guide').waitFor();
+  for (let i = 0; i < 3; i++) await next();
+  await page.getByText('Practice first').waitFor();
+  assert.equal(await page.getByText('Imported', { exact: true }).count(), 0);
+  console.log('✓ a window with the old lists can’t report for the new ones');
+  assert.deepEqual(errors.filter(e => !/409/.test(e)), []);
   console.log('PASS • The workshop went through the guide and both practice copies.');
 } finally {
   await browser.close();
