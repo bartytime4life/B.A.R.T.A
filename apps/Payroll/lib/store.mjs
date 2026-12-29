@@ -542,15 +542,16 @@ export function openStore(file=':memory:',{today=localDay,sample=false}={}) {
   // A single sortable instant per committed action. The lock makes the
   // previous version authoritative across connections and process restarts.
   // Resolve millisecond ties in revision order without mutating past rows.
+  // If the computer's clock was set back, keep counting from the last entry.
+  // Refusing here would lock the app until the clock caught up, and would drop
+  // the history of account changes that were already saved.
   let stamp
   function transaction(work) {
     db.exec('BEGIN IMMEDIATE')
     try {
       const previous=one('SELECT at FROM activity ORDER BY version DESC LIMIT 1')
-      const now=Date.now()
       const last=previous ? Date.parse(previous.at) : -Infinity
-      need(last<=now+1000,'Check the system clock before saving payroll changes.',409)
-      stamp=new Date(Math.max(now,last+1)).toISOString()
+      stamp=new Date(Math.max(Date.now(),last+1)).toISOString()
       const result=work()
       db.exec('COMMIT')
       return result

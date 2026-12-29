@@ -48,5 +48,5 @@ export function configuration(env = process.env, demo = false) {
   if (!origin) for (const [name, defaultPort] of Object.entries(ports)) {
     links[name] ??= 'http://127.0.0.1:' + defaultPort;
   }
-  return { adaptiveObserver:env.WORKFLOW_ADAPTIVE_OBSERVER==='1', reportAhead:env.WORKFLOW_REPORT_AHEAD==='1', orderRecovery:env.WORKFLOW_ORDER_RECOVERY==='1',crew:env.WORKFLOW_CREW_POLICY===undefined?null:env.WORKFLOW_CREW_POLICY||'invalid', pulse:env.WORKFLOW_PULSE, supply:env.WORKFLOW_SUPPLY==='1', home, root, salesFile, links, mail:mailConfig(env), host, port: listen, tls, origin };
+  return { compactObserver:env.WORKFLOW_COMPACT_OBSERVER==='1', adaptiveObserver:env.WORKFLOW_ADAPTIVE_OBSERVER==='1', reportAhead:env.WORKFLOW_REPORT_AHEAD==='1', orderRecovery:env.WORKFLOW_ORDER_RECOVERY==='1',crew:env.WORKFLOW_CREW_POLICY===undefined?null:env.WORKFLOW_CREW_POLICY||'invalid', pulse:env.WORKFLOW_PULSE, supply:env.WORKFLOW_SUPPLY==='1', home, root, salesFile, links, mail:mailConfig(env), host, port: listen, tls, origin };
 }

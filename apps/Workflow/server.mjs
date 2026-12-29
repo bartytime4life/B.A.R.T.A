@@ -138,7 +138,7 @@ export function buildServer(config) {
   } catch (error) { db.close(); throw error; }
 
   const taskResponse=taskResponses(taskView(db,board));
-  const watch=!demo&&site?observer(db,board,root,site):null;
+  const watch=!demo&&site?observer(db,board,root,site,{compact:config.compactObserver}):null;
   // Read every feed, then bring the task list up to date with it.
   const ahead=config.reportAhead && !demo && site ? reportAhead(root) : null;
   let cache, cachedAt = 0;

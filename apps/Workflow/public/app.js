@@ -350,19 +350,21 @@ function windowed(name,list,draw) {
   const key=JSON.stringify([page,query,duty,filter,data.user.login,data.user.role]);
   let w=windows.get(name);
   if(!w || w.key!==key) w={key,offset:0};
-  let changed=false;
-  if(w.snapshot && w.snapshot!==snapshotNumber) {
+  const refreshed=w.snapshot && w.snapshot!==snapshotNumber;
+  if(refreshed) {
     const at=list.findIndex(v=>v.id===w.anchor);
     if(at>=0) w.offset=Math.floor(at/pageSize)*pageSize;
-    changed=true;
   }
   w.offset=Math.max(0,Math.min(w.offset,Math.max(0,Math.floor((list.length-1)/pageSize)*pageSize)));
   const start=w.offset,end=Math.min(list.length,start+pageSize);
+  const rows=JSON.stringify(list.slice(start,end));
+  const changed=refreshed && w.rows!==rows;
+  w.rows=rows;
   w.anchor=list[start]?.id;
   w.snapshot=snapshotNumber;
   windows.set(name,w);
   const suffix=changed?' · Snapshot refreshed. Check for changed rows.':'';
-  if(list.length<=25 && !start && !changed) return draw(list);
+  if(list.length<=25) return draw(list);
   return `<div class="between toolbar" role="group" aria-label="${name} pages">
     <small role="status">${start+1}–${end} of ${list.length}${suffix}</small>
     <div class="row"><button class="button slim" data-step="-1" data-section="${name}" ${start?'':'disabled'}>Previous</button>

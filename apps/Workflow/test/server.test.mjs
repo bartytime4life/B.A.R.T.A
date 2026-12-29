@@ -807,3 +807,24 @@ test('adaptive observation requires a manager start and respects fixed choices',
   const fixed=await lead(api,{...request,interval:15000,version:2});
   assert.equal(fixed.body.policy,undefined);
 });
+
+test('the publisher monitor keeps a database that earlier versions can open',async t=>{
+  const {start,close,env}=workspace(t);
+  const inspect=async (entry,more)=>{
+    const lead=(await start(more))();
+    await lead(entry,manager);
+    const {version}=(await lead('/api/observer')).body;
+    const {feeds}=(await lead('/api/observer',{action:'inspect',id:'desk',login:'manager',version})).body;
+    await close();
+    const db=new DatabaseSync(join(env.WORKFLOW_HOME,'workflow.sqlite'),{readOnly:true});
+    try { return {desk:feeds.find(f=>f.id==='desk'),table:!!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='observer_heads'").get()}; }
+    finally { db.close(); }
+  };
+  const first=await inspect('/api/setup');
+  assert.ok(first.desk.count>0);
+  assert.equal(first.table,false);
+  // An existing history stays as it is, even when the new layout is turned on.
+  const next=await inspect('/api/login',{WORKFLOW_COMPACT_OBSERVER:'1'});
+  assert.ok(next.desk.count>first.desk.count);
+  assert.equal(next.table,false);
+});

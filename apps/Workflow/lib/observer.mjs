@@ -11,7 +11,8 @@ const lead=5*60*1000;
 
 // Only fingerprints and counts enter the local board. No raw publisher rows.
 // A single Board writer atomically advances each module independently.
-export function observer(db,board,root,site) {
+// Without compact, histories stay in settings, which earlier versions can open.
+export function observer(db,board,root,site,{compact:compactNew=true}={}) {
   const get=db.prepare('SELECT value FROM settings WHERE key=?');
   const put=db.prepare('INSERT OR REPLACE INTO settings VALUES(?,?)');
   const key='observe:v1:'+site.site+':';
@@ -134,7 +135,7 @@ export function observer(db,board,root,site) {
       return board.transaction(()=>{
         let count=s.count,sequence=s.sequence,receipt=s.receipt;
         const files=Object.assign(Object.create(null),s.files);
-        const compactHeads=s.compactHeads??(sequence===0);
+        const compactHeads=s.compactHeads??(compactNew&&sequence===0);
         if(batch) {
           const checking=!!files[batch.name];
           // Rechecks start from the archived first revision of each ID.
