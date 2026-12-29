@@ -1,3 +1,4 @@
+import suiteMenu from '../suite-menu.cjs';
 import { mailConfig } from './paperwork.mjs';
 import { homedir } from 'node:os';
 import { join, isAbsolute } from 'node:path';
@@ -20,7 +21,7 @@ function https(value) {
 }
 
 export function configuration(env = process.env, demo = false) {
-  if (demo) return { demo, port: 4371, host: '127.0.0.1', links: {} };
+  if (demo) return { demo, port: port(env.BARTA_NETWORK_ID ? env.WORKFLOW_PORT ?? 4371 : 4371), host: '127.0.0.1', links: {} };
   const home = env.WORKFLOW_HOME ?? join(homedir(), '.workflow');
   if (!isAbsolute(home)) throw Error('WORKFLOW_HOME must be an absolute local directory.');
   const root = env.WORKFLOW_DATA_ROOT;
@@ -43,10 +44,11 @@ export function configuration(env = process.env, demo = false) {
   const links = {};
   for (const name of Object.keys(ports)) {
     const value = env['WORKFLOW_' + name.toUpperCase() + '_URL'];
-    if (value) links[name] = https(value);
+    if(suiteMenu.networkURL(env,name))links[name]=suiteMenu.networkURL(env,name);
+    else if (value) links[name] = https(value);
   }
   if (!origin) for (const [name, defaultPort] of Object.entries(ports)) {
-    links[name] ??= 'http://127.0.0.1:' + defaultPort;
+    links[name] ??= suiteMenu.networkURL(env,name) ?? 'http://127.0.0.1:' + defaultPort;
   }
   return { compactObserver:env.WORKFLOW_COMPACT_OBSERVER==='1', adaptiveObserver:env.WORKFLOW_ADAPTIVE_OBSERVER==='1', reportAhead:env.WORKFLOW_REPORT_AHEAD==='1', orderRecovery:env.WORKFLOW_ORDER_RECOVERY==='1',crew:env.WORKFLOW_CREW_POLICY===undefined?null:env.WORKFLOW_CREW_POLICY||'invalid', pulse:env.WORKFLOW_PULSE, supply:env.WORKFLOW_SUPPLY==='1', home, root, salesFile, links, mail:mailConfig(env), host, port: listen, tls, origin };
 }

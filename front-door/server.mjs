@@ -1,5 +1,8 @@
+import { NetworkRuntime, NetworkError, assignedAddresses, defaultDirectory } from './lib/network.mjs';
+import { catalog } from './lib/catalog.mjs';
+import { resolve } from 'node:path';
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -21,6 +24,8 @@ const files = new Map([
   ['/campaign-model.js',['campaign-model.js','text/javascript']],
   ['/it.html', ['it.html','text/html; charset=utf-8']], ['/it.css',['it.css','text/css']],
   ['/it.js',['it.js','text/javascript']], ['/it-model.js',['it-model.js','text/javascript']],
+  ['/network.html', ['network.html', 'text/html; charset=utf-8']],
+  ['/network.js', ['network.js', 'text/javascript']],
   ['/', ['index.html', 'text/html; charset=utf-8']], ['/style.css', ['style.css', 'text/css']],
   ['/app.js', ['app.js', 'text/javascript']], ['/mark.svg', ['mark.svg', 'image/svg+xml']],
 ].map(([path, [name, type]]) => [path, { type, body: readFileSync(join(import.meta.dirname, 'public', name)) }]));
@@ -51,6 +56,12 @@ export function buildServer(supervisor, { env = process.env, copies = practice(s
         return await stores.get(req.url).handle(req,send);
       }
       if (req.method === 'GET') {
+        if(req.url==='/api/suite-identity')return send(200,{app:'barta',installation:supervisor.network?.config.id??null});
+        if(req.url==='/api/installation')return send(200,{id:supervisor.network?.config.id??null,mode:supervisor.demo?'practice':'live'});
+        if(req.url==='/api/network') {
+          if(site && site!=='same-origin' && site!=='none')return send(403,{error:'Open Network setup from the launcher.'});
+          return send(200,{enabled:!!supervisor.network,config:supervisor.network?.config??null,addresses:assignedAddresses()});
+        }
         if (req.url === '/api/status') {
           if (site && site !== 'same-origin' && site !== 'none') return send(403, { error: 'Not allowed from another page.' });
           const apps = await supervisor.status();
@@ -71,6 +82,12 @@ export function buildServer(supervisor, { env = process.env, copies = practice(s
       if (req.method !== 'POST') return send(405, { error: 'Not allowed.' });
       if (req.headers.origin !== `http://${req.headers.host}` || (site && site !== 'same-origin'))
         return send(403, { error: 'Not allowed from another page.' });
+      if(req.url==='/api/network') {
+        if(req.headers['content-type']!=='application/json')return send(415,{error:'Use the Network setup page.'});
+        let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>8192)return send(413,{error:'Too many settings.'});}
+        let input;try{input=JSON.parse(raw);}catch{return send(400,{error:'Invalid settings.'});}
+        await supervisor.configureNetwork(input);return send(200,{ok:true});
+      }
       if(stores.has(req.url)) return await stores.get(req.url).handle(req,send);
       if (req.url === '/api/practice/start' || req.url === '/api/practice/stop') {
         await (req.url.endsWith('start') ? copies.startAll() : copies.stopAll());
@@ -82,7 +99,7 @@ export function buildServer(supervisor, { env = process.env, copies = practice(s
       else await supervisor[action](id);
       send(200, { ok: true });
     } catch (error) {
-      if (error instanceof Refused) return send(409, { error: error.message });
+      if (error instanceof Refused || error instanceof NetworkError) return send(409, { error: error.message });
       console.error(error);
       if (!res.headersSent) send(500, { error: 'Something went wrong in B.A.R.T.A. Its window has the details.' });
     }
@@ -97,36 +114,60 @@ function show(url) {
   spawn(program, [...args, url], { stdio: 'ignore' }).on('error', () => console.log('Open', url)).unref();
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { values } = parseArgs({ options: { demo: { type: 'boolean' }, open: { type: 'boolean' } } });
-  const demo = values.demo ?? false;
-  const port = Number(setting('PORT') ?? (demo ? 4301 : 4300));
-  const url = `http://127.0.0.1:${port}`;
-  const supervisor = new Supervisor({ demo });
-  const server = buildServer(supervisor);
-  server.on('error', async error => {
-    if (error.code !== 'EADDRINUSE') throw error;
-    const { probe } = await import('./lib/probe.mjs');
-    if (await probe(port, /^(B\.A\.R\.T\.A|Mainspring)$/) === 'app') {
-      console.log('B.A.R.T.A is already open at', url);
-      if (values.open) show(url);
-      return;
+async function main() {
+  const {values}=parseArgs({options:{demo:{type:'boolean'},open:{type:'boolean'},installation:{type:'string'},'setup-network':{type:'boolean'},'reconfigure-network':{type:'boolean'},ports:{type:'string'},app:{type:'string'}}});
+  const demo=values.demo??false;
+  const known=defaultDirectory(process.env);
+  const enrolled=existsSync(join(known,demo?'practice':'live','network.json'));
+  const directory=values.installation || setting('INSTALLATION') || (values['setup-network'] || values['reconfigure-network'] || enrolled ? known:null);
+  if(values.ports && !values['reconfigure-network'])throw new NetworkError('Use --reconfigure-network with --ports while this installation is stopped.');
+  if(values.app && (!directory || !catalog.some(a=>a.id===values.app)))throw new NetworkError('Choose a known app in an enrolled installation first.');
+  let network;
+  if(directory) {
+    const defaults={barta:demo?4301:Number(setting('PORT')??4300),...Object.fromEntries(catalog.map(a=>[a.id,(demo?a.sample:typeof a.live==='function'?a.live(process.env):a.live).port]))};
+    try {
+      const ports=values.ports?JSON.parse(readFileSync(resolve(values.ports),'utf8')):null;
+      network=await NetworkRuntime.open(resolve(directory),demo?'practice':'live',defaults,{reconfigure:!!values['reconfigure-network'],ports});
+    } catch(error) {
+      // Reuse only the exact configured installation, not an unrelated page with a matching title.
+      try {
+        const saved=JSON.parse(readFileSync(join(resolve(directory),demo?'practice':'live','network.json'),'utf8'));
+        const reply=await fetch(`http://127.0.0.1:${saved.ports.barta}/api/installation`,{signal:AbortSignal.timeout(1000)});
+        const peer=await reply.json();
+        if(peer.id===saved.id && peer.mode===(demo?'practice':'live')) {
+          if(values.app){const origin=`http://127.0.0.1:${saved.ports.barta}`;const response=await fetch(origin+'/api/start/'+values.app,{method:'POST',headers:{origin}});if(!response.ok)throw new NetworkError((await response.json()).error || 'This app could not start.');}
+          const app=catalog.find(a=>a.id===values.app);
+          const url=app?`http://127.0.0.1:${saved.ports[app.id]}${demo?app.sample.path??'/':'/'}`:`http://127.0.0.1:${saved.ports.barta}${values['setup-network']?'/network.html':'/'}`;
+          console.log('This installation is already open at',url);if(values.open || values['setup-network'])show(url);return;
+        }
+      } catch(peerError) {if(peerError instanceof NetworkError)throw peerError; /* Never infer ownership from a title or an occupied port. */ }
+      throw error;
     }
-    console.error(`Port ${port} is in use by another program. Close it, or set BARTA_PORT to another number.`);
-    process.exitCode = 1;
-  });
-  server.listen(port, '127.0.0.1', () => {
-    console.log(`B.A.R.T.A${demo ? ' with sample data' : ''} is open at ${url}`);
-    console.log('Keep this window open. Closing it also closes the apps started from B.A.R.T.A.');
-    if (values.open) show(url);
-  });
-  let leaving = false;
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(signal, async () => {
-    if (leaving) return;
-    leaving = true;
-    server.close();
-    server.closeAllConnections();
-    await Promise.all([supervisor.close(), server.copies.close()]);
-    process.exit();
+  }
+  const port=network?.config.ports.barta??Number(setting('PORT')??(demo?4301:4300));
+  const url=`http://127.0.0.1:${port}`;
+  const supervisor=new Supervisor({demo,network});const server=buildServer(supervisor);
+  try {
+    await network?.release('barta');
+    await new Promise((yes,no)=>{server.once('error',no);server.listen(port,'127.0.0.1',yes);});
+  } catch(error) {
+    server.close();await Promise.all([supervisor.close(), server.copies.close()]);
+    throw new NetworkError(`The launcher could not open port ${port}. No unrelated program was stopped. Use Network setup to choose another port.`);
+  }
+  if(values.app){try{await supervisor.start(values.app);}catch(error){server.close();server.closeAllConnections();await Promise.all([supervisor.close(), server.copies.close()]);throw new NetworkError(error.message);}}
+  console.log(`B.A.R.T.A${demo?' with sample data':''} is open at ${url}`);
+  console.log('Keep this window open. Closing it closes only apps started here.');
+  if(values.open || values['setup-network'])show(values.app?`http://127.0.0.1:${network.config.ports[values.app]}${demo?catalog.find(a=>a.id===values.app).sample.path??'/':'/'}`:url+(values['setup-network']?'/network.html':''));
+  let leaving=false;
+  for(const signal of ['SIGINT','SIGTERM','SIGHUP','SIGBREAK'])process.on(signal,async()=>{
+    if(leaving)return;leaving=true;server.close();server.closeAllConnections();await Promise.all([supervisor.close(), server.copies.close()]);process.exit();
   });
 }
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href)main().catch(error=>{
+  const text=error instanceof NetworkError?error.message:'The launcher could not start. Check its settings and try again.';
+  console.error(text);process.exitCode=1;
+  if(process.argv.includes('--open') || process.argv.includes('--setup-network')) {
+    if(process.platform==='win32')spawn('powershell.exe',['-NoProfile','-Command',`Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show('${text.replaceAll("'","''")}', 'Business Suite')`],{stdio:'ignore'}).on('error',()=>{});
+    else if(process.platform==='linux')spawn('zenity',['--error','--title=Business Suite','--text='+text],{stdio:'ignore'}).on('error',()=>{});
+  }
+});

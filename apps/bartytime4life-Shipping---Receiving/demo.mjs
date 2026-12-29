@@ -477,7 +477,8 @@ export function serve({ store, token }) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const url = "http://127.0.0.1:4341";
+  const port = Number(process.env.DEMO_PORT || 4341);
+  const url = "http://127.0.0.1:" + port;
   const demo = createDemo();
   const server = serve(demo);
   process.once("exit", demo.close);
@@ -491,7 +492,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     );
     process.exit(1);
   });
-  server.listen(4341, "127.0.0.1", () => {
+  server.listen(port, "127.0.0.1", () => {
     console.log(`Sample dock: ${url}
 Made-up data. Everything resets when you stop it with Ctrl+C.
 Sign out to try another role: ${people.map(([, login, role]) => `${login} (${role})`).join(", ")}.

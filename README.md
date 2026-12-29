@@ -1,4 +1,6 @@
 <p align="center">
+
+For automatic or manual localhost ports, see [safe network setup](docs/network-setup.md). Existing installations are preserved; team access needs separate approval.
   <img src="docs/images/screens/banner.webp" width="100%" alt="B.A.R.T.A, Business Automation, Reporting and Transformation Architecture. Run the whole shop from one front door. Behind the words: the Accounting, Sales and Workflow apps with made-up records.">
 </p>
 

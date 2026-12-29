@@ -1,3 +1,4 @@
+const suiteMenu=require('./suite-menu.cjs');
 // The other apps of the suite: where each one opens, whether it is running, and what it shares with the desk.
 // Each address is a link only. Nothing is sent there.
 const net=require("node:net");
@@ -21,7 +22,8 @@ const local=/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
 function addresses(env={}){
   return known.map(([app,name,port,about])=>{
     const setting="DESK_"+app.toUpperCase()+"_URL",value=env[setting];
-    if(!value)return {app,name,about,url:"http://127.0.0.1:"+port};
+    const configured=suiteMenu.networkURL(env,app);if(configured)return {app,name,about,url:configured};
+    if(!value)return {app,name,about,url:suiteMenu.networkURL(env,app)??"http://127.0.0.1:"+port};
     if(URL.canParse(value)&&new URL(value).origin===value&&(value.startsWith("https://")||local.test(value)))return {app,name,about,url:value};
     return {app,name,about,url:null,problem:setting+" must be an HTTPS address, or one on this computer, with no slash at the end."};
   });
@@ -38,8 +40,8 @@ function running(url,wait=600){
   });
 }
 // `shares` has a sentence and whether it is connected, for the apps that exchange records with the desk.
-async function list(links,shares){
-  return Promise.all(links.map(async link=>({...link,running:await running(link.url),shares:shares[link.app]??null})));
+async function list(links,shares,env=process.env){
+  return Promise.all(links.map(async link=>({...link,running:await (env.BARTA_NETWORK_ID ? suiteMenu.open(link.url,600,env.BARTA_NETWORK_ID,link.app==='ledger'?'accounting':link.app):running(link.url)),shares:shares[link.app]??null})));
 }
 // What the desk can tell about each connection from its own side.
 function connections({root,pos,outbox,purchasing,budget}){

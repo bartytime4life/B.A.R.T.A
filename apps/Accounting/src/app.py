@@ -1,4 +1,5 @@
 import csv
+import os
 import json
 import re
 import shutil
@@ -426,9 +427,10 @@ if __name__ == "__main__":
     DB.parent.mkdir(exist_ok=True)
     with closing(connect()) as connection:
         initialize(connection)
-    with ThreadingHTTPServer(("127.0.0.1", 8765), Handler) as server:
+    port = int(os.environ.get("LEDGER_PORT", "8765"))
+    with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
         request_startup_backup()
-        print("Open http://127.0.0.1:8765/  ·  Ctrl+C to stop", flush=True)
+        print(f"Open http://127.0.0.1:{port}/  ·  Ctrl+C to stop", flush=True)
         if __package__:
             from .suite_restart import Guard
         else:

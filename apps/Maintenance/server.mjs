@@ -217,7 +217,7 @@ async function start(env) {
     build(env,false,web).listen(Number(env.PORT||4388),'0.0.0.0',()=>console.log('Maintenance is running with its records in MySQL.'));
     return;
   }
-  const port=demo?4389:Number(env.CMMS_PORT||4388);
+  const port=demo ? Number(env.BARTA_NETWORK_ID ? env.CMMS_PORT||4389 : 4389) : Number(env.CMMS_PORT||4388);
   if(!demo) env.CMMS_HOME=resolve(env.CMMS_HOME||join(homedir(),'.maintenance-desk'));
   const server=build(env,demo);
   if(!demo) watchUpdates('Maintenance')(server);
