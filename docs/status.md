@@ -43,14 +43,9 @@ This is young software. Use this page to decide what to try yourself before you 
 
 ## Where the sources disagree
 
-These pages follow the code. The older statements below are still in the apps' own guides, and are listed here so that they can be corrected with the next change to each app.
+The suite calls the bookkeeping app Accounting. Some screens still say Ledger. Test evidence for a local assistant applies only to the app and setup tested.
 
 | Where | It says | The code or GitHub says |
 | --- | --- | --- |
-| [Central's update guide](../apps/Business-Central-storage-Backup/docs/updates.md#where-releases-come-from) | GitHub checks the apps about every ten minutes | The release job runs after each merge and once an hour |
-| Guides in [Accounting](../apps/Accounting/docs/suite.md) and [Shipping](../apps/bartytime4life-Shipping---Receiving/docs/suite.md) | The suite has eleven apps | Thirteen, plus Central |
-| [Accounting's suite guide](../apps/Accounting/docs/suite.md#employee-portal) | The installer doesn't include Employee Portal | It does |
-| [Shipping's guide](../apps/bartytime4life-Shipping---Receiving/README.md) | Desktop Safari is tested on a Mac | That job has been paused since December 28 |
-| [Operations' guide](../apps/Operations/README.md) | "The 23 checks" | 23 are listed, and one can't run in full yet |
 | Accounting's screens | "Ledger" | The suite calls the same app Accounting |
 | [Shipping's status](../apps/bartytime4life-Shipping---Receiving/README.md#where-it-stands) | Ask Qwen was tested only with a stand-in | [Accounting's status](../apps/Accounting/docs/status.md) reports one answer from a real model. Both may be true, each for its own app |

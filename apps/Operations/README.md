@@ -136,7 +136,7 @@ Operations is one of the apps in [B.A.R.T.A](https://github.com/bartytime4life/B
 | [Move or uninstall](docs/uninstall.md) | You are changing PCs or removing it |
 | [Review a shift](docs/user-guide.md) | You work with the queue. This is the user guide |
 | [Metrics and reports](docs/reports.md) | You want to know what a number counts, or what an export holds |
-| [The 23 checks](docs/checks.md) | You want to know what one of them means |
+| [23 checks, including one awaiting approval data](docs/checks.md) | You want to know what one of them means |
 | [How it works](docs/how-it-works.md) | You want to know how files are checked and linked |
 | [Troubleshooting](docs/troubleshooting.md) | Something is not working |
 | [Glossary](docs/glossary.md) | A word is new to you |

@@ -32,4 +32,4 @@ A running app restarts when its requests are done and its open tabs are ready. A
 
 ## Where releases come from
 
-GitHub checks the main branches of Central and the thirteen apps about every ten minutes, and prepares a draft release when one changed. PCs get nothing until the owner publishes that draft. A new version of an app is included only after its own tests have passed. If they fail or take too long, the draft keeps that app at its published version and still updates the others. Each release lists the exact version of every app. The updater accepts only releases published that way, with a matching fingerprint.
+GitHub runs release checks after a push to main. With suite releases enabled, it also checks hourly for apps that finished testing later. A maintainer can request a run manually. PCs get nothing until the owner publishes that draft. A new version of an app is included only after its own tests have passed. If they fail or take too long, the draft keeps that app at its published version and still updates the others. Each release lists the exact version of every app. The updater accepts only releases published that way, with a matching fingerprint.

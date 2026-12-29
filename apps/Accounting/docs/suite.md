@@ -1,6 +1,6 @@
 # Ledger and the Business Suite
 
-Ledger is complete on its own. It is also the bookkeeper in a suite of eleven business apps. Seven of them follow an order together, so each step is entered once and the next app picks it up. [Payroll](#payroll) works out each payday. The [other three](#equipment-safety-and-training) look after equipment, safety and training.
+Accounting (called Ledger on some screens) works on its own or with the other twelve business apps. Seven apps follow an order together. [Payroll](#payroll) handles paydays. [Maintenance, Safety and Training](#equipment-safety-and-training) look after equipment, safety and qualifications. [Employee Portal](#employee-portal) keeps staff informed. Product Support follows up on customer cases.
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/suite-dark.svg">
@@ -46,11 +46,11 @@ A repair that cost money still needs a bill or a journal entry in Ledger.
 
 ### Employee Portal
 
-The [Employee Portal](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Employee-portal) is a home page for your staff, with news, policies, shifts and links to the other apps. It exchanges no records with Ledger, and the suite installer doesn't include it. [Install it](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Employee-portal/docs/install.md) on its own.
+The [Employee Portal](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Employee-portal) is a home page for your staff, with news, policies, shifts and links to the other apps. The suite installer includes it. You can also [install it](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Employee-portal/docs/install.md) on its own.
 
 ### What holds them together
 
-[Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) saves a daily copy of all eleven apps, and the [suite installer](install.md#with-the-other-business-apps) sets everything up at once.
+[Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) can back up all thirteen apps. After running the [suite installer](install.md#with-the-other-business-apps), check which databases Central found and verify a copy before you rely on it.
 
 Each app has its own database, and none opens another's. The seven that follow an order share files through one folder instead, called the outbox. Records are added and never edited, and each batch has a checksum, so an app can tell when something is missing or was changed. [The shared rules](alignment/README.md) describe the files.
 

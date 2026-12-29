@@ -1,6 +1,6 @@
 # The suite
 
-Shipping & Receiving belongs to a suite of eleven apps for a small business that makes or sells things. Each one does one job. Seven of them share a folder and pass each other what they know. The other four keep their own records. You can start with two and add the rest when you need them.
+Shipping & Receiving belongs to a suite of thirteen apps for a small business that makes or sells things. Each one does one job. Seven of them share a folder and pass each other what they know. The other six keep their own records. You can start with two and add the rest when you need them.
 
 ![Map of the suite. Purchasing Manager sends orders to expect and gets back what arrived. Production Demand Desk sends sales to ship and gets back what left or returned. Accounting sends ship-to addresses and gets back what to invoice. Sales, Operations and Workflow read what happened. Maintenance, Compliance & Safety, Continuing Education & Training, and Payroll come with the suite and keep their own records.](images/suite-map.png)
 
@@ -127,7 +127,7 @@ Under **Team**, choose who has which duty.
 
 ## Four more in the suite
 
-The installer brings these too. They keep their own records and don't use the shared folder, so there's nothing to connect. If you like, each can send tasks to Workflow, and Maintenance can warn you when the person on a job isn't qualified in Training. Their own guides show how to set that up.
+The suite installer also includes these four apps. If you like, each can send tasks to Workflow, and Maintenance can warn you when the person on a job isn't qualified in Training. Their own guides show how to set that up.
 
 | App | What it's for | Opens at |
 | --- | --- | --- |
@@ -138,11 +138,15 @@ The installer brings these too. They keep their own records and don't use the sh
 
 At a dock, a door that won't close is a job for Maintenance. A blocked fire exit goes into Compliance & Safety. And Training knows whose lift truck evaluation is due.
 
-Payroll is the newest. It doesn't move money or file tax forms, and its own guide asks you to run it beside your current payroll first. If it isn't in your Start menu, [add it](updates.md#add-an-app-thats-new-in-the-suite).
+Payroll doesn't move money or file tax forms, and its own guide asks you to run it beside your current payroll first. If it isn't in your Start menu, [add it](updates.md#add-an-app-thats-new-in-the-suite).
+
+## Employee Portal and Product Support
+
+The installer also includes [Employee Portal](../../Employee-portal/README.md) for staff news and policies, and [Product Support](../../product-line-customer-support-/README.md) for customer cases. Product Support can read shipment information. Record returns in Shipping & Receiving.
 
 ## The backup behind them all
 
-*Central Storage Backup, the safety net.* It copies the records of every app each morning at 9, and each time an app starts. See [Backup and restore](backup-and-restore.md).
+*Central Storage Backup, the safety net.* Check Central's inventory and the last verified backup before relying on it. See [Backup and restore](backup-and-restore.md).
 
 [Its own guides](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/README.md) · [A tour of the backup](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/docs/tour.md)
 
