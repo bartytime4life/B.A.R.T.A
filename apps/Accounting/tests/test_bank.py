@@ -102,6 +102,8 @@ class Reconcile(unittest.TestCase):
         self.run_bank('match',row=1,entries=checks)
         d = self.run_bank('state')['detail']
         self.assertEqual([r['entries'] for r in d['rows']],[checks,[]])
+        matches = app.snapshot(self.db)["bank_matches"]
+        self.assertEqual([(m["entry"], m["row"], m["finished"]) for m in matches], [(k, 1, 0) for k in checks])
         self.assertEqual((d['cleared'],d['gap'],d['ready']),('9700','-1000',False))
         for key in checks: # Each is used up, including the ones after the first.
             with self.assertRaisesRegex(ValueError,'available'):
@@ -111,6 +113,7 @@ class Reconcile(unittest.TestCase):
         self.run_bank('match',row=1,entries=checks)
         self.run_bank('match',row=2,entry=other)
         self.run_bank('finish')
+        self.assertEqual([m["finished"] for m in app.snapshot(self.db)["bank_matches"]], [1]*4)
         # Next month, none of them is outstanding.
         self.run_bank('import',start='2026-02-01',end='2026-02-28',opening='87',ending='124',order='MDY',
                       csv='Date,Memo,Amount\n02/02/2026,Sale,37')

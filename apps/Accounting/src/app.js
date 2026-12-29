@@ -72,6 +72,79 @@ function decimal(n) {
   return (n < 0n ? '-' : '') + a/100n + '.' + String(a%100n).padStart(2,'0')
 }
 
+// Only use explicit relationships from one company's books. Keep allocations
+// separate from posted lines so a shared payment never multiplies income.
+function sourceIndex(books, assignments) {
+  const links = new Map(), documents = new Map(), jobs = new Map(books.jobs.map(j => [j.id,j.name]))
+  function add(id, text) {
+    if (!links.has(id)) links.set(id,[])
+    links.get(id).push(text)
+  }
+  for (const d of books.documents) {
+    documents.set(d.id,[d.kind+' '+d.number+' · '+d.party+' · #'+d.id+' · $'+decimal(BigInt(d.total))+(d.void_entry ? ' · voided by #'+d.void_entry : '')])
+  }
+  for (const s of books.invoice_shipments)
+    documents.get(s.document)?.push('Item '+(s.item+1)+' → Shipment '+s.shipment+' line '+s.line)
+  for (const p of books.bill_orders)
+    documents.get(p.document)?.push('Item '+(p.item+1)+' → Purchase order '+p.purchase_order+' line '+p.line)
+  for (const e of books.estimates) if (e.document) documents.get(e.document)?.push('Estimate '+e.number)
+  for (const r of books.receipts) documents.get(r.document)?.push('Receipt #'+r.id+' · '+r.name)
+  for (const [id,job] of assignments) if (jobs.has(job)) add(id,'Job #'+job+' · '+jobs.get(job))
+  for (const b of books.bank_matches || [])
+    add(b.entry,'Statement #'+b.statement+' · account '+b.code+' · row #'+b.row+' · '+(b.finished ? 'reconciled' : 'matched, still open'))
+  for (const r of books.reversals) {
+    add(r.entry,'Reversed by #'+r.id)
+    add(r.id,'Reverses #'+r.entry)
+  }
+  for (const e of books.entries) if (e.opening) add(e.id,'Opening balance')
+  const returns = new Map()
+  for (const r of books.return_credits) {
+    if (!returns.has(r.credit)) returns.set(r.credit,[])
+    returns.get(r.credit).push('Returned '+r.quantity+' · item '+(r.item+1))
+  }
+  function related(document,id,label) {
+    const source = documents.get(document)
+    if (!source) return
+    add(document,label+' #'+id)
+    add(id,label+' for')
+    add(id,source)
+  }
+  for (const d of books.documents) {
+    add(d.id,documents.get(d.id))
+    if (d.void_entry) related(d.id,d.void_entry,'Void')
+    for (const p of d.payments) related(d.id,p.id,'Payment allocation $'+decimal(BigInt(p.cents)))
+    for (const c of d.credits) {
+      related(d.id,c.id,'Credit $'+decimal(BigInt(c.cents)))
+      for (const line of returns.get(c.id) || []) add(c.id,line)
+      if (c.refund_entry) related(d.id,c.refund_entry,'Refund $'+decimal(BigInt(c.refund))+' on credit #'+c.id)
+    }
+  }
+  for (const p of books.undone) {
+    const label = 'Reversed allocation $'+decimal(BigInt(p.cents))
+    related(p.document,p.id,label)
+    related(p.document,p.reversal,'Undo payment #'+p.id+' · '+label)
+  }
+  return links
+}
+
+function incomeTrail(report) {
+  const codes = new Set(report.accounts.filter(a => ['Revenue','Expense'].includes(a.kind)).map(a => a.code))
+  const effects = new Map()
+  let total = 0n
+  for (const e of report.entries) {
+    let effect = 0n, included = false
+    for (const l of e.lines) if (codes.has(l.code)) {
+      included = true
+      effect -= BigInt(l.cents)
+    }
+    if (included) {
+      effects.set(e,effect)
+      total += effect
+    }
+  }
+  return {effects,total}
+}
+
 // Everything about an entry that the Journal search looks at.
 function entryText(entry, names) {
   return ['#'+entry.id,entry.day,dayLabel(entry.day),entry.memo,...entry.lines.flatMap(l => {
@@ -217,7 +290,7 @@ function csvText(data) {
   return [header.join(','),...body].join('\r\n')+'\r\n'
 }
 
-if (typeof module !== 'undefined') module.exports = {buildReport, presetDates, cashFlow, financialRows, monthlyIncome, jobIncome, exportData, csvText, entryText, searchWords}
+if (typeof module !== 'undefined') module.exports = {sourceIndex, incomeTrail, buildReport, presetDates, cashFlow, financialRows, monthlyIncome, jobIncome, exportData, csvText, entryText, searchWords}
 else startLedger()
 
 function startLedger() {
@@ -248,7 +321,7 @@ function startLedger() {
       }
       let text = escapeText(label)
       if (code && !trial) text = '<small>'+code+'</small>'+text
-      const attr = entry ? 'data-entry="'+entry+'"' : code ? 'data-code="'+code+'"' : style === 'earnings' ? 'id="earnings"' : ''
+      const attr = entry ? 'data-entry="'+entry+'"' : code ? 'data-code="'+code+'"' : style === 'earnings' ? 'id="earnings"' : style === 'total' && /^Net (income|loss)$/.test(label) ? 'data-profit' : ''
       if (attr) text = '<button type="button" class="link" '+attr+'>'+text+'</button>'
       if (trial) return '<tr class="'+style+'"><td>'+code+'</td><td>'+text+'</td>'+cell(amount)+cell(credit)+'</tr>'
       return '<tr class="'+style+'"><th scope="row">'+text+'</th>'+(whole ? share(amount,style) : '')+cell(amount)+'</tr>'
@@ -295,7 +368,7 @@ function startLedger() {
 
   const $ = selector => document.querySelector(selector)
   const form = $('#editor'), modal = $('#modal')
-  let books, names, plainNames, texts, report, page = 11
+  let sources, profit, books, names, plainNames, texts, report, page = 11
   const escapeText = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
   const money = n => '$' + (n / 100n).toLocaleString('en-US') + '.' + String(n % 100n).padStart(2,'0')
   const sides = n => '<td>' + (n > 0n ? money(n) : '—') + '</td><td>' + (n < 0n ? money(-n) : '—') + '</td>'
@@ -350,6 +423,7 @@ function startLedger() {
       const response = await fetch('books')
       if (!response.ok) throw Error()
       books = await response.json()
+      sources = profit = null
       plainNames = new Map(books.accounts.map(a => [a.code, a.name]))
       texts = new WeakMap()
       names = new Map(books.accounts.map(a => [a.code, escapeText(a.name)]))
@@ -365,19 +439,26 @@ function startLedger() {
 
   const accountEntries = code => report.entries.filter(e => e.lines.some(l => l.code === code))
 
-  // Drawing years of entries at once takes seconds, so show the newest and add more on request.
+  function linkedRecords(id) {
+    sources ??= sourceIndex(books,entryJobs(books))
+    return sources.get(id)
+  }
+
   function journalEntries() {
     const words = searchWords($('#find').value)
     if (!words.length) return report.entries
+    if (words.length === 1 && /^#\d+$/.test(words[0])) return report.entries.filter(e => "#"+e.id === words[0])
     return report.entries.filter(e => {
-      if (!texts.has(e)) texts.set(e,entryText(e,plainNames))
+      if (!texts.has(e)) texts.set(e,entryText(e,plainNames)+' '+(linkedRecords(e.id) || []).flat().join(' ').toLowerCase())
       return words.every(word => texts.get(e).includes(word))
     })
   }
 
+  // Draw the newest entries first and add more on request.
   function batch(code,from=0,size=100) {
-    const entries = code ? accountEntries(code) : journalEntries(), left = entries.length-from-size
-    return articles(entries.slice(from,from+size)) + (left > 0 ? '<button type="button" class="more" data-more="'+(from+size)+'" data-of="'+code+'">Show '
+    const entries = code === 'profit' ? profit.entries : code ? accountEntries(code) : journalEntries()
+    const left = entries.length-from-size
+    return articles(entries.slice(from,from+size),code === 'profit' ? profit.effects : null) + (left > 0 ? '<button type="button" class="more" data-more="'+(from+size)+'" data-of="'+code+'">Show '
       + Math.min(left,size)+' more · '+left.toLocaleString('en-US')+' left</button>' : '')
   }
 
@@ -400,11 +481,19 @@ function startLedger() {
       : e.opening || locked.has(e.id) || document.documentElement.dataset.role === 'accountant' ? '' : ' <button type="button" class="link" data-reverse="'+e.id+'">Reverse</button>'
   }
 
-  function articles(entries) {
+  function trail(e) {
+    const records = linkedRecords(e.id)
+    if (!records) return '<p class="sourceTrail">No linked source recorded</p>'
+    return '<details class="sourceTrail"><summary>Linked records · all dates</summary><ul>'+
+      records.flat().map(t => '<li>'+escapeText(t)+'</li>').join('')+'</ul></details>'
+  }
+
+  function articles(entries,effects) {
     const correct = corrections()
     return entries.map(e => {
       const rows = e.lines.map(l => '<tr><td>'+l.code+'</td><td>'+names.get(l.code)+'</td>'+sides(BigInt(l.cents))+'</tr>').join('')
-      return '<article><b>#'+e.id+' · '+dayLabel(e.day)+'</b> '+escapeText(e.memo)+correct(e)+table(['Code','Account','Debit','Credit'],rows)+'</article>'
+      const impact = effects ? '<p><b>Net income effect · '+decimal(effects.get(e))+'</b></p>' : ''
+      return '<article><b>#'+e.id+' · '+dayLabel(e.day)+'</b> '+escapeText(e.memo)+correct(e)+impact+trail(e)+table(['Code','Account','Debit','Credit'],rows)+'</article>'
     }).join('') || '<p class="empty">No matching entries.</p>'
   }
 
@@ -736,7 +825,15 @@ function startLedger() {
     })
     openPanel('Cash flow classifications','<p>Choose Cash for bank and cash accounts. Other categories describe cash received or paid against that account. Changes apply to all periods.</p><div id="flowRoles">'+controls.join('')+'</div>', 'Save classifications')
   }
+  function showProfit() {
+    profit = incomeTrail(report)
+    profit.entries = [...profit.effects.keys()]
+    const check = profit.total === report.income ? 'Matches the income statement' : 'Difference detected. Review before relying on this total.'
+    return openPanel('Net income by entry','<p>'+describe(periods[page])+' · '+profit.entries.length+
+        ' entries · '+decimal(profit.total)+'</p><p>'+check+'</p>'+batch('profit'))
+  }
   modal.addEventListener('click', event => {
+    if (event.target.closest('[data-profit]')) return showProfit()
     const code = event.target.closest("button")?.dataset.code
     if (code) {
       event.preventDefault()
@@ -746,6 +843,7 @@ function startLedger() {
   })
   $('#close').onclick = () => modal.close()
   $('#view').onclick = event => {
+    if (event.target.closest('[data-profit]')) return showProfit()
     const id = event.target.closest('button')?.dataset.entry
     if (id) return showEntry(id)
     const code = event.target.closest("button")?.dataset.code

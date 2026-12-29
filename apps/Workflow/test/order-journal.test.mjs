@@ -5,7 +5,7 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {trial} from '../scripts/order-trial.mjs';
-import {transfer} from '../public/order-review.js';
+import {transfer,postingTrail} from '../public/order-review.js';
 import {upload} from '../lib/ledger-upload.mjs';
 import {orderHistory,orderJournal} from '../lib/order-journal.mjs';
 import {Board} from '../lib/board.mjs';
@@ -21,6 +21,7 @@ test('hold incomplete delivery, recognize booked amounts, reopen after reversal 
   const first=journal();
   assert.equal(first.evidence.balance,100000);
   assert.equal(first.evidence.bookedProfit,null);
+  assert.equal(postingTrail(first.evidence).matches,false);
   journal('record',first.token);
   assert.equal(journal('record',first.token).history.length,1);
   settle();await commit();
@@ -34,6 +35,10 @@ test('hold incomplete delivery, recognize booked amounts, reopen after reversal 
   await commit();
   const v=journal();
   assert.equal(v.evidence.bookedProfit,180000-110000);
+  const trail=postingTrail(v.evidence);
+  assert.equal(trail.matches,true);
+  assert.deepEqual(trail.rows.map(r=>[r.entry,r.code,r.effect]),[[1,"4000",180000],[2,"5000",-110000]]);
+  assert.equal(postingTrail({...v.evidence,bookedProfit:70001}).matches,false);
   assert.deepEqual(v.evidence.issues,[]);
   file.postings[1].cents++;
   assert.throws(()=>journal('record',v.token),/changed/);

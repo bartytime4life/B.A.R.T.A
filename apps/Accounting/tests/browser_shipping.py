@@ -195,6 +195,23 @@ def check(browser, width, height):
         expect(page.locator(".metrics")).to_contain_text("$1,409.85")
         go(8)
         expect(page.locator("#docList")).to_contain_text("Awaiting delivery")
+        go(4)
+        page.locator("#preset").select_option(label="All dates")
+        page.locator("[data-profit]").click()
+        expect(page.locator("#editor")).to_contain_text("Matches the income statement")
+        page.locator("#editor .sourceTrail summary").first.click()
+        layout("profit", "#modal")
+        page.locator("#close").click()
+        go(1)
+        for reference in ("PO-1001", "SH-0001"):
+            page.locator("#find").fill(reference)
+            trail = page.locator("#view details.sourceTrail").first
+            trail.locator("summary").click()
+            expect(trail).to_contain_text(reference)
+        page.locator("#find").fill("#1")
+        expect(page.locator("#view article")).to_have_count(1)
+        page.locator("#find").fill("")
+
 
         # A payroll file fills in the entry form. One payday posts only once.
         go(1)

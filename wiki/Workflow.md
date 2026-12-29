@@ -54,3 +54,7 @@ They calculate from the figures you give them. A person decides, and nothing is 
 - **Roles:** Manager, member, viewer
 
 **More:** [the full guide](../apps/Workflow/docs/README.md)
+
+## Check a booked result
+
+In the order journal, inspect the approved order with its dated Ledger job snapshot. Expand the Ledger job to see each journal number, account and effect on profit. Search for that number in Accounting under the same company and snapshot date. A later correction can change the live books. Review the invoice section separately for payments, credits, refunds and reversals. Resolve any review messages before relying on a result.
