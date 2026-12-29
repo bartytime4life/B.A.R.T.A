@@ -1,7 +1,7 @@
 // The Switch to B.A.R.T.A guide. Files are read and checked in this page only. Each app is then opened in its own
 // window, where the person signed in there reviews the lists and decides. This page can't import anything itself.
 import { readFile } from './switch-files.js';
-import { batches, check, compare, dateStyle, kinds, match, missing, order, recognize } from './switch-model.js';
+import { asOf, batches, check, compare, dateStyle, kinds, match, missing, order, recognize, sayDay, stamp } from './switch-model.js';
 import { systems } from './switch-systems.js';
 
 const steps = ['Pick your software', 'Add your files', 'Match the columns', 'Preview', 'Practice', 'Import', 'Compare', 'Switch'];
@@ -37,23 +37,25 @@ const views = {
     <h3>How to get your lists out of ${esc(state.system.name)}</h3><ol>${state.system.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
     ${state.system.link ? `<p>Menus change. If yours look different, search <a href="${state.system.link}" target="_blank" rel="noreferrer">its own help</a> for “export”.</p>` : ''}
     <p><strong>Won’t come across:</strong> ${esc(state.system.not)}</p>
-    <p class="notice">${state.system.tested ? '' : `This has been tested with made-up files${state.system.id === 'sheets' ? '' : ` in ${esc(state.system.name)}’s layout`}, not yet with a real export. The practice step is there so you can see what it does with yours. `}You never give B.A.R.T.A a password for another system.</p>
+    <p class="notice">${state.system.tested ? esc(state.system.tested) + ' ' : `This has been tested with made-up files${state.system.id === 'sheets' ? '' : ` in ${esc(state.system.name)}’s layout`}, not yet with a real export. The practice step is there so you can see what it does with yours. `}You never give B.A.R.T.A a password for another system.</p>
     <div class="foot">${button('next', 'I have my files', 'primary')}</div>`,
 
   2: () => {
     const guess = dateStyle(used()), aside = state.files.filter(f => f.kind === 'private'), past = state.files.filter(f => f.kind === 'history');
+    const days = [...new Set(used().map(asOf).filter(Boolean))];
     const ready = used().length && state.date && state.files.every(f => f.kind);
     return `<h2>Drop in your files</h2><p>They stay on this PC. Nothing is uploaded, and nothing is imported yet.</p>
     <div class="drop" id="drop"><input type="file" id="pick" multiple accept=".csv,.xlsx,.zip,.txt"><label for="pick"><strong>Drop CSV, Excel or ZIP files here</strong><br>or choose them from a folder</label></div>
     ${state.problem ? `<p class="alert" role="alert">${esc(state.problem)}</p>` : ''}
     ${state.files.length ? `<div class="scroll files"><table><thead><tr><th>File</th><th>Looks like</th><th class="num">Rows</th><th></th></tr></thead><tbody>${state.files.map((f, i) => `<tr><td>${esc(f.name)}${f.sheet ? `<br><span class="dim">${esc(f.sheet)}</span>` : ''}</td>
       <td>${f.kind === 'private' ? 'Set aside' : `<select data-do="kind" data-i="${i}" aria-label="What ${esc(f.name)} holds"><option value="">Choose…</option>${order.map(k => `<option value="${k}" ${k === f.kind ? 'selected' : ''}>${kinds[k].name}</option>`).join('')}<option value="history" ${f.kind === 'history' ? 'selected' : ''}>Past transactions, not used</option><option value="none" ${f.kind === 'none' ? 'selected' : ''}>Something else, leave it out</option></select>`}</td>
-      <td class="num">${Math.max(0, f.rows.slice(f.head + 1).filter(r => r.some(Boolean)).length).toLocaleString('en-US')}</td><td>${button('remove', 'Remove', '', `data-i="${i}" aria-label="Remove ${esc(f.name)}"`)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      <td class="num">${Math.max(0, f.rows.slice(f.head + 1).filter(r => r.some(Boolean) && !stamp(r)).length).toLocaleString('en-US')}</td><td>${button('remove', 'Remove', '', `data-i="${i}" aria-label="Remove ${esc(f.name)}"`)}</td></tr>`).join('')}</tbody></table></div>` : ''}
     ${aside.length ? `<p class="notice"><strong>${esc(aside.map(f => f.name).join(', '))} ${aside.length > 1 ? 'were' : 'was'} set aside.</strong> It looks like pay, health or injury records. This guide doesn’t bring those in, and nothing from ${aside.length > 1 ? 'these files' : 'this file'} is used.</p>` : ''}
     ${past.length ? `<div class="notice"><strong>${esc(past.map(f => f.name).join(', '))} ${past.length > 1 ? 'hold' : 'holds'} past transactions, so nothing from ${past.length > 1 ? 'them' : 'it'} is used.</strong> B.A.R.T.A starts from your lists and from what each account held on one day. Keep this file with your old records, and export these instead:<ul>${state.system.steps.slice(state.system.link ? 1 : 0).map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>` : ''}
     ${used().length ? `<div class="fields"><label>The reports are as of the end of<input type="date" data-do="date" max="${today()}" value="${state.date ?? ''}"></label>
       <label>Dates look like<select data-do="style"><option value="MDY" ${style() === 'MDY' ? 'selected' : ''}>12/31/2026 (month first)</option><option value="DMY" ${style() === 'DMY' ? 'selected' : ''}>31/12/2026 (day first)</option></select></label></div>
       ${!guess.sure && used().some(f => ['invoices', 'bills'].includes(f.kind)) ? '<p class="dim">Check the date order. These files alone don’t settle it.</p>' : ''}` : ''}
+    ${days.length > 1 || days.length && state.date && days[0] !== state.date ? `<p class="alert" role="alert">Your reports say they are as of ${days.sort().map(sayDay).join(' and ')}. Every report should be for the same day, and that day should be the one above.</p>` : days.length ? '<p class="dim">The day was read from your reports.</p>' : ''}
     <div class="foot">${button('back', 'Back')}${button('next', 'Check the columns', 'primary', ready ? '' : 'disabled')}${used().length && !state.date ? '<span class="dim">Enter the day of the reports to go on.</span>' : ''}</div>`;
   },
 
@@ -115,8 +117,14 @@ const views = {
 
 const finished = where => { const apps = wanted(); return apps.length > 0 && apps.every(app => state[where].done[app]); };
 function table(done) {
-  return `<div class="scroll"><table><thead><tr><th>Record</th><th class="num">Old system</th><th class="num">B.A.R.T.A</th><th>Result</th></tr></thead><tbody>${compare(result(), done).map(r =>
-    `<tr><td>${esc(r.name)}</td><td class="num">${esc(r.old)}</td><td class="num">${esc(r.now)}</td><td class="${r.good ? 'good' : 'bad'}">${esc(r.note)}</td></tr>`).join('')}</tbody></table></div>`;
+  const rows = compare(result(), done), differences = rows.filter(r => !r.good).length;
+  const summary = !rows.length ? 'No totals to compare yet.' : differences
+    ? `${plural(differences, 'difference')} to review before switching.`
+    : `All ${plural(rows.length, 'comparison')} matched. Check a few records in each app.`;
+  return `<p role="status">${summary}</p>
+    <div class="scroll" tabindex="0" role="region" aria-label="Import comparison">
+    <table aria-label="Imported records and totals"><thead><tr><th scope="col">Record</th><th scope="col" class="num">Old system</th><th scope="col" class="num">B.A.R.T.A</th><th scope="col">Result</th></tr></thead><tbody>${rows.map(r =>
+    `<tr><th scope="row">${esc(r.name)}</th><td class="num">${esc(r.old)}</td><td class="num">${esc(r.now)}</td><td class="${r.good ? 'good' : 'bad'}">${esc(r.note)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function cards(where) {
   const batch = lists(), side = state[where];
@@ -170,6 +178,8 @@ async function add(chosen) {
         if (twin < 0) for (let n = 2; state.files.some(f => f.name === kept.name && f.sheet === kept.sheet); n++) kept.name = `${found.name} (${n})`;
         if (twin >= 0) state.files[twin] = kept; else state.files.push(kept);
       }
+      const said = state.date ? null : used().map(asOf).find(d => d && d <= today());
+      if (said) state.date = said;
     } catch (error) { state.problem = [state.problem, error.message].filter(Boolean).join(' '); }
   }
   state.style = null;

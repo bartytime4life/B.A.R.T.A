@@ -1,11 +1,11 @@
 // How to get lists out of each system, in short. From its help pages, read December 29, 2026. Menus change.
-// tested: true only after an import with a real export from that system. None has been tried yet.
+// tested: what has gone through the guide's practice import, comparison and undo with a real export from that system, and what hasn't. false until then.
 export const systems = [
-  { id: 'qbo', name: 'QuickBooks Online', about: 'Accounting', tested: false, date: 'MDY', link: 'https://quickbooks.intuit.com/learn-support/',
+  { id: 'qbo', name: 'QuickBooks Online', about: 'Accounting', tested: 'Tested in the practice copies on December 29, 2026 with real Excel exports of the six reports above, from the United States sample company of QuickBooks Online. CSV files, other countries and exports from other pages have not been tried. The practice step shows what the guide does with yours.', date: 'MDY', link: 'https://quickbooks.intuit.com/learn-support/',
     steps: ['Pick one day, such as the end of last month. Run every report for that day.',
       'Open Reports. Run Trial Balance, Open Invoices and Unpaid Bills, and export each one to Excel.',
-      'Open your customer list and your vendor list, and export each one to Excel.',
-      'Open Products and services and export the list to Excel.'],
+      'Still in Reports, run Customer Contact List, Vendor Contact List and Product/Service List, and export each one to Excel.',
+      'Product/Service List may come without item codes or suppliers. The guide asks you for those.'],
     not: 'Past transactions, attachments, recurring templates and services you sell. Inactive records stay behind too.' },
   { id: 'qbd', name: 'QuickBooks Desktop', about: 'Accounting', tested: false, date: 'MDY', link: 'https://quickbooks.intuit.com/learn-support/',
     steps: ['Pick one day, such as the end of last month. Run every report for that day.',

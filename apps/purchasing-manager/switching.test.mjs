@@ -133,10 +133,13 @@ test("the copy before an import is separate from the daily copies", () => {
 test("same-millisecond imports retain the five newest distinct session-free copies", (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2027, 0, 2) });
   const dir = mkdtempSync(join(tmpdir(), "purchasing-clock-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, "purchasing.sqlite");
   const sql = new DatabaseSync(file);
-  t.after(() => sql.close());
+  // Cleanups run in the order they are added, and Windows won't remove a folder that holds an open database.
+  t.after(() => {
+    sql.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
   sql.exec("CREATE TABLE sessions(token TEXT); INSERT INTO sessions VALUES ('fictional'); CREATE TABLE example(n INTEGER)");
   const paths = [];
   for (let n = 1; n <= 9; n++) {

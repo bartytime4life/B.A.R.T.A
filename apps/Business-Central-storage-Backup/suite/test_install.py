@@ -85,8 +85,10 @@ def main():
             runtime = Path(name).stem.split('-')[1]
             data += f'\r\nfunction Get-Central{runtime}Candidates {{ return }}\r\n'.encode()
         if Path(name).name in ('Schedule.ps1', 'Install-Backup.ps1', 'Install-Suite.ps1'):
-            assert b"'Central Storage Backup'" in data
-            data = data.replace(b"'Central Storage Backup'", ("'" + task + "'").encode())
+            # Install-Suite.ps1 also gives the Start menu entry this name, and check_links expects the real one.
+            old = b"$taskName = 'Central Storage Backup'" if Path(name).name == 'Install-Suite.ps1' else b"'Central Storage Backup'"
+            assert old in data
+            data = data.replace(old, old.replace(b'Central Storage Backup', task.encode()))
         if name == 'Install-Suite.ps1':
             assert b"([Environment]::GetFolderPath('Programs'))" in data
             data = data.replace(b"([Environment]::GetFolderPath('Programs'))", b"$env:SUITE_MENU")

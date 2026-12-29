@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { apply, initial } from '../../apps/purchasing-manager/workflow.mjs';
 import { practiceApps } from '../lib/practice.mjs';
 import { csv as parse, readFile } from '../public/switch-files.js';
-import { batches, cents, check, compare, dateStyle, day, match, recognize } from '../public/switch-model.js';
+import { asOf, batches, cents, check, compare, dateStyle, day, match, recognize } from '../public/switch-model.js';
 import { systems } from '../public/switch-systems.js';
 import { buildServer } from '../server.mjs';
 import { answers, csv, date, files, mistakes, truth, workbook, zip } from './fixtures/workshop.mjs';
@@ -122,7 +122,38 @@ test('amounts and dates', () => {
   assert.deepEqual([day('11/30/26'), day('30/11/2026', 'DMY'), day('30/11/2026'), day('2026-02-30'), day('Nov 3, 2026'), day('3 November 2026')], ['2026-11-30', '2026-11-30', null, null, '2026-11-03', '2026-11-03']);
 });
 
-test('no system is called tested, because none has been tried with a real export', () => assert.ok(systems.every(s => s.tested === false)));
+test('only QuickBooks Online is called tested, and it says with what', () => {
+  assert.deepEqual(systems.filter(s => s.tested).map(s => s.id), ['qbo']);
+  assert.match(systems[0].tested, /sample company.*CSV files.*not been tried/);
+});
+
+// The layout of the real Excel exports from QuickBooks Online, tried on December 29, 2026. These records are our own.
+const made = [[], [], [' Tuesday, December 29, 2026 07:00 PM GMTZ']];
+test('QuickBooks Online’s own layout: sub-customers, a TOTAL line for stock and the moment the report was made', async () => {
+  const list = [
+    ...await sheet('Customer Contact List.csv', [['Ash & Sons'], ['Customer Contact List'], [], ['Customer full name', 'Phone numbers', 'Email', 'Full name', 'Bill address'], ['Birch', 'Phone:(555) 555-0101 Fax:(555) 555-0102', 'b@example.com', 'Bo  Birch', '1 Elm St'],
+      ['Birch:Kitchen', '', 'b@example.com', '', ''], ['Birch:Yard', '', 'b@example.com', '', ''], ['Cedar', '', 'c@example.com', '', ''], ...made]),
+    ...await sheet('Open Invoices Report.csv', [['Ash & Sons'], ['Open Invoices Report'], ['As of Dec 29, 2026'], [], ['', 'Date', 'Transaction type', 'Num', 'Term', 'Due date', 'Open balance'],
+      ['Birch'], ['', '12/01/2026', 'Invoice', '1', '', '12/31/2026', '10'], ['Kitchen'], ['', '12/02/2026', 'Invoice', '2', '', '12/31/2026', '20'], ['Total for Kitchen', '', '', '', '', '', '20'], ['Yard'], ['', '12/02/2026', 'Invoice', '3', '', '12/31/2026', '30'], ['Total for Yard', '', '', '', '', '', '30'],
+      ['Total for Birch with sub-customers', '', '', '', '', '', '60'], ['Cedar'], ['', '12/03/2026', 'Invoice', '4', '', '12/31/2026', '40'], ['Total for Cedar', '', '', '', '', '', '40'], ['TOTAL', '', '', '', '', '', '100'], ...made]),
+    ...await sheet('Product_Service List.csv', [['Ash & Sons'], ['Product/Service List'], [], ['Product/Service full name', 'Type', 'Memo/Description', 'Sales price', 'Purchase price', 'Quantity on hand'],
+      ['Garden:Water:Pump', 'Inventory', 'A pump', '15', '10', '25'], ['Garden:Planning', 'Service', '', '50', '', ''], ['TOTAL', '', '', '', '', '25'], ...made])];
+  assert.deepEqual(list.map(f => [f.kind, asOf(f)]), [['customers', null], ['invoices', '2026-12-29'], ['items', null]]);
+  const { lists, open } = check(list, {}, { date: '2026-12-29' });
+  assert.deepEqual(lists.customers.map(c => c.name), ['Birch', 'Birch:Kitchen', 'Birch:Yard', 'Cedar']);
+  assert.deepEqual(lists.invoices.map(i => [i.party, i.number]), [['Birch', '1'], ['Birch:Kitchen', '2'], ['Birch:Yard', '3'], ['Cedar', '4']]);
+  assert.deepEqual(open.map(q => [q.group, q.choices[0].label]), [['items:nocode', 'Use PUMP'], ['items:nosupplier', 'Use “Supplier not known”']]);
+});
+
+test('the day of a report is read only when it can mean one thing', () => {
+  const read = text => asOf({ rows: [['Ash & Sons'], [text], ['Name']], head: 2 });
+  assert.deepEqual(['As of Apr 3, 2026', 'as of 04/30/2026', 'As of 30/04/2026', 'As of 04/04/2026', 'As of 03/04/2026', 'All Dates'].map(read), ['2026-04-03', '2026-04-30', '2026-04-30', '2026-04-04', null, null]);
+});
+
+test('names above unpaid invoices without a total line replace each other', async () => {
+  const [list] = await sheet('Open invoices.csv', [['', 'Date', 'Num', 'Open balance'], ['Birch'], ['Cedar'], ['', '12/01/2026', '1', '10'], ['Dogwood'], ['', '12/01/2026', '2', '10']]);
+  assert.deepEqual(check([list], {}, { date: '2026-12-29' }).all.invoices.map(i => i.party), ['Cedar', 'Dogwood']);
+});
 
 test('the server gives out the guide and starts only the practice copies', async t => {
   const calls = [], copies = { status: async () => [{ id: 'purchasing' }], startAll: async () => calls.push('start'), stopAll: async () => calls.push('stop'), close: async () => {} };
@@ -199,4 +230,34 @@ test('a newer list without costs or stock says nothing about them', async () => 
 test('files with the same name in different folders of a ZIP are all kept', async () => {
   const pack = zip({ 'customers/Contacts.csv': csv([['Customer', 'Email'], ['Ash', 'a@example.com']]), 'vendors/Contacts.csv': csv([['Vendor', 'Email'], ['Oak', 'o@example.com']]), 'x/Items.csv': csv([['SKU', 'Name'], ['A', 'B']]) });
   assert.deepEqual((await load({ 'all.zip': pack })).map(f => [f.name, f.kind]), [['customers/Contacts.csv', 'customers'], ['vendors/Contacts.csv', 'suppliers'], ['Items.csv', 'items']]);
+});
+
+test('supplier links pick up new answers and never leak into another review', async () => {
+  const rows = await sheet('Items.csv', [
+    ['SKU', 'Name', 'Supplier', 'Cost', 'On hand'],
+    ['A', 'Axle', 'New Mill', '3', '1'],
+    ['B', 'Bolt', 'new mill', '2', '2'],
+  ]);
+  const first = check(rows);
+  const q = first.open.find(q => q.group === 'items:supplier');
+  const reviewed = check(rows, { [q.id]: { choice: 'add' } });
+  assert.deepEqual(reviewed.lists.suppliers.map(p => p.name), ['New Mill']);
+  assert.deepEqual(reviewed.lists.items.map(p => p.supplier), ['New Mill', 'New Mill']);
+  assert.deepEqual(check(rows), first);
+});
+
+test('ambiguous branches need a decision and a combined supplier keeps its alias', async () => {
+  const vendors = await sheet('Vendors.csv', [
+    ['Name', 'Email'], ['North:Shop', 'north@example.org'], ['South:Shop', 'south@example.org'],
+    ['Mill', 'office@example.org'], ['Mill Company', 'office@example.org'],
+  ]);
+  const items = await sheet('Items.csv', [
+    ['SKU', 'Name', 'Supplier', 'Cost', 'On hand'],
+    ['A', 'Axle', 'Shop', '3', '1'], ['B', 'Bolt', 'Mill Company', '2', '2'],
+  ]);
+  const result = check([...vendors, ...items], { 'suppliers:alike': { choice: 'join' } });
+  assert.equal(result.lists.items[1].supplier, 'Mill');
+  const questions = result.open.filter(q => q.group === 'items:supplier');
+  assert.equal(questions.length, 1);
+  assert.ok(!questions[0].choices.some(c => c.id === 'close'));
 });

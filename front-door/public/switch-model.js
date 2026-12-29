@@ -28,7 +28,7 @@ export const kinds = {
   suppliers: { name: 'Suppliers', app: 'both', one: 'supplier', fields: [...party('vendor'), { id: 'category', label: 'Category', names: ['category', 'vendor type', 'supplier type'] }] },
   items: { name: 'Items and stock', app: 'purchasing', one: 'item', fields: [
     { id: 'sku', label: 'Item code (SKU)', names: ['sku', 'item code', 'product code', 'part number', 'item number', 'code', 'manufacturer s part number', 'mpn'] },
-    { id: 'name', label: 'Name', needed: true, names: ['product service name', 'item name', 'product name', 'product service', 'name', 'item', 'product', 'description', 'sales description'] },
+    { id: 'name', label: 'Name', needed: true, names: ['product service full name', 'product service name', 'item name', 'product name', 'product service', 'name', 'item', 'product', 'description', 'sales description'] },
     { id: 'supplier', label: 'Supplier', names: ['preferred vendor', 'preferred supplier', 'supplier', 'supplier name', 'vendor', 'vendor name'] },
     { id: 'price', label: 'What you pay for one', names: ['purchase cost', 'unit cost', 'cost', 'cost price', 'average cost', 'avg cost', 'buy price', 'purchase price', 'standard cost'] },
     { id: 'onHand', label: 'In stock', names: ['quantity on hand', 'qty on hand', 'on hand', 'onhand', 'in stock', 'stock on hand', 'stock', 'quantity', 'qty'] },
@@ -166,24 +166,46 @@ export function dateStyle(files) {
 }
 
 const totals = /^(grand |net )?totals?\b/i;
+// QuickBooks ends a report with the moment it was made, such as “Tuesday, December 29, 2026 07:00 PM GMT”. It is no record.
+export const stamp = row => { const [only, more] = row.filter(Boolean); return !more && /^((accrual|cash) basis\b|\W*(mon|tues|wednes|thurs|fri|satur|sun)day,? .*\d{4}.*\d:\d\d)/i.test(String(only ?? '').trim()); };
+// The day a report says it is for, in the lines above its columns. One that reads two ways, such as 03/04/2026, is left to the person.
+export function asOf({ rows, head }) {
+  for (const row of rows.slice(0, head)) for (const c of row) {
+    const said = /^\s*as of (.+)$/i.exec(c ?? '')?.[1], [month, date] = [day(said, 'MDY'), day(said, 'DMY')];
+    if (said && (month || date)) return month && date && month !== date ? null : month ?? date;
+  }
+  return null;
+}
 const inactive = /^((not|in)[- ]?active|no|false|archived|discontinued)$/i;
 const cardOrBank = /\b(bank|cash|checking|chequing|savings)\b/i;
 
 // The rows of one file as records. Report lines that aren't records are skipped, and counted when they matter.
 export function records(file) {
   const { kind, rows, head, map } = file, list = [], notes = { inactive: 0, services: 0, credits: 0, creditCents: 0 };
-  let group = '', heading = false;
+  // The names a line belongs to. A customer's own jobs or sub-customers stand between its name and its “Total for” line,
+  // and QuickBooks' customer list calls one of those “Customer:Job”.
+  let group = [], heading = false;
+  const closes = row => totals.test(row.find(Boolean) ?? '') ? same(row.find(Boolean).replace(/^totals?\s+(for\s+)?/i, '').replace(/ with sub-\w+$/i, '')) : '';
+  const last = new Map();
+  if (kind === 'invoices' || kind === 'bills') rows.forEach((row, i) => { const name = i > head && closes(row); if (name) last.set(name, i); });
   rows.slice(head + 1).forEach((row, i) => {
     const get = id => (map[id] ?? []).map(c => row[c] ?? '').filter(Boolean).join(', ').replace(/\s+/g, ' ').trim();
     const filled = row.filter(Boolean);
-    if (!filled.length) return;
+    if (!filled.length || stamp(row)) return;
     const line = head + i + 2, where = { file: file.name, line };
     if (kind === 'invoices' || kind === 'bills') {
-      if (totals.test(filled[0])) return;
+      if (totals.test(filled[0])) {
+        const at = group.map(same).lastIndexOf(closes(row));
+        if (at >= 0) group.length = at;
+        return;
+      }
       if (!get('owed')) {
         // Some reports put the name on its own line, and a phone number under it.
         if (filled.length === 1) {
-          if (!(heading && /^((\w+\s*:\s*)?[\d\s()+.x-]{7,}|\S+@\S+)$/i.test(filled[0]))) group = filled[0];
+          if (!(heading && /^((\w+\s*:\s*)?[\d\s()+.x-]{7,}|\S+@\S+)$/i.test(filled[0]))) {
+            while (group.length && !(last.get(same(group.at(-1))) > head + 1 + i)) group.pop();
+            group.push(filled[0]);
+          }
           heading = true;
         }
         return;
@@ -195,7 +217,7 @@ export function records(file) {
         return;
       }
       if (cents(get('owed')) === 0) return;
-      list.push({ kind, ...where, party: get('party') || group, number: get('number'), issued: get('issued'), due: get('due'), owed: get('owed') });
+      list.push({ kind, ...where, party: get('party') || group.join(':'), number: get('number'), issued: get('issued'), due: get('due'), owed: get('owed') });
       return;
     }
     if (kind === 'accounts') {
@@ -216,7 +238,7 @@ export function records(file) {
       if (/service|non-?inventory|discount|group|subtotal|sales tax|payment|other charge|bundle|category/i.test(type)) { notes.services++; return; }
       const r = { kind, ...where };
       for (const f of kinds.items.fields) r[f.id] = get(f.id);
-      if (!r.sku && !r.name) return;
+      if (!r.sku && (!r.name || /^(grand )?totals?$/i.test(r.name))) return; // QuickBooks adds up the stock on a last line.
       list.push(r);
       return;
     }
@@ -269,7 +291,8 @@ export function check(files, answers = {}, { style = 'MDY', date = '9999-12-31' 
   const out = (r, label = 'Leave it out') => ({ id: 'skip', label, does: () => { r.skip = true; } });
   const alive = kind => lists[kind].filter(r => !r.skip);
 
-  // People and businesses
+  // People and businesses. “Ash:Kitchen” is a part of Ash, so the two sharing an email address says nothing.
+  const family = (a, b) => (a + b).includes(':') && same(a.split(':')[0]) === same(b.split(':')[0]);
   for (const kind of ['customers', 'suppliers']) {
     const one = kinds[kind].one;
     for (const r of alive(kind)) {
@@ -280,7 +303,7 @@ export function check(files, answers = {}, { style = 'MDY', date = '9999-12-31' 
     }
     const seen = new Map(), mail = new Map();
     for (const r of alive(kind).filter(r => r.name)) {
-      const twin = seen.get(same(r.name)), near = seen.get('~' + loose(r.name)) ?? (r.email && mail.get(r.email.toLowerCase()));
+      const twin = seen.get(same(r.name)), near = seen.get('~' + loose(r.name)) ?? (r.email && [mail.get(r.email.toLowerCase())].find(p => p && !family(p.name, r.name)));
       const join = first => () => {
         for (const f of ['email', 'phone', 'address', 'terms', 'category']) first[f] ||= r[f];
         (first.also ??= []).push(r.name);
@@ -297,12 +320,30 @@ export function check(files, answers = {}, { style = 'MDY', date = '9999-12-31' 
     }
   }
   // A name on an item, invoice or bill, tied to the person or business it belongs to.
+  // Rebuild on each review so edits cannot leak between files or businesses. During
+  // linking the contact lists only grow (an answer can add a missing supplier).
+  const indexes = new Map();
+  const leaf = name => loose(name.split(':').at(-1));
   const link = (r, f, kind, code, title) => {
-    const list = alive(kind).filter(p => p.name);
-    const find = n => list.find(p => [p.name, ...(p.also ?? [])].some(x => same(x) === same(n)));
+    if (!indexes.has(kind)) indexes.set(kind, { next: 0, names: new Map(), similar: new Map(), leaves: new Map() });
+    const index = indexes.get(kind);
+    while (index.next < lists[kind].length) {
+      const person = lists[kind][index.next++];
+      if (person.skip || !person.name) continue;
+      for (const name of [person.name, ...(person.also ?? [])]) {
+        const normalized = same(name);
+        if (!index.names.has(normalized)) index.names.set(normalized, person);
+      }
+      const full = loose(person.name), last = leaf(person.name);
+      if (!index.similar.has(full)) index.similar.set(full, person);
+      // A shared sub-customer name cannot identify a single parent.
+      index.leaves.set(last, index.leaves.has(last) ? null : person);
+    }
+    const find = n => index.names.get(same(n));
     const exact = find(r[f]);
     if (exact) { r[f] = exact.name; return; }
-    const one = kinds[kind].one, close = list.find(p => loose(p.name) === loose(r[f]));
+    const one = kinds[kind].one;
+    const close = index.similar.get(loose(r[f])) ?? index.leaves.get(leaf(r[f]));
     ask(r, code, title, close ? `The list has ${close.name} instead.` : have[kind] ? `${r[f]} isn’t in your list of ${kinds[kind].name.toLowerCase()}.` : `There is no list of ${kinds[kind].name.toLowerCase()}, so B.A.R.T.A only knows the name.`, [
       ...(close ? [{ id: 'close', label: `Use ${close.name}`, does: () => { r[f] = close.name; } }] : []),
       { id: 'add', label: `Add ${r[f]} as a ${one}`, does: () => { lists[kind].push({ kind, file: r.file, line: r.line, name: r[f], email: '', phone: '', address: '', terms: '', category: '', made: true }); } },
@@ -321,7 +362,7 @@ export function check(files, answers = {}, { style = 'MDY', date = '9999-12-31' 
     const code = v => { v = v.toUpperCase(); return goodCode.test(v) && !codes.has(v) ? void (r.sku = v) : false; };
     const free = s => { let n = 1, c = tidyCode(s) || 'ITEM'; while (codes.has(c)) c = `${tidyCode(s).slice(0, 16)}-${++n}`; return c; };
     if (/^\d(\.\d+)?E\+?\d+$/i.test(r.sku)) ask(r, 'science', `${what} has a code that a spreadsheet changed`, `“${r.sku}” is a long number that was shortened. The last digits are gone, so check the item itself.`, [out(r)], { label: 'Correct code', does: code });
-    else if (!r.sku) { const idea = free(r.name); ask(r, 'nocode', `${what} has no item code`, 'Every item needs its own code.', [{ id: 'idea', label: `Use ${idea}`, does: () => { r.sku = idea; } }, out(r)], { label: 'Code', does: code }); }
+    else if (!r.sku) { const idea = free(r.name.split(':').at(-1)); ask(r, 'nocode', `${what} has no item code`, 'Every item needs its own code.', [{ id: 'idea', label: `Use ${idea}`, does: () => { r.sku = idea; } }, out(r)], { label: 'Code', does: code }); }
     else if (!goodCode.test(r.sku.toUpperCase())) { const idea = free(r.sku); ask(r, 'badcode', `${r.sku} can’t be used as a code`, 'Codes can have letters, numbers, hyphens and underscores, up to 20.', [{ id: 'idea', label: `Use ${idea}`, does: () => { r.sku = idea; } }, out(r)], { label: 'Code', does: code }); }
     else {
       r.sku = r.sku.toUpperCase();

@@ -31,6 +31,11 @@ RESERVED = {"1000", "1010", "1100", "2000", "2200", "3900"}
 FREE = {"Asset": (1600, 2000), "Liability": (2700, 3000), "Equity": (3300, 3900), "Revenue": (4500, 5000), "Expense": (7000, 10000)}
 MOST = {"accounts": 1000, "contacts": 5000, "documents": opening.LIMIT}
 KIND_WORDS = [
+    ("Asset", r"prepaid|accumulated"),
+    ("Liability", r"payable|liabilit|accrued|deferred (?:revenue|income)|unearned"),
+    ("Revenue", r"^(?!.*cost of).*\b(?:income|revenue)$"),
+    # Renting or repairing equipment, and what a bank charges, are costs. The words after these would call them assets.
+    ("Expense", r"^(?!.*\b(?:income|revenue)\b).*(?:expense|\brentals?\b|\brepairs?\b|\bfees?\b|\bcharges?\b)"),
     ("Liability", r"payable|credit card|\b(?:visa|mastercard|amex)\b(?!.*\bfees?\b)|loan|mortgage|accrued|deferred revenue|unearned|liabilit"),
     ("Equity", r"equity|capital|retained|draw|dividend|net assets|common stock|contribution"),
     ("Asset", r"asset|bank|cash|checking|chequing|savings|receivable|inventory|prepaid|undeposited|equipment|accumulated|deposits? paid"),
@@ -414,6 +419,24 @@ def kind_of(text):
     return next((kind for kind, words in KIND_WORDS if re.search(words, text, re.I)), None)
 
 
+def kind_of_account(name):
+    """An account called “Parent:Child” is always of its parent's type, so only the parent's name counts."""
+    return kind_of(name.split(":")[0])
+
+
+def fill_kinds(accounts):
+    """QuickBooks lists assets, liabilities, equity, revenue and expenses in that order. Where a list plainly does,
+    an account between two of one type is suggested as that type too. The person still sees and can change it."""
+    known = [(i, TYPES.index(a["kind"])) for i, a in enumerate(accounts) if a["kind"]]
+    order = [kind for _, kind in known]
+    if len(known) < 8 or len(set(order)) < 4 or order != sorted(order):
+        return
+    for (start, kind), (end, after) in zip(known, known[1:]):
+        if kind == after:
+            for account in accounts[start + 1:end]:
+                account["kind"] = TYPES[kind]
+
+
 BALANCES = ("balance", "closing balance", "ending balance", "amount", "net")
 OWED = ("open balance", "amount due", "balance due", "outstanding", "outstanding amount", "amount outstanding", "unpaid amount", "unpaid", "remaining amount", "due amount", "balance")
 
@@ -454,13 +477,14 @@ def read_accounts(raw):
                 code, name = lead[1], lead[2]
             elif tail:
                 name, code = tail[1], tail[2]
-        kind = kind_of(cell(row, type_at)) or kind_of(name)
+        kind = kind_of(cell(row, type_at)) or kind_of_account(name)
         role = role_of(name) or role_of(cell(row, type_at))
         if not role and kind == "Asset" and re.search(r"\b(bank|cash|checking|chequing|savings)\b", f"{name} {cell(row, type_at)}", re.I):
             role = "cash"
         accounts.append(dict(code=code, name=name, kind=kind, role=role, cents=value))
     if not accounts:
         raise ValueError("The trial balance file has no accounts with balances.")
+    fill_kinds(accounts)
     return accounts
 
 
