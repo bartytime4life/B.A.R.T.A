@@ -64,6 +64,14 @@ From a second device on the LAN or VPN, open Sales and select **All apps**. Veri
 
 A confirmed sale stays visible if units still need packing, are packed but awaiting shipment, or the remaining quantity is unknown. Each sale line counts once, even if partially packed. Today follows the Operations report date. Open Dispatch to verify the actual shipment before contacting a customer.
 
+## Switch from other software
+
+**Switch to B.A.R.T.A** brings customers, suppliers, items, stock and opening balances from QuickBooks or spreadsheets into Purchasing and Accounting. The [step-by-step guide](../wiki/Switch-to-BARTA.md) shows how to use it. It has been tested with made-up files only, not with a real export.
+
+- The browser reads the files. B.A.R.T.A's server never receives them.
+- Practice uses extra, empty copies of both apps, on ports 4322 and 8771. They keep nothing, and stop with B.A.R.T.A.
+- Each app shows what it will change, and applies its own sign-in and roles.
+
 ## Good to know
 
 - **Keep the B.A.R.T.A window open.** Closing it closes the apps you started from it. On Windows, stopping an app ends it at once, so save your work first.
@@ -95,9 +103,12 @@ There are no packages to install.
 ```
 npm test             # the front door by itself
 npm run test:suite   # starts and stops every app in apps/, with sample data
+npm run test:switch  # moves a made-up workshop through the switch guide, in a browser. Needs Playwright
 ```
 
 Each app is described once, in [lib/catalog.mjs](lib/catalog.mjs): folder names, start command, port and page title. Update it when an app changes any of those, and add new apps there. The **All apps** button is the same three files in every app: `suite-menu.json` (names, addresses), `suite-menu.js` (the button) and `suite-menu.cjs` (the server's part, or `suite_menu.py` in Accounting). Change every copy together. The tests here compare them with each other and with the catalog.
+
+The switch guide is `public/switch*`. `switch-files.js` reads the files, `switch-model.js` recognizes, checks and compares them, and `switch-systems.js` lists the systems. Leave `tested: false` there until a real export from that system has gone through the whole guide. The guide hands lists to an app's own page with `postMessage`, and only the app writes its records.
 
 ## IT Helpdesk
 

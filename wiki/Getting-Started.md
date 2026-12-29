@@ -25,6 +25,7 @@ With the suite installed on Windows, open its program folder and run **Demo.cmd*
 | Give the apps one shared folder, **before** you open them | [Connect the apps](Connect-the-Apps.md) |
 | Make accounts and recovery codes | [Add people](Add-People.md) |
 | Check the first backup | [Back up and recover](Back-Up-and-Recover.md) |
+| Bring your lists and balances from other software | [Switch to B.A.R.T.A](Switch-to-BARTA.md) |
 
 ## Start small
 

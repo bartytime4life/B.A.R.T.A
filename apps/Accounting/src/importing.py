@@ -5,12 +5,17 @@ connection (see connections.py). prepare() suggests where everything belongs wit
 anything. apply() adds the accounts and contacts the person agreed to. The balances and unpaid
 documents then go through the opening balances screen, which checks and posts them.
 
-snapshot = {source, date, accounts: [{code, name, kind, role, cents}], contacts: [{kind, name, email, phone}],
+snapshot = {source, date, accounts: [{code, name, kind, role, cents}], contacts: [{kind, name, email, phone, address, terms}],
             documents: [{kind, number, party, issued, due, cents}], notes: [text]}
 role is receivable, payable, cash or None. cents is positive for a debit.
+
+Each import is remembered, so undo() can take back exactly what it added, and a later import from the
+same system can bring over contact details that changed there without undoing a correction made here.
 """
 import csv
+import json
 import re
+import sqlite3
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from io import StringIO
@@ -26,7 +31,7 @@ RESERVED = {"1000", "1010", "1100", "2000", "2200", "3900"}
 FREE = {"Asset": (1600, 2000), "Liability": (2700, 3000), "Equity": (3300, 3900), "Revenue": (4500, 5000), "Expense": (7000, 10000)}
 MOST = {"accounts": 1000, "contacts": 5000, "documents": opening.LIMIT}
 KIND_WORDS = [
-    ("Liability", r"payable|credit card|loan|mortgage|accrued|deferred revenue|unearned|liabilit"),
+    ("Liability", r"payable|credit card|\b(?:visa|mastercard|amex)\b(?!.*\bfees?\b)|loan|mortgage|accrued|deferred revenue|unearned|liabilit"),
     ("Equity", r"equity|capital|retained|draw|dividend|net assets|common stock|contribution"),
     ("Asset", r"asset|bank|cash|checking|chequing|savings|receivable|inventory|prepaid|undeposited|equipment|accumulated|deposits? paid"),
     ("Expense", r"expense|cost of|cogs|wages|rent|insurance|utilities|fees|supplies|advertising|depreciation|payroll|meals|travel"),
@@ -48,6 +53,26 @@ def cents(value):
         raise ValueError(f"“{str(value)[:30]}” is not an amount.") from None
     result = int((number * 100).to_integral_value(rounding="ROUND_HALF_UP"))
     return -result if negative else result
+
+
+DETAILS = ("email", "phone", "address", "terms")
+
+
+def initialize(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS imports(id INTEGER PRIMARY KEY, source TEXT NOT NULL, made TEXT DEFAULT CURRENT_TIMESTAMP,
+                  added TEXT NOT NULL, undone INTEGER NOT NULL DEFAULT 0)""")
+
+
+def latest(db):
+    """The newest import that can still be undone."""
+    row = db.execute("SELECT id,source,made,added FROM imports WHERE undone=0 ORDER BY id DESC LIMIT 1").fetchone()
+    return row and dict(row, added=json.loads(row["added"]))
+
+
+def status(db):
+    last = latest(db)
+    return last and dict(id=last["id"], source=last["source"], made=last["made"], contacts=len(last["added"]["contacts"]),
+                         accounts=len(last["added"]["accounts"]), opening=bool(last["added"]["entries"]))
 
 
 def clean(value, limit):
@@ -144,23 +169,49 @@ def prepare(db, snapshot):
     if len(documents) > MOST["documents"]:
         raise ValueError(f"There are {len(documents):,} unpaid invoices and bills. Ledger can bring in up to {MOST['documents']:,}.")
 
-    have = {(r["kind"], r["name"].casefold()) for r in db.execute("SELECT kind,name FROM contacts")}
-    contacts, known = [], 0
+    have = {(r["kind"], r["name"].casefold()): dict(r) for r in db.execute("SELECT * FROM contacts")}
+    before = brought(db)
+    contacts, changed, kept, known = [], [], [], 0
     for source in snapshot["contacts"]:
         name, email = clean(source["name"], 100), clean(source.get("email"), 254)
         key = (source["kind"], name.casefold())
         if not name:
             continue
+        found = dict(email=email if "@" in email else "", phone=clean(source.get("phone"), 40),
+                     address=clean(source.get("address"), 300), terms=source.get("terms"))
         if key in have:
+            here = have[key]
             known += 1
+            # Only details an earlier import brought in can change. Blank ones say nothing.
+            old = before.get(here["id"]) if here else None
+            fresh = {f: v for f, v in found.items() if old and v not in ("", None) and v != old[f] and v != here[f]}
+            now = {f: v for f, v in fresh.items() if here[f] == old[f]}
+            if now:
+                changed.append(dict(id=here["id"], kind=here["kind"], name=here["name"], was={f: here[f] for f in now}, now=now))
+            if len(now) < len(fresh):
+                kept.append(here["name"])
             continue
-        have.add(key)
-        contacts.append(dict(kind=source["kind"], name=name, email=email if "@" in email else "", phone=clean(source.get("phone"), 40)))
+        have[key] = None
+        contacts.append(dict(kind=source["kind"], name=name, **found))
+    if kept:
+        notes.append(f"{', '.join(kept[:5])}{' and others' if len(kept) > 5 else ''} changed both here and in the other system. What you have here was kept.")
     for key, items in (("accounts", accounts), ("contacts", contacts)):
         if len(items) > MOST[key]:
             raise ValueError(f"There are {len(items):,} {key}. Ledger can bring in up to {MOST[key]:,} at a time.")
     return dict(source=snapshot["source"], date=day, accounts=accounts, documents=documents, contacts=contacts,
-                known=known, notes=notes, opened=opening.status(db) is not None)
+                changed=changed, known=known, notes=notes, opened=opening.status(db) is not None)
+
+
+def brought(db):
+    """What earlier imports last set for each contact, by its ID."""
+    result = {}
+    for row in db.execute("SELECT added FROM imports WHERE undone=0 ORDER BY id"):
+        added = json.loads(row["added"])
+        for c in added["contacts"]:
+            result[c["id"]] = {f: c[f] for f in DETAILS}
+        for c in added["changes"]:
+            result.setdefault(c["id"], dict(c["was"])).update(c["now"])
+    return result
 
 
 def distinct(name, names):
@@ -182,8 +233,10 @@ def next_code(kind, used):
 
 
 def apply(db, obj, field):
-    """Add the accounts and contacts the person reviewed. Contacts already saved are left alone."""
-    accounts, contacts = obj.get("accounts"), obj.get("contacts")
+    """Add the accounts and contacts the person reviewed, and the changed details they agreed to."""
+    accounts, contacts, changes = obj.get("accounts"), obj.get("contacts"), obj.get("changes", [])
+    if not isinstance(changes, list) or len(changes) > MOST["contacts"]:
+        raise ValueError("Review the changed contacts again.")
     if not isinstance(accounts, list) or not isinstance(contacts, list) or len(accounts) > MOST["accounts"] or len(contacts) > MOST["contacts"]:
         raise ValueError("Review the accounts and contacts again.")
     codes, names = set(), set()
@@ -203,12 +256,114 @@ def apply(db, obj, field):
         db.execute("INSERT INTO accounts VALUES(?,?,?)", (code, name, kind))
         if a.get("role") == "cash" and kind == "Asset":
             db.execute("INSERT INTO flow_roles VALUES(?,'Cash')", (code,))
+    added = []
     for c in contacts:
         kind, name = c.get("kind") if isinstance(c, dict) else None, " ".join(field(c, "name", 100).split())
-        email, phone = c.get("email", ""), c.get("phone", "")
-        if kind not in ("customer", "vendor") or not isinstance(email, str) or not isinstance(phone, str) or len(email) > 254 or len(phone) > 40:
+        if kind not in ("customer", "vendor"):
             raise ValueError(f"Check the details for {name}.")
-        db.execute("INSERT INTO contacts(kind,name,email,phone) VALUES(?,?,?,?) ON CONFLICT(kind,name) DO NOTHING", (kind, name, email, phone))
+        values = {f: c.get(f, None if f == "terms" else "") for f in DETAILS}
+        check(name, values)
+        made = db.execute("""INSERT INTO contacts(kind,name,email,phone,address,terms) VALUES(?,?,?,?,?,?)
+                             ON CONFLICT(kind,name) DO NOTHING""", (kind, name, *values.values()))
+        if made.rowcount:
+            added.append(dict(id=made.lastrowid, name=name, **values))
+    done, before = [], brought(db) if changes else {}
+    for c in changes:
+        now = c.get("now") if isinstance(c, dict) else None
+        here = db.execute("SELECT * FROM contacts WHERE id=?", (c["id"],)).fetchone() if now and type(c.get("id")) is int and abs(c["id"]) < 2**63 else None
+        if not here or not isinstance(now, dict) or not set(now) <= set(DETAILS):
+            raise ValueError("A changed contact is no longer here. Check the files again.")
+        if here["id"] not in before or any(before[here["id"]][f] != here[f] for f in now):
+            raise ValueError(f"{here['name']} was changed here in the meantime. Check the files again.")
+        check(here["name"], now)
+        for f, value in now.items():
+            db.execute(f"UPDATE contacts SET {f}=? WHERE id=?", (value, here["id"]))  # f is one of DETAILS.
+        done.append(dict(id=here["id"], was={f: here[f] for f in now}, now=now))
+    if not (accounts or added or done) and opening.status(db):
+        return  # Nothing to undo. Without opening balances, those still follow in a second step.
+    source = obj.get("source")
+    db.execute("INSERT INTO imports(source,added) VALUES(?,?)", (clean(source, 100) if isinstance(source, str) and source.strip() else "your files", json.dumps(
+        dict(accounts=[dict(code=a["code"].strip(), name=a["name"].strip(), kind=a["kind"]) for a in accounts], contacts=added, changes=done, entries=[]))))
+
+
+def check(name, values):
+    for f, limit in (("email", 254), ("phone", 40), ("address", 300)):
+        if f in values and (not isinstance(values[f], str) or len(values[f]) > limit):
+            raise ValueError(f"Check the details for {name}.")
+    terms = values.get("terms")
+    if terms is not None and (type(terms) is not int or not 0 <= terms <= 365):
+        raise ValueError(f"Check the payment terms for {name}.")
+
+
+def posting(db, work):
+    """Post imported opening balances, and remember what they added so that undoing the import removes it."""
+    last = latest(db)
+    codes = {r[0] for r in db.execute("SELECT code FROM accounts")}
+    top = db.execute("SELECT coalesce(max(id),0) FROM contacts").fetchone()[0]
+    work()
+    if not last:
+        return
+    added = last["added"]
+    added["entries"] = [r[0] for r in db.execute("SELECT entry FROM opening_entries ORDER BY entry")]
+    added["accounts"] += [dict(r) for r in db.execute("SELECT code,name,kind FROM accounts") if r["code"] not in codes]
+    added["contacts"] += [{k: r[k] for k in ("id", "name", *DETAILS)} for r in db.execute("SELECT * FROM contacts WHERE id>?", (top,))]
+    db.execute("UPDATE imports SET added=? WHERE id=?", (json.dumps(added), last["id"]))
+
+
+def undo(db, obj):
+    """Take back the newest import: its balances, contacts, changed details and accounts.
+
+    Balances already used stop the whole undo. Anything else used or corrected since stays, and is named."""
+    last = latest(db)
+    if not last or not isinstance(obj, dict) or obj.get("id") != last["id"]:
+        raise ValueError("There is no import to undo. Reload the page to see what was imported last.")
+    added, kept, removed = last["added"], [], 0
+    now = [r[0] for r in db.execute("SELECT entry FROM opening_entries ORDER BY entry")]
+    if added["entries"] and now == added["entries"]:
+        opening.undo(db)
+    for c in added["changes"]:
+        here = db.execute("SELECT * FROM contacts WHERE id=?", (c["id"],)).fetchone()
+        for f, value in c["was"].items():
+            if here and f in DETAILS and here[f] == c["now"][f]:
+                db.execute(f"UPDATE contacts SET {f}=? WHERE id=?", (value, c["id"]))
+            elif here and here["name"] not in kept:
+                kept.append(here["name"])
+    for c in added["contacts"]:
+        here = db.execute("SELECT * FROM contacts WHERE id=?", (c["id"],)).fetchone()
+        if not here:
+            continue
+        # An import leaves the other settings as they start, so anything else there was set by a person.
+        corrected = any(here[f] != c[f] for f in ("name", *DETAILS)) or here["exempt"] or here["contractor"] or not here["active"]
+        if corrected or not drop(db, "contacts", "id", c["id"]):
+            kept.append(here["name"])
+        else:
+            removed += 1
+    for a in added["accounts"]:
+        here = db.execute("SELECT * FROM accounts WHERE code=?", (a["code"],)).fetchone()
+        if not here:
+            continue
+        if here["name"] != a["name"] or db.execute("SELECT 1 FROM lines WHERE code=?", (a["code"],)).fetchone():
+            kept.append(here["name"])
+            continue
+        role = db.execute("SELECT role FROM flow_roles WHERE code=?", (a["code"],)).fetchone()
+        db.execute("DELETE FROM flow_roles WHERE code=?", (a["code"],))
+        if drop(db, "accounts", "code", a["code"]):
+            removed += 1
+        else:
+            kept.append(here["name"])
+            if role:
+                db.execute("INSERT INTO flow_roles VALUES(?,?)", (a["code"], role[0]))
+    db.execute("UPDATE imports SET undone=1 WHERE id=?", (last["id"],))
+    return dict(removed=removed, kept=kept)
+
+
+def drop(db, table, column, value):
+    """Delete a row unless another record refers to it."""
+    try:
+        db.execute(f"DELETE FROM {table} WHERE {column}=?", (value,))
+        return True
+    except sqlite3.IntegrityError:
+        return False
 
 
 # Files
@@ -281,7 +436,9 @@ def read_accounts(raw):
     type_at = pick(heads, "account type", "type", "category", "classification")
     name_at = pick(heads, "account name", "account", "name", "ledger account", "description")
     if name_at is None:
-        name_at = next(i for i in range(len(heads) + 1) if i not in (debit, credit, balance, code_at, type_at))
+        # QuickBooks leaves the names without a heading, sometimes after empty columns. They are in the fullest one.
+        free = [i for i in range(len(heads) + 1) if i not in (debit, credit, balance, code_at, type_at)]
+        name_at = max(free, key=lambda i: sum(bool(re.search(r"[^\W\d_]", cell(r, i))) for r in rows if i < len(r)))
     accounts = []
     for row in rows:
         name, code = cell(row, name_at) if name_at < len(row) else "", cell(row, code_at)
@@ -317,15 +474,19 @@ def read_unpaid(raw, kind, order):
     number = pick(heads, *(("invoice number", "invoice no", "invoice") if kind == "invoice" else ("bill number", "bill no", "bill", "invoice number")),
                   "number", "num", "no", "document number", "reference", "ref")
     kind_at = pick(heads, "transaction type", "type")
-    result, group = [], ""
+    result, group, heading = [], "", False
     for i, row in enumerate(rows):
         text = next(c for c in row if c)
         if re.match(r"(grand )?totals?\b", text, re.I):
             continue
         if not cell(row, owed):
             # Some reports put the customer or vendor on its own line above their documents.
-            group = text if sum(map(bool, row)) == 1 else group
+            # A phone number or email can follow the name on a line of its own.
+            if sum(map(bool, row)) == 1:
+                group = group if heading and re.fullmatch(r"(?:\w+\s*:\s*)?[\d\s()+.x-]{7,}|\S+@\S+", text, re.I) else text
+                heading = True
             continue
+        heading = False
         if re.search(r"payment|credit|journal|deposit", cell(row, kind_at), re.I):
             continue
         try:
@@ -338,13 +499,55 @@ def read_unpaid(raw, kind, order):
     return result
 
 
+NAMES = ("display name", "customer full name", "vendor full name", "supplier full name", "customer name", "vendor name", "supplier name",
+         "customer", "vendor", "supplier")
+COMPANY = ("company name", "company", "organization")
+ADDRESS = (("street address", "billing street", "bill street", "street", "address line 1", "address 1"), ("address line 2", "address 2"),
+           ("city", "town", "billing city", "bill city"), ("state", "province", "county", "region", "billing state", "bill state"),
+           ("zip", "zip code", "postal code", "postcode", "billing zip", "bill zip"), ("country", "billing country", "bill country"))
+
+
 def read_contacts(raw, kind):
-    names = ("name", "customer", "vendor", "customer name", "vendor name", "supplier", "display name", "company name", "company", "contact name", "client", "full name", "organization")
-    heads, rows = table(raw, f"{kind}s", names)
-    name = pick(heads, "display name", "customer name", "vendor name", "customer", "vendor", "supplier", "company name", "company", "organization", "contact name", "client", "name", "full name")
-    email, phone = pick(heads, "email", "email address", "emailaddress", "main email", "e mail"), pick(heads, "phone", "phone number", "phone numbers", "main phone", "telephone", "mobile", "work phone")
-    return [dict(kind=kind, name=cell(r, name), email=cell(r, email).split(",")[0], phone=cell(r, phone)) for r in rows
-            if cell(r, name) and not re.match(r"totals?$", cell(r, name), re.I)]
+    heads, rows = table(raw, f"{kind}s", ("name", *NAMES, *COMPANY, "contact name", "client", "full name"))
+    name = pick(heads, *NAMES)
+    if name is None:
+        company, plain = pick(heads, *COMPANY), pick(heads, "name")
+        # QuickBooks Online lists its own name for a customer first, and that name is on their invoices.
+        name = plain if plain is not None and (company is None or plain < company) else company
+    if name is None:
+        name = pick(heads, "contact name", "client", "full name")
+    email = pick(heads, "email", "email address", "emailaddress", "main email", "e mail")
+    phone = pick(heads, "phone", "phone number", "phone numbers", "main phone", "telephone", "mobile", "work phone")
+    state, terms = pick(heads, "active status", "active", "status"), pick(heads, "terms", "payment terms", "term")
+    whole = pick(heads, "billing address", "bill address", "address")
+    parts = [whole] if whole is not None else [i for i in (*(pick(heads, *names) for names in ADDRESS),) if i is not None]
+    lines = [i for i, h in enumerate(heads) if re.fullmatch(r"bill to [1-5]", h)]
+    result = []
+    for r in rows:
+        if not cell(r, name) or re.match(r"totals?$", cell(r, name), re.I):
+            continue
+        if re.fullmatch(r"(not|in)[- ]?active|no|false|archived", cell(r, state), re.I):
+            continue
+        where = [cell(r, i) for i in (lines or parts)]
+        if lines and where[0].casefold() == cell(r, name).casefold():
+            where = where[1:]  # QuickBooks Desktop repeats the name as the first address line.
+        result.append(dict(kind=kind, name=cell(r, name), email=cell(r, email).split(",")[0], phone=phone_of(cell(r, phone)),
+                           address=", ".join(w for w in where if w), terms=terms_of(cell(r, terms))))
+    return result
+
+
+def phone_of(text):
+    """The first number of "Phone:555-0114 Mobile:555-0115"."""
+    return re.sub(r"^(?:phone|tel|main|work|office|mobile|cell)\s*:\s*", "", re.split(r"(?<=\d)[\s,;]+(?=[A-Za-z]+\s*:)", text)[0], flags=re.I)
+
+
+def terms_of(text):
+    """Days until payment is due from "Net 30", "2% 10 Net 30" or "30". None when it isn't clear."""
+    text = text.strip()
+    found = re.search(r"\bnet\s*(\d{1,3})\b", text, re.I) or re.fullmatch(r"(\d{1,3})(?:\s*days?)?", text, re.I)
+    if found:
+        return int(found[1]) if int(found[1]) <= 365 else None
+    return 0 if re.fullmatch(r"(due )?(up)?on receipt|cod|prepaid", text, re.I) else None
 
 
 def from_files(obj, field):
@@ -353,7 +556,8 @@ def from_files(obj, field):
         raise ValueError("Choose the files and the date order.")
     if date.fromisoformat(day).isoformat() != day or day > date.today().isoformat():
         raise ValueError("Choose a date that isn't in the future.")
-    snapshot = dict(source="your files", date=day, accounts=[], contacts=[], documents=[], notes=[])
+    source = clean(obj.get("source"), 60) if isinstance(obj.get("source"), str) else ""
+    snapshot = dict(source=source or "your files", date=day, accounts=[], contacts=[], documents=[], notes=[])
     if files.get("accounts"):
         snapshot["accounts"] = read_accounts(files["accounts"])
     for kind in ("invoice", "bill"):

@@ -104,6 +104,7 @@ export function readList(kind, text, db) {
     seen = new Map(),
     result = {
       add: [],
+      same: [],
       known: 0,
       problems: [],
       ignored: head.filter((h) => h && !columns.some((c) => plain(c[0]) === h)),
@@ -130,8 +131,11 @@ export function readList(kind, text, db) {
       if (seen.has(id))
         throw Error("This is the same record as row " + seen.get(id) + ".");
       seen.set(id, row);
-      if (here.has(id)) result.known++;
-      else result.add.push({ row, data });
+      if (here.has(id)) {
+        result.known++;
+        const given = columns.filter((c, n) => (cells[at[n]] ?? "").trim());
+        result.same.push({ row, data, given: given.map((c) => c[1]) });
+      } else result.add.push({ row, data });
     } catch (e) {
       result.problems.push("Row " + row + ": " + e.message);
     }

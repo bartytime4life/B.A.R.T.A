@@ -6,6 +6,10 @@ Everything here is on **Chart of accounts**. Past transactions don't come across
 
 ![Choosing the software you are moving from, with QuickBooks, Xero, FreshBooks, Wave, Zoho Books, Sage, NetSuite, Business Central and Odoo](../images/app/import.webp)
 
+## Use the guide
+
+In the suite, the B.A.R.T.A page has **Switch to B.A.R.T.A**. It reads CSV and Excel files, explains what needs fixing, lets you practice in an empty copy and then opens this import already filled in. It also fills Purchasing Manager. The steps below do the Accounting part by hand.
+
 ## Import from files
 
 This works with any accounting software that exports CSV files.
@@ -43,8 +47,11 @@ Choose **Opening balances**.
 
 Choose **Opening balances** again, then **Undo opening balances**. This works until a payment or a bank reconciliation uses them.
 
+To take back a whole import, choose **Import**, then **Undo it** under **Last import**. This removes the accounts, contacts and balances it added and puts back the contact details it changed. Anything you used or corrected since stays, and Ledger names it.
+
 ## Good to know
 
 - Account 3900 holds the other side of the unpaid items and returns to zero by itself.
-- Importing again later adds new accounts and contacts. Balances come in once.
+- Importing again later adds new accounts and contacts, and shows contact details that changed in the other system. It keeps what you corrected here. Balances come in once.
+- Inactive customers and vendors in a file are left out.
 - US dollars only.

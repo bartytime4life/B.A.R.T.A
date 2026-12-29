@@ -9,6 +9,7 @@
     "start": "node server.mjs",
     "demo": "node server.mjs --demo",
     "test": "node --test \"test/*.test.mjs\"",
+    "test:switch": "node test/switch-suite.mjs",
     "test:suite": "node test/suite-smoke.mjs"
   }
 }

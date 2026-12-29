@@ -170,8 +170,10 @@ export class Supervisor {
     if(this.network && this.demo && app.id==='operations')args=['server.mjs','--demo','--port',String(plan.port)];
     if(this.network && this.demo && app.id==='accounting')args.push('--port',String(plan.port));
     const child = spawn(program, args, {
-      cwd: folder, env: this.#settings(app, plan), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+      cwd: folder, env: this.#settings(app, plan), windowsHide: true, // A tied app stops when this pipe closes, which happens even if B.A.R.T.A is ended by force.
+      stdio: [args.includes('--tied') ? 'pipe' : 'ignore', 'pipe', 'pipe'],
     });
+    child.stdin?.on('error', () => {});
     entry.child = child;
     const remember = chunk => { entry.output = (entry.output + chunk).slice(-keep); };
     for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', remember);
@@ -210,7 +212,8 @@ export class Supervisor {
       const finish = () => { clearTimeout(force); entry.stopping = null; done(); };
       if (child.exitCode !== null || child.signalCode !== null) return finish();
       child.once('exit', finish);
-      child.kill('SIGTERM');
+      // Windows ends an app at once, with no time to tidy up. A tied app closes itself and deletes its records first.
+      if (child.stdin) child.stdin.end(); else child.kill('SIGTERM');
     });
   }
 

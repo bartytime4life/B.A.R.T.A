@@ -4,6 +4,7 @@ The newest changes come first. With the business suite installed, updates [arriv
 
 ## Not released yet
 
+- The suite's **Switch to B.A.R.T.A** guide can [bring in suppliers, items and stock](docs/help/getting-started.md#3-bring-in-your-lists) from QuickBooks or a spreadsheet. The app copies its records first, and **Undo the last guided import** takes it back.
 - An Admin can make a [recovery code](docs/help/people-and-access.md#forgotten-passwords) under **Settings** and use it to choose a new password after a lost one. Until now nobody could let the only Admin back in.
 
 ## December 24, 2026

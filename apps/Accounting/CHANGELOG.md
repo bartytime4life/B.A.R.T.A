@@ -4,6 +4,13 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 
 ## December 2026
 
+### Moving in
+
+- **Import → Undo it** takes back the newest import: its accounts, contacts, changed details and opening balances. [How it works](docs/help/moving-in.md#correct-them-later).
+- Importing again updates contact details that changed in the other system, and keeps what you corrected here. Addresses and payment terms come across too.
+- More layouts are read correctly: vendor reports with a phone or email line under the name, customer lists with a company name beside the display name, and trial balances with empty first columns.
+- The suite's **Switch to B.A.R.T.A** guide can fill in the import for you.
+
 ### Operations
 
 - With the other apps connected, Ledger now tells Operations whether unpaid bills add up to accounts payable, what the inventory account holds and which shipments still need an invoice. Operations can then run three checks that had nothing to go on. [What is in the summary](docs/suite.md#what-is-shared-and-what-isnt).

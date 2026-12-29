@@ -1,0 +1,49 @@
+# Switch to B.A.R.T.A
+
+Bring your customers, suppliers, items, stock and opening balances from the software you use now. You practice first, and one step takes it back.
+
+> [!IMPORTANT]
+> This has been tested with made-up files in the layout of QuickBooks, **not yet with a real export**. Keep your old system open, and compare the totals before you rely on it.
+
+<img src="../docs/images/screens/switch-preview.webp" width="100%" alt="The guide with made-up files. It lists things that need an answer, such as an email address that isn't right and a customer who is in the list twice">
+
+## What comes across
+
+| Comes across | Stays behind |
+| --- | --- |
+| Customers and suppliers, with contact details and payment terms | Past transactions, attachments and recurring templates |
+| Items, stock on hand, costs and reorder points | Services you sell, and inactive records |
+| Account balances, unpaid invoices and unpaid bills, on one day | Employees, pay, health and injury records. The guide sets such files aside when it recognizes them |
+
+Customers go to Accounting. Sales keeps its own list, which this doesn't fill.
+
+## Do it
+
+1. On the [B.A.R.T.A page](Launcher.md), choose **Switch to B.A.R.T.A** and pick QuickBooks Online, QuickBooks Desktop or Spreadsheets. It shows which lists to export. Use the same day for every report.
+2. Drop in the files, as CSV, Excel (`.xlsx`) or ZIP. Check what each one is and how its columns match.
+3. Answer what the preview asks. It explains duplicates, missing details and wrong dates in plain words.
+4. **Practice.** The guide opens empty copies of Purchasing and Accounting, apart from your real records. Import there and look around.
+5. **[Make a backup](Back-Up-and-Recover.md)**, then import for real. Each app asks you to sign in and shows what it will add.
+6. Compare the counts and money with your old system.
+7. Run both side by side. Then choose a day to switch.
+
+## Bring over late changes
+
+Export the lists again and run the guide again. New records are added, and nothing comes in twice. Changed details are updated, unless you changed them in B.A.R.T.A too. Stock never moves. Opening balances and unpaid invoices come in once, so undo the import in Accounting before you bring newer ones.
+
+## Take it back
+
+Choose **Undo this import** in the guide. Later, use **Suppliers → Import list** in Purchasing, or **Chart of accounts → Import** in Accounting. Each app has its own undo. Records that you used or corrected since then stay, and the app names them. Accounting undoes nothing once a payment or bank reconciliation uses the opening balances.
+
+## Who can import
+
+| App | Can import | Can't |
+| --- | --- | --- |
+| Purchasing | Buyer, Admin | Everyone else |
+| Accounting, online edition | Owner, Bookkeeper | Read-only accountant |
+
+Accounting on a single PC has no sign-in, so anyone at that PC can import.
+
+## Your files
+
+They stay on this PC. The guide reads them in the browser and never asks for a password to another system. It matches columns by name, without AI, and you check the result.

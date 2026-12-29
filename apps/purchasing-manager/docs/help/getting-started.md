@@ -36,6 +36,10 @@ Choose **Set company and currency**, then **Edit workspace**. Pick one of 15 cur
 
 You can type suppliers and items in one at a time, or load them from a spreadsheet.
 
+**Coming from QuickBooks or an Excel file?** In the suite, choose **Switch to B.A.R.T.A** on the B.A.R.T.A page. It checks your files, lets you practice in an empty copy and then opens this app to import them. A Buyer or an Admin has to confirm. To take it back, choose **Import list** under **Suppliers**, then **Undo the last guided import**. Items and suppliers you have used or changed since stay.
+
+To do it here:
+
 1. Choose **Import suppliers**, then **Download template**. It opens in Excel, Google Sheets and similar programs.
 2. Replace the example row with your own suppliers. Only **Name** is required. Leave the other columns blank or take them out.
 3. Save the file as **CSV UTF-8**, then choose it in the app.

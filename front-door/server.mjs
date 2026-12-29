@@ -14,8 +14,11 @@ import { setting } from './lib/find.mjs';
 import { Refused, Supervisor } from './lib/supervisor.mjs';
 
 import { helpdesk, marketing } from './lib/helpdesk.mjs';
+import { practice } from './lib/practice.mjs';
 
 const files = new Map([
+  ['/switch.html',['switch.html','text/html; charset=utf-8']], ['/switch.css',['switch.css','text/css']],
+  ...['switch.js','switch-model.js','switch-files.js','switch-systems.js'].map(name => ['/'+name,[name,'text/javascript']]),
   ['/marketing.html',['marketing.html','text/html; charset=utf-8']],
   ['/marketing.css',['marketing.css','text/css']], ['/marketing.js',['marketing.js','text/javascript']],
   ['/campaign-model.js',['campaign-model.js','text/javascript']],
@@ -34,12 +37,13 @@ const headers = {
   'Content-Security-Policy': "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
 };
 
-export function buildServer(supervisor, { env = process.env } = {}) {
+export function buildServer(supervisor, { env = process.env, copies = practice(supervisor) } = {}) {
   const look = attention();
   const stores = new Map([['/api/it', helpdesk(supervisor.demo)], ['/api/marketing', marketing(supervisor.demo)]]);
   const server = createServer(async (req, res) => {
     const send = (code, value, type = 'application/json') => {
-      res.writeHead(code, { ...headers, 'Content-Type': type });
+      for (const [name, value] of Object.entries(headers)) if (!res.hasHeader(name)) res.setHeader(name, value);
+      res.writeHead(code, { 'Content-Type': type });
       res.end(type === 'application/json' ? JSON.stringify(value) : value);
     };
     try {
@@ -66,7 +70,13 @@ export function buildServer(supervisor, { env = process.env } = {}) {
             connection: supervisor.demo ? { state: 'sample' } : connection(env),
           });
         }
+        if (req.url === '/api/practice') {
+          if (site && site !== 'same-origin') return send(403, { error: 'Not allowed from another page.' });
+          return send(200, await copies.status());
+        }
         const file = files.get(req.url);
+        // The guide hands lists to an app's own window. Keeping that link needs a looser rule, for this page alone.
+        if (req.url === '/switch.html') res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
         return file ? send(200, file.body, file.type) : send(404, { error: 'Not found.' });
       }
       if (req.method !== 'POST') return send(405, { error: 'Not allowed.' });
@@ -79,6 +89,10 @@ export function buildServer(supervisor, { env = process.env } = {}) {
         await supervisor.configureNetwork(input);return send(200,{ok:true});
       }
       if(stores.has(req.url)) return await stores.get(req.url).handle(req,send);
+      if (req.url === '/api/practice/start' || req.url === '/api/practice/stop') {
+        await (req.url.endsWith('start') ? copies.startAll() : copies.stopAll());
+        return send(200, { ok: true });
+      }
       const [, action, id] = /^\/api\/(start|stop)\/([a-z]+)$/.exec(req.url) ?? [];
       if (!action) return send(404, { error: 'Not found.' });
       if (id === 'all') await (action === 'start' ? supervisor.startAll() : supervisor.stopAll());
@@ -91,6 +105,7 @@ export function buildServer(supervisor, { env = process.env } = {}) {
     }
   });
   server.once('close',()=>stores.forEach(store=>store.close()));
+  server.copies = copies;
   return server;
 }
 
@@ -136,16 +151,16 @@ async function main() {
     await network?.release('barta');
     await new Promise((yes,no)=>{server.once('error',no);server.listen(port,'127.0.0.1',yes);});
   } catch(error) {
-    server.close();await supervisor.close();
+    server.close();await Promise.all([supervisor.close(), server.copies.close()]);
     throw new NetworkError(`The launcher could not open port ${port}. No unrelated program was stopped. Use Network setup to choose another port.`);
   }
-  if(values.app){try{await supervisor.start(values.app);}catch(error){server.close();server.closeAllConnections();await supervisor.close();throw new NetworkError(error.message);}}
+  if(values.app){try{await supervisor.start(values.app);}catch(error){server.close();server.closeAllConnections();await Promise.all([supervisor.close(), server.copies.close()]);throw new NetworkError(error.message);}}
   console.log(`B.A.R.T.A${demo?' with sample data':''} is open at ${url}`);
   console.log('Keep this window open. Closing it closes only apps started here.');
   if(values.open || values['setup-network'])show(values.app?`http://127.0.0.1:${network.config.ports[values.app]}${demo?catalog.find(a=>a.id===values.app).sample.path??'/':'/'}`:url+(values['setup-network']?'/network.html':''));
   let leaving=false;
   for(const signal of ['SIGINT','SIGTERM','SIGHUP','SIGBREAK'])process.on(signal,async()=>{
-    if(leaving)return;leaving=true;server.close();server.closeAllConnections();await supervisor.close();process.exit();
+    if(leaving)return;leaving=true;server.close();server.closeAllConnections();await Promise.all([supervisor.close(), server.copies.close()]);process.exit();
   });
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href)main().catch(error=>{

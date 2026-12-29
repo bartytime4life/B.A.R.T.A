@@ -17,7 +17,7 @@ function createOpeningPanel({escapeText:esc,money,decimal,load,getBooks}) {
     dialog.scrollTop = 0
   }
 
-  async function send(data) {
+  async function send(data,after) {
     const button = find('.primary')
     button.disabled = dialog.inert = true
     try {
@@ -25,6 +25,7 @@ function createOpeningPanel({escapeText:esc,money,decimal,load,getBooks}) {
       if (!response.ok) throw Error(await response.json())
       dialog.close()
       await load()
+      after?.()
     } catch (error) {
       find('#openingError').textContent = error instanceof TypeError ? 'Save unconfirmed. Reload and check before retrying.' : error.message
       find('#openingError').scrollIntoView({block:'nearest'})
@@ -41,7 +42,7 @@ function createOpeningPanel({escapeText:esc,money,decimal,load,getBooks}) {
     }
   }
 
-  // filled: {source, date, lines: {code: cents}, documents} from an import, still to be checked.
+  // filled: {source, date, lines: {code: cents}, documents, after} from an import, still to be checked.
   function enter(filled) {
     const books = getBooks(), token = crypto.randomUUID(), now = new Date()
     const lastYearEnd = now.getFullYear()-1+'-12-31'
@@ -121,7 +122,7 @@ function createOpeningPanel({escapeText:esc,money,decimal,load,getBooks}) {
     find('form').onsubmit = event => {
       event.preventDefault()
       find('#openingError').textContent = ''
-      send({...read(),date:find('[name=date]').value,offset:find('[name=offset]').value || null,request_id:token})
+      send({...read(),date:find('[name=date]').value,offset:find('[name=offset]').value || null,request_id:token,imported:!!filled},filled?.after)
     }
     update()
   }
