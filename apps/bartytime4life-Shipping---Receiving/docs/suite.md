@@ -142,7 +142,7 @@ Payroll doesn't move money or file tax forms, and its own guide asks you to run 
 
 ## Employee Portal and Product Support
 
-The installer also includes [Employee Portal](../../Employee-portal/README.md) for staff news and policies, and [Product Support](../../product-line-customer-support-/README.md) for customer cases. Product Support can read shipment information. Record returns in Shipping & Receiving.
+The installer also includes [Employee Portal](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Employee-portal/README.md) for staff news and policies, and [Product Support](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/product-line-customer-support-/README.md) for customer cases. Product Support can read shipment information. Record returns in Shipping & Receiving.
 
 ## The backup behind them all
 
