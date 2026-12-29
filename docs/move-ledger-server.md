@@ -2,7 +2,7 @@
 
 For whoever runs Ledger on their own Linux or Windows server, as in its [Linux](../apps/Accounting/docs/server.md) or
 [Windows](../apps/Accounting/docs/server-windows.md) guide. The Business Suite updater doesn't reach those servers.
-After this move, their updates come from `apps/Accounting` here. Do it before the old Accounting repository is archived.
+After this move, their updates come from `apps/Accounting` here. The old Accounting repository is gone from GitHub, so a server that still points there gets no updates.
 
 The books, accounts, settings and web address stay as they are. People see an error for a minute or so.
 Books are upgraded when first opened, and older versions may not open them afterwards. Make the backup first.

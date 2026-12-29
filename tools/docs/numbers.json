@@ -1,0 +1,200 @@
+{
+ "counted_at": "b301d107cb68cbe06e0ee6de711368a901893f55",
+ "counted_on": "2026-12-29",
+ "commits": 1291,
+ "days": [
+  {
+   "label": "Dec 21",
+   "commits": 7,
+   "title": "The first two apps",
+   "about": "Production Demand Desk starts in the evening, and Purchasing Manager later the same night."
+  },
+  {
+   "label": "Dec 22",
+   "commits": 381,
+   "title": "Six more in one day",
+   "about": "Accounting, Shipping, Operations, Sales, Workflow and Central Storage Backup begin."
+  },
+  {
+   "label": "Dec 23",
+   "commits": 268,
+   "title": "One order through seven apps",
+   "about": "A made-up order goes from quote to invoice. Safety, Training and Maintenance begin."
+  },
+  {
+   "label": "Dec 24",
+   "commits": 426,
+   "title": "Payroll, portal, support and one front door",
+   "about": "The launcher arrives, the suite takes the name B.A.R.T.A, and releases become drafts."
+  },
+  {
+   "label": "Dec 25",
+   "commits": 94,
+   "title": "The move to one repository",
+   "about": "Builds 65, 76 and 91 are published, and PCs update from here. Ask AI, IT Helpdesk and Marketing & Advertising arrive."
+  },
+  {
+   "label": "Dec 26",
+   "commits": 22,
+   "title": "Every app installs and recovers in tests",
+   "about": "A Windows check on each app change installs the suite, backs it up and recovers it."
+  },
+  {
+   "label": "Dec 27",
+   "commits": 52,
+   "title": "Planning tools for Workflow",
+   "about": "Executive Command Center, recovery plans and Business Time Machine. The old repositories are no longer needed."
+  },
+  {
+   "label": "Dec 28",
+   "commits": 39,
+   "title": "Builds 199 and 212",
+   "about": "Both are published. Fixes follow for Payroll after a clock change, and for going back a Workflow version."
+  },
+  {
+   "label": "Dec 29",
+   "commits": 2,
+   "title": "Backups on Linux",
+   "about": "The records backup runs on Linux too. Build 221 is prepared as a draft, with 212 still the published one."
+  }
+ ],
+ "tests": [
+  {
+   "app": "Accounting",
+   "ran": 317,
+   "skipped": 0
+  },
+  {
+   "app": "Central Backup",
+   "ran": 96,
+   "skipped": 9
+  },
+  {
+   "app": "Training",
+   "ran": 38,
+   "skipped": 0
+  },
+  {
+   "app": "Employee Portal",
+   "ran": 42,
+   "skipped": 0
+  },
+  {
+   "app": "Maintenance",
+   "ran": 20,
+   "skipped": 6
+  },
+  {
+   "app": "Operations",
+   "ran": 127,
+   "skipped": 0
+  },
+  {
+   "app": "Payroll",
+   "ran": 46,
+   "skipped": 1
+  },
+  {
+   "app": "Sales",
+   "ran": 65,
+   "skipped": 0
+  },
+  {
+   "app": "Workflow",
+   "ran": 355,
+   "skipped": 0
+  },
+  {
+   "app": "Shipping",
+   "ran": 83,
+   "skipped": 0
+  },
+  {
+   "app": "Safety",
+   "ran": 28,
+   "skipped": 1
+  },
+  {
+   "app": "Launcher",
+   "ran": 30,
+   "skipped": 0
+  },
+  {
+   "app": "Product Support",
+   "ran": 42,
+   "skipped": 2
+  },
+  {
+   "app": "Demand Desk",
+   "ran": 174,
+   "skipped": 0
+  },
+  {
+   "app": "Purchasing",
+   "ran": 89,
+   "skipped": 0
+  }
+ ],
+ "code": [
+  {
+   "app": "Sales",
+   "lines": 5949
+  },
+  {
+   "app": "Demand Desk",
+   "lines": 9581
+  },
+  {
+   "app": "Purchasing",
+   "lines": 39657
+  },
+  {
+   "app": "Shipping",
+   "lines": 7336
+  },
+  {
+   "app": "Accounting",
+   "lines": 15700
+  },
+  {
+   "app": "Product Support",
+   "lines": 3332
+  },
+  {
+   "app": "Workflow",
+   "lines": 22034
+  },
+  {
+   "app": "Operations",
+   "lines": 7116
+  },
+  {
+   "app": "Maintenance",
+   "lines": 3672
+  },
+  {
+   "app": "Safety",
+   "lines": 3191
+  },
+  {
+   "app": "Training",
+   "lines": 4089
+  },
+  {
+   "app": "Payroll",
+   "lines": 3151
+  },
+  {
+   "app": "Employee Portal",
+   "lines": 4330
+  },
+  {
+   "app": "Central Backup",
+   "lines": 6611
+  },
+  {
+   "app": "Launcher",
+   "lines": 1466
+  }
+ ]
+}
