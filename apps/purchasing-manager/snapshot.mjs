@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { hostname } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -69,21 +69,42 @@ export function importBackup(source) {
   const dir = folder(source),
     start = label(source) + ".before-import-";
   mkdirSync(dir, { recursive: true });
-  const dest = join(
-    dir,
-    start + new Date().toISOString().replace(/:/g, "").slice(0, 21) + ".sqlite",
-  );
-  const partial = dest + ".partial";
-  try {
-    snapshot(source, partial);
-    renameSync(partial, dest);
-  } finally {
-    rmSync(partial, { force: true });
+  // Reserve a distinct staging directory even across processes sharing the same clock tick.
+  // Never reuse an interrupted copy or replace an already published recovery point.
+  const stamp = new Date().toISOString().replace(/:/g, "").slice(0, 21);
+  let dest;
+  const prefix = start + stamp + "_";
+  const next = readdirSync(dir).reduce((n, name) => {
+    if (!name.startsWith(prefix)) return n;
+    const match = /^(\d{4})\.sqlite$/.exec(name.slice(prefix.length));
+    return match ? Math.max(n, Number(match[1]) + 1) : n;
+  }, 0);
+  for (let n = next; ; n++) {
+    if (n >= 10000) throw Error("No free backup name for this timestamp");
+    const suffix = n ? "_" + String(n).padStart(4, "0") : "";
+    dest = join(dir, start + stamp + suffix + ".sqlite");
+    const staging = dest + ".partial";
+    if (existsSync(dest)) continue;
+    try {
+      mkdirSync(staging);
+    } catch (err) {
+      if (err.code === "EEXIST") continue;
+      throw err;
+    }
+    try {
+      if (existsSync(dest)) continue;
+      const partial = join(staging, "copy.sqlite");
+      snapshot(source, partial);
+      renameSync(partial, dest);
+      break;
+    } finally {
+      rmSync(staging, { recursive: true, force: true });
+    }
   }
   const copies = readdirSync(dir)
     .filter((f) => f.startsWith(start) && f.endsWith(".sqlite"))
     .sort();
-  for (const old of copies.slice(0, -5)) rmSync(join(dir, old));
+  for (const old of copies.slice(0, -5)) rmSync(join(dir, old), { force: true });
   return dest;
 }
 // Keep one copy per day for the newest 14 days, and refresh today's copy when it

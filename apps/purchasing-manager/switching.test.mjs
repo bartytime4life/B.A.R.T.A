@@ -130,6 +130,32 @@ test("the copy before an import is separate from the daily copies", () => {
   }
 });
 
+test("same-millisecond imports retain the five newest distinct session-free copies", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2027, 0, 2) });
+  const dir = mkdtempSync(join(tmpdir(), "purchasing-clock-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, "purchasing.sqlite");
+  const sql = new DatabaseSync(file);
+  t.after(() => sql.close());
+  sql.exec("CREATE TABLE sessions(token TEXT); INSERT INTO sessions VALUES ('fictional'); CREATE TABLE example(n INTEGER)");
+  const paths = [];
+  for (let n = 1; n <= 9; n++) {
+    sql.prepare("INSERT INTO example VALUES (?)").run(n);
+    paths.push(importBackup(file));
+  }
+  assert.equal(new Set(paths).size, 9);
+  assert.equal(readdirSync(join(dir, "backups")).length, 5);
+  for (const [i, path] of paths.slice(-5).entries()) {
+    const copy = new DatabaseSync(path, { readOnly: true });
+    try {
+      assert.equal(copy.prepare("SELECT max(n) AS n FROM example").get().n, i + 5);
+      assert.equal(copy.prepare("SELECT count(*) AS n FROM sessions").get().n, 0);
+    } finally {
+      copy.close();
+    }
+  }
+});
+
 test("the practice copy opens empty, beside the sample and the real app", async () => {
   const child = spawn(process.execPath, ["demo.mjs", "--practice"], {
     cwd: import.meta.dirname,
