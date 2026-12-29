@@ -49,26 +49,50 @@ export function snapshot(source, dest) {
     copy.close();
   }
 }
+const folder = (source) =>
+  process.env.PURCHASING_BACKUPS ||
+  (source === placed?.db ? placed.backups : join(dirname(source), "backups"));
+// Other installations may use the same chosen folder, so mark each copy with
+// the computer and database it came from.
+const label = (source) =>
+  basename(source) +
+  (process.env.PURCHASING_BACKUPS
+    ? "." +
+      createHash("sha256")
+        .update(hostname() + "\n" + resolve(source))
+        .digest("hex")
+        .slice(0, 8)
+    : "");
+// A copy from just before an import. The newest five are kept.
+export function importBackup(source) {
+  if (source === ":memory:") return null;
+  const dir = folder(source),
+    start = label(source) + ".before-import-";
+  mkdirSync(dir, { recursive: true });
+  const dest = join(
+    dir,
+    start + new Date().toISOString().replace(/:/g, "").slice(0, 21) + ".sqlite",
+  );
+  const partial = dest + ".partial";
+  try {
+    snapshot(source, partial);
+    renameSync(partial, dest);
+  } finally {
+    rmSync(partial, { force: true });
+  }
+  const copies = readdirSync(dir)
+    .filter((f) => f.startsWith(start) && f.endsWith(".sqlite"))
+    .sort();
+  for (const old of copies.slice(0, -5)) rmSync(join(dir, old));
+  return dest;
+}
 // Keep one copy per day for the newest 14 days, and refresh today's copy when it
 // is over an hour old. Copies made with backup.mjs have different names and are
 // never removed here.
 export function dailyBackup(source, today = day()) {
   if (source === ":memory:") return null;
-  const shared = process.env.PURCHASING_BACKUPS;
-  const dir =
-    shared ||
-    (source === placed?.db ? placed.backups : join(dirname(source), "backups"));
-  // Other installations may use the same chosen folder, so mark each copy with
-  // the computer and database it came from.
-  const name =
-    basename(source) +
-    (shared
-      ? "." +
-        createHash("sha256")
-          .update(hostname() + "\n" + resolve(source))
-          .digest("hex")
-          .slice(0, 8)
-      : "");
+  const dir = folder(source),
+    name = label(source);
   const dest = join(dir, name + "." + today + ".sqlite");
   const saved = statSync(dest, { throwIfNoEntry: false })?.mtimeMs;
   const due = !saved || Date.now() - saved >= hour;

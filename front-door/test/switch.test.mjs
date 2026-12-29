@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { test } from 'node:test';
+import { apply, initial } from '../../apps/purchasing-manager/workflow.mjs';
+import { practiceApps } from '../lib/practice.mjs';
+import { csv as parse, readFile } from '../public/switch-files.js';
+import { batches, cents, check, compare, dateStyle, day, match, recognize } from '../public/switch-model.js';
+import { systems } from '../public/switch-systems.js';
+import { buildServer } from '../server.mjs';
+import { answers, csv, date, files, mistakes, truth, workbook, zip } from './fixtures/workshop.mjs';
+
+async function load(given = files()) {
+  const found = [];
+  for (const [name, bytes] of Object.entries(given)) for (const f of await readFile(name, new Uint8Array(bytes))) {
+    const { kind, head } = recognize(f);
+    found.push({ ...f, kind, head, map: kind && kind !== 'private' ? match(kind, f.rows, head) : {} });
+  }
+  return found;
+}
+const sheet = (name, rows) => load({ [name]: csv(rows) });
+// Answers one problem at a time, as a person would.
+function settle(list, options) {
+  const given = {};
+  for (let turn = 0; turn < 50; turn++) {
+    const result = check(list, given, options);
+    if (!result.open.length) return { result, given };
+    const [q] = result.open;
+    assert.ok(answers[q.group], `No answer for ${q.group}: ${q.title}`);
+    given[q.id] = answers[q.group];
+  }
+  assert.fail('The answers never end.');
+}
+
+test('the workshop’s files are recognized, and the pay file is set aside', async () => {
+  const list = await load();
+  assert.deepEqual(Object.fromEntries(list.map(f => [f.name, f.kind])), { 'Trial balance.csv': 'accounts', 'Customers.csv': 'customers', 'Vendors.csv': 'suppliers', 'Products.xlsx': 'items', 'Open invoices.csv': 'invoices', 'Unpaid bills.csv': 'bills', 'Employee pay.csv': 'private' });
+  assert.deepEqual(dateStyle(list.filter(f => f.kind !== 'private')), { style: 'MDY', sure: true });
+  const { result } = settle(list, { date });
+  assert.ok(!JSON.stringify([result.lists, batches(result, 'x', date)]).includes('000-00-0000'));
+});
+
+test('all ten planted mistakes are caught, and nothing else is', async () => {
+  const { open } = check(await load(), {}, { date });
+  const about = open.filter(q => !q.group.startsWith('accounts:')).map(q => q.group).sort();
+  assert.deepEqual(about, [...mistakes].sort());
+  for (const q of open) assert.ok(q.title && q.why && (q.choices.length || q.entry), q.group);
+});
+
+test('with the answers in, every count and total equals the old books', async () => {
+  const { result, given } = settle(await load(), { date });
+  assert.equal(Object.keys(given).length, 10);
+  assert.deepEqual([result.lists.customers.length, result.lists.suppliers.length, result.lists.items.length], [truth.customers, truth.suppliers, truth.items]);
+  assert.deepEqual([result.sums.invoices, result.sums.bills, result.sums.stock, result.sums.units, result.sums.bank, result.sums.out], [truth.receivable, truth.payable, truth.stock, truth.units, truth.bank, 0]);
+  assert.equal(result.lists.items[0].sku, '000417');
+  assert.equal(result.notes.services, 1);
+});
+
+test('Purchasing takes the lists, a second import adds nothing, and undo leaves it as before', async () => {
+  const { result } = settle(await load(), { date });
+  const batch = batches(result, 'QuickBooks Online', date).purchasing, buyer = { id: 2, name: 'Pat', role: 'Buyer' };
+  const db = initial('empty'), before = structuredClone(db);
+  assert.match(apply(db, buyer, { type: 'switchImport', ...batch }), /12 suppliers and 120 items added/);
+  const held = { suppliers: db.suppliers.map(s => s.name), items: db.inventory.map(x => ({ id: x.id, onHand: x.onHand, cents: Math.round(x.price * 100) * x.onHand })) };
+  const rows = compare(result, { purchasing: held });
+  assert.deepEqual(rows.map(r => [r.name, r.old, r.now, r.good]), [
+    ['Suppliers in Purchasing', '12', '12', true], ['Items', '120', '120', true], ['Units in stock', truth.units.toLocaleString('en-US'), truth.units.toLocaleString('en-US'), true],
+    ['Stock value', rows[3].old, rows[3].old, true]]);
+  held.items[3].cents--;
+  assert.equal(compare(result, { purchasing: held })[3].good, false);
+  assert.match(apply(db, buyer, { type: 'switchImport', ...batch }), /already here/);
+  apply(db, buyer, { type: 'switchUndo', id: 'SW-1' });
+  delete db.switches;
+  assert.deepEqual(db, before);
+});
+
+test('an answer stays with what the row says, not where it is', async () => {
+  const items = rows => sheet('Items.csv', [['SKU', 'Name', 'Supplier', 'Cost', 'On hand'], ...rows]);
+  const bad = ['A1', 'Hinge', 'Oak', '1', '-4'], other = ['A2', 'Panel', 'Oak', '1', '-9'];
+  const [q] = check(await items([bad]), { 'items:supplier': { choice: 'add' } }).open;
+  const later = check(await items([other, bad]), { 'items:supplier': { choice: 'add' }, [q.id]: { choice: 'zero' } });
+  assert.deepEqual(later.open.map(o => o.title), ['Panel has less than nothing in stock']);
+});
+
+test('a wrong answer is asked again instead of being let through', async () => {
+  const list = await sheet('Items.csv', [['SKU', 'Name', 'Supplier', 'Cost', 'On hand'], ['A1', 'Hinge', 'Oak', '1', '2.5']]);
+  const base = { 'items:supplier': { choice: 'add' } }, [q] = check(list, base).open;
+  for (const value of ['', '-1', '1.5', 'many']) assert.ok(check(list, { ...base, [q.id]: { choice: 'enter', value } }).open[0].wrong, value);
+  assert.equal(check(list, { ...base, [q.id]: { choice: 'enter', value: '3' } }).lists.items[0].onHand, '3');
+});
+
+test('balances that disagree are pointed out', async () => {
+  const list = [...await sheet('Trial balance.csv', [['Account', 'Debit', 'Credit'], ['Checking', '100', ''], ['Accounts receivable', '50', ''], ['Equity', '', '149']]),
+    ...await sheet('Open invoices.csv', [['Customer', 'Number', 'Date', 'Open balance'], ['Ash', '1', '11/01/2026', '30']])];
+  assert.deepEqual(check(list, { 'invoices:party': { choice: 'add' } }, { date }).open.map(q => q.group), ['accounts:balance', 'accounts:invoices']);
+});
+
+test('QuickBooks Desktop layouts and plain spreadsheets', async () => {
+  const [balance] = await sheet('tb.csv', [['', '', 'Nov 30, 26', ''], ['', '', 'Debit', 'Credit'], ['', '1000 · Checking', '5.00', ''], ['', '3000 · Equity', '', '5.00'], ['TOTAL', '', '5.00', '5.00']]);
+  assert.deepEqual(check([balance]).lists.accounts.map(a => [a.code, a.name, a.cents]), [['1000', 'Checking', 500], ['3000', 'Equity', -500]]);
+  const [list] = await sheet('vendor list.csv', [['Active Status', 'Vendor', 'Company', 'Main Phone', 'Main Email', 'Bill from 1', 'Bill from 2', 'Terms'], ['Active', 'Oak Yard', 'Oak LLC', '555-0150', 'o@example.com', 'Oak Yard', '1 Oak St', 'Net 30'], ['Not-active', 'Old Mill', '', '', '', '', '', '']]);
+  const read = check([list]);
+  assert.deepEqual([list.kind, read.lists.suppliers.map(s => s.name), read.notes.inactive], ['suppliers', ['Oak Yard'], 1]);
+  const [plain] = await sheet('Clients.csv', [['Company', 'Name', 'Email'], ['Birch LLC', 'Ana', 'a@example.com']]);
+  assert.equal(check([{ ...plain, kind: 'customers', map: match('customers', plain.rows, 0) }]).lists.customers[0].name, 'Birch LLC');
+});
+
+test('files: Excel dates, zeros and long numbers, ZIPs, and files that can’t be used', async () => {
+  const [{ rows }] = await readFile('a.xlsx', new Uint8Array(workbook([['When', 'Code', 'Cost', 'R & D'], [{ v: 46356, s: 1 }, { v: 417, s: 2 }, 27540.090000000001, 'x']])));
+  assert.deepEqual(rows, [['When', 'Code', 'Cost', 'R & D'], ['2026-11-30', '000417', '27540.09', 'x']]);
+  const inside = await readFile('all.zip', new Uint8Array(zip({ 'lists/Customers.csv': 'Name\nAsh', 'lists/Items.xlsx': workbook([['SKU'], ['A']]), 'readme.pdf': 'x' })));
+  assert.deepEqual(inside.map(f => f.name), ['Customers.csv', 'Items.xlsx']);
+  assert.deepEqual(parse('a;"b;""c"""\r\n1;2'), [['a', 'b;"c"'], ['1', '2']]);
+  const bytes = text => new Uint8Array(Buffer.from(text, 'latin1'));
+  assert.equal((await readFile('x.csv', bytes('Name\nCaf\xe9')))[0].rows[1][0], 'Café');
+  for (const [text, why] of [['%PDF-1', /is a PDF/], ['\xd0\xcf\x11\xe0', /older Excel/], ['a,"b', /never closed/], ['', /empty/], ['PK\x03\x04', /damaged/], ['a\0b', /isn’t a CSV/]]) await assert.rejects(readFile('x', bytes(text)), why);
+});
+
+test('amounts and dates', () => {
+  assert.deepEqual(['1,234.50', '$5', '(12.00)', '-3', '', '0.335', '$ -2.10'].map(cents), [123450, 500, -1200, -300, 0, 34, -210]);
+  assert.ok(Number.isNaN(cents('about 5')) && Number.isNaN(cents('1e9')));
+  assert.deepEqual([day('11/30/26'), day('30/11/2026', 'DMY'), day('30/11/2026'), day('2026-02-30'), day('Nov 3, 2026'), day('3 November 2026')], ['2026-11-30', '2026-11-30', null, null, '2026-11-03', '2026-11-03']);
+});
+
+test('no system is called tested, because none has been tried with a real export', () => assert.ok(systems.every(s => s.tested === false)));
+
+test('the server gives out the guide and starts only the practice copies', async t => {
+  const calls = [], copies = { status: async () => [{ id: 'purchasing' }], startAll: async () => calls.push('start'), stopAll: async () => calls.push('stop'), close: async () => {} };
+  const server = buildServer({ demo: true, status: async () => [] }, { copies }).listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await once(server, 'listening');
+  const at = `http://127.0.0.1:${server.address().port}`;
+  const page = await fetch(at + '/switch.html');
+  assert.equal(page.headers.get('cross-origin-opener-policy'), 'same-origin-allow-popups');
+  assert.equal((await fetch(at + '/')).headers.get('cross-origin-opener-policy'), 'same-origin');
+  for (const name of ['switch.js', 'switch-model.js', 'switch-files.js', 'switch-systems.js', 'switch.css']) assert.equal((await fetch(`${at}/${name}`)).status, 200, name);
+  assert.equal((await fetch(at + '/api/practice/start', { method: 'POST', headers: { Origin: 'http://evil.example' } })).status, 403);
+  assert.equal((await fetch(at + '/api/practice', { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 403);
+  assert.deepEqual(calls, []);
+  assert.equal((await fetch(at + '/api/practice/start', { method: 'POST', headers: { Origin: at } })).status, 200);
+  assert.deepEqual(calls, ['start']);
+  assert.deepEqual(practiceApps.map(a => a.sample.port), [4322, 8771]);
+});

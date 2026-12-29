@@ -24,6 +24,7 @@ import { defaults, twin } from "./assets/twin.mjs";
 import { modelNetwork, emptyNetwork } from "./assets/cascade.mjs";
 import { calculate, shift } from "./desk/planning.mjs";
 import { lists, readList, template } from "./intake.mjs";
+import { changeText, lastSwitch, planSwitch } from "./switching.mjs";
 import * as chart from "./assets/charts.mjs";
 import * as help from "./assets/help.mjs";
 const $ = (s) => document.querySelector(s),
@@ -536,7 +537,11 @@ function welcome() {
     logo +
     " Purchasing Manager</div><h1>Welcome to " +
     esc(tour.company) +
-    "</h1><p>A sample bike maker with a year of purchasing behind it. Choose whose desk to sit at. You can switch at any time.</p>" +
+    "</h1><p>" +
+    (tour.practice
+      ? "This copy starts empty, so you can try an import. Your real records are not in it."
+      : "A sample bike maker with a year of purchasing behind it. Choose whose desk to sit at. You can switch at any time.") +
+    "</p>" +
     seats() +
     "<p><small>Every name and number here is invented. Try anything: changes are gone when the sample stops.</small></p></section>";
 }
@@ -1748,7 +1753,9 @@ function sampleTag() {
         act(() => show("Whose desk next?", seats())) +
         ">" +
         icon("users-round") +
-        "<span>Sample company</span></button>"
+        "<span>" +
+        (tour.practice ? "Practice copy" : "Sample company") +
+        "</span></button>"
     : "";
 }
 // What needs someone, the most urgent first. Checks that found nothing are only counted.
@@ -12616,6 +12623,9 @@ function importList(kind) {
         "download",
       ) +
       btn("Choose file", () => $("#list").click(), "upload", "primary") +
+      (lastSwitch(db) && can("Buyer")
+        ? btn("Undo the last guided import", undoSwitch, "undo-2")
+        : "") +
       '</div><input hidden id="list" type="file" accept=".csv"><div id="found"></div>',
   );
   $("#list").onchange = async (e) => {
@@ -12664,6 +12674,160 @@ function importList(kind) {
     }
     e.target.value = "";
   };
+}
+// The Switch to B.A.R.T.A guide opens this page and hands over the lists it checked. Both
+// pages are on this computer. It can only fill in this review: the person signed in here
+// decides, with their own role.
+let guide = null,
+  given = null;
+const visit = String(Math.random());
+const tell = (message) =>
+  guide?.source.postMessage(
+    { barta: "switch", app: "purchasing", ...message },
+    guide.origin,
+  );
+addEventListener("message", (event) => {
+  if (
+    !window.opener ||
+    event.source !== window.opener ||
+    !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(event.origin) ||
+    event.data?.barta !== "switch"
+  )
+    return;
+  guide = event;
+  if (event.data.hello) tell({ ready: !!user, page: visit });
+  else if (event.data.batch && user) {
+    given = event.data.batch;
+    reviewSwitch();
+  }
+});
+function reviewSwitch() {
+  if (!can("Buyer")) {
+    tell({
+      refused:
+        "Your role in Purchasing Manager can't import suppliers and items. Ask a Buyer or Admin to sign in.",
+    });
+    return show(
+      "You can’t import here",
+      "<p>Only a Buyer or an Admin can import suppliers and items.</p>",
+    );
+  }
+  if (given.undo) return undoSwitch();
+  const { source, suppliers, items } = given;
+  let plan;
+  try {
+    plan = planSwitch(db, given);
+  } catch (e) {
+    return show("These lists can’t be read", "<p>" + esc(e.message) + "</p>");
+  }
+  const n = (part, word) =>
+    part.add.length +
+    " new " +
+    word +
+    (part.change.length ? ", " + part.change.length + " changed" : "") +
+    (part.same ? ", " + part.same + " already the same" : "");
+  const list = (title, rows) =>
+    rows.length
+      ? "<h3>" +
+        title +
+        "</h3><p>" +
+        rows.slice(0, 12).map(esc).join("<br>") +
+        (rows.length > 12 ? "<br>and " + (rows.length - 12) + " more" : "") +
+        "</p>"
+      : "";
+  const changes = [...plan.suppliers.change, ...plan.items.change];
+  const work =
+    plan.suppliers.add.length + plan.items.add.length + changes.length;
+  show(
+    "Check before importing",
+    "<p>From <strong>" +
+      esc(source) +
+      "</strong>: " +
+      n(plan.suppliers, "suppliers") +
+      " · " +
+      n(plan.items, "items") +
+      ".</p>" +
+      list("Will be updated", changes.map(changeText)) +
+      list(
+        "Changed in both places, so yours is kept",
+        [...new Set(plan.kept)],
+      ) +
+      list(
+        "Stock that differs. An import never moves stock, so check these with a count",
+        plan.stock.map(
+          (s) => s.id + ": " + s.file + " in the file, " + s.here + " here",
+        ),
+      ) +
+      (plan.problems.length
+        ? '<p class="danger">Fix these in the guide first. Nothing has been saved.<br>' +
+          plan.problems.slice(0, 10).map(esc).join("<br>") +
+          "</p>"
+        : '<div class="controls">' +
+          (work
+            ? btn(
+                "Copy my records, then import",
+                async () => {
+                  await change({ type: "switchImport", source, suppliers, items });
+                  if (!modal.open) switched();
+                },
+                "check",
+                "primary",
+              )
+            : "<p>Everything is already here.</p>" +
+              btn("Send the totals to the guide", switched, "check", "primary")) +
+          "</div>"),
+  );
+  icons();
+}
+function switched() {
+  tell({
+    done: true,
+    company: db.company,
+    suppliers: db.suppliers.map((s) => s.name),
+    items: db.inventory.map((x) => ({
+      id: x.id,
+      onHand: x.onHand,
+      cents: Math.round(x.price * 100) * x.onHand,
+    })),
+  });
+  show(
+    "Imported",
+    "<p>Go back to the guide to compare the totals with your old system.</p>",
+  );
+}
+function undoSwitch() {
+  const last = lastSwitch(db);
+  if (!last) {
+    tell({ refused: "Purchasing Manager has no import to undo." });
+    return show("Nothing to undo", "<p>There is no import to undo.</p>");
+  }
+  show(
+    "Undo the last import",
+    "<p>From <strong>" +
+      esc(last.source) +
+      "</strong>, " +
+      moment(last.time) +
+      ", by " +
+      esc(last.by) +
+      ": " +
+      last.added.length +
+      " added, " +
+      last.changed.length +
+      " updated.</p><p>This removes what it added and puts back what it changed. Anything used or corrected since stays, and the app names it.</p>" +
+      '<div class="controls">' +
+      btn(
+        "Undo this import",
+        async () => {
+          await change({ type: "switchUndo", id: last.id });
+          if (!modal.open && lastSwitch(db)?.id !== last.id)
+            tell({ undone: true });
+        },
+        "undo-2",
+        "primary",
+      ) +
+      "</div>",
+  );
+  icons();
 }
 // The first steps in a workspace that holds nothing yet.
 function firstSteps() {

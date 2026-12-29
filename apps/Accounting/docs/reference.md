@@ -200,7 +200,9 @@ Cash flow uses the direct method: actual money in and out, grouped by the accoun
 - **Chart of accounts → Import** brings in accounts, balances, customers, vendors, and unpaid invoices and bills. It fills in the opening balances for you to check. It doesn't bring in past transactions, and never changes the other software.
 - **Choose files** works with any software that exports CSV. Add a trial balance, and if you like unpaid invoices, unpaid bills, customers and vendors, all for the same day.
 - **Connect**, in the online edition, reads the other system once, as of today, then disconnects. [Connections](connections.md) lists the systems and what each one needs first.
-- Importing again adds new accounts and contacts. Balances come in once. US dollars only.
+- Importing again adds new accounts and contacts, and updates contact details that an earlier import brought in and that changed only in the other system. If both sides changed, Ledger's stay. Balances come in once. US dollars only.
+- **Import → Undo it** takes back the newest import. It stops if a payment or reconciliation uses the opening balances. Other records used or corrected since stay, and are named.
+- In the online edition, a [safety copy](backups.md) is made before each import.
 
 ## Export
 
@@ -262,6 +264,6 @@ Run these on the computer that holds the books, with the same settings as Ledger
 | Companies one person can own | 20 |
 | Emails in any 24 hours | 100 for the server, 50 for one company |
 | Question for [Ask Qwen](help/ask-qwen.md) | 800 characters, with an excerpt of 2,400. One question at a time, for everyone together |
-| Backups kept | 35 daily, 12 monthly, 20 made by hand, 20 from before a restore |
+| Backups kept | 35 daily, 12 monthly, 20 made by hand, 20 from before a restore or an import |
 
 Ledger doesn't do payroll, inventory quantities, more than one currency, time tracking, or tax filing.

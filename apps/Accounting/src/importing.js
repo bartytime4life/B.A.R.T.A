@@ -36,11 +36,34 @@ function createImportPanel({escapeText:esc,money,decimal,load,getBooks,openOpeni
     try { await work() } catch (error) { fail(error) } finally { button.disabled = false }
   }
 
+  const ago = last => `${esc(last.source)}, ${dayLabel(last.made.slice(0,10))}: ${plural(last.contacts,'contact')}, ${plural(last.accounts,'account')}${last.opening ? ' and the opening balances' : ''}`
+
+  function undo(last) {
+    frame('Undo the last import',`<p>From ${ago(last)}.</p>
+      <p>This removes what that import added and puts back the contact details it changed. Anything you have used or corrected since stays, and Ledger tells you what. If a payment or bank reconciliation already uses the opening balances, nothing is undone.</p>
+      <form><footer><button type="button" id="keep">Keep it</button> <button class="primary">Undo this import</button></footer></form>`)
+    find('#keep').onclick = () => dialog.close()
+    find('form').onsubmit = event => {
+      event.preventDefault()
+      busy(event.target.querySelector('.primary'),async () => {
+        const answer = await ask('import/undo',{id:last.id})
+        await load()
+        tell({undone:true,kept:answer.kept})
+        frame('The import was undone',`<p>${answer.kept.length ? 'These were used or changed since, so they stay: '+answer.kept.map(esc).join(', ')+'.' : 'Everything it added is gone.'}</p>
+          <footer><button type="button" class="primary" id="done">Done</button></footer>`)
+        find('#done').onclick = () => dialog.close()
+      })
+    }
+  }
+
   async function choose() {
+    const last = getBooks()?.imported
     const mine = frame('Import from other software',`<p>Ledger brings in accounts, balances, customers, vendors, and unpaid invoices and bills. You check everything before it's saved. Nothing changes in the other software.</p>
       <div id="sources"></div><h3>From files</h3><p>This works with any accounting software that exports CSV files.</p>
-      <button type="button" id="useFiles">Choose files</button>`)
+      <button type="button" id="useFiles">Choose files</button>
+      ${last ? `<h3>Last import</h3><p>From ${ago(last)}.</p><button type="button" id="undoImport">Undo it</button>` : ''}`)
     find('#useFiles').onclick = () => files()
+    if (last) find('#undoImport').onclick = () => undo(last)
     if (!online) return
     try {
       const options = await ask('connect/options',{})
@@ -100,7 +123,7 @@ function createImportPanel({escapeText:esc,money,decimal,load,getBooks,openOpeni
       <form><div class="importFiles"><label>Reports are as of the end of<input type="date" name="date" required max="${today()}" value="${today()}"></label>
       <label>Dates look like<select name="order"><option value="MDY">12/31/2026 (month first)</option><option value="DMY">31/12/2026 (day first)</option></select></label>
       ${box('accounts','Trial balance','Account, Debit, Credit')}${box('invoices','Unpaid invoices','Customer, Number, Date, Due date, Open balance')}
-      ${box('bills','Unpaid bills','Vendor, Number, Date, Due date, Open balance')}${box('customers','Customers','Name, Email, Phone')}${box('vendors','Vendors','Name, Email, Phone')}</div>
+      ${box('bills','Unpaid bills','Vendor, Number, Date, Due date, Open balance')}${box('customers','Customers','Name, Email, Phone, Address, Terms')}${box('vendors','Vendors','Name, Email, Phone, Address, Terms')}</div>
       <footer><button class="primary">Check files</button></footer></form>`)
     find('form').onsubmit = event => {
       event.preventDefault()
@@ -123,7 +146,7 @@ function createImportPanel({escapeText:esc,money,decimal,load,getBooks,openOpeni
     }
   }
 
-  function review(found) {
+  function review(found,after) {
     const books = getBooks(), accounts = found.accounts, control = {receivable:'the unpaid invoices',payable:'the unpaid bills'}
     const usable = books.accounts.filter(a => !['1100','2000','3900'].includes(a.code))
     const total = kind => found.documents.filter(d => d.kind === kind)
@@ -135,6 +158,8 @@ function createImportPanel({escapeText:esc,money,decimal,load,getBooks,openOpeni
     const invoices = total('invoice'), bills = total('bill'), balances = !found.opened && (accounts.length || found.documents.length)
     frame('Check before importing',`<p>From <b>${esc(found.source)}</b>, as of ${dayLabel(found.date)}: ${plural(accounts.length,'account')},
       ${plural(invoices.length,'unpaid invoice')} (${sum(invoices)}), ${plural(bills.length,'unpaid bill')} (${sum(bills)}) and ${plural(found.contacts.length,'new contact')}.${found.known ? ` ${plural(found.known,'contact')} already saved.` : ''}</p>
+      ${found.changed.length ? `<p>These changed in the other system since your last import, and will be updated here:</p><ul class="importNotes">${found.changed.map(c => `<li>${esc(c.name)}: ${
+        Object.entries(c.now).map(([f,v]) => `${({email:'email',phone:'phone',address:'address',terms:'payment terms'})[f]} ${esc(shown(f,c.was[f]))} becomes ${esc(shown(f,v))}`).join(', ')}</li>`).join('')}</ul>` : ''}
       ${found.opened ? '<p><b>Opening balances are already entered</b>, so this adds only accounts and contacts. To replace the balances, undo them first under Opening balances.</p>' : ''}
       ${found.notes.length ? `<ul class="importNotes">${found.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
       <form>${accounts.length ? `<h3>Accounts</h3><p>Match each one to an account you already have, or add it.</p>` : ''}
@@ -163,14 +188,54 @@ function createImportPanel({escapeText:esc,money,decimal,load,getBooks,openOpeni
           if (!part(row,'target').value) added.push({code,name:a.name,kind:part(row,'kind').value,role:a.role})
           lines[code] = (lines[code] || 0n)+BigInt(a.cents)
         }
-        await ask('import',{accounts:added,contacts:found.contacts})
+        await ask('import',{accounts:added,contacts:found.contacts,changes:found.changed,source:found.source})
         dialog.close()
         await load()
-        if (balances) openOpening({source:found.source,date:found.date,lines,
+        const finish = () => after?.(rows.map(row => ({name:accounts[row.dataset.i].name,cents:accounts[row.dataset.i].cents,
+          code:part(row,'target').value || part(row,'code').value.trim()})))
+        if (!balances) finish()
+        else openOpening({source:found.source,date:found.date,lines,after:finish,
           documents:found.documents.map(d => ({...d,amount:decimal(BigInt(d.cents))}))})
       })
     }
   }
+
+  const shown = (field,value) => value === null || value === '' ? 'blank' : field === 'terms' ? plural(value,'day') : value
+
+  // The Switch to B.A.R.T.A guide opens this page and hands over the files it checked. Both pages are on this computer.
+  // It can only fill in the review screen: the person signed in here still decides, with their own role.
+  let guide = null, given = null
+  const visit = String(Math.random())
+  const tell = message => guide?.source.postMessage({barta:'switch',app:'accounting',...message},guide.origin)
+  const role = document.documentElement.dataset.role
+  function start() {
+    if (!given || !getBooks()) return
+    const batch = given
+    given = null
+    if (role === 'accountant') {
+      frame('You can’t import here','<p>Your access to this company is read-only. Ask an owner or bookkeeper to sign in and import.</p>')
+      return tell({refused:'Your access to this company in Accounting is read-only. Ask an owner or bookkeeper to import.'})
+    }
+    if (batch.undo) return getBooks().imported ? undo(getBooks().imported) : tell({refused:'Accounting has no import to undo.'})
+    frame('Reading the checked files','<p aria-live="polite">One moment.</p>')
+    ask('import/files',{files:batch.files,date:batch.date,order:'MDY',source:batch.source}).then(found => review(found,matched => {
+      const books = getBooks(), balance = code => books.accounts.find(a => a.code === code)?.balance ?? '0'
+      const carried = kind => books.documents.filter(d => d.kind === kind && d.opening).length
+      const names = kind => books.contacts.filter(c => c.kind === kind).map(c => c.name)
+      tell({done:true,company:document.documentElement.dataset.company ?? null,customers:names('customer'),vendors:names('vendor'),
+        invoices:carried('invoice'),bills:carried('bill'),receivable:balance('1100'),payable:balance('2000'),
+        accounts:matched.map(a => ({...a,balance:balance(a.code)})),changed:found.changed.length,added:found.contacts.length})
+      frame('Imported','<p>Go back to the guide to compare the totals with your old system.</p><footer><button type="button" class="primary" id="done">Done</button></footer>')
+      find('#done').onclick = () => dialog.close()
+    })).catch(error => { frame('Nothing was imported',''); fail(error) })
+  }
+  addEventListener('message',event => {
+    if (!window.opener || event.source !== window.opener || !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(event.origin) || event.data?.barta !== 'switch') return
+    guide = event
+    if (event.data.hello) tell({ready:!!getBooks(),page:visit})
+    else if (event.data.batch) { given = event.data.batch; start() }
+  })
+  document.addEventListener('booksready',start)
 
   // Coming back from the other software's site.
   const back = location.hash.match(/^#import=([\w-]{20,80})$/)

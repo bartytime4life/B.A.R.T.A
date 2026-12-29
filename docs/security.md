@@ -42,6 +42,7 @@ There is **no single sign-on**. Each app has its own accounts.
 - **Passwords are scrambled** with scrypt and a random salt. Maintenance is different: it keeps the names and passwords from its setting in memory.
 - **The server checks the role** on every request, not only the page.
 - **Other websites can't act for you.** An app accepts a change only from its own page.
+- **Files from other software.** [Switch to B.A.R.T.A](../wiki/Switch-to-BARTA.md) reads them in the browser and hands them to the app on the same computer. The app still asks for its own sign-in and role, and the person there decides. Files that look like pay, health or injury records are set aside.
 - **Two people for important steps.** Purchasing and Payroll don't let you approve your own work, unless you turn on working alone.
 - **History can't be edited in the app.** It names the person and the time.
 - **No tracking.** The apps contain no telemetry, ads or outside scripts.

@@ -130,6 +130,124 @@ Total,,,,,350.00
         self.assertFalse(self.db.execute("SELECT 1 FROM accounts WHERE name='Fuel'").fetchone())
 
 
+class Layouts(Books):
+    """Layouts written from the published descriptions of QuickBooks reports, with a made-up company. Not real exports."""
+
+    TITLE = "Cedar & Pine Workshop\n%s\nAs of November 30, 2026\n\n"
+
+    def test_a_phone_number_under_the_vendor_is_not_a_vendor(self):
+        found = importing.read_unpaid(self.TITLE % "Unpaid Bills" + """Date,Transaction type,Num,Due date,Past due,Amount,Open balance
+Keystone Hardware,,,,,,
+555-0170,,,,,,
+11/09/2026,Bill,K-881,12/09/2026,-9,"6,204.18","6,204.18"
+Total for Keystone Hardware,,,,,"$6,204.18","$6,204.18"
+24 Hour Glass,,,,,,
+billing@example.com,,,,,,
+11/10/2026,Bill,7,12/10/2026,,1.00,1.00
+""", "bill", "MDY")
+        self.assertEqual([(d["party"], d["cents"]) for d in found], [("Keystone Hardware", 620418), ("24 Hour Glass", 100)])
+
+    def test_the_name_on_the_invoices_wins(self):
+        online = importing.read_contacts("Name,Company name,Street Address,City,State,Zip,Phone,Email,Terms\n"
+                                         "Harbor Street Cafe,Harbor Street Cafe LLC,14 Harbor St,Portland,ME,04101,555-0114,orders@example.com,Net 30\n", "customer")
+        self.assertEqual(online, [dict(kind="customer", name="Harbor Street Cafe", email="orders@example.com", phone="555-0114",
+                                       address="14 Harbor St, Portland, ME, 04101", terms=30)])
+        report = importing.read_contacts(self.TITLE % "Customer Contact List" + "Customer full name,Phone numbers,Email,Full name,Bill address\n"
+                                         "Harbor Street Cafe,Phone:555-0114 Mobile:555-0115,orders@example.com,Rosa Lind,14 Harbor St\n", "customer")
+        self.assertEqual([(c["name"], c["phone"], c["address"]) for c in report], [("Harbor Street Cafe", "555-0114", "14 Harbor St")])
+        sheet = importing.read_contacts("Company,Name,Email\nBirch LLC,Ana Birch,a@example.com\n", "customer")
+        self.assertEqual(sheet[0]["name"], "Birch LLC")
+
+    def test_desktop_lists_leave_out_inactive_contacts(self):
+        found = importing.read_contacts("Active Status,Customer,Company,Main Phone,Main Email,Bill to 1,Bill to 2,Terms\n"
+                                        "Active,Harbor Street Cafe,Harbor LLC,555-0114,o@example.com,Harbor Street Cafe,14 Harbor St,Due on receipt\n"
+                                        "Not-active,Old Mill,,,,,,\n", "customer")
+        self.assertEqual([(c["name"], c["address"], c["terms"]) for c in found], [("Harbor Street Cafe", "14 Harbor St", 0)])
+
+    def test_a_trial_balance_with_empty_columns_first(self):
+        found = importing.read_accounts(',,"Nov 30, 26",\n,,Debit,Credit\n,1000 · Checking,"5.00",\n,30000 · Opening Balance Equity,,5.00\nTOTAL,,5.00,5.00\n')
+        self.assertEqual([(a["code"], a["name"], a["cents"]) for a in found], [("1000", "Checking", 500), ("30000", "Opening Balance Equity", -500)])
+
+    def test_terms(self):
+        self.assertEqual([importing.terms_of(t) for t in ("Net 30", "2% 10 Net 45", "15 days", "Due on receipt", "", "1st of month", "Net 900")],
+                         [30, 45, 15, 0, None, None, None])
+
+
+class Repeats(Books):
+    FILES = dict(accounts="Account,Balance\nChecking,80\nTool float,40\nAccounts receivable,30\nOwner contributions,-150\n",
+                 invoices="Customer,Number,Date,Balance\nAsh,1,1/1/2026,30\n",
+                 customers="Name,Email,Phone,Terms\nAsh,a@example.com,1,Net 30\nBirch,b@example.com,2,\n")
+
+    def state(self):
+        tables = [r[0] for r in self.db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT IN ('imports','sqlite_sequence')")]
+        return {t: sorted(map(repr, map(tuple, self.db.execute(f"SELECT * FROM {t}")))) for t in tables}
+
+    def bring(self, **files):
+        found = self.files(**files)
+        first, second = review(found)
+        reply = app.act(self.db, "/import", dict(first, changes=found["changed"], source="Old Books"))
+        self.assertEqual(reply[1], 201, reply[0])
+        if not found["opened"]:
+            self.assertEqual(app.act(self.db, "/opening", dict(second, imported=True))[1], 201)
+        return found
+
+    def undo(self):
+        return app.act(self.db, "/import/undo", dict(id=importing.status(self.db)["id"]))
+
+    def test_undo_leaves_every_record_as_before(self):
+        self.db.execute("INSERT INTO contacts(kind,name,email) VALUES('customer','Already here','x@example.com')")
+        self.db.commit()
+        before = self.state()
+        self.bring(**self.FILES)
+        self.assertNotEqual(self.state(), before)
+        self.assertEqual(self.undo()[0], dict(removed=4, kept=[]))
+        self.assertEqual(self.state(), before)
+        self.assertEqual(app.act(self.db, "/import/undo", dict(id=1))[1], 400)
+        self.bring(**self.FILES)  # And it can be brought in again.
+
+    def test_the_same_files_again_add_nothing(self):
+        self.bring(**self.FILES)
+        before = self.state()
+        found = self.bring(**self.FILES)
+        self.assertEqual((found["contacts"], found["changed"], found["known"]), ([], [], 2))
+        self.assertEqual(self.state(), before)
+        self.assertTrue(importing.status(self.db)["opening"])  # An import that added nothing doesn't hide the one before.
+
+    def test_changed_details_come_over_unless_corrected_here(self):
+        self.bring(**self.FILES)
+        self.db.execute("UPDATE contacts SET phone='99' WHERE name='Birch'")
+        self.db.commit()
+        found = self.bring(customers="Name,Email,Phone,Terms\nAsh,new@example.com,1,\nBirch,b@example.com,3,\nCedar,,,\n")
+        self.assertEqual([(c["name"], c["now"]) for c in found["changed"]], [("Ash", dict(email="new@example.com"))])
+        self.assertIn("Birch changed both here", found["notes"][0])
+        rows = {r["name"]: (r["email"], r["phone"], r["terms"]) for r in self.db.execute("SELECT * FROM contacts")}
+        self.assertEqual(rows, dict(Ash=("new@example.com", "1", 30), Birch=("b@example.com", "99", None), Cedar=("", "", None)))
+        self.assertEqual(self.undo()[0]["kept"], [])
+        rows = {r["name"]: r["email"] for r in self.db.execute("SELECT * FROM contacts")}
+        self.assertEqual(rows, dict(Ash="a@example.com", Birch="b@example.com"))
+
+    def test_undo_stops_when_a_payment_uses_the_balances(self):
+        self.bring(**self.FILES)
+        entry = self.db.execute("SELECT id FROM documents").fetchone()[0]
+        self.assertEqual(app.act(self.db, "/payments", dict(document=entry, code="1000", date=TODAY, amount="5.00", request_id="p"))[1], 201)
+        before = self.state()
+        self.assertIn("A payment is recorded", self.undo()[0])
+        self.assertEqual(self.state(), before)
+
+    def test_a_contact_on_a_job_stays(self):
+        self.bring(**self.FILES)
+        self.db.execute("INSERT INTO jobs(name,contact) VALUES('Shop fit',(SELECT id FROM contacts WHERE name='Birch'))")
+        self.db.commit()
+        self.assertEqual(self.undo()[0]["kept"], ["Birch"])
+
+    def test_changes_must_come_from_an_earlier_import(self):
+        self.db.execute("INSERT INTO contacts(id,kind,name,email) VALUES(7,'vendor','Oak','x@example.com')")
+        self.db.commit()
+        for change in (dict(id=7, now=dict(email="y@example.com")), dict(id=8, now=dict(email="y")), dict(id=7, now=dict(name="Elm")), "x"):
+            with self.subTest(change):
+                self.assertEqual(app.act(self.db, "/import", dict(accounts=[], contacts=[], changes=[change]))[1], 400)
+
+
 # Answers shaped like each system's own documentation. The figures are the same company everywhere:
 # cash 1,000, receivable 300 (one 300 invoice), payable 120 (one bill), equity 900, sales 280 this year.
 

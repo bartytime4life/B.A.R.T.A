@@ -44,6 +44,7 @@ import {
   availability,
 } from "./inventory.mjs";
 import { lists, readList } from "./intake.mjs";
+import { switchImport, switchUndo } from "./switching.mjs";
 import { traceHold } from "./trace.mjs";
 import { countAction } from "./counts.mjs";
 import { cents } from "./costing.mjs";
@@ -1144,6 +1145,12 @@ function internalAction(db, user, c) {
     case "unschedule":
       allow("Finance");
       return payableAction(db, user, c);
+    case "switchImport":
+      buyer();
+      return switchImport(db, user, c, (step) => apply(db, user, step));
+    case "switchUndo":
+      buyer();
+      return switchUndo(db, c, (step) => apply(db, user, step), c.accounts);
     case "importList": {
       check(Object.hasOwn(lists, c.kind), "Choose what to import.");
       const suppliers = c.kind === "suppliers";

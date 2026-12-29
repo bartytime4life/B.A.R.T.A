@@ -181,7 +181,7 @@ const actions = {
   '/flows':'Classified accounts for cash flow','/documents':'Posted an invoice or bill','/payments':'Recorded a payment',
   '/credits':'Credited an invoice or bill','/shipments/close':'Closed a shipment without an invoice or credit','/jobs':'Changed a job, or what is on it','/email':'Emailed a customer','/reverse':'Reversed a payment or entry',
   '/export':'Downloaded all the books as spreadsheets',
-  '/import':'Imported accounts and contacts','/connect/read':'Read another accounting system',
+  '/import':'Imported accounts and contacts','/import/undo':'Undid an import','/connect/read':'Read another accounting system',
   '/close':'Closed the books through a date','/close/reopen':'Reopened the books',
   '/opening':'Entered opening balances','/opening/undo':'Undid opening balances',
   '/estimates':'Saved an estimate','/receipts':'Attached a file','/receipts/remove':'Removed an attached file',

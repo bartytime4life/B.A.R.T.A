@@ -13,6 +13,7 @@
 | Open everything | **Start all** |
 | Open one app | **Start**, then its name |
 | Jump between apps | The nine dots beside any app's name, called **All apps** |
+| Bring in lists from your old software | [**Switch to B.A.R.T.A**](Switch-to-BARTA.md) |
 | See what is late | **Late or waiting** at the top, while Operations is running |
 
 ## Good to know

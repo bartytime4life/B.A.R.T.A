@@ -45,6 +45,7 @@ You need Node.js 24. Start in the root of the repository.
 | Central | `cd apps/Business-Central-storage-Backup`, then `python -m unittest` |
 | Launcher | `cd front-door`, then `npm test` |
 | **All thirteen apps start and stop** | `cd front-door`, then `npm run test:suite` |
+| **Switching from other software**, in a browser | `cd front-door`, then `npm run test:switch`. Needs Playwright, and `BARTA_PYTHON` for Accounting |
 | Release tools | `python release/test_publish.py` |
 | These documents | `node tools/docs/check.mjs` |
 

@@ -1,0 +1,114 @@
+// Goes through the Switch to B.A.R.T.A guide in a browser with the made-up workshop and the practice copies of both apps.
+// Needs playwright-core or playwright, and BARTA_PYTHON as in suite-smoke.mjs. SHOTS=folder saves pictures.
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { Supervisor } from '../lib/supervisor.mjs';
+import { buildServer } from '../server.mjs';
+import { answers, date, files } from './fixtures/workshop.mjs';
+
+const need = createRequire(import.meta.url);
+const { chromium } = (() => { try { return need('playwright-core'); } catch { return need('playwright'); } })();
+const supervisor = new Supervisor({ demo: true }), server = buildServer(supervisor).listen(0, '127.0.0.1');
+await once(server, 'listening');
+const browser = await chromium.launch(process.env.CI ? { channel: 'chrome' } : {});
+const errors = [];
+try {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } }), page = await context.newPage();
+  context.setDefaultTimeout(12_000);
+  const watch = p => { p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && !/favicon|401/.test(m.text() + m.location().url) && errors.push(`${m.text()} ${m.location().url}`)); };
+  context.on('page', watch);
+  watch(page);
+  const shot = async (name, p = page) => process.env.SHOTS && p.screenshot({ path: join(process.env.SHOTS, name + '.png'), fullPage: true });
+  const next = () => page.locator('[data-do=next]').click();
+  await page.goto(`http://127.0.0.1:${server.address().port}/switch.html`);
+  await shot('1-pick');
+  await next();
+  await page.locator('#pick').setInputFiles(Object.entries(files()).map(([name, buffer]) => ({ name, buffer, mimeType: '' })));
+  await page.getByText('Employee pay.csv was set aside').waitFor();
+  await page.locator('[data-do=date]').fill(date);
+  await page.locator('[data-do=date]').dispatchEvent('change');
+  await shot('2-files');
+  await next();
+  await shot('3-columns');
+  await next();
+  await page.getByText('10 things need your answer').waitFor();
+  await shot('4-preview');
+  // The cards are answered by their own words, as a person sees them.
+  const about = { 'is in the list twice': 'customers:twice', 'email address isn’t right': 'customers:email', 'may have lost its zeros': 'items:zeros', 'has no supplier': 'items:nosupplier', 'less than nothing': 'items:negative',
+    'Two items have the code': 'items:twice', 'has stock but no cost': 'items:nocost', 'has a date that can’t be right': 'invoices:date', 'for someone who isn’t on the list': 'invoices:party', 'is in the file twice': 'bills:twice' };
+  for (let left = 10; left; left--) {
+    const card = page.locator('.card').first(), title = await card.locator('h3').textContent();
+    const answer = answers[about[Object.keys(about).find(words => title.includes(words))]];
+    if (answer.choice === 'enter') { await card.locator('form input').fill(answer.value); await card.locator('form button').click(); }
+    else await card.locator(`[data-c=${answer.choice}]`).first().click();
+    await page.waitForFunction(n => document.querySelectorAll('.card').length < n, left);
+  }
+  await page.getByText('Everything is ready to practice').waitFor();
+  await shot('4-ready');
+  await next();
+  await page.locator('[data-do=practice]').click();
+
+  const open = async app => {
+    const waiting = context.waitForEvent('page');
+    await page.locator(`[data-do=send][data-app=${app}]`).click({ timeout: 60_000 });
+    return waiting;
+  };
+  const buying = await open('purchasing');
+  await buying.locator('.seat').click();
+  await buying.getByText('12 new suppliers').waitFor();
+  await shot('5-purchasing', buying);
+  await buying.getByRole('button', { name: 'Copy my records, then import' }).click();
+  await buying.getByText('Go back to the guide').waitFor();
+  const books = await open('accounting');
+  await books.getByText('Check before importing').waitFor();
+  await shot('5-accounting', books);
+  await books.getByRole('button', { name: 'Save and review balances' }).click();
+  await books.getByText('Balanced').waitFor();
+  await books.getByRole('button', { name: 'Post opening balances' }).click();
+  await books.getByText('Go back to the guide').waitFor();
+  await page.getByText('How it came out').waitFor();
+  await shot('5-practice');
+  const read = () => page.locator('#step table tbody tr').evaluateAll(rows => rows.map(r => [...r.cells].map(c => c.textContent)));
+  const first = await read();
+  console.table(first);
+  assert.equal(first.length, 10);
+  assert.equal(await page.locator('#step td.bad').count(), 0);
+
+  // The same lists again.
+  for (const [app, words, go] of [['purchasing', 'Everything is already here', 'Send the totals to the guide'], ['accounting', 'Opening balances are already entered', 'Save']]) {
+    const again = context.pages().find(p => p.url().includes(app === 'purchasing' ? ':4322' : ':8771'));
+    await page.locator(`[data-do=send][data-app=${app}]`).click();
+    await again.getByText(words).waitFor();
+    await again.getByRole('button', { name: go, exact: true }).click();
+    await again.getByText('Go back to the guide').waitFor();
+  }
+  await page.getByText('How it came out').waitFor();
+  assert.deepEqual(await read(), first);
+  console.log('✓ importing twice adds nothing');
+
+  // Undo in each app.
+  await books.reload();
+  await books.locator('#import').evaluate(b => b.click());
+  await books.locator('#undoImport').click();
+  await books.getByRole('button', { name: 'Undo this import' }).click();
+  await books.getByText('Everything it added is gone').waitFor();
+  const left = await books.evaluate(() => fetch('books').then(r => r.json()));
+  assert.deepEqual([left.contacts, left.documents, left.entries, left.opening], [[], [], [], null]);
+  await buying.reload();
+  await buying.evaluate(() => { location.hash = 'Suppliers'; });
+  await buying.reload();
+  await buying.getByRole('button', { name: 'Import list' }).click();
+  await buying.getByRole('button', { name: 'Undo the last guided import' }).click();
+  await buying.getByRole('button', { name: 'Undo this import' }).click();
+  await buying.waitForFunction(() => fetch('/api/state').then(r => r.json()).then(s => !s.db.suppliers.length && !s.db.inventory.length));
+  console.log('✓ undo leaves both apps empty again');
+  assert.deepEqual(errors, []);
+  console.log('PASS • The workshop went through the guide and both practice copies.');
+} finally {
+  await browser.close();
+  await Promise.all([supervisor.close(), server.copies.close()]);
+  server.close();
+  server.closeAllConnections();
+}

@@ -2,6 +2,8 @@
 
 [Get started](Getting-Started.md)
 
+[Switch to B.A.R.T.A](Switch-to-BARTA.md)
+
 **Common jobs**
 - [Follow an order](Follow-an-Order.md)
 - [Receive and pay](Receive-and-Pay.md)
