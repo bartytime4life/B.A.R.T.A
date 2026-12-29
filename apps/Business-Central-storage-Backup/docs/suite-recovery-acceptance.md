@@ -33,6 +33,14 @@ Central is the infrastructure product; thirteen departmental applications have s
 6. Verify desktop and server Ledger separately. Verify Maintenance, Safety, Training, Payroll, Employee Portal and Product Support enrollment and restore independently of the seven-app shared-site drill. Keep Safety loopback-only until authenticated deployment is accepted.
 7. Keep HOLD if any coverage, integrity, recovery or isolation gate is missing. No automatic promotion or production cutover.
 
+## Check the rehearsal archive before restoring
+
+From the Central source directory, run `python recovery_inventory.py "C:\Rehearsal\archive.zip"` with the actual path to a trusted fictional live archive. Use a private, isolated, unsynced directory with space for a temporary unpack beside the archive. Compare the reported SHA-256 with the separately recorded backup receipt. Keep the report private.
+
+The command runs Central's existing verification and checks the inventory for this full Windows exercise. Exit 1 lists gaps. For example, an unopened app can have a project folder without any saved records. Exit 2 indicates a command or verification error. Stop and resolve failures before continuing. A partial or older backup can still be useful for individual recovery.
+
+Exit 0 means the inventory checks passed. The decision stays HOLD. A file in the outbox or Portal folder alone cannot prove that it belongs to the expected shipment or employee. Check the records in the table, both Ledger modes, isolation, recovery scenarios and human sign-off separately. This source tool does not change scheduled backups or installed software.
+
 ## Source references
 
 - [Central README](../README.md), [live inventory](../live.py), [archive validation](../backup.py)
