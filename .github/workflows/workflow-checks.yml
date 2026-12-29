@@ -23,6 +23,8 @@ on:
       - apps/purchasing-manager/**
       - apps/Business-Central-storage-Backup/live.py
       - release/backup_check.py
+      - release/recovery_records.*
+      - apps/Business-Central-storage-Backup/recovery_inventory.py
 permissions:
   contents: read
 jobs:
@@ -75,6 +77,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r ../Accounting/requirements.txt
+      - name: Rehearse archive recovery and duplicate publication retries with fictional records
+        run: python -B ../../release/recovery_records.py
       - run: python -B test/notify_test.py
       - run: npm run test:operations -- ../Operations
       - run: npm run test:dock -- ..
