@@ -51,6 +51,7 @@ Use Node.js 24, Git and Chrome. Run `npm ci` for development dependencies. The s
 | origin.test.mjs | Which other address may use the planning data |
 | recovery.test.mjs | An Admin's way back in after a lost password |
 | intake.mjs, intake.test.mjs | Suppliers and items loaded from a spreadsheet |
+| switching.mjs, switching.test.mjs | Lists handed over by the suite's switch guide, repeat imports and undo |
 | snapshot.mjs, backup.mjs | Checked database snapshots, daily and on demand |
 | dataroot.mjs, dataroot.test.mjs | Shared data folder: placement, synced-folder refusal and `site.json` checks |
 | outbox.mjs, outbox.test.mjs | Supplier numbers, and the files shared with the other apps |

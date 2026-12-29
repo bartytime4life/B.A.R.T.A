@@ -83,6 +83,7 @@ def initialize(db, accounts=STARTER, roles=None):
         jobs.initialize(db)
         budgets.initialize(db)
         mailing.initialize(db)
+        importing.initialize(db)
         tax.initialize(db)
         purchasing.initialize(db)
         shipping.initialize(db)
@@ -147,6 +148,8 @@ def save(db, route, obj, shared=None):
             return repeating.save(db, obj, field, amount, post)
         if route == "/opening":
             db.execute("BEGIN IMMEDIATE")
+            if isinstance(obj, dict) and obj.get("imported") is True:
+                return importing.posting(db, lambda: opening.save(db, obj, field, amount, post))
             return opening.save(db, obj, field, amount, post)
         if route == "/flows":
             if not isinstance(obj, dict) or not obj:
@@ -225,7 +228,7 @@ def snapshot(db):
         for a in accounts:
             a["balance"] = str(a["balance"])
         return dict(accounts=accounts, entries=list(entries.values()), types=TYPES,
-                    documents=billing.documents(db), letterhead=billing.letterhead(db), opening=opening.status(db),
+                    documents=billing.documents(db), letterhead=billing.letterhead(db), opening=opening.status(db), imported=importing.status(db),
                     closed=closed_books.through(db), repeats=repeating.rows(db), bank=bank.waiting(db), estimates=estimating.rows(db), receipts=receipts.rows(db),
                     contacts=contacts.rows(db), tax_rates=tax.rows(db), bill_orders=purchasing.rows(db), invoice_shipments=shipping.rows(db), return_credits=shipping.credits(db),
                     reversals=reversing.rows(db), undone=reversing.undone(db), jobs=jobs.rows(db), budgets=budgets.rows(db), entry_jobs=jobs.assigned(db),
@@ -233,7 +236,7 @@ def snapshot(db):
 
 
 ACTIONS = ("/accounts", "/entries", "/close", "/flows", "/pdf", "/bank", "/documents", "/repeats", "/payments", "/opening",
-           "/contacts", "/tax-rates", "/void", "/import", "/import/files", "/payroll/file",
+           "/contacts", "/tax-rates", "/void", "/import", "/import/files", "/import/undo", "/payroll/file",
            "/credits", "/letterhead", "/invoice-pdf", "/statement-pdf", "/export", "/estimates", "/estimate-pdf", "/receipts", "/reverse", "/jobs", "/budgets", "/shipments/close")
 
 
@@ -282,6 +285,10 @@ def act(db, path, body, shared=None):
             if path == "/estimate-pdf":
                 return render(business, estimating.sheet(db, body.get("estimate") if isinstance(body, dict) else None)), 200, "application/pdf"
             return render(business, billing.invoice(db, body.get("document") if isinstance(body, dict) else None)), 200, "application/pdf"
+        if path == "/import/undo":
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                return importing.undo(db, body), 200, kind
         save(db, path, body, shared)
     except (ValueError, csv.Error) as error:
         return str(error), 400, kind

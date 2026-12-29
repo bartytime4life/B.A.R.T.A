@@ -1,0 +1,45 @@
+.guide { max-width:1150px; margin:0 auto; padding:26px 24px 70px; display:grid; grid-template-columns:210px minmax(0,1fr); gap:34px }
+.guide main { padding:0; max-width:none; margin:0; outline:0 }
+#steps { list-style:none; margin:0; padding:0; display:grid; gap:4px; position:sticky; top:20px }
+#steps button { width:100%; text-align:left; font:inherit; min-height:40px; padding:6px 12px; border:0; border-radius:9px; background:transparent; color:var(--ink); cursor:pointer }
+#steps button:hover:enabled { background:var(--hover) }
+#steps button:disabled { color:var(--dim); cursor:default }
+#steps [aria-current] { background:#cdf58b; color:#103b34; font-weight:700 }
+.guide h2 { font-size:clamp(25px,3vw,34px); letter-spacing:-.04em; line-height:1.15 }
+.guide h3 { margin-top:26px }
+.guide main > p { margin-top:10px; max-width:68ch }
+.guide .dim { color:var(--dim) }
+.guide .foot { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:28px }
+.picks { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-top:18px }
+.picks button { text-align:left; font:inherit; padding:16px; border-radius:13px; border:2px solid var(--line); background:var(--paper); color:var(--ink); cursor:pointer }
+.picks button[aria-pressed=true] { border-color:var(--accent); background:var(--hover) }
+.picks strong { display:block; font-size:17px }
+.guide main ol, .guide main ul { margin:10px 0 0; padding-left:22px; display:block; max-width:70ch }
+.guide main ol { list-style:decimal } .guide main ul { list-style:disc }
+.guide main li { margin-top:6px }
+.drop { margin-top:18px; padding:34px 20px; text-align:center; border:2px dashed var(--control); border-radius:16px; background:var(--paper) }
+.drop.over { border-color:var(--accent); background:var(--hover) }
+.drop input { position:absolute; width:1px; height:1px; min-height:0; padding:0; opacity:0 }
+.drop label { cursor:pointer } .drop input:focus-visible + label { outline:3px solid #56b9a3; outline-offset:2px }
+.scroll { overflow-x:auto; margin-top:16px; border:1px solid var(--line); border-radius:13px; background:var(--paper) }
+.guide table { border-collapse:collapse; width:100%; font-size:14px }
+.guide th, .guide td { text-align:left; padding:10px 14px; border-top:1px solid var(--line); vertical-align:middle; overflow-wrap:anywhere }
+.guide thead th { border:0; color:var(--dim); font-weight:600 }
+.guide td.num, .guide th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap }
+.guide select, .guide input:not([type=file],[type=checkbox]) { font:inherit; font-size:14px; min-height:40px; padding:6px 10px; border-radius:9px; border:1px solid var(--control); background:var(--paper); color:var(--ink); width:auto; max-width:100% }
+.guide .fields { display:flex; flex-wrap:wrap; gap:16px; margin-top:18px }
+.guide .fields label { display:grid; gap:4px; font-size:14px; color:var(--dim) }
+.card { margin-top:16px; padding:18px 20px; border:1px solid var(--line); border-radius:16px; background:var(--paper) }
+.card h3 { margin:0 } .card p { margin-top:4px }
+.card .answers { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center }
+.card form { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+.good { color:var(--on); font-weight:600 } .bad { color:var(--bad); font-weight:600 }
+.tick { display:flex; gap:10px; align-items:flex-start; margin-top:14px; max-width:68ch }
+.tick input { width:20px; height:20px; flex:none; margin:1px 0 0 }
+.guide .notice { padding:12px 16px; border-radius:11px; background:var(--hover) }
+.guide details { margin-top:16px }
+@media (max-width:800px) {
+  .guide { grid-template-columns:minmax(0,1fr); padding:18px 16px 50px; gap:20px }
+  #steps { position:static; display:flex; overflow-x:auto } #steps button { white-space:nowrap }
+  .files thead { display:none } .files tr { display:flex; flex-wrap:wrap; align-items:center; border-top:1px solid var(--line) } .files td { border:0 } .files td:first-child { width:100%; padding-bottom:0; font-weight:600 }
+}

@@ -33,7 +33,12 @@ import {
   requireRole,
   roles,
 } from "./workflow.mjs";
-import { dailyBackup, database, outboxPlace } from "./snapshot.mjs";
+import {
+  dailyBackup,
+  database,
+  importBackup,
+  outboxPlace,
+} from "./snapshot.mjs";
 import { createOutbox, numberSuppliers } from "./outbox.mjs";
 import { checkPlanner, requestNeeds, watchNeeds } from "./needs.mjs";
 import { checkArrival, watchArrivals } from "./arrivals.mjs";
@@ -144,7 +149,8 @@ function audit(u, event) {
 }
 // A browser keeps one sign-in for 127.0.0.1, whatever the port. The sample company needs
 // a name of its own, or opening it would sign you out of the real app.
-const cookie = () => (tour ? "pm_sample" : "pm_session");
+const cookie = () =>
+  tour?.practice ? "pm_practice" : tour ? "pm_sample" : "pm_session";
 function session(res, user, secure) {
   const secret = randomBytes(32).toString("hex");
   run("DELETE FROM sessions WHERE expires<=?", Date.now());
@@ -274,7 +280,7 @@ const attempts = new Map();
 // Puts the sample company into an empty database. Only demo.mjs calls this, in its own
 // process, so a real workspace never offers these sign-ins.
 let tour = null;
-export function openSample({ db, log, evidence }, people, password) {
+export function openSample({ db, log, evidence }, people, password, practice) {
   check(!get("SELECT revision FROM workspace"), "This database is in use.");
   transact(() => {
     for (const p of people) addUser({ ...p, password }, p.role);
@@ -300,6 +306,7 @@ export function openSample({ db, log, evidence }, people, password) {
   share();
   saveBackup();
   tour = {
+    practice,
     company: db.company,
     password,
     people: people.map(({ name, login, role, page, tip }) => ({
@@ -1104,6 +1111,25 @@ export async function api(req, res, path) {
         sending.delete(site.id);
       }
     }
+    if (v.type === "switchImport") {
+      requireRole(user, "Buyer");
+      check(
+        exists.revision === v.revision && user.id === v.uid,
+        "Workspace changed. Review the latest records and try again.",
+        409,
+      );
+      try {
+        importBackup(database);
+      } catch (err) {
+        console.error("Copy before import failed", err.message);
+        check(false, "The copy before the import couldn't be made, so nothing was imported.", 503);
+      }
+    }
+    if (v.type === "switchUndo")
+      v.accounts = sql
+        .prepare("SELECT supplier FROM users WHERE supplier IS NOT NULL")
+        .all()
+        .map((u) => u.supplier);
     delete v.steps;
     const message = transact(() => {
       const row = get("SELECT * FROM workspace");
@@ -1303,6 +1329,8 @@ export async function api(req, res, path) {
             "vendorReturn",
             "csv",
             "importList",
+            "switchImport",
+            "switchUndo",
             "clearPlan",
             "inventory",
             "removeItem",

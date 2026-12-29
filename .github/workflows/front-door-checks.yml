@@ -4,6 +4,10 @@ on:
     paths:
       - front-door/**
       - apps/**/suite-menu.*
+      - apps/Accounting/src/importing.*
+      - apps/Accounting/tools/demo.py
+      - apps/purchasing-manager/switching.mjs
+      - apps/purchasing-manager/demo.mjs
       - .github/workflows/front-door-checks.yml
     branches:
       - main
@@ -11,6 +15,10 @@ on:
     paths:
       - front-door/**
       - apps/**/suite-menu.*
+      - apps/Accounting/src/importing.*
+      - apps/Accounting/tools/demo.py
+      - apps/purchasing-manager/switching.mjs
+      - apps/purchasing-manager/demo.mjs
       - .github/workflows/front-door-checks.yml
 permissions:
   contents: read
@@ -36,7 +44,7 @@ jobs:
       - run: npm test
   suite:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
         with:
@@ -52,3 +60,8 @@ jobs:
       - name: Start and stop every app with sample data
         working-directory: front-door
         run: BARTA_PYTHON="$(command -v python)" npm run test:suite
+      - name: Move a made-up workshop through the switch guide
+        working-directory: front-door
+        run: |
+          npm install --no-save --ignore-scripts playwright-core@1.62.0
+          BARTA_PYTHON="$(command -v python)" npm run test:switch

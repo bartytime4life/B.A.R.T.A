@@ -94,6 +94,8 @@
 <h1>Moving in from other software</h1>
 <p>If the business already has records elsewhere, bring in its balances once. Ledger then carries on from there.</p>
 <p>Everything here is on <b>Chart of accounts</b>. Past transactions don&#x27;t come across, so keep your old software or its exports for earlier years.</p>
+<h2 id="moving-in-use-the-guide">Use the guide</h2>
+<p>In the suite, the B.A.R.T.A page has <b>Switch to B.A.R.T.A</b>. It reads CSV and Excel files, explains what needs fixing, lets you practice in an empty copy and then opens this import already filled in. It also fills Purchasing Manager. The steps below do the Accounting part by hand.</p>
 <h2 id="moving-in-import-from-files">Import from files</h2>
 <p>This works with any accounting software that exports CSV files.</p>
 <ol><li>In your old software, run these reports for the same day and save each one as CSV. The end of a month or year is easiest.<ul><li>A trial balance</li><li>Unpaid invoices and unpaid bills, with number, date, due date and open balance</li><li>Customers and vendors, if you want their contact details</li></ul></li><li>Choose <b>Import</b>, then <b>Choose files</b>. Enter the day the reports are for, how dates look in them, and add the files you have.</li><li>Choose <b>Check files</b>. Ledger lists what it found and suggests which of your accounts each one matches. Change any that are wrong, or add the account as a new one.</li><li>Choose <b>Save and review balances</b>. The opening balances screen opens, already filled in.</li><li>Compare it with your old trial balance, then choose <b>Post opening balances</b>.</li></ol>
@@ -107,8 +109,9 @@
 <ol><li>Set the date to the last day covered by your old records. It must come before your first entry in Ledger.</li><li>Copy each balance from that day&#x27;s trial balance into Debit or Credit. Mid-year, include income and expenses so far.</li><li>Choose <b>+ Unpaid invoice</b> or <b>+ Unpaid bill</b> for each one still open. They replace the accounts receivable and accounts payable balances, and let you record each payment later.</li><li>When the bottom line says <b>Balanced</b>, choose <b>Post opening balances</b>. If there is a difference, look for a missing balance first. You can also put the difference in an equity account.</li></ol>
 <h2 id="moving-in-correct-them-later">Correct them later</h2>
 <p>Choose <b>Opening balances</b> again, then <b>Undo opening balances</b>. This works until a payment or a bank reconciliation uses them.</p>
+<p>To take back a whole import, choose <b>Import</b>, then <b>Undo it</b> under <b>Last import</b>. This removes the accounts, contacts and balances it added and puts back the contact details it changed. Anything you used or corrected since stays, and Ledger names it.</p>
 <h2 id="moving-in-good-to-know">Good to know</h2>
-<ul><li>Account 3900 holds the other side of the unpaid items and returns to zero by itself.</li><li>Importing again later adds new accounts and contacts. Balances come in once.</li><li>US dollars only.</li></ul>
+<ul><li>Account 3900 holds the other side of the unpaid items and returns to zero by itself.</li><li>Importing again later adds new accounts and contacts, and shows contact details that changed in the other system. It keeps what you corrected here. Balances come in once.</li><li>Inactive customers and vendors in a file are left out.</li><li>US dollars only.</li></ul>
 </section>
 <section class="topic" id="invoices">
 <h1>Invoices</h1>

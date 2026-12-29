@@ -31,6 +31,10 @@ A copy on the same disk doesn't help if the disk fails. Pick at least one of the
 > [!WARNING]
 > The copies are not encrypted. Anyone who can open one can read your business records. Use a private folder or an encrypted drive.
 
+## Before a guided import
+
+An import from **Switch to B.A.R.T.A** first copies the records into the folder with the daily copies. The name contains `before-import`, and the newest five are kept. It covers this app only.
+
 ## Make a copy right now
 
 Do this before anything big, such as a large import. In the suite, open **Central Storage Backup** and choose **Back up now**. With just this app, [close it](install.md#open-and-close-the-app) and copy every file that starts with `purchasing.sqlite` to another folder.
