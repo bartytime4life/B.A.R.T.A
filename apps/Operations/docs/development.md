@@ -4,7 +4,7 @@ Operations is plain JavaScript on Node.js 24. It has no runtime packages and no 
 
 ## Northline test company
 
-Run this optional integration exercise on a workstation with trusted sibling checkouts named Sales, Production-demand-desk, Purchasing Manager, Shipping & Receiving, Accounting and Workflow. Use Node 24 and the Accounting Python environment. Update Workflow to a version that understands `sourceDigest` first. Set `TEST_COMPANY_WORKFLOW` to select a separate Workflow checkout.
+Run this optional integration exercise in the suite checkout. It finds Sales, production-demand-desk, purchasing-manager, bartytime4life-Shipping---Receiving, Accounting and Workflow under apps. Older sibling folder names still work. Use `node scripts/northline.mjs --trial` for a temporary synthetic company. Use Node 24 and the Accounting Python environment. Update Workflow to a version that understands `sourceDigest` first. Set `TEST_COMPANY_WORKFLOW` to select a separate Workflow checkout.
 
 ```powershell
 $env:TEST_COMPANY_PYTHON = (Resolve-Path '../Accounting/.venv/Scripts/python.exe').Path

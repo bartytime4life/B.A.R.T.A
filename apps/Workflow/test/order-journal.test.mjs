@@ -5,7 +5,7 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {trial} from '../scripts/order-trial.mjs';
-import {transfer,postingTrail} from '../public/order-review.js';
+import {transfer,postingTrail,reviewChanges} from '../public/order-review.js';
 import {upload} from '../lib/ledger-upload.mjs';
 import {orderHistory,orderJournal} from '../lib/order-journal.mjs';
 import {Board} from '../lib/board.mjs';
@@ -137,4 +137,14 @@ test('large multipart transfer reconciles all shipment lines and reversals in wh
   staged.parts[0].rows[0].payments[0].reversal=99999;
   assert.equal(totals(ledgerParts(source,staged.parts,invoices)),expected+5000n);
   assert.throws(()=>ledgerParts(source,[...parts,parts[0]]));
+});
+
+test('posting comparison distinguishes removed lines and refuses unrelated jobs',()=>{
+  const a={site:'A',demand:'DS-1',balance:100,job:{job:4,lines:[
+    {entry:1,code:'4000',kind:'Revenue',cents:-230},{entry:2,code:'6000',kind:'Expense',cents:15}]}};
+  const b={...a,balance:0,job:{job:4,lines:[{entry:1,code:'4000',kind:'Revenue',cents:-240}]}};
+  assert.deepEqual(reviewChanges(a,b),{changed:[
+    {id:'1/4000',from:230,to:240},{id:'2/6000',from:-15,to:null}],from:100,to:0});
+  assert.equal(reviewChanges(a,{...b,site:'B'}),null);
+  assert.equal(reviewChanges(a,{...b,job:{...b.job,job:7}}),null);
 });

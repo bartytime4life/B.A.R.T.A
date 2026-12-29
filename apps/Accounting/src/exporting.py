@@ -23,6 +23,10 @@ DOCUMENTS = f"""SELECT d.id "Entry", d.number "Number", d.party "{{party}}", j.d
 
 # File name, what it holds, and its rows. A heading that starts with $ is an amount in cents.
 SHEETS = (
+    ("payroll-sources", "Payroll text fingerprints and reviewed account mappings", """
+        SELECT entry "Entry", file_sha256 "SHA256 of submitted UTF-8 text",
+               CASE remapped WHEN 1 THEN 'Yes' ELSE 'No' END "Missing accounts mapped"
+        FROM payroll_sources ORDER BY entry"""),
     ("journal", "Every entry, with one row for each account it touches", """SELECT j.id "Entry", j.day "Date", j.memo "Description",
         l.code "Account code", a.name "Account", max(l.cents,0) "$Debit", max(-l.cents,0) "$Credit",
         CASE WHEN o.entry IS NULL THEN '' ELSE 'Yes' END "Opening balance", j.created "Recorded (UTC)"
@@ -90,7 +94,7 @@ SHEETS = (
 # The change history names people and is in the backups, which only owners can download.
 # imports only says what an import added, so that it can be undone.
 LEFT_OUT = {"audit", "imports"}
-SHOWN = {"journal", "lines", "accounts", "flow_roles", "opening_entries", "documents", "document_items", "payments", "credits", "credit_items",
+SHOWN = {"payroll_sources", "journal", "lines", "accounts", "flow_roles", "opening_entries", "documents", "document_items", "payments", "credits", "credit_items",
          "contacts", "tax_rates", "statements", "bank_rows", "opening_items", "letterhead", "closed_books", "estimates", "estimate_items",
          "receipts", "bill_orders", "invoice_shipments", "return_credits", "closed_shipments", "reversals", "undone_payments", "jobs", "entry_jobs", "emails", "budgets"}
 

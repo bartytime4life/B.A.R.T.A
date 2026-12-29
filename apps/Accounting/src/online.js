@@ -255,7 +255,60 @@ async function settings() {
       <p class="note">Shared files for site ${esc(data.shipping.site)}. ${data.shipping.connected ? 'The name, address and payment terms of every customer are in the shared folder.' : 'Turning this on puts the name, address and payment terms of every customer in the shared folder.'} Anyone who can open that folder can read them. Balances, emails and phone numbers are not shared.</p>
       ${data.shipping.connected && data.shipping.error ? `<p class="warning">${esc(data.shipping.error)}</p>` : ''}
       ${data.shipping.connected ? '<p class="note">Stopping ends new updates. Customers already shared stay in the folder.</p><button id="shipments" data-on="">Stop sharing</button>' : data.shipping.available ? '<button id="shipments" data-on="1">Share customers and read shipments</button>' : ''}`) : '') +
+    (owner ? card(`<h2>Search individual changes</h2>
+      <p class="note">Search the complete history, including rows beyond the grouped preview. Use a request ID to see related changes. Dates use UTC.</p>
+      <form id="auditSearch"><label>Person, date, request, record or value<input name="query" type="search" maxlength="100"></label>
+      <button class="primary">Search history</button></form>
+      <p id="auditCount" role="status"></p><div id="auditRows"></div>
+      <button id="auditMore" hidden>Load more changes</button>
+      <button id="auditSave" hidden>Download displayed rows (JSON)</button>
+      <p class="note">Downloads may include personal and financial details. Keep them private.</p>`) : '') +
     card('<h2>Change history</h2><div id="history"></div><button id="older" hidden>Show older changes</button>')
+  if (owner) {
+    const form = page.querySelector('#auditSearch'), rows = page.querySelector('#auditRows')
+    const next = page.querySelector('#auditMore'), save = page.querySelector('#auditSave')
+    const count = page.querySelector('#auditCount')
+    let query, before, loaded
+    async function read(reset) {
+      if (form.querySelector('button').disabled) return
+      if (reset) {
+        query = form.elements.query.value.trim()
+        before = null
+        loaded = []
+        rows.replaceChildren()
+        count.textContent = ''
+        save.hidden = next.hidden = true
+      }
+      const card = form.closest('section')
+      card.querySelector('[role=alert]').textContent = ''
+      form.querySelector('button').disabled = next.disabled = save.disabled = true
+      try {
+        const result = await call(base+'history/rows',{query,before})
+        if (!rows.isConnected) return
+        before = result.before
+        loaded.push(...result.rows)
+        rows.insertAdjacentHTML('beforeend',result.rows.map(r =>
+          `<details class="changes"><summary>#${r.id} · ${esc(r.item)} · ${esc(r.change)} · ${esc(r.actor)} · ${esc(r.at)} UTC</summary>
+          <pre>${esc(r.action)} · Request ${esc(r.request)}
+Before  ${esc(r.old ?? '—')}
+After   ${esc(r.new ?? '—')}</pre></details>`).join(''))
+        count.textContent = (query ? 'Search “'+query+'” · ' : '')+loaded.length+(loaded.length===1?' row shown':' rows shown')+(before ? ' · more available' : ' · end of results')
+        next.hidden = !before
+        save.hidden = !loaded.length
+      } catch (error) { fail(error,card) }
+      finally { form.querySelector('button').disabled = next.disabled = save.disabled = false }
+    }
+    form.onsubmit = event => { event.preventDefault(); read(true) }
+    next.onclick = () => read(false)
+    save.onclick = () => {
+      const payload = {company:data.name,companyPath:base,query,moreAvailable:!!before,exportedAt:new Date().toISOString(),rows:loaded}
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}))
+      link.download = 'ledger-history.json'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href),60000)
+    }
+  }
   let last = null
   async function more() {
     const groups = await call(base+'history',{before:last})

@@ -264,6 +264,27 @@ class Setup(OnlineTest):
 
 
 class History(OnlineTest):
+    def test_owner_search_and_untruncated_audit(self):
+        clerk = self.member("clerk@example.com", "bookkeeper")
+        url = self.base + "/history/rows"
+        self.assertEqual(clerk.post(url, query="")[0], 403)
+        self.assertEqual(self.owner.post(url, query="", before=True)[0], 400)
+        self.assertEqual(self.owner.post(url, query="x"*101)[0], 400)
+        self.entry(clerk, "Beacon")
+        found = self.owner.post(url, query="beacon")[1]["rows"]
+        self.assertEqual(len(found), 1)
+        self.assertIn("clerk@", found[0]["actor"])
+        self.assertEqual(len(self.owner.post(url, query=found[0]["request"])[1]["rows"]), 3)
+        other = self.owner.post("/companies", name="Other", kind="sole", sells="both")[1]
+        self.assertEqual(self.owner.post(f"/c/{other}/history/rows", query="Beacon")[1]["rows"], [])
+        with closing(self.store.books(self.company, {"name":"Tester","id":1,"email":"test@example.com"}, "/bulk")) as db, db:
+            db.executemany("INSERT INTO accounts VALUES(?,?,'Expense')", [(str(80000+i),f"Bulk % {i}") for i in range(103)])
+        first = self.owner.post(url, query="Bulk %")[1]
+        second = self.owner.post(url, query="Bulk %", before=first["before"])[1]
+        self.assertEqual(len(first["rows"]), 100)
+        self.assertEqual(len({r["id"] for r in first["rows"]+second["rows"]}), 103)
+        self.assertIsNone(second["before"])
+
     def test_every_change_names_a_person(self):
         clerk = self.member("clerk@example.com", "bookkeeper")
         self.entry(clerk, "one")

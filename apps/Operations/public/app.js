@@ -111,7 +111,7 @@ function browse() {
   const filters = {
     dispatch:[['confirmed','Confirmed sales'],['fulfilled','Fulfilled sales']],
     returns:[['customer','Customer returns'],['vendor','Vendor returns'],...Object.entries(stages)],
-    orders:[['active','Active'],['late','Past due'],['received','Received'],['closed_short','Closed short']],
+    orders:[['review','Needs bill review'],['active','Active'],['late','Past due'],['received','Received'],['closed_short','Closed short']],
     records:types, checks:[['checked','Checked'],['partial','Partial'],['unavailable','Unavailable']]
   };
   const intro = {
@@ -122,12 +122,19 @@ function browse() {
     checks: report.sourceReview
       ? `Local source review · ${report.checks.filter(c=>c.state==='checked').length} of ${report.checks.length} checked. Open a rule to see its evidence, including cases with no matching activity.`
       : 'Coverage describes the evidence available for each check. Partial checks can still raise findings.' };
-  return (view==='checks'?sourceCards():'')+`<section class="panel browse">
+  return (view==='checks'?sourceCards()+stockCard():'')+`<section class="panel browse">
     <p class="intro">${intro[view]}</p>
     <div class="tools">${search(view==='orders'?'Search vendor, item or linked ID':'Search '+view)}
     ${options('filter',view==='records'?'All record types':view==='orders'?'All orders':view==='dispatch'?'All sales':view==='returns'?'All returns':'All checks',filters[view],filter)}
     ${view==='records'?options('role','All sources',Object.entries(labels),role):''}</div>
     <div id="list"></div></section>`;
+}
+function stockCard() {
+  const stock=report.stockBreakdown
+  if(!stock) return '<p class="hint">Stock costs unavailable. Check Purchasing coverage and currency.</p>'
+  return `<details class="panel"><summary>Stock at standard cost · ${stock.total===null?'Review missing costs':money(stock.total)}</summary>
+    <p>Positive active Purchasing balances only. See R13 for Ledger comparison. These estimates cannot establish cost of goods sold.</p>
+    ${stock.rows.map(r=>`<p class="fine">${e(r.id)} · ${e(r.item)} · ${count(r.qty)} × ${money(r.cost)} = ${money(r.value)}</p>`).join('')}</details>`
 }
 function sourceCards() {
   return `<div class="metrics">${sourceNames.map(m=>{
@@ -211,7 +218,7 @@ function list() {
     $('queueCount').textContent=query || filter || role ? rows.length+' of '+total : String(total);
   }
   if(view==='orders') {
-    rows=report.orders.filter(l=>(!filter || (filter==='active'?l.active:filter==='late'?l.active&&l.due&&l.due<report.today:filter===l.status))
+    rows=report.orders.filter(l=>(!filter || (filter==='review'?l.review?.reasons.length:filter==='active'?l.active:filter==='late'?l.active&&l.due&&l.due<report.today:filter===l.status))
       && matches(l.po,l.item,l.label,l.vendor,...l.refs,...l.ledgerHistory,...salesNames(l.refs))); render=orderRow;
   }
   if(view==='dispatch') {
@@ -326,6 +333,9 @@ function inspect(action,id,push=true) {
     heading=l.label; sub=l.po+' / Line '+l.line;
     html=`<p>${e(l.vendor)} · ${e(title(l.status))} · Due ${date(l.due,true)}</p>
     <div class="lineCard">${numbers(l)}</div>
+    ${l.review ? `<h3>Bill review</h3><p>Undamaged arrivals · ${count(l.review.usable)}. Gross price difference on billed units · ${money(l.review.variance)}.</p>
+      <p class="hint">Bill price less order price, before credits and tax. Undamaged arrivals exclude recorded damage only. Verify returns and acceptance separately.</p>
+      ${l.review.reasons.map(r=>`<p class="notice">${e(r)}</p>`).join('')}` : ''}
     <p>Order price <b>${money(l.price)}</b> ${l.unit?'per '+e(l.unit):''}. Purchasing reports <b>${l.received}</b> received on this line.</p>
     ${l.mismatch?'<p class="notice">Item IDs differ. Dock and posted totals withheld.</p>':''}
     ${report.findings.filter(f=>(f.code==='OPS04' && l.refs.includes(f.refs[0])) ||
@@ -416,7 +426,7 @@ function inspect(action,id,push=true) {
 }
 
 function download(kind) {
-  const {records,orders,dispatch,sales,returns,...summary}=report;
+  const {records,orders,dispatch,sales,returns,stockBreakdown,...summary}=report;
   let blob;
   if(kind==='json') blob=new Blob([JSON.stringify(summary,null,2)+'\n'],{type:'application/json'});
   else {

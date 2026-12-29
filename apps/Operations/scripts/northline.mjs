@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -17,7 +17,17 @@ import { reviewCompany } from '../src/source-audit.mjs';
 
 assert.ok(['--create','--trial'].includes(process.argv[2]) && process.argv.length === 3);
 const parent = resolve(import.meta.dirname, '../..');
-const load = (app, file) => import(pathToFileURL(join(parent, app, file)));
+// Prefer the suite checkout. Keep previously supported sibling layouts usable.
+const folders = new Map([
+  ['Production-demand-desk','production-demand-desk'],
+  ['Purchasing Manager','purchasing-manager'],
+  ['Shipping & Receiving','bartytime4life-Shipping---Receiving']
+]);
+const load = (app, file) => {
+  const folder=folders.get(app);
+  const source=folder && existsSync(join(parent,folder)) ? folder : app;
+  return import(pathToFileURL(join(parent,source,file)));
+};
 const company = mkdtempSync(join(process.argv[2] === '--create' ? homedir() : tmpdir(), 'Northline-TEST-'));
 console.log('Synthetic company', company);
 const root = join(company, 'site');

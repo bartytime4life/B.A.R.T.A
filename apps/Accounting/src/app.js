@@ -90,6 +90,8 @@ function sourceIndex(books, assignments) {
   for (const e of books.estimates) if (e.document) documents.get(e.document)?.push('Estimate '+e.number)
   for (const r of books.receipts) documents.get(r.document)?.push('Receipt #'+r.id+' · '+r.name)
   for (const [id,job] of assignments) if (jobs.has(job)) add(id,'Job #'+job+' · '+jobs.get(job))
+  for (const p of books.payroll_sources || [])
+    add(p.entry,'Payroll file · SHA-256 '+p.file_sha256+(p.remapped ? ' · accounts mapped' : ''))
   for (const b of books.bank_matches || [])
     add(b.entry,'Statement #'+b.statement+' · account '+b.code+' · row #'+b.row+' · '+(b.finished ? 'reconciled' : 'matched, still open'))
   for (const r of books.reversals) {
@@ -143,6 +145,60 @@ function incomeTrail(report) {
     }
   }
   return {effects,total}
+}
+
+// Compare all dates with all dates. Document balances include later settlements.
+function reviewBooks(books, sums, assigned) {
+  const controls = [['invoice','1100'],['bill','2000']].map(([kind,code]) => {
+    const account = books.accounts.find(a => a.code === code)
+    const tracked = books.documents.filter(d => d.kind === kind).reduce((n,d) => n+sums(d).balance,0n)
+    const balance = account ? BigInt(account.balance)*(kind === 'invoice' ? 1n : -1n) : null
+    return {code,tracked,balance,gap:balance === null ? null : balance-tracked}
+  })
+  const costs = new Set(books.accounts.filter(a => a.kind === 'Expense').map(a => a.code))
+  const unassigned = new Set()
+  let net = 0n
+  for (const entry of books.entries) if (!assigned.has(entry.id)) {
+    for (const line of entry.lines) if (costs.has(line.code)) {
+      unassigned.add(entry.id)
+      net += BigInt(line.cents)
+    }
+  }
+  return {controls,unassigned,net}
+}
+
+// Fixed read-only questions. Nothing leaves the current books or invokes a model.
+function bookAnswer(books,topic,aging,assigned,now=new Date()) {
+  try {
+    const today=presetDates('Today',now).end
+    if (topic==='profit') {
+      const last=presetDates('Last month',now)
+      const prior=presetDates('Last month',new Date(now.getFullYear(),now.getMonth()-1,1))
+      const [a,b]=[prior,last].map(p=>buildReport(books,p.start,p.end))
+      if (!a.entries.length || !b.entries.length) return 'ABSTAIN · Both months need journal evidence.'
+      return 'ANSWER · Income statement '+prior.start.slice(0,7)+' to '+last.start.slice(0,7)+
+        ' · net income change '+decimal(b.income-a.income)+' USD · revenue change '+decimal(b.totals.Revenue-a.totals.Revenue)+
+        ' · expense change '+decimal(b.totals.Expense-a.totals.Expense)+'. Review Income statement by month.'
+    }
+    if (topic==='invoice' || topic==='bill') {
+      const r=aging(books,topic,today)
+      if (r.difference) return 'ABSTAIN · Reconcile account '+r.code+' first. Difference '+decimal(r.difference)+' USD.'
+      const late=r.groups.flatMap(g=>g.items).filter(d=>d.days>0)
+      return 'ANSWER · '+today+' · '+late.length+' overdue · '+decimal(late.reduce((sum,d)=>sum+d.balance,0n))+
+        ' USD · account '+r.code+'. '+late.slice(0,10).map(d=>'#'+d.id+' due '+d.due).join(', ')+
+        (late.length>10?' · First ten shown. Open aging for all documents.':'')
+    }
+    if (topic==='unassigned') {
+      const expenses=new Set(books.accounts.filter(a=>a.kind==='Expense').map(a=>a.code))
+      const entries=books.entries.filter(e=>e.day<=today && !assigned.has(e.id) && e.lines.some(l=>expenses.has(l.code)))
+      const total=entries.reduce((n,e)=>e.lines.reduce((v,l)=>expenses.has(l.code)?v+BigInt(l.cents):v,n),0n)
+      return 'ANSWER · Through '+today+' · '+entries.length+' entries · net '+decimal(total)+' USD. '+
+        entries.slice(0,10).map(e=>'#'+e.id).join(', ')+(entries.length>10?' · First ten shown.':'')
+    }
+    return 'DENY · Choose a supported read-only question.'
+  } catch {
+    return 'ERROR · Unable to read the evidence. Refresh the books.'
+  }
 }
 
 // Everything about an entry that the Journal search looks at.
@@ -290,7 +346,7 @@ function csvText(data) {
   return [header.join(','),...body].join('\r\n')+'\r\n'
 }
 
-if (typeof module !== 'undefined') module.exports = {sourceIndex, incomeTrail, buildReport, presetDates, cashFlow, financialRows, monthlyIncome, jobIncome, exportData, csvText, entryText, searchWords}
+if (typeof module !== 'undefined') module.exports = {bookAnswer, reviewBooks, sourceIndex, incomeTrail, buildReport, presetDates, cashFlow, financialRows, monthlyIncome, jobIncome, exportData, csvText, entryText, searchWords}
 else startLedger()
 
 function startLedger() {
@@ -368,7 +424,7 @@ function startLedger() {
 
   const $ = selector => document.querySelector(selector)
   const form = $('#editor'), modal = $('#modal')
-  let sources, profit, books, names, plainNames, texts, report, page = 11
+  let review, sources, profit, books, names, plainNames, texts, report, page = 11
   const escapeText = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
   const money = n => '$' + (n / 100n).toLocaleString('en-US') + '.' + String(n % 100n).padStart(2,'0')
   const sides = n => '<td>' + (n > 0n ? money(n) : '—') + '</td><td>' + (n < 0n ? money(-n) : '—') + '</td>'
@@ -423,7 +479,7 @@ function startLedger() {
       const response = await fetch('books')
       if (!response.ok) throw Error()
       books = await response.json()
-      sources = profit = null
+      review = sources = profit = null
       plainNames = new Map(books.accounts.map(a => [a.code, a.name]))
       texts = new WeakMap()
       names = new Map(books.accounts.map(a => [a.code, escapeText(a.name)]))
@@ -447,6 +503,7 @@ function startLedger() {
   function journalEntries() {
     const words = searchWords($('#find').value)
     if (!words.length) return report.entries
+    if (words.join(' ') === 'unassigned costs') return report.entries.filter(e => review.unassigned.has(e.id))
     if (words.length === 1 && /^#\d+$/.test(words[0])) return report.entries.filter(e => "#"+e.id === words[0])
     return report.entries.filter(e => {
       if (!texts.has(e)) texts.set(e,entryText(e,plainNames)+' '+(linkedRecords(e.id) || []).flat().join(' ').toLowerCase())
@@ -492,8 +549,9 @@ function startLedger() {
     const correct = corrections()
     return entries.map(e => {
       const rows = e.lines.map(l => '<tr><td>'+l.code+'</td><td>'+names.get(l.code)+'</td>'+sides(BigInt(l.cents))+'</tr>').join('')
+      const recorded = e.created ? '<small> · Recorded '+escapeText(e.created)+' UTC</small>' : ''
       const impact = effects ? '<p><b>Net income effect · '+decimal(effects.get(e))+'</b></p>' : ''
-      return '<article><b>#'+e.id+' · '+dayLabel(e.day)+'</b> '+escapeText(e.memo)+correct(e)+impact+trail(e)+table(['Code','Account','Debit','Credit'],rows)+'</article>'
+      return '<article><b>#'+e.id+' · '+dayLabel(e.day)+'</b> '+escapeText(e.memo)+recorded+correct(e)+impact+trail(e)+table(['Code','Account','Debit','Credit'],rows)+'</article>'
     }).join('') || '<p class="empty">No matching entries.</p>'
   }
 
@@ -660,7 +718,22 @@ function startLedger() {
       return
     }
     if (page === 1) {
-      $('#view').innerHTML = (books.closed ? '<p class="check">Books closed through '+dayLabel(books.closed)+'. Nothing on or before that date can be added or changed.</p>' : '')+batch('')
+      review ??= reviewBooks(books,documentSums,entryJobs(books))
+      const overview = '<details class="controlReview"><summary>Check the books · all dates</summary>'+
+        review.controls.map(c => '<p>Account '+c.code+' · '+(c.balance === null ? 'Unavailable' :
+          'Ledger '+decimal(c.balance)+' · open documents '+decimal(c.tracked)+' · difference <b>'+decimal(c.gap)+'</b>')+'</p>').join('')+
+        '<p>Net expenses without a job · '+decimal(review.net)+' across '+review.unassigned.size+' entries, including corrections.</p>'+
+        '<button type="button" id="showUnassigned">Show unassigned costs for all dates</button></details>'
+      const questions = '<details class="controlReview"><summary>Ask B.A.R.T.A. · Ledger answers</summary>'+
+        '<label>Question<select id="bookQuestion"><option value="invoice">Which invoices are overdue?</option>'+
+        '<option value="bill">Which bills are overdue?</option><option value="profit">How did profit change between the last two full months?</option>'+
+        '<option value="unassigned">What expenses have no job?</option></select></label>'+
+        '<button type="button" id="bookAsk">Check loaded books</button><p id="bookAnswer" role="status"></p></details>'
+      $('#view').innerHTML = overview + questions + (books.closed ? '<p class="check">Books closed through '+dayLabel(books.closed)+'. Nothing on or before that date can be added or changed.</p>' : '')+batch('')
+      $('#bookQuestion').onchange = () => { $('#bookAnswer').textContent = '' }
+      $('#bookAsk').onclick = () => {
+        $('#bookAnswer').textContent = bookAnswer(books,$('#bookQuestion').value,agingReport,entryJobs(books))
+      }
       const shown = journalEntries().length
       if (shown !== report.entries.length) $('#scope').textContent = describe(period) + ' · ' + shown + ' of ' + report.entries.length + ' entries'
       return
@@ -728,7 +801,10 @@ function startLedger() {
     $('#totals').textContent = 'Debit '+money(d)+'  ·  Credit '+money(c)+'  ·  '+(d === c && d ? 'Balanced' : 'Difference '+money(d>c ? d-c : c-d))
   }
 
+  let payrollText
+  modal.addEventListener('close', () => { payrollText = null })
   $('#post').onclick = () => {
+    payrollText = null
     const now = new Date()
     const today = new Date(now - now.getTimezoneOffset()*60000).toISOString().slice(0,10)
     form.dataset.token = crypto.randomUUID()
@@ -736,6 +812,8 @@ function startLedger() {
       + '<label>Description<input required maxlength="200" name="description" placeholder="What happened?"></label>'
       + '<div class="line"><b>Account</b><b>Debit</b><b>Credit</b></div><div id="lines"></div>'
       + '<button type="button" id="add">+ Add line</button><p id="totals" aria-live="polite"></p>'
+      + '<label>Job for the whole entry (optional)<select name="posting_job"><option value="">Unassigned</option>'+
+        books.jobs.filter(j => j.active).map(j => '<option value="'+j.id+'">'+escapeText(j.name)+'</option>').join('')+'</select></label>'
       + '<details id="payroll"><summary>Fill in from Payroll</summary><label>Journal for Ledger, the file from Payroll<input type="file" accept=".csv,text/csv"></label><p role="status"></p></details>', 'Post entry')
     $('#payroll input').onchange = event => fillPayroll(event.target)
     $('#add').onclick = () => { addLine(); globalThis.suiteDrafts?.save() }
@@ -747,14 +825,18 @@ function startLedger() {
   async function fillPayroll(input) {
     const file = input.files[0], said = $('#payroll p'), button = form.querySelector('footer .primary')
     if (!file) return
+    payrollText = null
+    input.disabled = true
     $('#error').textContent = said.textContent = ''
     button.disabled = true
     try {
       if (file.size > 50000) throw Error('This isn’t a journal file for Ledger. In Payroll, open the approved payroll and choose Journal for Ledger.')
-      const response = await fetch('payroll/file',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({file:await file.text()})})
+      const text = await file.text()
+      const response = await fetch('payroll/file',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({file:text})})
       const found = await response.json()
       if (!response.ok) throw Error(found)
       if (!input.isConnected) return
+      payrollText = text
       form.dataset.token = found.request_id
       form.elements.date.value = found.date
       form.elements.description.value = found.description
@@ -775,6 +857,7 @@ function startLedger() {
       input.value = ''
       $('#error').textContent = error instanceof TypeError ? 'Could not read the file. Check your connection and try again.' : error.message
     } finally {
+      input.disabled = false
       button.disabled = false
     }
   }
@@ -844,6 +927,13 @@ function startLedger() {
   $('#close').onclick = () => modal.close()
   $('#view').onclick = event => {
     if (event.target.closest('[data-profit]')) return showProfit()
+    if (event.target.id === 'showUnassigned') {
+      periods[1] = presetDates('All dates')
+      $('#find').value = 'unassigned costs'
+      render()
+      $('#find').focus()
+      return
+    }
     const id = event.target.closest('button')?.dataset.entry
     if (id) return showEntry(id)
     const code = event.target.closest("button")?.dataset.code
@@ -862,7 +952,15 @@ function startLedger() {
     if (event.submitter.id === 'reopen') payload.through = null
     const reverse = $('#reverseDate')
     if (reverse) Object.assign(payload, {entry:Number(reverse.dataset.entryId), request_id:form.dataset.token})
-    if (entry) Object.assign(payload, {lines:lines(), request_id:form.dataset.token})
+    if (entry) {
+      Object.assign(payload, {lines:lines(), request_id:form.dataset.token,
+        posting_job:payload.posting_job ? Number(payload.posting_job) : null})
+      if (payrollText !== null) payload.payroll_file = payrollText
+      else if (form.dataset.token.startsWith('payroll-')) {
+        $('#error').textContent = 'Reload the payroll file before posting this restored draft.'
+        return
+      }
+    }
     event.submitter.disabled = true
     try {
       const response = await fetch(entry ? 'entries' : reverse ? 'reverse' : $('#flowRoles') ? 'flows' : $('#through') ? 'close' : 'accounts', {
