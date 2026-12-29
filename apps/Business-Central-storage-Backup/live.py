@@ -1,4 +1,4 @@
-"""Central Storage live archives. Python 3.13+ on Windows."""
+"""Central Storage live archives. Python 3.13+ on Windows, 3.12+ on Linux."""
 import argparse
 import ctypes
 import json
@@ -560,14 +560,23 @@ def secondary(archive_path, options, paths, *, includes_launcher=False, allow_la
 
 def acquire_backup_lock(lock, timeout=120):
     """Serialize startup and pre-update backups without accepting a stale archive."""
-    import msvcrt
+    if sys.platform == "win32":
+        import msvcrt
+
+        def attempt():
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+
+        def attempt():
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     deadline = time.monotonic() + timeout
     lock.seek(0)
     while True:
         try:
-            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            attempt()
             return
-        except PermissionError as exc:
+        except (PermissionError, BlockingIOError) as exc:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise TimeoutError("Central backup lock unavailable. Retry after the active backup finishes.") from exc
@@ -584,14 +593,17 @@ def run():
         save(status, state)
         try:
             paths = discover(BASE, Path.home(), os.environ)
-            elevated = bool(ctypes.windll.shell32.IsUserAnAdmin())
+            # Volume snapshots need Windows and an administrator. Otherwise SQLite copies each open database.
+            elevated = sys.platform == "win32" and bool(ctypes.windll.shell32.IsUserAnAdmin())
             prior = state.get("projects", CORE_PROJECTS if state.get("last") else ())
+            # Central's own settings and scheduled tasks exist only on Windows.
+            central = state.get("central_files", []) if sys.platform == "win32" else None
             output, info = archive(paths, HOME, elevated, state.get("databases", []), prior,
-                                   central_previous=state.get("central_files", []),
+                                   central_previous=central,
                                    operations_site=os.environ.get("CENTRAL_OPERATIONS_SITE") == "1")
             state.update(last=str(output), databases=info["databases"], empty=info["empty"],
                          waiting=info["waiting"],
-                         central_files=info["central_files"],
+                         central_files=info.get("central_files", []),
                          drafts=info["drafts"], draft_status=info["draft_status"],
                          projects=info["projects"], mode=info["mode"], result="Local backup verified", copies={})
             save(status, state)

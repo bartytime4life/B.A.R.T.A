@@ -235,6 +235,17 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def finished(journal):
+    """SQLite ends a transaction by emptying, deleting or zeroing the header of its rollback journal.
+
+    An app that keeps its database locked leaves the zeroed file behind, even after a clean close.
+    Any other content may be needed to repair the database.
+    """
+    with journal.open("rb") as stream:
+        header = stream.read(28)
+    return not any(header)
+
+
 def inventory(mapping, live=False):
     entries = {}
 
@@ -249,7 +260,8 @@ def inventory(mapping, live=False):
         else:
             require(path.is_file(), f"Unsupported file: {path}")
             if live and re.search(r"\.sqlite3?-(wal|shm|journal)$", name):
-                require(name.endswith("-shm") or not path.stat().st_size,
+                require(name.endswith("-shm") or not path.stat().st_size
+                        or name.endswith("-journal") and finished(path),
                         f"Active journal at {path}. Stop and cleanly close the app.")
                 return
             entries[name] = digest(path)
@@ -258,7 +270,8 @@ def inventory(mapping, live=False):
         if live and name.endswith(".sqlite"):
             for suffix in ("-wal", "-journal"):
                 sidecar = Path(str(path) + suffix)
-                require(not sidecar.exists() or not sidecar.stat().st_size, f"Active journal: {sidecar}")
+                require(not sidecar.exists() or not sidecar.stat().st_size
+                        or suffix == "-journal" and finished(sidecar), f"Active journal: {sidecar}")
         visit(name, path)
     return entries
 

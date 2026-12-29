@@ -1,4 +1,5 @@
 import sqlite3
+import sys
 import tempfile
 import unittest
 import threading
@@ -15,6 +16,7 @@ class BackupLock(unittest.TestCase):
         self.lock = self.enterContext(tempfile.TemporaryFile())
         self.crt = Mock()
         self.enterContext(patch.dict("sys.modules", msvcrt=self.crt))
+        self.enterContext(patch.object(live.sys, "platform", "win32"))
         self.sleep = self.enterContext(patch("live.time.sleep"))
 
     def test_waits_for_startup_backup(self):
@@ -40,6 +42,31 @@ class BackupLock(unittest.TestCase):
         with self.assertRaisesRegex(OSError, "disk failure"):
             live.acquire_backup_lock(self.lock)
         self.sleep.assert_not_called()
+
+
+@unittest.skipIf(sys.platform == "win32", "Windows locks differently")
+class LinuxBackup(unittest.TestCase):
+    def setUp(self):
+        self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(live, "HOME", self.home))
+
+    def test_one_backup_at_a_time(self):
+        path = self.home / "running.lock"
+        with path.open("a+b") as first, path.open("a+b") as second:
+            live.acquire_backup_lock(first)
+            with self.assertRaisesRegex(TimeoutError, "backup lock unavailable"):
+                live.acquire_backup_lock(second, timeout=0)
+        with path.open("a+b") as third:
+            live.acquire_backup_lock(third, timeout=0)
+
+    def test_run_copies_open_databases_without_a_volume_snapshot(self):
+        with patch.object(live, "discover", return_value={}), \
+                patch.object(live, "archive", side_effect=ValueError("stop here")) as archive:
+            with self.assertRaisesRegex(ValueError, "stop here"):
+                live.run()
+        self.assertIs(archive.call_args.args[2], False)
+        self.assertIsNone(archive.call_args.kwargs["central_previous"])
+        self.assertEqual(live.load(self.home / "status.json")["result"], "Failed: stop here")
 
 
 class Online(unittest.TestCase):
