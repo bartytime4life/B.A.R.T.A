@@ -213,6 +213,15 @@ def check(browser, width, height):
         page.locator("#find").fill("")
 
 
+        page.get_by_text("Ask B.A.R.T.A. · Ledger answers").click()
+        page.locator("#bookQuestion").select_option("unassigned")
+        page.locator("#bookAsk").click()
+        expect(page.locator("#bookAnswer")).to_contain_text("ANSWER")
+        page.screenshot(path=Path("reports") / f"{width}-answers.png")
+        page.locator(".controlReview summary").first.click()
+        page.locator("#showUnassigned").click()
+        expect(page.locator("#find")).to_have_value("unassigned costs")
+        page.locator("#find").fill("")
         # A payroll file fills in the entry form. One payday posts only once.
         go(1)
         page.locator("#post").click()
@@ -233,11 +242,29 @@ def check(browser, width, height):
         page.locator("#payroll summary").click()
         page.locator("#payroll input").set_input_files(PAYDAY)
         expect(page.locator("#error")).to_contain_text("already in the journal as entry #")
+        page.locator("#close").click()
+        page.locator("#find").fill("Payroll file")
+        expect(page.locator("#view article")).to_have_count(1)
+        expect(page.locator("#view article")).to_contain_text("SHA-256")
+        page.goto(origin + case.base + "/settings")
+        page.locator("#auditSearch input").fill("payroll_sources")
+        page.locator("#auditSearch button").click()
+        expect(page.locator("#auditCount")).to_contain_text("1 row shown")
+        page.locator("#auditRows summary").first.click()
+        page.locator("#auditRows").scroll_into_view_if_needed()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        page.screenshot(path=Path("reports") / f"{width}-audit.png")
+        with page.expect_download() as exported:
+            page.locator("#auditSave").click()
+        import json
+        saved = json.loads(exported.value.path().read_text("utf-8"))
+        assert saved["rows"][0]["item"] == "payroll_sources" and not saved["moreAvailable"]
         assert not errors, errors
 
 
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         with playwright.chromium.launch(channel="chrome") as browser:
-            for viewport in [(1440, 900), (1001, 900), (801, 900), (768, 1024), (390, 844), (320, 640)]:
+            for viewport in [(1440, 900), (1001, 900), (801, 900), (768, 1024), (390, 844), (320, 640),
+                             (375, 812), (430, 932), (1024, 768), (1920, 1080)]:
                 check(browser, *viewport)

@@ -169,3 +169,30 @@ test('an item code shaped like a payment ID never creates a vendor payment link'
   assert.deepEqual(wheels(report).ledgerRefs,['VI-7002']);
   assert.ok(!report.sales.find(o=>o.id==='SO-1002').refs.includes('PAY-0001'));
 });
+
+test('bill review separates damage, gross price variance, credits and missing feeds',()=>{
+  const s=demoSnapshot()
+  const arrival=s.events.find(e=>e.id==='AV-5002').record.lines[0]
+  arrival.damaged_qty=3
+  bill(s).credited=5000
+  const r=wheels(review(s)).review
+  assert.equal(r.usable,33)
+  assert.equal(r.variance,46200)
+  assert.ok(r.reasons.includes('Billed above posted receipts'))
+  assert.ok(r.reasons.some(x=>x.includes('credits')))
+  bill(s).status='void'
+  assert.equal(wheels(review(s)).review.variance,null)
+  s.feeds.shipping.state='missing'
+  assert.equal(wheels(review(s)).review.usable,null)
+})
+
+test('standard stock estimates reconcile and one missing cost withholds total',()=>{
+  const s=demoSnapshot()
+  assert.equal(review(s).stockBreakdown.total,454400)
+  for(const e of s.events.filter(e=>e.type==='item' && e.id==='GEAR-8')) e.record.standard_cost=0
+  const stock=review(s).stockBreakdown
+  assert.equal(stock.total,null)
+  assert.equal(stock.rows.find(r=>r.item==='GEAR-8').value,null)
+  s.feeds.purchasing.state='missing'
+  assert.equal(review(s).stockBreakdown,null)
+})

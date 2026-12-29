@@ -35,3 +35,11 @@ In **Journal**, choose **All dates**. Search for a shipment, purchase order, job
 - **Roles:** Owner, bookkeeper, accountant (read-only)
 
 **More:** [the full guide](../apps/Accounting/docs/README.md)
+
+## Check a posting from your phone
+
+In Journal, expand **Check the books** to compare all-date open documents with accounts 1100 and 2000. **Show unassigned costs** includes corrections, even when they cancel. Choose **Ask B.A.R.T.A.** for dated answers from the loaded books. Refresh first. Questions run locally without sending anything to a model.
+
+For a payroll CSV, choose a job only if the whole entry belongs to that job. Otherwise leave it unassigned for review. Reattach a file after restoring a draft. Ledger checks the amounts against the submitted text and records its SHA-256 fingerprint with the entry. This identifies the text, not approval by Payroll. The books export includes payroll-sources.csv. Older entries keep their original evidence.
+
+In company Settings, owners can search individual changes by actor, UTC date, request ID or recorded text. Load additional pages, then download the displayed changes. The JSON indicates whether more results exist. It can contain personal details. Keep it private.

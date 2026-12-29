@@ -545,6 +545,25 @@ class Store:
                 ledger_context(0),ledger_context(1),ledger_context(2),ledger_context(3),'company','EVENT',?,?)""",
                        (old, new))
 
+    def audit_rows(self, company, user, query, before):
+        """Page individual changes, even in a request with thousands of rows."""
+        if before is not None and (type(before) is not int or not 0 < before < 2**63):
+            raise ValueError("Invalid page.")
+        if not isinstance(query, str) or len(query) > 100:
+            raise ValueError("Use up to 100 characters.")
+        with self.lock(company):
+            if self.membership(user["id"], company)["role"] != "owner":
+                raise ValueError("Only owners can export change history.")
+            with closing(self.books(company, user, "/history/rows")) as db:
+                rows = db.execute("""
+                    SELECT id, at, actor, action, item, change, request, old, new
+                    FROM audit WHERE id < ? AND (? = '' OR
+                        instr(lower(actor || char(10) || action || char(10) || at || char(10) ||
+                            item || char(10) || change || char(10) || request || char(10) ||
+                            coalesce(old,'') || char(10) || coalesce(new,'')), lower(?)) > 0)
+                    ORDER BY id DESC LIMIT 101""", (before or 2**63 - 1, query.strip(), query.strip())).fetchall()
+        return dict(rows=[dict(r) for r in rows[:100]], before=rows[99]["id"] if len(rows)>100 else None)
+
     def history(self, company, user, before=None):
         """Recent changes grouped by request, with up to 40 rows of detail each."""
         if before is not None and (type(before) is not int or not 0 < before < 2**63):

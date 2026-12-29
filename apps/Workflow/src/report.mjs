@@ -41,6 +41,56 @@ function openBalance(bills, currency) {
   return cents <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(cents) : null;
 }
 
+// Compare posted quantities and physical evidence separately. Never split a
+// document-level credit across its lines or treat damage as an accounting loss.
+function reviewLine(order, line, dock, posted, billed, documents, complete, returned) {
+  const reasons = []
+  if (!complete) return {reasons:['Check source coverage and item IDs'], usable:null, variance:null}
+  const damaged = dock.reduce((n,r) => n + r.line.damaged_qty,0)
+  const usable = dock.reduce((n,r) => n + r.line.qty,0) - damaged
+  const receipts = posted.reduce((n,r) => n + r.line.qty,0)
+  const charged = billed.reduce((n,r) => n + r.line.qty,0)
+  if (![damaged,usable,receipts,charged].every(n => Number.isSafeInteger(n) && n>=0))
+    return {reasons:['Check missing or invalid quantities'], usable:null, variance:null}
+  if (damaged) reasons.push('Check '+damaged+' damaged units')
+  if (returned) reasons.push('Review vendor returns separately')
+  if (receipts!==line.received_qty) reasons.push('Posted receipts differ from the order record')
+  if (receipts!==usable) reasons.push('Posted receipts differ from undamaged arrivals')
+  if (charged>line.qty) reasons.push('Billed above ordered quantity')
+  if (charged>receipts) reasons.push('Billed above posted receipts')
+  if (charged>usable) reasons.push('Billed above undamaged arrivals')
+  if (charged<receipts) reasons.push('Check remaining units to bill')
+  const docs = [...new Set(billed.map(r=>documents.get(r.id)))]
+  if (docs.some(d=>d.vendor!==order.vendor)) reasons.push('Verify bill vendor')
+  if (docs.some(d=>d.credited!==0)) reasons.push('Check document credits before allocating cost')
+  let variance = null
+  if (billed.length && line.currency==='USD' && docs.every(d=>d.currency==='USD' && d.vendor===order.vendor)) {
+    const delta = billed.reduce((n,r)=>n+BigInt(r.line.qty)*(BigInt(r.line.price)-BigInt(line.price)),0n)
+    if (Number.isSafeInteger(Number(delta))) variance=Number(delta)
+    if (billed.some(r=>r.line.price!==line.price)) reasons.push('Compare individual unit prices')
+  }
+  if (billed.length && variance===null) reasons.push('Price comparison unavailable')
+  return {reasons,usable,variance}
+}
+
+// Match the R13 standard-cost scope. No stock adjustments or COGS postings.
+function stockBreakdown(data,has,currency) {
+  if (!has('purchasing','stock_balance') || !has('purchasing','item') || currency!=='USD') return null
+  const items = byId(data.item ?? [])
+  let total=0n, complete=true
+  const rows=[]
+  for (const b of data.stock_balance ?? []) {
+    if (b.status!=='active' || b.qty<=0) continue
+    const item=items.get(b.item)
+    const cost=item?.currency==='USD' && item.standard_cost>0 ? item.standard_cost : null
+    const value=cost===null ? null : BigInt(cost)*BigInt(b.qty)
+    if (value===null || !Number.isSafeInteger(Number(value))) complete=false
+    else total+=value
+    rows.push({id:b.id,item:b.item,qty:b.qty,cost,value:value!==null && Number.isSafeInteger(Number(value)) ? Number(value) : null})
+  }
+  return {rows,total:complete && Number.isSafeInteger(Number(total)) ? Number(total) : null}
+}
+
 function orderLines(data, has, vendorLines) {
   const vendors = byId(data.vendor ?? []), items = byId(data.item ?? []);
   const needs = byId(data.material_requirement ?? []);
@@ -51,6 +101,7 @@ function orderLines(data, has, vendorLines) {
   // Keep voids reachable from their original order without counting their units.
   const bills = (data.vendor_invoice ?? []).filter(b => b.status !== 'draft');
   const invoices = groupLines(bills, (_, l) => key(l.purchase_order, l.po_line));
+  const documents = byId(bills);
   const activeBills = new Set(bills.filter(liveBill).map(b => b.id));
   const payments = Map.groupBy(data.payment ?? [], p => p.vendor_invoice);
   const total = rows => {
@@ -92,6 +143,9 @@ function orderLines(data, has, vendorLines) {
         receipts: has('purchasing', 'receipt') && !mismatch ? total(posted) : null,
         billed: has('ledger', 'vendor_invoice') ? total(billed) : null,
         mismatch, ledgerRefs, ledgerHistory,
+        review: reviewLine(order,line,dock,posted,billed,documents,
+          !mismatch && has('shipping','arrival') && has('purchasing','purchase_order') &&
+          has('purchasing','receipt') && has('ledger','vendor_invoice'),outbound.has(k)),
         refs: unique([...(need?.sources ?? []), line.mr, order.requisition, order.id,
           ...dock.map(r => r.id), ...posted.map(r => r.id), ...ledgerRefs, ...(outbound.get(k) ?? []), order.vendor, line.item])
       });
@@ -159,6 +213,7 @@ export function buildReport(snapshot, { demo = false, now = new Date(), audit } 
       ? 'Purchasing self-review disabled at review time' : 'Sole-operator status unverified';
   return {
     schema: 'operations.report/1', demo, today, site: { site, name, currency, time_zone, spec },
+    stockBreakdown: stockBreakdown(data,has,currency),
     soleOperator, feeds, metrics, orders, dispatch, sales: salesOrders(data, dispatch, orders, events), returns: returns.rows,
     checks, findings: rows, records: history(events),
     // Workflow can independently reproduce this part without the optional

@@ -82,6 +82,7 @@ def initialize(db, accounts=STARTER, roles=None):
         billing.initialize_payments(db)
         quantities.initialize(db)
         jobs.initialize(db)
+        payroll.initialize(db)
         budgets.initialize(db)
         mailing.initialize(db)
         importing.initialize(db)
@@ -188,7 +189,15 @@ def save(db, route, obj, shared=None):
         if sum(lines.values()):
             raise ValueError("Debits and credits must match.")
         db.execute("BEGIN IMMEDIATE")
-        post(db, day, memo, token, lines)
+        source = payroll.check_source(db, obj, field, amount) if "payroll_file" in obj else None
+        entry = post(db, day, memo, token, lines)
+        if source:
+            db.execute("INSERT INTO payroll_sources VALUES(?,?,?)", (entry, *source))
+        if obj.get("posting_job") is not None:
+            job = obj["posting_job"]
+            if not jobs.whole(job) or not db.execute("SELECT 1 FROM jobs WHERE id=? AND active=1", (job,)).fetchone():
+                raise ValueError("Choose an active job.")
+            jobs.save(db, dict(entries=[entry], job=job), field)
 
 
 def post(db, day, memo, token, lines):
@@ -221,7 +230,7 @@ def snapshot(db):
             account["role"] = roles.get(code, defaults.get(code, fallback.get(kind, "Review")))
         index = {a["code"]: a for a in accounts}
         entries = {r["id"]: dict(r, opening=bool(r["opening"]), lines=[]) for r in db.execute(
-            """SELECT id,day,memo,o.entry IS NOT NULL opening FROM journal
+            """SELECT id,day,memo,created,o.entry IS NOT NULL opening FROM journal
                LEFT JOIN opening_entries o ON o.entry=id ORDER BY day DESC,id DESC""")}
         for row in db.execute("SELECT * FROM lines ORDER BY rowid"):
             index[row["code"]]["balance"] += row["cents"]
@@ -236,6 +245,7 @@ def snapshot(db):
                     bank_matches=[dict(r) for r in db.execute("""
                         SELECT m.entry, m.statement, m.row, s.code, s.finished IS NOT NULL finished
                         FROM bank_matches m JOIN statements s ON s.id=m.statement ORDER BY m.entry,m.statement,m.row""")],
+                    payroll_sources=[dict(r) for r in db.execute("SELECT * FROM payroll_sources ORDER BY entry")],
                     emails=mailing.rows(db))
 
 
@@ -245,6 +255,8 @@ ACTIONS = ("/accounts", "/entries", "/close", "/flows", "/pdf", "/bank", "/docum
 
 
 def body_limit(path):
+    if path == "/entries":
+        return 262144  # Payroll text plus the reviewed journal lines.
     if path == "/receipts":
         return 4400000  # A 3 MB file as text, and its name.
     return 4194304 if path in ("/pdf", "/bank", "/import", "/import/files") else 1048576 if path == "/opening" else 65536

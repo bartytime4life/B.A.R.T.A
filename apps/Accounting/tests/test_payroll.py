@@ -26,6 +26,26 @@ class Payroll(Books):
         self.assertIn(message, self.read(file, 400))
         self.assertEqual(list(self.db.iterdump()), before)
 
+    def test_source_and_job_commit_together_and_reverse(self):
+        import hashlib
+        self.send("/jobs", dict(name="Build"))
+        payload = dict(self.read(), payroll_file=FILE, posting_job=1)
+        self.post(dict(payload, posting_job=999), 400)
+        self.post(dict(payload, description="Changed"), 400)
+        altered = [dict(line) for line in payload["lines"]]
+        altered[0]["debit"], altered[1]["debit"] = "1750.01", "179.37"
+        self.post(dict(payload, lines=altered), 400)
+        self.assertFalse(app.snapshot(self.db)["entries"])
+        self.post(payload)
+        snapshot = app.snapshot(self.db)
+        self.assertEqual(snapshot["payroll_sources"], [dict(entry=1,file_sha256=hashlib.sha256(FILE.encode()).hexdigest(),remapped=0)])
+        self.assertEqual(snapshot["entry_jobs"], [dict(entry=1, job=1)])
+        self.assertTrue(snapshot["entries"][0]["created"])
+        self.post(payload, 400)
+        self.send("/reverse", dict(entry=1,date=payload["date"]))
+        self.post(dict(self.read(), payroll_file=FILE, posting_job=1))
+        self.assertEqual([r["entry"] for r in app.snapshot(self.db)["payroll_sources"]], [1,3])
+
     def test_fills_in_one_balanced_line_for_each_account(self):
         before = list(self.db.iterdump())
         found = self.read()

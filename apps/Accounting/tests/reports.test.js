@@ -108,3 +108,23 @@ test('same-number documents stay distinct through split and reversed payments',(
   assert.match(text(10),/Void for bill R1.*PO-1001/)
   assert.equal(index.has(9),false)
 })
+
+test('all-date controls preserve missing accounts and unassigned offsetting costs',()=>{
+  const {reviewBooks}=require('../src/app.js')
+  const data={accounts:[{code:'1100',balance:'125'},{kind:'Expense',code:'6000'}],
+    documents:[{kind:'invoice',balance:100n}],entries:[40,-40,20].map((cents,id)=>({id,lines:[{code:'6000',cents}]}))}
+  const r=reviewBooks(data,d=>d,new Map([[2,1]]))
+  assert.deepEqual(r.controls.map(c=>c.gap),[25n,null])
+  assert.equal(r.net,0n)
+  assert.deepEqual([...r.unassigned],[0,1])
+})
+
+test('local questions report dated evidence or explicitly decline incomplete answers',()=>{
+  const {bookAnswer}=require('../src/app.js')
+  const ask=(topic,aging)=>bookAnswer(books,topic,aging,new Map(),new Date(2026,1,10))
+  assert.match(ask('profit'),/net income change 9.98 USD/)
+  assert.match(ask('invoice',()=>({difference:5n,code:'1100'})),/^ABSTAIN/)
+  assert.match(ask('bill',()=>({difference:0n,code:'2000',groups:[{items:[{id:3,due:'2026-01-29',days:12,balance:456n}]}]})),/4.56 USD.*#3/)
+  assert.match(ask('post'),/^DENY/)
+  assert.match(ask('bill',()=>{throw Error()}),/^ERROR/)
+})

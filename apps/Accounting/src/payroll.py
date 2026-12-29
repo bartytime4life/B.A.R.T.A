@@ -68,3 +68,25 @@ def prepare(db, body, field):
                 lines=[dict(code=code, debit=dollars(value) if value > 0 else "", credit=dollars(-value) if value < 0 else "")
                        for code, value in totals.items()],
                 missing=[dict(code=code, name=called[code][:80]) for code in totals if code not in known])
+
+
+def initialize(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS payroll_sources(
+        entry INTEGER PRIMARY KEY REFERENCES journal(id),
+        file_sha256 TEXT NOT NULL, remapped INTEGER NOT NULL CHECK(remapped IN (0,1)))""")
+
+
+def check_source(db, obj, field, amount):
+    """Re-read the submitted text inside the posting transaction. Never store the file."""
+    raw = obj["payroll_file"]
+    expected = prepare(db, {"file": raw}, field)
+    if any(expected[k] != obj.get(k) for k in ("date", "description", "request_id")):
+        raise ValueError("Payroll date, description or posting reference changed. Reload the payroll file.")
+    missing = {r["code"] for r in expected["missing"]}
+    if len(expected["lines"]) != len(obj["lines"]):
+        raise ValueError("Payroll lines changed. Reload the payroll file.")
+    for source, posted in zip(expected["lines"], obj["lines"]):
+        if (source["code"] not in missing and source["code"] != posted["code"] or
+                any(amount(source[k]) != amount(posted[k]) for k in ("debit", "credit"))):
+            raise ValueError("Payroll amounts or accounts changed. Reload the payroll file.")
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest(), bool(missing)

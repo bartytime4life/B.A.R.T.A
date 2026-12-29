@@ -112,7 +112,7 @@ The [exit code](settings.md#exit-codes) says whether the report was made and whe
 | `checks` | All 23 checks, with what each one could see |
 | `digest` | The evidence fingerprint |
 | `sourceDigest`, `booksDigest` | The same for the shared records alone, and for Ledger's summary of its books. There only when something beside the records was read |
-| `orders`, `dispatch`, `sales`, `returns`, `records` | The details. In the full report only |
+| `orders`, `dispatch`, `sales`, `returns`, `records`, `stockBreakdown` | The details. In the full report only |
 | `schema` | The format, `operations.report/1`. Sales and Workflow rely on it |
 
 This prints one line for each app, in the Operations folder on Windows:
@@ -132,3 +132,9 @@ $review.feeds.PSObject.Properties | ForEach-Object {
 A feed that reads `verified` can still be days old, so look at `Latest` too.
 
 **Next:** [work through the queue](user-guide.md) or [see the data in charts](gallery.md).
+
+## Review a bill or inventory value
+
+Under Order tracker, choose **Needs bill review**. Open a line to compare undamaged arrivals, posted receipts and gross billed units. The price difference uses billed quantity times the difference between the bill and order unit prices. It excludes tax and document credits. Review flagged credits and returns separately. An undamaged unit may still need acceptance. An empty list of reasons does not authorize a payment.
+
+Under Checks & feeds, expand **Stock at standard cost**. The breakdown covers positive active Purchasing balances in USD and uses current item costs. Missing costs withhold the total. This view cannot establish historical inventory layers or posted cost of goods sold. Summary exports omit the breakdown and line reviews.

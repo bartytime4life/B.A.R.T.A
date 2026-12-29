@@ -29,6 +29,19 @@ export function postingTrail(d) {
   return {rows,matches};
 }
 
+// Compare reviewed snapshots only within the same job, site and demand.
+export function reviewChanges(previous,current) {
+  if(!previous?.job || !current?.job || previous.site!==current.site ||
+    previous.demand!==current.demand || previous.job.job!==current.job.job) return null;
+  const lines=d=>new Map(postingTrail(d).rows.map(r=>[r.entry+'/'+r.code,r.effect]));
+  const before=lines(previous),after=lines(current);
+  const changed=[];
+  for(const id of new Set([...before.keys(),...after.keys()])) {
+    if(before.get(id)!==after.get(id)) changed.push({id,from:before.get(id)??null,to:after.get(id)??null});
+  }
+  return {changed,from:previous.balance,to:current.balance};
+}
+
 export function orderReview(parent,login,version,refresh) {
   function el(parent,tag,label='') {
     const x=document.createElement(tag);x.textContent=label;parent.append(x);return x;
@@ -90,6 +103,16 @@ export function orderReview(parent,login,version,refresh) {
           :'Review required. These lines are provisional.');
         el(detail,'p','Each amount shows the effect on profit. Search the same company’s Accounting journal by entry number using All dates.');
         for(const r of trail.rows) el(detail,'p','#'+r.entry+' · '+r.kind+' · account '+r.code+' · '+cash(r.effect));
+      }
+      const prior=result.history.at(result.recorded?-2:-1);
+      const comparison=reviewChanges(prior,d);
+      if(comparison) {
+        const box=el(out,'details');
+        el(box,'summary','Since review '+prior.sequence+' · '+comparison.changed.length+' posting changes');
+        el(box,'p','Outstanding '+cash(comparison.from)+' → '+cash(comparison.to));
+        const show=n=>n===null?'Absent':cash(n);
+        for(const row of comparison.changed) el(box,'p','Entry/account '+row.id+' · '+show(row.from)+' → '+show(row.to));
+        el(box,'p','Changes compare submitted evidence. Missing lines do not prove a reversal.');
       }
       for(const issue of d.issues) el(out,'p',issue);
       for(const [label,items] of [['Sales',[d.sale].filter(Boolean)],['Materials',d.materials],['Purchases',d.purchases],

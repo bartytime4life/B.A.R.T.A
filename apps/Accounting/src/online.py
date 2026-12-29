@@ -362,6 +362,10 @@ class Online:
             return self.email_customer(env, key, user, role)
         if path.startswith("/connect/"):
             return self.connect(env, key, path[9:], user, role)
+        if path == "/history/rows":
+            if role != "owner":
+                raise Stop(403, "Only owners can export change history.")
+            return store.audit_rows(key, user, **self.fields(env, "query", "before")), 200, JSON
         if path == "/history":
             return store.history(key, user, self.fields(env, "before")["before"]), 200, JSON
         if path not in ("/team/invite", "/team/email", "/team/cancel", "/team/role", "/team/remove", "/team/two-step",

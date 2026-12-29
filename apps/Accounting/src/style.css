@@ -591,3 +591,8 @@ article .sourceTrail ul {padding-inline-start:1.25rem; line-height:1.6}
   article .amounts td:first-child {grid-area:1/1/2/4}
   article .amounts td:nth-child(n+3) {grid-row:2}
 }
+.controlReview {padding:14px;background:var(--quiet);overflow-wrap:anywhere}
+.controlReview summary {cursor:pointer;font-weight:600}
+.controlReview button {white-space:normal;max-width:100%}
+.controlReview select {max-width:100%;min-height:44px}
+.controlReview summary {padding-block:5px}
