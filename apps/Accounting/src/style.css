@@ -581,3 +581,13 @@ tr,li,.summary,.tiles,.board section{break-inside:avoid}
 .summary{padding:0 0 14px;border:0}
 .tiles button,.board section{box-shadow:none}
 }
+
+article .sourceTrail {margin:.7rem 0; font-size:.9rem; overflow-wrap:anywhere}
+article .sourceTrail summary {cursor:pointer; font-weight:600}
+article .sourceTrail ul {padding-inline-start:1.25rem; line-height:1.6}
+
+@media screen and (max-width:480px) {
+  article .amounts tr {grid-template-columns:repeat(3,minmax(0,1fr));padding-inline:2px}
+  article .amounts td:first-child {grid-area:1/1/2/4}
+  article .amounts td:nth-child(n+3) {grid-row:2}
+}

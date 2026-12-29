@@ -15,6 +15,20 @@ export async function transfer(file,version,post,progress) {
   return post({action:'seal',id});
 }
 
+// Preserve the review gate even when a partial snapshot has plausible totals.
+export function postingTrail(d) {
+  const lines=d.job?.lines??[];
+  let revenue=0n,cost=0n;
+  const rows=lines.map(({entry,code,kind,cents})=>{
+    if(kind==='Revenue') revenue-=BigInt(cents);
+    else cost+=BigInt(cents);
+    return {entry,code,kind,effect:-cents};
+  });
+  const matches=rows.length>0&&d.bookedProfit!=null&&!d.issues.length&&
+    revenue===BigInt(d.job.revenue)&&cost===BigInt(d.job.cost)&&revenue-cost===BigInt(d.bookedProfit);
+  return {rows,matches};
+}
+
 export function orderReview(parent,login,version,refresh) {
   function el(parent,tag,label='') {
     const x=document.createElement(tag);x.textContent=label;parent.append(x);return x;
@@ -67,13 +81,26 @@ export function orderReview(parent,login,version,refresh) {
       const cash=n=>n==null?'Unverified':(n/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
       el(out,'h3',d.state+' · '+d.demand);
       el(out,'p','Gross '+cash(d.face)+' · credits '+cash(d.credits)+' · collected '+cash(d.paid)+' · refunded '+cash(d.refunded));
-      el(out,'p','Outstanding '+cash(d.balance)+' · booked result '+cash(d.bookedProfit));
+      const trail=postingTrail(d);
+      el(out,'p','Outstanding '+cash(d.balance)+' · booked result '+cash(trail.matches?d.bookedProfit:null));
+      if(trail.rows.length) {
+        const detail=el(out,'details');
+        el(detail,'summary','Ledger job #'+d.job.job+' · '+trail.rows.length+' postings · '+d.asOf);
+        el(detail,'p',trail.matches?'Revenue '+cash(d.job.revenue)+' less costs '+cash(d.job.cost)+' = '+cash(d.bookedProfit)
+          :'Review required. These lines are provisional.');
+        el(detail,'p','Each amount shows the effect on profit. Search the same company’s Accounting journal by entry number using All dates.');
+        for(const r of trail.rows) el(detail,'p','#'+r.entry+' · '+r.kind+' · account '+r.code+' · '+cash(r.effect));
+      }
       for(const issue of d.issues) el(out,'p',issue);
       for(const [label,items] of [['Sales',[d.sale].filter(Boolean)],['Materials',d.materials],['Purchases',d.purchases],
         ['Receipts',d.receipts],['Production',d.production.map(r=>r.id)],['Shipments',d.shipments],['Invoices',d.invoices.map(i=>i.invoice)]]) {
         const detail=el(out,'details');el(detail,'summary',label+' · '+(items.join(', ')||'No link'));
         for(const ref of d.refs.filter(r=>items.includes(r.id))) el(detail,'p',ref.owner+' · '+ref.id+' v'+ref.rev+' · '+ref.status+' · '+ref.at);
-        if(label==='Invoices') for(const row of d.invoices) el(detail,'p',row.invoice+' · '+row.payments.map(p=>p.id+(p.reversal?' reversed':'')).join(', '));
+        if(label==='Invoices') for(const row of d.invoices) {
+          el(detail,'p',row.invoice+' · '+cash(row.totalCents)+(row.void?' · void #'+row.void:''));
+          for(const p of row.payments) el(detail,'p','Payment '+p.id+' · '+cash(p.cents)+(p.reversal?' · reversed by #'+p.reversal:''));
+          for(const c of row.credits) el(detail,'p','Credit '+c.id+' · '+cash(c.cents)+(c.refundEntry?' · refund #'+c.refundEntry+' '+cash(c.refund):''));
+        }
       }
       if(!result.recorded) button(out,'Record reviewed evidence',()=>inspect('record',result.token));
     }

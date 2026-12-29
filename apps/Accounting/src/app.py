@@ -233,6 +233,9 @@ def snapshot(db):
                     closed=closed_books.through(db), repeats=repeating.rows(db), bank=bank.waiting(db), estimates=estimating.rows(db), receipts=receipts.rows(db),
                     contacts=contacts.rows(db), tax_rates=tax.rows(db), bill_orders=purchasing.rows(db), invoice_shipments=shipping.rows(db), return_credits=shipping.credits(db),
                     reversals=reversing.rows(db), undone=reversing.undone(db), jobs=jobs.rows(db), budgets=budgets.rows(db), entry_jobs=jobs.assigned(db),
+                    bank_matches=[dict(r) for r in db.execute("""
+                        SELECT m.entry, m.statement, m.row, s.code, s.finished IS NOT NULL finished
+                        FROM bank_matches m JOIN statements s ON s.id=m.statement ORDER BY m.entry,m.statement,m.row""")],
                     emails=mailing.rows(db))
 
 

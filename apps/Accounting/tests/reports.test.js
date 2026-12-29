@@ -75,3 +75,36 @@ test('income by month uses the entries when a date is open, and refuses too many
   assert.deepEqual(monthlyIncome(books,'2027-01-01','2027-02-01').months,[])
   assert.equal(monthlyIncome(books,'0001-01-01').rows,null)
 })
+
+const {sourceIndex,incomeTrail} = require('../src/app.js')
+
+test('profit contributions include corrections, skip transfers and respect the period',()=>{
+  const data={...books, entries:[...books.entries,post('2026-01-30','3','0',125)]}
+  const r=buildReport(data,'2026-01-01','2026-01-31')
+  const {total,effects}=incomeTrail(r)
+  assert.deepEqual([...effects.values()],[2000n,-501n,-125n])
+  assert.equal(total,1374n)
+  assert.equal(total,r.income)
+})
+
+test('same-number documents stay distinct through split and reversed payments',()=>{
+  const doc={kind:'invoice',number:'R1',party:'Sample',total:'450',credits:[],payments:[{id:3,cents:'200'}]}
+  const data={entries:[],jobs:[{id:1,name:'Build'}],receipts:[],estimates:[],
+    documents:[{...doc,id:1,credits:[{id:4,cents:'350',refund_entry:5,refund:'100'}]},
+      {...doc,id:2,kind:'bill',payments:[],void_entry:10},{...doc,id:6,number:'R2'}],
+    invoice_shipments:[{document:1,item:0,shipment:'SH-0001',line:4}],
+    bill_orders:[{document:2,item:1,purchase_order:'PO-1001',line:2}],
+    return_credits:[{credit:4,item:0,quantity:2}],
+    bank_matches:[{entry:3,statement:1,row:2,code:'1000',finished:0}],
+    undone:[{document:6,id:7,reversal:8,cents:'50'}],reversals:[{id:8,entry:7}]}
+  const index=sourceIndex(data,new Map([[1,1]]))
+  const text=id=>index.get(id).flat().join(' ')
+  assert.match(text(1),/Job #1 · Build/)
+  assert.match(text(3),/matched, still open.*invoice R1.*SH-0001 line 4.*invoice R2/)
+  assert.doesNotMatch(text(3),/PO-1001/)
+  assert.match(text(4),/Returned 2/)
+  assert.match(text(5),/Refund \$1.00.*SH-0001/)
+  assert.match(text(8),/Reverses #7.*Reversed allocation \$0.50.*invoice R2/)
+  assert.match(text(10),/Void for bill R1.*PO-1001/)
+  assert.equal(index.has(9),false)
+})
