@@ -145,6 +145,11 @@ test('QuickBooks Online’s own layout: sub-customers, a TOTAL line for stock an
   assert.deepEqual(open.map(q => [q.group, q.choices[0].label]), [['items:nocode', 'Use PUMP'], ['items:nosupplier', 'Use “Supplier not known”']]);
 });
 
+test('the day of a report is read only when it can mean one thing', () => {
+  const read = text => asOf({ rows: [['Ash & Sons'], [text], ['Name']], head: 2 });
+  assert.deepEqual(['As of Apr 3, 2026', 'as of 04/30/2026', 'As of 30/04/2026', 'As of 04/04/2026', 'As of 03/04/2026', 'All Dates'].map(read), ['2026-04-03', '2026-04-30', '2026-04-30', '2026-04-04', null, null]);
+});
+
 test('names above unpaid invoices without a total line replace each other', async () => {
   const [list] = await sheet('Open invoices.csv', [['', 'Date', 'Num', 'Open balance'], ['Birch'], ['Cedar'], ['', '12/01/2026', '1', '10'], ['Dogwood'], ['', '12/01/2026', '2', '10']]);
   assert.deepEqual(check([list], {}, { date: '2026-12-29' }).all.invoices.map(i => i.party), ['Cedar', 'Dogwood']);

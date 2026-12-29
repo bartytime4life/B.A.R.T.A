@@ -168,9 +168,12 @@ export function dateStyle(files) {
 const totals = /^(grand |net )?totals?\b/i;
 // QuickBooks ends a report with the moment it was made, such as “Tuesday, December 29, 2026 07:00 PM GMT”. It is no record.
 export const stamp = row => { const [only, more] = row.filter(Boolean); return !more && /^((accrual|cash) basis\b|\W*(mon|tues|wednes|thurs|fri|satur|sun)day,? .*\d{4}.*\d:\d\d)/i.test(String(only ?? '').trim()); };
-// The day a report says it is for, in the lines above its columns.
+// The day a report says it is for, in the lines above its columns. One that reads two ways, such as 03/04/2026, is left to the person.
 export function asOf({ rows, head }) {
-  for (const row of rows.slice(0, head)) for (const c of row) { const said = /^\s*as of (.+)$/i.exec(c ?? ''), d = said && day(said[1]); if (d) return d; }
+  for (const row of rows.slice(0, head)) for (const c of row) {
+    const said = /^\s*as of (.+)$/i.exec(c ?? '')?.[1], [month, date] = [day(said, 'MDY'), day(said, 'DMY')];
+    if (said && (month || date)) return month && date && month !== date ? null : month ?? date;
+  }
   return null;
 }
 const inactive = /^((not|in)[- ]?active|no|false|archived|discontinued)$/i;

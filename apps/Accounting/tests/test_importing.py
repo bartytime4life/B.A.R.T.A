@@ -168,8 +168,8 @@ billing@example.com,,,,,,
         def kinds(*names):
             rows = "".join(f"{name},1.00,\n" for name in names)
             return [a["kind"] for a in importing.read_accounts("Account name,Debit,Credit\n" + rows)]
-        self.assertEqual(kinds("Equipment Rental", "Repairs:Equipment Repairs", "Bank Service Charges", "Equipment", "Rental Income", "Prepaid Expenses", "Accrued Expenses", "Loan Payable"),
-                         ["Expense", "Expense", "Expense", "Asset", "Revenue", "Asset", "Liability", "Liability"])
+        self.assertEqual(kinds("Equipment Rental", "Repairs:Equipment Repairs", "Bank Service Charges", "Equipment", "Rental Income", "Prepaid Expenses", "Accrued Expenses", "Loan Payable", "Deferred Tax Asset", "Deferred Revenue", "Net Assets"),
+                         ["Expense", "Expense", "Expense", "Asset", "Revenue", "Asset", "Liability", "Liability", "Asset", "Liability", "Equity"])
         self.assertEqual(kinds("Utilities:Telephone", "Truck:Original Cost", "Garden Work:Repairs"), ["Expense", None, None])
         listed = ("Checking", "Savings", "Truck", "Accounts Payable", "Loan Payable", "Opening Balance Equity", "Design income", "Garden Work", "Garden Work:Labor", "Sales", "Odd Jobs", "Cost of Goods Sold", "Automobile", "Insurance", "Sundries")
         found = kinds(*listed)

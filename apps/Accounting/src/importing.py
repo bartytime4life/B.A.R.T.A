@@ -32,7 +32,7 @@ FREE = {"Asset": (1600, 2000), "Liability": (2700, 3000), "Equity": (3300, 3900)
 MOST = {"accounts": 1000, "contacts": 5000, "documents": opening.LIMIT}
 KIND_WORDS = [
     ("Asset", r"prepaid|accumulated"),
-    ("Liability", r"payable|liabilit|accrued|deferred|unearned"),
+    ("Liability", r"payable|liabilit|accrued|deferred (?:revenue|income)|unearned"),
     ("Revenue", r"^(?!.*cost of).*\b(?:income|revenue)$"),
     # Renting or repairing equipment, and what a bank charges, are costs. The words after these would call them assets.
     ("Expense", r"^(?!.*\b(?:income|revenue)\b).*(?:expense|\brentals?\b|\brepairs?\b|\bfees?\b|\bcharges?\b)"),
