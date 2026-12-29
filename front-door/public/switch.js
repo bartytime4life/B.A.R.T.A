@@ -117,8 +117,14 @@ const views = {
 
 const finished = where => { const apps = wanted(); return apps.length > 0 && apps.every(app => state[where].done[app]); };
 function table(done) {
-  return `<div class="scroll"><table><thead><tr><th>Record</th><th class="num">Old system</th><th class="num">B.A.R.T.A</th><th>Result</th></tr></thead><tbody>${compare(result(), done).map(r =>
-    `<tr><td>${esc(r.name)}</td><td class="num">${esc(r.old)}</td><td class="num">${esc(r.now)}</td><td class="${r.good ? 'good' : 'bad'}">${esc(r.note)}</td></tr>`).join('')}</tbody></table></div>`;
+  const rows = compare(result(), done), differences = rows.filter(r => !r.good).length;
+  const summary = !rows.length ? 'No totals to compare yet.' : differences
+    ? `${plural(differences, 'difference')} to review before switching.`
+    : `All ${plural(rows.length, 'comparison')} matched. Check a few records in each app.`;
+  return `<p role="status">${summary}</p>
+    <div class="scroll" tabindex="0" role="region" aria-label="Import comparison">
+    <table aria-label="Imported records and totals"><thead><tr><th scope="col">Record</th><th scope="col" class="num">Old system</th><th scope="col" class="num">B.A.R.T.A</th><th scope="col">Result</th></tr></thead><tbody>${rows.map(r =>
+    `<tr><th scope="row">${esc(r.name)}</th><td class="num">${esc(r.old)}</td><td class="num">${esc(r.now)}</td><td class="${r.good ? 'good' : 'bad'}">${esc(r.note)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function cards(where) {
   const batch = lists(), side = state[where];

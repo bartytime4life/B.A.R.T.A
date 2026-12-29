@@ -317,13 +317,30 @@ export function check(files, answers = {}, { style = 'MDY', date = '9999-12-31' 
     }
   }
   // A name on an item, invoice or bill, tied to the person or business it belongs to.
+  // Rebuild on each review so edits cannot leak between files or businesses. During
+  // linking the contact lists only grow (an answer can add a missing supplier).
+  const indexes = new Map();
+  const leaf = name => loose(name.split(':').at(-1));
   const link = (r, f, kind, code, title) => {
-    const list = alive(kind).filter(p => p.name);
-    const find = n => list.find(p => [p.name, ...(p.also ?? [])].some(x => same(x) === same(n)));
+    if (!indexes.has(kind)) indexes.set(kind, { next: 0, names: new Map(), similar: new Map(), leaves: new Map() });
+    const index = indexes.get(kind);
+    while (index.next < lists[kind].length) {
+      const person = lists[kind][index.next++];
+      if (person.skip || !person.name) continue;
+      for (const name of [person.name, ...(person.also ?? [])]) {
+        const normalized = same(name);
+        if (!index.names.has(normalized)) index.names.set(normalized, person);
+      }
+      const full = loose(person.name), last = leaf(person.name);
+      if (!index.similar.has(full)) index.similar.set(full, person);
+      // A shared sub-customer name cannot identify a single parent.
+      index.leaves.set(last, index.leaves.has(last) ? null : person);
+    }
+    const find = n => index.names.get(same(n));
     const exact = find(r[f]);
     if (exact) { r[f] = exact.name; return; }
-    const one = kinds[kind].one, leaf = n => loose(n.split(':').at(-1)), alone = list.filter(p => leaf(p.name) === leaf(r[f]));
-    const close = list.find(p => loose(p.name) === loose(r[f])) ?? (alone.length === 1 ? alone[0] : undefined);
+    const one = kinds[kind].one;
+    const close = index.similar.get(loose(r[f])) ?? index.leaves.get(leaf(r[f]));
     ask(r, code, title, close ? `The list has ${close.name} instead.` : have[kind] ? `${r[f]} isn’t in your list of ${kinds[kind].name.toLowerCase()}.` : `There is no list of ${kinds[kind].name.toLowerCase()}, so B.A.R.T.A only knows the name.`, [
       ...(close ? [{ id: 'close', label: `Use ${close.name}`, does: () => { r[f] = close.name; } }] : []),
       { id: 'add', label: `Add ${r[f]} as a ${one}`, does: () => { lists[kind].push({ kind, file: r.file, line: r.line, name: r[f], email: '', phone: '', address: '', terms: '', category: '', made: true }); } },
