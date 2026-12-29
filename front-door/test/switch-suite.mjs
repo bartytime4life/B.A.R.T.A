@@ -90,6 +90,16 @@ try {
   assert.equal(first.length, 10);
   assert.equal(await page.locator('#step td.bad').count(), 0);
 
+  const totals = page.getByRole('table', { name: 'Imported records and totals' });
+  assert.equal(await totals.getByRole('rowheader').count(), first.length);
+  await page.getByText('All 10 comparisons matched.', { exact: false }).waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('region', { name: 'Import comparison' }).focus();
+  assert.deepEqual(await read(), first);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await shot('5-practice-phone');
+  await page.setViewportSize({ width: 1280, height: 900 });
+
   // The same lists again.
   for (const [app, words, go] of [['purchasing', 'Everything is already here', 'Send the totals to the guide'], ['accounting', 'Opening balances are already entered', 'Save']]) {
     const again = context.pages().find(p => p.url().includes(app === 'purchasing' ? ':4322' : ':8771'));

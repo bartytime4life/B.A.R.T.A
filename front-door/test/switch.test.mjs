@@ -226,3 +226,33 @@ test('files with the same name in different folders of a ZIP are all kept', asyn
   const pack = zip({ 'customers/Contacts.csv': csv([['Customer', 'Email'], ['Ash', 'a@example.com']]), 'vendors/Contacts.csv': csv([['Vendor', 'Email'], ['Oak', 'o@example.com']]), 'x/Items.csv': csv([['SKU', 'Name'], ['A', 'B']]) });
   assert.deepEqual((await load({ 'all.zip': pack })).map(f => [f.name, f.kind]), [['customers/Contacts.csv', 'customers'], ['vendors/Contacts.csv', 'suppliers'], ['Items.csv', 'items']]);
 });
+
+test('supplier links pick up new answers and never leak into another review', async () => {
+  const rows = await sheet('Items.csv', [
+    ['SKU', 'Name', 'Supplier', 'Cost', 'On hand'],
+    ['A', 'Axle', 'New Mill', '3', '1'],
+    ['B', 'Bolt', 'new mill', '2', '2'],
+  ]);
+  const first = check(rows);
+  const q = first.open.find(q => q.group === 'items:supplier');
+  const reviewed = check(rows, { [q.id]: { choice: 'add' } });
+  assert.deepEqual(reviewed.lists.suppliers.map(p => p.name), ['New Mill']);
+  assert.deepEqual(reviewed.lists.items.map(p => p.supplier), ['New Mill', 'New Mill']);
+  assert.deepEqual(check(rows), first);
+});
+
+test('ambiguous branches need a decision and a combined supplier keeps its alias', async () => {
+  const vendors = await sheet('Vendors.csv', [
+    ['Name', 'Email'], ['North:Shop', 'north@example.org'], ['South:Shop', 'south@example.org'],
+    ['Mill', 'office@example.org'], ['Mill Company', 'office@example.org'],
+  ]);
+  const items = await sheet('Items.csv', [
+    ['SKU', 'Name', 'Supplier', 'Cost', 'On hand'],
+    ['A', 'Axle', 'Shop', '3', '1'], ['B', 'Bolt', 'Mill Company', '2', '2'],
+  ]);
+  const result = check([...vendors, ...items], { 'suppliers:alike': { choice: 'join' } });
+  assert.equal(result.lists.items[1].supplier, 'Mill');
+  const questions = result.open.filter(q => q.group === 'items:supplier');
+  assert.equal(questions.length, 1);
+  assert.ok(!questions[0].choices.some(c => c.id === 'close'));
+});
