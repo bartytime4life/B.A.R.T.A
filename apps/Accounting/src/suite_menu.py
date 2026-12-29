@@ -11,7 +11,7 @@ import socket
 from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent
-PATHS = "/suite-menu.js", "/api/suite-menu"
+PATHS = "/suite-menu.js", "/api/suite-menu", "/api/suite-identity"
 WEB = re.compile(r"https://[^/?#@\s]+|http://127\.0\.0\.1(:\d+)?")
 
 
@@ -20,15 +20,33 @@ def addresses(demo=False, env=os.environ):
     apps = []
     for known in json.loads((HERE / "suite-menu.json").read_text("utf-8")):
         own = None if demo else env.get(f"LEDGER_{known['id'].upper()}_URL")
+        network = json.loads(env.get('BARTA_NETWORK_URLS', '{}')) if env.get('BARTA_NETWORK_ID') else {}
+        configured = network.get(known['id'])
+        if configured and not re.fullmatch(r'http://127\.0\.0\.1:[1-9][0-9]{0,4}', configured):
+            raise ValueError('Configured suite links must stay on this computer')
         url = f"http://127.0.0.1:{known['sample']}{known.get('samplePath', '')}" if demo else f"http://127.0.0.1:{known['port']}"
         if own:
             url = own if WEB.fullmatch(own) else None
+        if configured:
+            url = configured + (known.get("samplePath", "") if demo else "")
         apps.append(dict(id=known["id"], name=known["name"], about=known["about"], url=url, here=known["id"] == "accounting"))
     return apps
 
 
 def is_open(app):
     """None means the app is at another address, so nobody can tell from here."""
+    if os.environ.get("BARTA_NETWORK_ID") and app["url"]:
+        from urllib.request import build_opener, ProxyHandler
+        try:
+            # Avoid environment proxies and never probe a team address here.
+            place = urlsplit(app["url"])
+            if place.hostname != "127.0.0.1":
+                return False
+            with build_opener(ProxyHandler({})).open(f"http://127.0.0.1:{place.port}/api/suite-identity", timeout=0.6) as reply:
+                value = json.load(reply)
+            return value.get("installation") == os.environ["BARTA_NETWORK_ID"] and value.get("app") == app["id"]
+        except (OSError, ValueError):
+            return False
     if app["here"]:
         return True
     if not app["url"]:
@@ -76,6 +94,8 @@ def answer(path, site, demo=False, shared=False):
     """The body, status and type for one of PATHS. `site` is the Sec-Fetch-Site header."""
     if site not in (None, "same-origin", "none"):
         return b"Not allowed from another page.", 403, "text/plain"
+    if path == "/api/suite-identity":
+        return json.dumps({"app": "accounting", "installation": os.environ.get("BARTA_NETWORK_ID")}).encode(), 200, "application/json"
     if shared:
         apps = [] if demo else shared_apps()
         if path == "/suite-menu.js":
@@ -87,4 +107,4 @@ def answer(path, site, demo=False, shared=False):
         return (HERE / "suite-menu.js").read_bytes(), 200, "text/javascript"
     apps = addresses(demo)
     with ThreadPoolExecutor(len(apps)) as pool:
-        return json.dumps({"apps": [dict(app, open=state) for app, state in zip(apps, pool.map(is_open, apps))]}).encode(), 200, "application/json"
+        return json.dumps({"apps": [dict(app, open=state) for app, state in zip(apps, pool.map(is_open, apps))], "installation": os.environ.get("BARTA_NETWORK_ID")}).encode(), 200, "application/json"
