@@ -41,6 +41,23 @@ The command runs Central's existing verification and checks the inventory for th
 
 Exit 0 means the inventory checks passed. The decision stays HOLD. A file in the outbox or Portal folder alone cannot prove that it belongs to the expected shipment or employee. Check the records in the table, both Ledger modes, isolation, recovery scenarios and human sign-off separately. This source tool does not change scheduled backups or installed software.
 
+### Read the evidence
+
+Add `--summary` for a short checklist. The default JSON includes a row for every product. Supply `--revision <commit>` from your build receipt. That label is operator supplied. Compare the archive hash separately. The report omits customer names, shipment IDs, picture contents and local installation paths.
+
+- Installation and version flags describe the archived updater registration. Helpdesk and Marketing share the B.A.R.T.A launcher entry. A source registration describes the backup configuration at capture. Central's own settings have no separate source entry.
+- A verified copy means the selected file passed archive checks. For Accounting the row identifies the directory database. The additional inventory check requires a book. Still reconcile both Ledger modes and actual journal totals.
+- For Employee Portal, use an entry with an attached picture. The check links item data to file metadata and verifies the upload size and image signature. Open the expected picture on the isolated host to confirm its identity and contents.
+- Keep a shipped order in the exercise. Shipping checks the site, manifest, shipment batches, recorded bytes, hashes, publisher journal and current shipped lines. Confirm the expected order and recipient separately.
+- Older manifests without a project list use Central's seven original project names. Missing evidence remains visible. A partial archive can still support individual recovery.
+- Restore and human sign-off remain unknown in this report. Record them separately after a fresh restore. Keep HOLD until every gate above has evidence.
+
+### Replay the offline exercise
+
+From the repository root with Node 24 and Python 3.12 or newer, run `python release/recovery_records.py`. Save stdout privately as JSON. CI supplies the checkout revision through `GITHUB_SHA`. This exercise uses a new temporary tree and no installed apps, network services or scheduled tasks.
+
+The exercise uses a minimal Shipping database and the real publisher, Portal store and file metadata, and a Workflow board with an assigned task. It unpacks into a new folder, removes one publication there, and retries twice. It checks the batch digest, picture bytes, task identity, assignment and history. Only these three fixture stores receive a restore flag in the exercise output. The other rows remain unknown. This test does not enter orders through the UI, issue invoices, authorize payments or complete Windows acceptance.
+
 ## Source references
 
 - [Central README](../README.md), [live inventory](../live.py), [archive validation](../backup.py)
