@@ -24,7 +24,7 @@ function card(title,desc){
 function table(parent,headers,rows){
   if(!rows.length){node(parent,"p","No entries yet.");return}
   const t=node(node(parent,"div","","scroll"),"table"),head=node(t,"tr");
-  headers.forEach(h=>node(head,"th",h));
+  headers.forEach(h=>node(head,"th",h).scope="col");
   for(const row of rows){
     const tr=node(t,"tr");
     for(const v of row){

@@ -94,3 +94,12 @@ test('Workflow checks site, sends minimal record once and logs out',async t=>{
   assert.equal(logouts,2)
   assert.equal(s.read().rows[0].task,123)
 })
+
+// Browsers request an icon automatically; absence must not create a console error.
+test('browser icon request has no error or response body',async t=>{
+  const store=memory(t)
+  const url=await listen(t,serve(store,true))
+  const response=await fetch(url+'/favicon.ico')
+  assert.equal(response.status,204)
+  assert.equal(await response.text(),'')
+})
