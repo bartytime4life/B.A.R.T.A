@@ -622,6 +622,8 @@ try {
   const firstCase = (await state(p)).db.tower.cases.find((c) => !c.closed);
   assert.ok(firstCase);
   await click(p, "Control tower");
+  // The desk checks for changes every 1.3 seconds, and a claim made on an older copy is refused.
+  await desk.reload();
   await desk.locator("#towerPanel summary").click();
   await click(desk, "Claim " + firstCase.id);
   await p
