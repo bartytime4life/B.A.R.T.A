@@ -17,6 +17,7 @@ import sys
 import tempfile
 import time
 import webbrowser
+from _thread import interrupt_main
 from contextlib import closing
 from pathlib import Path
 from threading import Thread
@@ -71,10 +72,12 @@ class Demo:
         return self.site(env, start)
 
 
-def clear(port):
-    """Delete what a demo left behind when its window was closed. One that is still starting is newer than ten minutes."""
+def clear(port, age=600):
+    """Delete what a demo left behind when its window was closed. One that is still starting is newer than ten minutes.
+
+    Practice books can hold someone's own lists, so those go at once."""
     for left in Path(tempfile.gettempdir()).glob(f"ledger-demo-{port}-*"):
-        if time.time() - left.stat().st_mtime > 600:
+        if time.time() - left.stat().st_mtime > age:
             shutil.rmtree(left, ignore_errors=True)
 
 
@@ -82,6 +85,7 @@ def main():
     ask = argparse.ArgumentParser(description="Open Ledger on the books of a made-up company.")
     ask.add_argument("--port", type=int)
     ask.add_argument("--practice", action="store_true", help="open empty books to try an import in")
+    ask.add_argument("--tied", action="store_true", help="stop when the program that started this ends")
     ask.add_argument("--no-browser", action="store_true", help="only print the address")
     choice = ask.parse_args()
     choice.port = choice.port or (8771 if choice.practice else 8770)
@@ -91,7 +95,7 @@ def main():
         address = f"http://127.0.0.1:{choice.port}/demo"
         print(f"The demo is already open at {address}")
         return choice.no_browser or webbrowser.open(address)
-    clear(choice.port)
+    clear(choice.port, 0 if choice.practice else 600)
     print("Making empty books to practice in." if choice.practice else "Making two years of books for a made-up company. This takes a few seconds.", flush=True)
     with tempfile.TemporaryDirectory(prefix=f"ledger-demo-{choice.port}-", ignore_cleanup_errors=True) as folder:
         demo = Demo(Path(folder), choice.port, choice.practice)
@@ -100,6 +104,8 @@ def main():
         print(f"\nOpen {address}\nPress Ctrl+C in this window to stop the demo and delete everything in it.", flush=True)
         if not choice.no_browser:
             Thread(target=webbrowser.open, args=(address,), daemon=True).start()
+        if choice.tied:  # That program holds the other end of the input.
+            Thread(target=lambda: (sys.stdin.buffer.read(), interrupt_main()), daemon=True).start()
         try:
             server.run()
         except KeyboardInterrupt:

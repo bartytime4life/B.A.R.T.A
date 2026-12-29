@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
+import { readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Supervisor } from '../lib/supervisor.mjs';
 import { buildServer } from '../server.mjs';
@@ -13,7 +15,7 @@ const { chromium } = (() => { try { return need('playwright-core'); } catch { re
 const supervisor = new Supervisor({ demo: true }), server = buildServer(supervisor).listen(0, '127.0.0.1');
 await once(server, 'listening');
 const browser = await chromium.launch(process.env.CI ? { channel: 'chrome' } : {});
-const errors = [];
+const errors = [], leftovers = () => readdirSync(tmpdir()).filter(f => /^(ledger-demo-8771|purchasing-sample)-/.test(f)), already = leftovers();
 try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } }), page = await context.newPage();
   context.setDefaultTimeout(12_000);
@@ -136,3 +138,5 @@ try {
   server.close();
   server.closeAllConnections();
 }
+assert.deepEqual(leftovers().filter(f => !already.includes(f)), []);
+console.log('✓ the practice copies left no records behind');

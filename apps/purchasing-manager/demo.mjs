@@ -94,6 +94,9 @@ openSample(
 process.on("exit", () => rmSync(root, { recursive: true, force: true }));
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"])
   process.on(signal, () => process.exit());
+// B.A.R.T.A holds the other end. Once it is gone, this copy goes too.
+if (process.argv.includes("--tied"))
+  process.stdin.on("close", () => process.exit()).resume();
 
 console.log(
   place.name + ", for trying things. Changes are gone when you stop it.",
