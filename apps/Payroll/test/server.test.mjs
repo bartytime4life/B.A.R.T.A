@@ -222,6 +222,17 @@ test('a recovery code lets the only owner back in, once, and nobody without it',
   await stranger({action:'recover',login:'olive',code,password:'yet another password'},401)
   assert.equal((await stranger({action:'login',login:'olive',password:next})).user.login,'olive')
 })
+test('account changes are kept in the history after the clock is set back',async t=>{
+  const store=openStore(), owner=client(await listen(t,serve(store,false)))
+  await owner({action:'setup',login:'olive',password})
+  // The last entry was made while this computer's clock was six hours fast.
+  store.db.prepare('INSERT INTO activity VALUES(1,?,?,?,?)').run(new Date(Date.now()+6*3600_000).toISOString(),'olive','settings','')
+  store.db.exec('UPDATE revision SET value=1')
+  assert.ok((await owner({action:'recovery',current:password})).code)
+  const {activity,team}=await owner({action:'invite',login:'helper',password,role:'preparer'})
+  assert.equal(team.length,2)
+  assert.deepEqual(activity.map(a=>a.action),['invite','recovery','settings'])
+})
 test('turning an owner off cancels their recovery code',async t=>{
   const url=await listen(t,serve(openStore(),false)), [owner,second,stranger]=Array.from({length:3},()=>client(url))
   await owner({action:'setup',login:'olive',password})

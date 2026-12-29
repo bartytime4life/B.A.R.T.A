@@ -295,13 +295,19 @@ test('the sample works on any day',()=>{
   }
 })
 
-test('a large backwards clock step stops a write without advancing the version',t=>{
+test('a clock set back keeps the order and never locks Payroll',t=>{
   const now=Date.UTC(2027,2,31)
   t.mock.timers.enable({apis:['Date'],now})
-  const {store,act}=shop()
+  const {store,act,start,hours}=shop()
   t.after(()=>store.close())
-  const before=store.read().version
-  t.mock.timers.setTime(now-60000)
-  assert.throws(()=>act('employee',{name:'Test Clerk',number:'33'}),/system clock/)
-  assert.equal(store.read().version,before)
+  t.mock.timers.setTime(now-6*3600_000)
+  const run=start()
+  hours(run)
+  act('submit',{run})
+  // Pay entered while the clock was fast still counts as a change to check.
+  assert.throws(()=>act('approve',{run},'pat'),/someone else/)
+  assert.equal(act('approve',{run},'boss').runs[0].status,'approved')
+  const times=store.read().activity.map(a=>a.at)
+  assert.deepEqual(times,times.toSorted().toReversed())
+  assert.equal(new Set(times).size,times.length)
 })
