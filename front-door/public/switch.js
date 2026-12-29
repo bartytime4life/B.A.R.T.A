@@ -38,15 +38,16 @@ const views = {
     <div class="foot">${button('next', 'I have my files', 'primary')}</div>`,
 
   2: () => {
-    const guess = dateStyle(used()), aside = state.files.filter(f => f.kind === 'private');
+    const guess = dateStyle(used()), aside = state.files.filter(f => f.kind === 'private'), past = state.files.filter(f => f.kind === 'history');
     const ready = used().length && state.date && state.files.every(f => f.kind);
     return `<h2>Drop in your files</h2><p>They stay on this PC. Nothing is uploaded, and nothing is imported yet.</p>
     <div class="drop" id="drop"><input type="file" id="pick" multiple accept=".csv,.xlsx,.zip,.txt"><label for="pick"><strong>Drop CSV, Excel or ZIP files here</strong><br>or choose them from a folder</label></div>
     ${state.problem ? `<p class="alert" role="alert">${esc(state.problem)}</p>` : ''}
     ${state.files.length ? `<div class="scroll files"><table><thead><tr><th>File</th><th>Looks like</th><th class="num">Rows</th><th></th></tr></thead><tbody>${state.files.map((f, i) => `<tr><td>${esc(f.name)}${f.sheet ? `<br><span class="dim">${esc(f.sheet)}</span>` : ''}</td>
-      <td>${f.kind === 'private' ? 'Set aside' : `<select data-do="kind" data-i="${i}" aria-label="What ${esc(f.name)} holds"><option value="">Choose…</option>${order.map(k => `<option value="${k}" ${k === f.kind ? 'selected' : ''}>${kinds[k].name}</option>`).join('')}<option value="none" ${f.kind === 'none' ? 'selected' : ''}>Something else, leave it out</option></select>`}</td>
+      <td>${f.kind === 'private' ? 'Set aside' : `<select data-do="kind" data-i="${i}" aria-label="What ${esc(f.name)} holds"><option value="">Choose…</option>${order.map(k => `<option value="${k}" ${k === f.kind ? 'selected' : ''}>${kinds[k].name}</option>`).join('')}<option value="history" ${f.kind === 'history' ? 'selected' : ''}>Past transactions, not used</option><option value="none" ${f.kind === 'none' ? 'selected' : ''}>Something else, leave it out</option></select>`}</td>
       <td class="num">${Math.max(0, f.rows.slice(f.head + 1).filter(r => r.some(Boolean)).length).toLocaleString('en-US')}</td><td>${button('remove', 'Remove', '', `data-i="${i}" aria-label="Remove ${esc(f.name)}"`)}</td></tr>`).join('')}</tbody></table></div>` : ''}
     ${aside.length ? `<p class="notice"><strong>${esc(aside.map(f => f.name).join(', '))} ${aside.length > 1 ? 'were' : 'was'} set aside.</strong> It looks like pay, health or injury records. This guide doesn’t bring those in, and nothing from ${aside.length > 1 ? 'these files' : 'this file'} is used.</p>` : ''}
+    ${past.length ? `<div class="notice"><strong>${esc(past.map(f => f.name).join(', '))} ${past.length > 1 ? 'hold' : 'holds'} past transactions, so nothing from ${past.length > 1 ? 'them' : 'it'} is used.</strong> B.A.R.T.A starts from your lists and from what each account held on one day. Keep this file with your old records, and export these instead:<ul>${state.system.steps.slice(state.system.link ? 1 : 0).map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>` : ''}
     ${used().length ? `<div class="fields"><label>The reports are as of the end of<input type="date" data-do="date" max="${today()}" value="${state.date ?? ''}"></label>
       <label>Dates look like<select data-do="style"><option value="MDY" ${style() === 'MDY' ? 'selected' : ''}>12/31/2026 (month first)</option><option value="DMY" ${style() === 'DMY' ? 'selected' : ''}>31/12/2026 (day first)</option></select></label></div>
       ${!guess.sure && used().some(f => ['invoices', 'bills'].includes(f.kind)) ? '<p class="dim">Check the date order. These files alone don’t settle it.</p>' : ''}` : ''}
@@ -160,7 +161,7 @@ async function add(chosen) {
       for (const found of await readFile(file.name, new Uint8Array(await file.arrayBuffer()))) {
         const { kind, head } = recognize(found);
         // A private file is only named here. Its rows are let go at once.
-        const kept = kind === 'private' ? { ...found, rows: [], kind, head: 0, map: {} } : { ...found, kind, head, map: kind ? match(kind, found.rows, head) : {} };
+        const kept = kind === 'private' ? { ...found, rows: [], kind, head: 0, map: {} } : { ...found, kind, head, map: kinds[kind] ? match(kind, found.rows, head) : {} };
         const twin = state.files.findIndex(f => f.name === found.name && f.sheet === found.sheet);
         if (twin >= 0) state.files[twin] = kept; else state.files.push(kept);
       }

@@ -8,6 +8,7 @@ import { batches, cents, check, compare, dateStyle, day, match, recognize } from
 import { systems } from '../public/switch-systems.js';
 import { buildServer } from '../server.mjs';
 import { answers, csv, date, files, mistakes, truth, workbook, zip } from './fixtures/workshop.mjs';
+import * as riverbend from './fixtures/riverbend.mjs';
 
 async function load(given = files()) {
   const found = [];
@@ -139,4 +140,43 @@ test('the server gives out the guide and starts only the practice copies', async
   assert.equal((await fetch(at + '/api/practice/start', { method: 'POST', headers: { Origin: at } })).status, 200);
   assert.deepEqual(calls, ['start']);
   assert.deepEqual(practiceApps.map(a => a.sample.port), [4322, 8771]);
+});
+
+test('an account called Payroll or Wages does not make a file private, and pay files still are', () => {
+  const kind = rows => recognize({ name: 'report.csv', sheet: '', rows }).kind;
+  assert.equal(kind([['Trial Balance'], [], ['', 'Debit', 'Credit'], ['Checking', '100', ''], ['Payroll Expenses', '50', ''], ['Rent', '10', ''], ['Sales', '', '160']]), 'accounts');
+  assert.equal(kind([['', 'Debit', 'Credit'], ['Checking', '100', ''], ['Wages', '50', ''], ['Sales', '', '150']]), 'accounts');
+  assert.equal(kind([['Account', 'Type', 'Debit', 'Credit'], ['Wages', 'Expense', '50', ''], ['Sales', 'Income', '', '50']]), 'accounts');
+  assert.equal(kind([['Payroll summary'], ['Name', 'Hours', 'Total'], ['A', '4', '9']]), 'private');
+  assert.equal(kind([['Name', 'Email', 'Hourly rate'], ['A', 'a@example.com', '9']]), 'private');
+});
+
+test('past transactions are named as such, not taken for balances or pay', () => {
+  const kind = rows => recognize({ name: 'export.csv', sheet: '', rows }).kind;
+  assert.equal(kind([['Date', 'Transaction Type', 'Num', 'Posting', 'Name', 'Memo/Description', 'Account', 'Split', 'Amount', 'Balance'],
+    ['12/01/2026', 'Deposit', '', 'Yes', 'Harbor Street Cafe', 'Retainer', 'Checking', 'Accounts Receivable', '450.00', '1825.00'],
+    ['12/15/2026', 'Payroll Check', 'DD-9', 'Yes', 'Payroll Clearing', 'Payroll run', 'Payroll Expenses', 'Checking', '-412.00', '1413.00'],
+    ['12/18/2026', 'Payment', '', 'Yes', 'Juniper Street Cafe', 'Part payment', 'Checking', 'Accounts Receivable', '160.00', '1573.00']]), 'history');
+  assert.equal(kind([['Journal'], ['Date', 'Transaction type', 'Num', 'Name', 'Account', 'Debit', 'Credit'], ['12/01/2026', 'Invoice', '1', 'A', 'Sales', '', '5']]), 'history');
+});
+
+test('a second business, in Excel files with the column names of Intuit’s help and amounts nobody has worked out', async () => {
+  const list = await load(riverbend.files()), given = {}, { truth: t, date } = riverbend;
+  assert.deepEqual(list.map(f => f.kind), ['accounts', 'customers', 'suppliers', 'items', 'invoices', 'bills']);
+  const first = check(list, given, { date });
+  assert.deepEqual(first.open.map(q => q.group).sort(), ['customers:twice', 'items:negative', 'items:nocost']);
+  const reply = { 'customers:twice': { choice: 'join' }, 'items:negative': { choice: 'enter', value: '12' }, 'items:nocost': { choice: 'enter', value: '5.00' } };
+  for (const q of first.open) given[q.id] = reply[q.group];
+  const { open, lists, sums } = check(list, given, { date });
+  assert.deepEqual(open, []);
+  assert.deepEqual([lists.customers.length, lists.suppliers.length, lists.items.length, lists.invoices.length, lists.bills.length], [t.customers, t.suppliers, t.items, t.invoices, t.bills]);
+  assert.deepEqual([sums.invoices, sums.bills, sums.bank, sums.stock, sums.out], [t.receivable, t.payable, t.bank, 255630, 0]);
+  assert.match(JSON.stringify(lists.customers[0]), /12 Creek Rd.*Salem.*OR.*97301/);
+});
+
+test('formulas that Excel has not worked out never read as zero', async () => {
+  const read = async rows => (await readFile('a.xlsx', new Uint8Array(workbook(rows))))[0].rows;
+  assert.deepEqual(await read([['A', { f: '1200.50' }], ['B', { f: '-(B1)+3' }], ['All', { f: 'SUM(B1:B2)' }]]), [['A', '1200.5'], ['B', '-1197.5'], ['All', '3']]);
+  await assert.rejects(read([['A', { f: 'VLOOKUP(1,C1:D9,2)' }]]), /Enable Editing/);
+  await assert.rejects(read([['A', { f: 'B1+1' }]]), /Enable Editing/);
 });

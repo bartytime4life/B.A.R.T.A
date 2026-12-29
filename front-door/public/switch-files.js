@@ -88,6 +88,53 @@ function day(serial, from1904) {
   return new Date(time).toISOString().slice(0, 10);
 }
 
+// Some systems save amounts as formulas and leave the working out to Excel, so until someone opens and saves the
+// file every amount in it reads 0. This works out plain numbers, sums and differences. Anything else gives null.
+function worker(rows, formulas) {
+  const known = new Map(), busy = new Set();
+  const cell = ref => {
+    const [, letters, row] = /^([A-Z]+)(\d+)$/.exec(ref), at = `${row}:${column(letters)}`;
+    if (!formulas.has(at)) { const v = rows[row - 1]?.[column(letters)] ?? ''; return v === '' ? 0 : Number(v); }
+    if (known.has(at)) return known.get(at);
+    if (busy.has(at)) return NaN;
+    busy.add(at);
+    const n = sum(formulas.get(at));
+    busy.delete(at);
+    known.set(at, n);
+    return n;
+  };
+  const sum = text => {
+    const parts = text.replace(/[$\s]/g, '').toUpperCase().match(/SUM\(|[A-Z]+\d+:[A-Z]+\d+|[A-Z]+\d+|\d+\.?\d*|\.\d+|[-+(),]|./g) ?? [];
+    let i = 0, depth = 0;
+    const one = () => {
+      const t = parts[i++];
+      if (t === '-') return -one();
+      if (t === '+') return one();
+      if (/^[\d.]/.test(t ?? '')) return Number(t);
+      if (/^[A-Z]+\d+$/.test(t ?? '')) return cell(t);
+      if ((t !== '(' && t !== 'SUM(') || ++depth > 200) return NaN;
+      let n = 0;
+      do {
+        const range = t === 'SUM(' && /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(parts[i] ?? '');
+        if (!range) { n += all(); continue; }
+        i++;
+        const [a, b] = [column(range[1]), column(range[3])], [from, to] = [Number(range[2]), Math.min(Number(range[4]), rows.length)];
+        for (let r = from; r <= to; r++) for (let c = a; c <= Math.min(b, most.columns); c++) {
+          const v = formulas.has(`${r}:${c}`) || Number.isFinite(Number(rows[r - 1]?.[c] ?? '')) ? cell(letters(c) + r) : 0;
+          n += v;
+        }
+      } while (t === 'SUM(' && parts[i] === ',' && ++i);
+      depth--;
+      return parts[i++] === ')' ? n : NaN;
+    };
+    const all = () => { let n = one(); while (parts[i] === '+' || parts[i] === '-') n += parts[i++] === '-' ? -one() : one(); return n; };
+    const n = all();
+    return i === parts.length ? n : NaN;
+  };
+  return at => { const [row, c] = at.split(':'), n = cell(letters(Number(c)) + row); return Number.isFinite(n) ? n : null; };
+}
+const letters = n => (n > 25 ? letters(Math.floor(n / 26) - 1) : '') + String.fromCharCode(65 + n % 26);
+
 async function workbook(files) {
   const read = async path => files.has(path) ? new TextDecoder().decode(await files.get(path)()) : '';
   const book = await read('xl/workbook.xml'), links = await read('xl/_rels/workbook.xml.rels');
@@ -106,8 +153,8 @@ async function workbook(files) {
     const link = [...tags(links, 'Relationship')].find(r => attribute(r[1], 'Id') === id);
     if (!link) continue;
     const target = attribute(link[1], 'Target'), path = target[0] === '/' ? target.slice(1) : 'xl/' + target;
-    const rows = [];
-    let count = 0;
+    const rows = [], formulas = new Map();
+    let count = 0, worked = false;
     for (const row of tags(await read(path), 'row')) {
       if (++count > most.rows) throw Error(`A sheet in this file has more than ${most.rows.toLocaleString('en-US')} rows.`);
       const at = Number(attribute(row[1] ?? '', 'r')) || rows.length + 1, cells = [];
@@ -115,6 +162,11 @@ async function workbook(files) {
         const ref = attribute(c[1] ?? '', 'r'), n = ref ? column(ref) : cells.length;
         if (n >= most.columns) continue;
         const type = attribute(c[1] ?? '', 't'), value = plain([...tags(c[2] ?? '', 'v')][0]?.[2] ?? '');
+        const formula = plain([...tags(c[2] ?? '', 'f')][0]?.[2] ?? '');
+        if (formula && type !== 'str' && type !== 'b' && type !== 'e') {
+          formulas.set(`${at}:${n}`, formula);
+          if (Number(value)) worked = true;
+        }
         const format = formats[attribute(c[1] ?? '', 's') ?? 0] ?? {};
         let shown = value;
         if (type === 's') shown = strings[value] ?? '';
@@ -135,6 +187,15 @@ async function workbook(files) {
       }
       if (at <= most.rows) while (rows.length < at - 1) rows.push([]);
       rows.push(cells);
+    }
+    // Once one formula has a result, Excel has worked them all out and the zeros are real.
+    if (formulas.size && !worked) {
+      const work = worker(rows.map(r => [...r]), formulas);
+      for (const at of formulas.keys()) {
+        const [row, c] = at.split(':'), n = work(at);
+        if (n === null) throw Error('The amounts in this workbook are not worked out yet, so they would all read 0. Open it in Excel, choose Enable Editing, save it, and add it again.');
+        rows[row - 1][c] = String(Number(n.toPrecision(15)));
+      }
     }
     if (rows.some(r => r.some(Boolean))) sheets.push({ sheet: attribute(sheet[1], 'name') ?? '', rows });
   }

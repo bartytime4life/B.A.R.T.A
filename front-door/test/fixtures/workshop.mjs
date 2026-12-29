@@ -84,9 +84,10 @@ export function zip(files) {
   end.writeUInt32LE(0x06054b50); end.writeUInt16LE(n, 8); end.writeUInt16LE(n, 10); end.writeUInt32LE(directory.length, 12); end.writeUInt32LE(at, 16);
   return Buffer.concat([...parts, directory, end]);
 }
-// A small workbook. A cell is text, a number, or {v: number, s: style} with style 1 for a date and 2 for six digits.
+// A small workbook. A cell is text, a number, or {v: number, s: style} with style 1 for a date and 2 for six digits,
+// or {f: formula} for one that hasn't been worked out.
 export function workbook(rows) {
-  const cell = (v, r, c) => v === '' ? '' : typeof v === 'object' ? `<c r="${letter(c)}${r}" s="${v.s}"><v>${v.v}</v></c>` : typeof v === 'number' ? `<c r="${letter(c)}${r}"><v>${v}</v></c>` : `<c r="${letter(c)}${r}" t="inlineStr"><is><t>${xml(v)}</t></is></c>`;
+  const cell = (v, r, c) => v === '' ? '' : v.f ? `<c r="${letter(c)}${r}"><f>${xml(v.f)}</f><v>0</v></c>` : typeof v === 'object' ? `<c r="${letter(c)}${r}" s="${v.s}"><v>${v.v}</v></c>` : typeof v === 'number' ? `<c r="${letter(c)}${r}"><v>${v}</v></c>` : `<c r="${letter(c)}${r}" t="inlineStr"><is><t>${xml(v)}</t></is></c>`;
   return zip({
     'xl/workbook.xml': '<workbook xmlns:r="x"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>',
     'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',

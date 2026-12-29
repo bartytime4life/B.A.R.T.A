@@ -500,9 +500,9 @@ def read_unpaid(raw, kind, order):
 NAMES = ("display name", "customer full name", "vendor full name", "supplier full name", "customer name", "vendor name", "supplier name",
          "customer", "vendor", "supplier")
 COMPANY = ("company name", "company", "organization")
-ADDRESS = (("street address", "billing street", "street", "address line 1", "address 1"), ("address line 2", "address 2"),
-           ("city", "town", "billing city"), ("state", "province", "county", "region", "billing state"),
-           ("zip", "zip code", "postal code", "postcode", "billing zip"), ("country", "billing country"))
+ADDRESS = (("street address", "billing street", "bill street", "street", "address line 1", "address 1"), ("address line 2", "address 2"),
+           ("city", "town", "billing city", "bill city"), ("state", "province", "county", "region", "billing state", "bill state"),
+           ("zip", "zip code", "postal code", "postcode", "billing zip", "bill zip"), ("country", "billing country", "bill country"))
 
 
 def read_contacts(raw, kind):

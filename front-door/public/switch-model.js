@@ -11,7 +11,7 @@ const party = who => [
   { id: 'name', label: 'Name', needed: true, names: ['display name', `${who} full name`, `${who} name`, 'supplier full name', 'supplier name', who, 'supplier', 'name', 'company name', 'company', 'organization', 'contact name', 'client', 'full name'] },
   { id: 'email', label: 'Email', names: ['email', 'email address', 'emailaddress', 'main email', 'e mail'] },
   { id: 'phone', label: 'Phone', names: ['phone', 'phone number', 'phone numbers', 'main phone', 'telephone', 'mobile', 'work phone'] },
-  { id: 'address', label: 'Address', many: true, names: ['billing address', 'bill address', 'address', 'street address', 'billing street', 'street', 'address line 1', 'address 1', 'address line 2', 'address 2', 'city', 'town', 'billing city', 'state', 'province', 'county', 'region', 'billing state', 'zip', 'zip code', 'postal code', 'postcode', 'billing zip', 'country', 'billing country', ...[1, 2, 3, 4, 5].flatMap(n => [`bill to ${n}`, `bill from ${n}`])] },
+  { id: 'address', label: 'Address', many: true, names: ['billing address', 'bill address', 'address', 'street address', 'bill street', 'bill city', 'bill state', 'bill zip', 'bill country', 'billing street', 'street', 'address line 1', 'address 1', 'address line 2', 'address 2', 'city', 'town', 'billing city', 'state', 'province', 'county', 'region', 'billing state', 'zip', 'zip code', 'postal code', 'postcode', 'billing zip', 'country', 'billing country', ...[1, 2, 3, 4, 5].flatMap(n => [`bill to ${n}`, `bill from ${n}`])] },
   { id: 'terms', label: 'Payment terms', names: ['payment terms', 'terms', 'term'] },
   { id: 'active', label: 'Active or not', names: ['active status', 'active', 'status'] },
 ];
@@ -54,16 +54,22 @@ export const order = ['accounts', 'customers', 'suppliers', 'items', 'invoices',
 const pay = /^(ssn|social security( number)?|(gross|net|regular|hourly|annual) (pay|wages?|salary|rate)|pay rate|hourly rate|salary|wages?|date of birth|birth date|dob|routing number|bank account( number)?|injury|diagnosis)$/;
 
 // Which kind of list a sheet is, and the row its headings are on. A file of private records is only named, never used.
+// Past transactions are 'history': the guide says what to export instead.
 export function recognize({ name, sheet, rows }) {
-  const label = `${name} ${sheet}`;
+  const label = `${name} ${sheet}`, filled = row => row.filter(c => key(c)).length;
+  // Only what stands above the first row of columns is a title. Further down, “Payroll” or “Wages” is just an account.
+  const top = rows.findIndex(row => filled(row) > 1), title = key(label + ' ' + rows.slice(0, Math.max(top, 0)).flat().join(' '));
   let best = { kind: null, head: 0, score: 0 };
   for (let i = 0; i < Math.min(rows.length, 30); i++) {
     const heads = rows[i].map(key);
     if (heads.filter(Boolean).length < 2) continue;
     const has = list => list.some(h => heads.includes(h));
-    const title = key(label + ' ' + rows.slice(0, i).flat().join(' '));
-    if (heads.some(h => pay.test(h)) || (/\b(payroll|employees?|pay stubs?|injur\w*)\b/.test(title) && !has(['open balance', 'debit'])))
+    const headings = !best.kind && !rows[i].some(c => /^[^\p{L}]*\d[^\p{L}]*$/u.test(c ?? ''));
+    if (headings && heads.some(h => pay.test(h)) || (i === top && /\b(payroll|employees?|pay stubs?|injur\w*)\b/.test(title) && !has(['open balance', 'debit'])))
       return { kind: 'private', head: i, score: 9 };
+    // A trial balance or a list of open invoices never has both a date and an account on each row.
+    if (headings && has(['date', 'transaction date']) && has(['split', 'posting', 'account', 'account name', 'distribution account']) && has(['amount', 'debit']) && !has(['open balance']))
+      return { kind: 'history', head: i, score: 9 };
     const find = kind => kinds[kind].fields.filter(f => has(f.names)).length;
     const field = (kind, id) => has(kinds[kind].fields.find(f => f.id === id).names);
     const options = [];
