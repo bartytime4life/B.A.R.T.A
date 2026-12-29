@@ -12,6 +12,69 @@ from build import APPS, BASE, build
 from updater import FRONT_DOOR
 
 
+APP_IDS = {
+    'Operations': 'operations', 'Sales': 'sales', 'Purchasing Manager': 'purchasing',
+    'Accounting': 'accounting', 'Shipping & Receiving': 'shipping', 'Workflow': 'workflow',
+    'Production-demand-desk': 'desk', 'Maintenance': 'maintenance', 'Compliance & Safety': 'safety',
+    'Continuing Education & Training': 'training', 'Payroll': 'payroll',
+    'Employee Portal': 'portal', 'Product Support': 'support',
+}
+
+
+def expected_links(root, front, shell):
+    """Independent contract for a clean package, including legacy builds without the launcher."""
+    central = 'Central-storage-backup'
+    assert set(APPS) == {*APP_IDS, central}
+    names = {central: 'Central Storage Backup', 'Production-demand-desk': 'Production Demand Desk'}
+    prefix = '-NoProfile -ExecutionPolicy RemoteSigned -File '
+    expected = {'Connect the apps': (root, shell, prefix + f'"{root / "Connect-Apps.ps1"}"')}
+    if front:
+        page = root / FRONT_DOOR
+        expected[FRONT_DOOR] = (page, page / 'Launch.cmd', '')
+        expected['Set up local addresses and ports'] = (page, page / 'Setup-Network.cmd', '')
+    for app in APPS:
+        folder = root / app
+        title = names.get(app, app)
+        if front and app in APP_IDS:
+            args = prefix + f'"{page / "Open-App.ps1"}" -App "{APP_IDS[app]}" -Legacy "{folder}"'
+            expected[title] = (folder, shell, args + (' -Desk' if APP_IDS[app] == 'desk' else ''))
+        elif app == 'Production-demand-desk':
+            expected[title] = (folder, shell, prefix + f'"{root / "Open-Desk.ps1"}" -App "{folder}"')
+        else:
+            expected[title] = (folder, folder / 'Launch.cmd', '')
+    return expected
+
+
+def check_links(menu, root, front, env):
+    # Read the actual saved links without running them. Keep Unicode paths intact.
+    script = r"""
+    $ErrorActionPreference = 'Stop'
+    $ws = New-Object -ComObject WScript.Shell
+    $items = foreach ($file in Get-ChildItem -LiteralPath $env:TEST_MENU -File -Filter '*.lnk') {
+        $link = $ws.CreateShortcut($file.FullName)
+        @{name=$file.BaseName; working=$link.WorkingDirectory; target=$link.TargetPath; args=$link.Arguments}
+    }
+    @{shell=(Join-Path $PSHOME 'powershell.exe'); links=@($items)} |
+        ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 -LiteralPath $env:TEST_REPORT
+    """
+    report = menu / 'links.json'
+    subprocess.run(['powershell.exe', '-NoProfile', '-Command', script], check=True, timeout=60,
+                   env=dict(env, TEST_MENU=str(menu / 'Business Suite'), TEST_REPORT=str(report)))
+    data = json.loads(report.read_text(encoding='utf-8-sig'))
+    expected = expected_links(root, front, Path(data['shell']))
+    actual = sorted(link['name'] for link in data['links'])
+    assert actual == sorted(expected), (actual, sorted(expected))
+    if front:
+        assert (root / FRONT_DOOR / 'Open-App.ps1').is_file()
+    for link in data['links']:
+        name = link['name']
+        folder, target, args = expected[name]
+        assert folder.is_dir() and target.is_file(), (name, folder, target)
+        assert Path(link['working']) == folder, (name, link['working'], folder)
+        assert Path(link['target']) == target, (name, link['target'], target)
+        assert (link['args'] or '') == args, (name, link['args'], args)
+
+
 def main():
     task = 'Suite Test ' + uuid.uuid4().hex
 
@@ -48,11 +111,10 @@ def main():
         build(package, isolate)
         with ZipFile(package) as archive:
             front = FRONT_DOOR + '/Launch.cmd' in archive.namelist()
-        links = len(APPS) + 1 + front  # Every app, Connect the apps, and the page that opens them all.
         try:
             subprocess.run(setup, env=env, check=True, timeout=600)
             assert all((root / app / 'Install.cmd').is_file() for app in APPS)
-            assert len(list((menu / 'Business Suite').glob('*.lnk'))) == links
+            check_links(menu, root, front, env)
             assert (root / 'Accounting/.venv/Scripts/python.exe').exists()
             assert list(profile.glob('ProductionDemandDesk/rclone-*/rclone.exe'))
             if fresh:
@@ -70,18 +132,11 @@ def main():
             item = state['apps']['Maintenance']
             assert Path(item['root']) == root / 'Maintenance' and item['version']
             assert 'CentralStorage.zip' in item['files']
-            shortcut = menu / 'Business Suite/Maintenance.lnk'
-            assert shortcut.is_file()
-            subprocess.run(['powershell.exe', '-NoProfile', '-Command',
-                            "$link=(New-Object -ComObject WScript.Shell).CreateShortcut($env:TEST_LINK); "
-                            "if ($link.TargetPath -ne $env:TEST_TARGET) { exit 1 }"],
-                           env=dict(env, TEST_LINK=str(shortcut), TEST_TARGET=str(root / 'Maintenance/Launch.cmd')),
-                           check=True)
             subprocess.run(['powershell.exe', '-NoProfile', '-Command',
                             f"$t=Get-ScheduledTask -TaskName '{task} Updates' -ErrorAction Stop; "
                             "if ($t.Triggers.Count -ne 2 -or $t.Actions.Arguments -notmatch 'updater.py') { exit 1 }"],
                            check=True)
-            assert len(list((menu / 'Business Suite').glob('*.lnk'))) == links
+            check_links(menu, root, front, env)
             (root / 'Operations/Launch.cmd').rename(root / 'Operations/renamed.cmd')
             refused = subprocess.run(setup, env=env, capture_output=True, timeout=30)
             assert refused.returncode and b'Incomplete installation' in refused.stderr

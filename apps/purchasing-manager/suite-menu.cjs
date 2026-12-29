@@ -9,6 +9,15 @@ const known=JSON.parse(readFileSync(join(__dirname,'suite-menu.json'),'utf8'))
 const script=readFileSync(join(__dirname,'suite-menu.js'))
 const local=/^http:\/\/127\.0\.0\.1(:\d+)?$/
 
+function networkURL(env,id) {
+  if(!env.BARTA_NETWORK_ID)return undefined
+  let urls
+  try{urls=JSON.parse(env.BARTA_NETWORK_URLS||'{}')}catch{throw Error('Invalid suite network settings')}
+  const value=urls[id==='ledger'?'accounting':id]
+  if(value!==undefined && !/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(value))throw Error('Configured suite links must stay on this computer')
+  return value
+}
+
 // Settings such as SALES_WORKFLOW_URL name another address. Without one, an app is expected at its usual port.
 // Sample apps only point at sample apps, so nobody lands in real records from the sample.
 function addresses(app,{demo=false,env=process.env}={}) {
@@ -17,14 +26,16 @@ function addresses(app,{demo=false,env=process.env}={}) {
     const own=demo?undefined:prefixes.flatMap(p=>[id,...(setting?[setting]:[])].map(t=>env[(p+'_'+t+'_URL').toUpperCase()])).find(Boolean)
     // An address that isn't a plain web address is left out rather than guessed.
     const good=own && URL.canParse(own) && new URL(own).origin===own && (own.startsWith('https://') || local.test(own))
-    const url=own?(good?own:null):'http://127.0.0.1:'+(demo?sample+samplePath:alone && !env.LEDGER_DATA_ROOT?alone:port)
+    const configured=networkURL(env,id)
+    const url=configured?configured+(demo?samplePath:''):own?(good?own:null):'http://127.0.0.1:'+(demo?sample+samplePath:alone && !env.LEDGER_DATA_ROOT?alone:port)
     return {id,name,about,url,here:id===app}
   })
 }
 
 // null means the app is at another address, so nobody can tell from here.
-function open(url,wait=600) {
+function open(url,wait=600,installation=null,id=null) {
   if(!url) return Promise.resolve(false)
+  if(installation)return fetch(new URL('/api/suite-identity',url),{signal:AbortSignal.timeout(wait),redirect:'error'}).then(r=>r.json()).then(x=>x.installation===installation && x.app===id).catch(()=>false)
   const {hostname,port}=new URL(url)
   if(hostname!=='127.0.0.1') return Promise.resolve(null)
   return new Promise(done=>{
@@ -34,7 +45,7 @@ function open(url,wait=600) {
     socket.once('connect',()=>finish(true)).once('error',()=>finish(false))
   })
 }
-const list=(app,options)=>Promise.all(addresses(app,options).map(async a=>({...a,open:a.here || await open(a.url)})))
+const list=(app,options)=>Promise.all(addresses(app,options).map(async a=>({...a,open:a.here || await open(a.url,600,options.env?.BARTA_NETWORK_ID??null,a.id)})))
 
 // Shared links are operator-provided origins only. Never probe peers or expose launcher controls.
 function sharedApps(app,env) {
@@ -62,13 +73,14 @@ function teamOrigin(value) {
 /** Answers the menu's two addresses and returns true, or returns false for anything else. Check the Host header first. */
 function suiteMenu(req,res,app,{demo=false,origin=null,env=process.env}={}) {
   const path=req.url.split('?')[0]
-  if(req.method!=='GET' || !['/suite-menu.js','/api/suite-menu'].includes(path)) return false
+  if(req.method!=='GET' || !['/suite-menu.js','/api/suite-menu','/api/suite-identity'].includes(path)) return false
   const send=(status,type,body)=>{
     res.writeHead(status,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
       'Referrer-Policy':'no-referrer','Cross-Origin-Resource-Policy':'same-origin'})
     res.end(body)
   }
   if(!['same-origin','none',undefined].includes(req.headers['sec-fetch-site'])) send(403,'text/plain','Not allowed from another page.')
+  else if(path==='/api/suite-identity') send(200,'application/json',JSON.stringify({app,installation:env.BARTA_NETWORK_ID??null}))
   else if(origin) {
     const apps=demo?null:sharedApps(app,env)
     if(!apps) path==='/suite-menu.js'?send(200,'text/javascript','// No menu at a shared address.'):send(404,'text/plain','Not found.')
@@ -76,7 +88,7 @@ function suiteMenu(req,res,app,{demo=false,origin=null,env=process.env}={}) {
     else send(200,'application/json',JSON.stringify({apps,shared:true}))
   }
   else if(path==='/suite-menu.js') send(200,'text/javascript',script)
-  else list(app,{demo,env}).then(apps=>send(200,'application/json',JSON.stringify({apps})))
+  else list(app,{demo,env}).then(apps=>send(200,'application/json',JSON.stringify({apps,installation:env.BARTA_NETWORK_ID??null})))
   return true
 }
-module.exports=Object.assign(suiteMenu,{addresses,known})
+module.exports=Object.assign(suiteMenu,{addresses,known,networkURL,open})

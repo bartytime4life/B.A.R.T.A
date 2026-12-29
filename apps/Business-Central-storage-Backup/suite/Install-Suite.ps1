@@ -50,7 +50,13 @@ function Add-SuiteShortcut($name, $path, $links) {
     }
     $link = $links.CreateShortcut((Join-Path $menu "$title.lnk"))
     $link.WorkingDirectory = $path
-    if ($name -eq 'Production-demand-desk') {
+    $ids = @{'Sales'='sales'; 'Production-demand-desk'='desk'; 'Purchasing Manager'='purchasing'; 'Shipping & Receiving'='shipping'; 'Accounting'='accounting'; 'Product Support'='support'; 'Workflow'='workflow'; 'Operations'='operations'; 'Maintenance'='maintenance'; 'Compliance & Safety'='safety'; 'Continuing Education & Training'='training'; 'Payroll'='payroll'; 'Employee Portal'='portal'}
+    $dispatcher = if ($paths[$frontDoor]) { Join-Path $paths[$frontDoor] 'Open-App.ps1' } else { $null }
+    if ($ids[$name] -and $dispatcher -and (Test-Path -LiteralPath $dispatcher)) {
+        $link.TargetPath = $shell
+        $link.Arguments = '-NoProfile -ExecutionPolicy RemoteSigned -File "' + $dispatcher + '" -App "' + $ids[$name] + '" -Legacy "' + $path + '"'
+        if ($name -eq 'Production-demand-desk') { $link.Arguments += ' -Desk' }
+    } elseif ($name -eq 'Production-demand-desk') {
         $link.TargetPath = $shell
         $link.Arguments = '-NoProfile -ExecutionPolicy RemoteSigned -File "' + (Join-Path $root 'Open-Desk.ps1') + '" -App "' + $path + '"'
     } else {
@@ -139,6 +145,14 @@ try {
     foreach ($file in 'Open-Desk.ps1','Connect-Apps.ps1') { Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $root -Force }
     $links = New-Object -ComObject WScript.Shell
     foreach ($name in $paths.Keys) { Add-SuiteShortcut $name $paths[$name] $links }
+    # Offer explicit enrollment; existing installations and individual shortcuts are preserved.
+    if ($paths[$frontDoor] -and (Test-Path -LiteralPath (Join-Path $paths[$frontDoor] 'Setup-Network.cmd'))) {
+        $networkLink = $links.CreateShortcut((Join-Path $menu 'Set up local addresses and ports.lnk'))
+        $networkLink.WorkingDirectory = $paths[$frontDoor]
+        $networkLink.TargetPath = Join-Path $paths[$frontDoor] 'Setup-Network.cmd'
+        $networkLink.Description = 'Choose automatic or manual localhost ports; no router or firewall changes'
+        $networkLink.Save()
+    }
     $link = $links.CreateShortcut((Join-Path $menu 'Connect the apps.lnk'))
     $link.WorkingDirectory = $root
     $link.TargetPath = $shell

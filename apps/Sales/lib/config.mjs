@@ -1,3 +1,4 @@
+import suiteMenu from '../suite-menu.cjs';
 import { homedir } from 'node:os';
 import { join, isAbsolute } from 'node:path';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -26,7 +27,7 @@ export function salesHome(user = homedir()) {
 }
 
 export function configuration(env = process.env, demo = false) {
-  if (demo) return { demo, port: 4361, host: '127.0.0.1', links: {} };
+  if (demo) return { demo, port: port(env.BARTA_NETWORK_ID ? env.SALES_PORT ?? 4361 : 4361), host: '127.0.0.1', links: {} };
   const home = env.SALES_HOME ?? salesHome();
   if (!isAbsolute(home)) throw Error('SALES_HOME must be an absolute local directory.');
   const root = env.SALES_DATA_ROOT;
@@ -45,11 +46,12 @@ export function configuration(env = process.env, demo = false) {
   const links = {};
   for (const name of ['purchasing','ledger','shipping','desk','operations','workflow']) {
     const value = env['SALES_' + name.toUpperCase() + '_URL'];
-    if (value) links[name] = https(value);
+    if(suiteMenu.networkURL(env,name))links[name]=suiteMenu.networkURL(env,name);
+    else if (value) links[name] = https(value);
   }
   if (!origin) for (const [name, defaultPort] of Object.entries({ purchasing:4320, ledger:8766, shipping:4340,
     desk: port(env.SALES_DESK_PORT ?? 4387), operations:4350, workflow:4370 })) {
-    links[name] ??= 'http://127.0.0.1:' + defaultPort;
+    links[name] ??= suiteMenu.networkURL(env,name) ?? 'http://127.0.0.1:' + defaultPort;
   }
   let desk;
   if (env.SALES_DESK_ID) {
