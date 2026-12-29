@@ -120,6 +120,31 @@ class Recovery(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Active journal"):
             backup.backup(self.store, self.env)
 
+    def test_journal_left_by_a_closed_app(self):
+        source = self.root / "desk/desk.sqlite"
+        with closing(sqlite3.connect(source)) as db:
+            # Sales and Workflow lock their databases this way.
+            db.execute("PRAGMA locking_mode=EXCLUSIVE")
+            db.execute("CREATE TABLE extra(n)")
+            db.execute("INSERT INTO extra VALUES(1)")
+            db.commit()
+            left = Path(str(source) + "-journal").read_bytes()
+        journal = Path(str(source) + "-journal")
+        journal.write_bytes(left)
+        self.assertTrue(left and not any(left[:28]))
+        folder = backup.backup(self.store, self.env)
+        backup.verify(folder)
+        self.assertEqual(journal.read_bytes(), left)
+        self.assertFalse(list(folder.rglob("*-journal")))
+
+    def test_unfinished_journal(self):
+        for name in ("desk/desk.sqlite-journal", "ledger/directory.sqlite3-journal"):
+            journal = self.root / name
+            journal.write_bytes(bytes.fromhex("d9d505f920a163d7") + bytes(504))
+            with self.assertRaisesRegex(ValueError, "Active journal"):
+                backup.backup(self.store, self.env)
+            journal.unlink()
+
     def test_overlap(self):
         with self.assertRaisesRegex(ValueError, "Overlapping"):
             backup.backup(self.root / "archive", self.env)
