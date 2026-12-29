@@ -39,6 +39,7 @@ export function serve(store,demo,outside=null) {
     try {
       if(req.headers.host!==host) return send(403,{error:'Use the local address.'})
       if(suiteMenu(req,res,'safety',{demo})) return
+      if(req.method==='GET' && req.url==='/favicon.ico') return send(204,'')
       if(req.method==='GET' && assets.has(req.url)) return send(200,...assets.get(req.url))
       if(!demo && req.url==='/api/suite-drafts'){
         if(req.headers.origin!=='http://'+host) return send(403,{error:'Use the Safety page.'})
