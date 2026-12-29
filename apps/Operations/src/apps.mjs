@@ -1,3 +1,4 @@
+import suiteMenu from '../suite-menu.cjs';
 // The other apps of B.A.R.T.A: where each one opens and whether it is open now.
 // An address is only a link. Nothing is sent to an app.
 import { connect } from 'node:net';
@@ -23,7 +24,8 @@ const local = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
 export function addresses(env = {}) {
   return known.map(([app, name, port, about]) => {
     const setting = 'OPERATIONS_' + app.toUpperCase() + '_URL', value = env[setting];
-    if (!value) return { app, name, about, url: 'http://127.0.0.1:' + port };
+    const configured=suiteMenu.networkURL(env,app);if(configured)return {app,name,about,url:configured};
+    if (!value) return { app, name, about, url: suiteMenu.networkURL(env,app) ?? 'http://127.0.0.1:' + port };
     if (URL.canParse(value) && new URL(value).origin === value && (value.startsWith('https://') || local.test(value)))
       return { app, name, about, url: value };
     return { app, name, about, url: null,
@@ -42,4 +44,4 @@ export function running(url, wait = 600) {
     socket.once('connect', () => finish(true)).once('error', () => finish(false));
   });
 }
-export const openNow = links => Promise.all(links.map(async link => ({ ...link, running: await running(link.url) })));
+export const openNow = (links,env=process.env) => Promise.all(links.map(async link => ({ ...link, running: await (env.BARTA_NETWORK_ID ? suiteMenu.open(link.url,600,env.BARTA_NETWORK_ID,link.app==='ledger'?'accounting':link.app):running(link.url)) })));

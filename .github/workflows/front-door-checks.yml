@@ -34,6 +34,16 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: npm test
+      - name: Parse Windows launch and install scripts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $files = @('Open-App.ps1', '../apps/Business-Central-storage-Backup/suite/Install-Suite.ps1')
+          foreach ($file in $files) {
+            $tokens = $null; $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors)
+            if ($errors.Count) { throw ($errors | Out-String) }
+          }
   suite:
     runs-on: ubuntu-latest
     timeout-minutes: 8
@@ -52,3 +62,6 @@ jobs:
       - name: Start and stop every app with sample data
         working-directory: front-door
         run: BARTA_PYTHON="$(command -v python)" npm run test:suite
+      - name: Check installation identity and links on allocated ports
+        working-directory: front-door
+        run: BARTA_NETWORK_SMOKE=1 BARTA_PYTHON="$(command -v python)" npm run test:suite

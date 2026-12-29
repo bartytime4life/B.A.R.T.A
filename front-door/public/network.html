@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Business Suite · Network setup</title><link rel="stylesheet" href="style.css"><script src="network.js" defer></script>
+<main><h1>Addresses and ports</h1><p><a href="/">Back to the apps</a></p>
+<p id="message" role="status">Checking this installation…</p>
+<section id="setup" hidden><p id="identity"></p><p><b>This computer only.</b> The suite uses 127.0.0.1. Nothing here opens a firewall or changes the router.</p>
+<label>Choose ports <select id="allocation"><option value="automatic">Automatic — choose available ports</option><option value="manual">Manual — I choose each port</option></select></label>
+<div id="ports"></div>
+<h2>Plan access from other computers</h2><p>This only records a plan. Apps stay on localhost. Team access needs a separate approved HTTPS setup. A stable LAN address may require a DHCP reservation in your router.</p>
+<label>Address already on this computer <select id="lan"><option value="">No team-access plan</option></select></label>
+<p>Stop the apps before saving. Settings are remembered; ports are held only while the launcher or an app actually has them open. The launcher’s own port can be changed only while it is stopped.</p>
+<button id="save" type="button">Check and save choices</button></section></main></html>
