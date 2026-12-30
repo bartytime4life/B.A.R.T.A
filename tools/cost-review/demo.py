@@ -1,4 +1,5 @@
 """Run from the repository root with Python and Node 24. Synthetic data only."""
+import history as revisions
 from review import preview,digest
 from copy import deepcopy
 import os,subprocess,json,sys,tempfile,sqlite3,hashlib
@@ -98,4 +99,16 @@ with tempfile.TemporaryDirectory() as temp,closing(app.connect(temp+'/ledger')) 
   x=deepcopy(p);x['saved'][0][key]+=1
   reject(key,x,auth=permission(x))
  assert app.snapshot(db)==b
- print(json.dumps(dict(review=first,correction=second,refused=refused,posted_splits=0),indent=2))
+ with closing(sqlite3.connect(temp+'/history')) as log, closing(sqlite3.connect(temp+'/restore')) as copy:
+  revisions.initialize(log)
+  revisions.append(log,first)
+  log.backup(copy)
+  for bad in (first,dict(second,supersedes=None),dict(second,entry=9),dict(second,rows=[])):
+   try:revisions.append(copy,bad)
+   except ValueError:pass
+   else:raise AssertionError('invalid history accepted')
+  revisions.append(copy,second)
+  assert revisions.read(copy,'demo',first['source'])==[first,second]
+  assert revisions.read(copy,'other',first['source'])==[]
+  assert revisions.read(log,'demo',first['source'])==[first]
+ print(json.dumps(dict(restored_revisions=2,history_rejections=4,review=first,correction=second,refused=refused,posted_splits=0),indent=2))
