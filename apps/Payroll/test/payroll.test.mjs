@@ -357,11 +357,15 @@ test('private job reviews tie hours and component cents to one approved run and 
 
 test('job cost reviews survive restart, reject foreign sheets and roll back incomplete writes',t=>{
   const dir=mkdtempSync(join(tmpdir(),'job-review-'))
-  t.after(()=>rmSync(dir,{recursive:true,force:true}))
   const path=join(dir,'payroll.sqlite')
   let store=openStore(path)
   const other=openStore()
-  t.after(()=>{store.close(); other.close()})
+  // Windows holds the database file until both handles are closed.
+  t.after(()=>{
+    store.close()
+    other.close()
+    rmSync(dir,{recursive:true,force:true,maxRetries:3})
+  })
   seed(store)
   seed(other)
   const b=store.costs(1), sheet=b.template.replaceAll(',,,,,',',JOB1,D1,C1,direct,').replace(/,(\d+),\r\n/g,',$1,TIME1\r\n')
