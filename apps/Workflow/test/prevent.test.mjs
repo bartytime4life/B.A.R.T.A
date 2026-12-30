@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {executiveScene} from '../public/executive-model.js';
 import {prevent} from '../public/prevent.js';
 
-test('supplier notice to original draws, deficit, deadline and intervention',()=>{
+test('supplier notice to original draws, deficit, deadline and intervention',t=>{
+  t.mock.method(performance,'now',()=>0);
   const ctx=executiveScene(1),before=structuredClone(ctx);
   const x=prevent(ctx);
   assert.deepEqual(ctx,before);
@@ -16,7 +17,8 @@ test('supplier notice to original draws, deficit, deadline and intervention',()=
   assert.ok(x.opportunities.length);
 });
 
-test('overlapping disruption exposure counted once and long waits withheld',()=>{
+test('overlapping disruption exposure counted once and long waits withheld',t=>{
+  t.mock.method(performance,'now',()=>0);
   const x=prevent(executiveScene(3));
   assert.deepEqual([x.current.baseline.onTime,x.current.best.onTime,x.current.best.cost,x.current.best.net],[4,14,54000,71000]);
   assert.deepEqual(x.waits.map(w=>w.minutes),[0,15,60,240,480,1440,4320,10080]);
@@ -30,7 +32,8 @@ test('overlapping disruption exposure counted once and long waits withheld',()=>
   assert.equal(prevent(executiveScene(3),{budget:0,margin:null}).current.best.cost,0);
 });
 
-test('configured input has no implicit budget, margin, quotes or fictional actions',()=>{
+test('configured input has no implicit budget, margin, quotes or fictional actions',t=>{
+  t.mock.method(performance,'now',()=>0);
   const ctx=executiveScene(1);
   ctx.s.sample=false;
   delete ctx.options;
@@ -42,4 +45,15 @@ test('configured input has no implicit budget, margin, quotes or fictional actio
   assert.ok(quoted.current.best.actions.some(a=>a.id==='freight'));
   assert.ok(quoted.current.ranked.every(r=>r.actions.every(a=>a.id==='freight')));
   assert.throws(()=>prevent({...ctx,now:NaN},{budget:0}),/forecast clock/);
+});
+
+test('a timed-out search withholds delivery and financial estimates',t=>{
+  const ctx=executiveScene(3);
+  let clock=0;
+  t.mock.method(performance,'now',()=>clock+=3000);
+  const x=prevent(ctx);
+  assert.equal(x.current.timedOut,true);
+  assert.equal(x.deadline,null);
+  assert.ok(x.waits.every(w=>w.onTime===null && w.cost===null && w.net===null));
+  assert.equal(x.opportunities.length,0);
 });
