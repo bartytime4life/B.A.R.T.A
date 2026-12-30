@@ -86,3 +86,40 @@ class SnapshotQueue(unittest.TestCase):
                 write()
             self.assertFalse(gate.locked())
             self.assertEqual(db.execute("SELECT COUNT(*) FROM journal").fetchone()[0], 1)
+
+    def test_writer_preference_reader_progress_and_cleanup(self):
+        from threading import Event
+        gate = app.BookGate()
+        order = []
+
+        def take(name, write):
+            with gate.lane(write=write):
+                order.append(name)
+
+        with ThreadPoolExecutor(6) as pool:
+            with gate:
+                with self.assertRaises(TimeoutError):
+                    with gate.lane(timeout=0):
+                        self.fail()
+                self.assertEqual(gate.readers, [])
+                tasks = [pool.submit(take, "read", False)]
+                tasks.extend(pool.submit(take, "write", True) for _ in range(5))
+                for _ in range(300):
+                    with gate.condition:
+                        if len(gate.writers) == 5 and gate.readers:
+                            break
+                    Event().wait(0.01)
+                else:
+                    self.fail("workers did not enter the queue")
+            for task in tasks:
+                task.result()
+        self.assertEqual(order, ["write"]*4 + ["read","write"])
+
+    def test_report_overload(self):
+        with closing(app.connect(self.path)) as db:
+            gate = app._snapshot_lock(db)
+            gate.readers.extend(object() for _ in range(16))
+            self.assertEqual(app.period_page(db,'')[1],503)
+            self.assertFalse(db.in_transaction)
+            gate.readers.clear()
+            self.assertEqual(app.period_page(db,'')[1],200)
