@@ -19,3 +19,9 @@ The stock fixture sorts effective dates and allocates equal freight cents with s
 Run python -B tools/cost-review/margin.py from a temporary suite checkout. The serial example now checks 15 journal entries on a disposable Ledger job, with book-to-stock checks at year end and after one return. It uses journal summaries for the exercise, not customer invoices or a live subledger. The vendor credit assumes the full landed value for one returned unit. Labor and overhead are fixture inputs. Neither the allocation policy nor the illustrative $9.74 result can be transferred to another order.
 
 demo.py writes HOLD previews to a separate temporary SQLite history and checks revision order after restoring a backup. History trusts only the lab's local preview caller. This is not an authentication mechanism, a durable external approval record or a protection against replacing a complete database. No private source documents are stored in the history.
+
+## Northline and production cost checks
+
+Run python -B tools/cost-review/northline.py with the fresh Northline-TEST directory printed by the Operations trial. This narrow exercise requires the six-posting sample and checks its current report, controls, bill, two invoices, two shipments, stock adjustment and payment against the copied Ledger. Mutations affect only an in-memory copy. The $3,744 remainder excludes labor, overhead, repairs and warranty. Do not treat it as net profit. The demo is not an importer or authority for arbitrary books.
+
+Run python -B tools/cost-review/valuation.py for a separate two-lot example. It buys 20 rails including freight and issues 12 to three racks. Two finish and ship, one is returned. All three have equal conversion costs in this exercise. A half cent goes to the returned unit. FIFO, weighted average and a specified B-first pick are alternatives. No policy is selected.
