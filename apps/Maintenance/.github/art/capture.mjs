@@ -27,7 +27,8 @@ for(const [i,r] of repairs.entries()) {
   await go('job/'+r.job);
   await page.selectOption('[data-action=issue] [name=part]',r.part);
   await page.click('[data-action=issue] button');await saved();
-  for(const key of ['tech','ref','note','minutes','labor']) await page.fill(`[data-action=update] [name=${key}]`,String(r[key]));
+  for(const [key,value] of Object.entries({tech:r.tech,ref:r.ref,note:r.note,minutes:r.minutes,laborUsd:r.labor/100}))
+    await page.fill(`[data-action=update] [name=${key}]`,String(value));
   await page.selectOption('[data-action=update] [name=status]','Complete');
   await page.evaluate(()=>{document.querySelector('[role=alert]').hidden=true;document.activeElement.blur();});
   if(!i) await shot('repair');
