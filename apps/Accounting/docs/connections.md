@@ -37,3 +37,11 @@ Each system requires whoever runs Ledger to register it once as an app. That giv
 - Ledger assumes a calendar year when separating this year's income from earlier years for FreshBooks, NetSuite and Odoo.
 - Up to 1,000 accounts, 5,000 new contacts and 1,000 unpaid documents.
 - Past transactions, products, attachments and payroll don't come across.
+
+### Payroll job coverage
+
+Under Ledger answers choose “How much imported payroll expense has no job?”.
+This read-only check uses the loaded journal through today, independent of the report range.
+It totals expense lines on linked imports, excluding entries reversed by today. It reports
+whole-entry job assignments only. Review remapped accounts and private Payroll splits separately.
+A missing source list gives no answer. No employee data is requested. There is no migration.

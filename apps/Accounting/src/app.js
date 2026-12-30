@@ -210,6 +210,37 @@ function costEvidence(books, entries, assigned) {
 function bookAnswer(books,topic,aging,assigned,now=new Date()) {
   try {
     const today=presetDates('Today',now).end
+    if (topic==='payroll') {
+      const sources=books.payroll_sources
+      if (!sources?.length || !books.reversals) return 'ABSTAIN · No verified payroll source list and reversal history.'
+      const entries=new Map(books.entries.map(e=>[e.id,e]))
+      const reversed=new Map(books.reversals.map(r=>[r.entry,entries.get(r.id)?.day]))
+      const expense=new Set(books.accounts.filter(a=>a.kind==='Expense').map(a=>a.code))
+      const seen=new Set(), open=[]
+      let assignedCost=0n, missing=0n, mapped=0, count=0
+      for (const source of sources) {
+        const e=entries.get(source.entry)
+        if (!e || !e.day || seen.has(e.id) || !/^[a-f0-9]{64}$/.test(source.file_sha256) ||
+            (reversed.has(e.id) && !reversed.get(e.id)))
+          return 'ABSTAIN · Check duplicate or incomplete payroll links.'
+        seen.add(e.id)
+        if (e.day>today || reversed.get(e.id)<=today) continue
+        const cost=e.lines.reduce((n,l)=>expense.has(l.code)?n+BigInt(l.cents):n,0n)
+        if (cost<=0n || e.lines.reduce((n,l)=>n+BigInt(l.cents),0n)!==0n)
+          return 'ABSTAIN · Inspect payroll entry #'+e.id+' for credits or incomplete expense evidence.'
+        count++
+        if (source.remapped) mapped++
+        if (assigned.get(e.id)) assignedCost+=cost
+        else {
+          missing+=cost
+          open.push('#'+e.id+' ('+e.day+')')
+        }
+      }
+      return 'ANSWER · Through '+today+' · '+count+' active Payroll imports. Whole-job expense '+
+        decimal(assignedCost)+' USD. Unassigned '+decimal(missing)+' USD. '+mapped+
+        ' flagged for account mapping review. Private splits are excluded.'+
+        (open.length?' Review '+open.slice(0,10).join(', ')+(open.length>10?' (first ten).':'.'):'')
+    }
     if (topic==='losses' || topic==='movement') {
       const from=topic==='movement'?today.slice(0,7)+'-01':''
       const entries=books.entries.filter(e=>e.day>=from && e.day<=today)
@@ -828,7 +859,7 @@ function startLedger() {
       const questions = '<details class="controlReview"><summary>Ask B.A.R.T.A. · Ledger answers</summary>'+
         '<label>Question<select id="bookQuestion"><option value="invoice">Which invoices are overdue?</option>'+
         '<option value="bill">Which bills are overdue?</option><option value="profit">How did profit change between the last two full months?</option>'+
-        '<option value="losses">Which jobs show losses on assigned entries?</option><option value="movement">How did account 1000 move this month?</option><option value="unassigned">What expenses have no job?</option></select></label>'+
+        '<option value="payroll">How much imported payroll expense has no job?</option><option value="losses">Which jobs show losses on assigned entries?</option><option value="movement">How did account 1000 move this month?</option><option value="unassigned">What expenses have no job?</option></select></label>'+
         '<button type="button" id="bookAsk">Check loaded books</button><p id="bookAnswer" role="status"></p></details>'
       $('#view').innerHTML = overview + questions + '<details class="controlReview" id="costReview"><summary>Financial review · selected period</summary><div id="costPanel"></div></details>' + (books.closed ? '<p class="check">Books closed through '+dayLabel(books.closed)+'. Nothing on or before that date can be added or changed.</p>' : '')+batch('')
       $('#costReview').ontoggle = event => {
