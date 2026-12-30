@@ -50,3 +50,7 @@ It can't show Windows 10 or 11 themselves, how antivirus or SmartScreen react, a
 The guides in `docs` are the only copy. [How the pictures are made](https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Business-Central-storage-Backup/.github/art/README.md).
 
 B.A.R.T.A publishes no wiki. `node .github/wiki/build.mjs` builds the pages in `dist/wiki` and checks every link in the guides on the way.
+
+### Startup coverage from the suite checkout
+
+Run `python -m unittest -v test_startup`. The smoke tests now look for Purchasing, Shipping and Demand Desk in their source directories first, falling back to the installed names. Check skipped cases on every platform. The default test substitutes callbacks in disposable folders. Keep real scheduled tasks disabled during synthetic tests.
