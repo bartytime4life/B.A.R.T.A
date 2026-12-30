@@ -112,3 +112,9 @@ The top of each script says what it needs. The tests fail when the help page is 
 3. Open a pull request that says what changed for the person using Ledger, and how you checked it.
 
 Anything merged to `main` reaches computers with the suite installer within minutes. Treat a merge as a release.
+
+## Journal review
+
+Open Journal and expand Financial review. Totals follow the selected dates before text search. Select a total and then an entry number to inspect its source links. Account 1000 includes opening entries and transfers. It may exclude other cash accounts. The loss question uses only assigned income and expense through today, including linked corrections. Unassigned costs can change the conclusion.
+
+To estimate a payroll split, choose a positive, unassigned payroll expense with a recorded source and no reversal. Enter positive whole weights for two or more active jobs. Use a common unit such as approved minutes. The preview divides the net expense once and distributes residual cents by largest remainder, breaking ties by lower job ID. It clears on refresh and has no posting effect. Employee hours and pay components require separate source evidence. Do not treat the estimate as an approved allocation.
