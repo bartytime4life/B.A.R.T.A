@@ -59,3 +59,12 @@ all postings through the end date. Open each trial balance row to inspect signed
 opening and movement. Corrections take effect on their own posting dates.
 The page reads a fresh snapshot, grouped by account, with work proportional
 to journal history. It does not replace the detailed reports or show cash forecasts.
+
+### Job review
+
+Open Job review from the period report. This separate all-date view applies current
+job labels to posted revenues and expenses, including credits, voids and reversals.
+Use the latest posting link to inspect the related journal page. Open unassigned
+payroll references in groups of 50. Some imports are shared overhead. Check with
+the responsible person before changing any allocation. This page has no write
+actions, compensation breakdown, estimates or certification of cost completeness.

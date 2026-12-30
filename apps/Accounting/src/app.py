@@ -238,6 +238,67 @@ def _snapshot_lock(db):
         return lock
 
 
+def job_review(db, query, company="Local books"):
+    """All-time contribution from assigned entries. Keep payroll details out."""
+    match = re.fullmatch(r"(?:before=([1-9][0-9]{0,18}))?", query)
+    if not match or match[1] and int(match[1]) > 2**63 - 1:
+        return b"Invalid review page.", 400, "text/plain"
+    cursor = int(match[1]) if match[1] else None
+    with _snapshot_lock(db), db:
+        db.execute("BEGIN")
+        jobs_by_id = {key: [name, active, 0, 0, 0] for key, name, active in
+                      db.execute("SELECT id,name,active FROM jobs ORDER BY name")}
+        for key, kind, amount, entry in db.execute("""
+            WITH assigned(entry,job) AS (
+                SELECT entry,job FROM entry_jobs
+                UNION ALL SELECT r.id,k.job FROM reversals r JOIN entry_jobs k ON k.entry=r.entry
+                UNION ALL SELECT c.id,k.job FROM credits c JOIN entry_jobs k ON k.entry=c.document
+                UNION ALL SELECT d.void_entry,k.job FROM documents d JOIN entry_jobs k ON k.entry=d.id
+                    WHERE d.void_entry IS NOT NULL
+            )
+            SELECT k.job,a.kind,l.cents,k.entry FROM assigned k JOIN lines l ON l.entry=k.entry
+            JOIN accounts a ON a.code=l.code WHERE a.kind IN ('Revenue','Expense')"""):
+            row = jobs_by_id[key]
+            row[2 if kind == 'Revenue' else 3] += amount
+            row[4] = max(row[4], entry)
+        issues = list(db.execute("""
+            SELECT p.entry,j.day FROM payroll_sources p JOIN journal j ON j.id=p.entry
+            LEFT JOIN entry_jobs k ON k.entry=p.entry LEFT JOIN reversals r ON r.entry=p.entry
+            WHERE k.job IS NULL AND r.id IS NULL AND (? IS NULL OR p.entry < ?)
+            ORDER BY p.entry DESC LIMIT 51""", (cursor, cursor)))
+
+    def money(n):
+        return ('-' if n < 0 else '') + f'{abs(n)//100:,}.{abs(n)%100:02}'
+
+    parts = ['<!doctype html><html lang="en"><meta charset="utf-8">',
+             '<meta name="viewport" content="width=device-width,initial-scale=1">',
+             '<title>Job review · Ledger</title><link rel="stylesheet" href="/style.css">',
+             '<main class="wrap recent"><a href="./">Full books</a> · <a href="period">Period report</a>',
+             f'<h1>Job review</h1><p>{escape(company)} · All dates · USD</p>',
+             '<h2>Payroll without a job</h2><p>Check assignments with an authorized reviewer. '
+             'Shared costs may be intentional. Reversed imports are excluded.</p>']
+    for entry, day in issues[:50]:
+        parts.append(f'<p><a href="recent-{entry+1}">Entry #{entry}</a> · {escape(day)}</p>')
+    if not issues:
+        parts.append('<p>No further unassigned imports.</p>')
+    if len(issues) > 50:
+        parts.append(f'<a href="?before={issues[49][0]}">Older exceptions</a>')
+    if cursor:
+        parts.append('<p><a href="job-review">Newest exceptions</a></p>')
+    parts.extend(['<h2>Assigned contribution</h2><p>Current labels on posted income and expenses, including '
+                  'linked corrections. Net profit withheld until missing and shared costs are reconciled.</p>'])
+    for key, (name, active, revenue, expense, last) in jobs_by_id.items():
+        flag = '' if active else ' · archived'
+        parts.append(f'<details><summary>#{key} {escape(name)}{flag} · {money(-revenue-expense)}</summary>'
+                     f'<p>Income {money(-revenue)} · Expenses {money(expense)}</p>')
+        if last:
+            parts.append(f'<a href="recent-{last+1}">Latest assigned posting #{last}</a>')
+        parts.append('</details>')
+    if not jobs_by_id:
+        parts.append('<p>No jobs recorded.</p>')
+    return (''.join(parts)+'</main></html>').encode(), 200, 'text/html'
+
+
 def period_values(db, start, end):
     """Opening and movement by account, in signed integer cents."""
     if start and end and start > end:
@@ -302,7 +363,7 @@ def period_page(db, query, company="Local books"):
     html = f"""<!doctype html><html lang="en"><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Period report · Ledger</title><link rel="stylesheet" href="/style.css">
-    <main class="wrap recent"><a href="./">Full books</a> · <a href="recent">Recent entries</a>
+    <main class="wrap recent"><a href="./">Full books</a> · <a href="recent">Recent entries</a> · <a href="job-review">Job review</a>
     <h1>Period report</h1><p>{escape(company)} · USD · Posted journal entries</p>
     <form method="get"><label>From <input type="date" name="start" value="{start}"></label>
     <label>Through <input type="date" name="end" value="{end}"></label><button>Apply dates</button></form>
@@ -521,6 +582,10 @@ class Handler(BaseHTTPRequestHandler):
             with closing(connect()) as db:
                 found = receipts.read(db, self.path[10:])
             return self.reply(found[0], mime=found[1], shown=found[2]) if found else self.reply("That file is not here.", 404)
+        if self.path.partition("?")[0] == "/job-review":
+            with closing(connect()) as db:
+                page = job_review(db, self.path.partition("?")[2])
+            return self.reply(*page)
         if self.path.partition("?")[0] == "/period":
             with closing(connect()) as db:
                 page = period_page(db, self.path.partition("?")[2])
