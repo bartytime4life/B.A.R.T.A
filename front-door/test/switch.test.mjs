@@ -345,3 +345,10 @@ test('Maintenance takes the lists, a second import adds nothing, newer files kee
   for (const wrong of [{ machines: [{ ...batch.maintenance.machines[0], next: '2026-02-30' }] }, { parts: [{ ...batch.maintenance.parts[0], qty: -1 }] }, { parts: [batch.maintenance.parts[0], batch.maintenance.parts[0]] }])
     assert.throws(() => maintain(structuredClone(before), { action: 'switchImport', ...wrong }, 'Pat', today));
 });
+
+test('a machine without a name or a tag gets both from one answer', async () => {
+  const list = await sheet('Machines.csv', [['Asset tag', 'Machine', 'Area', 'Service task', 'Interval', 'Next service'], ['M-1', 'Press', 'Shop', 'Grease', '30 days', '2027-01-04'], ['', '', 'Dock', 'Oil', '30 days', '2027-01-05']]);
+  const { lists: { machines }, open } = check(list, { 'machines:nocode': { choice: 'idea' } }, { date });
+  assert.equal(check(list, {}, { date }).open[0].title, 'The machine on row 3 has no tag');
+  assert.deepEqual([machines.map(m => m.name), open.length], [['Press', 'MACHINE'], 0]);
+});

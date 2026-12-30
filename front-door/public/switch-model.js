@@ -468,7 +468,7 @@ export function check(files, answers = {}, { style = 'MDY', date = '9999-12-31' 
     const { one } = kinds[kind], used = new Map(), good = /^[A-Z0-9][A-Z0-9_-]{0,23}$/;
     const tidy = s => tidyCode(s) || (kind === 'machines' ? 'MACHINE' : 'PART');
     for (const r of alive(kind)) {
-      const what = r.name || r.code;
+      const what = r.name || r.code || `The ${one} on row ${r.line}`;
       if (!r.name) r.name = r.code;
       if (r.name.length > 100) r.name = r.name.slice(0, 100).trim();
       const take = v => { v = v.toUpperCase(); return good.test(v) && !used.has(v) ? void (r.code = v) : false; };
@@ -482,6 +482,7 @@ export function check(files, answers = {}, { style = 'MDY', date = '9999-12-31' 
         if (twin) ask(r, 'twice', `Two ${kinds[kind].name.toLowerCase()} have the ${word} ${r.code}`, `${twin.name} on row ${twin.line} and ${r.name} on row ${r.line}. Each needs its own.`, [out(r, 'Leave this one out')], { label: `A new ${word} for ${r.name}`, does: take });
       }
       if (r.skip) continue;
+      r.name ||= r.code;
       if (!used.has(r.code)) used.set(r.code, r);
       if (kind === 'machines') {
         const text = (f, title, why, label, value) => { if (!r[f] || r[f].length > 100) ask(r, f, title, why, [{ id: 'usual', label, does: () => { r[f] = value; } }], { label: kinds.machines.fields.find(x => x.id === f).label, does: v => v && v.length <= 100 ? void (r[f] = v) : false }); };
