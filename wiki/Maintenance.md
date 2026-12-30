@@ -14,6 +14,7 @@
 | Use a part | **Parts and labor → Issue part** |
 | Finish a job | Set **Complete** and write a repair note |
 | Plan service | **Equipment**, then the service plan |
+| Bring in machines and parts you already list | [Switch to B.A.R.T.A](Switch-to-BARTA.md) |
 | Label a machine | Open it and choose **Print label** |
 
 <img src="../docs/images/screens/maintenance-orders.webp" width="100%" alt="Work orders by priority and due date">

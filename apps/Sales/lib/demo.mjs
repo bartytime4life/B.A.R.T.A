@@ -1,5 +1,12 @@
 import { readFeeds } from './feeds.mjs';
 
+// The practice copy starts with nothing in it.
+export function empty() {
+  const feed = readFeeds();
+  feed.site = { name:'Practice copy', site:'practice', time_zone:'America/Chicago', currency:'USD' };
+  return feed;
+}
+
 export function seed(orders) {
   const feed = readFeeds();
   const today = new Intl.DateTimeFormat('sv-SE',{ timeZone:'America/Chicago' }).format(new Date());

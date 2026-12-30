@@ -4,7 +4,7 @@
 
 - [Start a shift](#start-a-shift) · [Raise a work order](#raise-a-work-order) · [Do and close the work](#do-and-close-the-work)
 - [Machines and service dates](#machines-and-service-dates) · [Vibration readings](#vibration-readings) · [QR labels](#qr-labels)
-- [Spare parts](#spare-parts) · [Costs and history](#costs-and-history) · [Fix a mistake](#fix-a-mistake) · [Unsaved work](#unsaved-work)
+- [Bring in a list](#bring-in-a-list) · [Spare parts](#spare-parts) · [Costs and history](#costs-and-history) · [Fix a mistake](#fix-a-mistake) · [Unsaved work](#unsaved-work)
 
 ## Start a shift
 
@@ -55,6 +55,15 @@ Completing the review clears it until there is a new reading. [How the estimate 
 ## QR labels
 
 Open a machine and choose **Print label**. Scanning it opens that machine in the phone's browser after sign-in. Set up [the private address](install.md#use-it-from-phones-and-other-computers) first. A label printed without it works only on the server computer.
+
+## Bring in a list
+
+If your machines and spare parts are in another program or a spreadsheet, use **Switch to B.A.R.T.A** on the B.A.R.T.A page instead of typing them. The [guide](../../../wiki/Switch-to-BARTA.md) checks the files, then Maintenance shows what it will add.
+
+- Anyone who can sign in can import. A machine that is due within a week or overdue gets a work order at once.
+- New machines are spread over the floor plan. Use **Move equipment** to put each one where it stands.
+- A later import adds what is new and updates what you haven't changed here. It never moves stock.
+- **Undo the last import**, on **Equipment** and **Parts**, removes what the import added and the work orders it opened. Anything used or corrected since stays, and Maintenance names it.
 
 ## Spare parts
 

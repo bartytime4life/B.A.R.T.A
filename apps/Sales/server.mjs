@@ -14,7 +14,8 @@ import { Orders, Problem, requireThat, tracked } from './lib/orders.mjs';
 import { configuration } from './lib/config.mjs';
 import { setupSummary } from './lib/setup.mjs';
 import { readFeeds, readSite } from './lib/feeds.mjs';
-import { seed } from './lib/demo.mjs';
+import { empty, seed } from './lib/demo.mjs';
+import { Customers, changeText, signature, together } from './lib/customers.mjs';
 import { shareWaiting } from './lib/waiting.mjs';
 import suiteMenu from './suite-menu.cjs';
 
@@ -52,7 +53,7 @@ async function body(req) {
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    requireThat(size <= (req.url === '/api/suite-drafts' ? 1048576 : 64 * 1024), 'Request too large.', 413);
+    requireThat(size <= (({ '/api/suite-drafts':1048576, '/api/customers':8388608 })[req.url] ?? 64 * 1024), 'Request too large.', 413);
     chunks.push(chunk);
   }
   let value;
@@ -62,11 +63,11 @@ async function body(req) {
 }
 
 export function buildServer(config) {
-  const { demo, origin, home, root, desk } = config;
+  const { demo, practice, origin, home, root, desk } = config;
   const site = root ? readSite(root) : null;
   if (home) mkdirSync(home, { recursive:true, mode:0o700 });
   const db = new DatabaseSync(home ? join(home, 'sales.sqlite') : ':memory:');
-  let orders, accounts, sample;
+  let orders, accounts, customers, sample;
   try {
     // A single Sales process owns this file. Do not allow another instance
     // to recover its in-flight orders or keep revoked sessions alive.
@@ -78,7 +79,8 @@ export function buildServer(config) {
     if (pinned && pinned.value !== site?.site) throw Error('Restore the original SALES_DATA_ROOT for this Sales database.');
     if (!pinned && site) db.prepare("INSERT INTO settings VALUES('site',?)").run(site.site);
     orders = new Orders(db);
-    if (demo) sample = seed(orders);
+    customers = new Customers(db, orders);
+    if (demo) sample = practice ? empty() : seed(orders);
   } catch (error) { db.close(); throw error; }
 
   const share = () => site && !demo ? shareWaiting(root, site, orders.list()) : null;
@@ -155,7 +157,8 @@ export function buildServer(config) {
       if (!post && ['/api/state','/api/refresh'].includes(route)) {
         const data = snapshot(route === '/api/refresh');
         const { sales, shipments, customerReturns, requirements, purchases, ...publicData } = data;
-        return send({ ...publicData, user, demo:!!demo, links:config.links ?? {}, setup:setupSummary(config,data),
+        return send({ ...publicData, customers:together(data.customers, customers.list()), user, demo:!!demo, practice:!!practice,
+          undoable:(practice || user.role === 'manager') && !!customers.last(), links:config.links ?? {}, setup:setupSummary(config,data),
           sharingIssue:share(), deskId: desk?.deskId || null, orders:orders.list().map(o => tracked(o,data)),
           team:user.role === 'manager' ? accounts.list() : [],
           recovery:user.role === 'manager' && !demo ? accounts.recovery(user.login) : null });
@@ -175,6 +178,21 @@ export function buildServer(config) {
         if (input.action === 'toggle') accounts.toggle(input,user);
         else await accounts.create(input);
         return send({ ok:true });
+      }
+      if (post && route === '/api/customers') {
+        requireThat(user.role !== 'viewer', 'Read-only access.', 403);
+        if (input.action === 'correct') { customers.correct(input); return send({ ok:true }); }
+        requireThat(practice || user.role === 'manager', 'Only a manager can import customers.', 403);
+        if (input.action === 'plan') {
+          const plan = customers.plan(input);
+          return send({ add:plan.add.length, same:plan.same, kept:plan.kept, change:plan.change.map(changeText), expect:signature(plan) });
+        }
+        if (input.action === 'import') customers.bring(input, user.login);
+        else if (input.action === 'undo') return send(customers.undo(input));
+        else requireThat(input.action === 'last', 'Unknown action.');
+        const last = customers.last();
+        return send({ names:customers.list().map(c => c.name),
+          last:last && { number:last.number, source:last.source, at:last.at, by:last.by, added:last.added.length, changed:last.changed.length } });
       }
       if (post && route === '/api/orders') {
         requireThat(user.role !== 'viewer', 'Read-only access.', 403);
@@ -202,18 +220,20 @@ export function buildServer(config) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   process.umask(0o077);
-  const { values } = parseArgs({ options:{ demo:{type:'boolean'},open:{type:'boolean'} } });
-  const config = configuration(process.env, values.demo);
+  const { values } = parseArgs({ options:{ demo:{type:'boolean'},open:{type:'boolean'},practice:{type:'boolean'},tied:{type:'boolean'} } });
+  const config = configuration(process.env, values.demo || values.practice, values.practice);
   const url = config.origin || 'http://127.0.0.1:' + config.port;
   const server = buildServer(config);
   if (!config.demo) watchUpdates('Sales', {busy: () => server.backupBusy?.()})(server);
   server.listen(config.port, config.host, () => {
     if (!config.demo) requestStartupBackup();
-    console.log(config.demo ? 'Sales demo · resets when stopped' : 'Sales', url);
+    console.log(config.practice ? 'Sales practice copy · empty again when stopped' : config.demo ? 'Sales demo · resets when stopped' : 'Sales', url);
     if (values.open) {
       const launch = { win32:['rundll32.exe','url.dll,FileProtocolHandler'], darwin:['open'] }[process.platform] ?? ['xdg-open'];
       spawn(launch[0], [...launch.slice(1),url], { stdio:'ignore' }).on('error',()=>console.log('Open',url)).unref();
     }
   });
   for (const signal of ['SIGTERM','SIGINT']) process.once(signal, () => server.close());
+  // B.A.R.T.A holds the other end of a practice copy. Once it is gone, the copy goes too.
+  if (values.tied) process.stdin.on('close', () => process.exit()).resume();
 }

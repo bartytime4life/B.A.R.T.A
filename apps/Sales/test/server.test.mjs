@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildServer } from '../server.mjs';
 import { configuration } from '../lib/config.mjs';
+import { together } from '../lib/customers.mjs';
 import { ordersCsv } from '../public/orders-csv.js';
 import illustratedOrders from '../.github/art/demo-data.json' with { type: 'json' };
 
@@ -236,4 +237,81 @@ test('demo provides the documented partial dispatch, matching materials and isol
   assert.equal((await sample('/api/state')).body.orders.length, 9);
   const restarted = (await start({}, true))();
   assert.equal((await restarted('/api/state')).body.orders.length, 8);
+});
+
+test('a manager can bring in customers, bring them again, correct one and take the import back', async t => {
+  const { start } = workspace(t);
+  const client = await start();
+  const boss = client(), clerk = client(), reader = client();
+  await boss('/api/setup', manager);
+  for (const [login, role, who] of [['clerk','sales',clerk],['reader','viewer',reader]]) {
+    await boss('/api/team', { action:'add', login, role, password:'synthetic team password' });
+    await who('/api/login', { login, password:'synthetic team password' });
+  }
+  const row = (name, more = {}) => ({ name, email:'', phone:'', address:'', terms:'', ...more });
+  const list = [row('Ash Farm', { email:'ash@example.com', terms:'Net 30' }), row('Birch Co', { address:'1 Example Road' }), row('Cedar Shop')];
+  const plan = async customers => (await boss('/api/customers', { action:'plan', source:'QuickBooks Online', customers })).body;
+  const bring = async (customers, status) => (await boss('/api/customers', { action:'import', source:'QuickBooks Online', customers, expect:(await plan(customers)).expect }, status)).body;
+  const held = async () => (await clerk('/api/state')).body.customers;
+
+  await clerk('/api/customers', { action:'plan', source:'x', customers:list }, 403);
+  await reader('/api/customers', { action:'correct', id:'own-1-1' }, 403);
+  await boss('/api/customers', { action:'plan', source:'x', customers:[row('Ash Farm'), row('ash  farm')] }, 400);
+  await boss('/api/customers', { action:'plan', source:'x', customers:[row('')] }, 400);
+  await boss('/api/customers', { action:'import', source:'x', customers:list, expect:'an older review' }, 409);
+  assert.equal((await held()).length, 0);
+
+  const done = await bring(list);
+  assert.deepEqual(done.names, ['Ash Farm','Birch Co','Cedar Shop']);
+  assert.equal(done.last.added, 3);
+  assert.deepEqual({ ...await plan(list), expect:0 }, { add:0, same:3, kept:[], change:[], expect:0 });
+  assert.equal((await bring(list)).last.number, 1, 'a second import adds nothing and leaves nothing to undo');
+
+  const birch = (await held()).find(c => c.name === 'Birch Co');
+  assert.equal(birch.own.address, '1 Example Road');
+  await clerk('/api/customers', { action:'correct', id:birch.ownId, was:birch.own, ...birch.own, phone:'555-0100' });
+  await clerk('/api/customers', { action:'correct', id:birch.ownId, was:birch.own, ...birch.own }, 409);
+  const newer = [row('Ash Farm', { email:'new@example.com' }), row('Birch Co', { phone:'555-0199' }), row('Dune Ltd')];
+  const next = await plan(newer);
+  assert.deepEqual([next.add, next.same, next.kept], [1, 1, ['Birch Co']]);
+  assert.deepEqual(next.change, ['Ash Farm: email ash@example.com becomes new@example.com']);
+  await bring(newer);
+
+  // A wrong detail that someone cleared doesn't come back with the same list.
+  const ash = (await held()).find(c => c.name === 'Ash Farm');
+  await clerk('/api/customers', { action:'correct', id:ash.ownId, was:ash.own, ...ash.own, email:'' });
+  assert.deepEqual((await plan(newer)).change, []);
+  await clerk('/api/customers', { action:'correct', id:ash.ownId, was:{ ...ash.own, email:'' }, ...ash.own });
+  // Every address that is accepted here fits on a quote.
+  await boss('/api/customers', { action:'plan', source:'x', customers:[row('Elm', { address:'x'.repeat(301) })] }, 400);
+
+  // An order for a customer that only Sales knows keeps that customer through an undo.
+  await clerk('/api/orders', { ...quote, customer:'Dune Ltd', shipTo:'x'.repeat(300) });
+  assert.deepEqual((await boss('/api/customers', { action:'undo', number:2 })).body, { removed:0, kept:['Dune Ltd'] });
+  assert.equal((await held()).find(c => c.name === 'Ash Farm').email, 'ash@example.com');
+  await boss('/api/customers', { action:'undo', number:2 }, 409);
+  assert.deepEqual((await boss('/api/customers', { action:'undo', number:1 })).body, { removed:2, kept:['Birch Co'] });
+  assert.deepEqual((await held()).map(c => c.name), ['Birch Co','Dune Ltd']);
+});
+
+test('Accounting’s customers come first, and Sales adds only what they lack', () => {
+  const shared = [{ id:'CUS-0001', name:'Ash Farm', address:'2 Ledger Lane', termsDays:30 }, { id:'CUS-0002', name:'Elm', address:null, termsDays:null }];
+  const own = [{ id:'own-1-1', name:'ash farm', email:'ash@example.com', phone:'', address:'1 Old Road', terms:'Net 15' }, { id:'own-1-2', name:'Birch Co', email:'', phone:'', address:'', terms:'' }];
+  const rows = together(shared, own);
+  assert.deepEqual(rows.map(c => c.id), ['CUS-0001','CUS-0002','own-1-2']);
+  assert.deepEqual([rows[0].name, rows[0].address, rows[0].email, rows[0].termsDays, rows[0].own.address], ['Ash Farm','2 Ledger Lane','ash@example.com',30,'1 Old Road']);
+  assert.equal(rows[1], shared[1]);
+});
+
+test('the practice copy starts empty and lets its visitor import', async t => {
+  const server = buildServer(configuration({ SALES_HOME:'/never/used' }, true, true));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const url = 'http://127.0.0.1:' + server.address().port;
+  const state = await (await fetch(url + '/api/state')).json();
+  assert.deepEqual([state.practice, state.orders.length, state.customers.length, state.site.name], [true, 0, 0, 'Practice copy']);
+  const reply = await fetch(url + '/api/customers', { method:'POST', headers:{ origin:url, 'content-type':'application/json' },
+    body:JSON.stringify({ action:'plan', source:'x', customers:[{ name:'Ash Farm' }] }) });
+  assert.equal((await reply.json()).add, 1);
 });

@@ -26,7 +26,9 @@ export function salesHome(user = homedir()) {
   return join(user, found[0] ?? '.sales');
 }
 
-export function configuration(env = process.env, demo = false) {
+export function configuration(env = process.env, demo = false, practice = false) {
+  // An empty copy, to try an import from the Switch to B.A.R.T.A guide. It keeps nothing.
+  if (practice) return { demo:true, practice, port:4363, host:'127.0.0.1', links:{} };
   if (demo) return { demo, port: port(env.BARTA_NETWORK_ID ? env.SALES_PORT ?? 4361 : 4361), host: '127.0.0.1', links: {} };
   const home = env.SALES_HOME ?? salesHome();
   if (!isAbsolute(home)) throw Error('SALES_HOME must be an absolute local directory.');

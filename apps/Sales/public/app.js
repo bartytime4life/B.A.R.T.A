@@ -146,7 +146,7 @@ async function start() {
   const session = await api('session');
   if (!session.user) return auth(session.setup);
   await refresh();
-  if(data.demo) await tourFromLink();
+  if(data.demo && !data.practice) await tourFromLink();
 }
 
 let tourStep=0;
@@ -155,7 +155,7 @@ function tourFromLink(){
   if(location.hash==='#tour')return launchTour();
 }
 async function launchTour(insightsOnly=false) {
-  if(!data?.demo || drawer.open || $('#sales-tour')) return;
+  if(!data?.demo || data.practice || drawer.open || $('#sales-tour')) return;
   const {present,insightsStart}=await import('./tour.js');
   const label=step=>{
     tourStep=step;
@@ -234,9 +234,9 @@ function render() {
     <nav aria-label="Workspace"><span class="eyebrow">Workspace</span>${nav}
       <button class="nav help-nav" data-action="help">${icon('help')}Help center</button></nav>
     <div class="bottom">
-      <div class="site-switch"><b>${esc(site?.name||'Local workspace')}</b><small>${demo?'Sample workspace':connected+' of 5 sources loaded'}</small></div>
+      <div class="site-switch"><b>${esc(site?.name||'Local workspace')}</b><small>${data.practice?'Practice, nothing is kept':demo?'Sample workspace':connected+' of 5 sources loaded'}</small></div>
       <div class="profile">${tool('help','help','Help center','ghost mobile-help')}${avatar(user.login)}
-        <div class="grow">${demo?'Alex':`<button data-action="password" title="Change password">${esc(user.login)}</button>`}
+        <div class="grow">${demo?(data.practice?'Practice':'Alex'):`<button data-action="password" title="Change password">${esc(user.login)}</button>`}
         <br><small>${user.role==='viewer'?'Read only':user.role==='manager'?'Manager':'Sales'}</small></div>
         ${demo?'':tool('logout','logout','Sign out','ghost')}
       </div></div></aside>
@@ -248,7 +248,7 @@ function render() {
         ${page==='team'?button('addMember','Add member','primary','plus'):''}</div>
       </div>
       <div class="error" role="alert"></div>
-      ${demo?`<div class="demo-note sample-tour">${icon('info')}<span>Fictional data resets on restart. Sending is off.</span><button data-action="tour">Demo guide</button>
+      ${data.practice?`<div class="demo-note">${icon('info')}<span>This is a practice copy. Look around and change anything. It is empty again when it stops.</span></div>`:demo?`<div class="demo-note sample-tour">${icon('info')}<span>Fictional data resets on restart. Sending is off.</span><button data-action="tour">Demo guide</button>
         ${page==='insights'?`<button data-action="insight-tour">${icon('insights')} Tour Insights</button>`:''}
         <button data-action="walkthrough">${tourStep?'Resume tour':'Start guided tour'} ${icon('arrow')}</button></div>`:''}
       ${page!=='team' && alone()?`<div class="demo-note">${icon('info')}<button data-page="team">You are the only manager. Make a recovery code, in case you forget your password.</button></div>`:''}
@@ -347,24 +347,26 @@ function showResults() {
 function directory() {
   const ledger = page==='customers';
   return `<section class="card panel"><div class="between toolbar">
-    <div><h3>${ledger?'Ledger customers':'Purchasing inventory'}</h3>
-      <p class="muted">${ledger?'Active customers shared by Accounting.':'Available across bins. Finished products are managed in Demand Desk.'}</p></div>
+    <div><h3>${ledger?'Your customers':'Purchasing inventory'}</h3>
+      <p class="muted">${ledger?'Active customers shared by Accounting, and any you brought in from other software.':'Available across bins. Finished products are managed in Demand Desk.'}</p></div>
+    ${ledger&&data.undoable?button('review-undo','Undo the last import','slim'):''}
     ${search(ledger?'Find a customer…':'Search SKU or item…')}</div><div id="results"></div></section>`;
 }
 function directoryRows() {
   const ledger = page==='customers';
   const values=new Map();
   if(ledger) for(const o of data.orders) {
-    if(o.customerId&&booked(o))values.set(o.customerId,(values.get(o.customerId)??0)+o.total);
+    const id=o.customerId||data.customers.find(c=>c.id===c.ownId&&c.name===o.customer)?.id;
+    if(id&&booked(o))values.set(id,(values.get(id)??0)+o.total);
   }
-  const rows = (ledger?data.customers:data.items).filter(r=>includes(r.id+' '+r.name+' '+(r.address||'')));
+  const rows = (ledger?data.customers:data.items).filter(r=>includes(r.id+' '+r.name+' '+(r.address||'')+' '+(r.email||'')+' '+(r.phone||'')));
   if (!rows.length) return query?empty('No matches','Check the spelling or clear the search.',button('clear','Clear search')):
-    empty('No shared records yet',ledger?'Turn on customer sharing in Ledger to choose saved customers here. You can also type a name on a quote.':'Check that Purchasing has published active items and stock balances.',button('connections','Check connections'));
+    empty('No shared records yet',ledger?'Turn on customer sharing in Ledger to choose saved customers here, or bring in a list with Switch to B.A.R.T.A. You can also type a name on a quote.':'Check that Purchasing has published active items and stock balances.',button('connections','Check connections'));
   return `<table class="directory"><thead><tr>${(ledger?['Customer','Terms','Address','']:['Item','SKU','Unit','Available']).map((h,i)=>`<th class="${i===3?'right':''}">${h}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(r=>`<tr><td><div class="pair">${ledger?avatar(r.name):''}<div><strong>${esc(r.name)}</strong>
-    ${ledger?`<small>${esc(r.id)}${values.has(r.id)?' · '+money(values.get(r.id))+' booked':''}</small>`:''}</div></div></td>
-    ${ledger?`<td>${r.termsDays===null?'—':r.termsDays+' days'}</td><td>${esc(r.address||'—')}</td>
-      <td class="right">${canWrite()?`<button class="link" data-customer="${esc(r.id)}">New quote ${icon('plus')}</button>`:''}</td>`:
+    ${ledger?`<small>${r.id===r.ownId?'Only in Sales':esc(r.id)}${values.has(r.id)?' · '+money(values.get(r.id))+' booked':''}</small>`:''}</div></div></td>
+    ${ledger?`<td>${r.termsDays===null?esc(r.terms||'—'):r.termsDays+' days'}</td><td>${esc(r.address||'—')}${r.email||r.phone?`<small>${esc([r.email,r.phone].filter(Boolean).join(' · '))}</small>`:''}</td>
+      <td class="right">${canWrite()?`${r.ownId?`<button class="link" data-details="${esc(r.ownId)}">Edit details</button> &ensp; `:''}<button class="link" data-customer="${esc(r.id)}">New quote ${icon('plus')}</button>`:''}</td>`:
       `<td>${esc(r.id)}</td><td>${esc(r.unit)}</td><td class="right money"><span class="stock-level ${r.available==null?'unknown':r.available<=0?'depleted':''}">${r.available??'Unknown'}</span></td>`}</tr>`).join('')}</tbody></table>`;
 }
 
@@ -560,8 +562,8 @@ function editor(o, buyer) {
   if (customerId&&!buyers.some(c=>c.id===customerId)) buyers.push({id:customerId,name:o.customer+' · check Ledger'});
   const products = new Set(data.orders.flatMap(r=>r.lines.map(l=>l.item)));
   panel(o?'Edit '+o.id:'New quote',`<div class="stack">
-    ${buyers.length?`<label>Ledger customer<select name="customerId"><option value="">Enter a name manually</option>
-      ${buyers.map(c=>`<option value="${esc(c.id)}" ${customerId===c.id?'selected':''}>${esc(c.name)} · ${esc(c.id)}</option>`).join('')}</select></label>`:''}
+    ${buyers.length?`<label>Saved customer<select name="customerId"><option value="">Enter a name manually</option>
+      ${buyers.map(c=>`<option value="${esc(c.id)}" ${customerId===c.id?'selected':''}>${esc(c.name)}${c.id===c.ownId?'':' · '+esc(c.id)}</option>`).join('')}</select></label>`:''}
     <label>Customer name<input required name="customer" maxlength="120" placeholder="Business or individual"
       value="${esc(o?.customer||buyer?.name)}" ${customerId?'readonly':''}></label>
     <div class="grid"><label>Customer PO <input name="po" maxlength="60" value="${esc(o?.po)}" placeholder="Optional"></label>
@@ -577,6 +579,15 @@ function editor(o, buyer) {
     `${button('close','Cancel','ghost')}<button class="button primary">${o?'Save changes':'Save quote'}${icon('arrow')}</button>`,'quote');
   totals();
   $('input[name=customer]',drawer).focus();
+}
+function customerForm(c) {
+  active=c;
+  panel(esc(c.name),`<p class="muted">These details are kept in Sales and fill in new quotes. ${c.id===c.ownId?'':'Accounting’s own address and terms are used first.'}</p>
+    <label>Email<input type="email" name="email" maxlength="254" value="${esc(c.own.email)}"></label>
+    <label>Phone<input name="phone" maxlength="60" value="${esc(c.own.phone)}"></label>
+    <label>Address<textarea rows="2" name="address" maxlength="300">${esc(c.own.address)}</textarea></label>
+    <label>Payment terms<input name="terms" maxlength="100" value="${esc(c.own.terms)}"></label>`,
+    `${button('close','Cancel','ghost')}<button class="button primary">Save details</button>`,'customer');
 }
 function accountForm(member) {
   panel(member?'Add team member':'Change password',member?
@@ -625,6 +636,7 @@ async function execute(target) {
     window.scrollTo(0,0);
     return;
   }
+  if (d.details) return customerForm(data.customers.find(c=>c.ownId===d.details));
   if (d.customer) return editor(null,data.customers.find(c=>c.id===d.customer));
   if (d.filter) { page='orders'; filter=d.filter; query=''; render(); $('.chip.active')?.focus({preventScroll:true}); return; }
   if (d.day!==undefined) {
@@ -695,6 +707,10 @@ async function execute(target) {
       return;
     }
     case 'csv': return csv();
+    case 'import-customers': return imported('import');
+    case 'import-totals': return imported('last');
+    case 'review-undo': return reviewUndo();
+    case 'undo-import': return undoImport();
     case 'close':
       if (!editing || confirm('Discard these unsaved changes?')) drawer.close();
       return;
@@ -732,7 +748,7 @@ async function guarded(fn) {
   finally { busy=false; for (const b of submits) b.disabled=false; }
 }
 document.addEventListener('click',e=>{
-  const target=e.target.closest('[data-action],[data-order],[data-page],[data-customer],[data-filter],[data-toggle],[data-day],[data-sort]');
+  const target=e.target.closest('[data-action],[data-order],[data-page],[data-customer],[data-details],[data-filter],[data-toggle],[data-day],[data-sort]');
   if(target) guarded(()=>execute(target));
 });
 drawer.addEventListener('cancel',e=>{
@@ -764,7 +780,15 @@ document.addEventListener('submit',e=>{
     if (form.id==='quote') {
       const lines=totals();
       if (lines.some(l=>!Number.isInteger(l.price))) throw Error('Use dollars with up to two decimals, for example 12.95.');
+      // A customer that only Sales knows has no number in Accounting yet.
+      if (input.customerId?.startsWith('own-')) input.customerId='';
       return mutate({ ...input,lines,action:active?'edit':'create',id:active?.id,version:active?.version });
+    }
+    if (form.id==='customer') {
+      await api('customers',{ ...input,action:'correct',id:active.ownId,was:active.own });
+      drawer.close();
+      await refresh();
+      return toast('Details saved');
     }
     const reply=await api(form.id,input);
     drawer.close();
@@ -775,6 +799,63 @@ document.addEventListener('submit',e=>{
     if (['login','recover'].includes(form.id)) resumeEditor();
   });
 });
+
+// The Switch to B.A.R.T.A guide opens this page and hands over the customers it checked. Both pages are on this
+// computer. It can only fill in this review: the manager signed in here decides.
+let guide,given;
+const visit=String(Math.random());
+const tell=message=>guide?.source.postMessage({barta:'switch',app:'sales',...message},guide.origin);
+window.addEventListener('message',event=>{
+  if (!window.opener || event.source!==window.opener || !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(event.origin) || event.data?.barta!=='switch') return;
+  guide=event;
+  if (event.data.hello) tell({ready:!!data,page:visit});
+  else if (event.data.batch && data) { given=event.data.batch; guarded(reviewImport); }
+});
+const plural = (n,one) => `${n} ${one}${n===1?'':'s'}`;
+const some = (rows,text=String) => rows.slice(0,12).map(r=>esc(text(r))).join('<br>')+(rows.length>12?`<br>and ${rows.length-12} more`:'');
+async function reviewImport() {
+  if (editing) { tell({refused:'Sales has unsaved changes open. Save or close them, then open it again from here.'}); return; }
+  if (!data.practice && data.user.role!=='manager') {
+    tell({refused:'Only a manager can import customers in Sales. Ask a manager to sign in.'});
+    return panel('You can’t import here','<p>Only a manager can import customers.</p>');
+  }
+  if (given.undo) return reviewUndo();
+  const plan=await api('customers',{action:'plan',source:given.source,customers:given.customers});
+  given.expect=plan.expect;
+  const work=plan.add||plan.change.length;
+  panel('Check before importing',`<p>From <strong>${esc(given.source)}</strong>: ${plural(plan.add,'new customer')}${plan.change.length?`, ${plan.change.length} changed`:''}${plan.same?`, ${plan.same} already the same`:''}.</p>
+    <p class="muted">They are kept in Sales and fill in new quotes. Accounting gets its own copy from the guide.</p>
+    ${plan.change.length?`<h3>Will be updated</h3><p>${some(plan.change)}</p>`:''}
+    ${plan.kept.length?`<h3>Changed in both places, so yours is kept</h3><p>${some(plan.kept)}</p>`:''}
+    ${work?'':'<p>Everything is already here.</p>'}`,
+    button('close','Not now','ghost')+(work?button('import-customers','Import these customers','primary'):button('import-totals','Send the totals to the guide','primary')));
+}
+async function imported(action) {
+  let reply;
+  try { reply=await api('customers',{action,source:given.source,customers:given.customers,expect:given.expect}); }
+  catch(error) { await reviewImport(); throw error; }
+  page='customers'; query='';
+  await refresh();
+  tell({done:true,customers:reply.names});
+  panel('Imported','<p>Go back to the guide to compare the totals with your old system.</p>',button('close','Look at the customers','primary'));
+}
+async function reviewUndo() {
+  const {last}=await api('customers',{action:'last'});
+  if (!last) {
+    tell({refused:'Sales has no import to undo.'});
+    return panel('Nothing to undo','<p>There is no import to undo.</p>');
+  }
+  active=last;
+  panel('Undo the last import',`<p>From <strong>${esc(last.source)}</strong>, ${timestamp(last.at)}, by ${esc(last.by)}: ${last.added} added, ${last.changed} updated.</p>
+    <p>This removes the customers it added and puts back what it changed. Anyone with an order, or whose details were corrected since, stays, and Sales names them.</p>`,
+    button('close','Keep it','ghost')+button('undo-import','Undo this import','primary'));
+}
+async function undoImport() {
+  const {removed,kept}=await api('customers',{action:'undo',number:active.number});
+  await refresh();
+  tell({undone:true});
+  panel('Import undone',`<p>${plural(removed,'customer')} removed.</p>${kept.length?`<h3>Used or changed since, so kept</h3><p>${some(kept)}</p>`:''}`);
+}
 start().catch(error=>{
   app.innerHTML=`<div class="loading"><h3>Unable to open Sales</h3><p>${esc(error.message)}</p></div>`;
 });

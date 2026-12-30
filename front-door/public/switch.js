@@ -1,19 +1,20 @@
 // The Switch to B.A.R.T.A guide. Files are read and checked in this page only. Each app is then opened in its own
 // window, where the person signed in there reviews the lists and decides. This page can't import anything itself.
 import { readFile } from './switch-files.js';
-import { asOf, batches, check, compare, dateStyle, kinds, match, missing, order, recognize, sayDay, stamp } from './switch-model.js';
+import { asOf, batches, check, compare, dateStyle, dated, kinds, match, missing, order, recognize, sayDay, stamp } from './switch-model.js';
 import { systems } from './switch-systems.js';
 
 const steps = ['Pick your software', 'Add your files', 'Match the columns', 'Preview', 'Practice', 'Import', 'Compare', 'Switch'];
 const checks = ['Stock has been counted', 'Everyone who needs B.A.R.T.A can sign in', 'Your accountant has seen the comparison', 'The old system will stay open to read'];
-const names = { purchasing: 'Purchasing Manager', accounting: 'Accounting' };
+const names = { sales: 'Sales', purchasing: 'Purchasing Manager', accounting: 'Accounting', maintenance: 'Maintenance', safety: 'Compliance & Safety' };
+const holds = { sales: 'Customers, to fill in quotes', purchasing: 'Suppliers, items and stock', accounting: 'Customers, suppliers and opening balances', maintenance: 'Machines and spare parts', safety: 'Open inspections, obligations, hazards and actions' };
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const box = document.querySelector('#step');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const button = (does, label, look = '', more = '') => `<button type="button" class="button ${look}" data-do="${does}" ${more}>${label}</button>`;
 const plural = (n, one, many = one + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
-const state = { step: 1, far: 1, system: systems[0], files: [], answers: {}, style: null, date: null, problem: '', saved: false, ticks: {}, day: '', round: 1,
+const state = { step: 1, far: 1, system: systems[0], files: [], answers: {}, style: null, date: null, problem: '', saved: false, ticks: {}, day: '', round: 1, without: {},
   practice: { started: false, apps: [], done: {}, said: {} }, real: { apps: [], done: {}, said: {}, undone: {} } };
 const windows = new Map();
 let shown = [];
@@ -22,7 +23,8 @@ const used = () => state.files.filter(f => kinds[f.kind]);
 const style = () => state.style ?? dateStyle(used()).style;
 const result = () => check(used(), state.answers, { style: style(), date: state.date });
 const lists = () => batches(result(), state.system.name, state.date);
-const wanted = () => Object.entries(lists()).filter(([, batch]) => batch).map(([app]) => app).sort().reverse();
+const given = () => { const all = lists(); return Object.keys(names).filter(app => all[app]); };
+const wanted = () => given().filter(app => !state.without[app]);
 function changed() { // New files or answers: what was tried before no longer counts.
   state.practice.done = {}; state.practice.said = {}; state.real.done = {}; state.real.said = {}; state.real.undone = {};
   state.far = Math.min(state.far, state.step);
@@ -54,7 +56,7 @@ const views = {
     ${past.length ? `<div class="notice"><strong>${esc(past.map(f => f.name).join(', '))} ${past.length > 1 ? 'hold' : 'holds'} past transactions, so nothing from ${past.length > 1 ? 'them' : 'it'} is used.</strong> B.A.R.T.A starts from your lists and from what each account held on one day. Keep this file with your old records, and export these instead:<ul>${state.system.steps.slice(state.system.link ? 1 : 0).map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>` : ''}
     ${used().length ? `<div class="fields"><label>The reports are as of the end of<input type="date" data-do="date" max="${today()}" value="${state.date ?? ''}"></label>
       <label>Dates look like<select data-do="style"><option value="MDY" ${style() === 'MDY' ? 'selected' : ''}>12/31/2026 (month first)</option><option value="DMY" ${style() === 'DMY' ? 'selected' : ''}>31/12/2026 (day first)</option></select></label></div>
-      ${!guess.sure && used().some(f => ['invoices', 'bills'].includes(f.kind)) ? '<p class="dim">Check the date order. These files alone don’t settle it.</p>' : ''}` : ''}
+      ${!guess.sure && used().some(f => dated.includes(f.kind)) ? '<p class="dim">Check the date order. These files alone don’t settle it.</p>' : ''}` : ''}
     ${days.length > 1 || days.length && state.date && days[0] !== state.date ? `<p class="alert" role="alert">Your reports say they are as of ${days.sort().map(sayDay).join(' and ')}. Every report should be for the same day, and that day should be the one above.</p>` : days.length ? '<p class="dim">The day was read from your reports.</p>' : ''}
     <div class="foot">${button('back', 'Back')}${button('next', 'Check the columns', 'primary', ready ? '' : 'disabled')}${used().length && !state.date ? '<span class="dim">Enter the day of the reports to go on.</span>' : ''}</div>`;
   },
@@ -75,7 +77,7 @@ const views = {
     const r = result(), groups = new Map();
     for (const q of r.open) groups.set(q.group, (groups.get(q.group) ?? 0) + 1);
     shown = r.open.slice(0, 25);
-    const left = [r.notes.inactive && plural(r.notes.inactive, 'inactive record'), r.notes.services && plural(r.notes.services, 'service or other item without stock', 'services and other items without stock'),
+    const left = [r.notes.inactive && plural(r.notes.inactive, 'inactive record'), r.notes.services && plural(r.notes.services, 'service or other item without stock', 'services and other items without stock'), r.notes.incidents && plural(r.notes.incidents, 'incident', 'incidents') + ' to enter by hand in Compliance & Safety',
       r.later && plural(r.later, 'invoice or bill dated after the reports', 'invoices and bills dated after the reports')].filter(Boolean);
     return `<h2>${r.open.length ? `${plural(r.open.length, 'thing needs', 'things need')} your answer` : 'Everything is ready to practice'}</h2><p>${r.open.length ? 'Everything else is ready. ' : ''}Nothing has been imported yet.</p>
     ${shown.map((q, i) => `<div class="card"><h3>${esc(q.title)}</h3><p>${esc(q.why)}</p>${q.where ? `<p class="dim">${esc(q.where)}</p>` : ''}${q.wrong ? `<p class="bad" role="alert">${esc(q.wrong)}</p>` : ''}
@@ -127,15 +129,16 @@ function table(done) {
     `<tr><th scope="row">${esc(r.name)}</th><td class="num">${esc(r.old)}</td><td class="num">${esc(r.now)}</td><td class="${r.good ? 'good' : 'bad'}">${esc(r.note)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function cards(where) {
-  const batch = lists(), side = state[where];
+  const side = state[where];
   return wanted().map(id => {
-    const app = side.apps.find(a => a.id === id), holds = id === 'purchasing' ? 'suppliers, items and stock' : 'customers, suppliers and opening balances';
+    const app = side.apps.find(a => a.id === id);
     const running = app?.state === 'running';
     const said = side.done[id] ? '<span class="good">Imported</span>' : side.undone?.[id] ? 'The import was undone. Your files and answers are kept.' : esc(side.said[id] ?? (running ? 'Open and ready' : app?.state === 'starting' ? 'Opening…' : app?.reason ?? (app?.state === 'absent' ? 'Not installed on this PC' : 'Closed')));
-    return `<div class="card"><h3>${names[id]}</h3><p>${batch[id] ? holds[0].toUpperCase() + holds.slice(1) : ''}</p><p role="status">${said}</p><div class="answers">
-      ${running ? button('send', side.done[id] ? 'Open it again' : 'Open it and import', side.done[id] ? '' : 'primary', `data-app="${id}" data-where="${where}"`) : where === 'real' && ['stopped', 'failed'].includes(app?.state) ? button('start', `Start ${names[id]}`, 'primary', `data-app="${id}"`) : ''}
-      ${where === 'real' && side.done[id] ? button('undo', 'Undo this import', '', `data-app="${id}" data-where="real"`) : ''}</div></div>`;
-  }).join('');
+    return `<div class="card"><h3>${esc(names[id])}</h3><p>${holds[id]}</p><p role="status">${said}</p><div class="answers">
+      ${running ? button('send', side.done[id] ? 'Open it again' : 'Open it and import', side.done[id] ? '' : 'primary', `data-app="${id}" data-where="${where}"`) : where === 'real' && ['stopped', 'failed'].includes(app?.state) ? button('start', `Start ${esc(names[id])}`, 'primary', `data-app="${id}"`) : ''}
+      ${where === 'real' && side.done[id] ? button('undo', 'Undo this import', '', `data-app="${id}" data-where="real"`) : ''}
+      ${id === 'sales' && !side.done[id] && given().length > 1 ? button('without', 'We don’t use Sales') : ''}</div></div>`;
+  }).join('') + (state.without.sales && given().includes('sales') ? `<p class="dim">Sales is left out. ${button('without', 'Bring customers into Sales too')}</p>` : '');
 }
 
 function draw(focus) {
@@ -223,6 +226,7 @@ addEventListener('message', event => {
 });
 
 const does = {
+  without: () => { state.without.sales = !state.without.sales; draw(); },
   next: () => go(state.step + 1), back: () => go(state.step - 1),
   system: e => { state.system = systems.find(s => s.id === e.dataset.id); changed(); draw(); },
   remove: e => { state.files.splice(e.dataset.i, 1); changed(); draw(); },

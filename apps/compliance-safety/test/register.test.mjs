@@ -103,3 +103,23 @@ test('browser icon request has no error or response body',async t=>{
   assert.equal(response.status,204)
   assert.equal(await response.text(),'')
 })
+
+test('the practice copy starts empty, takes a long list and gives it back',async t=>{
+  const s=memory(t), url=await listen(t,serve(s,true,null,true))
+  const state=async()=>(await fetch(url+'/api')).json()
+  const post=async p=>fetch(url+'/api',{method:'POST',headers:{origin:url,'content-type':'application/json'},body:JSON.stringify({...p,version:(await state()).version})})
+  assert.deepEqual([(await state()).practice,(await state()).rows.length],[true,0])
+  assert.equal((await fetch(url+'/switching.js')).status,200)
+  const records=Array.from({length:300},(_,i)=>({kind:'Obligation',title:'Made-up duty '+i,area:'Dock',owner:'Pat',priority:'Low',due:'2027-01-31',ref:'',description:'x'.repeat(100),months:1,repeat:0}))
+  assert.equal((await post({action:'switchImport',source:'Spreadsheets',records})).status,200)
+  assert.equal((await state()).rows.length,300)
+  assert.equal((await post({action:'switchUndo',number:2})).status,400)
+  assert.equal((await post({action:'switchUndo',number:1})).status,200)
+  const after=await state()
+  assert.deepEqual([after.rows.length,after.events.length,after.events[0].label],[0,1,'Import undone'])
+})
+test('a long list from someone who is not signed in is refused',async t=>{
+  const s=memory(t), url=await listen(t,serve(s,false))
+  const reply=await fetch(url+'/api',{method:'POST',headers:{origin:url,'content-type':'application/json'},body:JSON.stringify({x:'y'.repeat(20000)})})
+  assert.equal(reply.status,413)
+})

@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto';
+import {switchImport,switchUndo} from './switching.mjs';
 
 export function check(ok, message='Check the submitted values.') {
   if (!ok) throw new Error(message);
@@ -55,7 +56,9 @@ function priority(value='Normal') {
   return value;
 }
 function job(s,a,kind,due,title,tech,level) {
-  const id='WO-'+String(s.jobs.length+1).padStart(4,'0');
+  // Undoing an import removes its untouched orders. Their numbers are not given out again.
+  s.lastJob=Math.max(s.lastJob||0,s.jobs.length)+1;
+  const id='WO-'+String(s.lastJob).padStart(4,'0');
   s.jobs.push({id,asset:a.id,kind,due,title,tech,priority:priority(level),status:'Open',used:[],labor:0,minutes:0,ref:''});
 }
 export function apply(s,p,actor,today) {
@@ -123,6 +126,8 @@ export function apply(s,p,actor,today) {
         if(j.kind==='Trend') asset.reviewed=asset.readings.length;
       }
       break;
+    case 'switchImport': p=switchImport(s,p,actor);break;
+    case 'switchUndo': p=switchUndo(s,p);break;
     default: throw Error('Unknown action.');
   }
   s.events.push({actor,day:today,change:p});
