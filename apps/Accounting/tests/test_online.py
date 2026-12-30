@@ -174,6 +174,13 @@ class SignIn(OnlineTest):
 
 
 class Companies(OnlineTest):
+    def test_job_review_membership(self):
+        code, body = self.owner.get(self.base + "/job-review")
+        self.assertEqual(code, 200)
+        self.assertIn(b"Acme", body)
+        self.assertNotIn(b"<Co>", body)
+        self.assertNotEqual(self.join("other@example.com").get(self.base + "/job-review")[0], 200)
+
     def test_period_membership(self):
         code, body = self.owner.get(self.base + "/period")
         self.assertEqual(code, 200)

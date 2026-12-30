@@ -326,6 +326,9 @@ class Online:
                 if not found:
                     raise Stop(404, "That file is not here.")
                 return found[0], 200, found[1], [("Content-Disposition", found[2])]
+            if path == "/job-review":
+                with closing(store.books(key, user, "/job-review")) as db:
+                    return app.job_review(db, env.get("QUERY_STRING",""), member["name"])
             if path == "/period":
                 with closing(store.books(key, user, "/period")) as db:
                     return app.period_page(db, env.get("QUERY_STRING",""), member["name"])
