@@ -32,7 +32,7 @@ def replay(events, through):
     return dict(history=timeline, serials=units)
 
 
-if __name__ == '__main__':
+def example():
     events = [
         ['2026-12-01','receipt','ABCDEF',None,'north',6000],
         ['2026-12-03','landed freight','ABCDEF','north','north',605],
@@ -56,4 +56,8 @@ if __name__ == '__main__':
         except ValueError:
             continue
         raise AssertionError('invalid history accepted')
-    print(json.dumps(final))
+    return final
+
+
+if __name__ == '__main__':
+    print(json.dumps(example()))
