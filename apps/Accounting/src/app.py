@@ -229,12 +229,14 @@ def snapshot(db):
             fallback = {"Equity": "Financing", "Revenue": "Operating", "Expense": "Operating"}
             account["role"] = roles.get(code, defaults.get(code, fallback.get(kind, "Review")))
         index = {a["code"]: a for a in accounts}
-        entries = {r["id"]: dict(r, opening=bool(r["opening"]), lines=[]) for r in db.execute(
-            """SELECT id,day,memo,created,o.entry IS NOT NULL opening FROM journal
-               LEFT JOIN opening_entries o ON o.entry=id ORDER BY day DESC,id DESC""")}
-        # Avoid a Row wrapper and repeated column lookups on every journal line.
+        # Keep row factories on the connection intact for other consumers.
         with closing(db.cursor()) as lines:
             lines.row_factory = None
+            entries = {key: {"id": key, "day": day, "memo": memo, "created": created,
+                             "opening": bool(opening_flag), "lines": []}
+                       for key, day, memo, created, opening_flag in lines.execute(
+                           """SELECT id,day,memo,created,o.entry IS NOT NULL opening FROM journal
+                              LEFT JOIN opening_entries o ON o.entry=id ORDER BY day DESC,id DESC""")}
             for entry, code, cents in lines.execute("SELECT entry,code,cents FROM lines ORDER BY rowid"):
                 index[code]["balance"] += cents
                 entries[entry]["lines"].append({"code": code, "cents": str(cents)})

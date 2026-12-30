@@ -112,3 +112,19 @@ class Access(OnlineTest):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SnapshotContract(Books):
+    def test_journal_identity_order_and_named_row_access(self):
+        for memo in ("first", "second"):
+            self.send("/entries", dict(date="2026-01-04", description=memo, lines=[
+                dict(code="6100", debit="0.01", credit=""),
+                dict(code="1000", debit="", credit="0.01")]))
+        factory = self.db.row_factory
+        entries = app.snapshot(self.db)["entries"]
+        self.assertIs(self.db.row_factory, factory)
+        self.assertEqual([e["id"] for e in entries], [2, 1])
+        for e in entries:
+            row = self.db.execute("SELECT * FROM journal WHERE id=?", (e["id"],)).fetchone()
+            self.assertEqual(e, dict(id=row["id"], day=row["day"], memo=row["memo"], created=row["created"],
+                                     opening=False, lines=[dict(code="6100", cents="1"), dict(code="1000", cents="-1")]))
