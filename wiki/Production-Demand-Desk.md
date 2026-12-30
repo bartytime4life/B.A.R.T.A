@@ -13,7 +13,7 @@
 | Set up a product | **Start a business desk**, then **Settings → Bill of materials** and **Item policies** |
 | See the plan | **Overview**. Late or unscheduled jobs show the reason |
 | Start a new week | **Plan from Week N**, after you record last week |
-| Record a build | **Inventory → Record a build**. Finished units go up and their parts go down |
+| Record a build | **Inventory → Record a build**. Finished units go up and their parts go down. Parts kept in Purchasing are listed until you take them out there |
 | Settle a return | **Sales & POS**: refunded, or still owed |
 
 <img src="../docs/images/screens/desk-planner.webp" width="100%" alt="The weekly planner comparing ways to meet demand">

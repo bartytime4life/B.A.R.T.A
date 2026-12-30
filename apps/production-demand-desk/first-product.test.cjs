@@ -37,6 +37,17 @@ test("a build leaves parts kept in Purchasing Manager alone",()=>{
   d.shared={items:{SHADE:{name:"Shade",unit:"each",stock:50,held:0,orders:[]}}};
   const built=Ops.change(d,{type:"build",item:"Lamp",qty:2,location:"Main"});
   assert.deepEqual(built.moves.slice(1).map(m=>[m.item,m.qty]),[["Arm",-2],["Lamp",2]]);
+  // They stay on a list until someone has taken them out there.
+  const [u]=built.usage;
+  assert.deepEqual([u.id,u.reason,u.location,u.parts],[1,"Built 2 Lamp","Main",[{item:"Shade",id:"SHADE",qty:2}]]);
+  const twice=Ops.change(built,{type:"build",item:"Lamp",qty:1,location:"Main"});
+  const cleared=Ops.change(twice,{type:"usageRecorded",id:1});
+  assert.deepEqual(cleared.usage.map(e=>[e.id,e.parts[0].qty]),[[2,1]]);
+  assert.deepEqual(cleared.moves,twice.moves,"clearing the reminder changes no stock");
+  assert.throws(()=>Ops.change(cleared,{type:"usageRecorded",id:1}),/no longer on the list/);
+  assert.equal(Ops.change(Ops.change(cleared,{type:"usageRecorded",id:2}),{type:"build",item:"Lamp",qty:1,location:"Main"}).usage[0].id,3);
+  // A build that uses only the desk's own parts has nothing to list.
+  assert.equal(Ops.change(make(stock("Arm",5),stock("Shade",5)),{type:"build",item:"Lamp",qty:1,location:"Main"}).usage,undefined);
 });
 
 test("the build preview lists all shortages at the chosen location without moving stock",()=>{
