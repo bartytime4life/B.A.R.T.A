@@ -238,6 +238,84 @@ def _snapshot_lock(db):
         return lock
 
 
+def period_values(db, start, end):
+    """Opening and movement by account, in signed integer cents."""
+    if start and end and start > end:
+        raise ValueError('Reversed range')
+    for value in (start, end):
+        if value and date.fromisoformat(value).isoformat() != value:
+            raise ValueError('Use calendar dates')
+    before = start or ''
+    through = end or '9999-12-31'
+    with _snapshot_lock(db), db:
+        db.execute('BEGIN')
+        accounts = {code: [name, kind, 0, 0] for code, name, kind in
+                    db.execute('SELECT code,name,kind FROM accounts ORDER BY CAST(code AS INTEGER),code')}
+        try:
+            for code, opening, movement in db.execute("""
+                SELECT code, SUM(CASE WHEN day < ? THEN cents ELSE 0 END),
+                       SUM(CASE WHEN day >= ? THEN cents ELSE 0 END)
+                FROM lines JOIN journal ON id=entry WHERE day <= ? GROUP BY code
+                """, (before, before, through)):
+                accounts[code][2:] = opening, movement
+        except sqlite3.OperationalError as exc:
+            if 'integer overflow' not in str(exc):
+                raise
+            # Preserve exact cents even when a sum exceeds SQLite integer range.
+            for row in accounts.values():
+                row[2:] = 0, 0
+            for code, day, cents in db.execute("""
+                SELECT code,day,cents FROM lines JOIN journal ON id=entry WHERE day <= ?""", (through,)):
+                accounts[code][2 if day < before else 3] += cents
+    return accounts
+
+
+def period_page(db, query, company="Local books"):
+    from urllib.parse import parse_qsl
+    try:
+        pairs = parse_qsl(query, keep_blank_values=True, strict_parsing=True, max_num_fields=2)
+        fields = dict(pairs)
+        if len(fields) != len(pairs) or fields.keys() - {'start','end'}:
+            raise ValueError()
+        start, end = fields.get('start',''), fields.get('end','')
+        accounts = period_values(db, start, end)
+    except ValueError:
+        return b"Choose valid dates in chronological order.", 400, "text/plain"
+
+    def money(n):
+        return ('-' if n < 0 else '') + f'{abs(n)//100:,}.{abs(n)%100:02}'
+
+    totals = {k: 0 for k in ('Revenue','Expense','Asset','Liability','Equity')}
+    equity = 0
+    rows = []
+    for code, (name, kind, opening, movement) in accounts.items():
+        closing_balance = opening + movement
+        totals[kind] += movement if kind in ('Revenue','Expense') else closing_balance
+        if kind in ('Revenue','Expense','Equity'):
+            equity -= closing_balance
+        rows.append(f'<details><summary>{escape(code)} · {escape(name)} · {money(closing_balance)}</summary>'
+                    f'<p>{escape(kind)} · Opening {money(opening)} · Movement {money(movement)}</p></details>')
+    revenue, cost = -totals['Revenue'], totals['Expense']
+    assets, debt = totals['Asset'], -totals['Liability']
+    if assets != debt + equity or sum(row[3] for row in accounts.values()):
+        return b"Review journal differences before using these totals.", 409, "text/plain"
+    html = f"""<!doctype html><html lang="en"><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Period report · Ledger</title><link rel="stylesheet" href="/style.css">
+    <main class="wrap recent"><a href="./">Full books</a> · <a href="recent">Recent entries</a>
+    <h1>Period report</h1><p>{escape(company)} · USD · Posted journal entries</p>
+    <form method="get"><label>From <input type="date" name="start" value="{start}"></label>
+    <label>Through <input type="date" name="end" value="{end}"></label><button>Apply dates</button></form>
+    <h2>Income · {start or 'Beginning'} to {end or 'Latest posting'}</h2>
+    <p>Revenue {money(revenue)} · Expenses {money(cost)}</p><strong>Net income {money(revenue-cost)}</strong>
+    <h2>Balance sheet · {end or 'Latest posting'}</h2>
+    <p>Assets {money(assets)} · Liabilities {money(debt)} · Equity including earnings {money(equity)}</p>
+    <h2>Trial balance</h2><p>Signed closing amounts. Positive is debit and negative is credit.
+    Expand an account for its balance before the period and its movement.</p>
+    {''.join(rows)}</main></html>"""
+    return html.encode(), 200, 'text/html'
+
+
 def recent_page(db, route, company="Local books"):
     """Read a single journal page in posting order, without building a full snapshot."""
     match = re.fullmatch(r"/recent(?:-([1-9][0-9]{0,18}))?", route)
@@ -443,6 +521,10 @@ class Handler(BaseHTTPRequestHandler):
             with closing(connect()) as db:
                 found = receipts.read(db, self.path[10:])
             return self.reply(found[0], mime=found[1], shown=found[2]) if found else self.reply("That file is not here.", 404)
+        if self.path.partition("?")[0] == "/period":
+            with closing(connect()) as db:
+                page = period_page(db, self.path.partition("?")[2])
+            return self.reply(*page)
         if self.path.startswith("/recent"):
             with closing(connect()) as db:
                 page = recent_page(db, self.path)

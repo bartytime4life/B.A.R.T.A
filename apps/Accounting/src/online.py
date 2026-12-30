@@ -326,6 +326,9 @@ class Online:
                 if not found:
                     raise Stop(404, "That file is not here.")
                 return found[0], 200, found[1], [("Content-Disposition", found[2])]
+            if path == "/period":
+                with closing(store.books(key, user, "/period")) as db:
+                    return app.period_page(db, env.get("QUERY_STRING",""), member["name"])
             if path.startswith("/recent"):
                 with closing(store.books(key, user, "/recent")) as db:
                     return app.recent_page(db, path, member["name"])

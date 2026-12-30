@@ -49,3 +49,13 @@ A missing source list gives no answer. No employee data is requested. There is n
 ### Recent entries
 
 Choose Recent entries or bookmark the company-relative recent link to open the newest 50 journal entries directly. Each page reads one coherent snapshot with current whole-entry labels. Posting number order differs from effective date. Later additions do not shift the older-entry cursor. Reload Latest after a restore. Use full books for date-range totals, reversal relationships and reconciliation. The local path is /recent and the hosted path is /c/{company}/recent. No schema change.
+
+### Posted period report
+
+Open `/period` locally or `/c/{company}/period` after signing in. Bookmark the
+direct URL to skip loading full books. Optional start and end dates are inclusive
+ISO calendar dates. Income uses movement. Assets, liabilities and equity include
+all postings through the end date. Open each trial balance row to inspect signed
+opening and movement. Corrections take effect on their own posting dates.
+The page reads a fresh snapshot, grouped by account, with work proportional
+to journal history. It does not replace the detailed reports or show cash forecasts.
