@@ -239,6 +239,124 @@ def _snapshot_lock(db):
         return lock
 
 
+AGE_BANDS = ('Current', '1–30', '31–60', '61–90', '91–120', 'Over 120')
+
+
+def aged_balances(db, asof):
+    """Rebuild effective balances, including allocations moved out of payments by undo."""
+    cutoff = asof.isoformat()
+    with _snapshot_lock(db), db:
+        db.execute("BEGIN")
+        docs = {r['id']: dict(r, balance=r['total'], events=[]) for r in db.execute("""
+            SELECT d.id,d.kind,d.party,d.number,d.due,d.total,j.day
+            FROM documents d JOIN journal j ON j.id=d.id
+            LEFT JOIN journal v ON v.id=d.void_entry
+            WHERE j.day<=? AND (v.day IS NULL OR v.day>?) ORDER BY d.due,d.id""", (cutoff, cutoff))}
+        for key, entry, day, label, cents in db.execute("""
+            WITH events(doc,entry,label,delta) AS (
+                SELECT document,id,'Payment',-cents FROM payments
+                UNION ALL SELECT document,id,'Payment',-cents FROM undone_payments
+                UNION ALL SELECT u.document,r.id,'Reversal',u.cents FROM undone_payments u
+                    JOIN reversals r ON r.entry=u.id
+                UNION ALL SELECT document,id,'Credit',-cents FROM credits
+                UNION ALL SELECT document,refund_entry,'Refund',refund FROM credits WHERE refund_entry IS NOT NULL
+            )
+            SELECT e.doc,e.entry,j.day,e.label,e.delta FROM events e JOIN journal j ON j.id=e.entry
+            WHERE j.day<=? ORDER BY j.day,j.id""", (cutoff,)):
+            if key in docs:
+                docs[key]['balance'] += cents
+                docs[key]['events'].append((entry, day, label, cents))
+        control = {'invoice': 0, 'bill': 0}
+        for code, cents in db.execute("""SELECT code,cents FROM lines JOIN journal ON journal.id=lines.entry
+                WHERE code IN ('1100','2000') AND day<=?""", (cutoff,)):
+            if code == '1100':
+                control['invoice'] += cents
+            else:
+                control['bill'] -= cents
+    groups = {kind: [0]*6 for kind in control}
+    due = {kind: [0]*5 for kind in control}
+    for doc in docs.values():
+        late = (asof - date.fromisoformat(doc['due'])).days
+        band = sum(late > n for n in (0, 30, 60, 90, 120))
+        doc['band'] = AGE_BANDS[band]
+        groups[doc['kind']][band] += doc['balance']
+        for i, days in enumerate((7, 30, 90, 180, 365)):
+            if late >= -days:
+                due[doc['kind']][i] += doc['balance']
+    return docs, groups, control, due
+
+
+def aging_page(db, query, company="Local books"):
+    from urllib.parse import parse_qsl, urlencode
+    try:
+        pairs = parse_qsl(query, strict_parsing=True, keep_blank_values=True, max_num_fields=4)
+        fields = dict(pairs)
+        if len(fields) != len(pairs) or fields.keys() - {'asof','party','page','kind'}:
+            raise ValueError()
+        day = fields.get('asof') or date.today().isoformat()
+        asof = date.fromisoformat(day)
+        party = fields.get('party','').strip()
+        kind = fields.get('kind','')
+        page = int(fields.get('page','1'))
+        if day != asof.isoformat() or not 1 <= page <= 10**8 or len(party)>150 or kind not in ('','invoice','bill'):
+            raise ValueError()
+    except ValueError:
+        return b"Check the cutoff, document type and page.", 400, "text/plain"
+    docs, groups, control, due = aged_balances(db, asof)
+
+    def money(n):
+        return ('-' if n < 0 else '') + f'{abs(n)//100:,}.{abs(n)%100:02}'
+
+    def link(key):
+        return f'<a href="recent-{key+1}">#{key}</a>'
+
+    parts = ['<!doctype html><html lang="en"><meta charset="utf-8">',
+             '<meta name="viewport" content="width=device-width,initial-scale=1">',
+             '<title>Aging · Ledger</title><link rel="stylesheet" href="/style.css">',
+             '<main class="wrap recent"><a href="period">Period report</a> · <a href="./">Full books</a>',
+             f'<h1>Open balances</h1><p>{escape(company)} · USD · Through {day}</p>',
+             f'<form><label>As of <input type="date" name="asof" value="{day}"></label>',
+             f'<label>Party contains <input name="party" maxlength="150" value="{escape(party)}"></label>',
+             '<label>Show <select name="kind">']
+    for key, label in (('', 'Both'),('invoice','Invoices'),('bill','Bills')):
+        selected = ' selected' if key == kind else ''
+        parts.append(f'<option value="{key}"{selected}>{label}</option>')
+    parts.append('</select></label><button>Apply</button></form><p>Filters affect the document list only. '
+                 'Company totals use all documents. Age is days past due.</p>')
+    matched = True
+    for key, title in (('invoice','Receivables'),('bill','Payables')):
+        total = sum(groups[key])
+        diff = control[key]-total
+        matched = matched and diff == 0
+        parts.append(f'<h2>{title} · {money(total)}</h2>')
+        parts.extend(f'<p>{band} · {money(value)}</p>' for band, value in zip(AGE_BANDS,groups[key]))
+        parts.append(f'<p>Ledger {money(control[key])} · Difference {money(diff)}</p>')
+    if matched and all(d['balance'] >= 0 for d in docs.values()):
+        parts.append('<details><summary>Due-date scenario</summary><p>Cumulative invoice receipts less bill payments '
+                     'if all settle on time and overdue amounts settle now. Excludes payroll and other cash flows.</p>')
+        for i, days in enumerate((7,30,90,180,365)):
+            parts.append(f'<p>Day {days} · {money(due["invoice"][i]-due["bill"][i])}</p>')
+        parts.append('</details>')
+    else:
+        parts.append('<strong>Review control differences or negative balances. Scenario withheld.</strong>')
+    rows = [d for d in docs.values() if d['balance'] and (not kind or d['kind']==kind)
+            and party.casefold() in d['party'].casefold()]
+    parts.append(f'<h2>Matching open documents · {len(rows)}</h2>')
+    start = (page-1)*50
+    for d in rows[start:start+50]:
+        parts.append(f'<details><summary>{escape(d["party"])} · {d["kind"]} {escape(d["number"])} · '
+                     f'{money(d["balance"])}</summary><p>Due {d["due"]} · {d["band"]}</p>'
+                     f'<p>{d["day"]} · Original {money(d["total"])} · {link(d["id"])}</p>')
+        for entry, when, label, cents in d['events']:
+            parts.append(f'<p>{when} · {label} {money(cents)} · {link(entry)}</p>')
+        parts.append('</details>')
+    for target, label in ((page-1,'Previous'),(page+1,'Next')):
+        if 0 < target and (target-1)*50 < len(rows):
+            url = urlencode(dict(asof=day,party=party,kind=kind,page=target))
+            parts.append(f' <a href="?{escape(url)}">{label}</a> ')
+    return (''.join(parts)+'</main></html>').encode(), 200, 'text/html'
+
+
 def job_review(db, query, company="Local books"):
     """All-time contribution from assigned entries. Keep payroll details out."""
     match = re.fullmatch(r"(?:before=([1-9][0-9]{0,18}))?", query)
@@ -364,7 +482,7 @@ def period_page(db, query, company="Local books"):
     html = f"""<!doctype html><html lang="en"><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Period report · Ledger</title><link rel="stylesheet" href="/style.css">
-    <main class="wrap recent"><a href="./">Full books</a> · <a href="recent">Recent entries</a> · <a href="job-review">Job review</a>
+    <main class="wrap recent"><a href="./">Full books</a> · <a href="recent">Recent entries</a> · <a href="job-review">Job review</a> · <a href="aging">Aging</a>
     <h1>Period report</h1><p>{escape(company)} · USD · Posted journal entries</p>
     <form method="get"><label>From <input type="date" name="start" value="{start}"></label>
     <label>Through <input type="date" name="end" value="{end}"></label><button>Apply dates</button></form>
@@ -583,6 +701,10 @@ class Handler(BaseHTTPRequestHandler):
             with closing(connect()) as db:
                 found = receipts.read(db, self.path[10:])
             return self.reply(found[0], mime=found[1], shown=found[2]) if found else self.reply("That file is not here.", 404)
+        if self.path.partition("?")[0] == "/aging":
+            with closing(connect()) as db:
+                page = aging_page(db, self.path.partition("?")[2])
+            return self.reply(*page)
         if self.path.partition("?")[0] == "/job-review":
             with closing(connect()) as db:
                 page = job_review(db, self.path.partition("?")[2])
