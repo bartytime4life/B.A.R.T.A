@@ -196,7 +196,7 @@ test('the practice copy starts empty, takes a long list, and only then',async t=
 test('a long list from someone who is not signed in is refused',async t=>{
   const home=mkdtempSync(join(tmpdir(),'cmms-list-')),server=build({CMMS_HOME:home,CMMS_USERS:'{"pat":"made-up password 1"}'}).listen(0,'127.0.0.1');
   await once(server,'listening');
-  t.after(()=>{server.close();rmSync(home,{recursive:true,force:true});});
+  t.after(async()=>{await close(server);rmSync(home,{recursive:true,force:true});});
   const base='http://127.0.0.1:'+server.address().port;
   const reply=await fetch(base+'/change',{method:'POST',headers:{origin:base,'content-type':'application/json'},body:JSON.stringify({x:'y'.repeat(20000)})});
   assert.deepEqual([reply.status,(await reply.json()).error],[400,'Request too large.']);
