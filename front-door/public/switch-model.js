@@ -384,7 +384,6 @@ export function check(files, answers = {}, { style = 'MDY', date = '9999-12-31' 
       link(r, 'supplier', 'suppliers', 'supplier', `${what}’s supplier isn’t on the list`);
     }
     if (r.skip) continue;
-    r.name ||= r.sku;
     const amount = v => { const n = number(v); return Number.isSafeInteger(n) && n >= 0 && n <= 1e6 ? void (r.onHand = String(n)) : false; };
     const stock = r.onHand === '' ? 0 : number(r.onHand);
     if (Number.isNaN(stock)) ask(r, 'stock', `${what}’s stock isn’t a number`, `The file says “${r.onHand}”.`, [{ id: 'zero', label: 'Start at 0', does: () => { r.onHand = '0'; } }, out(r)], { label: 'In stock', does: amount });
