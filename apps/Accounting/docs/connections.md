@@ -45,3 +45,7 @@ This read-only check uses the loaded journal through today, independent of the r
 It totals expense lines on linked imports, excluding entries reversed by today. It reports
 whole-entry job assignments only. Review remapped accounts and private Payroll splits separately.
 A missing source list gives no answer. No employee data is requested. There is no migration.
+
+### Recent entries
+
+Choose Recent entries or bookmark the company-relative recent link to open the newest 50 journal entries directly. Each page reads one coherent snapshot with current whole-entry labels. Posting number order differs from effective date. Later additions do not shift the older-entry cursor. Reload Latest after a restore. Use full books for date-range totals, reversal relationships and reconciliation. The local path is /recent and the hosted path is /c/{company}/recent. No schema change.

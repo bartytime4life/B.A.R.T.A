@@ -174,6 +174,13 @@ class SignIn(OnlineTest):
 
 
 class Companies(OnlineTest):
+    def test_recent_membership(self):
+        status, body = self.owner.get(self.base + "/recent")
+        self.assertEqual(status, 200)
+        self.assertIn(b"Acme", body)
+        self.assertNotIn(b"<Co>", body)
+        self.assertNotEqual(self.join("other@example.com").get(self.base + "/recent")[0], 200)
+
     def test_books_are_separate(self):
         stranger = self.join("other@example.com")
         theirs = stranger.post("/companies", name="Other", kind="nonprofit", sells="both")[1]

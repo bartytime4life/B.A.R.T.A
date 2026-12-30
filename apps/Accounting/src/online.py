@@ -326,6 +326,9 @@ class Online:
                 if not found:
                     raise Stop(404, "That file is not here.")
                 return found[0], 200, found[1], [("Content-Disposition", found[2])]
+            if path.startswith("/recent"):
+                with closing(store.books(key, user, "/recent")) as db:
+                    return app.recent_page(db, path, member["name"])
             if path == "/books":
                 with closing(store.books(key, user, path)) as db:
                     return app.snapshot(db), 200, JSON

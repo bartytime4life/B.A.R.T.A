@@ -1,4 +1,5 @@
 import csv
+from html import escape
 import os
 import json
 import re
@@ -237,6 +238,50 @@ def _snapshot_lock(db):
         return lock
 
 
+def recent_page(db, route, company="Local books"):
+    """Read a single journal page in posting order, without building a full snapshot."""
+    match = re.fullmatch(r"/recent(?:-([1-9][0-9]{0,18}))?", route)
+    before = int(match[1]) if match and match[1] else None
+    if not match or before and before > 2**63 - 1:
+        return b"Invalid journal page.", 400, "text/plain"
+    where, params = ("WHERE j.id < ?", (before,)) if before else ("", ())
+    with db:
+        db.execute("BEGIN")
+        heads = list(db.execute(f"""SELECT j.id,j.day,j.memo,p.entry,k.job
+            FROM journal j LEFT JOIN payroll_sources p ON p.entry=j.id
+            LEFT JOIN entry_jobs k ON k.entry=j.id {where}
+            ORDER BY j.id DESC LIMIT 51""", params))
+        lines = {}
+        if heads:
+            for entry, code, cents in db.execute("""SELECT entry,code,cents FROM lines
+                    WHERE entry BETWEEN ? AND ? ORDER BY entry DESC,code""",
+                                                 (heads[:50][-1][0], heads[0][0])):
+                lines.setdefault(entry, []).append((code, cents))
+    parts = ['<!doctype html><html lang="en"><meta charset="utf-8">',
+             '<meta name="viewport" content="width=device-width,initial-scale=1">',
+             '<title>Recent entries · Ledger</title><link rel="stylesheet" href="/style.css">',
+             '<main class="wrap recent"><a href="./">Open full books</a> · <a href="recent">Latest</a>',
+             '<h1>Recent entries</h1><p>'+escape(company)+' · USD · Highest entry number first. '
+             'Each page is a fresh read. Open full books for corrections and period reports.</p>']
+    if not heads:
+        parts.append('<p>No journal entries here.</p>')
+    for key, day, memo, payroll, job in heads[:50]:
+        items = lines.get(key, [])
+        label = ' · Payroll' if payroll is not None else ''
+        label += f' · Job #{job}' if job else ' · No whole-entry job'
+        parts.append(f'<details><summary>#{key} · {escape(day)} · {escape(memo)}</summary><p>'
+                     +label[3:]+'</p>')
+        if not items or sum(value for _, value in items):
+            parts.append('<strong>Review missing or unbalanced lines</strong>')
+        for code, value in items:
+            side = 'Debit' if value > 0 else 'Credit'
+            parts.append(f'<div>{escape(code)} · {side} {abs(value)//100:,}.{abs(value)%100:02}</div>')
+        parts.append('</details>')
+    if len(heads) > 50:
+        parts.append(f'<a href="recent-{heads[49][0]}">Older entries</a>')
+    return (''.join(parts)+'</main></html>').encode(), 200, 'text/html'
+
+
 def snapshot(db):
     # Never wait for another reader while already holding a transaction.
     if db.in_transaction:
@@ -398,6 +443,10 @@ class Handler(BaseHTTPRequestHandler):
             with closing(connect()) as db:
                 found = receipts.read(db, self.path[10:])
             return self.reply(found[0], mime=found[1], shown=found[2]) if found else self.reply("That file is not here.", 404)
+        if self.path.startswith("/recent"):
+            with closing(connect()) as db:
+                page = recent_page(db, self.path)
+            return self.reply(*page)
         if self.path == "/books":
             with closing(connect()) as db:
                 return self.reply(snapshot(db))
