@@ -23,7 +23,7 @@
 ## Good to know
 
 > [!IMPORTANT]
-> Minutes and labor are **totals so far**, not additions. Labor is typed in cents: $90.00 is `9000`. A finished order can't be changed.
+> Minutes and labor are **totals so far**, not additions. Labor is typed in dollars, such as `90.00`. A finished order can't be changed.
 
 - **Works with:** It checks training records before a job, and can send tasks to Workflow and a draft to Purchasing.
 - **Roles:** Set by whoever installs it

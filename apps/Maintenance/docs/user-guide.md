@@ -30,7 +30,7 @@ To find one, search by order, task, machine, technician, priority, suite ID or n
 ![The press inspection with repair notes, 45 minutes down and labor filled in, and one bearing issued](images/repair.png)
 
 1. Under **Parts and labor**, choose a part and a quantity, then **Issue part**. Stock goes down at once, and the job keeps the price of that day.
-2. Save minutes down and labor whenever you like. Both are **totals so far**, not additions. Labor is in cents, so $90.00 is `9000`.
+2. Save minutes down and labor whenever you like. Both are **totals so far**, not additions. Type labor in dollars, such as `90.00`.
 3. Use **Waiting** while you wait for parts. The order stays in the queue.
 4. To finish, set **Complete** and write a repair note. A finished order can't be changed.
 
@@ -43,6 +43,8 @@ Register a machine under **Equipment**. Its service plan repeats counting from *
 **Move equipment** changes the area and the map position. X runs left to right and Y top to bottom. If labels overlap, use the list beside the map.
 
 ## Vibration readings
+
+This is only for machines that have a vibration limit. Leave the limit empty for the others. You can add or change it later under **Vibration → Set a limit** on the machine's page.
 
 ![A machine's page with its service plan, three rising vibration readings, an estimated review date and a QR label](images/equipment.png)
 
