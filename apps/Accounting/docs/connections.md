@@ -108,3 +108,13 @@ Use company history for older records. A stale form requires a refresh.
 After assignment or reversal the direct review URL shows history only.
 Actions never approve a payment, allocate wages or close an accounting period.
 The standalone edition has no signed-in reviewer and stays read-only here.
+
+### Follow the source
+
+Expand a job to see income and expense by account and the latest posting in
+each. Expand its journal row to see recorded purchase order or shipment line
+IDs, original documents, allocations, credit and refund links, voids and
+reversals. Links open the original journal page within this company. Source
+line IDs are stored references, not current remote data. The current job
+label can change. A settlement is not a second expense. The view cannot
+establish complete job profit.

@@ -423,7 +423,8 @@ def job_review(db, query, company="Local books", can_review=False):
         db.execute("BEGIN")
         jobs_by_id = {key: [name, active, 0, 0, 0] for key, name, active in
                       db.execute("SELECT id,name,active FROM jobs ORDER BY name")}
-        for key, kind, amount, entry in db.execute("""
+        breakdown = {}
+        for key, kind, amount, entry, code, name in db.execute("""
             WITH assigned(entry,job) AS (
                 SELECT entry,job FROM entry_jobs
                 UNION ALL SELECT r.id,k.job FROM reversals r JOIN entry_jobs k ON k.entry=r.entry
@@ -431,8 +432,12 @@ def job_review(db, query, company="Local books", can_review=False):
                 UNION ALL SELECT d.void_entry,k.job FROM documents d JOIN entry_jobs k ON k.entry=d.id
                     WHERE d.void_entry IS NOT NULL
             )
-            SELECT k.job,a.kind,l.cents,k.entry FROM assigned k JOIN lines l ON l.entry=k.entry
+            SELECT k.job,a.kind,l.cents,k.entry,a.code,a.name FROM assigned k JOIN lines l ON l.entry=k.entry
             JOIN accounts a ON a.code=l.code WHERE a.kind IN ('Revenue','Expense')"""):
+            accounts = breakdown.setdefault(key, {})
+            detail = accounts.setdefault((code,name,kind), [0,0])
+            detail[0] += -amount if kind == 'Revenue' else amount
+            detail[1] = max(detail[1], entry)
             row = jobs_by_id[key]
             row[2 if kind == 'Revenue' else 3] += amount
             row[4] = max(row[4], entry)
@@ -468,6 +473,9 @@ def job_review(db, query, company="Local books", can_review=False):
         flag = '' if active else ' · archived'
         parts.append(f'<details><summary>#{key} {escape(name)}{flag} · {money(-revenue-expense)}</summary>'
                      f'<p>Income {money(-revenue)} · Expenses {money(expense)}</p>')
+        for (code, title, kind), (balance, entry) in sorted(breakdown.get(key, {}).items()):
+            parts.append(f'<p>{kind} · {escape(code)} {escape(title)} · {money(balance)} · '
+                         f'<a href="recent-{entry+1}">Latest #{entry}</a></p>')
         if last:
             parts.append(f'<a href="recent-{last+1}">Latest assigned posting #{last}</a>')
         parts.append('</details>')
@@ -560,6 +568,38 @@ def period_page(db, query, company="Local books"):
     return html.encode(), 200, 'text/html'
 
 
+def journal_sources(db, low, high):
+    """Source identifiers and linked journal entries. No employee or file metadata."""
+    links = {}
+
+    def add(key, label, target=None):
+        if low <= key <= high:
+            links.setdefault(key, []).append((label, target))
+
+    for doc, kind, number, void in db.execute("""SELECT id,kind,number,void_entry FROM documents
+            WHERE id BETWEEN ? AND ? OR void_entry BETWEEN ? AND ? ORDER BY id""", (low, high)*2):
+        add(doc, f'{kind.title()} {number}')
+        if void:
+            add(doc, 'Void', void)
+            add(void, 'Original', doc)
+    for table, column, name in (('bill_orders','purchase_order','Purchase order'),
+                                ('invoice_shipments','shipment','Shipment')):
+        for doc, ref, line in db.execute(f"""SELECT document,{column},line FROM {table}
+                WHERE document BETWEEN ? AND ? ORDER BY document,item""", (low, high)):
+            add(doc, f'{name} {ref} · Source line ID {line}')
+    for table, original, label in (('credits','document','Credit'),('payments','document','Payment'),
+                                   ('undone_payments','document','Reversed payment'),('reversals','entry','Reversal')):
+        for entry, source in db.execute(f"""SELECT id,{original} FROM {table}
+                WHERE id BETWEEN ? AND ? OR {original} BETWEEN ? AND ? ORDER BY id,{original}""", (low, high)*2):
+            add(entry, 'Original', source)
+            add(source, label, entry)
+    for entry, refund in db.execute("""SELECT id,refund_entry FROM credits WHERE refund_entry IS NOT NULL
+            AND (id BETWEEN ? AND ? OR refund_entry BETWEEN ? AND ?) ORDER BY id""", (low, high)*2):
+        add(entry, 'Refund', refund)
+        add(refund, 'Credit', entry)
+    return links
+
+
 def recent_page(db, route, company="Local books"):
     """Read a single journal page in posting order, without building a full snapshot."""
     match = re.fullmatch(r"/recent(?:-([1-9][0-9]{0,18}))?", route)
@@ -575,6 +615,7 @@ def recent_page(db, route, company="Local books"):
             ORDER BY j.id DESC LIMIT 51""", params))
         lines = {}
         if heads:
+            links = journal_sources(db, heads[:50][-1][0], heads[0][0])
             for entry, code, cents in db.execute("""SELECT entry,code,cents FROM lines
                     WHERE entry BETWEEN ? AND ? ORDER BY entry DESC,code""",
                                                  (heads[:50][-1][0], heads[0][0])):
@@ -593,6 +634,11 @@ def recent_page(db, route, company="Local books"):
         label += f' · Job #{job}' if job else ' · No whole-entry job'
         parts.append(f'<details><summary>#{key} · {escape(day)} · {escape(memo)}</summary><p>'
                      +label[3:]+'</p>')
+        for text, target in links.get(key, []):
+            label = escape(text)
+            if target is not None:
+                label = f'<a href="recent-{target+1}">{label} #{target}</a>'
+            parts.append(f'<p>{label}</p>')
         if not items or sum(value for _, value in items):
             parts.append('<strong>Review missing or unbalanced lines</strong>')
         for code, value in items:
