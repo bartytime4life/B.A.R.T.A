@@ -76,3 +76,15 @@ same per-file lock. A waiting save takes no SQLite write reservation. The wait
 can still exceed interactive targets. The lock has no fairness guarantee and
 does not cover separate processes, direct SQL or every administrative route.
 Keep the same request identifier when verifying an interrupted submission.
+
+### Open balances
+
+Follow Aging from Period report or open `/aging?asof=2026-01-31` within the
+local or signed-in company. This view uses posting dates and the current
+document labels. It reconstructs payments including allocations moved to the
+undo table, reversals, credits, refunds and voids. Age starts after the due date.
+Party and type narrow the 50-row list only. Totals compare the entire company
+to receivables 1100 and payables 2000. A manual control entry can cause a
+difference. Investigate the original records without changing them here.
+The scenario assumes overdue amounts settle immediately and all others on
+their due dates. It omits other cash flows and is withheld on discrepancies.
