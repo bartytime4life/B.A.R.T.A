@@ -186,7 +186,7 @@ function createImportPanel({escapeText:esc,money,decimal,load,getBooks,openOpeni
         for (const row of rows) {
           const a = accounts[row.dataset.i], code = part(row,'target').value || part(row,'code').value.trim()
           if (!part(row,'target').value) added.push({code,name:a.name,kind:part(row,'kind').value,role:a.role})
-          else matched.push({name:a.name,code})
+          matched.push({key:a.key,code}) // A new account is a choice to remember too.
           lines[code] = (lines[code] || 0n)+BigInt(a.cents)
         }
         await ask('import',{accounts:added,matched,contacts:found.contacts,changes:found.changed,source:found.source})

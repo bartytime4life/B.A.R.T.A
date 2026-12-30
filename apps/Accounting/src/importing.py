@@ -106,22 +106,32 @@ STARTERS = (("1000", "Checking", "Asset", r"(?=.*\b(checking|chequing|current ac
             ("6200", "Utilities", "Expense", r"utilit(y|ies) expenses?"))
 
 
+def source_key(name, kind):
+    """How a choice is remembered. Two accounts can share a name when their types differ."""
+    return f"{kind or ''}|{name.casefold()}"
+
+
+def remembered(db):
+    """The account chosen for each imported one in earlier imports, the newest choice first."""
+    result = {}
+    for row in db.execute("SELECT added FROM imports WHERE undone=0 ORDER BY id"):
+        result.update(json.loads(row["added"]).get("matched", {}))
+    return result
+
+
 def starters(db, sources, existing):
-    """Pair imported accounts with the accounts chosen for them in an earlier import, or with untouched
-    starter accounts that mean the same, so a company doesn't end up with two checking accounts."""
+    """Pair imported accounts with untouched starter accounts that mean the same,
+    so a company doesn't end up with two checking accounts."""
     incoming = [(clean(a["name"], 80), a.get("kind")) for a in sources if a.get("role") not in CONTROL]
     exact, found = {name.casefold() for name, _ in incoming}, {}
-    kinds = {a["code"]: a["kind"] for a in existing.values()}
-    for row in db.execute("SELECT added FROM imports WHERE undone=0 ORDER BY id"):
-        found.update((n, c) for n, c in json.loads(row["added"]).get("matched", {}).items() if c in kinds)
     for code, name, kind, words in STARTERS:
         here = existing.get(name.casefold())
         if (not here or here["code"] != code or here["kind"] != kind or name.casefold() in exact
                 or db.execute("SELECT 1 FROM lines WHERE code=?", (code,)).fetchone()):
             continue
         fits = [n for n, k in incoming if k == kind and n.casefold() not in existing and re.fullmatch(words, n, re.I)]
-        if len(fits) == 1 and fits[0].casefold() not in found:
-            found[fits[0].casefold()] = code
+        if len(fits) == 1:
+            found.setdefault(source_key(fits[0], kind), code)
     return found
 
 
@@ -134,20 +144,24 @@ def prepare(db, snapshot):
     wanted = {clean(a.get("code"), 20) for a in snapshot["accounts"]}
     accounts, totals = [], {"receivable": 0, "payable": 0}
     same = starters(db, snapshot["accounts"], existing)
+    kinds = {a["code"]: a["kind"] for a in existing.values() if a["code"] not in (*CONTROL.values(), opening.CLEARING)}
+    chosen = {k: c for k, c in remembered(db).items() if c in kinds}
     for source in sorted(snapshot["accounts"], key=lambda a: (clean(a.get("code"), 20), a["name"])):
         name, code, kind, role = clean(source["name"], 80), clean(source.get("code"), 20), source.get("kind"), source.get("role")
         if not name:
             continue
-        match = existing.get(name.casefold())
+        match, key = existing.get(name.casefold()), source_key(name, kind)
         if role in CONTROL:
             totals[role] += source["cents"]
             target = CONTROL[role]
+        elif key in chosen:
+            target = chosen[key]
         elif match and (match["kind"] == kind or not kind) and match["code"] not in (*CONTROL.values(), opening.CLEARING):
             target, kind = match["code"], match["kind"]
         elif (again := existing.get(f"{name[:60]} · {kind}".casefold())) and again["kind"] == kind:
             target = again["code"]
-        elif name.casefold() in same:
-            target = same[name.casefold()]
+        elif key in same:
+            target = same[key]
         else:
             target = None
             if name.casefold() in names:
@@ -156,7 +170,7 @@ def prepare(db, snapshot):
             if not re.fullmatch("[0-9]{3,8}", code) or code in used:
                 code = next_code(kind, used | wanted)
             used.add(code)
-        accounts.append(dict(name=name, code=code, kind=kind, role=role, cents=source["cents"], target=target))
+        accounts.append(dict(name=name, code=code, kind=kind, role=role, cents=source["cents"], target=target, key=key))
 
     documents, seen = [], set()
 
@@ -194,10 +208,11 @@ def prepare(db, snapshot):
                 if match:
                     match["cents"] += rest * sign
                 elif known and known["kind"] == group:
-                    accounts.append(dict(name=name, code=known["code"], kind=group, role=None, cents=rest * sign, target=known["code"]))
+                    accounts.append(dict(name=name, code=known["code"], kind=group, role=None, cents=rest * sign,
+                                         target=known["code"], key=source_key(name, group)))
                 else:
                     accounts.append(dict(name=distinct(name, names), code=next_code(group, used | wanted), kind=group,
-                                         role=None, cents=rest * sign, target=None))
+                                         role=None, cents=rest * sign, target=None, key=source_key(name, group)))
                 notes.append(f"The unpaid {kind}s come to {opening.dollars(rest)} more than accounts {word}. This is usually credits or "
                              f"payments not yet applied, so the difference goes to {name}.")
     difference = sum(a["cents"] for a in accounts if a["role"] not in CONTROL) + sum(
@@ -319,14 +334,20 @@ def apply(db, obj, field):
         done.append(dict(id=here["id"], was={f: here[f] for f in now}, now=now))
     matched = obj.get("matched", [])
     if (not isinstance(matched, list) or len(matched) > MOST["accounts"]
-            or not all(isinstance(m, dict) and isinstance(m.get("name"), str) and m.get("code") in codes for m in matched)):
+            or not all(isinstance(m, dict) and isinstance(m.get("key"), str) and len(m["key"]) <= 300 and m.get("code") in codes for m in matched)):
         raise ValueError("Review the accounts again.")
+    choices = {m["key"]: m["code"] for m in matched}
     if not (accounts or added or done) and opening.status(db):
-        return  # Nothing to undo. Without opening balances, those still follow in a second step.
+        # Nothing to undo, so this isn't an import of its own. The last one remembers the choices.
+        last = latest(db)
+        if last and choices != last["added"].get("matched"):
+            db.execute("UPDATE imports SET added=? WHERE id=?",
+                       (json.dumps(dict(last["added"], matched={**last["added"].get("matched", {}), **choices})), last["id"]))
+        return  # Without opening balances, those still follow in a second step.
     source = obj.get("source")
     db.execute("INSERT INTO imports(source,added) VALUES(?,?)", (clean(source, 100) if isinstance(source, str) and source.strip() else "your files", json.dumps(
         dict(accounts=[dict(code=a["code"].strip(), name=a["name"].strip(), kind=a["kind"]) for a in accounts], contacts=added, changes=done, entries=[],
-             matched={clean(m["name"], 80).casefold(): m["code"] for m in matched}))))
+             matched=choices))))
 
 
 def check(name, values):
