@@ -93,6 +93,8 @@ export function serve(store,demo,{origin,config=null}={}) {
         } else if(x.action==='recovery') {
           reply.code=await accounts.recoveryCode(x,user)
           store.note(user.login,'recovery','Made a recovery code')
+        } else if(x.action==='costReview') {
+          return send(200,store.costs(x.run,x.sheet))
         } else if(x.action==='export') {
           reply.file=x.year?exportYear(store.read().reports.people[x.year],String(x.year)):exportRun(store.findRun(x.run),x.type,store.settings())
           store.note(user.login,'export',reply.file.name+(x.run?' from payroll #'+Number(x.run):''))

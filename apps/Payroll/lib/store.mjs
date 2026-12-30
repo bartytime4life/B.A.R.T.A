@@ -1,3 +1,4 @@
+import {basis as costBasis,distribute} from './job-costs.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import {randomUUID} from 'node:crypto'
 import {Problem,need} from './problem.mjs'
@@ -6,7 +7,7 @@ import {calculate,zeros,add,amounts,withheld,employerTax} from './calculate.mjs'
 import {liabilities} from './deposits.mjs'
 import {balances,leaveKinds} from './leave.mjs'
 import {readHours,readRegister,registerFields} from './imports.mjs'
-import {localDay,shift,weekday,monthEnd,weeksIn,periods,frequencies,filingStatuses,deductionKinds,timeOff} from '../public/domain.js'
+import {csv,localDay,shift,weekday,monthEnd,weeksIn,periods,frequencies,filingStatuses,deductionKinds,timeOff} from '../public/domain.js'
 import {supported} from './tax.mjs'
 
 const defaults={
@@ -45,6 +46,11 @@ export function openStore(file=':memory:',{today=localDay,sample=false}={}) {
       reference TEXT NOT NULL, actor TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS handoffs(ref TEXT PRIMARY KEY, request TEXT NOT NULL UNIQUE, task INTEGER);
     CREATE TABLE IF NOT EXISTS activity(version INTEGER PRIMARY KEY, at TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS job_costs(payroll INTEGER NOT NULL REFERENCES runs(id), revision INTEGER NOT NULL,
+      source TEXT NOT NULL, at TEXT NOT NULL, actor TEXT NOT NULL, reason TEXT NOT NULL, body TEXT NOT NULL,
+      PRIMARY KEY(payroll,revision));
+    CREATE TRIGGER IF NOT EXISTS costs_stay BEFORE UPDATE ON job_costs BEGIN SELECT RAISE(ABORT,'cost history is immutable'); END;
+    CREATE TRIGGER IF NOT EXISTS costs_keep BEFORE DELETE ON job_costs BEGIN SELECT RAISE(ABORT,'cost history is immutable'); END;
     CREATE TRIGGER IF NOT EXISTS approved_runs_stay BEFORE UPDATE OF kind,frequency,start,"end",payday,source,entries,result,register,hands,submitted,submitted_at,approved,approved_at,sole,reverses
       ON runs WHEN OLD.status IN ('approved','paid') BEGIN SELECT RAISE(ABORT,'approved payroll cannot change'); END;
     CREATE TRIGGER IF NOT EXISTS approved_runs_keep BEFORE DELETE ON runs WHEN OLD.status IN ('approved','paid')
@@ -244,6 +250,20 @@ export function openStore(file=':memory:',{today=localDay,sample=false}={}) {
   const latestPayday=()=>one("SELECT max(payday) day FROM runs WHERE status IN ('approved','paid')").day
 
   const actions={
+    saveCosts(x,actor) {
+      const r=findRun(x.run)
+      need(!one('SELECT 1 FROM runs WHERE reverses=?',r.id),'This payroll has a reversal.')
+      const b=costBasis(workspace,r)
+      need(x.source===b.source,'Reopen the original payroll.')
+      const last=one('SELECT revision,body FROM job_costs WHERE payroll=? ORDER BY revision DESC LIMIT 1',r.id)
+      need(x.previous===(last?.revision??0),'Refresh the saved allocation.',409)
+      const lines=distribute(b,x.sheet)
+      const body=JSON.stringify(lines)
+      need(body!==last?.body,'Already saved.')
+      const reason=text(x.reason,'the evidence or correction reason',160)
+      run('INSERT INTO job_costs VALUES(?,?,?,?,?,?,?)',r.id,x.previous+1,b.source,stamp,actor,reason,body)
+      return 'Job cost review for payroll #'+r.id+' revision '+(x.previous+1)
+    },
     settings(x) {
       const s={...settings()}
       s.name=text(x.name,'the business name',80)
@@ -569,7 +589,24 @@ export function openStore(file=':memory:',{today=localDay,sample=false}={}) {
       log(actor,x.action,actions[x.action](x,actor))
     })
   }
-  return {db,workspace,sample,read,write,findRun,settings,yearToDate,owed,today,
+  function costs(id,sheet) {
+    db.exec('BEGIN')
+    try {
+      const r=findRun(id), b=costBasis(workspace,r)
+      const history=all('SELECT * FROM job_costs WHERE payroll=? ORDER BY revision DESC',r.id)
+      const reversal=one('SELECT id,status FROM runs WHERE reverses=?',r.id)
+      const current=history[0]
+      need(!current || current.source===b.source,'Review the original payroll source.')
+      const saved=current?JSON.parse(current.body):[]
+      const offset=reversal && final(reversal)?saved.map(p=>({...p,units:-p.units,cents:-p.cents})):[]
+      if(saved.length) b.template=csv([['Component','Job','Department','Center','Class','Units','Evidence'],
+        ...saved.map(p=>[p.key,p.job,p.department,p.center,p.kind,p.units,p.evidence])])
+      const lines=sheet===undefined?saved:distribute(b,sheet)
+      return {...b,lines,offset,reversal,version:version(),previous:current?.revision??0,
+        history:history.map(({body,...meta})=>meta),saved}
+    } finally { db.exec('COMMIT') }
+  }
+  return {db,workspace,sample,read,write,costs,findRun,settings,yearToDate,owed,today,
     note:(actor,action,detail)=>transaction(()=>log(actor,action,detail)),close:()=>db.close()}
 }
 export {employerTax,withheld}

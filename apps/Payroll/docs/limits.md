@@ -31,3 +31,9 @@ Read this before you rely on it.
 - The tests cover the calculations, time off balances, approvals, sign-in, imports, exports and the Workflow connection.
 - Nobody has paid real employees from it, and no tax professional has reviewed it.
 - No file has been tried in a real service or accounting account. See [Work with other systems](compatibility.md).
+
+## Job cost reviews
+
+Only owners can review costs on approved or paid in-house payrolls. Select Review job costs in Files. Divide each component across jobs using the original units, hundredths of an hour for time lines or cents for amounts without hours. A row needs job, department, center, direct or indirect classification and an evidence code. For example, divide 4,000 hundredths between two rows with 2,500 and 1,500 units. Give each row the same original component key. Use an approved time record or expense reference. The reviewer must verify these codes outside Payroll.
+
+Check the preview, enter a reason and save. Time-based expenses are divided in integer cents by largest remainder, breaking ties in lexical destination order. Employer taxes and reimbursements are assigned explicitly by cents. Never distribute withholding or take-home pay as extra cost. Earlier versions remain in the private database. An approved reversal offsets the latest version in the original review. No change is made to approved pay or Ledger. External service registers and unverified job mappings are outside this review.

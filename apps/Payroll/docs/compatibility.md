@@ -37,3 +37,7 @@ No confirmed CSV import was found for hours in QuickBooks Online Payroll in the 
 | Central Storage Backup | An up-to-date copy includes Payroll's records in the daily backup. The suite's setup also installs and updates Payroll. [Check it before you rely on it](install.md#back-up) |
 
 To connect Workflow, set `WF_URL`, `WF_LOGIN`, `WF_PASSWORD` and `WF_SITE` before you start Payroll. `WF_DUTY` chooses who gets the task and is `site_admin` if you leave it out. Give Payroll its own Workflow login.
+
+## Internal job review v1
+
+Payroll adds an append-only job_costs table at startup. Back up the closed test company before upgrading. Restore and compare the source fingerprint and version history. Keep the table on rollback. Older clients cannot display these reviews. The owner review uses the local workspace, approval time, run ID and approved results for source identity. The CSV editor accepts only the displayed component keys. Do not share the sheet. There is no new external feed or accounting import. Live companies, external job validation and physical-device recovery remain unqualified.
