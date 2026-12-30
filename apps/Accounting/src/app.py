@@ -4,6 +4,8 @@ import json
 import re
 import shutil
 import sqlite3
+import threading
+import weakref
 from contextlib import closing
 from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -216,7 +218,34 @@ def post(db, day, memo, token, lines):
     return entry
 
 
+# Keep the queue outside the SQLite read transaction. Different companies can
+# build reports concurrently. No shared result, stale cache or change of journal mode.
+_snapshot_guard = threading.Lock()
+_snapshot_locks = weakref.WeakValueDictionary()
+
+
+def _snapshot_lock(db):
+    path = db.execute("PRAGMA database_list").fetchone()[2]
+    if not path:
+        return threading.Lock()
+    key = os.path.normcase(path)
+    with _snapshot_guard:
+        lock = _snapshot_locks.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _snapshot_locks[key] = lock
+        return lock
+
+
 def snapshot(db):
+    # Never wait for another reader while already holding a transaction.
+    if db.in_transaction:
+        raise sqlite3.OperationalError("Snapshot requires a separate read connection.")
+    with _snapshot_lock(db):
+        return _read_snapshot(db)
+
+
+def _read_snapshot(db):
     with db:
         db.execute("BEGIN")
         accounts = [dict(row, balance=0) for row in db.execute(
