@@ -182,13 +182,14 @@ function createImportPanel({escapeText:esc,money,decimal,load,getBooks,openOpeni
     find('form').onsubmit = event => {
       event.preventDefault()
       busy(event.target.querySelector('.primary'),async () => {
-        const added = [], lines = {}
+        const added = [], matched = [], lines = {}
         for (const row of rows) {
           const a = accounts[row.dataset.i], code = part(row,'target').value || part(row,'code').value.trim()
           if (!part(row,'target').value) added.push({code,name:a.name,kind:part(row,'kind').value,role:a.role})
+          else matched.push({name:a.name,code})
           lines[code] = (lines[code] || 0n)+BigInt(a.cents)
         }
-        await ask('import',{accounts:added,contacts:found.contacts,changes:found.changed,source:found.source})
+        await ask('import',{accounts:added,matched,contacts:found.contacts,changes:found.changed,source:found.source})
         dialog.close()
         await load()
         const finish = () => after?.(rows.map(row => ({name:accounts[row.dataset.i].name,cents:accounts[row.dataset.i].cents,

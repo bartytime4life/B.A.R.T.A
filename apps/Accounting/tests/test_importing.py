@@ -93,6 +93,29 @@ Total,,,,,350.00
         self.assertEqual((again["opened"], again["known"], again["contacts"]), (True, 1, []))
         self.assertEqual([a["name"] for a in again["accounts"] if not a["target"] and a["name"] != "Loan from Bank"], [])
 
+    def test_a_new_company_keeps_one_account_of_each_sort(self):
+        data = "Account,Type,Debit,Credit\nBusiness Checking,Bank,900,\nSales of Product Income,Income,,700\nRent or Lease,Expense,50,\nMastercard,Credit Card,,250\n"
+        found = self.files(accounts=data)
+        self.assertEqual({a["name"]: a["target"] for a in found["accounts"]},
+                         {"Business Checking": "1000", "Sales of Product Income": "4000", "Rent or Lease": "6000", "Mastercard": "2100"})
+        first, second = review(found)
+        first["matched"] = [dict(name=a["name"], code=a["target"]) for a in found["accounts"]]
+        for bad in ("x", [dict(name="Business Checking", code="9999")], [dict(name=1, code="1000")]):
+            self.assertEqual(app.act(self.db, "/import", dict(first, matched=bad))[1], 400)
+        self.assertEqual(app.act(self.db, "/import", first)[:2], (True, 201))
+        self.assertEqual(app.act(self.db, "/opening", second)[:2], (True, 201))
+        balances = {a["name"]: int(a["balance"]) for a in app.snapshot(self.db)["accounts"]}
+        self.assertEqual((balances["Checking"], balances["Sales"], balances["Rent"], balances["Credit card"]), (90000, -70000, 5000, -25000))
+        # The accounts are in use now. The same files still find them, and other names start fresh.
+        self.assertEqual([a["target"] for a in self.files(accounts=data)["accounts"]], [a["target"] for a in found["accounts"]])
+        self.assertIsNone(self.files(accounts="Account,Type,Balance\nOther Checking,Bank,5\n")["accounts"][0]["target"])
+
+    def test_only_a_single_clear_match_uses_a_starter_account(self):
+        two = self.files(accounts="Account,Type,Balance\nMain Checking,Bank,5\nPayroll Checking,Bank,7\nChecking supplies,Expense,2\n")
+        self.assertEqual([a["target"] for a in two["accounts"]], [None] * 3)
+        named = self.files(accounts="Account,Type,Balance\nChecking,Bank,5\nPayroll Checking,Bank,7\n")
+        self.assertEqual({a["name"]: a["target"] for a in named["accounts"]}, {"Checking": "1000", "Payroll Checking": None})
+
     def test_unlisted_payables_become_one_bill(self):
         found = self.files(accounts="Account,Balance\nChecking,100\nAccounts payable,-100\n")
         self.assertEqual([(d["kind"], d["number"], d["cents"]) for d in found["documents"]], [("bill", "OPENING", 10000)])
