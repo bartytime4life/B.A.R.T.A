@@ -406,7 +406,7 @@ function setupNeeded(){
 }
 function overview(){
   backupWarning();
-  sharedWarning();shippingWarning();budgetWarning();
+  sharedWarning();shippingWarning();budgetWarning();usageToRecord();
   outboxWarning();
   setupNeeded();
   calendarNeeded();
@@ -461,21 +461,34 @@ function buildForm(made){
         f.qty.value=localLimit;dirty=true;show();f.qty.focus();
       });
     }
-    if(external)node(preview,"p","Check and record usage in Purchasing Manager for its parts. The last reported free stock is shown for reference.","warn");
+    if(external)node(preview,"p","Purchasing Manager keeps the stock of some parts. After you record the build, take them out there. The desk lists what to take out. The last reported free stock is shown for reference.","warn");
     const list=node(preview,"ul");
     for(const p of parts){
       const row=node(list,"li");
       node(row,"strong",p.name);
       node(row,"span",n(p.needed)+" needed · "+n(p.available)+(p.shared?" free in Purchasing Manager":" on hand"));
-      node(row,"strong",p.short?n(p.short)+" short":p.shared?"Verify there":n(p.available-p.needed)+" left",p.short?"short":"");
+      node(row,"strong",p.short?n(p.short)+" short":p.shared?"Take out there":n(p.available-p.needed)+" left",p.short?"short":"");
       if(p.short&&p.elsewhere)node(row,"small",n(p.elsewhere)+" at other locations. Transfer stock here before recording the build.");
     }
   }
   f.item.onchange=f.location.onchange=f.qty.oninput=show;
   show();
 }
+// Purchasing Manager keeps the stock of these parts, so someone has to take them out there.
+function usageToRecord(){
+  if(!d.usage?.length)return;
+  const a=card("Take these parts out in Purchasing Manager","These builds are recorded here, but Purchasing Manager still counts their parts as stock. Until they come out, the plan and the stock value are too high.");
+  for(const u of d.usage){
+    node(a,"h3",u.reason+" · "+new Date(u.time).toLocaleDateString());
+    table(a,["Item","Item ID","Take out"],u.parts.map(p=>[p.item,p.id,n(p.qty)]));
+    if(!viewOnly())button(a,"Taken out: "+u.reason,()=>{
+      if(confirm("Mark the parts for “"+u.reason+"” as taken out? This only clears the reminder. It changes no stock."))save({type:"usageRecorded",id:u.id});
+    });
+  }
+  node(a,"p","In Purchasing Manager, open Inventory and each item, then choose Record movement and Issue. Mark the build here when its parts are out.");
+}
 function inventory(){
-  sharedWarning();
+  sharedWarning();usageToRecord();
   const a=card("Stock by location","All locations contribute to planning. Use Record a build for finished work, and Stock movement for counts and other changes.");
   table(a,["Item","Item ID",...d.locations,"Total","Safety"],x.input.items.map(i=>[i.name+(i.spare?" · Not used":""),i.id,...d.locations.map(l=>shared(i.name)?"—":Ops.balance(d,i.name,l)),i.stock,i.safety??0]));
   if(c.items.some(i=>shared(i.name)))node(a,"p","A dash means the stock is kept in Purchasing Manager. Its total is what is free to use there.");

@@ -432,7 +432,19 @@ const Ops = (() => {
         needed(c,item.name);
         const reason="Built "+a.qty+" "+item.name;
         for(const p of parts)if(!p.shared)move(p.name,-p.needed,a.location,reason);
+        // Purchasing Manager keeps the stock of these, and the desk can't change it.
+        const used=parts.filter(p=>p.shared&&p.needed).map(p=>({item:p.name,id:c.items.find(i=>i.name===p.name).id,qty:p.needed}));
+        if(used.length){
+          d.lastUsage=(d.lastUsage??0)+1;
+          (d.usage??=[]).push({id:d.lastUsage,reason,location:a.location,time:new Date().toISOString(),parts:used});
+        }
         move(item.name,a.qty,a.location,reason);
+        break;
+      }
+      case "usageRecorded":{
+        const i=(d.usage??[]).findIndex(u=>u.id===a.id);
+        check(i>=0,"These parts are no longer on the list. Review it again.");
+        d.usage.splice(i,1);
         break;
       }
       case "supplier": case "supplierAccess":{
