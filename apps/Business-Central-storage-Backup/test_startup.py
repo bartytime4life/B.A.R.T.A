@@ -35,7 +35,13 @@ class Startup(unittest.TestCase):
         self.exercise("Operations", "server.mjs", demo=True)
 
     def exercise(self, app, entry, db=None, demo=False):
-        base = live.BASE / app
+        # The deployed folder names differ from the suite's source tree.
+        folder = {"Purchasing Manager": "purchasing-manager",
+                  "Shipping & Receiving": "bartytime4life-Shipping---Receiving",
+                  "Production-demand-desk": "production-demand-desk"}.get(app, app)
+        base = live.BASE / folder
+        if not (base / entry).exists():
+            base = live.BASE / app
         if not (base / entry).exists():
             self.skipTest("Missing checkout for " + app)
         with tempfile.TemporaryDirectory(dir=Path.cwd()) as tmp:
