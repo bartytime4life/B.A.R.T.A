@@ -1734,7 +1734,10 @@ try {
   await click(p, "Save draft");
   await click(p, "Submit for approval");
   await wait(p, "Requires an independent approver.");
-  await wait(p, "If you work alone, open Edit rules");
+  await wait(
+    p,
+    "In Settings, add someone who can approve. If you work alone, open Edit rules and let Admins approve their own.",
+  );
   await review(partial, "Approved");
   await send(partial, "Issued");
   await command(p, { type: "receive", id: partial, data: { q0: 8 } });
