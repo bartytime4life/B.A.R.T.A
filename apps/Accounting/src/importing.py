@@ -95,6 +95,36 @@ def role_of(name, kind=None):
 
 # Review
 
+# What other systems call the accounts a new company starts with. Each is offered only while the
+# starter account is untouched and exactly one imported account fits, and the person can change it.
+STARTERS = (("1000", "Checking", "Asset", r"(?=.*\b(checking|chequing|current account)\b).*"),
+            ("1050", "Savings", "Asset", r"(?=.*\bsavings?\b).*"),
+            ("1200", "Inventory", "Asset", r"inventory asset|(inventory|stock)( on hand)?"),
+            ("2100", "Credit card", "Liability", r"(?=.*\b(credit card|visa|master ?card|amex|american express)\b).*"),
+            ("4000", "Sales", "Revenue", r"sales? (of product )?income|product sales|sales revenue"),
+            ("6000", "Rent", "Expense", r"rent (or lease|expense|and lease)"),
+            ("6200", "Utilities", "Expense", r"utilit(y|ies) expenses?"))
+
+
+def starters(db, sources, existing):
+    """Pair imported accounts with the accounts chosen for them in an earlier import, or with untouched
+    starter accounts that mean the same, so a company doesn't end up with two checking accounts."""
+    incoming = [(clean(a["name"], 80), a.get("kind")) for a in sources if a.get("role") not in CONTROL]
+    exact, found = {name.casefold() for name, _ in incoming}, {}
+    kinds = {a["code"]: a["kind"] for a in existing.values()}
+    for row in db.execute("SELECT added FROM imports WHERE undone=0 ORDER BY id"):
+        found.update((n, c) for n, c in json.loads(row["added"]).get("matched", {}).items() if c in kinds)
+    for code, name, kind, words in STARTERS:
+        here = existing.get(name.casefold())
+        if (not here or here["code"] != code or here["kind"] != kind or name.casefold() in exact
+                or db.execute("SELECT 1 FROM lines WHERE code=?", (code,)).fetchone()):
+            continue
+        fits = [n for n, k in incoming if k == kind and n.casefold() not in existing and re.fullmatch(words, n, re.I)]
+        if len(fits) == 1 and fits[0].casefold() not in found:
+            found[fits[0].casefold()] = code
+    return found
+
+
 def prepare(db, snapshot):
     """Suggest where each account goes, and list what is new. Changes nothing."""
     day, notes = snapshot["date"], list(snapshot.get("notes", ()))
@@ -103,6 +133,7 @@ def prepare(db, snapshot):
     # Numbers the other system uses are set aside, so an invented one never takes them.
     wanted = {clean(a.get("code"), 20) for a in snapshot["accounts"]}
     accounts, totals = [], {"receivable": 0, "payable": 0}
+    same = starters(db, snapshot["accounts"], existing)
     for source in sorted(snapshot["accounts"], key=lambda a: (clean(a.get("code"), 20), a["name"])):
         name, code, kind, role = clean(source["name"], 80), clean(source.get("code"), 20), source.get("kind"), source.get("role")
         if not name:
@@ -115,6 +146,8 @@ def prepare(db, snapshot):
             target, kind = match["code"], match["kind"]
         elif (again := existing.get(f"{name[:60]} · {kind}".casefold())) and again["kind"] == kind:
             target = again["code"]
+        elif name.casefold() in same:
+            target = same[name.casefold()]
         else:
             target = None
             if name.casefold() in names:
@@ -284,11 +317,16 @@ def apply(db, obj, field):
         for f, value in now.items():
             db.execute(f"UPDATE contacts SET {f}=? WHERE id=?", (value, here["id"]))  # f is one of DETAILS.
         done.append(dict(id=here["id"], was={f: here[f] for f in now}, now=now))
+    matched = obj.get("matched", [])
+    if (not isinstance(matched, list) or len(matched) > MOST["accounts"]
+            or not all(isinstance(m, dict) and isinstance(m.get("name"), str) and m.get("code") in codes for m in matched)):
+        raise ValueError("Review the accounts again.")
     if not (accounts or added or done) and opening.status(db):
         return  # Nothing to undo. Without opening balances, those still follow in a second step.
     source = obj.get("source")
     db.execute("INSERT INTO imports(source,added) VALUES(?,?)", (clean(source, 100) if isinstance(source, str) and source.strip() else "your files", json.dumps(
-        dict(accounts=[dict(code=a["code"].strip(), name=a["name"].strip(), kind=a["kind"]) for a in accounts], contacts=added, changes=done, entries=[]))))
+        dict(accounts=[dict(code=a["code"].strip(), name=a["name"].strip(), kind=a["kind"]) for a in accounts], contacts=added, changes=done, entries=[],
+             matched={clean(m["name"], 80).casefold(): m["code"] for m in matched}))))
 
 
 def check(name, values):

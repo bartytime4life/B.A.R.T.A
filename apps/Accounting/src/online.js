@@ -12,6 +12,14 @@ const input = (label,name,type='text',more='') => `<label>${label}<input name="$
 const newPassword = label => input(label,'password','password','minlength="12" maxlength="200" autocomplete="new-password"')
 const card = (body,narrow='') => `<section class="card ${narrow}">${body}<p role="alert" id="error"></p></section>`
 
+// The Switch to B.A.R.T.A guide opened this tab. The import continues inside a company, so say so on the way there.
+addEventListener('message',event => {
+  if (!window.opener || event.source !== window.opener || !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(event.origin)
+      || event.data?.barta !== 'switch' || !event.data.hello || document.querySelector('#guide')) return
+  page.insertAdjacentHTML('beforebegin',`<section class="card narrow" id="guide" role="status"><p><b>Records are waiting from Switch to B.A.R.T.A.</b>
+    ${location.pathname === '/' ? 'Open the company they belong to, or add it first.' : 'Sign in, then open the company they belong to.'} The import continues there.</p></section>`)
+})
+
 async function call(url,data) {
   const response = await fetch(url,data === undefined ? {} : {method:'POST',
     headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
