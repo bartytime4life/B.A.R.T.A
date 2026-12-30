@@ -13,11 +13,12 @@ import {training} from './training.mjs'
 import requestStartupBackup from './central-backup.cjs'
 import suiteMenu from './suite-menu.cjs'
 
-const assets=new Map(['index.html','app.js','domain.js','rules.js','pages.js','style.css'].map(file=>[
+const assets=new Map(['index.html','app.js','domain.js','rules.js','switching.js','pages.js','style.css'].map(file=>[
   file==='index.html'?'/':'/'+file,
   [readFileSync(new URL('./public/'+file,import.meta.url)),file.endsWith('js')?'text/javascript':file.endsWith('css')?'text/css':'text/html']
 ]))
-export function serve(store,demo,outside=null) {
+// practice is an empty sample, to try an import from the Switch to B.A.R.T.A guide.
+export function serve(store,demo,outside=null,practice=false) {
   const {accounts}=store
   // A username can't hold a colon, so nobody can sign up for the drafts under 'local'.
   const draftOwner=user=>['Compliance & Safety',accounts.first(user.login)?'local':'user:'+user.login,store.workspace]
@@ -54,11 +55,13 @@ export function serve(store,demo,outside=null) {
       if(req.method==='POST') {
         if(req.headers.origin!=='http://'+host || req.headers['content-type']!=='application/json')
           return send(403,{error:'Use the Safety page.'})
+        // Only someone signed in can send a whole list.
+        const most=user?4000000:16000
         let raw=''
         req.setEncoding('utf8')
         for await(const chunk of req) {
           raw+=chunk
-          if(raw.length>16000) return send(413,{error:'Request too large.'})
+          if(raw.length>most) return send(413,{error:'Request too large.'})
         }
         const p=JSON.parse(raw)??{}
         if(demo) await store.write(p)
@@ -82,7 +85,7 @@ export function serve(store,demo,outside=null) {
       }
       if(!user) return send(200,{user:null,setup:accounts.empty()})
       const state=store.read()
-      send(200,{...(user.injuries?state:withoutInjuries(state)),demo,user,linked:Boolean(outside),
+      send(200,{...(user.injuries?state:withoutInjuries(state)),demo,practice,user,linked:Boolean(outside),
         ...(!demo && {drafts:draftOwner(user),team:user.role==='owner'?accounts.team():[],
           recovery:user.role==='owner'?accounts.recovery(user.login):null,...(code && {code})})})
     } catch(e) {
@@ -97,7 +100,7 @@ export function serve(store,demo,outside=null) {
 }
 
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
-  const demo=process.argv.includes('--demo')
+  const practice=process.argv.includes('--practice'), demo=practice || process.argv.includes('--demo')
   let home=process.env.SAFETY_HOME || join(homedir(),'Business Suite Data','Safety')
   if(!demo && process.platform==='win32' && process.env.CENTRAL_BACKUP_ON_START!=='0' && process.env.CI!=='true') {
     const config=join(homedir(),'Central Storage Backups','safety.json')
@@ -116,16 +119,18 @@ if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
     process.exit(1)
   }
   const store=openStore(demo?':memory:':join(home,'safety.sqlite'),demo?{}:process.env)
-  if(demo) await seed(store)
-  const port=Number(process.env.SAFETY_PORT || (demo?4411:4410))
-  const server=serve(store,demo,demo?null:training(process.env))
+  if(demo && !practice) await seed(store)
+  const port=practice?4413:Number(process.env.SAFETY_PORT || (demo?4411:4410))
+  const server=serve(store,demo,demo?null:training(process.env),practice)
   if(!demo) watchUpdates('Compliance & Safety',{busy:()=>server.suiteBusy()})(server)
   server.once('close',()=>store.close())
   server.listen(port,'127.0.0.1',()=>{
     const url='http://127.0.0.1:'+server.address().port
-    console.log(demo?'Sample data • resets on exit':home,url)
+    console.log(practice?'Practice copy • empty again when it stops':demo?'Sample data • resets on exit':home,url)
     if(!demo) requestStartupBackup()
     if(process.platform==='win32' && process.argv.includes('--open'))
       spawn('explorer.exe',[url],{windowsHide:true}).unref()
   })
+  // B.A.R.T.A holds the other end of a practice copy. Once it is gone, the copy goes too.
+  if(process.argv.includes('--tied')) process.stdin.on('close',()=>process.exit()).resume()
 }

@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { apply, initial } from '../../apps/purchasing-manager/workflow.mjs';
 import { apply as maintain, empty } from '../../apps/Maintenance/model.mjs';
+import { openStore } from '../../apps/compliance-safety/store.mjs';
 import { Customers, signature } from '../../apps/Sales/lib/customers.mjs';
 import { practiceApps } from '../lib/practice.mjs';
 import { csv as parse, readFile } from '../public/switch-files.js';
@@ -11,6 +12,7 @@ import { asOf, batches, cents, check, compare, dateStyle, day, match, recognize 
 import { systems } from '../public/switch-systems.js';
 import { buildServer } from '../server.mjs';
 import { answers, csv, date, files, mistakes, truth, workbook, zip } from './fixtures/workshop.mjs';
+import * as duties from './fixtures/duties.mjs';
 import * as plant from './fixtures/plant.mjs';
 import * as riverbend from './fixtures/riverbend.mjs';
 
@@ -24,14 +26,14 @@ async function load(given = files()) {
 }
 const sheet = (name, rows) => load({ [name]: csv(rows) });
 // Answers one problem at a time, as a person would.
-function settle(list, options) {
+function settle(list, options, known = answers) {
   const given = {};
   for (let turn = 0; turn < 50; turn++) {
     const result = check(list, given, options);
     if (!result.open.length) return { result, given };
     const [q] = result.open;
-    assert.ok(answers[q.group], `No answer for ${q.group}: ${q.title}`);
-    given[q.id] = answers[q.group];
+    assert.ok(known[q.group], `No answer for ${q.group}: ${q.title}`);
+    given[q.id] = known[q.group];
   }
   assert.fail('The answers never end.');
 }
@@ -187,7 +189,7 @@ test('the server gives out the guide and starts only the practice copies', async
   assert.deepEqual(calls, []);
   assert.equal((await fetch(at + '/api/practice/start', { method: 'POST', headers: { Origin: at } })).status, 200);
   assert.deepEqual(calls, ['start']);
-  assert.deepEqual(practiceApps.map(a => a.sample.port), [4363, 4322, 8771, 4391]);
+  assert.deepEqual(practiceApps.map(a => a.sample.port), [4363, 4322, 8771, 4391, 4413]);
 });
 
 test('an account called Payroll or Wages does not make a file private, and pay files still are', () => {
@@ -337,4 +339,60 @@ test('Maintenance takes the lists, a second import adds nothing, newer files kee
   assert.deepEqual([clean.assets, clean.jobs, clean.parts], [[], [], []]);
   for (const wrong of [{ machines: [{ ...batch.maintenance.machines[0], next: '2026-02-30' }] }, { parts: [{ ...batch.maintenance.parts[0], qty: -1 }] }, { parts: [batch.maintenance.parts[0], batch.maintenance.parts[0]] }])
     assert.throws(() => maintain(structuredClone(before), { action: 'switchImport', ...wrong }, 'Pat', today));
+});
+
+test('open inspections and duties are recognized and asked about, and incidents never leave the file', async () => {
+  const list = await load(duties.files()), { open, notes } = check(list, {}, { date: duties.date });
+  assert.deepEqual(list.map(f => f.kind), ['duties']);
+  assert.deepEqual(open.map(q => q.group).sort(), Object.keys(duties.answers).sort());
+  assert.deepEqual([notes.incidents, notes.inactive], [1, 1]);
+  const { result } = settle(list, { date: duties.date }, duties.answers), batch = batches(result, 'Spreadsheets', duties.date);
+  assert.deepEqual(Object.keys(batch).filter(app => batch[app]), ['safety']);
+  assert.ok(!/hurt|injury|ladder/i.test(JSON.stringify([result.lists, batch])));
+  const once = async (often, kind = 'Inspection') => check(await sheet('Inspections.csv', [['Type', 'Title', 'Location', 'Owner', 'Due date', 'Repeats'], [kind, 'A', 'B', 'C', '2027-01-04', often]]), {}, { date: duties.date });
+  for (const [often, months, repeat] of [['Quarterly', 3, 0], ['every 6 months', 6, 0], ['Weekly', 0, 7], ['90 days', 0, 90], ['Every year', 12, 0], ['Once', 0, 0], ['', 0, 0]]) {
+    const { lists: { duties: [r] }, open } = await once(often);
+    assert.deepEqual([r.months, r.repeat, open.length], [months, repeat, 0], often);
+  }
+  for (const often of ['Bimonthly', '45 days', 'every shift']) assert.equal((await once(often)).open[0].group, 'duties:often');
+  assert.equal((await once('Monthly', 'Hazard')).open[0].group, 'duties:repeats');
+});
+
+test('Compliance & Safety takes the records, a second import adds nothing, and undo keeps what was worked on', async () => {
+  const { result } = settle(await load(duties.files()), { date: duties.date }, duties.answers), batch = batches(result, 'Spreadsheets', duties.date).safety;
+  const store = openStore(':memory:'), act = (p, user) => store.write({ ...p, version: store.read().version }, user);
+  try {
+    await act({ action: 'switchImport', ...batch });
+    let s = store.read();
+    const rows = compare(result, { safety: { records: s.rows } });
+    assert.deepEqual(rows.map(r => [r.name, r.now, r.good]), [['Inspections and obligations', '6', true], ['Their due dates', '6', true]]);
+    assert.equal(rows[0].note, 'Matches your answers: 1 left out');
+    assert.deepEqual(s.rows.map(r => [r.id, r.kind, r.repeat, r.months]).slice(0, 2), [['CS-0001', 'Inspection', 30, 1], ['CS-0002', 'Obligation', 365, 12]]);
+    await act({ action: 'switchImport', ...batch });
+    s = store.read();
+    assert.deepEqual([s.rows.length, s.imports.length], [6, 1]);
+
+    // The press inspection is closed here, which books the next. An older file must not bring it back or move it.
+    await act({ action: 'close', id: 'CS-0001', note: 'Done' });
+    await act({ action: 'revise', id: 'CS-0003', owner: 'Sam Example', due: '2026-12-15', note: 'Takes it on' });
+    const newer = structuredClone(batch);
+    newer.records.find(r => r.title === 'Air permit renewal').due = '2027-04-30';
+    newer.records.find(r => r.title === 'Faded aisle markings').owner = 'Maya Example';
+    await act({ action: 'switchImport', ...newer });
+    s = store.read();
+    assert.equal(s.rows.length, 7);
+    assert.deepEqual([s.rows[1].due, s.rows[1].day, s.rows[2].owner], ['2027-04-30', 30, 'Sam Example']);
+    await assert.rejects(act({ action: 'switchUndo', number: 1 }), /no such import/);
+    await act({ action: 'switchUndo', number: 2 });
+    assert.deepEqual([store.read().rows[1].due, store.read().rows[1].day], ['2027-03-31', 31]);
+    await act({ action: 'switchUndo', number: 1 });
+    s = store.read();
+    // The permit has a line in its history from the second import, so it stays too.
+    assert.deepEqual(s.rows.map(r => r.id), ['CS-0001', 'CS-0002', 'CS-0003', 'CS-0007']);
+    assert.ok(s.events.every(e => !e.id || s.rows.some(r => r.id === e.id)));
+    await act({ action: 'switchImport', source: 'x', records: [{ ...batch.records[5], title: 'New' }] });
+    assert.equal(store.read().rows.at(-1).id, 'CS-0008');
+    await assert.rejects(act({ action: 'switchImport', ...batch }, { login: 'sam', role: 'member' }), /Ask an owner/);
+    for (const wrong of [{ kind: 'Incident' }, { due: '2026-02-30' }, { owner: '' }, { repeat: 5 }, { kind: 'Hazard', months: 1 }]) await assert.rejects(act({ action: 'switchImport', records: [{ ...batch.records[0], title: 'W', ...wrong }] }));
+  } finally { store.close(); }
 });

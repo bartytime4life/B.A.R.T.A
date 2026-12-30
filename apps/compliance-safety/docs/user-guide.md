@@ -2,7 +2,7 @@
 
 ![Nine open sample records on a time line. Two are overdue and seven are due within the next 19 days. Each has one owner.](images/due-dates.png)
 
-- [Start the day](#start-the-day) · [Add a record](#add-a-record) · [Follow it up and close it](#follow-it-up-and-close-it) · [Checklists](#checklists) · [Reviews that repeat](#reviews-that-repeat)
+- [Start the day](#start-the-day) · [Add a record](#add-a-record) · [Bring in a list](#bring-in-a-list) · [Follow it up and close it](#follow-it-up-and-close-it) · [Checklists](#checklists) · [Reviews that repeat](#reviews-that-repeat)
 - [Incidents and injuries](#incidents-and-injuries) · [Corrective actions](#corrective-actions) · [Training](#training) · [Chemicals](#chemicals)
 - [Find and export](#find-and-export) · [Fix a mistake](#fix-a-mistake) · [Unsaved work](#unsaved-work)
 
@@ -34,6 +34,15 @@ Give it one owner. **Record date** is the day it happened, or the day you entere
 Check before you save: only the owner, the due date and an inspection's checklist can be changed afterwards.
 
 Everyone who signs in can read the title and details. For an incident, leave out who was hurt and how. The injury check asks for that.
+
+## Bring in a list
+
+If your open inspections and obligations are in a spreadsheet, use **Switch to B.A.R.T.A** on the B.A.R.T.A page. The [guide](../../../wiki/Switch-to-BARTA.md) checks the file, then an owner reviews it here and chooses **Import these records**.
+
+- It takes inspections, obligations, hazards and actions that are still open. Closed ones stay in the old list.
+- **Incidents never come this way**, because they can say who was hurt. The guide counts them, and you enter them yourself with the injury check.
+- A later import adds what is new. It updates an owner, due date or priority that you haven't changed here, and it doesn't bring back a record you closed.
+- To take the newest import back, open **Activity log** and choose **Undo the last import**. Any record with a note, a change or an action since stays, and the log names it.
 
 ## Follow it up and close it
 

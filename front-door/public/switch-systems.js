@@ -14,9 +14,10 @@ export const systems = [
       'Open the Item List, then Excel, then Export All Items.'],
     not: 'Past transactions, attachments, memorized entries and services you sell. Inactive records stay behind too.' },
   { id: 'sheets', name: 'Spreadsheets', about: 'Excel or Google Sheets', tested: false, date: 'MDY',
-    steps: ['Keep one list on each sheet: customers, suppliers, items and stock, unpaid invoices, unpaid bills, machines, spare parts.',
+    steps: ['Keep one list on each sheet: customers, suppliers, items and stock, unpaid invoices, unpaid bills, machines, spare parts, open inspections and obligations.',
       'Put the column names in one row, such as Name, Email, Phone, SKU, On hand, Unit cost.',
       'For machines, use Asset tag, Name, Area, Service task, Days between services and Next service. Put “spare parts” in the name of that file or sheet, so it isn’t taken for your stock.',
+      'For inspections, permits and other duties, use Type, Title, Location, Owner, Due date and Repeats. Leave injury records out.',
       'Save as Excel (.xlsx) or CSV. In Google Sheets, choose File, then Download.'],
     not: 'Formulas, colors, pictures and comments. Only what a cell shows comes across.' },
 ];

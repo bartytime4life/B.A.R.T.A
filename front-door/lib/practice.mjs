@@ -8,6 +8,7 @@ const modes = {
   sales: { args: ['server.mjs', '--practice', '--tied'], port: 4363 },
   purchasing: { args: ['demo.mjs', '--practice', '--tied'], port: 4322, portSetting: 'DEMO_PORT' },
   accounting: { args: ['tools/demo.py', '--practice', '--tied', '--no-browser'], port: 8771, path: '/demo' },
+  safety: { args: ['server.mjs', '--practice', '--tied'], port: 4413 },
   maintenance: { args: ['server.mjs', '--practice', '--tied'], port: 4391 },
 };
 export const practiceApps = catalog.filter(app => modes[app.id]).map(app => ({ ...app, sample: modes[app.id] }));

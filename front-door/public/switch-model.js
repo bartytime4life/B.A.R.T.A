@@ -63,10 +63,21 @@ export const kinds = {
     { id: 'min', label: 'Minimum', names: ['minimum', 'min', 'minimum quantity', 'min qty', 'reorder point', 'reorder level'] },
     { id: 'price', label: 'What you pay for one', names: ['unit cost', 'cost', 'unit price', 'price', 'average cost', 'purchase cost'] },
     { id: 'active', label: 'Active or not', names: ['active status', 'active', 'status'] } ] },
+  duties: { name: 'Inspections and obligations', app: 'safety', one: 'record', fields: [
+    { id: 'sort', label: 'Type', names: ['record type', 'type', 'kind', 'category'] },
+    { id: 'title', label: 'Title', needed: true, names: ['title', 'inspection', 'obligation', 'requirement', 'permit', 'corrective action', 'compliance item', 'action item', 'task', 'item', 'subject', 'name', 'action', 'description'] },
+    { id: 'area', label: 'Location', names: ['location', 'area', 'site', 'department', 'zone', 'building'] },
+    { id: 'owner', label: 'Owner', names: ['owner', 'responsible', 'responsible person', 'assigned to', 'assignee', 'person responsible', 'responsible party'] },
+    { id: 'priority', label: 'Priority', names: ['priority', 'risk', 'risk level', 'severity'] },
+    { id: 'due', label: 'Due date', needed: true, names: ['due date', 'due', 'next due', 'next due date', 'next inspection', 'next inspection date', 'deadline', 'expiration date', 'expiry date', 'expires', 'renewal date', 'target date'] },
+    { id: 'often', label: 'Repeats', names: ['repeat', 'repeats', 'frequency', 'recurrence', 'interval', 'how often'] },
+    { id: 'ref', label: 'Reference', names: ['reference', 'ref', 'record id', 'id', 'number', 'permit number', 'document'] },
+    { id: 'description', label: 'Details', names: ['details', 'notes', 'description', 'comments'] },
+    { id: 'status', label: 'Status', names: ['status', 'state'] } ] },
 };
 // The lists Maintenance keeps. An app that got nothing from the person's files is left alone.
 const plant = ['machines', 'spares'];
-export const order = ['accounts', 'customers', 'suppliers', 'items', 'invoices', 'bills', 'machines', 'spares'];
+export const order = ['accounts', 'customers', 'suppliers', 'items', 'invoices', 'bills', 'machines', 'spares', 'duties'];
 
 const pay = /^(ssn|social security( number)?|(gross|net|regular|hourly|annual) (pay|wages?|salary|rate)|pay rate|hourly rate|salary|wages?|date of birth|birth date|dob|routing number|bank account( number)?|injury|diagnosis)$/;
 
@@ -100,6 +111,8 @@ export function recognize({ name, sheet, rows }) {
     if (spare && field('spares', 'name')) options.push(['spares', 25]);
     if (headings && field('machines', 'name') && (has(['asset tag', 'equipment id', 'machine id', 'equipment number', 'machine number', 'equipment name', 'machine name', 'equipment', 'machine', 'next pm', 'next pm date', 'next service', 'next service date', 'next maintenance', 'next maintenance date']) || (/\b(equipment|machines?|asset (list|register))\b/.test(title) && !has(['debit', 'credit']))) && !field('invoices', 'owed'))
       options.push(['machines', 25]);
+    if (headings && field('duties', 'title') && field('duties', 'due') && !field('invoices', 'owed') && (has(['inspection', 'obligation', 'requirement', 'permit', 'corrective action', 'compliance item', 'action item', 'next inspection', 'next inspection date'])
+      || /\b(compliance|obligations?|inspections?|permits?|corrective actions?|safety)\b/.test(title))) options.push(['duties', 24]);
     if (field('items', 'onHand') || has(['sku']) || (field('items', 'price') && field('items', 'name'))) options.push(['items', 15]);
     if (field('customers', 'name') || field('suppliers', 'name')) {
       const seller = has(['vendor', 'vendor name', 'vendor full name', 'supplier', 'supplier name', 'supplier full name']) || /\b(vendors?|suppliers?)\b/.test(title);
@@ -176,11 +189,11 @@ export function day(value, style = 'MDY') {
   if ((m = /^([a-z]{3})[a-z]*\.? (\d\d?),? (\d{4})$/i.exec(s))) return real(+m[3], months.indexOf(m[1].toLowerCase()) + 1, +m[2]);
   return null;
 }
-export const dated = ['invoices', 'bills', 'machines'];
+export const dated = ['invoices', 'bills', 'machines', 'duties'];
 // Month first or day first, from the dates themselves. sure is false when every date could be read both ways.
 export function dateStyle(files) {
   let first = 0, second = 0;
-  for (const f of files) if (dated.includes(f.kind)) for (const row of f.rows.slice(f.head + 1)) for (const id of f.kind === 'machines' ? ['next'] : ['issued', 'due']) {
+  for (const f of files) if (dated.includes(f.kind)) for (const row of f.rows.slice(f.head + 1)) for (const id of ({ machines: ['next'], duties: ['due'] })[f.kind] ?? ['issued', 'due']) {
     const m = /^(\d\d?)[/.-](\d\d?)[/.-]\d{2,4}$/.exec(row[f.map[id]?.[0]] ?? '');
     if (m) { if (+m[1] > 12) first++; if (+m[2] > 12) second++; }
   }
@@ -203,7 +216,7 @@ const cardOrBank = /\b(bank|cash|checking|chequing|savings)\b/i;
 
 // The rows of one file as records. Report lines that aren't records are skipped, and counted when they matter.
 export function records(file) {
-  const { kind, rows, head, map } = file, list = [], notes = { inactive: 0, services: 0, credits: 0, creditCents: 0 };
+  const { kind, rows, head, map } = file, list = [], notes = { inactive: 0, services: 0, incidents: 0, credits: 0, creditCents: 0 };
   // The names a line belongs to. A customer's own jobs or sub-customers stand between its name and its “Total for” line,
   // and QuickBooks' customer list calls one of those “Customer:Job”.
   let group = [], heading = false;
@@ -269,6 +282,13 @@ export function records(file) {
     // A column called “Interval (months)” holds bare numbers that aren't days.
     const unit = kind === 'machines' && /\b(week|month|year)s?\b/.exec(key(rows[head][map.interval?.[0]]))?.[1];
     if (unit && /^\d+$/.test(r.interval)) r.interval += ` ${unit}s`;
+    if (kind === 'duties') {
+      if (/^(closed|completed?|done|cancell?ed|resolved)$/i.test(r.status)) { notes.inactive++; return; }
+      // Incidents can say who was hurt, so they are only counted. A person enters them, with the injury check.
+      if (/\b(incidents?|accidents?|injur\w*|illness|near miss)\b/.test(key(r.sort))) { notes.incidents++; return; }
+      if (r.title || r.ref) list.push(r);
+      return;
+    }
     if (plant.includes(kind)) { if (r.code || !totals.test(r.name)) list.push(r); return; }
     if (totals.test(r.name)) return;
     r.phone = r.phone.replace(/^(phone|tel|main|work|office|mobile|cell)\s*:\s*/i, '').split(/(?<=\d)[\s,;]+(?=[a-z]+\s*:)/i)[0];
@@ -288,13 +308,25 @@ function days(value) {
   const n = named[s] ?? (m && (m[1] || s.startsWith('every ')) ? Number(m[1] ?? 1) * ({ w: 7, m: 30, y: 365 }[m[2]?.[0]] ?? 1) : 0);
   return n >= 1 && n <= 3650 ? n : 0;
 }
+const dutyKey = r => [r.kind2, r.title, r.area].map(same).join('|');
+// How Compliance & Safety repeats a record: calendar months, or days after it was closed. Null when it can't.
+function repeats(value) {
+  const s = key(value), once = { months: 0, repeat: 0 };
+  if (!s || /^(once|one time|none|no|never|0)$/.test(s)) return once;
+  const words = { weekly: 7, monthly: 30, quarterly: 90, 'semi annual': 180, 'semi annually': 180, 'twice a year': 180, annual: 360, annually: 360, yearly: 360 };
+  const m = /^(?:every )?(\d{1,3})? ?(days?|weeks?|months?|years?)$/.exec(s), n = Number(m?.[1] ?? 1);
+  const months = words[s] >= 30 ? words[s] / 30 : m?.[2][0] === 'm' ? n : m?.[2][0] === 'y' ? n * 12 : 0;
+  if ([1, 3, 6, 12].includes(months)) return { months, repeat: 0 };
+  const days = words[s] === 7 ? 7 : m?.[2][0] === 'd' ? n : m?.[2][0] === 'w' ? n * 7 : 0;
+  return [7, 30, 90, 365].includes(days) ? { months: 0, repeat: days } : null;
+}
 const number = s => /^-?[\d,]*\.?\d+$/.test(String(s).trim()) ? Number(String(s).replace(/,/g, '')) : NaN;
 
 // Works through every list and stops at whatever a person has to decide.
 // answers: {problem id: {choice, value}}, or {group: {choice}} for "the same for all of these".
 // Nothing is dropped or changed silently: each problem says what, where and why, and each answer is applied here.
 export function check(files, answers = {}, { style = 'MDY', date = '9999-12-31' } = {}) {
-  const lists = Object.fromEntries(order.map(k => [k, []])), notes = { inactive: 0, services: 0, credits: { invoices: 0, bills: 0 } }, have = {};
+  const lists = Object.fromEntries(order.map(k => [k, []])), notes = { inactive: 0, services: 0, incidents: 0, credits: { invoices: 0, bills: 0 } }, have = {};
   for (const file of files) {
     if (!kinds[file.kind]) continue;
     const found = records(file);
@@ -302,6 +334,7 @@ export function check(files, answers = {}, { style = 'MDY', date = '9999-12-31' 
     lists[file.kind].push(...found.list.map(r => ({ ...r, key: JSON.stringify(Object.entries(r).filter(([f]) => f !== 'file' && f !== 'line')) })));
     notes.inactive += found.notes.inactive;
     notes.services += found.notes.services;
+    notes.incidents += found.notes.incidents;
     if (file.kind in notes.credits) notes.credits[file.kind] += found.notes.creditCents;
   }
   const before = Object.fromEntries(order.map(k => [k, lists[k].length]));
@@ -501,6 +534,39 @@ export function check(files, answers = {}, { style = 'MDY', date = '9999-12-31' 
     }
   }
 
+  // Inspections, obligations, hazards and actions
+  const known = new Map();
+  for (const r of alive('duties')) {
+    r.title ||= r.ref;
+    const what = r.title.length > 60 ? r.title.slice(0, 60) + '…' : r.title, types = ['Inspection', 'Obligation', 'Hazard', 'Action'];
+    const type = types.find(t => new RegExp(`\\b${t}s?\\b`, 'i').test(r.sort)) ?? (/permit|licen[cs]e|certificate|renewal|filing|training/i.test(r.sort) ? 'Obligation' : /audit|check|review/i.test(r.sort) ? 'Inspection' : '');
+    if (type) r.kind2 = type;
+    else ask(r, 'kind', `What kind of record is ${what}?`, r.sort ? `The file says “${r.sort}”.` : 'The file doesn’t say.', [...types.map(t => ({ id: t, label: t, does: () => { r.kind2 = t; } })), out(r)], null);
+    if (r.skip) continue;
+    const text = (f, max, title, why, label, value) => { if (!r[f] || r[f].length > max) ask(r, f, title, r[f] ? `It can have up to ${max} characters.` : why, [r[f] ? { id: 'cut', label: 'Shorten it', does: () => { r[f] = r[f].slice(0, max).trim(); } } : { id: 'usual', label, does: () => { r[f] = value; } }], { label: kinds.duties.fields.find(x => x.id === f).label, does: v => v && v.length <= max ? void (r[f] = v) : false }); };
+    // A long title moves to the details in full, so nothing is lost.
+    if (r.title.length > 110) { r.description = [r.title, r.description].filter(Boolean).join('. '); r.title = r.title.slice(0, 109).trim() + '…'; }
+    r.description ||= 'No details in the old list.';
+    if (r.ref.length > 80) { r.description += ' Reference: ' + r.ref; r.ref = ''; }
+    text('area', 80, `${what} has no location`, 'Every record says where it is.', 'Use “Location not known”', 'Location not known');
+    text('owner', 80, `${what} has no owner`, 'Every record has one person who looks after it.', 'Use “No owner yet”', 'No owner yet');
+    text('description', 1200, `${what} has long details`, '', '', '');
+    const level = /^(high|critical|urgent|1)$/i.test(r.priority) ? 'High' : /^(low|minor|3)$/i.test(r.priority) ? 'Low' : /^(medium|moderate|normal|2|)$/i.test(r.priority) ? 'Medium' : '';
+    if (level) r.priority = level;
+    else ask(r, 'priority', `How urgent is ${what}?`, `The file says “${r.priority}”.`, ['High', 'Medium', 'Low'].map(p => ({ id: p, label: p, does: () => { r.priority = p; } })), null);
+    const when = v => { const d = day(v, style); return d ? void (r.due = d) : false; };
+    if (when(r.due) === false) ask(r, 'due', `When is ${what} due?`, r.due ? `The file says “${r.due}”.` : 'The file doesn’t say. A date in the past counts as overdue.', [out(r)], { label: 'Due date', does: when });
+    if (r.skip) continue;
+    const often = repeats(r.often);
+    if (often) Object.assign(r, often);
+    else ask(r, 'often', `How often does ${what} repeat?`, `The file says “${r.often}”.`, [['once', 'Once', {}], ['m1', 'Every month', { months: 1 }], ['m3', 'Every 3 months', { months: 3 }], ['m12', 'Every year', { months: 12 }]].map(([id, label, set]) => ({ id, label, does: () => { Object.assign(r, { months: 0, repeat: 0 }, set); } })), null);
+    if ((r.months || r.repeat) && ['Hazard', 'Action'].includes(r.kind2)) ask(r, 'repeats', `${what} repeats`, `Only inspections and obligations repeat. This one is ${r.kind2 === 'Action' ? 'an action' : 'a hazard'}.`, [{ id: 'duty', label: 'Make it an obligation', does: () => { r.kind2 = 'Obligation'; } }, { id: 'once', label: 'Keep it, once', does: () => { r.months = r.repeat = 0; } }], null);
+    if (!r.kind2) continue;
+    const id = dutyKey(r), twin = known.get(id);
+    if (twin) ask(r, 'twice', `${what} is in the list twice`, `The same kind, title and location are on row ${twin.line}, due ${twin.due}. This one is due ${r.due}.`, [out(r, 'Leave this one out')], { label: 'Another title for this one', does: v => v && v.length <= 110 && !known.has(dutyKey({ ...r, title: v })) ? void (r.title = v) : false });
+    if (!r.skip && !known.has(dutyKey(r))) known.set(dutyKey(r), r);
+  }
+
   // Balances
   for (const r of alive('accounts')) {
     const parts = [r.debit, r.credit, r.balance].map(cents);
@@ -531,7 +597,7 @@ export function check(files, answers = {}, { style = 'MDY', date = '9999-12-31' 
     }
     if (have.items && sums.stock !== sums.inventory) ask(spot, 'stock', 'Your stock and your books don’t agree', `The items add up to ${money(sums.stock)} and the inventory account says ${money(sums.inventory)}. The books keep their own figure, so nothing is counted twice.`, known('I know. Bring both as they are'));
   }
-  for (const [kind, limit] of [['customers', 5000], ['suppliers', 2000], ['items', 2000], ['accounts', 1000], ['machines', 2000], ['spares', 5000]])
+  for (const [kind, limit] of [['customers', 5000], ['suppliers', 2000], ['items', 2000], ['accounts', 1000], ['machines', 2000], ['spares', 5000], ['duties', 2000]])
     if (alive(kind).length > limit) open.push({ id: `limit:${kind}`, group: `limit:${kind}`, title: `There are ${alive(kind).length.toLocaleString('en-US')} ${kinds[kind].name.toLowerCase()}`, why: `One import can hold ${limit.toLocaleString('en-US')}. Split the file and bring it in parts.`, where: '', choices: [], entry: null });
   if (alive('invoices').length + alive('bills').length > 1000) open.push({ id: 'limit:papers', group: 'limit:papers', title: 'There are more than 1,000 unpaid invoices and bills', why: 'Accounting can open with up to 1,000. Settle old ones in your current system first.', where: '', choices: [], entry: null });
   return { lists: Object.fromEntries(order.map(k => [k, alive(k)])), all: lists, before, open, answered, notes, later: later.length, sums, have };
@@ -544,7 +610,7 @@ const list = (rows, ...columns) => rows.length ? sheet(columns.map(c => c[0]), r
 
 // What each app receives, in the column names its own import already understands.
 export function batches(result, source, date) {
-  const { customers, suppliers, items, accounts, invoices, bills, machines, spares } = result.lists;
+  const { customers, suppliers, items, accounts, invoices, bills, machines, spares, duties } = result.lists;
   const contact = [['Name', 'name'], ['Email', 'email'], ['Phone', 'phone'], ['Address', 'address'], ['Terms', 'terms']];
   const papers = who => [[who, 'party'], ['Number', 'number'], ['Date', 'issued'], ['Due date', 'due'], ['Open balance', r => decimal(cents(r.owed))]];
   const files = Object.fromEntries(Object.entries({
@@ -559,10 +625,11 @@ export function batches(result, source, date) {
     sales: customers.length ? { source, customers: customers.map(({ name, email, phone, address, terms }) => ({ name, email, phone, address, terms })) } : null,
     maintenance: machines.length || spares.length ? { source,
       machines: machines.map(r => ({ id: r.code, name: r.name, zone: r.zone, plan: r.plan, interval: Number(r.interval), next: r.next })),
-      parts: spares.map(r => ({ id: r.code, name: r.name, qty: Number(r.qty), min: Number(r.min), price: cents(r.price) })) } : null };
+      parts: spares.map(r => ({ id: r.code, name: r.name, qty: Number(r.qty), min: Number(r.min), price: cents(r.price) })) } : null,
+    safety: duties.length ? { source, records: duties.map(({ kind2, title, area, owner, priority, due, ref, description, months, repeat }) => ({ kind: kind2, title, area, owner, priority, due, ref, description, months, repeat })) } : null };
 }
 
-// The old system's figures beside what each app says it holds now. done: {sales, purchasing, accounting, maintenance}, as the apps answered.
+// The old system's figures beside what each app says it holds now. done: {sales, purchasing, accounting, maintenance, safety}, as the apps answered.
 export function compare(result, done) {
   const { lists, before, sums, have, all } = result, rows = [];
   const row = (name, old, now, good, note) => rows.push({ name, old, now, good, note: note ?? (good ? 'Matches' : 'Different') });
@@ -604,6 +671,14 @@ export function compare(result, done) {
       row('Spare parts in stock', sums.spareUnits.toLocaleString('en-US'), sum('qty').toLocaleString('en-US'), sum('qty') === sums.spareUnits);
       row('Value of spare parts', money(sums.spares), money(sum('cents')), sum('cents') === sums.spares);
     }
+  }
+  if (done.safety && have.duties) {
+    // A repeating record can be there more than once. The open one counts.
+    const held = new Map(), why = fewer('duties');
+    for (const x of done.safety.records) { const id = dutyKey({ ...x, kind2: x.kind }); if (!(held.has(id) && x.status === 'Closed')) held.set(id, x); }
+    const found = lists.duties.filter(r => held.has(dutyKey(r))), lost = lists.duties.filter(r => !held.has(dutyKey(r))), right = found.filter(r => held.get(dutyKey(r)).due === r.due).length;
+    row(kinds.duties.name, before.duties.toLocaleString('en-US'), found.length.toLocaleString('en-US'), !lost.length, lost.length ? `Missing: ${lost.slice(0, 5).map(r => r.title).join(', ')}` : why ? `Matches your answers: ${why}` : undefined);
+    row('Their due dates', lists.duties.length.toLocaleString('en-US'), right.toLocaleString('en-US'), right === lists.duties.length);
   }
   if (books) {
     const owed = Number(books.receivable), owing = -Number(books.payable) || 0;

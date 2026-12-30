@@ -6,8 +6,8 @@ import { systems } from './switch-systems.js';
 
 const steps = ['Pick your software', 'Add your files', 'Match the columns', 'Preview', 'Practice', 'Import', 'Compare', 'Switch'];
 const checks = ['Stock has been counted', 'Everyone who needs B.A.R.T.A can sign in', 'Your accountant has seen the comparison', 'The old system will stay open to read'];
-const names = { sales: 'Sales', purchasing: 'Purchasing Manager', accounting: 'Accounting', maintenance: 'Maintenance' };
-const holds = { sales: 'Customers, to fill in quotes', purchasing: 'Suppliers, items and stock', accounting: 'Customers, suppliers and opening balances', maintenance: 'Machines and spare parts' };
+const names = { sales: 'Sales', purchasing: 'Purchasing Manager', accounting: 'Accounting', maintenance: 'Maintenance', safety: 'Compliance & Safety' };
+const holds = { sales: 'Customers, to fill in quotes', purchasing: 'Suppliers, items and stock', accounting: 'Customers, suppliers and opening balances', maintenance: 'Machines and spare parts', safety: 'Open inspections, obligations, hazards and actions' };
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const box = document.querySelector('#step');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -77,7 +77,7 @@ const views = {
     const r = result(), groups = new Map();
     for (const q of r.open) groups.set(q.group, (groups.get(q.group) ?? 0) + 1);
     shown = r.open.slice(0, 25);
-    const left = [r.notes.inactive && plural(r.notes.inactive, 'inactive record'), r.notes.services && plural(r.notes.services, 'service or other item without stock', 'services and other items without stock'),
+    const left = [r.notes.inactive && plural(r.notes.inactive, 'inactive record'), r.notes.services && plural(r.notes.services, 'service or other item without stock', 'services and other items without stock'), r.notes.incidents && plural(r.notes.incidents, 'incident', 'incidents') + ' to enter by hand in Compliance & Safety',
       r.later && plural(r.later, 'invoice or bill dated after the reports', 'invoices and bills dated after the reports')].filter(Boolean);
     return `<h2>${r.open.length ? `${plural(r.open.length, 'thing needs', 'things need')} your answer` : 'Everything is ready to practice'}</h2><p>${r.open.length ? 'Everything else is ready. ' : ''}Nothing has been imported yet.</p>
     ${shown.map((q, i) => `<div class="card"><h3>${esc(q.title)}</h3><p>${esc(q.why)}</p>${q.where ? `<p class="dim">${esc(q.where)}</p>` : ''}${q.wrong ? `<p class="bad" role="alert">${esc(q.wrong)}</p>` : ''}
@@ -134,8 +134,8 @@ function cards(where) {
     const app = side.apps.find(a => a.id === id);
     const running = app?.state === 'running';
     const said = side.done[id] ? '<span class="good">Imported</span>' : side.undone?.[id] ? 'The import was undone. Your files and answers are kept.' : esc(side.said[id] ?? (running ? 'Open and ready' : app?.state === 'starting' ? 'Opening…' : app?.reason ?? (app?.state === 'absent' ? 'Not installed on this PC' : 'Closed')));
-    return `<div class="card"><h3>${names[id]}</h3><p>${holds[id]}</p><p role="status">${said}</p><div class="answers">
-      ${running ? button('send', side.done[id] ? 'Open it again' : 'Open it and import', side.done[id] ? '' : 'primary', `data-app="${id}" data-where="${where}"`) : where === 'real' && ['stopped', 'failed'].includes(app?.state) ? button('start', `Start ${names[id]}`, 'primary', `data-app="${id}"`) : ''}
+    return `<div class="card"><h3>${esc(names[id])}</h3><p>${holds[id]}</p><p role="status">${said}</p><div class="answers">
+      ${running ? button('send', side.done[id] ? 'Open it again' : 'Open it and import', side.done[id] ? '' : 'primary', `data-app="${id}" data-where="${where}"`) : where === 'real' && ['stopped', 'failed'].includes(app?.state) ? button('start', `Start ${esc(names[id])}`, 'primary', `data-app="${id}"`) : ''}
       ${where === 'real' && side.done[id] ? button('undo', 'Undo this import', '', `data-app="${id}" data-where="real"`) : ''}
       ${id === 'sales' && !side.done[id] && given().length > 1 ? button('without', 'We don’t use Sales') : ''}</div></div>`;
   }).join('') + (state.without.sales && given().includes('sales') ? `<p class="dim">Sales is left out. ${button('without', 'Bring customers into Sales too')}</p>` : '');

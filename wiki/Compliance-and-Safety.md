@@ -14,6 +14,7 @@
 | Do an inspection | Answer **OK**, **Problem** or **Not needed**, then **Save checklist** |
 | Check an injury | **Injury log**, then **Was anyone hurt or made ill?** |
 | Fix the cause | Add a corrective action with its own owner |
+| Bring in a list | An owner uses [Switch to B.A.R.T.A](Switch-to-BARTA), for everything but incidents |
 | Find a data sheet | **Chemicals** |
 
 <img src="../docs/images/screens/safety-injuries.webp" width="100%" alt="The injury log with yearly totals">

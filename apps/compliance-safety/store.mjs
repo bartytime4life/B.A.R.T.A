@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { localDay, kinds, priorities } from './public/domain.js'
 import { monthly, nextDue } from './public/rules.js'
+import { switchImport, switchUndo } from './public/switching.js'
 import { send } from './workflow.mjs'
 import { Invalid, change, changeList, check, checkClosure, checklist, date, emptyLibrary, field, injuryActions } from './library.mjs'
 import { openAccounts } from './accounts.mjs'
@@ -26,7 +27,7 @@ export function openStore(file,env={}) {
   function read() {
     const {version,data,library}=db.prepare(
       'SELECT version, register.data, library.data AS library FROM register JOIN library USING(id)').get()
-    return {...JSON.parse(data),library:JSON.parse(library),version,connected,site:connected?env.WF_SITE:null,today:localDay()}
+    return {imports:[],...JSON.parse(data),library:JSON.parse(library),version,connected,site:connected?env.WF_SITE:null,today:localDay()}
   }
   const conflict=()=>new Invalid('Register changed. Reload and review before retrying.',409)
   let writing=false
@@ -39,20 +40,27 @@ export function openStore(file,env={}) {
   async function apply(p,user) {
     if(user && !user.injuries && injuryActions.includes(p.action))
       throw new Invalid('Ask an owner for injury access.',403)
-    const {rows,events,library,version,today}=read()
+    const {rows,events,imports,lastNumber,library,version,today}=read()
     if(version!==p.version) throw conflict()
     function log(row,label,note) {
       events.unshift({id:row.id,label,note,at:new Date().toISOString(),...(user && {by:user.login})})
     }
-    function create(data,previous=null) {
-      const row={...data,previous,id:'CS-'+String(rows.length+1).padStart(4,'0'),
+    // Undoing an import removes its untouched records. Their numbers are not given out again.
+    let number=Math.max(lastNumber||0,rows.length,+(rows.at(-1)?.id.slice(3)??0))
+    function create(data,previous=null,note='') {
+      const row={...data,previous,id:'CS-'+String(++number).padStart(4,'0'),
         request:randomUUID(),status:'Open'}
       rows.push(row)
-      log(row,'Opened',previous?'Follow-up from '+previous:row.description)
+      log(row,'Opened',note?note:previous?'Follow-up from '+previous:row.description)
       return row
     }
     if(change(p,{rows,library,today,log})) {
       // Injury details, people, training and chemicals are handled in library.mjs.
+    } else if(['switchImport','switchUndo'].includes(p.action)) {
+      if(user && user.role!=='owner') throw new Invalid('Ask an owner to import records.',403)
+      const work=p.action==='switchImport'?switchImport:switchUndo
+      try { work({rows,events,imports},p,{create,log,today,by:user?.login??'Practice'}) }
+      catch(error) { throw new Invalid(error.message) }
     } else if(p.action==='create') {
       check(kinds.includes(p.kind) && priorities.includes(p.priority))
       const months=p.months||0
@@ -105,7 +113,7 @@ export function openStore(file,env={}) {
     db.exec('BEGIN IMMEDIATE')
     try {
       const result=db.prepare('UPDATE register SET data=?, version=version+1 WHERE version=?')
-        .run(JSON.stringify({rows,events}),version)
+        .run(JSON.stringify({rows,events,imports,lastNumber:number}),version)
       if(!result.changes) throw conflict()
       db.prepare('UPDATE library SET data=?').run(JSON.stringify(library))
       db.exec('COMMIT')

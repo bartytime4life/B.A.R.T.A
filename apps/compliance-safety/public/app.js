@@ -1,6 +1,7 @@
 import {kinds,priorities,shift} from './domain.js'
 import {account,alone,caseSection,checklistSection,chemicals,esc,fmt,forms,injuries,logCsv,recover,recoveryCode,signIn,training} from './pages.js'
 import {notices,results} from './rules.js'
+import {changeText,lastSwitch,planSwitch} from './switching.js'
 
 const $=s=>document.querySelector(s)
 const options=values=>values.map(v=>`<option>${esc(v)}</option>`).join('')
@@ -33,11 +34,11 @@ const stats=[
   ['Closed','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M7 12l4 4 6-8',r=>r.status==='Closed']
 ]
 function timeline(events) {
-  return events.map(e=>`<article><button data-id="${e.id}">${e.id}</button> <b>${esc(e.label)}</b>
+  return events.map(e=>`<article>${e.id?`<button data-id="${e.id}">${e.id}</button> `:''}<b>${esc(e.label)}</b>
     <small>${new Date(e.at).toLocaleString()}${e.by?' · '+esc(e.by):''}</small><p>${esc(e.note)}</p></article>`).join('')||'<p>No activity yet.</p>'
 }
 function render(){
-  $('#mode').textContent='Demo · resets on exit'
+  $('#mode').textContent=state.practice?'Practice copy · empty again when it stops':'Demo · resets on exit'
   $('#mode').hidden=!state.demo
   $('#account').textContent=state.user.login
   $('#account').hidden=state.demo
@@ -53,7 +54,7 @@ function render(){
   $('#notices').innerHTML=(alone(state)?'<button data-recovery>You are the only owner. Make a recovery code, in case you forget your password</button>':'')+notices(state).filter(n=>page==='register'||n.page===page).map(n=>
     `<button class="${n.level}" ${n.id?`data-id="${n.id}"`:`data-page="${n.page}"`}>${esc(n.text)}</button>`).join('')
   if(page==='log') {
-    $('#events').innerHTML=timeline(state.events)
+    $('#events').innerHTML=(state.user.role==='owner' && lastSwitch(state.imports)?'<p><button data-undo-import>Undo the last import</button></p>':'')+timeline(state.events)
     return
   }
   if(page!=='register') {
@@ -319,6 +320,71 @@ function startDrafts(){
     }
   })
 }
+// The Switch to B.A.R.T.A guide opens this page and hands over the records it checked. Both pages are on this
+// computer. It can only fill in this review: the owner signed in here decides.
+let guide,given
+const visit=String(Math.random())
+const tell=message=>guide?.source.postMessage({barta:'switch',app:'safety',...message},guide.origin)
+window.addEventListener('message',event=>{
+  if(!window.opener || event.source!==window.opener || !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(event.origin) || event.data?.barta!=='switch') return
+  guide=event
+  if(event.data.hello) tell({ready:!!state?.user && !gate.open,page:visit})
+  else if(event.data.batch && state?.user) {given=event.data.batch;given.undo?reviewUndo():reviewImport()}
+})
+const count=(n,one)=>n+' '+one+(n===1?'':'s')
+const some=rows=>'<p>'+rows.slice(0,12).map(esc).join('<br>')+(rows.length>12?'<br>and '+(rows.length-12)+' more':'')+'</p>'
+function reviewImport(){
+  if(state.user.role!=='owner') {
+    tell({refused:'Only an owner can import records in Compliance & Safety. Ask an owner to sign in.'})
+    return panel('<h2 tabindex="-1" id="dialogTitle">You can’t import here</h2><p>Only an owner can import records.</p>')
+  }
+  let plan
+  try{plan=planSwitch(state,given)}
+  catch(e){return panel('<h2 tabindex="-1" id="dialogTitle">These records can’t be read</h2><p>'+esc(e.message)+'</p>')}
+  const late=plan.add.filter(r=>r.due<state.today).length, work=plan.add.length||plan.change.length
+  panel(`<h2 tabindex="-1" id="dialogTitle">Check before importing</h2>
+    <p>From <b>${esc(given.source)}</b>: ${count(plan.add.length,'new record')}${plan.change.length?', '+plan.change.length+' changed':''}${plan.same?', '+plan.same+' already here':''}.${late?' '+late+(late===1?' is':' are')+' overdue.':''}</p>
+    ${plan.change.length?'<h3>Will be updated</h3>'+some(plan.change.map(changeText)):''}
+    ${plan.kept.length?'<h3>Changed in both places, so yours is kept</h3>'+some(plan.kept):''}
+    ${work?'<button class="primary" data-do-import>Import these records</button>':'<p>Everything is already here.</p><button class="primary" data-send-totals>Send the totals to the guide</button>'}`)
+}
+function reviewUndo(){
+  const last=lastSwitch(state.imports)
+  if(!last) {
+    tell({refused:'Compliance & Safety has no import to undo.'})
+    return panel('<h2 tabindex="-1" id="dialogTitle">Nothing to undo</h2><p>There is no import to undo.</p>')
+  }
+  panel(`<h2 tabindex="-1" id="dialogTitle">Undo the last import</h2><p>From <b>${esc(last.source)}</b>, ${new Date(last.at).toLocaleString()}, by ${esc(last.by)}: ${last.added.length} added, ${last.changed.length} updated.</p>
+    <p>This removes the records it added and puts back what it changed. Any record with a note, a change or an action since stays, and the activity log names it.</p>
+    <button class="primary" data-do-undo="${last.number}">Undo this import</button>`)
+}
+function imported(){
+  tell({done:true,records:state.rows.map(({kind,title,area,due,status})=>({kind,title,area,due,status}))})
+  panel('<h2 tabindex="-1" id="dialogTitle">Imported</h2><p>Go back to the guide to compare the totals with your old system.</p>')
+}
+async function bulk(change,then,review){
+  if(busy) return
+  busy=true
+  $('#warning').textContent='Saving…'
+  try{await api(change);render();startDrafts();then()}
+  catch(e){
+    // Someone else saved something first, so show what would happen now.
+    try{await api();render();review()}catch{/* The first reason is shown. */}
+    $('#warning').textContent=e.message
+  }finally{busy=false}
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button')?.dataset
+  if(!t) return
+  if('undoImport' in t) reviewUndo()
+  if('sendTotals' in t) imported()
+  if('doImport' in t) bulk({action:'switchImport',source:given.source,records:given.records},imported,reviewImport)
+  if('doUndo' in t) bulk({action:'switchUndo',number:+t.doUndo},()=>{
+    const last=state.imports.findLast(i=>i.undone)
+    tell({undone:true})
+    panel(`<h2 tabindex="-1" id="dialogTitle">Import undone</h2><p>${count(last.removed,'record')} removed.</p>${last.kept.length?'<h3>Used or changed since, so kept</h3>'+some(last.kept):''}`)
+  },reviewUndo)
+})
 try{
   await api()
   $('main').hidden=$('nav').hidden=!state.user

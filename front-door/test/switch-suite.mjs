@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Supervisor } from '../lib/supervisor.mjs';
 import { buildServer } from '../server.mjs';
+import * as duties from './fixtures/duties.mjs';
 import * as plant from './fixtures/plant.mjs';
 import { answers, date, files } from './fixtures/workshop.mjs';
 
@@ -201,6 +202,44 @@ try {
   await works.getByText('Import undone. 9 records removed.').waitFor();
   assert.deepEqual(await works.evaluate(() => fetch('/state').then(r => r.json()).then(s => [s.assets, s.jobs, s.parts])), [[], [], []]);
   console.log('✓ machines and spare parts go into Maintenance and out again');
+
+  // Inspections and obligations, on their own.
+  await page.goto(`http://127.0.0.1:${server.address().port}/switch.html`);
+  await page.locator('[data-id=sheets]').click();
+  await next();
+  await page.locator('#pick').setInputFiles(Object.entries(duties.files()).map(([name, buffer]) => ({ name, buffer, mimeType: '' })));
+  await page.getByText('Compliance calendar.csv').waitFor();
+  await page.locator('[data-do=date]').fill(duties.date);
+  await page.locator('[data-do=date]').dispatchEvent('change');
+  await next();
+  await next();
+  await page.getByText('5 things need your answer').waitFor();
+  await page.getByText('1 incident to enter by hand', { exact: false }).waitFor();
+  for (let left = 5; left; left--) {
+    const card = page.locator('.card').first();
+    if (/When is/.test(await card.locator('h3').textContent())) { await card.locator('form input').fill('12/18/2026'); await card.locator('form button').click(); }
+    else await card.locator('.answers button').first().click();
+    await page.waitForFunction(n => document.querySelectorAll('.card').length < n, left);
+  }
+  await next();
+  await page.locator('[data-do=practice]').click();
+  const register = await open('safety');
+  await register.getByText('Check before importing').waitFor();
+  await shot('7-safety', register);
+  await register.getByRole('button', { name: 'Import these records' }).click();
+  await register.getByText('Go back to the guide').waitFor();
+  await page.getByText('All 2 comparisons matched.', { exact: false }).waitFor();
+  await page.locator('[data-do=send][data-app=safety]').click();
+  await register.getByText('Everything is already here').waitFor();
+  await register.getByRole('button', { name: 'Send the totals to the guide' }).click();
+  await register.locator('#dismiss').click();
+  await shot('7-register', register);
+  await register.locator('nav [data-page=log]').click();
+  await register.getByRole('button', { name: 'Undo the last import' }).click();
+  await register.getByRole('button', { name: 'Undo this import' }).click();
+  await register.getByText('6 records removed.').waitFor();
+  assert.equal(await register.evaluate(() => fetch('/api').then(r => r.json()).then(s => s.rows.length)), 0);
+  console.log('✓ inspections and obligations go into Compliance & Safety and out again');
   assert.deepEqual(errors.filter(e => !/409/.test(e)), []);
   console.log('PASS • The workshop went through the guide and the practice copies.');
 } finally {
