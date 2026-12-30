@@ -154,3 +154,22 @@ test('journal movement and job questions include corrections and respect the cut
   assert.match(ask('losses'),/Job #7 -1.00 USD/)
   assert.match(bookAnswer(b,'losses',null,new Map()),/^ABSTAIN/)
 })
+
+test('payroll coverage follows the reversal date, job and source integrity',()=>{
+  const {bookAnswer}=require('../src/app.js')
+  const b={accounts:books.accounts,entries:[1,2,3].map(id=>({...post('2026-01-01','4','1',125),id})),
+    payroll_sources:[1,2].map(entry=>({entry,file_sha256:String(entry).repeat(64),remapped:entry===1?1:0})),
+    reversals:[{entry:1,id:3}]}
+  b.entries[2].day='2026-03-01'
+  const ask=()=>bookAnswer(b,'payroll',null,new Map([[2,9]]),new Date(2026,1,2))
+  assert.match(ask(),/Whole-job expense 1.25 USD. Unassigned 1.25 USD.*1 flagged.*#1/)
+  b.entries[2].day='2026-02-02'
+  assert.match(ask(),/Unassigned 0.00 USD/)
+  b.entries.pop()
+  assert.match(ask(),/^ABSTAIN/)
+  b.reversals=[]
+  b.payroll_sources.push(b.payroll_sources[0])
+  assert.match(ask(),/^ABSTAIN/)
+  b.payroll_sources=[]
+  assert.match(ask(),/^ABSTAIN/)
+})
