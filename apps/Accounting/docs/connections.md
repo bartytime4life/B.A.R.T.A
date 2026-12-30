@@ -59,3 +59,74 @@ all postings through the end date. Open each trial balance row to inspect signed
 opening and movement. Corrections take effect on their own posting dates.
 The page reads a fresh snapshot, grouped by account, with work proportional
 to journal history. It does not replace the detailed reports or show cash forecasts.
+
+### Job review
+
+Open Job review from the period report. This separate all-date view applies current
+job labels to posted revenues and expenses, including credits, voids and reversals.
+Use the latest posting link to inspect the related journal page. Open unassigned
+payroll references in groups of 50. Some imports are shared overhead. Check with
+the responsible person before changing any allocation. This page has no write
+actions, compensation breakdown, estimates or certification of cost completeness.
+
+### Contention
+
+Within one server process, ordinary saves and heavy report reads share the
+same per-file lock. A waiting save takes no SQLite write reservation. The wait
+can still exceed interactive targets. The lock has no fairness guarantee and
+does not cover separate processes, direct SQL or every administrative route.
+Keep the same request identifier when verifying an interrupted submission.
+
+### Open balances
+
+Follow Aging from Period report or open `/aging?asof=2026-01-31` within the
+local or signed-in company. This view uses posting dates and the current
+document labels. It reconstructs payments including allocations moved to the
+undo table, reversals, credits, refunds and voids. Age starts after the due date.
+Party and type narrow the 50-row list only. Totals compare the entire company
+to receivables 1100 and payables 2000. A manual control entry can cause a
+difference. Investigate the original records without changing them here.
+The scenario assumes overdue amounts settle immediately and all others on
+their due dates. It omits other cash flows and is withheld on discrepancies.
+
+### Report queue
+
+For one process and book, saves and heavy readers wait in arrival order
+within their own queues. Up to four waiting saves may run ahead of a waiting
+reader. The period page stops waiting after 20 seconds or when 16 reads are
+queued. On a 503 retry later. This timeout does not interrupt a running query.
+Unfiltered periods sum journal lines directly. Date filters still use journal
+dates. No schema, database journal mode or posted amounts change.
+
+### Hosted payroll review
+
+An owner can open Review import from Job review. Claim, acknowledge, request
+evidence, escalate or propose a resolution. Reopen a proposal to continue.
+Steps append to the existing company audit log with the signed-in actor,
+time and import identity. No notification is sent. The latest 50 are shown.
+Use company history for older records. A stale form requires a refresh.
+After assignment or reversal the direct review URL shows history only.
+Actions never approve a payment, allocate wages or close an accounting period.
+The standalone edition has no signed-in reviewer and stays read-only here.
+
+### Follow the source
+
+Expand a job to see income and expense by account and the latest posting in
+each. Expand its journal row to see recorded purchase order or shipment line
+IDs, original documents, allocations, credit and refund links, voids and
+reversals. Links open the original journal page within this company. Source
+line IDs are stored references, not current remote data. The current job
+label can change. A settlement is not a second expense. The view cannot
+establish complete job profit.
+
+### Review and upgrade notes
+
+A backdated void offsets the original amount on its own date. If a later
+payment precedes its reversal, a negative interim balance is possible. Inspect
+the dated events before using the report. The scenario stays hidden until
+negative balances and control differences are resolved.
+
+On initialization, three additive indexes support reverse lookups on
+documents.void_entry, credits.refund_entry and undone_payments.document.
+Measure first-open time and free space on a disposable copy before rollout.
+Older readers can ignore the indexes. Preserve the original backup.
