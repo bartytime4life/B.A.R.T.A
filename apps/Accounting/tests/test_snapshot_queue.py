@@ -56,3 +56,33 @@ class SnapshotQueue(unittest.TestCase):
             list(pool.map(lambda _: read(), range(32)))
             writer.result()
         self.assertEqual(read(), 3000)
+
+    def test_save_waits_outside_sqlite_and_releases_after_failure(self):
+        from threading import Event
+        from unittest.mock import patch
+        ready, began = Event(), Event()
+        real = app._snapshot_lock
+
+        def notify(db):
+            gate = real(db)
+            ready.set()
+            return gate
+
+        def write():
+            with closing(app.connect(self.path)) as db:
+                db.set_trace_callback(lambda sql: began.set() if sql.startswith("BEGIN") else None)
+                app.save(db, "/entries", dict(date="2026-01-01", description="Sale", request_id="one",
+                         lines=[dict(code="1000", debit="1", credit=""), dict(code="4000", credit="1", debit="")]))
+
+        with closing(app.connect(self.path)) as db, ThreadPoolExecutor(1) as pool:
+            gate = real(db)
+            with gate, patch.object(app, "_snapshot_lock", notify):
+                future = pool.submit(write)
+                self.assertTrue(ready.wait(3))
+                self.assertFalse(began.is_set())
+            future.result()
+            self.assertTrue(began.is_set())
+            with self.assertRaises(sqlite3.IntegrityError):
+                write()
+            self.assertFalse(gate.locked())
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM journal").fetchone()[0], 1)

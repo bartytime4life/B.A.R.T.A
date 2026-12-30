@@ -68,3 +68,11 @@ Use the latest posting link to inspect the related journal page. Open unassigned
 payroll references in groups of 50. Some imports are shared overhead. Check with
 the responsible person before changing any allocation. This page has no write
 actions, compensation breakdown, estimates or certification of cost completeness.
+
+### Contention
+
+Within one server process, ordinary saves and heavy report reads share the
+same per-file lock. A waiting save takes no SQLite write reservation. The wait
+can still exceed interactive targets. The lock has no fairness guarantee and
+does not cover separate processes, direct SQL or every administrative route.
+Keep the same request identifier when verifying an interrupted submission.

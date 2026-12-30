@@ -114,7 +114,8 @@ def amount(raw):
 
 
 def save(db, route, obj, shared=None):
-    with db:
+    # Wait outside SQLite so a long report cannot exhaust a second writer’s busy timeout.
+    with _snapshot_lock(db), db:
         if route == "/close":
             db.execute("BEGIN IMMEDIATE")
             return closed_books.save(db, obj, field)
