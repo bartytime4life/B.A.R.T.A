@@ -7,7 +7,7 @@ import shutil
 import sqlite3
 import threading
 import weakref
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -115,7 +115,7 @@ def amount(raw):
 
 def save(db, route, obj, shared=None):
     # Wait outside SQLite so a long report cannot exhaust a second writer’s busy timeout.
-    with _snapshot_lock(db), db:
+    with _snapshot_lock(db).lane(write=True), db:
         if route == "/close":
             db.execute("BEGIN IMMEDIATE")
             return closed_books.save(db, obj, field)
@@ -226,15 +226,71 @@ _snapshot_guard = threading.Lock()
 _snapshot_locks = weakref.WeakValueDictionary()
 
 
+class BookGate:
+    """One transaction at a time, FIFO within each lane. No SQLite reservation while queued."""
+    def __init__(self):
+        self.condition = threading.Condition()
+        self.readers = []
+        self.writers = []
+        self.active = False
+        self.burst = 0
+
+    def locked(self):
+        with self.condition:
+            return self.active
+
+    def acquire(self, write=False, timeout=None):
+        queue = self.writers if write else self.readers
+        ticket = object()
+
+        def ready():
+            prefer_write = bool(self.writers) and (not self.readers or self.burst < 4)
+            return not self.active and queue[0] is ticket and write == prefer_write
+
+        with self.condition:
+            if timeout is not None and len(queue) >= 16:
+                raise TimeoutError()
+            queue.append(ticket)
+            try:
+                if not self.condition.wait_for(ready, timeout):
+                    raise TimeoutError()
+                self.active = True
+                self.burst = self.burst + 1 if write and self.readers else 0
+            finally:
+                queue.remove(ticket)
+                if not self.active:
+                    self.condition.notify_all()
+
+    def release(self):
+        with self.condition:
+            self.active = False
+            self.condition.notify_all()
+
+    def __enter__(self):
+        self.acquire()
+        return self
+
+    def __exit__(self, *args):
+        self.release()
+
+    @contextmanager
+    def lane(self, **options):
+        self.acquire(**options)
+        try:
+            yield
+        finally:
+            self.release()
+
+
 def _snapshot_lock(db):
     path = db.execute("PRAGMA database_list").fetchone()[2]
     if not path:
-        return threading.Lock()
+        return BookGate()
     key = os.path.normcase(path)
     with _snapshot_guard:
         lock = _snapshot_locks.get(key)
         if lock is None:
-            lock = threading.Lock()
+            lock = BookGate()
             _snapshot_locks[key] = lock
         return lock
 
@@ -427,11 +483,15 @@ def period_values(db, start, end):
             raise ValueError('Use calendar dates')
     before = start or ''
     through = end or '9999-12-31'
-    with _snapshot_lock(db), db:
+    with _snapshot_lock(db).lane(timeout=20), db:
         db.execute('BEGIN')
         accounts = {code: [name, kind, 0, 0] for code, name, kind in
                     db.execute('SELECT code,name,kind FROM accounts ORDER BY CAST(code AS INTEGER),code')}
         try:
+            if not start and not end:
+                for code, movement in db.execute("SELECT code, SUM(cents) FROM lines GROUP BY code"):
+                    accounts[code][3] = movement
+                return accounts
             for code, opening, movement in db.execute("""
                 SELECT code, SUM(CASE WHEN day < ? THEN cents ELSE 0 END),
                        SUM(CASE WHEN day >= ? THEN cents ELSE 0 END)
@@ -459,6 +519,8 @@ def period_page(db, query, company="Local books"):
             raise ValueError()
         start, end = fields.get('start',''), fields.get('end','')
         accounts = period_values(db, start, end)
+    except TimeoutError:
+        return b"Reports busy. Retry shortly or use Recent entries.", 503, "text/plain"
     except ValueError:
         return b"Choose valid dates in chronological order.", 400, "text/plain"
 

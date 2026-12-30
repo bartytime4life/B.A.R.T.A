@@ -88,3 +88,12 @@ to receivables 1100 and payables 2000. A manual control entry can cause a
 difference. Investigate the original records without changing them here.
 The scenario assumes overdue amounts settle immediately and all others on
 their due dates. It omits other cash flows and is withheld on discrepancies.
+
+### Report queue
+
+For one process and book, saves and heavy readers wait in arrival order
+within their own queues. Up to four waiting saves may run ahead of a waiting
+reader. The period page stops waiting after 20 seconds or when 16 reads are
+queued. On a 503 retry later. This timeout does not interrupt a running query.
+Unfiltered periods sum journal lines directly. Date filters still use journal
+dates. No schema, database journal mode or posted amounts change.
