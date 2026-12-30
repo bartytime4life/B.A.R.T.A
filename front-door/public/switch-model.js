@@ -334,6 +334,9 @@ export function check(files, answers = {}, { style = 'MDY', date = '9999-12-31' 
       if (r.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email))
         ask(r, 'email', `${r.name}’s email address isn’t right`, `The file says “${r.email}”.`, [{ id: 'blank', label: 'Leave the email blank', does: () => { r.email = ''; } }], { label: 'Email', does: v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? void (r.email = v) : false });
     }
+    if (kind === 'customers') for (const r of alive(kind)) for (const [f, max] of [['address', 300], ['phone', 60], ['terms', 100]])
+      if (r[f].length > max) ask(r, 'long-' + f, `${r.name}’s ${f === 'terms' ? 'payment terms are' : f + ' is'} too long`, `Sales can hold up to ${max} characters. The file says “${r[f].slice(0, 60)}…”.`, [{ id: 'cut', label: 'Shorten it', does: () => { r[f] = r[f].slice(0, max).trim(); } }],
+        { label: f === 'terms' ? 'Payment terms' : f === 'phone' ? 'Phone' : 'Address', does: v => v && v.length <= max ? void (r[f] = v) : false });
     const seen = new Map(), mail = new Map();
     for (const r of alive(kind).filter(r => r.name)) {
       const twin = seen.get(same(r.name)), near = seen.get('~' + loose(r.name)) ?? (r.email && [mail.get(r.email.toLowerCase())].find(p => p && !family(p.name, r.name)));
@@ -414,6 +417,7 @@ export function check(files, answers = {}, { style = 'MDY', date = '9999-12-31' 
       link(r, 'supplier', 'suppliers', 'supplier', `${what}’s supplier isn’t on the list`);
     }
     if (r.skip) continue;
+    r.name ||= r.sku;
     const amount = v => { const n = number(v); return Number.isSafeInteger(n) && n >= 0 && n <= 1e6 ? void (r.onHand = String(n)) : false; };
     const stock = r.onHand === '' ? 0 : number(r.onHand);
     if (Number.isNaN(stock)) ask(r, 'stock', `${what}’s stock isn’t a number`, `The file says “${r.onHand}”.`, [{ id: 'zero', label: 'Start at 0', does: () => { r.onHand = '0'; } }, out(r)], { label: 'In stock', does: amount });

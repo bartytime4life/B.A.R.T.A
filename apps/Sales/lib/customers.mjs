@@ -2,7 +2,8 @@
 // Accounting still owns customer numbers: where it shares a customer with the same name, its record comes first.
 import { requireThat, transaction } from './orders.mjs';
 
-const limits = { name:100, email:254, phone:60, address:1000, terms:100 };
+// An address fills in a quote's delivery address, so it has the same limit.
+const limits = { name:100, email:254, phone:60, address:300, terms:100 };
 const words = { email:'email', phone:'phone', address:'address', terms:'payment terms' };
 const details = Object.keys(words);
 const key = name => String(name ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -55,9 +56,9 @@ export class Customers {
       if (!old) return plan.add.push(next);
       const now = {}, last = before.get(k) ?? {};
       let kept = false;
-      // A blank says nothing. A detail corrected in Sales since the last import stays.
+      // A blank says nothing. A detail corrected or cleared in Sales since the last import stays.
       for (const f of details) if (next[f] && next[f] !== old[f]) {
-        if (!old[f] || old[f] === last[f]) now[f] = next[f];
+        if (old[f] === (last[f] ?? '')) now[f] = next[f];
         else if (next[f] !== last[f]) kept = true;
       }
       if (kept) plan.kept.push(old.name);

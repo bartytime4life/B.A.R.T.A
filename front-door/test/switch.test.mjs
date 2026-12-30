@@ -73,6 +73,19 @@ test('Sales takes the customers, a second import adds nothing, and undo leaves i
   assert.deepEqual(sales.list(), []);
 });
 
+test('customer details that are too long for Sales are asked about first', async () => {
+  const list = await sheet('Customers.csv', [['Name', 'Address', 'Terms'], ['Ash', 'x'.repeat(301), 'y'.repeat(101)]]);
+  assert.deepEqual(check(list).open.map(q => q.group), ['customers:long-address', 'customers:long-terms']);
+  const { lists: { customers: [ash] }, open } = check(list, { 'customers:long-address': { choice: 'cut' }, 'customers:long-terms': { choice: 'cut' } });
+  assert.deepEqual([ash.address.length, ash.terms.length, open.length], [300, 100, 0]);
+});
+
+test('a row without a name or a code gets both from one answer', async () => {
+  const list = await sheet('Items.csv', [['SKU', 'Name', 'Supplier', 'Cost', 'On hand'], ['', '', 'Oak', '1', '2']]);
+  const { lists: { items: [item] }, open } = check(list, { 'items:supplier': { choice: 'add' }, 'items:nocode': { choice: 'idea' } });
+  assert.deepEqual([item.sku, item.name, open.length], ['ITEM', 'ITEM', 0]);
+});
+
 test('Purchasing takes the lists, a second import adds nothing, and undo leaves it as before', async () => {
   const { result } = settle(await load(), { date });
   const batch = batches(result, 'QuickBooks Online', date).purchasing, buyer = { id: 2, name: 'Pat', role: 'Buyer' };
