@@ -49,6 +49,7 @@ test('nobody reads payroll without signing in, and each role keeps to its job',a
   await preparer({action:'settings',name:'X'},403)
   await preparer({action:'approve',run:1},403)
   await approver({action:'pay',employee:1},403)
+  for(const who of [viewer,preparer,approver]) for(const action of ['saveCosts','costReview']) await who({action,run:1},403)
   await viewer({action:'employee',name:'Bob'},403)
   await viewer({action:'invite',login:'more',password,role:'owner'},403)
   assert.equal((await viewer()).employees.length,1)

@@ -106,6 +106,68 @@ function runPage(r) {
 }
 const employer=t=>t.employerSs+t.employerMedicare+t.futa+t.suta
 const services={none:'None',adp:'ADP',paychex:'Paychex',gusto:'Gusto',other:'Another service'}
+async function reviewCosts(run) {
+  async function review(sheet) {
+    const res=await fetch('/api',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({action:'costReview',run,sheet})})
+    const result=await res.json()
+    if(!res.ok) throw Error(result.error)
+    return result
+  }
+  const b=await review()
+  const people=data.runs.find(r=>r.id===run).result
+  const byKey=new Map(b.components.map(c=>[c.key,c]))
+  function format(lines) {
+    const jobs=new Map()
+    for(const row of lines) jobs.set(row.job,(jobs.get(row.job)??0)+row.cents)
+    const totals=table(['Job',num('Amount')],[...jobs].map(([job,n])=>[esc(job),num(money(n))]))
+    return totals+'<details><summary>Trace components and evidence</summary>'+
+      table(['Job','Component','Department / center','Type','Reference',num('Cost')],lines.map(p=>{
+        const c=byKey.get(p.key)
+        return [esc(p.job),esc(c.label+' · '+p.key),esc(p.department+' / '+p.center),esc(p.kind),esc(p.evidence),num(money(p.cents))]
+      }))+'</details>'
+  }
+  const components=b.components.map(c=>[esc(c.key),esc(people[c.personIndex].name),esc(c.label),esc(c.units+' '+c.unit),num(money(c.cents))])
+  const info=b.history.map(h=>'<p>Revision '+h.revision+' · '+esc(h.actor)+' · '+esc(h.at)+' · '+esc(h.reason)+'</p>').join('')
+  show('Job costs · payroll #'+run,`
+    <p>Owner review only · ${money(b.total)} of expenses. No Ledger postings. Use approved job records for every component.</p>
+    <details><summary>Approved components · ${components.length}</summary>${table(['Component','Person','Source','Units',num('Amount')],components)}</details>
+    <p>Approved ${esc(b.approvedAt)} · ${esc(b.start)} to ${esc(b.end)}</p>
+    ${info}
+    ${b.previous?'<h3>Latest saved split</h3>'+format(b.saved):''}
+    ${b.reversal?'<p>Reversal #'+b.reversal.id+' · '+esc(b.reversal.status)+'</p>'+(b.offset.length?format(b.offset):''):`
+    <p>Copy a row for each additional job. Divide its original units exactly. Use short reference codes and direct or indirect. Keep the evidence reference free of personal data.</p>
+    <label>Allocation CSV<textarea id="sheet" rows="8" style="width:100%;max-width:100%" spellcheck="false">${esc(b.template)}</textarea></label>
+    <label>Review or correction reason<input id="costReason" maxlength="160"></label>
+    <button id="checkCosts" type="button">Check allocation</button>
+    <div id="costPreview"></div>
+    <button id="saveCosts" type="button" disabled>Save private review</button>`}
+    <p role="alert"></p>`,true)
+  dialog.scrollTop=0
+  if(b.reversal) return
+  const sheet=$('#sheet'), save=$('#saveCosts'), preview=$('#costPreview'), error=dialog.querySelector('[role=alert]')
+  sheet.oninput=()=>{save.disabled=true;preview.textContent='';error.textContent=''}
+  $('#checkCosts').onclick=async()=>{
+    const input=sheet.value
+    sheet.oninput()
+    try {
+      const next=await review(input)
+      if(input!==sheet.value) return
+      if(next.version!==b.version) throw Error('Refresh Payroll and reopen the review.')
+      preview.innerHTML=format(next.lines)
+      save.disabled=false
+    } catch(e) {error.textContent=e.message}
+  }
+  save.onclick=async()=>{
+    save.disabled=true
+    try {
+      await act({action:'saveCosts',run,source:b.source,previous:b.previous,version:b.version,
+        sheet:sheet.value,reason:$('#costReason').value},'Job cost review saved')
+      dialog.close()
+    } catch(e) {error.textContent=e.message;save.disabled=false}
+  }
+}
+
 function files(r) {
   const file=(type,label,note)=>`<div class="line"><span>${label}<small>${note}</small></span>${btn('export '+r.id+' '+type,'Download','outline')}</div>`
   const final=['approved','paid'].includes(r.status), s=data.settings.provider, forward=r.kind!=='reversal'
@@ -118,6 +180,7 @@ function files(r) {
     return [esc(row.name),...['gross','fit','ss','medicare','state','net'].map(k=>num(!theirs?'Missing':theirs[k]===undefined?'—':theirs[k]===row[k]?'Same':`<b>${theirs[k]>row[k]?'+':''}${money(theirs[k]-row[k])}</b>`))]
   })):''
   return `<section class="panel"><header><h2>Files</h2></header>
+    ${final && forward && r.source==='payroll'?btn('costReview '+r.id,'Review job costs','outline'):''}
     ${send.join('')}
     ${file('register','Payroll register','Every amount for every person')}
     ${final?(forward?file('payments','Payment list','Who gets what, for checks or your bank’s website'):'')+file('ledger','Journal for Ledger','For Journal → New entry → Fill in from Payroll')+file('quickbooks','Journal for QuickBooks Online','For Settings → Import data → Journal entries')+file('xero','Journal for Xero','For Accounting → Manual journals → Import'):'<p class="note">The payment list and the journals are ready after approval.</p>'}
@@ -388,6 +451,7 @@ document.addEventListener('click',async event=>{
     else if(action==='go') { page=args[0]; open=null; render(); scrollTo(0,0) }
     else if(action==='open') { page='Payrolls'; open=Number(args[0]); render(); scrollTo(0,0) }
     else if(action==='person') personPage(Number(args[0]))
+    else if(action==='costReview') await reviewCosts(Number(args[0]))
     else if(action==='stub') stub(Number(args[0]),Number(args[1]))
     else if(action==='form') form(...args)
     else if(action==='account') accountPage()
