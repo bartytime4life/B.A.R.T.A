@@ -293,6 +293,24 @@ class Online:
             if method == "GET" and path in (None, "/", "/settings"):
                 return b"", 303, "text/html", [("Location", "/#two-step")]
             raise Stop(403, "This company requires two-step sign-in. Turn it on from All companies.")
+        review = re.fullmatch(r"/payroll-review-([1-9][0-9]{0,18})", path or "")
+        if review and method in ("GET","POST"):
+            return self.review_payroll(env, key, user, int(review[1]), method)
+        if method == "GET" and path == "/review-step.js":
+            return b"""const button = document.getElementById('record')
+button.onclick = async () => {
+    button.disabled = true
+    const form = document.getElementById('review')
+    try {
+        const response = await fetch(location.pathname, {
+            method:'POST', headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({step:form.elements.step.value,source:form.dataset.source,
+                                 version:Number(form.dataset.version)})
+        })
+        if (response.status === 201) return location.reload()
+    } catch {}
+    document.querySelector('output').textContent = 'Refresh and check history before retrying.'
+}""", 200, "application/javascript"
         if method == "POST" and path == "/api/qwen":
             if env.get("HTTP_X_SUITE_QUESTION") != "1":
                 raise Stop(403, "Invalid request.")
@@ -331,7 +349,7 @@ class Online:
                     return app.aging_page(db, env.get("QUERY_STRING",""), member["name"])
             if path == "/job-review":
                 with closing(store.books(key, user, "/job-review")) as db:
-                    return app.job_review(db, env.get("QUERY_STRING",""), member["name"])
+                    return app.job_review(db, env.get("QUERY_STRING",""), member["name"], role == "owner")
             if path == "/period":
                 with closing(store.books(key, user, "/period")) as db:
                     return app.period_page(db, env.get("QUERY_STRING",""), member["name"])
@@ -499,6 +517,67 @@ class Online:
             with closing(self.store.books(key, user, "/connect/read")) as db:
                 return importing.prepare(db, found), 200, JSON
         raise Stop(404, "Not found.")
+
+    def review_payroll(self, env, key, user, entry, method):
+        """Append owner review events only. Never update the journal or its allocation."""
+        if not 0 < entry < 2**63:
+            raise Stop(404, "Unknown import.")
+        data = self.body(env, 1024) if method == "POST" else None
+        if method == "POST" and not isinstance(data, dict):
+            raise Stop(400, "Choose a review action.")
+        store = self.store
+        with store.lock(key):
+            if store.membership(user["id"], key)["role"] != "owner":
+                raise Stop(403, "Only an owner can review imports here.")
+            with closing(store.books(key, user, "/payroll-review")) as db, db:
+                db.execute("BEGIN IMMEDIATE" if data is not None else "BEGIN")
+                source = db.execute("""SELECT j.request_id,p.file_sha256,k.job,r.id
+                    FROM payroll_sources p JOIN journal j ON j.id=p.entry
+                    LEFT JOIN entry_jobs k ON k.entry=p.entry
+                    LEFT JOIN reversals r ON r.entry=p.entry WHERE p.entry=?""", (entry,)).fetchone()
+                if not source:
+                    raise Stop(404, "Unknown import.")
+                from hashlib import sha256
+                token = sha256(json.dumps([key,entry,*source[:2]]).encode()).hexdigest()
+                subject = f"Payroll #{entry} / {token}"
+                rows = list(db.execute("""SELECT id,at,actor,new FROM audit
+                    WHERE action='/payroll-review' AND old=? AND change='EVENT' ORDER BY id DESC LIMIT 50""",
+                                       (subject,)))
+                version = rows[0]['id'] if rows else 0
+                state = rows[0]['new'] if rows else 'Open'
+                actions = ['Claim review','Acknowledge','Request evidence','Escalate','Propose resolution']
+                if state == 'Propose resolution':
+                    actions = ['Reopen']
+                elif state in actions:
+                    actions.remove(state)
+                if source[2] is not None or source[3] is not None:
+                    actions = []
+                if data is not None:
+                    if data.get('source') != token or type(data.get('version')) is not int or data['version'] != version:
+                        raise Stop(409, "Evidence changed. Refresh before reviewing.")
+                    if data.get('step') not in actions:
+                        raise Stop(400, "Invalid review action.")
+                    store.write_note(db, subject, data['step'])
+                    return True, 201, JSON
+        parts = ['<!doctype html><html lang="en"><meta charset="utf-8">',
+                 '<meta name="viewport" content="width=device-width,initial-scale=1">',
+                 '<title>Payroll review</title><link rel="stylesheet" href="/style.css">',
+                 '<main class="wrap recent"><a href="job-review">Job review</a>',
+                 f'<h1>Payroll #{entry}</h1><a href="recent-{entry+1}">Journal evidence</a>',
+                 '<p>Owner review only. No posting, approval or change to assignments.</p>']
+        if actions:
+            parts.append(f'<form id="review" data-source="{token}" data-version="{version}">'
+                         '<label>Next step <select name="step">')
+            parts.extend(f'<option>{step}</option>' for step in actions)
+            parts.append('</select></label><button type="button" id="record">Record step</button></form>'
+                         '<output role="status"></output><script src="review-step.js"></script>')
+        else:
+            parts.append('<p>Assigned or reversed. History only.</p>')
+        parts.append('<h2>Latest 50 steps</h2>')
+        for row in rows:
+            parts.append(f'<p>{app.escape(row["at"])} · {app.escape(row["actor"])} · {app.escape(row["new"])}</p>')
+        parts.append('<p>See company history for earlier steps.</p></main></html>')
+        return ''.join(parts).encode(), 200, "text/html"
 
     def action(self, env, key, path, user, role):
         data = self.body(env, app.body_limit(path))
