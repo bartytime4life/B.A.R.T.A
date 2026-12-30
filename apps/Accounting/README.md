@@ -164,3 +164,11 @@ Then follow [Getting started](docs/help/getting-started.md), from the first sign
 | **Change the program** | [Development](docs/development.md) · [What has changed](CHANGELOG.md) · [The suite's shared rules](docs/alignment/README.md) |
 
 Ledger is written in Python with SQLite and plain JavaScript. There is no framework and no build step, so an ordinary computer runs it and one person can read it.
+
+### Concurrent book reads
+
+Within one Ledger process, full snapshots of the same database wait for one
+another before opening a read transaction. Each reader obtains a fresh snapshot.
+Different company files have independent locks. The lock ends before HTTP
+serialization. It does not coordinate separate processes or change SQLite
+settings. Long queues can still cause client timeouts. No migration is needed.
