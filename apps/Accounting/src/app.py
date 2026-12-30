@@ -413,7 +413,7 @@ def aging_page(db, query, company="Local books"):
     return (''.join(parts)+'</main></html>').encode(), 200, 'text/html'
 
 
-def job_review(db, query, company="Local books"):
+def job_review(db, query, company="Local books", can_review=False):
     """All-time contribution from assigned entries. Keep payroll details out."""
     match = re.fullmatch(r"(?:before=([1-9][0-9]{0,18}))?", query)
     if not match or match[1] and int(match[1]) > 2**63 - 1:
@@ -454,6 +454,8 @@ def job_review(db, query, company="Local books"):
              'Shared costs may be intentional. Reversed imports are excluded.</p>']
     for entry, day in issues[:50]:
         parts.append(f'<p><a href="recent-{entry+1}">Entry #{entry}</a> · {escape(day)}</p>')
+        if can_review:
+            parts.append(f'<a href="payroll-review-{entry}">Review import #{entry}</a>')
     if not issues:
         parts.append('<p>No further unassigned imports.</p>')
     if len(issues) > 50:

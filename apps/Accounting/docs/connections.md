@@ -97,3 +97,14 @@ reader. The period page stops waiting after 20 seconds or when 16 reads are
 queued. On a 503 retry later. This timeout does not interrupt a running query.
 Unfiltered periods sum journal lines directly. Date filters still use journal
 dates. No schema, database journal mode or posted amounts change.
+
+### Hosted payroll review
+
+An owner can open Review import from Job review. Claim, acknowledge, request
+evidence, escalate or propose a resolution. Reopen a proposal to continue.
+Steps append to the existing company audit log with the signed-in actor,
+time and import identity. No notification is sent. The latest 50 are shown.
+Use company history for older records. A stale form requires a refresh.
+After assignment or reversal the direct review URL shows history only.
+Actions never approve a payment, allocate wages or close an accounting period.
+The standalone edition has no signed-in reviewer and stays read-only here.
