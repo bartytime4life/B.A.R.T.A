@@ -99,8 +99,8 @@ Total,,,,,350.00
         self.assertEqual({a["name"]: a["target"] for a in found["accounts"]},
                          {"Business Checking": "1000", "Sales of Product Income": "4000", "Rent or Lease": "6000", "Mastercard": "2100"})
         first, second = review(found)
-        first["matched"] = [dict(name=a["name"], code=a["target"]) for a in found["accounts"]]
-        for bad in ("x", [dict(name="Business Checking", code="9999")], [dict(name=1, code="1000")]):
+        first["matched"] = [dict(key=a["key"], code=a["target"]) for a in found["accounts"]]
+        for bad in ("x", [dict(key="Asset|business checking", code="9999")], [dict(key=1, code="1000")]):
             self.assertEqual(app.act(self.db, "/import", dict(first, matched=bad))[1], 400)
         self.assertEqual(app.act(self.db, "/import", first)[:2], (True, 201))
         self.assertEqual(app.act(self.db, "/opening", second)[:2], (True, 201))
@@ -109,6 +109,34 @@ Total,,,,,350.00
         # The accounts are in use now. The same files still find them, and other names start fresh.
         self.assertEqual([a["target"] for a in self.files(accounts=data)["accounts"]], [a["target"] for a in found["accounts"]])
         self.assertIsNone(self.files(accounts="Account,Type,Balance\nOther Checking,Bank,5\n")["accounts"][0]["target"])
+
+    def test_a_reviewed_choice_comes_before_a_suggestion(self):
+        data = "Account,Type,Debit,Credit\nChecking,Bank,900,\nOwner funds,Equity,,900\n"
+        targets = lambda: {a["name"]: a["target"] for a in self.files(accounts=data)["accounts"]}
+        found = self.files(accounts=data)
+        first, second = review(found)
+        checking = next(a for a in found["accounts"] if a["name"] == "Checking")
+        self.assertEqual(checking["target"], "1000")
+        first["matched"] = [dict(key=checking["key"], code="1050")]
+        self.assertEqual(app.act(self.db, "/import", first)[:2], (True, 201))
+        self.assertEqual(targets()["Checking"], "1050")
+        # Balances are in, and nothing is new. A changed choice is still kept, and is not an import to undo.
+        self.assertEqual(app.act(self.db, "/opening", second)[:2], (True, 201))
+        last = importing.latest(self.db)["id"]
+        only = dict(accounts=[], contacts=[], matched=[dict(key=checking["key"], code="1000")])
+        self.assertEqual(app.act(self.db, "/import", only)[:2], (True, 201))
+        self.assertEqual((targets()["Checking"], importing.latest(self.db)["id"]), ("1000", last))
+
+    def test_accounts_that_share_a_name_stay_apart_when_their_types_differ(self):
+        data = "Number,Account,Type,Balance\n1011,Business Checking,Bank,900\n6011,Business Checking,Expense,20\n"
+        found = self.files(accounts=data)
+        self.assertEqual({a["kind"]: a["target"] for a in found["accounts"]}, {"Asset": "1000", "Expense": None})
+        first, _ = review(found)
+        first["matched"] = [dict(key=a["key"], code=a["target"]) for a in found["accounts"] if a["target"]]
+        self.assertEqual(app.act(self.db, "/import", first)[:2], (True, 201))
+        again = {a["kind"]: a["target"] for a in self.files(accounts=data)["accounts"]}
+        self.assertEqual(again["Asset"], "1000")
+        self.assertNotIn(again["Expense"], (None, "1000"))
 
     def test_only_a_single_clear_match_uses_a_starter_account(self):
         two = self.files(accounts="Account,Type,Balance\nMain Checking,Bank,5\nPayroll Checking,Bank,7\nChecking supplies,Expense,2\n")
