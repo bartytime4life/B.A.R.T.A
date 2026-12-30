@@ -127,6 +127,15 @@ Total,,,,,350.00
         self.assertEqual(app.act(self.db, "/import", only)[:2], (True, 201))
         self.assertEqual((targets()["Checking"], importing.latest(self.db)["id"]), ("1000", last))
 
+    def test_a_new_account_replaces_an_earlier_match(self):
+        name = "\u00df" * 60  # Its remembered form is twice as long.
+        data = f"Account,Type,Balance\n{name},Expense,5\n"
+        found = self.files(accounts=data)["accounts"][0]
+        for accounts, code in (([], "6000"), ([dict(code="6011", name=name, kind="Expense")], "6011")):
+            choice = dict(accounts=accounts, contacts=[], matched=[dict(key=found["key"], code=code)])
+            self.assertEqual(app.act(self.db, "/import", choice)[:2], (True, 201))
+            self.assertEqual(self.files(accounts=data)["accounts"][0]["target"], code)
+
     def test_accounts_that_share_a_name_stay_apart_when_their_types_differ(self):
         data = "Number,Account,Type,Balance\n1011,Business Checking,Bank,900\n6011,Business Checking,Expense,20\n"
         found = self.files(accounts=data)

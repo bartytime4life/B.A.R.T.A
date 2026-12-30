@@ -334,7 +334,7 @@ def apply(db, obj, field):
         done.append(dict(id=here["id"], was={f: here[f] for f in now}, now=now))
     matched = obj.get("matched", [])
     if (not isinstance(matched, list) or len(matched) > MOST["accounts"]
-            or not all(isinstance(m, dict) and isinstance(m.get("key"), str) and len(m["key"]) <= 100 and m.get("code") in codes for m in matched)):
+            or not all(isinstance(m, dict) and isinstance(m.get("key"), str) and len(m["key"]) <= 300 and m.get("code") in codes for m in matched)):
         raise ValueError("Review the accounts again.")
     choices = {m["key"]: m["code"] for m in matched}
     if not (accounts or added or done) and opening.status(db):
