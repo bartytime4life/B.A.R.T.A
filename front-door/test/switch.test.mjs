@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { apply, initial } from '../../apps/purchasing-manager/workflow.mjs';
+import { Customers, signature } from '../../apps/Sales/lib/customers.mjs';
 import { practiceApps } from '../lib/practice.mjs';
 import { csv as parse, readFile } from '../public/switch-files.js';
 import { asOf, batches, cents, check, compare, dateStyle, day, match, recognize } from '../public/switch-model.js';
@@ -54,6 +56,19 @@ test('with the answers in, every count and total equals the old books', async ()
   assert.deepEqual([result.sums.invoices, result.sums.bills, result.sums.stock, result.sums.units, result.sums.bank, result.sums.out], [truth.receivable, truth.payable, truth.stock, truth.units, truth.bank, 0]);
   assert.equal(result.lists.items[0].sku, '000417');
   assert.equal(result.notes.services, 1);
+});
+
+test('Sales takes the customers, a second import adds nothing, and undo leaves it empty', async () => {
+  const { result } = settle(await load(), { date });
+  const batch = batches(result, 'QuickBooks Online', date).sales, sales = new Customers(new DatabaseSync(':memory:'), { list: () => [] });
+  const bring = () => sales.bring({ ...batch, expect: signature(sales.plan(batch)) }, 'Pat');
+  assert.equal(bring().add.length, truth.customers);
+  const held = sales.list().map(c => c.name), [row] = compare(result, { sales: { customers: held } });
+  assert.deepEqual([row.name, row.now, row.good], ['Customers in Sales', String(truth.customers), true]);
+  assert.equal(compare(result, { sales: { customers: held.slice(1) } })[0].good, false);
+  assert.deepEqual([bring().add.length, sales.imports().length], [0, 1]);
+  assert.deepEqual(sales.undo({ number: 1 }), { removed: truth.customers, kept: [] });
+  assert.deepEqual(sales.list(), []);
 });
 
 test('Purchasing takes the lists, a second import adds nothing, and undo leaves it as before', async () => {
@@ -170,7 +185,7 @@ test('the server gives out the guide and starts only the practice copies', async
   assert.deepEqual(calls, []);
   assert.equal((await fetch(at + '/api/practice/start', { method: 'POST', headers: { Origin: at } })).status, 200);
   assert.deepEqual(calls, ['start']);
-  assert.deepEqual(practiceApps.map(a => a.sample.port), [4322, 8771]);
+  assert.deepEqual(practiceApps.map(a => a.sample.port), [4363, 4322, 8771]);
 });
 
 test('an account called Payroll or Wages does not make a file private, and pay files still are', () => {

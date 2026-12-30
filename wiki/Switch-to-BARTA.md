@@ -15,13 +15,13 @@ Bring your customers, suppliers, items, stock and opening balances from the soft
 | Items, stock on hand, costs and reorder points | Services you sell, and inactive records |
 | Account balances, unpaid invoices and unpaid bills, on one day | Employees, pay, health and injury records. The guide sets such files aside when it recognizes them |
 
-Customers go to Accounting. Sales keeps its own list, which this doesn't fill.
+Customers go to Accounting and to Sales, where they fill in quotes. If you don't use Sales, choose **We don't use Sales** in the guide.
 
 ## What has been tested
 
 | From | Tested with |
 | --- | --- |
-| **QuickBooks Online** | Real Excel exports from Intuit's sample company in the United States, on December 29, 2026: Trial Balance, Open Invoices, Unpaid Bills, Customer Contact List, Vendor Contact List and Product/Service List. They went through the practice import, and every count and total matched |
+| **QuickBooks Online** | Real Excel exports from Intuit's sample company in the United States, on December 29, 2026: Trial Balance, Open Invoices, Unpaid Bills, Customer Contact List, Vendor Contact List and Product/Service List. They went through the practice import, and every count and total matched. The Sales step is newer and has had made-up files only |
 | **QuickBooks Online**, CSV files, other reports or other countries | Not tested with a real export |
 | **QuickBooks Desktop** | Made-up files only |
 | **Spreadsheets** | Made-up files only |
@@ -33,7 +33,7 @@ QuickBooks Online's Product/Service List had no item codes or suppliers, so the 
 1. On the [B.A.R.T.A page](Launcher.md), choose **Switch to B.A.R.T.A** and pick QuickBooks Online, QuickBooks Desktop or Spreadsheets. It shows which lists to export. Use the same day for every report.
 2. Drop in the files, as CSV, Excel (`.xlsx`) or ZIP. Check what each one is and how its columns match.
 3. Answer what the preview asks. It explains duplicates, missing details and wrong dates in plain words.
-4. **Practice.** The guide opens empty copies of Purchasing and Accounting, apart from your real records. Import there and look around.
+4. **Practice.** The guide opens empty copies of Sales, Purchasing and Accounting, apart from your real records. Import there and look around.
 5. **[Make a backup](Back-Up-and-Recover.md)**, then import for real. Each app asks you to sign in and shows what it will add.
 6. Compare the counts and money with your old system.
 7. Run both side by side. Then choose a day to switch.
@@ -44,12 +44,13 @@ Export the lists again and run the guide again. New records are added, and nothi
 
 ## Take it back
 
-Choose **Undo this import** in the guide. Later, use **Suppliers → Import list** in Purchasing, or **Chart of accounts → Import** in Accounting. Each app has its own undo. Records that you used or corrected since then stay, and the app names them. Accounting undoes nothing once a payment or bank reconciliation uses the opening balances.
+Choose **Undo this import** in the guide. Later, use **Customers → Undo the last import** in Sales, **Suppliers → Import list** in Purchasing, or **Chart of accounts → Import** in Accounting. Each app has its own undo. Records that you used or corrected since then stay, and the app names them. Accounting undoes nothing once a payment or bank reconciliation uses the opening balances.
 
 ## Who can import
 
 | App | Can import | Can't |
 | --- | --- | --- |
+| Sales | Manager | Everyone else |
 | Purchasing | Buyer, Admin | Everyone else |
 | Accounting, online edition | Owner, Bookkeeper | Read-only accountant |
 

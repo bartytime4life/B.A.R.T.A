@@ -480,10 +480,11 @@ export function batches(result, source, date) {
   const buying = { source,
     suppliers: list(suppliers, ['Name', 'name'], ['Category', 'category'], ['Email', 'email'], ['Payment terms', 'terms'], ['Contact', 'phone']),
     items: list(items, ['SKU', 'sku'], ['Name', 'name'], ['Supplier', 'supplier'], ['Unit', r => r.unit.slice(0, 80)], ['Unit cost', 'price'], ['On hand', 'onHand'], ['Reorder point', 'point'], ['Target stock', 'target'], ['Lead time in weeks', 'lead'], ['Barcode', 'barcode']) };
-  return { accounting: Object.keys(files).length ? { source, date, files } : null, purchasing: buying.suppliers || buying.items ? buying : null };
+  return { accounting: Object.keys(files).length ? { source, date, files } : null, purchasing: buying.suppliers || buying.items ? buying : null,
+    sales: customers.length ? { source, customers: customers.map(({ name, email, phone, address, terms }) => ({ name, email, phone, address, terms })) } : null };
 }
 
-// The old system's figures beside what each app says it holds now. done: {accounting, purchasing}, as the apps answered.
+// The old system's figures beside what each app says it holds now. done: {sales, purchasing, accounting}, as the apps answered.
 export function compare(result, done) {
   const { lists, before, sums, have, all } = result, rows = [];
   const row = (name, old, now, good, note) => rows.push({ name, old, now, good, note: note ?? (good ? 'Matches' : 'Different') });
@@ -494,10 +495,11 @@ export function compare(result, done) {
   const people = (kind, held, where) => {
     const there = new Set(held.map(same)), wanted = lists[kind].filter(r => r.name !== 'Supplier not known' || where !== 'Accounting');
     const lost = wanted.filter(r => !there.has(same(r.name))), why = fewer(kind, where);
-    row(`${kinds[kind].name}${where && kind === 'suppliers' ? ` in ${where}` : ''}`, before[kind].toLocaleString('en-US'), (wanted.length - lost.length).toLocaleString('en-US'), !lost.length,
+    row(`${kinds[kind].name}${where && (kind === 'suppliers' || where === 'Sales') ? ` in ${where}` : ''}`, before[kind].toLocaleString('en-US'), (wanted.length - lost.length).toLocaleString('en-US'), !lost.length,
       lost.length ? `Missing: ${lost.slice(0, 5).map(r => r.name).join(', ')}` : why ? `Matches your answers: ${why}` : undefined);
   };
   const buying = done.purchasing, books = done.accounting;
+  if (done.sales && lists.customers.length) people('customers', done.sales.customers, 'Sales');
   if (books && have.customers) people('customers', books.customers, 'Accounting');
   if (books && have.suppliers) people('suppliers', books.vendors, 'Accounting');
   if (buying && (have.suppliers || lists.suppliers.length)) people('suppliers', buying.suppliers, 'Purchasing');

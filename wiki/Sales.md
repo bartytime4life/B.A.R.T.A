@@ -14,6 +14,7 @@
 | Confirm it | Open the quote, **Confirm order**. Production doesn't know yet |
 | Tell production | **Send to Desk**, on a confirmed order |
 | Answer a customer | Open the order. It shows what left, what came back and which part it waits for |
+| Look up a customer | **Customers**. It has the ones Accounting shares and the ones you [brought in](Switch-to-BARTA.md) |
 | Print or export | From the order, or the list as CSV |
 
 <img src="../docs/images/screens/sales-insights.webp" width="100%" alt="Sales Insights with a delivery calendar, bookings by customer and delivery progress">

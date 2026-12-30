@@ -66,10 +66,10 @@ A confirmed sale stays visible if units still need packing, are packed but await
 
 ## Switch from other software
 
-**Switch to B.A.R.T.A** brings customers, suppliers, items, stock and opening balances from QuickBooks or spreadsheets into Purchasing and Accounting. The [step-by-step guide](../wiki/Switch-to-BARTA.md) shows how to use it. It passed a practice import with six real Excel exports from QuickBooks Online's sample company. QuickBooks Desktop and spreadsheets have been tested with made-up files only.
+**Switch to B.A.R.T.A** brings customers, suppliers, items, stock and opening balances from QuickBooks or spreadsheets into Sales, Purchasing and Accounting. The [step-by-step guide](../wiki/Switch-to-BARTA.md) shows how to use it. It passed a practice import with six real Excel exports from QuickBooks Online's sample company, before the Sales step was added. QuickBooks Desktop and spreadsheets have been tested with made-up files only.
 
 - The browser reads the files. B.A.R.T.A's server never receives them.
-- Practice uses extra, empty copies of both apps, on ports 4322 and 8771. They keep nothing, and stop with B.A.R.T.A.
+- Practice uses extra, empty copies of the three apps, on ports 4363, 4322 and 8771. They keep nothing, and stop with B.A.R.T.A.
 - Each app shows what it will change, and applies its own sign-in and roles.
 
 ## Good to know

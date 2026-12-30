@@ -129,7 +129,13 @@ Notes and addresses are left out. The file is a report. It cannot be imported to
 
 ## Customers and inventory
 
-**Customers** lists the active customers that Accounting shares. **Inventory** lists the parts that Purchasing shares, with the quantity available across all bins. Both are read-only here. Update them in the app that owns them.
+**Customers** lists the active customers that Accounting shares, and any that a manager brought in with the [Switch to B.A.R.T.A guide](../../../wiki/Switch-to-BARTA.md). A customer in both places is shown once, with Accounting's number, address and terms first. **Only in Sales** marks the ones Accounting doesn't share.
+
+- **Use one:** choose **New quote** beside the name. The address is filled in.
+- **Correct one that was brought in:** choose **Edit details**. This changes Sales only. A later import leaves your correction alone.
+- **Take the newest import back:** a manager chooses **Undo the last import**. Customers with an order, or corrected since, stay, and Sales names them.
+
+**Inventory** lists the parts that Purchasing shares, with the quantity available across all bins. It is read-only here.
 
 ## Add your team
 
@@ -142,6 +148,8 @@ Managers see **Team**. Choose **Add member**, set a temporary password and tell 
 | Read orders, customers, addresses and stock | ✓ | ✓ | ✓ |
 | Print and export | ✓ | ✓ | ✓ |
 | Write, confirm, send and cancel orders | | ✓ | ✓ |
+| Correct a customer that was brought in | | ✓ | ✓ |
+| Bring in customers and undo it | | | ✓ |
 | Add people and turn accounts on or off | | | ✓ |
 
 - **Someone leaves:** choose **Disable**. They are signed out at once.

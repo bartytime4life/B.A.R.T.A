@@ -6,14 +6,15 @@ import { systems } from './switch-systems.js';
 
 const steps = ['Pick your software', 'Add your files', 'Match the columns', 'Preview', 'Practice', 'Import', 'Compare', 'Switch'];
 const checks = ['Stock has been counted', 'Everyone who needs B.A.R.T.A can sign in', 'Your accountant has seen the comparison', 'The old system will stay open to read'];
-const names = { purchasing: 'Purchasing Manager', accounting: 'Accounting' };
+const names = { sales: 'Sales', purchasing: 'Purchasing Manager', accounting: 'Accounting' };
+const holds = { sales: 'Customers, to fill in quotes', purchasing: 'Suppliers, items and stock', accounting: 'Customers, suppliers and opening balances' };
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const box = document.querySelector('#step');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const button = (does, label, look = '', more = '') => `<button type="button" class="button ${look}" data-do="${does}" ${more}>${label}</button>`;
 const plural = (n, one, many = one + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
-const state = { step: 1, far: 1, system: systems[0], files: [], answers: {}, style: null, date: null, problem: '', saved: false, ticks: {}, day: '', round: 1,
+const state = { step: 1, far: 1, system: systems[0], files: [], answers: {}, style: null, date: null, problem: '', saved: false, ticks: {}, day: '', round: 1, without: {},
   practice: { started: false, apps: [], done: {}, said: {} }, real: { apps: [], done: {}, said: {}, undone: {} } };
 const windows = new Map();
 let shown = [];
@@ -22,7 +23,8 @@ const used = () => state.files.filter(f => kinds[f.kind]);
 const style = () => state.style ?? dateStyle(used()).style;
 const result = () => check(used(), state.answers, { style: style(), date: state.date });
 const lists = () => batches(result(), state.system.name, state.date);
-const wanted = () => Object.entries(lists()).filter(([, batch]) => batch).map(([app]) => app).sort().reverse();
+const given = () => { const all = lists(); return Object.keys(names).filter(app => all[app]); };
+const wanted = () => given().filter(app => !state.without[app]);
 function changed() { // New files or answers: what was tried before no longer counts.
   state.practice.done = {}; state.practice.said = {}; state.real.done = {}; state.real.said = {}; state.real.undone = {};
   state.far = Math.min(state.far, state.step);
@@ -127,15 +129,16 @@ function table(done) {
     `<tr><th scope="row">${esc(r.name)}</th><td class="num">${esc(r.old)}</td><td class="num">${esc(r.now)}</td><td class="${r.good ? 'good' : 'bad'}">${esc(r.note)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function cards(where) {
-  const batch = lists(), side = state[where];
+  const side = state[where];
   return wanted().map(id => {
-    const app = side.apps.find(a => a.id === id), holds = id === 'purchasing' ? 'suppliers, items and stock' : 'customers, suppliers and opening balances';
+    const app = side.apps.find(a => a.id === id);
     const running = app?.state === 'running';
     const said = side.done[id] ? '<span class="good">Imported</span>' : side.undone?.[id] ? 'The import was undone. Your files and answers are kept.' : esc(side.said[id] ?? (running ? 'Open and ready' : app?.state === 'starting' ? 'Opening…' : app?.reason ?? (app?.state === 'absent' ? 'Not installed on this PC' : 'Closed')));
-    return `<div class="card"><h3>${names[id]}</h3><p>${batch[id] ? holds[0].toUpperCase() + holds.slice(1) : ''}</p><p role="status">${said}</p><div class="answers">
+    return `<div class="card"><h3>${names[id]}</h3><p>${holds[id]}</p><p role="status">${said}</p><div class="answers">
       ${running ? button('send', side.done[id] ? 'Open it again' : 'Open it and import', side.done[id] ? '' : 'primary', `data-app="${id}" data-where="${where}"`) : where === 'real' && ['stopped', 'failed'].includes(app?.state) ? button('start', `Start ${names[id]}`, 'primary', `data-app="${id}"`) : ''}
-      ${where === 'real' && side.done[id] ? button('undo', 'Undo this import', '', `data-app="${id}" data-where="real"`) : ''}</div></div>`;
-  }).join('');
+      ${where === 'real' && side.done[id] ? button('undo', 'Undo this import', '', `data-app="${id}" data-where="real"`) : ''}
+      ${id === 'sales' && !side.done[id] && given().length > 1 ? button('without', 'We don’t use Sales') : ''}</div></div>`;
+  }).join('') + (state.without.sales && given().includes('sales') ? `<p class="dim">Sales is left out. ${button('without', 'Bring customers into Sales too')}</p>` : '');
 }
 
 function draw(focus) {
@@ -223,6 +226,7 @@ addEventListener('message', event => {
 });
 
 const does = {
+  without: () => { state.without.sales = !state.without.sales; draw(); },
   next: () => go(state.step + 1), back: () => go(state.step - 1),
   system: e => { state.system = systems.find(s => s.id === e.dataset.id); changed(); draw(); },
   remove: e => { state.files.splice(e.dataset.i, 1); changed(); draw(); },
