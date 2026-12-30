@@ -52,7 +52,7 @@ A file can hold up to 2,000 rows. Records that are already in the app are never 
 
 ## 4. Add the people
 
-Skip this if you work alone. Otherwise choose **Settings → Add member** for each person and pick a [role](people-and-access.md#the-ten-roles). They sign in with the login and first password you give them, and can change the password themselves.
+If you work alone, choose **Settings → Edit rules** and let Admins approve their own, or nothing you request can be ordered. Otherwise choose **Settings → Add member** for each person and pick a [role](people-and-access.md#the-ten-roles). They sign in with the login and first password you give them, and can change the password themselves.
 
 If they work on other computers, follow [Use it from other devices](other-devices.md) first.
 

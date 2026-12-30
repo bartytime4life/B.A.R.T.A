@@ -81,7 +81,10 @@ function traceLine(signal, shipments, arrivals, issues, returns) {
   return { dispatched, counted, packed, applied, unconfirmed, remaining };
 }
 
-export function delivery(order, feed) {
+// Desk publishes a sale within a minute of accepting it. Until then nothing is wrong.
+const publishing = 3 * 60_000;
+
+export function delivery(order, feed, now = Date.now()) {
   const sales = feed.sales.filter(s => s.orderReference === order.reference);
   const signals = [], returns = [], issues = new Set();
   for (const l of order.lines) {
@@ -99,8 +102,9 @@ export function delivery(order, feed) {
     signals.push({ ...s });
   }
   if (sales.length !== signals.length) issues.add('Match Desk products to the original order lines.');
-  if (order.stage === 'sent' && signals.length < order.lines.length)
-    issues.add('Refresh after Desk publishes every accepted line.');
+  const missing = order.stage === 'sent' && signals.length < order.lines.length;
+  const awaiting = missing && !issues.size && now - Date.parse(order.updated) < publishing;
+  if (missing && !awaiting) issues.add('Refresh after Desk publishes every accepted line.');
   const ids = new Set(signals.map(s => s.id));
   const shipments = feed.shipments.flatMap(s => {
     const lines = s.lines.filter(l => ids.has(l.demandSignal));
@@ -120,5 +124,5 @@ export function delivery(order, feed) {
   const review = issues.size > 0;
   if (review || !available) for (const s of signals) s.balance = null;
   const filled = !review && signals.length === order.lines.length && signals.every(s => s.status === 'fulfilled');
-  return { signals, shipments, returns, reasons:[...issues], review, filled };
+  return { signals, shipments, returns, reasons:[...issues], review, awaiting:awaiting && !review, filled };
 }

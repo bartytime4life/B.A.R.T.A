@@ -59,6 +59,8 @@ Never re-enter an order to clear one of these messages. That is how a customer g
 
 ## An order says Check records
 
+A new order can take a minute to appear in Demand Desk's shared files. Sales waits three minutes before it asks for a check.
+
 Open the order. The yellow box lists each reason. Then:
 
 1. Choose **Refresh**. Many of these clear once every app has published.

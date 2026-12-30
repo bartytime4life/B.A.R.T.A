@@ -6136,7 +6136,10 @@ function detail(o) {
               " of 2 approvals · Two independent reviewers required.</p>"
             : selfReview(db, user)
               ? "<p>Waiting for approval. You can approve this yourself.</p>"
-              : "<p>Requires an independent approver.</p>"
+              : "<p>Requires an independent approver.</p>" +
+                (user.role === "Admin"
+                  ? "<p>In Settings, add someone who can approve. If you work alone, open Edit rules and let Admins approve their own.</p>"
+                  : "")
           : s === "Draft" && requiredReviews(db, o) === 2
             ? "<p>Two independent reviewers required on submission.</p>"
             : "") +

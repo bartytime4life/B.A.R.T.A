@@ -477,7 +477,7 @@ function delivery(o) {
   return `<section class="stack segment no-print" data-shipment><div class="between wrap"><h3>Demand & shipping</h3>
     <small>${o.accepted} of ${o.lines.length} lines accepted</small></div>
     ${o.review?`<div class="message warn"><ul class="review-notes">${o.reasons.map(reason=>`<li>${esc(reason)}</li>`).join('')}</ul></div>`:''}
-    ${signal||'<p class="muted">No matching sale published yet. Check the Desk feed and refresh after publication.</p>'}
+    ${signal||(o.awaiting?'<p class="muted">Demand Desk accepted this order and is adding it to the plan. Refresh in a minute to follow it.</p>':'<p class="muted">No matching sale published yet. Check the Desk feed and refresh after publication.</p>')}
     ${shipment||'<p class="muted">No linked dispatch in the current feed.</p>'}
     ${arrivals?`<h3 data-return-heading>Customer returns</h3>${arrivals}<p class="muted">Confirm the customer’s choice in Desk and check Ledger for credits before replacing goods.</p>`:''}
     <p class="muted">Remaining excludes packed units and dispatches awaiting Desk. Check Operations before promising delivery.</p>

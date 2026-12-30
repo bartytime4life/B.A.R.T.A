@@ -235,6 +235,17 @@ test('ambiguous signals, corrections, returns and cancelled dispatches block aut
   }
 });
 
+test('an order waits calmly for Desk to publish it, then asks for a check', () => {
+  const { order, signal } = delivered();
+  const at = minutes => tracked({ ...order, updated: new Date(Date.now() - minutes * 60_000).toISOString() }, { sales: [], shipments: [] });
+  assert.deepEqual([at(1).awaiting, at(1).review, at(1).filled], [true, false, false]);
+  assert.deepEqual([at(5).awaiting, at(5).review], [false, true]);
+  // A real mismatch is never held back.
+  const wrong = tracked({ ...order, lines: [line, { ...line, item: 'Bottle' }], updated: new Date().toISOString() },
+    { sales: [{ ...signal, price: 1 }], shipments: [] });
+  assert.deepEqual([wrong.awaiting, wrong.review], [false, true]);
+});
+
 test('all products need a fulfilled signal before a multi-line order can be complete', () => {
   const { order, signal, shipment } = delivered();
   const next = { ...line, item: 'Bottle', qty: 2 };
