@@ -596,3 +596,9 @@ article .sourceTrail ul {padding-inline-start:1.25rem; line-height:1.6}
 .controlReview button {white-space:normal;max-width:100%}
 .controlReview select {max-width:100%;min-height:44px}
 .controlReview summary {padding-block:5px}
+.costCards {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:8px}
+.costCards button,#costTrail button,#simulation button {height:auto;min-height:44px;padding:10px}
+.costCards strong {display:block;font-size:1.15em;font-variant-numeric:tabular-nums}
+#simulation {margin-top:15px}
+#simulation label {display:grid;gap:5px;margin:10px 0;min-width:0}
+#simulation input,#simulation select {width:100%;min-width:0;min-height:44px}

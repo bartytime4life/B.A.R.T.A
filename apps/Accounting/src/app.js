@@ -167,10 +167,65 @@ function reviewBooks(books, sums, assigned) {
   return {controls,unassigned,net}
 }
 
+// Allocate one signed amount. Largest remainder, then stable job ID.
+function previewShares(cents, weights) {
+  if (typeof cents !== 'bigint' || !weights.length ||
+      new Set(weights.map(w=>w.id)).size !== weights.length ||
+      weights.some(w=>!Number.isSafeInteger(w.id) || w.id<=0 || !/^[1-9][0-9]{0,8}$/.test(String(w.units))))
+    throw new RangeError('Use positive whole weights up to nine digits for distinct jobs.')
+  const total = weights.reduce((n,w)=>n+BigInt(w.units),0n)
+  const amount = cents<0n ? -cents : cents
+  const parts = weights.map(({id,units})=>{
+    const product=amount*BigInt(units)
+    return {id,share:product/total,remainder:product%total}
+  })
+  const extra = amount-parts.reduce((n,p)=>n+p.share,0n)
+  const ranked = [...parts].sort((a,b)=>a.remainder===b.remainder ? a.id-b.id : a.remainder>b.remainder ? -1 : 1)
+  for (const p of ranked.slice(0,Number(extra))) p.share++
+  return parts.map(p=>({id:p.id,cents:cents<0n ? -p.share : p.share}))
+}
+
+function costEvidence(books, entries, assigned) {
+  const kinds=new Map(books.accounts.map(a=>[a.code,a.kind]))
+  const payroll=new Set((books.payroll_sources||[]).map(p=>p.entry))
+  const reversed=new Set((books.reversals||[]).map(r=>r.entry))
+  const rows=[], jobs=new Map()
+  for (const e of entries) {
+    let income=0n, cost=0n, cash=0n
+    for (const line of e.lines) {
+      const kind=kinds.get(line.code), amount=BigInt(line.cents)
+      if (kind==='Revenue') income-=amount
+      if (kind==='Expense') cost+=amount
+      if (line.code==='1000') cash+=amount
+    }
+    const profit=income-cost, job=assigned.get(e.id)
+    if (job) jobs.set(job,(jobs.get(job)||0n)+profit)
+    rows.push({id:e.id,day:e.day,income,cost,profit,cash,job,
+      eligible:!job && cost>0n && payroll.has(e.id) && !reversed.has(e.id)})
+  }
+  return {rows,jobs}
+}
+
 // Fixed read-only questions. Nothing leaves the current books or invokes a model.
 function bookAnswer(books,topic,aging,assigned,now=new Date()) {
   try {
     const today=presetDates('Today',now).end
+    if (topic==='losses' || topic==='movement') {
+      const from=topic==='movement'?today.slice(0,7)+'-01':''
+      const entries=books.entries.filter(e=>e.day>=from && e.day<=today)
+      const {rows,jobs}=costEvidence(books,entries,assigned)
+      if (topic==='losses') {
+        if (!jobs.size) return 'ABSTAIN · No assigned entries through '+today+'.'
+        const losses=[...jobs].filter(([,n])=>n<0n)
+        return 'ANSWER · Assigned postings through '+today+' only · '+losses.length+' loss-making jobs. '+
+          losses.slice(0,10).map(([id,n])=>'Job #'+id+' '+decimal(n)+' USD').join(', ')+
+          (losses.length>10?' · First ten shown.':'')+' Review Jobs and unassigned expenses.'
+      }
+      if (!books.accounts.some(a=>a.code==='1000') || !entries.length) return 'ABSTAIN · Need account 1000 and current month entries.'
+      const moves=rows.filter(r=>r.cash!==0n)
+      return 'ANSWER · Account 1000 net movement '+from+' through '+today+' · '+decimal(moves.reduce((n,r)=>n+r.cash,0n))+
+        ' USD including transfers and opening entries. '+moves.slice(0,10).map(r=>'#'+r.id).join(', ')+(moves.length>10?' · First ten shown.':'')
+    }
     if (topic==='profit') {
       const last=presetDates('Last month',now)
       const prior=presetDates('Last month',new Date(now.getFullYear(),now.getMonth()-1,1))
@@ -346,7 +401,7 @@ function csvText(data) {
   return [header.join(','),...body].join('\r\n')+'\r\n'
 }
 
-if (typeof module !== 'undefined') module.exports = {bookAnswer, reviewBooks, sourceIndex, incomeTrail, buildReport, presetDates, cashFlow, financialRows, monthlyIncome, jobIncome, exportData, csvText, entryText, searchWords}
+if (typeof module !== 'undefined') module.exports = {previewShares, costEvidence, bookAnswer, reviewBooks, sourceIndex, incomeTrail, buildReport, presetDates, cashFlow, financialRows, monthlyIncome, jobIncome, exportData, csvText, entryText, searchWords}
 else startLedger()
 
 function startLedger() {
@@ -498,6 +553,52 @@ function startLedger() {
   function linkedRecords(id) {
     sources ??= sourceIndex(books,entryJobs(books))
     return sources.get(id)
+  }
+
+  function costPanel() {
+    const {rows}=costEvidence(books,report.entries,entryJobs(books))
+    const metrics=[['income','Revenue'],['cost','Expenses'],['profit','Net income'],['cash','1000 movement']]
+    const cards=metrics.map(([key,label])=>`<button type="button" data-metric="${key}">${label}<strong>${decimal(rows.reduce((n,r)=>n+r[key],0n))}</strong></button>`).join('')
+    const available=rows.filter(r=>r.eligible)
+    const jobs=books.jobs.filter(j=>j.active)
+    const form=available.length && jobs.length>=2 ?
+      '<label>Unassigned payroll<select id="costSource">'+available.map(r=>`<option value="${r.id}">#${r.id} · ${r.day} · ${decimal(r.cost)}</option>`).join('')+'</select></label>'+
+      jobs.map(j=>`<label>${escapeText(j.name)} · #${j.id}<input data-weight="${j.id}" inputmode="numeric" maxlength="9" placeholder="Weight"></label>`).join('')+
+      '<button type="button" id="splitPreview">Preview allocation</button><p role="status" id="splitResult"></p>' :
+      '<p>Requires two active jobs and an unassigned, unreversed payroll posting with positive net expense in this period.</p>'
+    $('#costPanel').innerHTML='<p>Posted USD · '+escapeText(describe(periods[1]))+' · before journal search. Select a total for nonzero contributions.</p>'+
+      '<div class="costCards">'+cards+'</div><div id="costTrail"></div>'+
+      '<details id="simulation"><summary>Split payroll · estimate only</summary><p>Use whole weights in the same unit. Leave unused jobs blank. This divides net expense with leftover cents going to the largest remainders, then lowest job IDs. No entries change.</p>'+form+'</details>'
+    for (const button of document.querySelectorAll('[data-metric]')) button.onclick=()=>{
+      const key=button.dataset.metric
+      const matches=rows.filter(r=>r[key]!==0n)
+      let offset=0
+      const trail=$('#costTrail')
+      function draw() {
+        trail.innerHTML='<p>'+button.firstChild.textContent+' · '+matches.length+' entries</p>'+
+          matches.slice(offset,offset+20).map(r=>`<button type="button" data-trace="${r.id}">#${r.id} · ${r.day} · ${decimal(r[key])}</button>`).join('')+
+          (offset?'<button id="costPrev">Previous</button>':'')+(offset+20<matches.length?'<button id="costNext">Next</button>':'')
+        if ($('#costPrev')) $('#costPrev').onclick=()=>{offset-=20;draw()}
+        if ($('#costNext')) $('#costNext').onclick=()=>{offset+=20;draw()}
+        for (const link of trail.querySelectorAll('[data-trace]')) link.onclick=()=>{
+          $('#find').value='#'+link.dataset.trace
+          render()
+          $('#find').focus()
+        }
+      }
+      draw()
+    }
+    if (!$('#splitPreview')) return
+    $('#simulation').oninput=$('#simulation').onchange=()=>{$('#splitResult').textContent=''}
+    $('#splitPreview').onclick=()=>{
+      const row=available.find(r=>r.id===Number($('#costSource').value))
+      const weights=[...document.querySelectorAll('[data-weight]')].filter(i=>i.value).map(i=>({id:Number(i.dataset.weight),units:i.value}))
+      try {
+        if (weights.length<2) throw Error('Enter weights for at least two jobs.')
+        $('#splitResult').textContent='Estimate · #'+row.id+' · '+previewShares(row.cost,weights).map(p=>
+          jobs.find(j=>j.id===p.id).name+' #'+p.id+' · '+decimal(p.cents)+' USD').join(' / ')
+      } catch(error) { $('#splitResult').textContent=error.message }
+    }
   }
 
   function journalEntries() {
@@ -727,9 +828,12 @@ function startLedger() {
       const questions = '<details class="controlReview"><summary>Ask B.A.R.T.A. · Ledger answers</summary>'+
         '<label>Question<select id="bookQuestion"><option value="invoice">Which invoices are overdue?</option>'+
         '<option value="bill">Which bills are overdue?</option><option value="profit">How did profit change between the last two full months?</option>'+
-        '<option value="unassigned">What expenses have no job?</option></select></label>'+
+        '<option value="losses">Which jobs show losses on assigned entries?</option><option value="movement">How did account 1000 move this month?</option><option value="unassigned">What expenses have no job?</option></select></label>'+
         '<button type="button" id="bookAsk">Check loaded books</button><p id="bookAnswer" role="status"></p></details>'
-      $('#view').innerHTML = overview + questions + (books.closed ? '<p class="check">Books closed through '+dayLabel(books.closed)+'. Nothing on or before that date can be added or changed.</p>' : '')+batch('')
+      $('#view').innerHTML = overview + questions + '<details class="controlReview" id="costReview"><summary>Financial review · selected period</summary><div id="costPanel"></div></details>' + (books.closed ? '<p class="check">Books closed through '+dayLabel(books.closed)+'. Nothing on or before that date can be added or changed.</p>' : '')+batch('')
+      $('#costReview').ontoggle = event => {
+        if (event.target.open && !$('#costPanel').childElementCount) costPanel()
+      }
       $('#bookQuestion').onchange = () => { $('#bookAnswer').textContent = '' }
       $('#bookAsk').onclick = () => {
         $('#bookAnswer').textContent = bookAnswer(books,$('#bookQuestion').value,agingReport,entryJobs(books))

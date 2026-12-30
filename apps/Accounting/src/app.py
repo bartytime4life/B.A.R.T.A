@@ -232,9 +232,12 @@ def snapshot(db):
         entries = {r["id"]: dict(r, opening=bool(r["opening"]), lines=[]) for r in db.execute(
             """SELECT id,day,memo,created,o.entry IS NOT NULL opening FROM journal
                LEFT JOIN opening_entries o ON o.entry=id ORDER BY day DESC,id DESC""")}
-        for row in db.execute("SELECT * FROM lines ORDER BY rowid"):
-            index[row["code"]]["balance"] += row["cents"]
-            entries[row["entry"]]["lines"].append(dict(code=row["code"], cents=str(row["cents"])))
+        # Avoid a Row wrapper and repeated column lookups on every journal line.
+        with closing(db.cursor()) as lines:
+            lines.row_factory = None
+            for entry, code, cents in lines.execute("SELECT entry,code,cents FROM lines ORDER BY rowid"):
+                index[code]["balance"] += cents
+                entries[entry]["lines"].append({"code": code, "cents": str(cents)})
         for a in accounts:
             a["balance"] = str(a["balance"])
         return dict(accounts=accounts, entries=list(entries.values()), types=TYPES,

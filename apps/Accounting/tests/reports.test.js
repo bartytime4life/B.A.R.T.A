@@ -128,3 +128,29 @@ test('local questions report dated evidence or explicitly decline incomplete ans
   assert.match(ask('post'),/^DENY/)
   assert.match(ask('bill',()=>{throw Error()}),/^ERROR/)
 })
+
+test('job preview conserves exact cents for signed totals, ties and large values',()=>{
+  const {previewShares}=require('../src/app.js')
+  const w=[3,1,2].map(id=>({id,units:'1'}))
+  for (const n of [0n,1n,-1n,194172n,123456789123456789n]) {
+    const shares=previewShares(n,w)
+    assert.equal(shares.reduce((v,p)=>v+p.cents,0n),n)
+    assert.deepEqual(shares,previewShares(n,[...w].reverse()).reverse())
+  }
+  assert.equal(previewShares(-1n,w)[1].cents,-1n)
+  for (const bad of [[],[w[0],w[0]],[{id:1,units:'1.5'}],[{id:1,units:0}]])
+    assert.throws(()=>previewShares(1n,bad))
+})
+
+test('journal movement and job questions include corrections and respect the cutoff',()=>{
+  const {costEvidence,bookAnswer}=require('../src/app.js')
+  const b={accounts:[{code:'1000',kind:'Asset'},{code:'6',kind:'Expense'}],
+    entries:[100,20,-20,450].map((n,i)=>({...post(i===3?'2027-02-01':'2026-01-05','6','1000',n),id:i+1})),
+    reversals:[{entry:2,id:3}],payroll_sources:[{entry:1},{entry:2},{entry:4}]}
+  const assigned=new Map([[1,7]])
+  assert.deepEqual(costEvidence(b,b.entries,assigned).rows.filter(r=>r.eligible).map(r=>r.id),[4])
+  const ask=t=>bookAnswer(b,t,null,assigned,new Date(2026,0,10))
+  assert.match(ask('movement'),/-1.00 USD/)
+  assert.match(ask('losses'),/Job #7 -1.00 USD/)
+  assert.match(bookAnswer(b,'losses',null,new Map()),/^ABSTAIN/)
+})
