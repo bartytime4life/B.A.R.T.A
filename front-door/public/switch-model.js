@@ -286,7 +286,7 @@ export function records(file) {
       if (/^(closed|completed?|done|cancell?ed|resolved)$/i.test(r.status)) { notes.inactive++; return; }
       // Incidents can say who was hurt, so they are only counted. A person enters them, with the injury check.
       if (/\b(incidents?|accidents?|injur\w*|illness|near miss)\b/.test(key(r.sort))) { notes.incidents++; return; }
-      if (r.title || r.ref) list.push(r);
+      if (r.title || r.ref || r.due || r.description) list.push(r);
       return;
     }
     if (plant.includes(kind)) { if (r.code || !totals.test(r.name)) list.push(r); return; }

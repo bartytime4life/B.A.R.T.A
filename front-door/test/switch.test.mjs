@@ -402,6 +402,7 @@ test('Compliance & Safety takes the records, a second import adds nothing, and u
     await assert.rejects(act({ action: 'switchImport', ...batch }, { login: 'sam', role: 'member' }), /Ask an owner/);
     for (const wrong of [{ kind: 'Incident' }, { due: '2026-02-30' }, { owner: '' }, { repeat: 5 }, { kind: 'Hazard', months: 1 }]) await assert.rejects(act({ action: 'switchImport', records: [{ ...batch.records[0], title: 'W', ...wrong }] }));
   } finally { store.close(); }
+});
 
 test('a machine without a name or a tag gets both from one answer', async () => {
   const list = await sheet('Machines.csv', [['Asset tag', 'Machine', 'Area', 'Service task', 'Interval', 'Next service'], ['M-1', 'Press', 'Shop', 'Grease', '30 days', '2027-01-04'], ['', '', 'Dock', 'Oil', '30 days', '2027-01-05']]);
