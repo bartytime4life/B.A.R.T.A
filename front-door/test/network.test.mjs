@@ -167,3 +167,14 @@ test('native app links and connection settings prefer the same installation map'
  for(const links of [sales(env).links,workflow(env).links,suiteLinks(env)])for(const [id,url] of Object.entries(links))assert.equal(url,lookup(id),id);
  for(const link of [...operations.addresses(env),...desk.addresses(env)])assert.equal(link.url,lookup(link.app),link.app);
 });
+
+test('unavailable adapter inventory permits loopback only',()=>{
+ const config={version:1,id:'12345678-1234-1234-1234-123456789012',mode:'practice',bind:'127.0.0.1',allocation:'automatic',ports:{barta:4301},lanAddress:null};
+ for(const details of [{syscall:'uv_interface_addresses',code:'ERR_SYSTEM_ERROR'},{code:'EACCES'},{code:'EPERM'}]){
+  const addresses=assignedAddresses(undefined,()=>{throw Object.assign(new Error('denied'),details);});
+  assert.deepEqual(addresses,[]);
+  assert.equal(validate(config,config.ports,'practice',addresses),config);
+  assert.throws(()=>validate({...config,lanAddress:'192.168.0.2'},config.ports,'practice',addresses),NetworkError);
+ }
+ assert.throws(()=>assignedAddresses(undefined,()=>{throw new TypeError('unexpected');}),TypeError);
+});
