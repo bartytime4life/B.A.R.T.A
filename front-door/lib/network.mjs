@@ -11,7 +11,15 @@ export const portNumber = value => {
     throw new NetworkError('Choose a whole port number from 1024 to 65535.');
   return Number(value);
 };
-export function assignedAddresses(interfaces=networkInterfaces()) {
+export function assignedAddresses(interfaces, readInterfaces=networkInterfaces) {
+  if (interfaces === undefined) {
+    try { interfaces = readInterfaces(); }
+    catch (error) {
+      // Local practice needs no adapter list. Never offer an unverified LAN address.
+      if (error?.syscall === 'uv_interface_addresses' || ['EPERM','EACCES'].includes(error?.code)) return [];
+      throw error;
+    }
+  }
   return [...new Set(Object.values(interfaces).flat().filter(x=>x && !x.internal && x.family==='IPv4' &&
     /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(x.address)).map(x=>x.address))];
 }
