@@ -367,6 +367,9 @@ export function check(files, answers = {}, { style = 'MDY', date = '9999-12-31' 
       if (r.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email))
         ask(r, 'email', `${r.name}’s email address isn’t right`, `The file says “${r.email}”.`, [{ id: 'blank', label: 'Leave the email blank', does: () => { r.email = ''; } }], { label: 'Email', does: v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? void (r.email = v) : false });
     }
+    if (kind === 'customers') for (const r of alive(kind)) for (const [f, max] of [['address', 300], ['phone', 60], ['terms', 100]])
+      if (r[f].length > max) ask(r, 'long-' + f, `${r.name}’s ${f === 'terms' ? 'payment terms are' : f + ' is'} too long`, `Sales can hold up to ${max} characters. The file says “${r[f].slice(0, 60)}…”.`, [{ id: 'cut', label: 'Shorten it', does: () => { r[f] = r[f].slice(0, max).trim(); } }],
+        { label: f === 'terms' ? 'Payment terms' : f === 'phone' ? 'Phone' : 'Address', does: v => v && v.length <= max ? void (r[f] = v) : false });
     const seen = new Map(), mail = new Map();
     for (const r of alive(kind).filter(r => r.name)) {
       const twin = seen.get(same(r.name)), near = seen.get('~' + loose(r.name)) ?? (r.email && [mail.get(r.email.toLowerCase())].find(p => p && !family(p.name, r.name)));
@@ -498,7 +501,7 @@ export function check(files, answers = {}, { style = 'MDY', date = '9999-12-31' 
     const { one } = kinds[kind], used = new Map(), good = /^[A-Z0-9][A-Z0-9_-]{0,23}$/;
     const tidy = s => tidyCode(s) || (kind === 'machines' ? 'MACHINE' : 'PART');
     for (const r of alive(kind)) {
-      const what = r.name || r.code;
+      const what = r.name || r.code || `The ${one} on row ${r.line}`;
       if (!r.name) r.name = r.code;
       if (r.name.length > 100) r.name = r.name.slice(0, 100).trim();
       const take = v => { v = v.toUpperCase(); return good.test(v) && !used.has(v) ? void (r.code = v) : false; };
@@ -512,6 +515,7 @@ export function check(files, answers = {}, { style = 'MDY', date = '9999-12-31' 
         if (twin) ask(r, 'twice', `Two ${kinds[kind].name.toLowerCase()} have the ${word} ${r.code}`, `${twin.name} on row ${twin.line} and ${r.name} on row ${r.line}. Each needs its own.`, [out(r, 'Leave this one out')], { label: `A new ${word} for ${r.name}`, does: take });
       }
       if (r.skip) continue;
+      r.name ||= r.code;
       if (!used.has(r.code)) used.set(r.code, r);
       if (kind === 'machines') {
         const text = (f, title, why, label, value) => { if (!r[f] || r[f].length > 100) ask(r, f, title, why, [{ id: 'usual', label, does: () => { r[f] = value; } }], { label: kinds.machines.fields.find(x => x.id === f).label, does: v => v && v.length <= 100 ? void (r[f] = v) : false }); };
@@ -538,6 +542,8 @@ export function check(files, answers = {}, { style = 'MDY', date = '9999-12-31' 
   const known = new Map();
   for (const r of alive('duties')) {
     r.title ||= r.ref;
+    if (!r.title) ask(r, 'title', `The record on row ${r.line} has no title`, r.description ? `Its details say “${r.description.slice(0, 80)}”.` : 'The file doesn’t say what it is.', [out(r)], { label: 'Title', does: v => v ? void (r.title = v) : false });
+    if (r.skip || !r.title) continue;
     const what = r.title.length > 60 ? r.title.slice(0, 60) + '…' : r.title, types = ['Inspection', 'Obligation', 'Hazard', 'Action'];
     const type = types.find(t => new RegExp(`\\b${t}s?\\b`, 'i').test(r.sort)) ?? (/permit|licen[cs]e|certificate|renewal|filing|training/i.test(r.sort) ? 'Obligation' : /audit|check|review/i.test(r.sort) ? 'Inspection' : '');
     if (type) r.kind2 = type;

@@ -585,7 +585,7 @@ function customerForm(c) {
   panel(esc(c.name),`<p class="muted">These details are kept in Sales and fill in new quotes. ${c.id===c.ownId?'':'Accounting’s own address and terms are used first.'}</p>
     <label>Email<input type="email" name="email" maxlength="254" value="${esc(c.own.email)}"></label>
     <label>Phone<input name="phone" maxlength="60" value="${esc(c.own.phone)}"></label>
-    <label>Address<textarea rows="2" name="address" maxlength="1000">${esc(c.own.address)}</textarea></label>
+    <label>Address<textarea rows="2" name="address" maxlength="300">${esc(c.own.address)}</textarea></label>
     <label>Payment terms<input name="terms" maxlength="100" value="${esc(c.own.terms)}"></label>`,
     `${button('close','Cancel','ghost')}<button class="button primary">Save details</button>`,'customer');
 }

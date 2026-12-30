@@ -75,6 +75,13 @@ test('Sales takes the customers, a second import adds nothing, and undo leaves i
   assert.deepEqual(sales.list(), []);
 });
 
+test('customer details that are too long for Sales are asked about first', async () => {
+  const list = await sheet('Customers.csv', [['Name', 'Address', 'Terms'], ['Ash', 'x'.repeat(301), 'y'.repeat(101)]]);
+  assert.deepEqual(check(list).open.map(q => q.group), ['customers:long-address', 'customers:long-terms']);
+  const { lists: { customers: [ash] }, open } = check(list, { 'customers:long-address': { choice: 'cut' }, 'customers:long-terms': { choice: 'cut' } });
+  assert.deepEqual([ash.address.length, ash.terms.length, open.length], [300, 100, 0]);
+});
+
 test('Purchasing takes the lists, a second import adds nothing, and undo leaves it as before', async () => {
   const { result } = settle(await load(), { date });
   const batch = batches(result, 'QuickBooks Online', date).purchasing, buyer = { id: 2, name: 'Pat', role: 'Buyer' };
@@ -395,4 +402,17 @@ test('Compliance & Safety takes the records, a second import adds nothing, and u
     await assert.rejects(act({ action: 'switchImport', ...batch }, { login: 'sam', role: 'member' }), /Ask an owner/);
     for (const wrong of [{ kind: 'Incident' }, { due: '2026-02-30' }, { owner: '' }, { repeat: 5 }, { kind: 'Hazard', months: 1 }]) await assert.rejects(act({ action: 'switchImport', records: [{ ...batch.records[0], title: 'W', ...wrong }] }));
   } finally { store.close(); }
+
+test('a machine without a name or a tag gets both from one answer', async () => {
+  const list = await sheet('Machines.csv', [['Asset tag', 'Machine', 'Area', 'Service task', 'Interval', 'Next service'], ['M-1', 'Press', 'Shop', 'Grease', '30 days', '2027-01-04'], ['', '', 'Dock', 'Oil', '30 days', '2027-01-05']]);
+  const { lists: { machines }, open } = check(list, { 'machines:nocode': { choice: 'idea' } }, { date });
+  assert.equal(check(list, {}, { date }).open[0].title, 'The machine on row 3 has no tag');
+  assert.deepEqual([machines.map(m => m.name), open.length], [['Press', 'MACHINE'], 0]);
+});
+
+test('a record without a title is asked about, not sent', async () => {
+  const list = await sheet('Inspections.csv', [['Type', 'Title', 'Location', 'Owner', 'Due date', 'Repeats'], ['Inspection', 'Ladders', 'Dock', 'Pat', '2027-01-04', 'Monthly'], ['Hazard', '', 'Shop', 'Pat', '2027-01-05', '']]);
+  const { open } = check(list, {}, { date });
+  assert.deepEqual(open.map(q => q.group), ['duties:title']);
+  assert.equal(check(list, { [open[0].id]: { choice: 'enter', value: 'Loose rail' } }, { date }).lists.duties[1].title, 'Loose rail');
 });
