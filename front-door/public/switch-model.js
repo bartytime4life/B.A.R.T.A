@@ -48,8 +48,25 @@ export const kinds = {
     { id: 'balance', label: 'Balance', names: ['balance', 'closing balance', 'ending balance', 'amount', 'net'] } ] },
   invoices: { name: 'Unpaid invoices', app: 'accounting', one: 'unpaid invoice', fields: papers('customer', 'invoice') },
   bills: { name: 'Unpaid bills', app: 'accounting', one: 'unpaid bill', fields: papers('vendor', 'bill') },
+  machines: { name: 'Machines', app: 'maintenance', one: 'machine', fields: [
+    { id: 'code', label: 'Asset tag', names: ['asset tag', 'asset id', 'asset number', 'asset no', 'equipment id', 'equipment number', 'equipment no', 'machine id', 'machine number', 'machine no', 'unit number', 'tag', 'code', 'id', 'number'] },
+    { id: 'name', label: 'Name', needed: true, names: ['asset name', 'equipment name', 'machine name', 'equipment', 'machine', 'asset', 'name', 'vehicle', 'description'] },
+    { id: 'zone', label: 'Area', names: ['area', 'location', 'zone', 'department', 'site', 'room', 'building', 'line'] },
+    { id: 'plan', label: 'Service task', names: ['service task', 'pm task', 'maintenance task', 'task', 'service', 'pm', 'procedure', 'maintenance type'] },
+    { id: 'interval', label: 'Days between services', names: ['interval days', 'days between services', 'frequency days', 'pm interval days', 'service interval days', 'every days', 'interval', 'frequency', 'pm frequency', 'service interval', 'interval months', 'frequency months', 'pm interval months', 'service interval months', 'interval weeks', 'frequency weeks'] },
+    { id: 'next', label: 'Next service', names: ['next service', 'next service date', 'next pm', 'next pm date', 'next due', 'next due date', 'next maintenance', 'next maintenance date', 'service due', 'due date', 'due'] },
+    { id: 'active', label: 'Active or not', names: ['active status', 'active', 'status'] } ] },
+  spares: { name: 'Spare parts', app: 'maintenance', one: 'spare part', fields: [
+    { id: 'code', label: 'Part number', names: ['part number', 'part no', 'part id', 'part code', 'spare part number', 'sku', 'item code', 'code', 'item number', 'id', 'number'] },
+    { id: 'name', label: 'Name', needed: true, names: ['part name', 'spare part', 'part', 'part description', 'name', 'description', 'item', 'item name'] },
+    { id: 'qty', label: 'In stock', names: ['quantity on hand', 'qty on hand', 'on hand', 'in stock', 'stock', 'quantity', 'qty', 'available'] },
+    { id: 'min', label: 'Minimum', names: ['minimum', 'min', 'minimum quantity', 'min qty', 'reorder point', 'reorder level'] },
+    { id: 'price', label: 'What you pay for one', names: ['unit cost', 'cost', 'unit price', 'price', 'average cost', 'purchase cost'] },
+    { id: 'active', label: 'Active or not', names: ['active status', 'active', 'status'] } ] },
 };
-export const order = ['accounts', 'customers', 'suppliers', 'items', 'invoices', 'bills'];
+// The lists Maintenance keeps. An app that got nothing from the person's files is left alone.
+const plant = ['machines', 'spares'];
+export const order = ['accounts', 'customers', 'suppliers', 'items', 'invoices', 'bills', 'machines', 'spares'];
 
 const pay = /^(ssn|social security( number)?|(gross|net|regular|hourly|annual) (pay|wages?|salary|rate)|pay rate|hourly rate|salary|wages?|date of birth|birth date|dob|routing number|bank account( number)?|injury|diagnosis)$/;
 
@@ -79,6 +96,10 @@ export function recognize({ name, sheet, rows }) {
       options.push([buying && !(selling && !/\bbills?\b/.test(title)) ? 'bills' : 'invoices', 20]);
     if ((has(['debit', 'debits', 'ytd debit']) && has(['credit', 'credits', 'ytd credit'])) || (/trial balance/.test(title) && field('accounts', 'balance')))
       options.push(['accounts', 20]);
+    const spare = /\b(spares?|spare parts?|mro)\b/.test(title) || heads.some(h => /^spare part/.test(h));
+    if (spare && field('spares', 'name')) options.push(['spares', 25]);
+    if (headings && field('machines', 'name') && (has(['asset tag', 'equipment id', 'machine id', 'equipment number', 'machine number', 'equipment name', 'machine name', 'equipment', 'machine', 'next pm', 'next pm date', 'next service', 'next service date', 'next maintenance', 'next maintenance date']) || (/\b(equipment|machines?|asset (list|register))\b/.test(title) && !has(['debit', 'credit']))) && !field('invoices', 'owed'))
+      options.push(['machines', 25]);
     if (field('items', 'onHand') || has(['sku']) || (field('items', 'price') && field('items', 'name'))) options.push(['items', 15]);
     if (field('customers', 'name') || field('suppliers', 'name')) {
       const seller = has(['vendor', 'vendor name', 'vendor full name', 'supplier', 'supplier name', 'supplier full name']) || /\b(vendors?|suppliers?)\b/.test(title);
@@ -155,10 +176,11 @@ export function day(value, style = 'MDY') {
   if ((m = /^([a-z]{3})[a-z]*\.? (\d\d?),? (\d{4})$/i.exec(s))) return real(+m[3], months.indexOf(m[1].toLowerCase()) + 1, +m[2]);
   return null;
 }
+export const dated = ['invoices', 'bills', 'machines'];
 // Month first or day first, from the dates themselves. sure is false when every date could be read both ways.
 export function dateStyle(files) {
   let first = 0, second = 0;
-  for (const f of files) if (['invoices', 'bills'].includes(f.kind)) for (const row of f.rows.slice(f.head + 1)) for (const id of ['issued', 'due']) {
+  for (const f of files) if (dated.includes(f.kind)) for (const row of f.rows.slice(f.head + 1)) for (const id of f.kind === 'machines' ? ['next'] : ['issued', 'due']) {
     const m = /^(\d\d?)[/.-](\d\d?)[/.-]\d{2,4}$/.exec(row[f.map[id]?.[0]] ?? '');
     if (m) { if (+m[1] > 12) first++; if (+m[2] > 12) second++; }
   }
@@ -244,6 +266,10 @@ export function records(file) {
     }
     const r = { kind, ...where };
     for (const f of kinds[kind].fields) r[f.id] = get(f.id);
+    // A column called “Interval (months)” holds bare numbers that aren't days.
+    const unit = kind === 'machines' && /\b(week|month|year)s?\b/.exec(key(rows[head][map.interval?.[0]]))?.[1];
+    if (unit && /^\d+$/.test(r.interval)) r.interval += ` ${unit}s`;
+    if (plant.includes(kind)) { if (r.code || !totals.test(r.name)) list.push(r); return; }
     if (totals.test(r.name)) return;
     r.phone = r.phone.replace(/^(phone|tel|main|work|office|mobile|cell)\s*:\s*/i, '').split(/(?<=\d)[\s,;]+(?=[a-z]+\s*:)/i)[0];
     r.email = r.email.split(/[,;]/)[0].trim();
@@ -255,6 +281,13 @@ export function records(file) {
 
 export const tidyCode = s => String(s ?? '').trim().toUpperCase().replace(/[^A-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 20);
 const goodCode = /^[A-Z0-9_-]{1,20}$/;
+// 90, “90 days”, “Every 3 months”, “Quarterly”. Months count as 30 days. “Bimonthly” can mean two things, so the person is asked.
+const named = { daily: 1, weekly: 7, monthly: 30, quarterly: 90, 'semi annual': 182, 'semi annually': 182, 'twice a year': 182, annual: 365, annually: 365, yearly: 365 };
+function days(value) {
+  const s = key(value), m = /^(?:every )?(\d{1,4})? ?(days?|weeks?|months?|years?)?$/.exec(s);
+  const n = named[s] ?? (m && (m[1] || s.startsWith('every ')) ? Number(m[1] ?? 1) * ({ w: 7, m: 30, y: 365 }[m[2]?.[0]] ?? 1) : 0);
+  return n >= 1 && n <= 3650 ? n : 0;
+}
 const number = s => /^-?[\d,]*\.?\d+$/.test(String(s).trim()) ? Number(String(s).replace(/,/g, '')) : NaN;
 
 // Works through every list and stops at whatever a person has to decide.
@@ -427,6 +460,47 @@ export function check(files, answers = {}, { style = 'MDY', date = '9999-12-31' 
     }
   }
 
+  // Machines and spare parts
+  for (const kind of plant) {
+    const { one } = kinds[kind], used = new Map(), good = /^[A-Z0-9][A-Z0-9_-]{0,23}$/;
+    const tidy = s => tidyCode(s) || (kind === 'machines' ? 'MACHINE' : 'PART');
+    for (const r of alive(kind)) {
+      const what = r.name || r.code;
+      if (!r.name) r.name = r.code;
+      if (r.name.length > 100) r.name = r.name.slice(0, 100).trim();
+      const take = v => { v = v.toUpperCase(); return good.test(v) && !used.has(v) ? void (r.code = v) : false; };
+      const free = s => { let n = 1, c = tidy(s).replace(/^[_-]+/, '') || 'NEW'; const start = c.slice(0, 18); while (used.has(c)) c = `${start}-${++n}`; return c; };
+      const word = kind === 'machines' ? 'tag' : 'part number', other = { label: kind === 'machines' ? 'Asset tag' : 'Part number', does: take };
+      if (!r.code) { const idea = free(r.name); ask(r, 'nocode', `${what} has no ${word}`, `Every ${one} needs its own ${word}.`, [{ id: 'idea', label: `Use ${idea}`, does: () => { r.code = free(r.name); } }, out(r)], other); }
+      else if (!good.test(r.code.toUpperCase())) { const idea = free(r.code); ask(r, 'badcode', `${r.code} can’t be used as a ${word}`, 'It can have letters, numbers, hyphens and underscores, up to 24.', [{ id: 'idea', label: `Use ${idea}`, does: () => { r.code = free(r.code); } }, out(r)], other); }
+      else {
+        r.code = r.code.toUpperCase();
+        const twin = used.get(r.code);
+        if (twin) ask(r, 'twice', `Two ${kinds[kind].name.toLowerCase()} have the ${word} ${r.code}`, `${twin.name} on row ${twin.line} and ${r.name} on row ${r.line}. Each needs its own.`, [out(r, 'Leave this one out')], { label: `A new ${word} for ${r.name}`, does: take });
+      }
+      if (r.skip) continue;
+      if (!used.has(r.code)) used.set(r.code, r);
+      if (kind === 'machines') {
+        const text = (f, title, why, label, value) => { if (!r[f] || r[f].length > 100) ask(r, f, title, why, [{ id: 'usual', label, does: () => { r[f] = value; } }], { label: kinds.machines.fields.find(x => x.id === f).label, does: v => v && v.length <= 100 ? void (r[f] = v) : false }); };
+        text('zone', `${what} has no area`, 'Maintenance shows where each machine stands.', 'Use “Area not known”', 'Area not known');
+        text('plan', `${what} has no service task`, 'It is the title of the work order when service is due.', 'Use “Scheduled service”', 'Scheduled service');
+        const every = v => { const n = days(v); return n ? void (r.interval = String(n)) : false; };
+        if (every(r.interval) === false) ask(r, 'interval', `How often is ${what} serviced?`, r.interval ? `The file says “${r.interval}”.` : 'The file doesn’t say.', [30, 90, 365].map(n => ({ id: `d${n}`, label: `Every ${n} days`, does: () => { r.interval = String(n); } })), { label: 'Days between services', does: every });
+        const when = v => { const d = day(v, style); return d ? void (r.next = d) : false; };
+        if (when(r.next) === false) ask(r, 'next', `When is ${what} next due for service?`, r.next ? `The file says “${r.next}”.` : 'The file doesn’t say. A date in the past counts as overdue.', [out(r)], { label: 'Next service date', does: when });
+        continue;
+      }
+      for (const [f, title] of [['qty', 'stock'], ['min', 'minimum']]) {
+        const count = v => { const n = number(v); return Number.isInteger(n) && n >= 0 && n <= 1e6 ? void (r[f] = String(n)) : false; };
+        if (r[f] === '') r[f] = '0';
+        else if (count(r[f]) === false) ask(r, f, `${what}’s ${title} can’t be used`, `The file says “${r[f]}”. Maintenance counts whole units from 0.`, [{ id: 'zero', label: 'Use 0', does: () => { r[f] = '0'; } }, out(r)], { label: f === 'qty' ? 'In stock' : 'Minimum', does: count });
+        if (r.skip) break;
+      }
+      const cost = v => { const n = cents(v); return n >= 0 && n <= 1e7 ? void (r.price = decimal(n)) : false; };
+      if (!r.skip && cost(r.price) === false) ask(r, 'cost', `${what}’s cost isn’t an amount`, `The file says “${r.price}”.`, [{ id: 'zero', label: 'Leave the cost at $0', does: () => { r.price = '0.00'; } }, out(r)], { label: 'What you pay for one', does: cost });
+    }
+  }
+
   // Balances
   for (const r of alive('accounts')) {
     const parts = [r.debit, r.credit, r.balance].map(cents);
@@ -440,6 +514,7 @@ export function check(files, answers = {}, { style = 'MDY', date = '9999-12-31' 
   const sums = {
     invoices: add('invoices', r => cents(r.owed)), bills: add('bills', r => cents(r.owed)),
     stock: add('items', r => cents(r.price) * Number(r.onHand)), units: add('items', r => Number(r.onHand)),
+    spares: add('spares', r => cents(r.price) * Number(r.qty)), spareUnits: add('spares', r => Number(r.qty)),
     receivable: role('receivable'), payable: -role('payable') || 0, inventory: role('stock'), bank: role('bank'), out: add('accounts', r => r.cents),
   };
   if (have.accounts && !open.length) { // Totals mean nothing until the rows are settled.
@@ -456,7 +531,7 @@ export function check(files, answers = {}, { style = 'MDY', date = '9999-12-31' 
     }
     if (have.items && sums.stock !== sums.inventory) ask(spot, 'stock', 'Your stock and your books don’t agree', `The items add up to ${money(sums.stock)} and the inventory account says ${money(sums.inventory)}. The books keep their own figure, so nothing is counted twice.`, known('I know. Bring both as they are'));
   }
-  for (const [kind, limit] of [['customers', 5000], ['suppliers', 2000], ['items', 2000], ['accounts', 1000]])
+  for (const [kind, limit] of [['customers', 5000], ['suppliers', 2000], ['items', 2000], ['accounts', 1000], ['machines', 2000], ['spares', 5000]])
     if (alive(kind).length > limit) open.push({ id: `limit:${kind}`, group: `limit:${kind}`, title: `There are ${alive(kind).length.toLocaleString('en-US')} ${kinds[kind].name.toLowerCase()}`, why: `One import can hold ${limit.toLocaleString('en-US')}. Split the file and bring it in parts.`, where: '', choices: [], entry: null });
   if (alive('invoices').length + alive('bills').length > 1000) open.push({ id: 'limit:papers', group: 'limit:papers', title: 'There are more than 1,000 unpaid invoices and bills', why: 'Accounting can open with up to 1,000. Settle old ones in your current system first.', where: '', choices: [], entry: null });
   return { lists: Object.fromEntries(order.map(k => [k, alive(k)])), all: lists, before, open, answered, notes, later: later.length, sums, have };
@@ -469,7 +544,7 @@ const list = (rows, ...columns) => rows.length ? sheet(columns.map(c => c[0]), r
 
 // What each app receives, in the column names its own import already understands.
 export function batches(result, source, date) {
-  const { customers, suppliers, items, accounts, invoices, bills } = result.lists;
+  const { customers, suppliers, items, accounts, invoices, bills, machines, spares } = result.lists;
   const contact = [['Name', 'name'], ['Email', 'email'], ['Phone', 'phone'], ['Address', 'address'], ['Terms', 'terms']];
   const papers = who => [[who, 'party'], ['Number', 'number'], ['Date', 'issued'], ['Due date', 'due'], ['Open balance', r => decimal(cents(r.owed))]];
   const files = Object.fromEntries(Object.entries({
@@ -481,10 +556,13 @@ export function batches(result, source, date) {
     suppliers: list(suppliers, ['Name', 'name'], ['Category', 'category'], ['Email', 'email'], ['Payment terms', 'terms'], ['Contact', 'phone']),
     items: list(items, ['SKU', 'sku'], ['Name', 'name'], ['Supplier', 'supplier'], ['Unit', r => r.unit.slice(0, 80)], ['Unit cost', 'price'], ['On hand', 'onHand'], ['Reorder point', 'point'], ['Target stock', 'target'], ['Lead time in weeks', 'lead'], ['Barcode', 'barcode']) };
   return { accounting: Object.keys(files).length ? { source, date, files } : null, purchasing: buying.suppliers || buying.items ? buying : null,
-    sales: customers.length ? { source, customers: customers.map(({ name, email, phone, address, terms }) => ({ name, email, phone, address, terms })) } : null };
+    sales: customers.length ? { source, customers: customers.map(({ name, email, phone, address, terms }) => ({ name, email, phone, address, terms })) } : null,
+    maintenance: machines.length || spares.length ? { source,
+      machines: machines.map(r => ({ id: r.code, name: r.name, zone: r.zone, plan: r.plan, interval: Number(r.interval), next: r.next })),
+      parts: spares.map(r => ({ id: r.code, name: r.name, qty: Number(r.qty), min: Number(r.min), price: cents(r.price) })) } : null };
 }
 
-// The old system's figures beside what each app says it holds now. done: {sales, purchasing, accounting}, as the apps answered.
+// The old system's figures beside what each app says it holds now. done: {sales, purchasing, accounting, maintenance}, as the apps answered.
 export function compare(result, done) {
   const { lists, before, sums, have, all } = result, rows = [];
   const row = (name, old, now, good, note) => rows.push({ name, old, now, good, note: note ?? (good ? 'Matches' : 'Different') });
@@ -509,6 +587,23 @@ export function compare(result, done) {
     const units = found.reduce((n, r) => n + there.get(r.sku).onHand, 0), value = found.reduce((n, r) => n + there.get(r.sku).cents, 0);
     row('Units in stock', sums.units.toLocaleString('en-US'), units.toLocaleString('en-US'), units === sums.units);
     row('Stock value', money(sums.stock), money(value), value === sums.stock);
+  }
+  if (done.maintenance) {
+    const count = (kind, held, right) => {
+      const lost = lists[kind].filter(r => !held.has(r.code)), why = fewer(kind);
+      row(kinds[kind].name, before[kind].toLocaleString('en-US'), (lists[kind].length - lost.length).toLocaleString('en-US'), !lost.length, lost.length ? `Missing: ${lost.slice(0, 5).map(r => r.code).join(', ')}` : why ? `Matches your answers: ${why}` : undefined);
+      return lists[kind].filter(r => held.has(r.code)).map(r => [r, held.get(r.code)]);
+    };
+    const held = list => new Map(list.map(x => [x.id, x]));
+    if (have.machines) {
+      const found = count('machines', held(done.maintenance.machines)), right = found.filter(([r, x]) => r.next === x.next).length;
+      row('Next service dates', lists.machines.length.toLocaleString('en-US'), right.toLocaleString('en-US'), right === lists.machines.length);
+    }
+    if (have.spares) {
+      const found = count('spares', held(done.maintenance.parts)), sum = f => found.reduce((n, [, x]) => n + x[f], 0);
+      row('Spare parts in stock', sums.spareUnits.toLocaleString('en-US'), sum('qty').toLocaleString('en-US'), sum('qty') === sums.spareUnits);
+      row('Value of spare parts', money(sums.spares), money(sum('cents')), sum('cents') === sums.spares);
+    }
   }
   if (books) {
     const owed = Number(books.receivable), owing = -Number(books.payable) || 0;

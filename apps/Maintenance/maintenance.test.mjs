@@ -177,3 +177,27 @@ test('availability transitions use server time, ignore supplied sequence and pre
   assert.equal(s.events.at(-1).actor,'alex');
   assert.equal(JSON.stringify(s.jobs),jobs);
 });
+test('the practice copy starts empty, takes a long list, and only then',async t=>{
+  const server=build({},true,null,true).listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>server.close());
+  const base='http://127.0.0.1:'+server.address().port;
+  const state=async()=>(await fetch(base+'/state')).json();
+  const post=(path,p)=>fetch(base+path,{method:'POST',headers:{origin:base,'content-type':'application/json'},body:JSON.stringify(p)});
+  assert.deepEqual([(await state()).practice,(await state()).assets.length],[true,0]);
+  const parts=Array.from({length:500},(_,i)=>({id:'P-'+i,name:'Part '+i,qty:i,min:0,price:100}));
+  assert.equal((await post('/change',{action:'switchImport',rev:(await state()).rev,source:'Spreadsheets',parts})).status,200);
+  const {rev,parts:held,switches,events}=await state();
+  assert.deepEqual([held.length,switches[0].added.length,events.at(-1).change.action],[500,500,'import']);
+  assert.equal((await post('/change',{action:'switchUndo',rev:rev-1,id:1})).status,400);
+  assert.equal((await post('/change',{action:'switchUndo',rev,id:1})).status,200);
+  assert.equal((await state()).parts.length,0);
+});
+test('a long list from someone who is not signed in is refused',async t=>{
+  const home=mkdtempSync(join(tmpdir(),'cmms-list-')),server=build({CMMS_HOME:home,CMMS_USERS:'{"pat":"made-up password 1"}'}).listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>{server.close();rmSync(home,{recursive:true,force:true});});
+  const base='http://127.0.0.1:'+server.address().port;
+  const reply=await fetch(base+'/change',{method:'POST',headers:{origin:base,'content-type':'application/json'},body:JSON.stringify({x:'y'.repeat(20000)})});
+  assert.deepEqual([reply.status,(await reply.json()).error],[400,'Request too large.']);
+});

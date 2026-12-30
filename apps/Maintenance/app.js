@@ -55,7 +55,7 @@ function dashboard() {
     ${box('Downtime',row('All orders','All time',tag(sum(s.jobs,j=>j.minutes)+' min'))+link('history','Review costs and repairs →'))}</div></div>`;
 }
 function assets() {
-  return heading('Equipment','Asset register')+fold('Register equipment',form('asset',
+  return heading('Equipment','Asset register',undoLink())+fold('Register equipment',form('asset',
     field('id','Asset tag')+field('name','Name')+coords()+field('plan','PM task')+num('interval','Repeat every (days)',30,1)+
     field('next','Next PM','date',s.today)+field('limit','Vibration limit (mm/s), if it has one','number','','min="1" optional'),'Register'),!s.assets.length)+
     `<div class="split space">${box('Floor plan',floor())}${box('Equipment list',s.assets.map(a=>
@@ -109,11 +109,59 @@ function order(j) {
     ${box('Linked records',suite?records(j.ref,j.id):link('suite','Refresh Workflow to see records'))}</div></div>`;
 }
 function inventory() {
-  return heading('Spare parts','Inventory')+fold('Add stock item',form('part',field('id','SKU')+field('name','Description')+
+  return heading('Spare parts','Inventory',undoLink())+fold('Add stock item',form('part',field('id','SKU')+field('name','Description')+
     num('qty','On hand')+num('min','Minimum')+money('priceUsd','Unit cost ($)'),'Add item'))+
     '<div class="grid space">'+s.parts.map(b=>`<div>${box(b.name,row(esc(b.id),'Min '+b.min+' · '+usd(b.price)+' each',tag(b.qty+' available',b.qty<=b.min))+
     fold('Record receipt',form('receive',hidden('part',b.id)+num('qty','Quantity',1,1)+field('ref','Receipt reference'),'Receive'))+
     (b.qty<=b.min?form('prepare',hidden('part',b.id)+hidden('app','purchasing'),'Prepare purchasing review'):''))}</div>`).join('')+'</div>';
+}
+// The Switch to B.A.R.T.A guide opens this page and hands over the lists it checked. Both pages are on this
+// computer. It can only fill in this review: the person signed in here decides.
+let guide,given,switching;
+const visit=String(Math.random());
+const tell=message=>guide?.source.postMessage({barta:'switch',app:'maintenance',...message},guide.origin);
+window.addEventListener?.('message',async event=>{
+  if(!window.opener || event.source!==window.opener || !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(event.origin) || event.data?.barta!=='switch') return;
+  guide=event;
+  if(event.data.hello) tell({ready:!!s,page:visit});
+  else if(event.data.batch && s) {
+    given=event.data.batch;
+    try {await review(given.undo?'undo':'import');} catch(err) {message(err.message);}
+  }
+});
+async function review(page) {
+  switching??=await import('/switching.mjs');
+  await load();
+  if(!s) return;
+  if(location.hash==='#'+page) render(); else location.hash=page;
+}
+const count=(n,one)=>n+' '+one+(n===1?'':'s');
+const some=(rows)=>'<p>'+rows.slice(0,12).map(esc).join('<br>')+(rows.length>12?'<br>and '+(rows.length-12)+' more':'')+'</p>';
+function importing() {
+  if(!given || given.undo || !switching) return 'Open this from the Switch to B.A.R.T.A guide.';
+  let plan;
+  try {plan=switching.planSwitch(s,given);} catch(err) {return heading('These lists can’t be read','Import')+box('Fix this in the guide',esc(err.message));}
+  const part=(p,one)=>count(p.add.length,'new '+one)+(p.change.length?', '+p.change.length+' changed':'')+(p.same?', '+p.same+' already here':'');
+  const changes=[...plan.machines.change,...plan.parts.change],work=plan.machines.add.length+plan.parts.add.length+changes.length;
+  const soon=plan.machines.add.filter(m=>Date.parse(m.next)<=Date.parse(s.today)+7*86400000).length;
+  return heading('Check before importing','Import from '+given.source)+box('What will be added','<p>'+[given.machines && part(plan.machines,'machine'),given.parts && part(plan.parts,'spare part')].filter(Boolean).join(' · ')+'.</p>'+
+    (soon?'<p>'+count(soon,'machine')+(soon===1?' is':' are')+' due for service within a week or overdue, and '+(soon===1?'gets':'get')+' a work order.</p>':'')+
+    (plan.machines.add.length?'<small>New machines are spread over the floor plan. Move them on their own pages.</small>':''))+
+    (changes.length?box('Will be updated',some(changes.map(switching.changeText))):'')+
+    (plan.kept.length?box('Changed in both places, so yours is kept',some(plan.kept)):'')+
+    (plan.stock.length?box('Stock that differs. An import never moves stock, so check these with a count',some(plan.stock.map(x=>x.id+': '+x.file+' in the file, '+x.here+' here'))):'')+
+    (work?form('switchImport','','Import these'):'<p>Everything is already here.</p><button id="totals">Send the totals to the guide</button>');
+}
+function undoing() {
+  const last=s.switches?.findLast(x=>!x.undone);
+  if(!last) return heading('Nothing to undo','Import')+'There is no import to undo.';
+  return heading('Undo the last import','Import from '+last.source)+box(count(last.added.length,'record')+' added, '+last.changed.length+' updated',
+    '<p>By '+esc(last.by)+' on '+esc(new Date(last.time).toLocaleString('en-US'))+'. This removes what the import added, with the work orders it opened, and puts back what it changed. Anything used or corrected since stays, and the app names it.</p>')+
+    form('switchUndo',hidden('id',last.id),'Undo this import');
+}
+const undoLink=()=>s.switches?.some(x=>!x.undone)?link('undo','Undo the last import'):'';
+function imported() {
+  tell({done:true,machines:s.assets.map(a=>({id:a.id,next:a.next})),parts:s.parts.map(b=>({id:b.id,qty:b.qty,cents:b.qty*b.price}))});
 }
 function records(...filters) {
   const keys=filters.filter(Boolean).map(x=>x.toUpperCase());
@@ -161,7 +209,7 @@ function render() {
   const tab=({asset:'assets',job:'orders',new:'orders'})[page]||page||'home';
   $('nav').innerHTML=Object.entries({home:'Overview',orders:'Work orders',assets:'Equipment',parts:'Parts',suite:'Business apps',history:'History'})
     .map(([k,v])=>`<a class="${tab===k?'active':''}" href="#${k}">${v}</a>`).join('');
-  $('#user').innerHTML=s.demo?'Sample plant · resets on exit':esc(s.actor)+' <button id="logout">Sign out</button>';
+  $('#user').innerHTML=s.practice?'Practice copy · empty again when it stops':s.demo?'Sample plant · resets on exit':esc(s.actor)+' <button id="logout">Sign out</button>';
   const a=s.assets.find(x=>x.id===id),j=s.jobs.find(x=>x.id===id);
   switch(page) {
     case 'assets':main.innerHTML=assets();break;
@@ -173,6 +221,8 @@ function render() {
           <label>Status<select id="status"><option>Active</option><option>All</option><option>Open</option><option>In progress</option><option>Waiting</option><option>Complete</option></select></label></div>
           <div id="results" aria-live="polite" class="space">${jobs(s.jobs.filter(j=>!j.done))||'No active orders.'}</div>`);break;
     case 'parts':main.innerHTML=inventory();break;
+    case 'import':main.innerHTML=importing();break;
+    case 'undo':main.innerHTML=undoing();break;
     case 'suite':main.innerHTML=hub();break;
     case 'history':main.innerHTML=maintenanceHistory();break;
     default:main.innerHTML=dashboard();
@@ -207,6 +257,8 @@ document.onsubmit=async e=>{
   // People type dollars. Money is kept in whole cents.
   for(const [typed,kept] of [['laborUsd','labor'],['priceUsd','price']]) if(typed in p) {p[kept]=Math.round(p[typed]*100);delete p[typed];}
   if(action==='availability') p.down=p.down==='yes';
+  if(action==='switchImport') Object.assign(p,given);
+  if(action==='switchUndo') p.id=Number(p.id);
   if(action==='needs') p.courses=[...f.querySelectorAll('[name=courses]:checked')].map(x=>Number(x.value));
   const submit=e.submitter||f.querySelector('button');submit.disabled=true;
   try {
@@ -222,18 +274,29 @@ document.onsubmit=async e=>{
       if(action==='prepare') location.hash='suite';
       if(action==='send') suite=null;
       if(action==='job') location.hash='orders';
+      if(/^switch/.test(action)) location.hash='assets';
     }
     await load();
     const saved=action==='job'?s?.jobs.findLast(j=>j.kind==='Repair'):action==='update'?s?.jobs.find(j=>j.id===p.job):null;
     const concerns=saved?unqualified(saved):[];
-    if(action!=='login') message(action==='send'?'Task sent. Refresh Workflow for current status.':
+    const undone=action==='switchUndo'?s?.switches.findLast(x=>x.undone && x.id===p.id):null;
+    if(action==='switchImport') imported();
+    if(undone) tell({undone:true});
+    if(action!=='login') message(action==='switchImport'?'Imported. Go back to the guide to compare the totals with your old system.':
+      undone?'Import undone. '+count(undone.removed,'record')+' removed.'+(undone.kept.length?' Used or changed since, so kept: '+undone.kept.slice(0,10).join(', ')+(undone.kept.length>10?' and '+(undone.kept.length-10)+' more':'')+'.':''):
+      action==='send'?'Task sent. Refresh Workflow for current status.':
       concerns.length?'Saved. Check training for '+saved.tech+': '+concerns.map(c=>c.name+' ('+c.text+')').join(', ')+'.':'Saved.');
-  } catch(err){message(err.message);}
+  } catch(err){
+    message(err.message);
+    // Someone else saved something first, so show what an import would do now.
+    if(/^switch/.test(action)) {await load().catch(()=>{});message(err.message);}
+  }
   finally {submit.disabled=false;}
 };
 document.onclick=async e=>{
   try {
     if(e.target.id==='print') window.print();
+    if(e.target.id==='totals') {imported();message('Go back to the guide to compare the totals with your old system.');}
     if(e.target.id==='logout'){window.suiteDrafts?.stop();await api('logout',{});location.reload();}
     if(e.target.id==='refresh'){
       suite=null;render();message('Checking Workflow…');

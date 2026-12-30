@@ -1,13 +1,13 @@
 // The Switch to B.A.R.T.A guide. Files are read and checked in this page only. Each app is then opened in its own
 // window, where the person signed in there reviews the lists and decides. This page can't import anything itself.
 import { readFile } from './switch-files.js';
-import { asOf, batches, check, compare, dateStyle, kinds, match, missing, order, recognize, sayDay, stamp } from './switch-model.js';
+import { asOf, batches, check, compare, dateStyle, dated, kinds, match, missing, order, recognize, sayDay, stamp } from './switch-model.js';
 import { systems } from './switch-systems.js';
 
 const steps = ['Pick your software', 'Add your files', 'Match the columns', 'Preview', 'Practice', 'Import', 'Compare', 'Switch'];
 const checks = ['Stock has been counted', 'Everyone who needs B.A.R.T.A can sign in', 'Your accountant has seen the comparison', 'The old system will stay open to read'];
-const names = { sales: 'Sales', purchasing: 'Purchasing Manager', accounting: 'Accounting' };
-const holds = { sales: 'Customers, to fill in quotes', purchasing: 'Suppliers, items and stock', accounting: 'Customers, suppliers and opening balances' };
+const names = { sales: 'Sales', purchasing: 'Purchasing Manager', accounting: 'Accounting', maintenance: 'Maintenance' };
+const holds = { sales: 'Customers, to fill in quotes', purchasing: 'Suppliers, items and stock', accounting: 'Customers, suppliers and opening balances', maintenance: 'Machines and spare parts' };
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const box = document.querySelector('#step');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -56,7 +56,7 @@ const views = {
     ${past.length ? `<div class="notice"><strong>${esc(past.map(f => f.name).join(', '))} ${past.length > 1 ? 'hold' : 'holds'} past transactions, so nothing from ${past.length > 1 ? 'them' : 'it'} is used.</strong> B.A.R.T.A starts from your lists and from what each account held on one day. Keep this file with your old records, and export these instead:<ul>${state.system.steps.slice(state.system.link ? 1 : 0).map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>` : ''}
     ${used().length ? `<div class="fields"><label>The reports are as of the end of<input type="date" data-do="date" max="${today()}" value="${state.date ?? ''}"></label>
       <label>Dates look like<select data-do="style"><option value="MDY" ${style() === 'MDY' ? 'selected' : ''}>12/31/2026 (month first)</option><option value="DMY" ${style() === 'DMY' ? 'selected' : ''}>31/12/2026 (day first)</option></select></label></div>
-      ${!guess.sure && used().some(f => ['invoices', 'bills'].includes(f.kind)) ? '<p class="dim">Check the date order. These files alone don’t settle it.</p>' : ''}` : ''}
+      ${!guess.sure && used().some(f => dated.includes(f.kind)) ? '<p class="dim">Check the date order. These files alone don’t settle it.</p>' : ''}` : ''}
     ${days.length > 1 || days.length && state.date && days[0] !== state.date ? `<p class="alert" role="alert">Your reports say they are as of ${days.sort().map(sayDay).join(' and ')}. Every report should be for the same day, and that day should be the one above.</p>` : days.length ? '<p class="dim">The day was read from your reports.</p>' : ''}
     <div class="foot">${button('back', 'Back')}${button('next', 'Check the columns', 'primary', ready ? '' : 'disabled')}${used().length && !state.date ? '<span class="dim">Enter the day of the reports to go on.</span>' : ''}</div>`;
   },

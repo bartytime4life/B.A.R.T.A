@@ -1,4 +1,4 @@
-// Goes through the Switch to B.A.R.T.A guide in a browser with the made-up workshop and the practice copies of all three apps.
+// Goes through the Switch to B.A.R.T.A guide in a browser with the made-up workshop and the practice copies of the apps.
 // Needs playwright-core or playwright, and BARTA_PYTHON as in suite-smoke.mjs. SHOTS=folder saves pictures.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Supervisor } from '../lib/supervisor.mjs';
 import { buildServer } from '../server.mjs';
+import * as plant from './fixtures/plant.mjs';
 import { answers, date, files } from './fixtures/workshop.mjs';
 
 const need = createRequire(import.meta.url);
@@ -162,6 +163,44 @@ try {
   await page.getByText('Practice first').waitFor();
   assert.equal(await page.getByText('Imported', { exact: true }).count(), 0);
   console.log('✓ a window with the old lists can’t report for the new ones');
+
+  // Machines and spare parts, on their own.
+  await page.goto(`http://127.0.0.1:${server.address().port}/switch.html`);
+  await page.locator('[data-id=sheets]').click();
+  await next();
+  await page.locator('#pick').setInputFiles(Object.entries(plant.files()).map(([name, buffer]) => ({ name, buffer, mimeType: '' })));
+  await page.getByText('Spare parts.csv').waitFor();
+  await page.locator('[data-do=date]').fill(plant.date);
+  await page.locator('[data-do=date]').dispatchEvent('change');
+  await next();
+  await next();
+  await page.getByText('6 things need your answer').waitFor();
+  await shot('6-machines-preview');
+  for (let left = 6; left; left--) {
+    await page.locator('.card .answers button').first().click();
+    await page.waitForFunction(n => document.querySelectorAll('.card').length < n, left);
+  }
+  await next();
+  await page.locator('[data-do=practice]').click();
+  const works = await open('maintenance');
+  await works.getByText('Check before importing').waitFor();
+  await shot('6-maintenance', works);
+  await works.getByRole('button', { name: 'Import these' }).click();
+  await page.getByText('How it came out').waitFor();
+  await works.getByText('Imported. Go back to the guide').waitFor();
+  await shot('6-machines', works);
+  await page.getByText('All 5 comparisons matched.', { exact: false }).waitFor();
+  await page.locator('[data-do=send][data-app=maintenance]').click();
+  await works.getByText('Everything is already here').waitFor();
+  await works.getByRole('button', { name: 'Send the totals to the guide' }).click();
+  await works.getByText('Go back to the guide').waitFor();
+  await page.getByText('All 5 comparisons matched.', { exact: false }).waitFor();
+  await works.goto(works.url().replace(/#.*/, '#parts'));
+  await works.getByRole('link', { name: 'Undo the last import' }).click();
+  await works.getByRole('button', { name: 'Undo this import' }).click();
+  await works.getByText('Import undone. 9 records removed.').waitFor();
+  assert.deepEqual(await works.evaluate(() => fetch('/state').then(r => r.json()).then(s => [s.assets, s.jobs, s.parts])), [[], [], []]);
+  console.log('✓ machines and spare parts go into Maintenance and out again');
   assert.deepEqual(errors.filter(e => !/409/.test(e)), []);
   console.log('PASS • The workshop went through the guide and the practice copies.');
 } finally {

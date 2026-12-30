@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { apply, initial } from '../../apps/purchasing-manager/workflow.mjs';
+import { apply as maintain, empty } from '../../apps/Maintenance/model.mjs';
 import { Customers, signature } from '../../apps/Sales/lib/customers.mjs';
 import { practiceApps } from '../lib/practice.mjs';
 import { csv as parse, readFile } from '../public/switch-files.js';
@@ -10,6 +11,7 @@ import { asOf, batches, cents, check, compare, dateStyle, day, match, recognize 
 import { systems } from '../public/switch-systems.js';
 import { buildServer } from '../server.mjs';
 import { answers, csv, date, files, mistakes, truth, workbook, zip } from './fixtures/workshop.mjs';
+import * as plant from './fixtures/plant.mjs';
 import * as riverbend from './fixtures/riverbend.mjs';
 
 async function load(given = files()) {
@@ -185,7 +187,7 @@ test('the server gives out the guide and starts only the practice copies', async
   assert.deepEqual(calls, []);
   assert.equal((await fetch(at + '/api/practice/start', { method: 'POST', headers: { Origin: at } })).status, 200);
   assert.deepEqual(calls, ['start']);
-  assert.deepEqual(practiceApps.map(a => a.sample.port), [4363, 4322, 8771]);
+  assert.deepEqual(practiceApps.map(a => a.sample.port), [4363, 4322, 8771, 4391]);
 });
 
 test('an account called Payroll or Wages does not make a file private, and pay files still are', () => {
@@ -275,4 +277,64 @@ test('ambiguous branches need a decision and a combined supplier keeps its alias
   const questions = result.open.filter(q => q.group === 'items:supplier');
   assert.equal(questions.length, 1);
   assert.ok(!questions[0].choices.some(c => c.id === 'close'));
+});
+
+test('machines and spare parts are recognized, and every planted mistake is asked about', async () => {
+  const list = await load(plant.files());
+  assert.deepEqual(list.map(f => f.kind), ['machines', 'spares']);
+  assert.deepEqual(dateStyle(list), { style: 'MDY', sure: true });
+  const { open } = check(list, {}, { date: plant.date });
+  assert.deepEqual(open.map(q => q.group).sort(), Object.keys(plant.answers).sort());
+  // Stock to sell or build with still goes to Purchasing, and a trial balance with “Equipment” in it stays one.
+  const kind = (name, rows) => recognize({ name, sheet: '', rows }).kind;
+  assert.equal(kind('Items.csv', [['SKU', 'Name', 'Qty on hand', 'Unit cost'], ['A', 'Part', '1', '2']]), 'items');
+  assert.equal(kind('Trial balance.csv', [['Account', 'Debit', 'Credit'], ['Machines', '1', ''], ['Equipment', '', '1']]), 'accounts');
+});
+
+test('how often a machine is serviced is read in the words people use, and unclear ones are asked', async () => {
+  const every = async (value, heading = 'Frequency') => {
+    const { lists, open } = check(await sheet('Machines.csv', [['Asset tag', 'Machine', 'Area', 'Task', heading, 'Next service'], ['M-1', 'Lathe', 'Shop', 'Oil', value, '2027-01-04']]), {}, { date: plant.date });
+    return open.length ? 'asked' : Number(lists.machines[0].interval);
+  };
+  for (const [value, days] of [['90', 90], ['90 days', 90], ['Every 3 months', 90], ['Quarterly', 90], ['every year', 365], ['Semi-annual', 182], ['250 hours', 'asked'], ['Bimonthly', 'asked'], ['days', 'asked'], ['0', 'asked'], ['', 'asked']]) assert.equal(await every(value), days, value);
+  assert.equal(await every('6', 'Interval (months)'), 180);
+});
+
+test('Maintenance takes the lists, a second import adds nothing, newer files keep corrections, and undo keeps what was used', async () => {
+  const list = await load(plant.files()), result = check(list, plant.answers, { date: plant.date }), batch = batches(result, 'Spreadsheets', plant.date);
+  assert.deepEqual(result.open, []);
+  assert.deepEqual(Object.keys(batch).filter(app => batch[app]), ['maintenance']);
+  const s = empty(), before = structuredClone(s), today = '2026-12-01', act = p => maintain(s, p, 'Pat', today);
+  const held = () => ({ maintenance: { machines: s.assets.map(a => ({ id: a.id, next: a.next })), parts: s.parts.map(b => ({ id: b.id, qty: b.qty, cents: b.qty * b.price })) } });
+  act({ action: 'switchImport', ...batch.maintenance });
+  const rows = compare(result, held());
+  assert.deepEqual(rows.map(r => [r.name, r.now, r.good]), [['Machines', '5', true], ['Next service dates', '5', true], ['Spare parts', '4', true], ['Spare parts in stock', '27', true], ['Value of spare parts', '$512.10', true]]);
+  assert.equal(new Set(s.assets.map(a => `${a.x},${a.y}`)).size, 5);
+  assert.deepEqual(s.jobs.map(j => [j.asset, j.kind, j.due]), [['PRESS-1', 'PM', '2026-11-20'], ['VAN', 'PM', '2026-12-04']]);
+  act({ action: 'switchImport', ...batch.maintenance });
+  assert.deepEqual([s.assets.length, s.parts.length, s.jobs.length, s.switches.length], [5, 4, 2, 1]);
+
+  // Newer files: one date moved on in the old system, one part was used here in the meantime.
+  act({ action: 'receive', part: 'BR-6205', qty: 2, ref: 'R1' });
+  const newer = structuredClone(batch.maintenance);
+  newer.machines.find(m => m.id === 'PRESS-1').next = '2027-02-18';
+  act({ action: 'switchImport', ...newer });
+  assert.equal(s.assets.find(a => a.id === 'PRESS-1').next, '2027-02-18');
+  assert.deepEqual(s.jobs.map(j => j.asset), ['VAN']);
+  assert.equal(s.parts.find(b => b.id === 'BR-6205').qty, 8);
+  assert.throws(() => act({ action: 'switchUndo', id: 1 }), /no such import/);
+  act({ action: 'switchUndo', id: 2 });
+  assert.equal(s.assets.find(a => a.id === 'PRESS-1').next, '2026-11-20');
+  assert.deepEqual(s.jobs.map(j => j.id), ['WO-0002', 'WO-0003']);
+  act({ action: 'update', job: 'WO-0002', tech: 'Lee', status: 'In progress', ref: '' });
+  act({ action: 'switchUndo', id: 1 });
+  assert.deepEqual([s.assets.map(a => a.id), s.parts.map(b => b.id), s.jobs.map(j => j.id)], [['VAN'], ['BR-6205'], ['WO-0002']]);
+  assert.deepEqual(s.switches[0].kept, ['VAN', 'BR-6205']);
+
+  const clean = structuredClone(before);
+  maintain(clean, { action: 'switchImport', ...batch.maintenance }, 'Pat', today);
+  maintain(clean, { action: 'switchUndo', id: 1 }, 'Pat', today);
+  assert.deepEqual([clean.assets, clean.jobs, clean.parts], [[], [], []]);
+  for (const wrong of [{ machines: [{ ...batch.maintenance.machines[0], next: '2026-02-30' }] }, { parts: [{ ...batch.maintenance.parts[0], qty: -1 }] }, { parts: [batch.maintenance.parts[0], batch.maintenance.parts[0]] }])
+    assert.throws(() => maintain(structuredClone(before), { action: 'switchImport', ...wrong }, 'Pat', today));
 });

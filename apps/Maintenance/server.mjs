@@ -26,15 +26,16 @@ function label(url) {
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 '+(n+8)+' '+(n+8)+'" shape-rendering="crispEdges"><rect x="-4" y="-4" width="100%" height="100%" fill="white"/><path d="'+path+'"/></svg>';
 }
 const files={'/qwen.js':['qwen.js','text/javascript'],'/qwen.css':['qwen.css','text/css'],
-  '/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css']};
+  '/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css'],
+  '/switching.mjs':['switching.mjs','text/javascript']};
 const digest=v=>createHash('sha256').update(v).digest();
 
-function openLocal(env,demo) {
+function openLocal(env,demo,practice) {
   const home=env.CMMS_HOME||join(homedir(),'.maintenance-desk');
   if(!demo) mkdirSync(home,{recursive:true,mode:0o700});
   const db=new DatabaseSync(demo?':memory:':join(home,'desk.sqlite'));
   db.exec('CREATE TABLE IF NOT EXISTS desk (id INTEGER PRIMARY KEY, rev INTEGER NOT NULL, data TEXT NOT NULL)');
-  db.prepare('INSERT OR IGNORE INTO desk VALUES(1,0,?)').run(JSON.stringify(demo?sample(today(env)):empty()));
+  db.prepare('INSERT OR IGNORE INTO desk VALUES(1,0,?)').run(JSON.stringify(demo && !practice?sample(today(env)):empty()));
   return {
     load() {
       const {rev,data}=db.prepare('SELECT * FROM desk WHERE id=1').get();
@@ -57,7 +58,8 @@ function pin(env,s) {
 const stale='Records changed. Refresh before trying again.';
 
 // `web` is the desk of a copy on a web host. See start().
-export function build(env,demo=false,web=null) {
+// practice is an empty copy that keeps nothing, to try an import from the Switch to B.A.R.T.A guide.
+export function build(env,demo=false,web=null,practice=false) {
   const origin=demo?null:env.CMMS_ORIGIN;
   if(origin) check(new URL(origin).origin===origin && origin.startsWith('https://'),'Use a private HTTPS origin.');
   if(env.CMMS_MODEL) check(!/cloud/i.test(env.CMMS_MODEL),'Choose an installed local model.');
@@ -65,7 +67,7 @@ export function build(env,demo=false,web=null) {
   if(!demo) check(Object.keys(users).length && Object.entries(users).every(([k,v])=>
     /^[\w.-]{2,36}$/.test(k) && typeof v==='string' && v.length>=14),'Set CMMS_USERS with passwords of 14+ characters.');
   const day=()=>today(env);
-  const desk=web||openLocal(env,demo);
+  const desk=web||openLocal(env,demo,practice);
   if(!web && !demo) {
     try {
       const {s,rev}=desk.load();
@@ -85,7 +87,7 @@ export function build(env,demo=false,web=null) {
       check(left>1,stale);
     }
   }
-  const learners=demo?sampleTraining(day()):training(env);
+  const learners=practice?null:demo?sampleTraining(day()):training(env);
   const sessions=new Map(), sending=new Set();
   let attempts=0,windowEnd=0;
   const secure=!!web||!!origin;
@@ -111,15 +113,17 @@ export function build(env,demo=false,web=null) {
         const [file,type]=files[route];
         return send(readFileSync(new URL('./'+file,import.meta.url)),200,type);
       }
+      const key=req.headers.cookie?.split(/; */).find(v=>v.startsWith(cookie+'='))?.slice(cookie.length+1);
+      // Only someone signed in can send a whole list.
+      const most=route==='/change' && (demo || sessions.get(key)?.until>=Date.now())?4000000:10000;
       let p={};
       if(post && route!=='/api/suite-drafts') {
         let raw='';
         req.setEncoding('utf8');
-        for await(const chunk of req) {raw+=chunk;check(raw.length<10000,'Request too large.');}
+        for await(const chunk of req) {raw+=chunk;check(raw.length<most,'Request too large.');}
         try {p=JSON.parse(raw);} catch {throw Error('Invalid JSON.');}
         check(p && typeof p==='object' && !Array.isArray(p));
       }
-      const key=req.headers.cookie?.split(/; */).find(v=>v.startsWith(cookie+'='))?.slice(cookie.length+1);
       const now=Date.now();
       for(const [id,v] of sessions) if(v.until<now) sessions.delete(id);
       if(post && !demo && route==='/login') {
@@ -150,7 +154,7 @@ export function build(env,demo=false,web=null) {
           jobs:s.jobs.map(j=>!j.done && needs.get(j.asset).length?{...j,checks:checks(j,needs.get(j.asset),data,today)}:j),
           training:data && {issue:data.issue,source:data.source,courses:data.courses?.filter(c=>!c.archived),
             people:data.people?.filter(p=>!p.archived).map(p=>p.name)},
-          rev,today,actor,demo,canReport,ai:!!env.CMMS_MODEL,wf:!demo && !!env.WF_URL});
+          rev,today,actor,demo,practice,canReport,ai:!!env.CMMS_MODEL,wf:!demo && !!env.WF_URL});
       }
       const {s,rev}=await load();
       // Drafts are files beside the Central backups, which a web host doesn't have.
@@ -208,7 +212,7 @@ export function build(env,demo=false,web=null) {
   return server;
 }
 async function start(env) {
-  const demo=process.argv.includes('--demo');
+  const practice=process.argv.includes('--practice'),demo=practice || process.argv.includes('--demo');
   // Web hosts such as GoDaddy set DB_HOST and PORT. A copy on your own computer has neither.
   if(!demo && env.DB_HOST) {
     const web=await openWeb(connection());
@@ -217,16 +221,18 @@ async function start(env) {
     build(env,false,web).listen(Number(env.PORT||4388),'0.0.0.0',()=>console.log('Maintenance is running with its records in MySQL.'));
     return;
   }
-  const port=demo ? Number(env.BARTA_NETWORK_ID ? env.CMMS_PORT||4389 : 4389) : Number(env.CMMS_PORT||4388);
+  const port=practice?4391:demo ? Number(env.BARTA_NETWORK_ID ? env.CMMS_PORT||4389 : 4389) : Number(env.CMMS_PORT||4388);
   if(!demo) env.CMMS_HOME=resolve(env.CMMS_HOME||join(homedir(),'.maintenance-desk'));
-  const server=build(env,demo);
+  const server=build(env,demo,null,practice);
   if(!demo) watchUpdates('Maintenance')(server);
   server.listen(port,'127.0.0.1',()=>{
     if(!demo) requestStartupBackup();
-    console.log(demo?'Temporary sample':'Maintenance',
+    console.log(practice?'Practice copy':demo?'Temporary sample':'Maintenance',
       !demo && env.CMMS_ORIGIN||'http://127.0.0.1:'+server.address().port);
     if(!demo && env.PORT) console.log('Only this computer can open it. On a web host, turn on the MySQL database.');
   });
+  // B.A.R.T.A holds the other end of a practice copy. Once it is gone, the copy goes too.
+  if(process.argv.includes('--tied')) process.stdin.on('close',()=>process.exit()).resume();
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   process.umask(0o077);
