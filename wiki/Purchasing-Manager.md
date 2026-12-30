@@ -4,6 +4,9 @@
 
 **Ask for goods, get approval, order them and keep the stock right.**
 
+> [!TIP]
+> Someone else has to approve each request. If you work alone, open **Settings → Edit rules** and let Admins approve their own.
+
 <img src="../docs/images/screens/purchasing-home.webp" width="100%" alt="Purchasing overview with spending, open orders and a list that needs attention">
 
 ## What you can do

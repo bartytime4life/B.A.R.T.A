@@ -100,7 +100,7 @@ export function insightViews({customers,value},{money,esc,icon,date}) {
   }
   const dispatch=o=>`<button class="dispatch" data-order="${o.id}">
     <span class="between"><b>${esc(o.customer)}</b><span class="link">${o.id} ${icon('right')}</span></span>
-    ${o.review||!o.signals.length?'<small>Check records · balance unavailable</small>':o.signals.map(s=>{
+    ${o.awaiting?'<small>Demand Desk is adding this order</small>':o.review||!o.signals.length?'<small>Check records · balance unavailable</small>':o.signals.map(s=>{
       const b=s.balance;
       return `<span class="line-name">${esc(s.item)} · ${s.qty} ordered</span>
         ${b?`${lineProgress(s)}<span class="between wrap"><small>${s.fulfilledQty} fulfilled · ${b.unconfirmed} awaiting Desk · ${b.packed} packed${b.applied?' · '+b.applied+' returned':''}</small><b>${b.remaining} remaining</b></span>`:
