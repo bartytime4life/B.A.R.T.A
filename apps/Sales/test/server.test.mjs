@@ -277,8 +277,16 @@ test('a manager can bring in customers, bring them again, correct one and take t
   assert.deepEqual(next.change, ['Ash Farm: email ash@example.com becomes new@example.com']);
   await bring(newer);
 
+  // A wrong detail that someone cleared doesn't come back with the same list.
+  const ash = (await held()).find(c => c.name === 'Ash Farm');
+  await clerk('/api/customers', { action:'correct', id:ash.ownId, was:ash.own, ...ash.own, email:'' });
+  assert.deepEqual((await plan(newer)).change, []);
+  await clerk('/api/customers', { action:'correct', id:ash.ownId, was:{ ...ash.own, email:'' }, ...ash.own });
+  // Every address that is accepted here fits on a quote.
+  await boss('/api/customers', { action:'plan', source:'x', customers:[row('Elm', { address:'x'.repeat(301) })] }, 400);
+
   // An order for a customer that only Sales knows keeps that customer through an undo.
-  await clerk('/api/orders', { ...quote, customer:'Dune Ltd' });
+  await clerk('/api/orders', { ...quote, customer:'Dune Ltd', shipTo:'x'.repeat(300) });
   assert.deepEqual((await boss('/api/customers', { action:'undo', number:2 })).body, { removed:0, kept:['Dune Ltd'] });
   assert.equal((await held()).find(c => c.name === 'Ash Farm').email, 'ash@example.com');
   await boss('/api/customers', { action:'undo', number:2 }, 409);
