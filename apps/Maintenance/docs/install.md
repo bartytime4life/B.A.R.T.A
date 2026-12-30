@@ -71,8 +71,8 @@ Open [http://127.0.0.1:4388/](http://127.0.0.1:4388/). There is no automatic bac
 
 ## Set up your plant
 
-1. **Equipment > Register equipment.** Give each machine a tag, a name, an area, a position on the map from 3 to 97, a service task, how often it repeats and the next date. The vibration limit is a whole number in mm/s. Take it from the manufacturer or a qualified person.
-2. **Parts > Add stock item.** Enter what is on the shelf, the minimum and the unit cost **in cents**, so $18.50 is `1850`.
+1. **Equipment > Register equipment.** Give each machine a tag, a name, an area, a position on the map from 3 to 97, a service task, how often it repeats and the next date. If the machine has a vibration limit, enter it as a whole number in mm/s, from the manufacturer or a qualified person. Otherwise leave it empty.
+2. **Parts > Add stock item.** Enter what is on the shelf, the minimum and the unit cost in dollars, such as `18.50`.
 3. **Work orders > New order.** Add the work already waiting.
 4. Check the time zone if you aren't on US Central time. [Settings](settings.md) has it.
 

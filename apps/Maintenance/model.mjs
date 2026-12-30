@@ -25,6 +25,7 @@ export function forecast(a) {
   const r=a.readings.slice(-3);
   if(!r.length) return null;
   const last=r.at(-1);
+  if(!a.limit) return null;
   if(last.value>=a.limit) return last.day;
   if(r.length<3 || !(r[0].value<r[1].value && r[1].value<last.value)) return null;
   const span=(Date.parse(last.day)-Date.parse(r[0].day))/86400000;
@@ -47,6 +48,8 @@ function schedule(s,a,today) {
       job(s,a,kind,due,title,'Unassigned');
   }
 }
+// Most machines have no vibration limit. Without one, readings are kept and nothing is estimated.
+const vibration=x=>x===undefined||x===null?null:num(x,1,100000);
 function priority(value='Normal') {
   check(['Urgent','High','Normal'].includes(value),'Choose a valid priority.');
   return value;
@@ -80,10 +83,12 @@ export function apply(s,p,actor,today) {
     case 'asset':
       check(!s.assets.some(x=>x.id===id()),'Asset already exists.');
       s.assets.push({id:id(),name:str(p.name),zone:str(p.zone),...point(),plan:str(p.plan),
-        next:date(p.next),interval:num(p.interval,1,3650),limit:num(p.limit,1,100000),readings:[]});
+        next:date(p.next),interval:num(p.interval,1,3650),limit:vibration(p.limit),readings:[]});
       break;
     case 'move':
       check(a); Object.assign(a,point(),{zone:str(p.zone)}); break;
+    case 'limit':
+      check(a);a.limit=vibration(p.limit);break;
     case 'needs':
       check(a && Array.isArray(p.needs) && p.needs.length<=20,'Choose up to 20 qualifications.');
       a.needs=p.needs.map(({id,name,source})=>({id:num(id,1),name:str(name),source}));break;

@@ -23,7 +23,7 @@
 | **Check stock and open work order.** | There isn't enough stock, or the order is finished |
 | **Receipt already recorded for this part.** | This delivery was counted before. If it is a different one, use its own reference |
 | **Use a later reading date through today.** | Readings go in date order, one a day, and not in the future |
-| **Check the submitted values.** | A field is out of range. Costs and labor are whole cents, readings whole numbers, map positions 3 to 97 |
+| **Check the submitted values.** | A field is out of range. Readings are whole numbers, map positions 3 to 97 |
 | A service order hasn't appeared | It opens seven days ahead, when someone opens or refreshes the app |
 | The day is wrong | Set [`CMMS_ZONE`](settings.md) |
 

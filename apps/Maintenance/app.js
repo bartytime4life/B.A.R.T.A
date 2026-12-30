@@ -10,10 +10,11 @@ const tag=(v,w=false)=>`<span class="tag ${w?'warn':''}">${esc(v)}</span>`;
 const link=(path,text)=>`<a href="#${esc(path)}">${esc(text)}</a>`;
 const heading=(title,sub,extra='')=>`<div class="heading"><div><div class="eyebrow">${esc(sub)}</div><h1>${esc(title)}</h1></div>${extra}</div>`;
 const box=(name,body)=>`<section><h2>${esc(name)}</h2>${body||'<small>No records yet.</small>'}</section>`;
-const fold=(name,body)=>`<details><summary>${esc(name)}</summary>${body}</details>`;
+const fold=(name,body,open=false)=>`<details ${open?'open':''}><summary>${esc(name)}</summary>${body}</details>`;
 const metrics=items=>'<div class="metrics">'+items.map(([title,value])=>`<div class="metric"><small>${title}</small><b>${esc(value)}</b></div>`).join('')+'</div>';
 const field=(key,label,type='text',value='',attrs='')=>`<label>${label}<input name="${key}" type="${type}" value="${esc(value)}" ${attrs} ${attrs.includes('optional')?'':'required'}></label>`;
 const num=(key,label,v='',min=0)=>field(key,label,'number',v,'min="'+min+'"');
+const money=(key,label,cents)=>field(key,label,'number',cents===undefined?'':(cents/100).toFixed(2),'min="0" step="0.01"');
 const pick=(key,label,items,value)=>`<label>${label}<select required name="${key}">${items.map(([id,text])=>`<option value="${esc(id)}" ${id===value?'selected':''}>${esc(text)}</option>`).join('')}</select></label>`;
 const hidden=(name,v)=>`<input type="hidden" name="${name}" value="${esc(v)}">`;
 const form=(action,body,button)=>`<form data-action="${action}">${body}<button>${button}</button></form>`;
@@ -56,7 +57,7 @@ function dashboard() {
 function assets() {
   return heading('Equipment','Asset register')+fold('Register equipment',form('asset',
     field('id','Asset tag')+field('name','Name')+coords()+field('plan','PM task')+num('interval','Repeat every (days)',30,1)+
-    field('next','Next PM','date',s.today)+num('limit','Site vibration limit (mm/s)','',1),'Register'))+
+    field('next','Next PM','date',s.today)+field('limit','Vibration limit (mm/s), if it has one','number','','min="1" optional'),'Register'),!s.assets.length)+
     `<div class="split space">${box('Floor plan',floor())}${box('Equipment list',s.assets.map(a=>
       row(link('asset/'+a.id,a.name),a.id+' · '+a.zone+' · PM '+a.next)).join(''))}</div>`;
 }
@@ -76,9 +77,10 @@ function equipment(a) {
   return heading(a.name,a.id+' / '+a.zone,link('assets','All equipment'))+
     `<div class="split"><div>${box('Service plan',row(esc(a.plan),'Every '+a.interval+' days',tag(a.next))+fold('Move equipment',form('move',key+coords(a),'Save location')))}
     ${qualifications(a)}
-    ${box('Vibration · mm/s',row('Site limit '+a.limit,'Estimate uses the last three rising daily observations.',tag(a.predicted?'Review by '+a.predicted:'No projection',!!a.predicted))+
-      a.readings.slice(-5).map(r=>row(r.day,'',tag(r.value,r.value>=a.limit))).join('')+
-      form('reading',key+field('day','Reading date','date',s.today)+num('value','Whole mm/s'),'Record'))}
+    ${box('Vibration · mm/s',(a.limit?row('Site limit '+a.limit,'Estimate uses the last three rising daily observations.',tag(a.predicted?'Review by '+a.predicted:'No projection',!!a.predicted)):row('No limit set','Readings are kept. Set a limit to get a review date.'))+
+      a.readings.slice(-5).map(r=>row(r.day,'',tag(r.value,!!a.limit&&r.value>=a.limit))).join('')+
+      form('reading',key+field('day','Reading date','date',s.today)+num('value','Whole mm/s'),'Record')+
+      '<br>'+fold(a.limit?'Change the limit':'Set a limit',form('limit',key+field('limit','Vibration limit (mm/s)','number',a.limit,'min="1" optional')+'<small>From the manufacturer or a qualified person. Leave it empty for no limit.</small>','Save limit')))}
     ${s.canReport || a.unavailable ? box('Production availability',
       tag(a.unavailable?'Unavailable':'No open outage',!!a.unavailable)+
       (s.canReport?form('availability',key+hidden('down',a.unavailable?'no':'yes')+
@@ -96,7 +98,7 @@ function order(j) {
       form('update',key+priorityField(j.priority)+techField('Assigned to',j.tech)+pick('status','Status',['Open','In progress','Waiting','Complete'].map(x=>[x,x]),j.status)+
       field('ref','Suite record ID','text',j.ref,'optional')+
       '<small class="wide">To complete, record the repair, downtime and labor cost.</small>'+
-      field('note','Repair notes','text',j.note,'optional maxlength="800"')+num('minutes','Downtime (minutes)',j.minutes)+num('labor','Labor (USD cents)',j.labor),'Save order'))}
+      field('note','Repair notes','text',j.note,'optional maxlength="800"')+num('minutes','Downtime (minutes)',j.minutes)+money('laborUsd','Labor so far ($)',j.labor),'Save order'))}
     ${box('Parts and labor',j.used.map(u=>row(esc(u.part),'Qty '+u.qty,usd(u.qty*u.price))).join('')+
       row('Labor','',usd(j.labor))+row('<strong>Total</strong>','',usd(cost(j)))+
       (j.done?'':s.parts.length?form('issue',key+pick('part','Part',s.parts.map(b=>[b.id,b.name+' · '+b.qty]))+num('qty','Quantity',1,1),'Issue part'):link('parts','Add stock')))}</div>
@@ -108,7 +110,7 @@ function order(j) {
 }
 function inventory() {
   return heading('Spare parts','Inventory')+fold('Add stock item',form('part',field('id','SKU')+field('name','Description')+
-    num('qty','On hand')+num('min','Minimum')+num('price','Unit cost (USD cents)'),'Add item'))+
+    num('qty','On hand')+num('min','Minimum')+money('priceUsd','Unit cost ($)'),'Add item'))+
     '<div class="grid space">'+s.parts.map(b=>`<div>${box(b.name,row(esc(b.id),'Min '+b.min+' · '+usd(b.price)+' each',tag(b.qty+' available',b.qty<=b.min))+
     fold('Record receipt',form('receive',hidden('part',b.id)+num('qty','Quantity',1,1)+field('ref','Receipt reference'),'Receive'))+
     (b.qty<=b.min?form('prepare',hidden('part',b.id)+hidden('app','purchasing'),'Prepare purchasing review'):''))}</div>`).join('')+'</div>';
@@ -202,6 +204,8 @@ document.onsubmit=async e=>{
   e.preventDefault();message();
   const f=e.target,action=f.dataset.action,p=Object.fromEntries(new FormData(f));
   for(const el of f.querySelectorAll('[type=number]')) p[el.name]=el.valueAsNumber;
+  // People type dollars. Money is kept in whole cents.
+  for(const [typed,kept] of [['laborUsd','labor'],['priceUsd','price']]) if(typed in p) {p[kept]=Math.round(p[typed]*100);delete p[typed];}
   if(action==='availability') p.down=p.down==='yes';
   if(action==='needs') p.courses=[...f.querySelectorAll('[name=courses]:checked')].map(x=>Number(x.value));
   const submit=e.submitter||f.querySelector('button');submit.disabled=true;

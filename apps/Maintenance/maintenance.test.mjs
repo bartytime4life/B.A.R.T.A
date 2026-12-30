@@ -41,6 +41,21 @@ test('rising observations create one review and flat observations have no projec
   a.readings[2].value=10;
   assert.equal(forecast(a),day);
 });
+test('a machine needs no vibration limit, and can get one later',()=>{
+  const s=sample(day),change=p=>apply(s,{asset:'VAN-1',...p},'Pat',day);
+  change({action:'asset',id:'VAN-1',name:'Delivery van',zone:'Yard',x:10,y:10,plan:'Oil change',interval:90,next:'2027-03-01',limit:null});
+  const van=s.assets.at(-1);
+  assert.equal(van.limit,null);
+  for(const [d,value] of [['2026-12-21',3],['2026-12-22',5],['2026-12-23',7]]) change({action:'reading',day:d,value});
+  assert.equal(forecast(van),null);
+  assert.equal(s.jobs.some(j=>j.asset==='VAN-1'),false);
+  change({action:'limit',limit:10});
+  assert.equal(forecast(van),'2026-12-25');
+  assert.equal(s.jobs.some(j=>j.asset==='VAN-1' && j.kind==='Trend'),true);
+  for(const limit of [0,1.5,'10']) assert.throws(()=>change({action:'limit',limit}));
+  change({action:'limit',limit:null});
+  assert.equal(van.limit,null);
+});
 test('issuing, closing and repeating PM',()=>{
   const s=sample(day),j=s.jobs[0];
   const change=p=>apply(s,{job:j.id,...p},'tech',day);
