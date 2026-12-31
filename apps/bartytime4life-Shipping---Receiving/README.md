@@ -178,7 +178,7 @@ npm ci && npm run test:browser    # drives the app in Chrome
 
 GitHub Actions runs the dock workflows and checks all six screens at 12 sizes in Chrome, Edge, Firefox and WebKit. To repeat one browser's full run locally, use `npm run test:browser -- firefox`. Choose `chrome`, `msedge`, `firefox` or `webkit`. Use an installed Chrome or Edge, or run `npx playwright install firefox webkit` for the Playwright builds. Phone and tablet checks use simulated touch input.
 
-The active Safari job uses the iPhone simulator with temporary sample records. Desktop Safari and iPad jobs are paused because of limited Mac runner availability. Run both locally before changing those layouts. The simulator checks forms and rendering. Physical gestures and the onscreen keyboard need separate testing.
+The Safari jobs for the Mac, iPhone and iPad are paused, because GitHub often has no free Mac. WebKit on Linux still runs, but it isn't Safari itself. Run all three locally before changing those layouts. The simulator uses temporary sample records and checks forms and rendering. Physical gestures and the onscreen keyboard need separate testing.
 
 On a Mac, run `npm ci`. For desktop, enable Safari automation once with `safaridriver --enable`, then run `npm run test:safari`. For mobile, run `node test/ios.mjs iPhone` or `node test/ios.mjs iPad`. These commands use the newest installed iOS Simulator runtime with an available device of the requested type. To use a real iPhone or iPad instead, run `node test/phone.mjs` on any computer and open the address it prints in Safari on the same Wi-Fi.
 
