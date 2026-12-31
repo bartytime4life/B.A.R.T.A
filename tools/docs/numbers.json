@@ -1,7 +1,7 @@
 {
- "counted_at": "b301d107cb68cbe06e0ee6de711368a901893f55",
- "counted_on": "2026-12-29",
- "commits": 1291,
+ "counted_at": "1a9bbf938dc25bb093b8d98804e6c28c38e19c13",
+ "counted_on": "2026-12-30",
+ "commits": 1392,
  "days": [
   {
    "label": "Dec 21",
@@ -47,27 +47,33 @@
   },
   {
    "label": "Dec 28",
-   "commits": 39,
+   "commits": 44,
    "title": "Builds 199 and 212",
    "about": "Both are published. Fixes follow for Payroll after a clock change, and for going back a Workflow version."
   },
   {
    "label": "Dec 29",
-   "commits": 2,
-   "title": "Backups on Linux",
-   "about": "The records backup runs on Linux too. Build 221 is prepared as a draft, with 212 still the published one."
+   "commits": 56,
+   "title": "Switch to B.A.R.T.A, and new documents",
+   "about": "A guide brings lists and opening balances in from other software. The records backup runs on Linux too. The wiki opens."
+  },
+  {
+   "label": "Dec 30",
+   "commits": 47,
+   "title": "A made-up business from first order to payday",
+   "about": "Its books balance. Build 322 waits as a draft, and Build 212 is still the published one."
   }
  ],
  "tests": [
   {
    "app": "Accounting",
-   "ran": 317,
+   "ran": 361,
    "skipped": 0
   },
   {
    "app": "Central Backup",
-   "ran": 96,
-   "skipped": 9
+   "ran": 107,
+   "skipped": 6
   },
   {
    "app": "Training",
@@ -81,27 +87,27 @@
   },
   {
    "app": "Maintenance",
-   "ran": 20,
+   "ran": 23,
    "skipped": 6
   },
   {
    "app": "Operations",
-   "ran": 127,
+   "ran": 129,
    "skipped": 0
   },
   {
    "app": "Payroll",
-   "ran": 46,
+   "ran": 48,
    "skipped": 1
   },
   {
    "app": "Sales",
-   "ran": 65,
+   "ran": 69,
    "skipped": 0
   },
   {
    "app": "Workflow",
-   "ran": 355,
+   "ran": 357,
    "skipped": 0
   },
   {
@@ -111,12 +117,12 @@
   },
   {
    "app": "Safety",
-   "ran": 28,
+   "ran": 31,
    "skipped": 1
   },
   {
    "app": "Launcher",
-   "ran": 30,
+   "ran": 79,
    "skipped": 0
   },
   {
@@ -131,70 +137,70 @@
   },
   {
    "app": "Purchasing",
-   "ran": 89,
+   "ran": 100,
    "skipped": 0
   }
  ],
  "code": [
   {
    "app": "Sales",
-   "lines": 5949
+   "lines": 6212
   },
   {
    "app": "Demand Desk",
-   "lines": 9581
+   "lines": 9620
   },
   {
    "app": "Purchasing",
-   "lines": 39657
+   "lines": 40196
   },
   {
    "app": "Shipping",
-   "lines": 7336
+   "lines": 7349
   },
   {
    "app": "Accounting",
-   "lines": 15700
+   "lines": 17144
   },
   {
    "app": "Product Support",
-   "lines": 3332
+   "lines": 3344
   },
   {
    "app": "Workflow",
-   "lines": 22034
+   "lines": 22153
   },
   {
    "app": "Operations",
-   "lines": 7116
+   "lines": 7205
   },
   {
    "app": "Maintenance",
-   "lines": 3672
+   "lines": 3881
   },
   {
    "app": "Safety",
-   "lines": 3191
+   "lines": 3381
   },
   {
    "app": "Training",
-   "lines": 4089
+   "lines": 4104
   },
   {
    "app": "Payroll",
-   "lines": 3151
+   "lines": 3445
   },
   {
    "app": "Employee Portal",
-   "lines": 4330
+   "lines": 4342
   },
   {
    "app": "Central Backup",
-   "lines": 6611
+   "lines": 6834
   },
   {
    "app": "Launcher",
-   "lines": 1466
+   "lines": 3124
   }
  ]
 }

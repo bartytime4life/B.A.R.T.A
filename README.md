@@ -127,7 +127,7 @@ The [step-by-step guide](wiki/Install-the-Suite.md) shows each screen's question
 ## Know before you rely on it
 
 - It is young: the first code dates from December 21, 2026. [Here is the timeline](docs/timeline.md).
-- [1,533 automatic tests](docs/testing.md) pass, but no outside audit has been done. [What is proven, and what isn't](docs/status.md).
+- [1,683 automatic tests](docs/testing.md) pass, but no outside audit has been done. [What is proven, and what isn't](docs/status.md).
 - US dollars only, and no single sign-on.
 - **Backups and databases are not encrypted.** Encrypt the disk. [Security and sign-in](docs/security.md).
 - Payroll does not move money or file taxes. [Its limits](apps/Payroll/docs/limits.md).
