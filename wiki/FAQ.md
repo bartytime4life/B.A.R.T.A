@@ -13,7 +13,7 @@ Yes. Each one works alone. Connect others later.
 No. Each app has its own accounts. The B.A.R.T.A page, IT Helpdesk, Marketing & Advertising and Operations have none.
 
 ### Can I bring my records from QuickBooks or a spreadsheet?
-Lists, stock and opening balances, yes. Past transactions, no. It has been tested with QuickBooks Online's sample company, and no business has switched with it yet. [Switch to B.A.R.T.A](Switch-to-BARTA.md)
+Lists, stock and opening balances, yes. Past transactions, no. It has been tested with QuickBooks Online's sample company, and no business has switched with it yet. The guide needs a build newer than 212. [Switch to B.A.R.T.A](Switch-to-BARTA.md)
 
 ### Can we use it on phones?
 Most apps, after someone sets up a private address. [Phones and other computers](Phones-and-Other-Computers.md)
@@ -38,6 +38,9 @@ No. The apps count in US dollars. Purchasing can hold exchange rates for supplie
 
 ### What if the computer breaks?
 You need a backup ZIP kept somewhere else. [Back up and recover](Back-Up-and-Recover.md)
+
+### What is it for, and is it finished?
+It should run a whole small or mid-sized business. It isn't finished. [The goal, and what comes next](../docs/roadmap.md)
 
 ### Has it been certified or audited?
 No. [What is proven, and what isn't](../docs/status.md)

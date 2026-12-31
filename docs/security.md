@@ -1,6 +1,6 @@
 # Security and sign-in
 
-This page says who can reach the apps, how people sign in and what stays your job. It describes the code on December 29, 2026. No outside security review has been done, and no certification is claimed.
+This page says who can reach the apps, how people sign in and what stays your job. It describes the code on December 31, 2026. No outside security review has been done, and no certification is claimed.
 
 ## Who can reach the apps
 
@@ -9,7 +9,7 @@ This page says who can reach the apps, how people sign in and what stays your jo
 | **As installed** | Only a browser on the same computer. Every app answers at `127.0.0.1` |
 | **With a private HTTPS address** | People on your own network or VPN, after you [set it up for each app](../wiki/Phones-and-Other-Computers.md) |
 | **Maintenance on a web host** | Anyone who has its web address and a password. Only this edition listens on all addresses |
-| **A port opened on your internet router** | Everyone. **Never do this** |
+| **A port opened on your internet router** | Everyone. **Never do this**, for any app. No app here has had an outside security review |
 
 The launcher, Operations, Demand Desk and Compliance & Safety always need a browser on the same computer.
 

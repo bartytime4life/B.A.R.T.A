@@ -10,6 +10,7 @@ These pages explain how B.A.R.T.A is built, run, tested and released. They are f
 | [How the apps share data](data-sharing.md) | [Backup and recovery](backup-and-recovery.md) | [Testing](testing.md) |
 | [AI features](ai.md) | [Security and sign-in](security.md) | [Releases](releases.md) |
 | [Timeline](timeline.md) | [Troubleshooting](troubleshooting.md) | [What is proven, and what isn't](status.md) |
+| [Goal and roadmap](roadmap.md) | [Local addresses and ports](network-setup.md) | |
 
 ## Also here
 

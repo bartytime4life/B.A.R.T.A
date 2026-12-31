@@ -16,6 +16,8 @@ You don't have to do anything. Windows looks for a new version when you sign in 
 
 Open `Updates\status.txt` in `%LOCALAPPDATA%\Programs\Business Suite`.
 
+**Which build is it?** The file names it, such as `suite-212-1-b41357e175`. The first number is the build.
+
 | It says | It means |
 | --- | --- |
 | **current** | The app has the newest version |

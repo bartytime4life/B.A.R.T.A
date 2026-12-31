@@ -40,4 +40,6 @@ This wiki is for the people who use the suite and the person who looks after it.
 
 *Every picture in this wiki shows made-up companies and people.*
 
+**What it is for, and what comes next:** [goal and roadmap](../docs/roadmap.md).
+
 **Changing the code or running the computer?** See the [technical documentation](../docs/README.md).

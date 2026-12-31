@@ -13,12 +13,11 @@ The first command checks every link, picture and heading. The second writes the 
 
 ## Publish it
 
-GitHub makes a wiki's storage only after someone saves its first page in the browser.
+The [wiki](https://github.com/bartytime4life/B.A.R.T.A/wiki) has been online since December 29, 2026. To update it:
 
-1. **Once:** open the [wiki](https://github.com/bartytime4life/B.A.R.T.A/wiki), choose **Create the first page**, and **Save page**. Its text doesn't matter.
-2. Get the wiki, beside this repository and not inside it: `git clone https://github.com/bartytime4life/B.A.R.T.A.wiki.git ../B.A.R.T.A.wiki`
-3. Build into that folder: `node tools/docs/wiki.mjs ../B.A.R.T.A.wiki`
-4. In that folder: `git add -A`, `git commit -m "Update the wiki"` and `git push`.
+1. Get the wiki, beside this repository and not inside it: `git clone https://github.com/bartytime4life/B.A.R.T.A.wiki.git ../B.A.R.T.A.wiki`
+2. Build into that folder: `node tools/docs/wiki.mjs ../B.A.R.T.A.wiki`
+3. In that folder: `git add -A`, `git commit -m "Update the wiki"` and `git push`.
 
 Publish only from `main`, because the pages link to files there.
 

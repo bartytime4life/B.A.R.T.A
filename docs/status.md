@@ -1,6 +1,8 @@
 # What is proven, and what isn't
 
-This is young software. Use this page to decide what to try yourself before you rely on it. Checked against the code, tests and releases on December 29, 2026.
+This is young software. Use this page to decide what to try yourself before you rely on it. Checked against the code, tests and releases on December 31, 2026.
+
+**Two versions matter.** PCs run the published build, [Build 212](https://github.com/bartytime4life/B.A.R.T.A/releases/tag/suite-212-1-b41357e175) from December 28, 2026. The code here is newer, and this page describes the code. [What isn't in a published build yet](roadmap.md#built-since-build-212-not-yet-published).
 
 ## Proven by a test you can repeat
 
@@ -14,6 +16,7 @@ This is young software. Use this page to decide what to try yourself before you 
 
 ## Tried once, with made-up data
 
+- A whole made-up business, on December 30, 2026, from its old lists to a customer's payment, a return, a repair, an inspection, a support case and a payday. It ran from the code here, on Linux, in one sitting and with one person. Every step was completed, and the books balanced.
 - One order from quote to invoice through the seven connected apps, on December 23, 2026.
 - Moving a Linux Accounting server to this repository, on December 24, 2026.
 
@@ -23,7 +26,7 @@ This is young software. Use this page to decide what to try yourself before you 
 | --- | --- |
 | **A person's sign-off on recovering all apps together** | The [acceptance checklist](../apps/Business-Central-storage-Backup/docs/suite-recovery-acceptance.md) is still open |
 | **Payroll with real employees** | Nobody has paid people from it, and no tax professional has reviewed it. No file has been uploaded to ADP, Paychex, Gusto, QuickBooks or Xero |
-| **Switching from other software** | The practice import passed with six real Excel exports from QuickBooks Online's sample company, on December 29, 2026. No business has switched with it. QuickBooks Desktop, CSV files from QuickBooks and every other system are untested with real exports |
+| **Switching from other software** | The practice import passed with six real Excel exports from QuickBooks Online's sample company, on December 29, 2026. No business has switched with it. QuickBooks Desktop, CSV files from QuickBooks and every other system are untested with real exports. So are the steps for Sales customers, machines, spare parts and inspections. The guide isn't in a published build yet |
 | **Product Support on a real desk** | It has only been used with sample cases |
 | **Real bank files, email services and carriers** | Tested with stand-ins and sample files, including UPS WorldShip and FedEx Ship Manager |
 | **How good the assistant's answers are** | Never measured |
@@ -41,11 +44,8 @@ This is young software. Use this page to decide what to try yourself before you 
 - The installer is only for Windows.
 - Payroll's federal tables cover paydays in 2026 and 2027. It has no state tables.
 
-## Where the sources disagree
+## One app, two names
 
-The suite calls the bookkeeping app Accounting. Some screens still say Ledger. Test evidence for a local assistant applies only to the app and setup tested.
+The suite calls the bookkeeping app **Accounting**. Its own pages still say **Ledger**. They are the same app ([issue 130](https://github.com/bartytime4life/B.A.R.T.A/issues/130)).
 
-| Where | It says | The code or GitHub says |
-| --- | --- | --- |
-| Accounting's screens | "Ledger" | The suite calls the same app Accounting |
-| [Shipping's status](../apps/bartytime4life-Shipping---Receiving/README.md#where-it-stands) | Ask Qwen was tested only with a stand-in | [Accounting's status](../apps/Accounting/docs/status.md) reports one answer from a real model. Both may be true, each for its own app |
+**Next:** [the goal, and what comes next](roadmap.md).

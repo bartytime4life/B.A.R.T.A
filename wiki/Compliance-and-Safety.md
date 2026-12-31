@@ -27,6 +27,6 @@
 > Everyone who signs in can read a record's title and details. Leave out who was hurt. The app applies the general federal rule and never contacts OSHA. It isn't legal advice.
 
 - **Works with:** It reads training dates, and can put its deadlines in Workflow.
-- **Roles:** Owner, injuries, member
+- **Roles:** Owner, member with injuries, member without injuries
 
 **More:** [the full guide](../apps/compliance-safety/docs/README.md)
