@@ -423,12 +423,12 @@ def ai_boundary(p):
     p.body.append(f'<path d="M776 218h20M779 208l14 20M793 208l-14 20" stroke="{p.color("plant")}" stroke-width="2.6" fill="none" stroke-linecap="round"/>')
 
 
-@drawing('timeline', 'How the suite was built, December 21 to 29, 2026',
-         'Nine days with their commit counts and milestones, from the first planner to the build now waiting to be published.', 1010)
+@drawing('timeline', 'How the suite was built, December 21 to 30, 2026',
+         'Ten days with their commit counts and milestones, from the first planner to the build now waiting to be published.', 1107)
 def timeline(p):
-    heading(p, 'From one planner to a suite in nine days', f'Bars show commits on the main branch each day, {FACT["commits"]:,} in all. Days are in Chicago time.')
+    heading(p, 'From one planner to a suite in ten days', f'Bars show commits on the main branch each day, {FACT["commits"]:,} in all. Days are in Chicago time.')
     most = max(d['commits'] for d in FACT['days'])
-    p.box(135, 140, 3, 830, 'line', None, 1)
+    p.box(135, 140, 3, 927, 'line', None, 1)
     for i, day in enumerate(FACT['days']):
         y = 122 + i * 97
         p.dot(136.5, y + 30, 9, 'accent')
@@ -452,7 +452,7 @@ def bars(p, rows, y, left, scale, step=38, unit=''):
 
 
 @drawing('tests-chart', 'Automated tests in each app',
-         'Horizontal bars with the number of tests each app’s own suite ran on December 29, 2026. The same numbers are in a table below the picture.', 742)
+         'Horizontal bars with the number of tests each app’s own suite ran on December 30, 2026. The same numbers are in a table below the picture.', 742)
 def tests_chart(p):
     total = sum(t['ran'] for t in FACT['tests'])
     skipped = sum(t['skipped'] for t in FACT['tests'])

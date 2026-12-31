@@ -88,24 +88,24 @@ sequenceDiagram
 
 | Part | Lines of code |
 | --- | ---: |
-| Purchasing | 39,657 |
-| Workflow | 22,034 |
-| Accounting | 15,700 |
-| Demand Desk | 9,581 |
-| Shipping | 7,336 |
-| Operations | 7,116 |
-| Central Backup | 6,611 |
-| Sales | 5,949 |
-| Employee Portal | 4,330 |
-| Training | 4,089 |
-| Maintenance | 3,672 |
-| Product Support | 3,332 |
-| Safety | 3,191 |
-| Payroll | 3,151 |
-| Launcher | 1,466 |
-| **Total** | **137,215** |
+| Purchasing | 40,196 |
+| Workflow | 22,153 |
+| Accounting | 17,144 |
+| Demand Desk | 9,620 |
+| Shipping | 7,349 |
+| Operations | 7,205 |
+| Central Backup | 6,834 |
+| Sales | 6,212 |
+| Employee Portal | 4,342 |
+| Training | 4,104 |
+| Maintenance | 3,881 |
+| Payroll | 3,445 |
+| Safety | 3,381 |
+| Product Support | 3,344 |
+| Launcher | 3,124 |
+| **Total** | **142,334** |
 
-Counted at commit [`b301d107`](https://github.com/bartytime4life/B.A.R.T.A/tree/b301d107cb68cbe06e0ee6de711368a901893f55) on December 29, 2026, in `.mjs`, `.cjs`, `.js`, `.py`, `.ps1`, `.cmd`, `.sh`, `.html` and `.css` files. Tests, guides, demos and pictures are left out. Files that several apps share are counted in each.
+Counted at commit [`1a9bbf93`](https://github.com/bartytime4life/B.A.R.T.A/tree/1a9bbf938dc25bb093b8d98804e6c28c38e19c13) on December 30, 2026, in `.mjs`, `.cjs`, `.js`, `.py`, `.ps1`, `.cmd`, `.sh`, `.html` and `.css` files. Tests, guides, demos and pictures are left out. Files that several apps share are counted in each.
 </details>
 
 **Next:** [how the apps share data](data-sharing.md) or [security and sign-in](security.md).

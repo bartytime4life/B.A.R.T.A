@@ -7,7 +7,7 @@ This is young software. Use this page to decide what to try yourself before you 
 | What | How |
 | --- | --- |
 | All thirteen apps start, answer and stop | `npm run test:suite` in `front-door` |
-| Each app's own rules | [1,552 automatic tests](testing.md), none failing |
+| Each app's own rules | [1,683 automatic tests](testing.md), none failing |
 | The suite installs twice, backs up and recovers with made-up records | GitHub's Windows check on each change to an app |
 | The six copies of the sharing contract are identical | Compared file by file |
 | Apps open on a phone-sized screen | Browser checks in most apps |

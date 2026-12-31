@@ -4,7 +4,7 @@ Every app has its own tests, and GitHub runs them on each change to that app.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/graphics/tests-chart-dark.svg">
-  <img alt="Automated tests in each app. Horizontal bars with the number of tests each app’s own suite ran on December 29, 2026. The same numbers are in a table below the picture." src="images/graphics/tests-chart-light.svg" width="100%">
+  <img alt="Automated tests in each app. Horizontal bars with the number of tests each app’s own suite ran on December 30, 2026. The same numbers are in a table below the picture." src="images/graphics/tests-chart-light.svg" width="100%">
 </picture>
 
 <details>
@@ -12,24 +12,24 @@ Every app has its own tests, and GitHub runs them on each change to that app.
 
 | App | Ran | Skipped on Linux |
 | --- | ---: | ---: |
-| Workflow | 355 | 0 |
-| Accounting | 317 | 0 |
+| Accounting | 361 | 0 |
+| Workflow | 357 | 0 |
 | Demand Desk | 174 | 0 |
-| Operations | 127 | 0 |
-| Central Backup | 96 | 9 |
-| Purchasing | 89 | 0 |
+| Operations | 129 | 0 |
+| Central Backup | 107 | 6 |
+| Purchasing | 100 | 0 |
 | Shipping | 83 | 0 |
-| Sales | 65 | 0 |
-| Payroll | 46 | 1 |
+| Launcher | 79 | 0 |
+| Sales | 69 | 0 |
+| Payroll | 48 | 1 |
 | Employee Portal | 42 | 0 |
 | Product Support | 42 | 2 |
 | Training | 38 | 0 |
-| Launcher | 30 | 0 |
-| Safety | 28 | 1 |
-| Maintenance | 20 | 6 |
-| **Total** | **1,552** | **19** |
+| Safety | 31 | 1 |
+| Maintenance | 23 | 6 |
+| **Total** | **1,683** | **16** |
 
-Run on Linux on December 29, 2026, at commit [`b301d107`](https://github.com/bartytime4life/B.A.R.T.A/tree/b301d107cb68cbe06e0ee6de711368a901893f55), with Node.js 24 and Python. Skipped tests need Windows, a MySQL server or another app that wasn't set up. These counts come from each app's own test command. Tests differ in size, so more tests doesn't mean a better-tested app.
+Run on Linux on December 30, 2026, at commit [`1a9bbf93`](https://github.com/bartytime4life/B.A.R.T.A/tree/1a9bbf938dc25bb093b8d98804e6c28c38e19c13), with Node.js 24 and Python. Skipped tests need Windows, a MySQL server or another app that wasn't set up. These counts come from each app's own test command. Tests differ in size, so more tests doesn't mean a better-tested app.
 </details>
 
 ## Run them yourself
