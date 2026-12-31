@@ -60,15 +60,17 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run test:browser -- ${{ matrix.browser }}
 
+  # The Mac, iPhone and iPad tests are paused (issue 109), because GitHub often has no Mac free
+  # and a waiting job keeps Shipping's new version out of releases. Remove this "if" to bring them back.
   safari:
+    if: false
     name: Native Safari (${{ matrix.device }})
     runs-on: ${{ matrix.device == 'macOS' && 'macos-latest' || 'macos-15' }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        # The macOS and iPad tests are paused, because GitHub often has no Mac free. Add them here to bring them back.
-        device: [iPhone]
+        device: [macOS, iPhone, iPad]
     steps:
       - uses: actions/checkout@v4
         with:

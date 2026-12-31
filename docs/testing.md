@@ -56,7 +56,7 @@ Tests use made-up records in temporary folders.
 | Check | Runs on | Covers |
 | --- | --- | --- |
 | One for each app and the launcher | Linux and Windows | The app's own tests. Most add a real browser |
-| **Shipping tests** | Linux, Windows, and GitHub's Macs | Chrome, Edge, Firefox and WebKit at 12 screen sizes. The desktop Safari and iPad jobs are paused, because GitHub often has no free Mac ([issue 109](https://github.com/bartytime4life/B.A.R.T.A/issues/109)) |
+| **Shipping tests** | Linux and Windows | Chrome, Edge, Firefox and WebKit at 12 screen sizes. The Safari jobs for the Mac, iPhone and iPad are paused, because GitHub often has no free Mac ([issue 109](https://github.com/bartytime4life/B.A.R.T.A/issues/109)) |
 | **Ledger windows** | Windows | Accounting's download and its server: install, crash, update, backup and recovery |
 | **Suite release** | Windows | Builds the package. For a change to an app, the launcher or the release tools, it also installs every app twice, then backs up and recovers |
 
