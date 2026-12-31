@@ -22,7 +22,7 @@ The exercise now requires all 23 rules to have sufficient evidence. To rerun an 
 The optional `sourceDigest` fingerprints the site, report date, four feeds and events for readers such as Workflow. The full report digest also covers the additional controls, Drive status and local review results. For fulfilled sales the review can also show purchasing links from an earlier revision of a cancelled requirement. Those links are labeled as historical and do not change planning quantities.
 
 > [!CAUTION]
-> **Merging to `main` publishes to users.** The suite's release job watches `main` and offers changes to installed Windows PCs, without waiting for the tests. Work on a branch and merge only when the checks pass.
+> After a merge to `main`, the suite's release job collects the change into a **draft** once this app's checks have passed. Windows PCs get it only after the owner [publishes that draft](https://github.com/bartytime4life/B.A.R.T.A/blob/main/docs/releases.md). Work on a branch, and merge when the checks are green.
 
 [Code map](#code-map) · [Run the tests](#run-the-tests) · [Changing the rules](#changing-the-rules) · [Changing the guides](#changing-the-guides) · [The wiki](#the-wiki) · [What reaches a client's PC](#what-reaches-a-clients-pc)
 

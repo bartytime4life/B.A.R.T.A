@@ -20,7 +20,7 @@ Three rising readings open a review before anyone has to ask. It is a straight-l
 
 ![Maintenance drafts a task, Workflow creates it and one of six roles reviews it](../../docs/images/suite-handoffs.png)
 
-Maintenance is one of ten business apps that [Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) installs, updates and backs up. [How they connect](../../docs/suite.md).
+Maintenance is one of thirteen business apps that [Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) installs, updates and backs up. [How they connect](../../docs/suite.md).
 
 ## Before you decide
 

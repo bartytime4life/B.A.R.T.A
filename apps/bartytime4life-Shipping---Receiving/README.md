@@ -65,11 +65,11 @@ Purchasing Manager and the Production Demand Desk are played by the sample, so w
 
 Those two bars answer most of the questions people walk to the dock with. Is it here yet? Did it all come? Can it go out today? Packed boxes are held for their order, and the app won't let anyone pack more than was sold.
 
-## One dock, seven apps, no retyping
+## One dock, eight apps, no retyping
 
 ![Map of the suite. Purchasing Manager sends orders to expect and gets back what arrived. Production Demand Desk sends sales to ship and gets back what left or returned. Accounting sends ship-to addresses and gets back what to invoice. Sales, Operations and Workflow read what happened. Maintenance, Compliance & Safety, Continuing Education & Training, and Payroll come with the suite and keep their own records.](docs/images/suite-map.png)
 
-Shipping & Receiving is one of seven apps that share one folder on your PC. Use it with Purchasing Manager alone, or with all of them.
+Shipping & Receiving is one of eight apps that share one folder on your PC. The eighth, Product Support, isn't in the picture. It looks up shipments and returns when a customer has a problem. Use it with Purchasing Manager alone, or with all of them.
 
 | App | What the dock gets | What it gets from the dock |
 | --- | --- | --- |

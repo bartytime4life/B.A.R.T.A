@@ -1,7 +1,7 @@
 > **Full suite on Windows** · [Get BusinessSuiteSetup.ps1 from B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/releases/latest). For a source installation, the [source ZIP](https://github.com/bartytime4life/B.A.R.T.A/archive/refs/heads/main.zip) contains the whole suite. Extract it to a new folder, then open `apps/Business-Central-storage-Backup` before running any app-specific commands. Keep existing business records separate.
 
 <p align="center">
-  <a href="docs/tour.md"><img src="docs/images/central.png" width="100%" alt="Central Storage Backup for Windows. Back up ten business apps while they run. Check the archive and test recovery in a separate folder."></a>
+  <a href="docs/tour.md"><img src="docs/images/central.png" width="100%" alt="Central Storage Backup for Windows. Back up your business apps while they run. Check the archive and test recovery in a separate folder."></a>
 </p>
 
 <p align="center">

@@ -4,6 +4,9 @@ These steps put Ledger online for a pilot. They work on 64-bit Windows 10, 11 an
 
 Moving an existing standalone installation? Follow [Move a Ledger server](https://github.com/bartytime4life/B.A.R.T.A/blob/main/docs/move-ledger-server.md#windows) first. Preserve a verified server backup outside the extracted folder.
 
+> [!IMPORTANT]
+> Nobody outside the project has reviewed Ledger's security, so the suite's advice is to [keep it off the public internet](https://github.com/bartytime4life/B.A.R.T.A/blob/main/docs/security.md#who-can-reach-the-apps). Run it on your own network or behind a VPN. The steps below that open ports to the internet are for a trial with made-up books.
+
 ## Before you start
 
 - **A computer that stays on.** Turn off sleep under **Settings → System → Power**. Ledger starts with Windows, even if nobody signs in.

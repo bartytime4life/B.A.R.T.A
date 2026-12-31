@@ -1,6 +1,6 @@
 # Integration plan
 
-Status: December 23, 2026. Everything in this plan is built and merged, steps 0 to 5.
+Status: December 23, 2026. Everything in this plan is built and merged, steps 0 to 5. The separate repositories it names are gone since December 28, 2026. Each app is now a folder under [`apps/`](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps).
 
 This is the plan that the app was built from, written on December 22, 2026 from the code of the three sister apps listed under [Sources](#sources). It's kept for its reasons. To learn how things work today, read [How it works](how-it-works.md) and [The suite](suite.md).
 

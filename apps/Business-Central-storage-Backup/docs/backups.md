@@ -74,6 +74,10 @@ Open **Task Scheduler**, choose **Task Scheduler Library** and then **Central St
 - **Another time:** edit its trigger. Updates and later installs keep your choice.
 - **Pause:** disable the task. App starts then no longer make backups either, and the suite installer won't run until you enable it again.
 
+## On Linux
+
+There is no installer, panel or schedule for Linux. From a copy of the source, `python3 live.py run` in Central's folder makes one checked records backup. It leaves out the Windows settings and tasks. Nobody has signed off a recovery from one, so [test yours](recovery.md) before you rely on it.
+
 ## More than one volume, or a stricter copy
 
 The daily backup copies each database at its own moment, a few seconds apart. For one instant across everything, an administrator can run `Schedule.ps1 -Snapshots`, which uses Windows volume snapshots. All sources must be on one local disk. Test it on your own PC first.

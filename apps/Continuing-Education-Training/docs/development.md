@@ -1,7 +1,7 @@
 # Development
 
 > [!WARNING]
-> A change on `main` reaches users. Central Storage Backup checks `main` about every ten minutes and, once this repository's checks pass, publishes a new Windows installer and update. Work on a branch, and merge when the checks are green.
+> After a merge to `main`, the suite's release job collects the change into a **draft** once this app's checks have passed. Windows PCs get it only after the owner [publishes that draft](https://github.com/bartytime4life/B.A.R.T.A/blob/main/docs/releases.md). Work on a branch, and merge when the checks are green.
 
 ## Run it
 

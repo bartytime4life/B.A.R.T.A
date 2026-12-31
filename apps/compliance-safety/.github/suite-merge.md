@@ -1,5 +1,7 @@
 # Moving Compliance & Safety into one suite repository
 
+> **Done on December 25, 2026.** The app moved into [B.A.R.T.A](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/compliance-safety), and its old repository is gone. The rest of this page is kept for its reasons. Don't follow its steps again.
+
 For whoever brings this app into a combined repository. It was rehearsed in an empty test repository on Linux on December 24, 2026. The app ran from a subfolder with no code changes, and its tests passed there.
 
 ## Before the import

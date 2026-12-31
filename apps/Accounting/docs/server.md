@@ -4,6 +4,9 @@ These steps put Ledger online for a pilot. They assume a Linux server that you c
 
 Already running from a standalone Accounting clone? Follow [Move a Ledger server](https://github.com/bartytime4life/B.A.R.T.A/blob/main/docs/move-ledger-server.md#linux) first. Keep a verified backup outside the checkout.
 
+> [!IMPORTANT]
+> Nobody outside the project has reviewed Ledger's security, so the suite's advice is to [keep it off the public internet](https://github.com/bartytime4life/B.A.R.T.A/blob/main/docs/security.md#who-can-reach-the-apps). Run it on your own network or behind a VPN. The steps below that open ports to the internet are for a trial with made-up books.
+
 ## Before you start
 
 - **A domain name** you can edit, such as `ledger.yourcompany.com`.

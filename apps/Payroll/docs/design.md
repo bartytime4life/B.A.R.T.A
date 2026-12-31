@@ -4,18 +4,18 @@ This page has the review of the Business Suite and of leading payroll systems th
 
 ## What the suite already does
 
-Thirteen repositories were read.
+Thirteen repositories were read. They have since moved into this one, and the links lead to their folders.
 
 | App | What it means for Payroll |
 | --- | --- |
 | [Accounting (Ledger)](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting) | It deliberately works out no pay. It reads Payroll's journal file for each payday, and somebody checks and posts the entry. Its starter chart already has Checking 1000, Payroll liabilities 2300, Wages 6500, Payroll taxes 6550 and Travel 6600. Payroll uses those by default |
-| [Workflow](https://github.com/bartytime4life/workflow) | It takes tasks from other apps and drops repeats. Payroll uses it for approval and tax reminders |
+| [Workflow](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Workflow) | It takes tasks from other apps and drops repeats. Payroll uses it for approval and tax reminders |
 | [Compliance & Safety](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/compliance-safety) and [Training](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Continuing-Education-Training) | The closest models: accounts, roles, history, a sample mode, and Workflow tasks without private details. Payroll adapts Training's page style, accounts and launcher |
-| [Maintenance](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Maintenance) and the older [Maintenance-](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Maintenance) | Labor is a dollar amount on a job, not hours by employee, so it can't feed payroll |
+| [Maintenance](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Maintenance) and an older version of it | Labor is a dollar amount on a job, not hours by employee, so it can't feed payroll |
 | [Production Demand Desk](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/production-demand-desk) | The model for pushing records to Ledger through an outbox. Ledger accepts only a fixed set of apps, and Payroll is not one |
 | [Purchasing](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager) | The model for separating the person who asks from the person who approves |
 | [Sales](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Sales), [Shipping & Receiving](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving), [Operations](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations) | No employee pay or hours |
-| [Employee Portal](https://github.com/bartytime4life/employee-portal) | Empty when this was written. Employees now enter weekly time sheets there, and Payroll imports the approved hours |
+| [Employee Portal](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Employee-portal) | Empty when this was written. Employees now enter weekly time sheets there, and Payroll imports the approved hours |
 | [Central Storage Backup](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Business-Central-storage-Backup) | It had a fixed list of apps without Payroll. It now backs up Payroll's records, and its suite setup installs and updates the app |
 
 The gap is clear: **no app recorded hours, and no app worked out pay.** Payroll therefore owns pay, tax details and payroll runs, and accepts hours from outside.
