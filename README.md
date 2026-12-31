@@ -1,6 +1,4 @@
 <p align="center">
-
-For automatic or manual localhost ports, see [safe network setup](docs/network-setup.md). Existing installations are preserved; team access needs separate approval.
   <img src="docs/images/screens/banner.webp" width="100%" alt="B.A.R.T.A, Business Automation, Reporting and Transformation Architecture. Run the whole shop from one front door. Behind the words: the Accounting, Sales and Workflow apps with made-up records.">
 </p>
 
@@ -10,7 +8,8 @@ For automatic or manual localhost ports, see [safe network setup](docs/network-s
   <b><a href="#the-apps">The apps</a></b> ·
   <b><a href="wiki/Home.md">User guides</a></b> ·
   <b><a href="docs/README.md">Technical docs</a></b> ·
-  <b><a href="docs/status.md">What is proven</a></b>
+  <b><a href="docs/status.md">What is proven</a></b> ·
+  <b><a href="docs/roadmap.md">Goal and roadmap</a></b>
 </p>
 
 <p align="center">
@@ -22,6 +21,8 @@ For automatic or manual localhost ports, see [safe network setup](docs/network-s
 **B.A.R.T.A** (Business Automation, Reporting & Transformation Architecture) is a suite of connected apps for a business that makes, buys, ships or repairs things. A customer's order moves from the quote to the paid invoice, and each step is typed only once.
 
 It runs on a computer you control. There is no cloud account, and your records stay in files that you own.
+
+**The goal:** a business can move in from its old software and run a full quarter without a second system beside it. B.A.R.T.A isn't there yet. [The whole goal, and what comes next](docs/roadmap.md).
 
 <img src="docs/images/screens/launcher.webp" width="100%" alt="The B.A.R.T.A page with all thirteen sample apps running, two late purchase orders, and tiles for IT Helpdesk and Marketing & Advertising">
 
@@ -122,6 +123,8 @@ Choose **Start all**. Accounting also needs [Python set up once](docs/install-an
 3. Open **Start > Business Suite > Connect the apps** before you open the others.
 4. Open **Start > Business Suite > B.A.R.T.A** and choose **Start all**.
 
+This installs the published build, 212. The code here is newer. [What it adds](docs/roadmap.md#built-since-build-212-not-yet-published).
+
 The [step-by-step guide](wiki/Install-the-Suite.md) shows each screen's questions and how to check your first backup.
 
 ## Know before you rely on it
@@ -138,6 +141,7 @@ The [step-by-step guide](wiki/Install-the-Suite.md) shows each screen's question
 | --- | --- |
 | Learn an app, or do a task step by step | [User guides](wiki/Home.md) |
 | Set up, protect or repair the computer behind it | [Technical docs](docs/README.md) |
+| See what is planned, and what isn't | [Goal and roadmap](docs/roadmap.md) |
 | Change the code | [Contributing](docs/contributing.md) |
 | See every version | [Releases](https://github.com/bartytime4life/B.A.R.T.A/releases) |
 | Report a problem, without private details | [Issues](https://github.com/bartytime4life/B.A.R.T.A/issues) |

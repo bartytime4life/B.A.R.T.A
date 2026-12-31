@@ -43,7 +43,11 @@ Open **Order progress**. Three tools there compare plans when a machine stops, s
 
 </details>
 
-They calculate from the figures you give them. A person decides, and nothing is ordered or scheduled by itself.
+They calculate from the figures you give them. Nobody has compared them with a real shift yet. A person decides, and nothing is ordered or scheduled by itself.
+
+## See what a job earned
+
+In a build newer than 212, the order journal shows an approved order beside its job in Accounting. Open the job to see each entry number, then look that number up in Accounting. A later correction there can change the result. **Since review** shows what moved between two reviews.
 
 ## Good to know
 
@@ -54,9 +58,3 @@ They calculate from the figures you give them. A person decides, and nothing is 
 - **Roles:** Manager, member, viewer
 
 **More:** [the full guide](../apps/Workflow/docs/README.md)
-
-## Check a booked result
-
-In the order journal, inspect the approved order with its dated Ledger job snapshot. Expand the Ledger job to see each journal number, account and effect on profit. Search for that number in Accounting under the same company and snapshot date. A later correction can change the live books. Review the invoice section separately for payments, credits, refunds and reversals. Resolve any review messages before relying on a result.
-
-When two reviews cover the same site, demand and job, expand **Since review**. Compare outstanding balances separately from changes in profit contributions. A missing line means that it was absent from the reviewed evidence. Confirm the reason in Accounting.
