@@ -3,7 +3,7 @@
 Sales uses Node.js 24, SQLite and plain browser JavaScript. There are no runtime packages and no build step.
 
 > [!CAUTION]
-> **Merging to `main` publishes to users.** The suite's release job checks `main` every ten minutes and offers changes to enrolled Windows PCs. Work on a branch and wait for the checks to pass.
+> After a merge to `main`, the suite's release job collects the change into a **draft** once this app's checks have passed. Windows PCs get it only after the owner [publishes that draft](https://github.com/bartytime4life/B.A.R.T.A/blob/main/docs/releases.md). Work on a branch, and merge when the checks are green.
 
 ## Code map
 

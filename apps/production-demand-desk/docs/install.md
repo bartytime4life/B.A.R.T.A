@@ -9,7 +9,7 @@ There are two ways to get the desk. Choose the first if you only want the desk, 
 | | The desk alone | Business Suite |
 | --- | --- | --- |
 | You run | `setup.cmd` in this folder | [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1) |
-| You get | The desk and Central Storage Backup | Central Storage Backup and eleven business apps |
+| You get | The desk and Central Storage Backup | Central Storage Backup and thirteen business apps |
 | Updates | When you run setup again | Checked at sign-in and every 15 minutes |
 | Needs | Windows and internet for the first setup | Windows and internet |
 

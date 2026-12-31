@@ -69,7 +69,7 @@ Now follow [Getting started](help/getting-started.md).
 
 ## With the other business apps
 
-Ledger is one of eleven business apps that one installer sets up, with a shared backup. Seven of them follow an order, from the first quote to the paid invoice. Payroll works out each payday. The other three look after equipment, safety and training.
+Ledger is one of thirteen business apps that one installer sets up, with a shared backup. Seven of them follow an order, from the first quote to the paid invoice. Payroll works out each payday. The other five look after customers' problems, equipment, safety, training and the staff's own page.
 
 1. [Download BusinessSuiteSetup.ps1](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1) and stay online. Then right-click it and choose **Run with PowerShell**. It's a short script that you can read first. It isn't signed, so Windows may ask before running it. The [release page](https://github.com/bartytime4life/B.A.R.T.A/releases/latest) lists the checksum.
 2. Open **Start → Business Suite → Accounting**. That is Ledger.

@@ -4,6 +4,8 @@ Purchasing Manager works on its own. Together with the other apps of the busines
 
 ![The suite: seven apps around one shared folder, and what each one passes on](../images/suite-map.png)
 
+An eighth app, Product Support, also reads the folder. It isn't in the picture. It takes product names from Purchasing Manager and gives nothing back.
+
 ## How it works
 
 All apps run on the same PC and use **one shared folder** on its own disk. Each app keeps its own records and writes a copy of what others may see into that folder. The others only read it. No app can change another one's records, and if one is closed, the rest carry on.

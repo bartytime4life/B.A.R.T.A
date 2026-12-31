@@ -94,7 +94,7 @@ Choose **Start → Business Suite → Connect the apps**. If it isn't there, run
 
 It checks everything before it changes anything. If an app already has records, it lists the files to move and stops. Close the apps, [back up](backups.md), move those files, and run it again.
 
-Only you and this computer's administrators can open the new folder. The seven apps that share files use it from now on. Payroll, Maintenance, Compliance & Safety, and Continuing Education & Training keep their own.
+Only you and this computer's administrators can open the new folder. The eight apps that share files use it from now on: the seven that follow an order, and Product Support. Payroll, Employee Portal, Maintenance, Compliance & Safety, and Continuing Education & Training keep their own.
 
 ### 2. Open the apps again
 

@@ -10,7 +10,7 @@ npm run check              # syntax and unit tests, no network needed
 ```
 
 > [!WARNING]
-> A change on `main` reaches users. The Windows suite collects the newest `main` of every app as soon as its checks have passed, and installed computers update themselves within minutes. Work on a branch and merge only when all checks are green.
+> After a merge to `main`, the suite's release job collects the change into a **draft** once this app's checks have passed. Windows PCs get it only after the owner [publishes that draft](https://github.com/bartytime4life/B.A.R.T.A/blob/main/docs/releases.md). Work on a branch, and merge when the checks are green.
 
 **On this page:** [Where things are](#where-things-are) · [Files that belong to others](#files-that-belong-to-others) · [Tests](#tests) · [Add a task rule](#add-a-task-rule) · [Pictures and screenshots](#pictures-and-screenshots) · [The guides and the wiki](#the-guides-and-the-wiki) · [House rules](#house-rules)
 
