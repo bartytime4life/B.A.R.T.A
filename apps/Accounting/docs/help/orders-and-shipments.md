@@ -47,6 +47,25 @@ When something comes back, choose **Credit return**. Ledger fills in what was re
 
 A shipment with no invoice after five days shows how long ago it left.
 
+## Cost of goods sold
+
+When goods ship, what they cost should move out of your stock account and into cost of goods sold. Otherwise profit looks too high until someone enters a journal by hand.
+
+1. On **Invoices → Shipments**, choose **Cost of goods sold**.
+2. Pick the last day to include under **Shipments through**. Ledger lists each shipment line that no entry covers yet, with its units and cost.
+3. Check **Cost goes to** and **Stock comes out of**, and the **Date of the entry**.
+4. Choose **Post entry**. Nothing is posted until you do.
+
+What to know:
+
+- The cost of a unit is the standard cost Production Demand Desk holds for the product when it shares the sale: its materials and labor, or the price you set for a product you buy to sell again. It is not what the last delivery actually cost.
+- Units that came back undamaged, and shipments cancelled later, show with a minus and move their cost back. Damaged returns stay in cost of goods sold.
+- A line the desk shared no cost for is listed as left out. Nothing is guessed.
+- Each shipment line is covered once. Run it as often as you like, such as at month end. If you reverse the entry under **Journal**, its lines show here again.
+- Ledger warns you when the entry would take the stock account below zero. That usually means purchases were posted to another account.
+
+Standard cost at shipment is one of several accepted methods. Ask your accountant whether it suits your business before you rely on these figures for taxes.
+
 ## What the other apps can see
 
 - Purchasing Manager sees which orders are billed and paid.

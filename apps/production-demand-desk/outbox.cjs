@@ -47,7 +47,7 @@ function records(data){
   const c=Ops.normalize(data.config),clock=deskClock(c),now=c.currentWeek??1;
   const ids=new Map(c.items.map(i=>[i.name,i.id])),list=[],signals=new Map();
   const add=(type,id,record)=>list.push({type,id,record});
-  const {result}=Ops.analyze(data),toBuild=builds(data,c,clock,result);
+  const {result,costs}=Ops.analyze(data),toBuild=builds(data,c,clock,result);
   // The planner names the demand behind each purchase by product, week and kind.
   const cause=(id,...parts)=>{const key=JSON.stringify(parts);signals.set(key,[...signals.get(key)??[],id])};
   for(const s of data.sales){
@@ -58,6 +58,8 @@ function records(data){
       status:!units?"cancelled":s.filled>=units?"fulfilled":"confirmed",
       customer:s.customer??null,price:s.price,currency:c.currency,ship_to:s.shipTo??null,order_reference:s.orderReference??null,
       description:s.item,fulfilled_qty:s.filled,
+      // What one unit costs to make or buy today, in cents, for Ledger's cost of goods sold.
+      unit_cost:Math.round(costs.get(s.item)),
       // Shipments that fulfilled_qty already counts, so Shipping & Receiving does not count them twice.
       shipments:(data.shipments??[]).filter(v=>v.lines.some(l=>l.signal===s.signal)&&
         !v.lines.some(l=>l.signal===s.signal&&Ops.unverifiedShipmentLine(l))).map(v=>v.id),

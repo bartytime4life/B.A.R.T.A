@@ -30,7 +30,7 @@ def example(case, parts):
     bike = shipment(qty=sum(parts))["record"]["lines"][0]
     helmet = dict(bike, line=2, item="HELMET", qty=4, description="Trail helmet", demand_signal="DS-0002")
     sent = shipment(lines=[bike, helmet], tracking="1Z" + "0123456789" * 5)
-    publish(case.out, "desk", "demand_signal", sale(), sale("DS-0002", item="HELMET", price=1995))
+    publish(case.out, "desk", "demand_signal", sale(unit_cost=30000), sale("DS-0002", item="HELMET", price=1995))
     case.send_shipping(sent)
     for n, qty in enumerate(parts, 1):
         case.post("/documents", **invoice(qty, number=str(n), request_id=f"i{n}"))
@@ -149,6 +149,20 @@ def check(browser, width, height):
         page.locator('[data-view="4"]').click()
         expect(page.locator("#docList")).to_contain_text("3 to invoice · 1 to credit")
         layout("shipments", "#docList .scroll")
+        # The cost of what shipped is worked out from the desk's costs. A line without a cost is named, not guessed.
+        page.locator("#costOfGoods").click()
+        panel = page.locator("#billingDialog")
+        expect(panel).to_contain_text("Entry: $")
+        expect(panel.locator("tbody tr")).to_have_count(1)
+        expect(panel.locator("tbody td").nth(1)).to_have_text("City bike")
+        expect(panel).to_contain_text("Left out")
+        expect(panel).to_contain_text("Trail helmet")
+        expect(panel.locator("[name=expense]")).to_have_value("5000")
+        expect(panel.locator("[name=stock]")).to_have_value("1200")
+        expect(panel.locator("#stockShort")).to_contain_text("This takes 1200 to")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        page.screenshot(path=Path("reports") / f"{width}-cost-of-goods.png")
+        page.locator("#dismissBill").click()
         actions = page.locator(".shipmentActions button")
         expect(actions).to_have_count(3)
         # A table can fit the viewport while buttons overlap the adjacent status cell.

@@ -873,7 +873,7 @@ const Ops = (() => {
       const ratio=base?actual/base:null;
       return {name:i.name,downstream,upstream,ratio,alert:ratio===null?actual>0:ratio>=c.threshold};
     });
-    return {input,result,stats,signals,revenue,margin,inventory,committed,outstanding,proposals,labor,overtimeMinutes,
+    return {input,result,costs,stats,signals,revenue,margin,inventory,committed,outstanding,proposals,labor,overtimeMinutes,
       budgetLeft:c.budget-committed-proposals};
   }
   return {inbound,linked,useNumber,recorded,renameItem,removeItem,spares,create,change,upgrade,openDesk,analyze,balance,buildPreview,normalize,resize,supplierDrive,saleUnits,salesOrder,receiptName,returnSources,validReturnLines};

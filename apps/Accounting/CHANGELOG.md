@@ -4,6 +4,10 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 
 ## January 2027
 
+### Cost of goods sold
+
+- **Invoices → Shipments → Cost of goods sold** prepares one entry that moves the cost of what shipped from stock to cost of goods sold, at the standard costs Production Demand Desk shares. You check it and post it. Returns and cancelled shipments move their cost back. [How it works](docs/help/orders-and-shipments.md#cost-of-goods-sold).
+
 ### Reconcile
 
 - One entry can be matched to several bank transactions, so a payroll that left the bank as separate paychecks can be reconciled. Choose **Match with others**. [How it works](docs/help/bank.md).

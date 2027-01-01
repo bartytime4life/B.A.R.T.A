@@ -20,9 +20,9 @@ else:
     from central_backup import request_startup_backup
 
 if __package__:
-    from . import bank, billing, budgets, closed_books, contacts, estimating, importing, jobs, mailing, opening, payroll, purchasing, quantities, receipts, repeating, reversing, shipping, tax
+    from . import bank, billing, budgets, closed_books, contacts, cost_of_goods, estimating, importing, jobs, mailing, opening, payroll, purchasing, quantities, receipts, repeating, reversing, shipping, tax
 else:
-    import bank, billing, budgets, closed_books, contacts, estimating, importing, jobs, mailing, opening, payroll, purchasing, quantities, receipts, repeating, reversing, shipping, tax
+    import bank, billing, budgets, closed_books, contacts, cost_of_goods, estimating, importing, jobs, mailing, opening, payroll, purchasing, quantities, receipts, repeating, reversing, shipping, tax
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT.parent / "data" / "ledger.sqlite3"
@@ -92,6 +92,7 @@ def initialize(db, accounts=STARTER, roles=None):
         tax.initialize(db)
         purchasing.initialize(db)
         shipping.initialize(db)
+        cost_of_goods.initialize(db)
         # Both directions of the 50-entry journal trail must support a range lookup.
         db.execute("CREATE INDEX IF NOT EXISTS documents_void_entry ON documents(void_entry)")
         db.execute("CREATE INDEX IF NOT EXISTS credits_refund_entry ON credits(refund_entry)")
@@ -138,6 +139,10 @@ def save(db, route, obj, shared=None):
         if route == "/shipments/close":
             db.execute("BEGIN IMMEDIATE")
             return shipping.close(db, obj, shared, field)
+        if route == "/cost-of-goods":
+            shipping.require_shipping(shared)
+            db.execute("BEGIN IMMEDIATE")
+            return cost_of_goods.save(db, obj, shared, field, post)
         if route == "/jobs":
             db.execute("BEGIN IMMEDIATE")
             return jobs.save(db, obj, field)
@@ -703,7 +708,8 @@ def _read_snapshot(db):
 
 ACTIONS = ("/accounts", "/entries", "/close", "/flows", "/pdf", "/bank", "/documents", "/repeats", "/payments", "/opening",
            "/contacts", "/tax-rates", "/void", "/import", "/import/files", "/import/undo", "/payroll/file",
-           "/credits", "/letterhead", "/invoice-pdf", "/statement-pdf", "/export", "/estimates", "/estimate-pdf", "/receipts", "/reverse", "/jobs", "/budgets", "/shipments/close")
+           "/credits", "/letterhead", "/invoice-pdf", "/statement-pdf", "/export", "/estimates", "/estimate-pdf", "/receipts", "/reverse", "/jobs", "/budgets", "/shipments/close",
+           "/cost-of-goods", "/cost-of-goods/prepare")
 
 
 def body_limit(path):
@@ -731,6 +737,9 @@ def act(db, path, body, shared=None):
             return exporting.books(db), 200, "application/zip"
         if path == "/import/files":
             return importing.prepare(db, importing.from_files(body, field)), 200, kind
+        if path == "/cost-of-goods/prepare":
+            shipping.require_shipping(shared)
+            return cost_of_goods.worksheet(db, shared, body.get("through") if isinstance(body, dict) else None), 200, kind
         if path == "/payroll/file":
             return payroll.prepare(db, body, field), 200, kind
         if path in ("/pdf", "/invoice-pdf", "/statement-pdf", "/estimate-pdf"):

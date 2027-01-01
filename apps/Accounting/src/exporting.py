@@ -27,6 +27,9 @@ SHEETS = (
         SELECT entry "Entry", file_sha256 "SHA256 of submitted UTF-8 text",
                CASE remapped WHEN 1 THEN 'Yes' ELSE 'No' END "Missing accounts mapped"
         FROM payroll_sources ORDER BY entry"""),
+    ("cost-of-goods", "The shipped units each cost of goods entry covers", """
+        SELECT entry "Entry", shipment "Shipment", line "Line", units "Units", cents "$Cost"
+        FROM cost_sources ORDER BY entry,shipment,line"""),
     ("journal", "Every entry, with one row for each account it touches", """SELECT j.id "Entry", j.day "Date", j.memo "Description",
         l.code "Account code", a.name "Account", max(l.cents,0) "$Debit", max(-l.cents,0) "$Credit",
         CASE WHEN o.entry IS NULL THEN '' ELSE 'Yes' END "Opening balance", j.created "Recorded (UTC)"

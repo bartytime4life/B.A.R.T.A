@@ -33,7 +33,7 @@
     "ledger_posting": ["posting_date", "memo", "lines", "approved_by", "references"]
   },
   "optional": {
-    "demand_signal": ["customer", "price", "currency", "ship_to", "order_reference", "description", "fulfilled_qty", "shipments", "returns"],
+    "demand_signal": ["customer", "price", "currency", "ship_to", "order_reference", "description", "fulfilled_qty", "shipments", "returns", "unit_cost"],
     "arrival_line": ["demand_signal", "description"],
     "shipment": ["arrival"],
     "shipment_line": ["description", "purchase_order", "po_line", "lot", "serials"],
