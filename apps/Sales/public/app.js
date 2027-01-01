@@ -241,8 +241,8 @@ function render() {
         ${demo?'':tool('logout','logout','Sign out','ghost')}
       </div></div></aside>
     <main>
-      <div class="between heading"><div><p class="muted">${esc(site?.name||'Local workspace')} · USD</p><h1>${title}</h1></div>
-        <div class="row">${tool('refresh','refresh','Refresh records')}
+      <div class="between wrap heading"><div><p class="muted">${esc(site?.name||'Local workspace')} · USD</p><h1>${title}</h1></div>
+        <div class="row wrap">${tool('refresh','refresh','Refresh records')}
         ${['orders','insights'].includes(page)?button('ask-list','Ask AI','','ask'):''}
         ${canWrite() && page==='customers'?button('newCustomer','New customer','','plus'):''}
         ${canWrite() && ['orders','customers'].includes(page)?button('new','New quote','primary','plus'):''}
