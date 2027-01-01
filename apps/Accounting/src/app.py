@@ -199,7 +199,8 @@ def save(db, route, obj, shared=None):
         db.execute("BEGIN IMMEDIATE")
         source = payroll.check_source(db, obj, field, amount) if "payroll_file" in obj else None
         entry = post(db, day, memo, token, lines)
-        if source:
+        # A tax payment has no pay in it, so it isn't listed as a payroll to review, divide between jobs or guess the next payday from.
+        if source and any(db.execute("SELECT kind FROM accounts WHERE code=?", (code,)).fetchone()["kind"] == "Expense" for code in lines):
             db.execute("INSERT INTO payroll_sources VALUES(?,?,?)", (entry, *source))
         if obj.get("posting_job") is not None:
             job = obj["posting_job"]

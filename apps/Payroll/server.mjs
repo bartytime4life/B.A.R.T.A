@@ -7,7 +7,7 @@ import {openStore} from './lib/store.mjs'
 import {seed} from './lib/demo.mjs'
 import {Accounts} from './lib/accounts.mjs'
 import {Problem,need} from './lib/problem.mjs'
-import {exportRun,exportYear} from './lib/exports.mjs'
+import {exportRun,exportDeposit,exportYear} from './lib/exports.mjs'
 import {configuration,send as remind} from './lib/workflow.mjs'
 import {dataHome,inSuite} from './lib/home.mjs'
 import watchUpdates from './suite-restart.cjs'
@@ -96,7 +96,7 @@ export function serve(store,demo,{origin,config=null}={}) {
         } else if(x.action==='costReview') {
           return send(200,store.costs(x.run,x.sheet))
         } else if(x.action==='export') {
-          reply.file=x.year?exportYear(store.read().reports.people[x.year],String(x.year)):exportRun(store.findRun(x.run),x.type,store.settings())
+          reply.file=x.deposit?exportDeposit(store.owed(),x.deposit,store.settings()):x.year?exportYear(store.read().reports.people[x.year],String(x.year)):exportRun(store.findRun(x.run),x.type,store.settings())
           store.note(user.login,'export',reply.file.name+(x.run?' from payroll #'+Number(x.run):''))
         } else if(x.action==='remind') {
           const id=await remind(config,store,x.ref)

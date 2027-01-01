@@ -115,6 +115,7 @@ const timeOff={pto:'Paid time off',sick:'Sick',holiday:'Holiday'}
 
 const money=cents=>(cents<0?'−':'')+'$'+(Math.abs(cents)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
 const plain=cents=>(cents/100).toFixed(2)
+const taxName=d=>({federal:'Federal income tax, Social Security and Medicare',futa:'Federal unemployment tax (FUTA)',suta:'State unemployment tax',state:(d.name??d.key.split(':')[1])+' income tax'})[d.kind]??d.key
 
 // The workweeks that end inside a pay period. Overtime belongs to a whole
 // workweek, so a week split by a pay period is paid when it ends.
