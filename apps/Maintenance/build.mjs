@@ -12,8 +12,8 @@ const files=['README.md','QR-LICENSE.txt','package.json','package-lock.json','De
   'Install.cmd','Ensure-Node.ps1','Ensure-Python.ps1','Install-Backup.ps1','CentralStorage.zip',
   'suite-restart.cjs','restart-client.js','disk-drafts.js','suite-drafts.cjs','suite-menu.cjs','suite-menu.js','suite-menu.json',
   'install-backup.cjs','central-backup.cjs','test_central.py',
-  'server.mjs','web.mjs','bridge.mjs','training.mjs','model.mjs','switching.mjs','report.mjs','backup.mjs','qr.cjs',
-  'index.html','style.css','app.js','local-qwen.cjs','qwen.js','qwen.css','qwen.test.cjs','web.test.mjs','maintenance.test.mjs','workflow.test.mjs','training.test.mjs','build.mjs'];
+  'server.mjs','accounts.mjs','web.mjs','bridge.mjs','training.mjs','model.mjs','switching.mjs','report.mjs','backup.mjs','qr.cjs',
+  'index.html','style.css','app.js','local-qwen.cjs','qwen.js','qwen.css','qwen.test.cjs','web.test.mjs','accounts.test.mjs','maintenance.test.mjs','workflow.test.mjs','training.test.mjs','build.mjs'];
 const output=join('dist','Maintenance');
 mkdirSync(output,{recursive:true});
 for(const file of files) {

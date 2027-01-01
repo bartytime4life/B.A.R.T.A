@@ -68,7 +68,7 @@ Stop with Ctrl+C. The sample forgets everything and can't send tasks.
 | **The whole suite on Windows** | Download [BusinessSuiteSetup.ps1](https://github.com/bartytime4life/B.A.R.T.A/releases/latest/download/BusinessSuiteSetup.ps1), right-click it and choose **Run with PowerShell**, then open **Start > Business Suite > Maintenance**. It includes daily backups and automatic updates. |
 | **Only Maintenance on Windows** | Extract the ZIP to a permanent folder and run **Install.cmd**, then **Launch.cmd**. |
 | **Your team over the internet** | [Put it on GoDaddy](docs/godaddy.md). |
-| **Linux or macOS** | Set `CMMS_USERS` and run `node server.mjs`. |
+| **Linux or macOS** | Run `node server.mjs`. |
 
 The [installation guide](docs/install.md) has each step, including the first sign-in, phones and moving to another computer. The installer isn't signed, so Windows may warn you first.
 
@@ -89,7 +89,7 @@ Maintenance works alone. In the [Business Suite](docs/suite.md) it can also hand
 
 ## Know before you rely on it
 
-- **One plant, a small trusted team.** Everyone who signs in can see and change everything.
+- **One plant, a small trusted team.** Everyone who signs in can see and change every record. Owners also choose who can sign in.
 - **Not an authorization.** A [training warning](docs/suite.md#check-training) is a reminder and never stops a job. The app doesn't authorize work or replace your lockout and safety procedures.
 - **The trend is a straight line**, not a failure prediction. A qualified person sets the limits.
 - **Tested** on Windows and Linux by [the checks on every change](https://github.com/bartytime4life/B.A.R.T.A/actions/workflows/maintenance-checks.yml). [What they cover](docs/development.md#what-the-checks-cover).

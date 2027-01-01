@@ -4,11 +4,11 @@ This runs the app on [GoDaddy Node.js Hosting](https://www.godaddy.com/hosting/n
 
 1. In the [Node.js Hosting dashboard](https://setup.godaddy.com/nodejs), add an app. Upload a ZIP of the `apps/Maintenance` folder without `node_modules`. The folder's own files have to be at the top of the ZIP.
 2. Turn on the MySQL database. GoDaddy passes its details to the app.
-3. Add these secrets. The app doesn't start without the first one.
+3. Add these secrets. The first start needs the first one.
 
    | Secret | Value |
    | --- | --- |
-   | `CMMS_USERS` | Each user and a password of 14 or more characters, such as `{"pat":"a long password only Pat knows"}` |
+   | `CMMS_USERS` | The first owner and a password of 14 or more characters, such as `{"pat":"a long password only Pat knows"}`. Remove it once you have signed in, and add everyone else under **People** |
    | `CMMS_ZONE` | Your time zone, if it isn't America/Chicago |
    | `CMMS_ORIGIN` | The published https address without a slash at the end. Set it before you print QR labels |
 
