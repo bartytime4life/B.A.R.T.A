@@ -352,8 +352,10 @@ const Ops = (() => {
     // that stock, so it asks for the units to be taken out there, or put back.
     const away=name=>c.products.find(p=>p.name===name)?.stocked!==false&&!!linked(d,c.items.find(i=>i.name===name));
     function ask(name,qty,reason){
-      d.lastUsage=(d.lastUsage??0)+1;
-      (d.usage??=[]).push({id:d.lastUsage,reason,sale:true,...qty>0&&{back:true},location:d.locations[0],time:new Date().toISOString(),
+      d.counters??={DS:0,MR:0};
+      d.lastUsage=d.counters.SU=Math.max(d.lastUsage??0,d.counters.SU??0)+1;
+      // Purchasing Manager reads reasons of up to 250 characters, and long names can pass that.
+      (d.usage??=[]).push({id:d.lastUsage,reason:reason.slice(0,250),sale:true,...qty>0&&{back:true},location:d.locations[0],time:new Date().toISOString(),
         parts:[{item:name,id:c.items.find(i=>i.name===name).id,qty:Math.abs(qty)}]});
     }
     switch(a.type){
