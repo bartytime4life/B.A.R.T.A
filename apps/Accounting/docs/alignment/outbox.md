@@ -60,7 +60,7 @@ Version 0.2.4 adds two records, so that nobody types the parts of a build a seco
 
 - The desk shares a `stock_use` (SU-) for each build whose parts are kept in Purchasing Manager: why, the day, and the item and quantity of each part. It changes no stock by itself. It is `cancelled` when the desk no longer asks for it.
 - A demand signal for a sale can carry `unit_cost`: what one unit costs to make or buy at the desk's standard costs, in cents. Ledger uses it to prepare the cost of goods sold.
-- When someone in Purchasing Manager takes those parts out, it shares a `stock_movement` with `kind` `issue` and the SU- number in `reference`. Its ID is that of the stock use. The desk then stops asking.
+- When someone in Purchasing Manager takes those parts out, it shares a `stock_movement` with `kind` `issue` and the SU- number in `reference`. The movement has an ID of its own (SM-), because one ID in two modules reads as a collision. The desk then stops asking.
 
 ## Same files, other uses
 
