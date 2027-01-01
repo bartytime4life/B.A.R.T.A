@@ -1,3 +1,4 @@
+import json
 import sqlite3
 import sys
 import tempfile
@@ -426,3 +427,43 @@ class Online(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing"):
             live.archive(self.paths, self.store, False, ["sales/sales.sqlite"])
         self.assertFalse(list(self.store.iterdir()))
+
+
+class PutBackPlan(unittest.TestCase):
+    """The plan names where each recovered group belongs. It reads one file and changes nothing."""
+
+    def setUp(self):
+        self.target = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (self.target / "data/central").mkdir(parents=True)
+        (self.target / "data/site").mkdir()
+        (self.target / "data/payroll").mkdir()
+        (self.target / "data/payroll/payroll.sqlite").write_bytes(b"made-up")
+        (self.target / "data/sales").mkdir()
+
+    def note(self, **sources):
+        (self.target / "data/central/registration.json").write_text(json.dumps(dict(sources=sources)), encoding="utf8")
+
+    def test_each_group_gets_its_own_place_and_commands(self):
+        home = "C:\\Users\\Sam O'Neil"
+        self.note(**{"site": home + "\\Business Suite Data", "payroll/payroll.sqlite": home + "\\Business Suite Data\\Payroll\\payroll.sqlite",
+                     "sales": home + "\\.sales", "workflow": home + "\\.workflow"})
+        before = sorted(p.as_posix() for p in self.target.rglob("*"))
+        text = "\n".join(live.plan(self.target, "20270101T000000Z"))
+        self.assertEqual(sorted(p.as_posix() for p in self.target.rglob("*")), before)
+        self.assertIn("Nothing has been changed", text)
+        # A quote in the Windows user name is doubled, so the line still runs.
+        self.assertIn("Rename-Item -LiteralPath 'C:\\Users\\Sam O''Neil\\.sales' -NewName '.sales.before-recovery-20270101T000000Z'", text)
+        self.assertIn(f"Copy-Item -LiteralPath '{self.target / 'data/sales'}' -Destination 'C:\\Users\\Sam O''Neil\\.sales' -Recurse", text)
+        self.assertIn("-NewName 'payroll.sqlite.before-recovery-20270101T000000Z'", text)
+        self.assertIn("-wal, -shm or -journal", text)
+        # Payroll's records live inside the shared folder here, so the plan says renaming it moves them too.
+        self.assertIn("Renaming this folder also moves away: payroll/payroll.sqlite.", text)
+        # Workflow was not in this backup.
+        self.assertNotIn(".workflow", text)
+
+    def test_an_old_backup_without_locations_says_so(self):
+        with self.assertRaisesRegex(ValueError, "no list of original locations"):
+            live.plan(self.target, "x")
+        self.note(sales=5)
+        with self.assertRaisesRegex(ValueError, "Invalid list"):
+            live.plan(self.target, "x")
