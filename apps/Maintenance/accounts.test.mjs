@@ -110,6 +110,9 @@ test('only owners manage people, and an owner is always left',async t=>{
   assert.equal((await lee('state')).status,401);
   assert.ok(!await works(one,'lee',other));
   await pat('people',{action:'on',login:'lee'});
+  // The sign-in from before stays ended. The password still works for a new one.
+  assert.equal((await lee('state')).status,401);
+  assert.ok(await works(one,'lee',other));
   await pat('people',{action:'reset',login:'lee',password:fresh});
   assert.ok(await works(one,'lee',fresh));
   const {events}=(await pat('state')).body;

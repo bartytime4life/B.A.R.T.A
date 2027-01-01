@@ -90,6 +90,7 @@ def initialize(db, accounts=STARTER, roles=None):
         mailing.initialize(db)
         importing.initialize(db)
         tax.initialize(db)
+        billing.their_reference(db)
         purchasing.initialize(db)
         shipping.initialize(db)
         cost_of_goods.initialize(db)

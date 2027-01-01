@@ -48,6 +48,9 @@ test('R12 names the gap in either direction, and not what is owed', () => {
 test('R13 allows for small differences and never guesses a missing cost', () => {
   const balance = cents => review(b => { b.inventory.balance = cents; });
   assert.equal(balance(454400 + 4500).found('R13').length, 0);
+  // A small gap raises nothing, but the check says how big it is.
+  assert.match(balance(454400 + 4500).check('R13').note, /^Stock and the books differ by \$45\.00, which is inside the allowed difference\. /);
+  assert.doesNotMatch(balance(454400).check('R13').note, /differ by/);
   const [f] = balance(400000).found('R13');
   assert.deepEqual([f.severity, f.resolver], ['medium', 'payables_clerk']);
   assert.match(f.detail, /worth \$4,544\.00 .*account 1200 holds \$4,000\.00/);

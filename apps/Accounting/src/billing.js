@@ -324,6 +324,7 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
         <label>${estimating?'Estimate':title} number<input name="number" maxlength="40" required value="${esc(number)}"></label>
         <label>${estimating?'Date':'Issue date'}<input type="date" name="date" value="${estimating && from?from.day:today}" required></label>
         <label>${estimating?'Valid until (optional)':'Due date'}<input type="date" name="due" ${estimating?`value="${from?.expires||''}"`:'required'}></label></div>
+        ${invoice && !estimating?`<label>Customer’s order number (optional)<input name="their_reference" maxlength="60" value="${esc(order?.reference||'')}"></label>`:''}
         ${invoice?`<label>Sales tax<select name="tax_rate" id="taxRate"><option value="">No sales tax</option>${rates.map(r=>
           option(r.id,r.name+' · '+percent(r.rate))).join('')}</select><small id="taxHint">${rates.length?'':'Add a rate on the Sales tax page to charge tax.'}</small></label>`:''}
         ${jobs.length && !estimating?`<label>Job (optional)<select name="job"><option value="">None</option>${jobs.map(j=>option(j.id,j.name)).join('')}</select></label>`:''}
@@ -449,7 +450,7 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
       const undone=books.undone.filter(p=>p.document===d.id).map(p=>`<li>${money(BigInt(p.cents))} on ${dayLabel(p.day)} · ${journal(p.id,'#'+p.id)}, reversed by ${journal(p.reversal,'#'+p.reversal)}</li>`).join('')
       const credits=d.credits.map(c=>`<tr><td>${dayLabel(c.day)}</td><td>${esc(c.reason||'–')}${c.refund_entry?`<small>${money(BigInt(c.refund))} refunded · ${accountName(c.code)} · ${journal(c.refund_entry,'#'+c.refund_entry)}</small>`:''}</td>
         <td>${journal(c.id,'#'+c.id)}</td><td>${money(BigInt(c.cents))}</td></tr>`).join('')
-      panel(title+' '+d.number,`<p><b>${esc(d.party)}</b> <span class="${d.status} tag">${d.status}</span></p>
+      panel(title+' '+d.number,`<p><b>${esc(d.party)}</b> <span class="${d.status} tag">${d.status}</span>${d.their_reference?` · Their order ${esc(d.their_reference)}`:''}</p>
         ${d.void_entry?`<p>Voided ${dayLabel(d.void_day)} · ${journal(d.void_entry,'Journal #'+d.void_entry)}</p>`:''}
         <p>Issued ${dayLabel(d.day)} · Due ${dayLabel(d.due)} · ${journal(d.id,'Journal #'+d.id)}${onJob?' · Job: '+esc(onJob.name):''}</p>
         ${held.has(d.id)?`<p class="warning">${esc(deliveryNote(held.get(d.id)))}</p>`:''}

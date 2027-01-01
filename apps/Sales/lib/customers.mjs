@@ -84,6 +84,16 @@ export class Customers {
       return plan;
     });
   }
+  // One customer typed in by hand. It isn't part of any import, so undoing an import leaves it.
+  add(input, known = []) {
+    return transaction(this.db, () => {
+      const next = clean(input, 'The customer');
+      requireThat(![...this.list(), ...known].some(c => key(c.name) === key(next.name)), next.name + ' is already a customer.', 409);
+      const made = this.db.prepare("SELECT COALESCE(MAX(CAST(substr(id,7) AS INTEGER)),0)+1 AS n FROM customers WHERE id LIKE 'own-0-%'").get().n;
+      this.put({ id:'own-0-' + made, ...next });
+      return { id:'own-0-' + made };
+    });
+  }
   correct(input) {
     return transaction(this.db, () => {
       const old = this.list().find(c => c.id === input.id);

@@ -40,7 +40,7 @@ Under **Settings → Shipping & Receiving**, choose **Share customers and read s
 | **Check returns** | A return doesn't fit the shipment. Correct it in Shipping & Receiving |
 | **Cancelled** | The shipment was cancelled after it was invoiced. Void the invoice |
 
-1. Choose **Create invoice**. The form starts with what isn't invoiced yet, at the prices agreed in the sale.
+1. Choose **Create invoice**. The form starts with what isn't invoiced yet, at the prices agreed in the sale, and with the customer's own order number when the sale has one.
 2. Check each price, choose the account and sales tax, and post it.
 
 When something comes back, choose **Credit return**. Ledger fills in what was returned at the original price. For samples and free replacements, choose **No invoice needed** and give a reason.

@@ -16,7 +16,7 @@
    **Make a recovery code.** An owner makes one under **Account**. If you forget your password, choose **Forgot your password?** on the sign-in page and enter the code. It works once, so make a new one afterwards. Write the code down with your username and lock it away, not on this computer. Anyone who has both can sign in as you. Without a code or a second owner, nobody can let you back in.
 
 4. **People.** Add each employee, then use **Change pay** and **Change taxes**. Copy the tax details from a 2020 or later Form W-4.
-5. **Amounts from before.** If you start partway through a year, enter what each person was paid and had withheld earlier in that year. Without it, the yearly tax limits are wrong.
+5. **Amounts from before.** If you start partway through a year, enter what each person was paid and had withheld earlier in that year. Without it, the yearly tax limits are wrong. For more than a few people, choose **Import amounts from before** on **People** and give it a CSV file with one row per person: **Employee number** or **Employee name**, **Gross pay**, and the year-to-date columns your old system's report has. A column you leave out counts as zero, and one wrong row stops the whole file.
 
 6. **Time off plan** (optional), on each person's page. Enter the hours they have left, how many they earn for each regular payroll or for hours worked, and the most they can keep. Leave the balance empty in a later plan to carry it on.
 
@@ -32,7 +32,7 @@ If two people share the work, let the preparer enter pay and tax changes. An own
 4. **Submit for approval.** The amounts are now frozen.
 5. Someone else opens the payroll, reads **Changed since the last approved payroll**, compares each change with the signed letter or form, and chooses **Approve**. It can't be anyone who helped prepare this payroll, or who entered a pay rate, tax details or a deduction that it uses for the first time.
 6. Pay people through your bank, by check or through your service. Then choose **Mark as paid** and enter the check numbers or bank reference.
-7. Download the journal file and enter it in your accounting program. In Ledger, choose **Journal**, **New entry**, **Fill in from Payroll**.
+7. Download the journal file and enter it in your accounting program. In Ledger, choose **Journal**, **New entry**, **Fill in from Payroll**. You can do this as soon as the payroll is approved: Ledger's **Make payday** then shows this payday and its cost, and tells you whether the bank balance covers it.
 8. **Taxes** lists what is due and when. Pay on the agency's site, then record the confirmation number. Under **Paid**, choose **Journal for Ledger** and fill in an entry from that file the same way, so the taxes you owe go down in your books too.
 
 ## Time off

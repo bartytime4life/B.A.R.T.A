@@ -205,6 +205,8 @@ def check(browser, width, height):
         expect(page.locator("#items .qty")).to_have_value("3")
         expect(page.locator("#items .orderNote")).to_contain_text("1 came back · 3 to invoice")
         expect(page.locator("#billTotal")).to_contain_text("$59.85")
+        # The customer's own order number comes along from the sale, so nobody types it again.
+        expect(page.locator("[name=their_reference]")).to_have_value("Their PO 7")
         layout("invoice", "#billingDialog")
         post("/documents")
         expect(page.locator("#docList")).to_contain_text("No matching shipments.")

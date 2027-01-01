@@ -66,8 +66,14 @@ It ends with **Recovered to**. If the folder exists already, choose another name
 
 1. [Recover to a new folder](#recover-to-a-new-folder) and check it on a practice copy first.
 2. Stop the app, and every app that shares a folder with it. Quit Demand Desk from its tray icon.
-3. Rename the damaged folder or file. Don't delete it.
-4. Put the recovered one in its place, under the original name. [Where each app keeps its records](suite.md#where-each-app-keeps-its-records).
+3. Ask Central where everything belongs on this PC. This changes nothing. It prints, for each recovered group, where it came from and the two lines that put it back:
+
+   ```powershell
+   & $python live.py plan "$HOME\Central Recovery Trial"
+   ```
+
+   A ZIP from before this command existed may have no list of locations. Then use [where each app keeps its records](suite.md#where-each-app-keeps-its-records).
+4. For each group you want back, run its **Rename-Item** line, which keeps the damaged folder or file under a new name, and then its **Copy-Item** line. Don't delete the renamed one until the apps are checked.
 5. If several apps share a folder, bring back `site` as a whole. Mixing old and new parts breaks the links between records.
    - **If the shared folder is `Business Suite Data` in your user folder,** renaming it also moves away the records of any app that keeps its own folder there: Payroll, Employee Portal, Product Support, Training, and Compliance & Safety. An app started without them opens empty and asks for its first account.
    - Before you start any app, put each of those folders back inside the new `site`. Take them from the folder you renamed if they are undamaged and you want the newest records, or from the recovered `payroll`, `portal`, `support`, `training` and `safety` folders if not. Name them `Payroll`, `Portal`, `Support`, `Training` and `Safety`.
