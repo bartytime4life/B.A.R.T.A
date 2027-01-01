@@ -30,40 +30,41 @@ This copy doesn't update itself. To update, stop the app, replace the program fi
 
 ## The first sign-in
 
-**Launch.cmd** asks you in its black window to choose a user name and password, then starts the app. The password stays hidden while you type.
-
-- The name has 2 to 36 letters, digits, dots, hyphens or underscores.
-- The password has at least 14 characters.
-- Open [http://127.0.0.1:4388/](http://127.0.0.1:4388/) and enter the same name and password.
-
-> [!IMPORTANT]
-> The password lasts until the app stops. The next start asks again, and accepts any new one. Your records don't change. Use the same user name each time, because unsaved drafts belong to that name.
+1. Open [http://127.0.0.1:4388/](http://127.0.0.1:4388/). The first time, it asks you to create an account.
+2. Choose a user name of 2 to 36 letters, digits, dots, hyphens or underscores, and a password of at least 14 characters. Do this straight away, because the first person becomes the **owner**.
+3. Open **People** to add everyone else. Give each person their first password privately, and ask them to change it there.
 
 Keep the black window open. Closing it stops the app.
 
-### Set permanent users
+Did you use Maintenance before accounts were kept in the app? Use the same user name as before, because unsaved drafts belong to that name.
 
-For more than one person, or to stop being asked, set `CMMS_USERS` for the account that runs the app. In PowerShell, from the Maintenance folder:
+### If you already use `CMMS_USERS`
+
+Older versions read names and passwords from the `CMMS_USERS` setting at every start. Everyone in it keeps their name and password. The next start copies them into the app as scrambled hashes, and the first name becomes the owner. After everyone has signed in once, remove the setting, because other programs under the same account can read it.
+
+While the setting is there:
+
+- A password that you change in the setting replaces the one in the app. One changed under **People** otherwise stays.
+- A name that you take out of it can no longer sign in, at the next start.
+
+### A forgotten password
+
+An owner sets a new one under **People**. If the only owner forgets theirs, stop the app and start it once with a new password for that name. In PowerShell, from the Maintenance folder:
 
 ```powershell
 $name = Read-Host 'User name'
 $password = Read-Host 'New password, 14 characters or more' -AsSecureString
-$users = @{}
-$users[$name] = [Net.NetworkCredential]::new('', $password).Password
-$env:CMMS_USERS = $users | ConvertTo-Json -Compress
+$env:CMMS_USERS = @{ $name = [Net.NetworkCredential]::new('', $password).Password } | ConvertTo-Json -Compress
 node server.mjs
 ```
 
-This holds for one PowerShell window. For more people, add more names to `$users` before the line that sets `CMMS_USERS`. Passwords in an environment variable can be read by programs that run under the same account, so use a dedicated account for the server.
+The setting ends with that window. Sign in and look at **People**, because anyone else who came from an older setting is turned off by this and can be turned on again there.
 
 ## Linux and macOS
 
 ```sh
 git clone https://github.com/bartytime4life/B.A.R.T.A.git suite
 cd suite/apps/Maintenance
-read -rs PASSWORD    # type a password of 14 or more characters
-export PASSWORD
-export CMMS_USERS=$(node -p 'JSON.stringify({ morgan: process.env.PASSWORD })')
 node server.mjs
 ```
 
@@ -82,7 +83,7 @@ The app answers only on its own computer. To let others in, put a private HTTPS 
 
 1. Give the plant computer a private name, such as `maintenance.example.internal`, that phones on your network can reach and trust over HTTPS.
 2. Send that name to `127.0.0.1:4388`, passing the Host header through unchanged.
-3. Set `CMMS_ORIGIN` to the exact address, such as `https://maintenance.example.internal`, with no slash at the end. Restart the app.
+3. Set `CMMS_ORIGIN` to the exact address, such as `https://maintenance.example.internal`, with no slash at the end. Create the owner account first, then restart the app.
 4. Sign in from a phone, then open a machine and scan its QR label.
 
 Print labels only after this works, because each one contains the address. Don't put the app on the public internet.

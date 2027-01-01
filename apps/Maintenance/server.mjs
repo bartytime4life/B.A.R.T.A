@@ -6,13 +6,14 @@ import drafts from './suite-drafts.cjs';
 import requestStartupBackup from './central-backup.cjs';
 import {homedir} from 'node:os';
 import {DatabaseSync} from 'node:sqlite';
-import {randomBytes,timingSafeEqual,createHash} from 'node:crypto';
+import {randomBytes} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {apply,check,empty,sample,tick,forecast} from './model.mjs';
 import {workflow,prepare,assist} from './bridge.mjs';
 import {training,checks,sampleTraining} from './training.mjs';
 import {ordersCSV} from './report.mjs';
 import {openWeb,connection} from './web.mjs';
+import {openAccounts,setting} from './accounts.mjs';
 import QRCode from './qr.cjs';
 import suiteMenu from './suite-menu.cjs';
 
@@ -28,7 +29,6 @@ function label(url) {
 const files={'/qwen.js':['qwen.js','text/javascript'],'/qwen.css':['qwen.css','text/css'],
   '/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css'],
   '/switching.mjs':['switching.mjs','text/javascript']};
-const digest=v=>createHash('sha256').update(v).digest();
 
 function openLocal(env,demo,practice) {
   const home=env.CMMS_HOME||join(homedir(),'.maintenance-desk');
@@ -36,14 +36,16 @@ function openLocal(env,demo,practice) {
   const db=new DatabaseSync(demo?':memory:':join(home,'desk.sqlite'));
   db.exec('CREATE TABLE IF NOT EXISTS desk (id INTEGER PRIMARY KEY, rev INTEGER NOT NULL, data TEXT NOT NULL)');
   db.prepare('INSERT OR IGNORE INTO desk VALUES(1,0,?)').run(JSON.stringify(demo && !practice?sample(today(env)):empty()));
-  return {
+  db.prepare('INSERT OR IGNORE INTO desk VALUES(2,0,?)').run('{"people":[]}');
+  const row=id=>({
     load() {
-      const {rev,data}=db.prepare('SELECT * FROM desk WHERE id=1').get();
+      const {rev,data}=db.prepare('SELECT * FROM desk WHERE id=?').get(id);
       return {rev,s:JSON.parse(data)};
     },
-    save:(s,rev)=>db.prepare('UPDATE desk SET data=?,rev=rev+1 WHERE id=1 AND rev=?').run(JSON.stringify(s),rev).changes===1,
-    close:()=>db.close()
-  };
+    save:(s,rev)=>db.prepare('UPDATE desk SET data=?,rev=rev+1 WHERE id=? AND rev=?').run(JSON.stringify(s),id,rev).changes===1
+  });
+  // Row 1 has the records and row 2 the accounts.
+  return {...row(1),accounts:row(2),close:()=>db.close()};
 }
 const today=env=>new Intl.DateTimeFormat('sv-SE',{timeZone:env.CMMS_ZONE||'America/Chicago'}).format(new Date());
 // Ties the records to one Workflow site and login. Returns whether that is new.
@@ -63,9 +65,7 @@ export function build(env,demo=false,web=null,practice=false) {
   const origin=demo?null:env.CMMS_ORIGIN;
   if(origin) check(new URL(origin).origin===origin && origin.startsWith('https://'),'Use a private HTTPS origin.');
   if(env.CMMS_MODEL) check(!/cloud/i.test(env.CMMS_MODEL),'Choose an installed local model.');
-  const users=demo?{}:JSON.parse(env.CMMS_USERS||'{}');
-  if(!demo) check(Object.keys(users).length && Object.entries(users).every(([k,v])=>
-    /^[\w.-]{2,36}$/.test(k) && typeof v==='string' && v.length>=14),'Set CMMS_USERS with passwords of 14+ characters.');
+  const users=demo?[]:setting(env.CMMS_USERS);
   const day=()=>today(env);
   const desk=web||openLocal(env,demo,practice);
   if(!web && !demo) {
@@ -76,6 +76,15 @@ export function build(env,demo=false,web=null,practice=false) {
       if(pin(env,s) || initialize) check(desk.save(s,rev),stale);
     } catch(e) {desk.close();throw e;}
   }
+  const accounts=demo?null:openAccounts(desk.accounts);
+  // Only a desk that nobody else can reach lets its first visitor become the owner.
+  const open=!web && !origin;
+  const ready=(async()=>{
+    if(demo) return;
+    await accounts.adopt(users);
+    check(open || !await accounts.empty(),'Set CMMS_USERS with a name and a password of 14+ characters for the first owner. See docs/install.md.');
+  })();
+  ready.catch(()=>{}); // Reported by start() and by each request.
   const load=()=>desk.load();
   const save=async(s,rev)=>check(await desk.save(s,rev),stale);
   // For the app's own changes: starts over when someone else saved first.
@@ -124,21 +133,35 @@ export function build(env,demo=false,web=null,practice=false) {
         try {p=JSON.parse(raw);} catch {throw Error('Invalid JSON.');}
         check(p && typeof p==='object' && !Array.isArray(p));
       }
+      await ready;
       const now=Date.now();
       for(const [id,v] of sessions) if(v.until<now) sessions.delete(id);
-      if(post && !demo && route==='/login') {
-        if(now>=windowEnd){windowEnd=now+60000;attempts=0;}
-        if(++attempts>30) return send({error:'Wait one minute.'},429);
-        if(typeof p.user!=='string'||!Object.hasOwn(users,p.user)||typeof p.password!=='string'||
-          !timingSafeEqual(digest(users[p.user]),digest(p.password))) return send({error:'Sign-in failed.'},401);
+      function signIn(person) {
         const id=randomBytes(32).toString('hex');
-        sessions.set(id,{actor:p.user,until:now+28800000});
+        sessions.delete(key);
+        sessions.set(id,{actor:person.login,version:person.version,until:now+28800000});
         res.setHeader('Set-Cookie',cookie+'='+id+'; HttpOnly; SameSite=Lax; Path=/'+(secure?'; Secure':''));
         return send({});
       }
+      if(post && !demo && ['/login','/setup','/password'].includes(route)) {
+        if(now>=windowEnd){windowEnd=now+60000;attempts=0;}
+        if(++attempts>30) return send({error:'Wait one minute.'},429);
+      }
+      if(post && !demo && route==='/login') {
+        const person=await accounts.login(p.user,p.password);
+        return person?signIn(person):send({error:'Sign-in failed.'},401);
+      }
+      if(post && !demo && open && route==='/setup') return signIn(await accounts.setup(p.user,p.password));
       if(post && route==='/logout'){sessions.delete(key);return send({});}
-      const actor=demo?'Demo':sessions.get(key)?.actor;
-      if(!actor) return send({error:'Sign in again.'},401);
+      const session=sessions.get(key),person=!demo && session?await accounts.current(session):null;
+      const actor=demo?'Demo':person?.login;
+      if(!actor) return send({error:'Sign in again.',setup:open && await accounts.empty()},401);
+      if(post && !demo && route==='/password') return signIn(await accounts.password(actor,p.current,p.password));
+      if(post && !demo && route==='/people') {
+        await accounts.manage(actor,{action:p.action,login:p.login,password:p.password});
+        await update(s=>s.events.push({actor,day:day(),change:{action:'account '+p.action,id:p.login}}));
+        return send({});
+      }
       if(post && route==='/api/qwen') return (await import('./local-qwen.cjs')).default(req,res,p);
       const today=day();
       const canReport=demo || (!web && (env.CMMS_PULSE_USERS||'').split(',').includes(actor));
@@ -154,7 +177,7 @@ export function build(env,demo=false,web=null,practice=false) {
           jobs:s.jobs.map(j=>!j.done && needs.get(j.asset).length?{...j,checks:checks(j,needs.get(j.asset),data,today)}:j),
           training:data && {issue:data.issue,source:data.source,courses:data.courses?.filter(c=>!c.archived),
             people:data.people?.filter(p=>!p.archived).map(p=>p.name)},
-          rev,today,actor,demo,practice,canReport,ai:!!env.CMMS_MODEL,wf:!demo && !!env.WF_URL});
+          rev,today,actor,demo,practice,canReport,owner:!!person?.owner,people:person?.owner?await accounts.team():[],oldSetting:!!person?.owner && !!users.length,ai:!!env.CMMS_MODEL,wf:!demo && !!env.WF_URL});
       }
       const {s,rev}=await load();
       // Drafts are files beside the Central backups, which a web host doesn't have.
@@ -209,6 +232,7 @@ export function build(env,demo=false,web=null,practice=false) {
     }
   });
   server.once('close',()=>desk.close());
+  server.ready=ready;
   return server;
 }
 async function start(env) {
@@ -218,12 +242,15 @@ async function start(env) {
     const web=await openWeb(connection());
     const {s,rev}=await web.load();
     if(pin(env,s)) check(await web.save(s,rev),stale);
-    build(env,false,web).listen(Number(env.PORT||4388),'0.0.0.0',()=>console.log('Maintenance is running with its records in MySQL.'));
+    const server=build(env,false,web);
+    await server.ready;
+    server.listen(Number(env.PORT||4388),'0.0.0.0',()=>console.log('Maintenance is running with its records in MySQL.'));
     return;
   }
   const port=practice?4391:demo ? Number(env.BARTA_NETWORK_ID ? env.CMMS_PORT||4389 : 4389) : Number(env.CMMS_PORT||4388);
   if(!demo) env.CMMS_HOME=resolve(env.CMMS_HOME||join(homedir(),'.maintenance-desk'));
   const server=build(env,demo,null,practice);
+  await server.ready;
   if(!demo) watchUpdates('Maintenance')(server);
   server.listen(port,'127.0.0.1',()=>{
     if(!demo) requestStartupBackup();

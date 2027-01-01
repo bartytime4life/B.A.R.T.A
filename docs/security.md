@@ -29,7 +29,7 @@ There is **no single sign-on**. Each app has its own accounts.
 | Accounting, single-user edition | None | None | | |
 | Product Support | Yes | Owner, manager, agent, viewer | 12 | Recovery code |
 | Workflow | Yes | Manager, member, viewer | 12 | Recovery code |
-| Maintenance | Names set by whoever runs it | None. Everyone can change everything | 14 | Change the setting and restart |
+| Maintenance | Yes | Owner, member. Both can change every record | 14 | [A setting for one start](../apps/Maintenance/docs/install.md#a-forgotten-password) |
 | Compliance & Safety | Yes | Owner, with injuries, without injuries | 12 | Recovery code |
 | Training | Yes | Manager, member, viewer, learner | 12 | None in the app. Another manager can reset it |
 | Payroll | Yes | Owner, preparer, approver, viewer | 12 | Recovery code |
@@ -39,7 +39,7 @@ There is **no single sign-on**. Each app has its own accounts.
 
 ## What the apps do for you
 
-- **Passwords are scrambled** with scrypt and a random salt. Maintenance is different: it keeps the names and passwords from its setting in memory.
+- **Passwords are scrambled** with scrypt and a random salt.
 - **The server checks the role** on every request, not only the page.
 - **Other websites can't act for you.** An app accepts a change only from its own page.
 - **Files from other software.** [Switch to B.A.R.T.A](../wiki/Switch-to-BARTA.md) reads them in the browser and hands them to the app on the same computer. The app still asks for its own sign-in and role, and the person there decides. Files that look like pay, health or injury records are set aside.

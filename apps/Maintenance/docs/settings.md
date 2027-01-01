@@ -4,7 +4,7 @@ Set these as environment variables for the account that runs the app, then resta
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `CMMS_USERS` | None. **Launch.cmd** asks | Names and passwords, as JSON: `{"morgan":"a long password"}`. Names have 2 to 36 letters, digits, `.`, `-` or `_`. Passwords have 14 characters or more |
+| `CMMS_USERS` | None. The first person to open the app creates the owner account | Names and first passwords, as JSON: `{"morgan":"a long password"}`. Needed once on a web host or with `CMMS_ORIGIN`, and to get back in after a forgotten password. [How it works with the accounts in the app](install.md#if-you-already-use-cmms_users) |
 | `CMMS_HOME` | `.maintenance-desk` in the user folder | The data folder. Use a full path on a local disk, outside the program, shared and synced folders |
 | `CMMS_PORT` | `4388` | The local port |
 | `CMMS_ZONE` | `America/Chicago` | The time zone that decides what day it is |

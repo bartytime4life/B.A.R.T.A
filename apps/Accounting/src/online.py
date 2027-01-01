@@ -146,7 +146,8 @@ class Online:
     def sign_in_page(self):
         """The page for signing in, choosing a company and its settings."""
         page = (ROOT / "online.html").read_text(encoding="utf-8")
-        return (page.replace("<html", '<html data-mail="on"', 1) if self.mail else page).encode(), 200, "text/html"
+        marks = (' data-mail="on"' if self.mail else "") + (' data-signup="on"' if self.store.allows(self.open_signup) else "")
+        return page.replace("<html", "<html" + marks, 1).encode(), 200, "text/html"
 
     def deliver(self, message, company=None):
         """Send an email. The limits stop one company using up the server's allowance."""
@@ -705,6 +706,18 @@ def running(port):
         return False
 
 
+def signup_rule(setting, url):
+    """Who may make an account without an invitation: True for anyone, False for nobody, "first" for the first person.
+
+    A copy that only this computer can open lets its first person in. Any other needs add-user, so that a stranger
+    can't get there first."""
+    choice = (setting("LEDGER_SIGNUP") or "").strip().lower()
+    if choice in ("open", "invite"):
+        return choice == "open"
+    local = ("127.0.0.1", "localhost")
+    return "first" if urlsplit(url).hostname in local and setting("LEDGER_HOST", "127.0.0.1") in local else False
+
+
 def main():
     setting = os.environ.get
     port = int(setting("PORT", "8766"))
@@ -761,7 +774,7 @@ def main():
     import logging
     from waitress import create_server
     logging.basicConfig()
-    online = Online(store, url, setting("LEDGER_SIGNUP", "open") != "invite", setting, shared, mail)
+    online = Online(store, url, signup_rule(setting, url), setting, shared, mail)
     if __package__:
         from .suite_restart import Guard
     else:
