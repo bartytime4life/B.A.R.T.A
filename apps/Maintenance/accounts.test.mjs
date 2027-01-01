@@ -8,6 +8,7 @@ import {once} from 'node:events';
 import {build} from './server.mjs';
 
 const old='the password from before',fresh='a new password for Pat',other='somebody else entirely';
+const latest=new Map();
 async function desk(t,settings={}) {
   const home=settings.home||mkdtempSync(join(tmpdir(),'maint-people-'));
   const env={CMMS_HOME:home,...(settings.users && {CMMS_USERS:JSON.stringify(settings.users)}),...(settings.origin && {CMMS_ORIGIN:settings.origin})};
@@ -17,7 +18,10 @@ async function desk(t,settings={}) {
   const base='http://127.0.0.1:'+server.address().port;
   let open=true;
   const stop=async()=>{if(open){open=false;server.closeAllConnections();server.close();await once(server,'close');}};
-  t.after(async()=>{await stop();rmSync(home,{recursive:true,force:true});});
+  // The last desk opened in a folder removes it. Windows refuses to while a desk still has the records open.
+  const mine=Symbol();
+  latest.set(home,mine);
+  t.after(async()=>{await stop();if(latest.get(home)===mine) rmSync(home,{recursive:true,force:true});});
   const browser=()=>{
     let cookie='';
     return async(path,p)=>{
