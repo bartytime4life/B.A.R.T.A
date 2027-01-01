@@ -843,6 +843,7 @@ class Handler(BaseHTTPRequestHandler):
                  "/opening.js": ("opening.js", "text/javascript"),
                  "/repeating.js": ("repeating.js", "text/javascript"),
                  "/home.js": ("home.js", "text/javascript"),
+                 "/payday.js": ("payday.js", "text/javascript"),
                  "/jobs.js": ("jobs.js", "text/javascript"),
                  "/budgets.js": ("budgets.js", "text/javascript"),
                  "/receipts.js": ("receipts.js", "text/javascript"),

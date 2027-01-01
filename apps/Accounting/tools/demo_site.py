@@ -62,15 +62,15 @@ def sales_and_shipments(root, returns=()):
     items = {"DESK-RC": ("Reception desk, white oak", 486000), "BNCH-6": ("Upholstered bench, 6 ft", 142500), "TBL-CAF": ("Cafe table, walnut top", 58500),
              "SHLF-DP": ("Display shelving bay", 117500), "CAB-WL": ("Wall cabinet, shaker", 64000)}
     sales = (("DS-0207", "CUS-0004", "BNCH-6", 6, "PO 88120"), ("DS-0208", "CUS-0001", "TBL-CAF", 8, "HSC-311"), ("DS-0209", "CUS-0006", "SHLF-DP", 4, "BB 2207"),
-             ("DS-0210", "CUS-0003", "DESK-RC", 1, "MDG-0914"), ("DS-0211", "CUS-0003", "CAB-WL", 5, "MDG-0914"))
+             ("DS-0210", "CUS-0003", "DESK-RC", 1, "MDG-0914"), ("DS-0211", "CUS-0003", "CAB-WL", 5, "MDG-0914"), ("DS-0212", "CUS-0006", "BNCH-6", 2, "BB 2214"))
     publish(root, "desk", demand_signal=[
         record("desk", "demand_signal", key, "confirmed", kind="sale", item=item, qty=qty, due_date=day(-20), price=items[item][1], currency="USD",
                order_reference=reference, customer=customer) for key, customer, item, qty, reference in sales])
 
     def shipment(key, customer, address, ago, carrier, tracking, *lines):
         found = {sale: (item, items[item][0]) for sale, _, item, _, _ in sales}
-        return record("shipping", "shipment", key, "delivered" if ago > 3 else "shipped", kind="sale", customer=customer, vendor=None, ship_to=address,
-                      shipped_date=day(ago), carrier=carrier, tracking=tracking,
+        return record("shipping", "shipment", key, "packed" if ago is None else "delivered" if ago > 3 else "shipped", kind="sale", customer=customer, vendor=None, ship_to=address,
+                      shipped_date=None if ago is None else day(ago), reference=next(r for s, _, _, _, r in sales if s == lines[0][0]), carrier=carrier, tracking=tracking,
                       lines=[dict(line=n, demand_signal=sale, item=found[sale][0], description=found[sale][1], qty=qty, stock_module="desk")
                              for n, (sale, qty) in enumerate(lines, 1)])
 
@@ -78,7 +78,8 @@ def sales_and_shipments(root, returns=()):
             shipment=[shipment("SH-0118", "CUS-0004", "162 Front Street, Riverton", 13, "Riverton Freight", "RF 40218", ("DS-0207", 6)),
                       shipment("SH-0119", "CUS-0001", "120 Front Street, Riverton", 9, "Own van", None, ("DS-0208", 8)),
                       shipment("SH-0120", "CUS-0006", "190 Front Street, Riverton", 4, "Riverton Freight", "RF 40377", ("DS-0209", 4)),
-                      shipment("SH-0121", "CUS-0003", "148 Front Street, Riverton", 1, "Own van", None, ("DS-0210", 1), ("DS-0211", 5))],
+                      shipment("SH-0121", "CUS-0003", "148 Front Street, Riverton", 1, "Own van", None, ("DS-0210", 1), ("DS-0211", 5)),
+                      shipment("SH-0122", "CUS-0006", "190 Front Street, Riverton", None, None, None, ("DS-0212", 2))],
             arrival=returns)
 
 

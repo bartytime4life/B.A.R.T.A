@@ -2,6 +2,12 @@
 
 The newest changes are first. Books upgrade themselves when a newer Ledger opens them. [Update Ledger](docs/install.md#keep-it-up-to-date) to get these.
 
+## January 2027
+
+### Make payday
+
+- **Make payday** shows whether there is enough for the next payroll. When there isn't, it lists the moves that could cover it: orders packed and still here, late invoices, and bills or orders that could wait. Tick them to see what each one does. It reads your books and the connected apps, and changes nothing. [How it works](docs/help/make-payday.md).
+
 ## December 2026
 
 ### Moving in

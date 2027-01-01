@@ -164,7 +164,66 @@ def shipments(db, shared, today=None):
                           reference=reference, carrier=sent["carrier"], tracking=sent["tracking"], lines=lines, to_invoice=to_invoice, to_credit=to_credit,
                           returns=arrivals.get(key, []), problem=problems.get(key),
                           closed=closed or None, late=days if to_invoice and not closed and not wrong and days > INVOICE_DAYS else None))
-    return dict(shipments=found, problems=shared["problems"], blocked=bool(shared.get("shipping_problems")))
+    return dict(shipments=found, waiting=packed(db, shared), problems=shared["problems"], blocked=bool(shared.get("shipping_problems")))
+
+
+def whole(value):
+    return value if type(value) is int and value >= 0 else 0
+
+
+def oversold(key, sale, shared):
+    """Whether more is packed and sent than this sale allows, counted as Shipping & Receiving does before it lets a carrier take a
+    shipment (balance() in its shipping.mjs). A return only frees units once Demand Desk has counted it."""
+    counted, known, sent = [value if isinstance(value, list) else [] for value in (sale.get("returns"), sale.get("shipments"))] + [{}]
+    used = acknowledged = 0
+    for number, shipment in shared["records"]["shipment"].items():
+        for line in shipment["lines"]:
+            if line["demand_signal"] != key:
+                continue
+            if shipment["status"] in SENT and number in known:
+                acknowledged += line["qty"]
+                sent[number] = line
+            elif shipment["status"] in SENT or shipment["status"] == "packed":
+                used += line["qty"]
+    for number, arrival in shared["records"]["arrival"].items():
+        if arrival["kind"] != "customer_return" or number not in counted:
+            continue
+        original = sent.get(arrival["shipment"])
+        for line in arrival["lines"]:
+            if line.get("demand_signal") != key:
+                continue
+            if arrival["status"] == "cancelled":
+                return True
+            if original and (original["line"], original["item"]) == (line["po_line"], line["item"]):
+                acknowledged -= line["qty"]
+    return max(whole(sale.get("fulfilled_qty")), acknowledged) + used > whole(sale["qty"])
+
+
+def stuck(sent, line, shared):
+    """Why Shipping & Receiving would refuse to send this packed line, or None."""
+    key = line["demand_signal"]
+    sale = shared["records"]["demand_signal"].get(key)
+    if (sale_warning(sale, line, sent["customer"]) or sale["status"] != "confirmed"
+            or not sale.get("customer") and sent.get("customer_from_desk")
+            or sale.get("order_reference") != sent.get("reference")):
+        return f"Sale {key} changed or can't be found. Check it in Production Demand Desk before it can leave."
+    if oversold(key, sale, shared):
+        return f"More is packed or sent than sale {key} allows. Check it in Production Demand Desk before it can leave."
+
+
+def packed(db, shared):
+    """Orders packed for a customer that haven't left. value is None unless every line has an agreed price."""
+    signals, found = shared["records"]["demand_signal"], []
+    for key, sent in shared["records"]["shipment"].items():
+        if sent["kind"] != "sale" or sent["status"] != "packed":
+            continue
+        contact = customer(db, sent["customer"])
+        problem = next(filter(None, (stuck(sent, line, shared) for line in sent["lines"])), None)
+        prices = [] if problem else [(line["qty"], signals[line["demand_signal"]].get("price")) for line in sent["lines"]]
+        found.append(dict(id=key, party=contact["name"] if contact else None, terms=contact and contact["terms"],
+                          units=sum(line["qty"] for line in sent["lines"]), problem=problem,
+                          value=str(sum(qty * price for qty, price in prices)) if prices and all(price for _, price in prices) else None))
+    return found
 
 
 def require_shipping(shared):

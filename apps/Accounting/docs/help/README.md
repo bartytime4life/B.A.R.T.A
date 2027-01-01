@@ -20,6 +20,7 @@ Short guides to everything in Ledger. The same help is built into the app. Choos
 ## See how you're doing
 
 - [Reports](reports.md): profit, balance sheet, cash flow and more
+- [Make payday](make-payday.md): check there is enough for payroll, and find the money when there isn't
 - [Budgets](budgets.md): set limits and see what is left
 - [Jobs](jobs.md): what each piece of work earned
 - [Sales tax](sales-tax.md): charge it, and see what you owe

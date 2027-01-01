@@ -108,6 +108,41 @@ class Shipping(OnlineTest):
         self.assertEqual((status, found["problems"]), (200, []))
         return found["shipments"]
 
+    def test_lists_what_is_packed_and_still_here(self):
+        self.connect()
+        self.post("/contacts", id=1, kind="customer", name="Bike Shop", terms=0)
+        publish(self.out, "desk", "demand_signal", sale(qty=20), sale("DS-0002", price=None, currency=None))
+        ready = dict(status="packed", shipped_date=None, reference="Their PO 7")
+        mixed = shipment("SH-0002", qty=2, **ready)
+        mixed["record"]["lines"].append(dict(line=2, demand_signal="DS-0002", item="BIKE", description="City bike", qty=1, stock_module="desk"))
+        self.send_shipping(shipment(**ready), mixed, shipment("SH-0003"), shipment("SH-0004", status="draft", shipped_date=None),
+                           shipment("SH-0005", kind="vendor_return", customer=None, **ready))
+        found = self.owner.get(self.base + "/shipping")[1]
+        self.assertEqual(found["waiting"], [dict(id="SH-0001", party="Bike Shop", terms=0, units=4, problem=None, value="180000"),
+                                            dict(id="SH-0002", party="Bike Shop", terms=0, units=3, problem=None, value=None)])
+        self.assertEqual([s["id"] for s in found["shipments"]], ["SH-0003"])
+
+    def test_a_packed_order_that_cannot_leave_has_no_value(self):
+        """The same refusals as checkPickup() in Shipping & Receiving."""
+        self.connect()
+        ready, sent = shipment(status="packed", shipped_date=None, reference="Their PO 7"), shipment("SH-0002", qty=6)
+        given_back = back("AV-0001", 2, shipment="SH-0002")
+        known = dict(shipments=["SH-0002"], fulfilled_qty=6)
+        for stuck, change, others in (
+                (None, dict(), [sent]), ("More is packed", dict(qty=9), [sent]), ("More is packed", dict(qty=1), []),
+                ("More is packed", dict(qty=9, **known), [sent]), (None, dict(qty=10, **known), [sent]),
+                ("More is packed", dict(qty=10, fulfilled_qty=7), []),
+                ("More is packed", dict(qty=8, **known), [sent, given_back]),  # The desk hasn't counted the return yet.
+                (None, dict(qty=8, shipments=["SH-0002"], returns=["AV-0001"], fulfilled_qty=4), [sent, given_back]),
+                ("More is packed", dict(returns=["AV-0001"], **known), [sent, back("AV-0001", 2, shipment="SH-0002", status="cancelled")]),
+                ("changed", dict(status="fulfilled"), []), ("changed", dict(order_reference="Another"), []), ("changed", dict(customer="CUS-0009"), [])):
+            with self.subTest(change):
+                publish(self.out, "desk", "demand_signal", sale(**change))
+                self.send_shipping(ready, *others)
+                found = next(w for w in self.owner.get(self.base + "/shipping")[1]["waiting"] if w["id"] == "SH-0001")
+                self.assertEqual(found["value"], None if stuck else "180000")
+                self.assertIn(stuck or "None", str(found["problem"]))
+
     def shared(self):
         """The newest version of each customer, read as the other apps would."""
         manifest, newest = json.loads((self.out / "ledger" / "manifest.json").read_text()), {}
