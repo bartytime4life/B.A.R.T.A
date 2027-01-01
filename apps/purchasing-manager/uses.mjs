@@ -71,15 +71,17 @@ function picks(db, x, qty) {
   for (const path of bins(db, x)) {
     if (!qty) break;
     if (tracked(x)) {
-      let found;
-      // Take what this bin can give, by the item's own rotation.
-      for (let n = Math.min(qty, x.balances[path] || 0); n > 0 && !found; n--)
-        try {
-          found = allocations(x, path, n, null, true);
-        } catch {
-          found = null;
-        }
-      for (const [lot, n] of found ?? []) {
+      // Take what this bin can give, by the item's own rotation. Held and
+      // expired units stay where they are.
+      const open = x.lots
+        .filter(
+          (l) =>
+            l.bins[path] > 0 && !l.hold && (!l.expiry || l.expiry >= day()),
+        )
+        .reduce((n, l) => n + l.bins[path], 0);
+      const n = Math.min(qty, x.balances[path] || 0, open);
+      const found = n > 0 ? allocations(x, path, n, null, true) : [];
+      for (const [lot, n] of found) {
         out.push([path, n, lot]);
         qty -= n;
       }
