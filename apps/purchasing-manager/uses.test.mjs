@@ -148,6 +148,29 @@ test("lot-tracked parts leave by their rotation", (t) => {
   assert.deepEqual(x.lots.map((l) => [l.lot, l.bins[bin]]), [["A", 0], ["B", 4]]);
 });
 
+test("held lots are passed over without trying every unit", (t) => {
+  const list = shared(t, [
+    use("SU-0001", [["WHEEL-26", 3]]),
+    use("SU-0002", [["WHEEL-26", 9]]),
+  ])();
+  const db = shop("Lot");
+  add(db, "WHEEL-26", 100000, { lot: "A" });
+  add(db, "WHEEL-26", 5, { lot: "B" });
+  const x = item(db, "WHEEL-26");
+  x.lots.find((l) => l.lot === "A").hold = true;
+  const started = Date.now();
+  assert.deepEqual(
+    outstandingUses(db, list).map((u) => u.lines.map((l) => l.enough)),
+    [[true], [false]],
+  );
+  assert.ok(Date.now() - started < 100, "a large held lot costs no time");
+  settleUse(db, user, { id: "SU-0001" }, list);
+  assert.deepEqual(
+    x.lots.map((l) => [l.lot, l.bins[bin]]),
+    [["A", 100000], ["B", 2]],
+  );
+});
+
 test("a damaged file is refused", (t) => {
   const bad = (record, why) =>
     assert.throws(shared(t, [record]), why);

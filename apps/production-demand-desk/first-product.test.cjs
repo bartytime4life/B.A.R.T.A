@@ -55,6 +55,11 @@ test("a build leaves parts kept in Purchasing Manager alone",()=>{
   assert.deepEqual(taken.usage.map(e=>e.id),[2]);
   assert.deepEqual(taken.moves,twice.moves,"the desk changes no stock of its own");
   assert.equal(Ops.change(taken,{type:"purchasing",shared:taken.shared,taken:["SU-0001"]}),taken,"nothing new is not saved again");
+  // A restore to before a build must not hand that build's number out again.
+  const restored=Ops.openDesk(structuredClone(d),twice.counters);
+  assert.equal(restored.usage,undefined);
+  const again=Ops.change(restored,{type:"build",item:"Lamp",qty:5,location:"Main"});
+  assert.deepEqual(require("./outbox.cjs").records(again).filter(r=>r.type==="stock_use").map(r=>r.id),["SU-0003"]);
   // A build that uses only the desk's own parts has nothing to list.
   assert.equal(Ops.change(make(stock("Arm",5),stock("Shade",5)),{type:"build",item:"Lamp",qty:1,location:"Main"}).usage,undefined);
 });
