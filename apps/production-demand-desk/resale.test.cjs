@@ -44,6 +44,8 @@ test("stock kept in Purchasing Manager is asked for there, out and back",()=>{
   let d=inPurchasing(make(sale("S1",5),sale("S2",2)));
   assert.deepEqual(bulbs(d),[[3,7,0,false]],"Purchasing Manager's stock covers the sales");
   const [one,two]=d.sales.map(s=>s.signal);
+  // Nothing is built, so no app is asked to find room in the plan for it.
+  assert.deepEqual(records(d).filter(r=>r.type==="demand_signal").map(r=>r.record.builds),[undefined,undefined]);
   d=Ops.change(d,{type:"shipment",automatic:true,shipment:{id:"SH-0001",status:"shipped",lines:[{line:1,demand_signal:one,item:"BULB-60",qty:5}]}});
   d=Ops.change(d,{type:"fill",source:"Shop",id:"S2",qty:2,location:"Main"});
   assert.deepEqual(d.moves,[],"the desk moves no stock of its own");
@@ -59,6 +61,10 @@ test("stock kept in Purchasing Manager is asked for there, out and back",()=>{
   assert.deepEqual(records(d).filter(r=>r.type==="stock_use").map(r=>r.id),["SU-0002"],"only units to take out are shared");
   assert.deepEqual(d.sales.map(s=>s.filled),[0,1]);
   assert.deepEqual(d.moves,[]);
+  // Long names can't make a reason longer than Purchasing Manager reads.
+  const long=Ops.change(d,{type:"sale",source:"Shop",id:"L".repeat(120),item:"Bulb",qty:1,week:3,price:300});
+  const filled=Ops.change(long,{type:"fill",source:"Shop",id:"L".repeat(120),qty:1,location:"Main"});
+  assert.ok(filled.usage.at(-1).reason.length>130&&filled.usage.every(u=>u.reason.length<=250));
 });
 
 test("each sale shares what one unit costs, made or bought",()=>{

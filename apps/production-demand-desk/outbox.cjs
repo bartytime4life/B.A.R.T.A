@@ -20,6 +20,8 @@ function builds(data,c,clock,result){
     // A product that is not kept in stock has no build to record.
     if(c.products.find(v=>v.name===p.name)?.stocked===false)continue;
     const item=c.items.find(i=>i.name===p.name),wanted=[];
+    // A product bought to sell again is never built.
+    if(!item.center)continue;
     for(const s of data.sales)if(s.item===p.name)wanted.push({id:s.signal,week:s.week,qty:Ops.saleUnits(s)-s.filled});
     for(const f of data.forecastSignals??[])if(f.item===p.name&&f.week>=now)
       wanted.push({id:f.id,week:f.week,qty:p.demand[f.week-1]-p.orders[f.week-1],forecast:true});
