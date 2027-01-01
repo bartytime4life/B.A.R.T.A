@@ -34,7 +34,7 @@ R12, R13 and R17 use a [summary that Ledger shares](#what-ledger-says-about-its-
 | --- | --- | --- | --- |
 | **R15** Arrival with no receipt | A delivery is more than 2 days old and no posted receipt links to it. | Medium | Receiver |
 | **R16** Receipt differs from arrival | More was posted than arrived, or less than arrived undamaged. | Medium | Receiver |
-| **R13** Stock value against the books | Purchasing's stock, at its item costs, and Ledger's inventory account differ by more than both 1% and $5. | Medium | Payables clerk |
+| **R13** Stock value against the books | Purchasing's stock, at its item costs, and Ledger's inventory account differ by more than both 1% and $5. A smaller difference raises nothing, but the check's note says how big it is. | Medium | Payables clerk |
 | | Your own [dated control file](#additional-evidence) shows a stock value and an inventory account that differ at all. | High | Payables clerk |
 
 **What they cannot see**
