@@ -6,7 +6,7 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 
 ### Cost of goods sold
 
-- **Invoices → Shipments → Cost of goods sold** prepares one entry that moves the cost of what shipped from stock to cost of goods sold, at the standard costs Production Demand Desk shares. You check it and post it. Returns and cancelled shipments move their cost back. [How it works](docs/help/orders-and-shipments.md#cost-of-goods-sold).
+- **Invoices → Shipments → Cost of goods sold** prepares one entry that moves the cost of what shipped from stock to cost of goods sold, at the cost of its parts, as Production Demand Desk shares it. Labor stays out, because payroll already books the wages. You check it and post it. Returns and cancelled shipments move their cost back. [How it works](docs/help/orders-and-shipments.md#cost-of-goods-sold).
 
 ### Make payday
 

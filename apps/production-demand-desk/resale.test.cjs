@@ -69,6 +69,6 @@ test("stock kept in Purchasing Manager is asked for there, out and back",()=>{
 
 test("each sale shares what one unit costs, made or bought",()=>{
   const d=make(sale("S1",5),{type:"sale",source:"Shop",id:"S2",item:"Lamp",qty:2,week:4,price:4000});
-  // A lamp is 18 minutes at $30 an hour plus a $4.25 shade. A bulb costs what it is bought for.
-  assert.deepEqual(records(d).filter(r=>r.type==="demand_signal").map(r=>[r.record.description,r.record.unit_cost]),[["Bulb",100],["Lamp",1325]]);
+  // A lamp costs its $4.25 shade: the 18 minutes of work stay out, because payroll books the wages. A bulb costs what it is bought for.
+  assert.deepEqual(records(d).filter(r=>r.type==="demand_signal").map(r=>[r.record.description,r.record.unit_cost]),[["Bulb",100],["Lamp",425]]);
 });
