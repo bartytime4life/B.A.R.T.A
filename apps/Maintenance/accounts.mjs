@@ -33,7 +33,9 @@ export function setting(text) {
 export function openAccounts(desk) {
   const find=(s,login)=>s.people.find(p=>p.login===login);
   const active=(s,login)=>{const p=find(s,login);return p?.active?p:null;};
-  const seen=p=>p && {login:p.login,owner:p.owner,version:p.salt};
+  // Turning an account off ends its sessions for good, so turning it on again needs a fresh sign-in.
+  const seen=p=>p && {login:p.login,owner:p.owner,version:p.ended?p.salt+':'+p.ended:p.salt};
+  const off=p=>{p.active=false;p.ended=(p.ended??0)+1;};
   async function update(change) {
     for(let left=5;;left--) {
       const {rev,s}=await desk.load();
@@ -56,7 +58,7 @@ export function openAccounts(desk) {
         else s.people.push({login,owner:false,active:true,...kept,setting:kept});
         changed=true;
       }
-      for(const p of s.people) if(p.setting && p.active && !users.some(([login])=>login===p.login)) {p.active=false;changed=true;}
+      for(const p of s.people) if(p.setting && p.active && !users.some(([login])=>login===p.login)) {off(p);changed=true;}
       if(!s.people.some(p=>p.active && p.owner)) {
         const first=users.map(([login])=>active(s,login)).find(Boolean);
         if(first) {first.owner=true;changed=true;}
@@ -107,7 +109,7 @@ export function openAccounts(desk) {
         // So there is always an owner left.
         check(login!==by,'Ask another owner to change your account.');
         if(action==='reset') Object.assign(person,kept);
-        else if(action==='off') person.active=false;
+        else if(action==='off') {if(person.active) off(person);}
         else if(action==='on') person.active=true;
         else if(action==='owner') person.owner=true;
         else if(action==='member') person.owner=false;
