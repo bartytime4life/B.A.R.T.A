@@ -20,7 +20,9 @@ function nextPayroll(books,today) {
   const cost = e => e.lines.reduce((n,l) => expense.has(l.code) ? n+BigInt(l.cents) : n,0n)
   const past = posted.filter(e => e.day <= today), ahead = posted.filter(e => e.day > today && e.day <= paydayStep(today,60))
   // Two payrolls for one payday, such as a bonus beside the regular one, are paid together.
-  if (ahead.length) return {payday:ahead[0].day,last:past.at(-1)?.day,cents:ahead.filter(e => e.day === ahead[0].day).reduce((n,e) => n+cost(e),0n),posted:true}
+  // A day that holds only a reversal from Payroll, or a payroll and its reversal, has nothing to pay.
+  const due = day => ahead.filter(e => e.day === day).reduce((n,e) => n+cost(e),0n), first = ahead.find(e => due(e.day) > 0n)
+  if (first) return {payday:first.day,last:past.at(-1)?.day,cents:due(first.day),posted:true}
   const last = past.at(-1), before = past.findLast(e => e.day < last.day)
   let payday = paydayStep(today,(12-new Date(today).getUTCDay())%7) // This Friday.
   if (before) {
@@ -132,8 +134,10 @@ function createPaydayPanel({escapeText:esc,money,decimal,go}) {
 
   return async function show(view,books) {
     const now = new Date(), today = new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10), guess = nextPayroll(books,today)
-    kept.payday ??= guess.payday
-    kept.amount ??= guess.cents > 0n ? decimal(guess.cents) : ''
+    // What this page filled in follows the books, such as a payroll posted since. What a person typed stays.
+    const filled = {payday:guess.payday,amount:guess.cents > 0n ? decimal(guess.cents) : ''}
+    for (const k of ['payday','amount']) if (kept[k] === null || kept[k] === kept.filled?.[k]) kept[k] = filled[k]
+    kept.filled = filled
     const root = document.createElement('div')
     root.className = 'payday'
     root.innerHTML = '<p class="empty">Looking at what’s coming in and going out…</p>'

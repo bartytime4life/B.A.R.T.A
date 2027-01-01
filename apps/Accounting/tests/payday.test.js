@@ -86,6 +86,10 @@ test('suggests the next payroll from the last ones posted', () => {
   assert.deepEqual(nextPayroll(ahead,'2027-01-19'),{payday:'2027-01-21',last:'2027-01-08',cents:3234000n,posted:true})
   assert.deepEqual(nextPayroll(ahead,'2027-01-21'),{payday:'2027-02-04',last:'2027-01-21',cents:3184000n,posted:true})
   assert.equal(nextPayroll(ahead,'2027-02-05').posted,undefined) // One more than 60 days away is not this payday.
+  // A reversal that came from Payroll's file for an earlier day is not a payday. The replacement after it is.
+  const undo = entry(9,'2027-01-20',['6000',-3184000],['1000',2500000],['2100',684000])
+  const replaced = books({entries:[pay(1,'2026-12-25'),pay(2,'2027-01-08'),undo,pay(5,'2027-01-21')],payroll_sources:[1,2,9,5].map(entry => ({entry}))})
+  assert.deepEqual(nextPayroll(replaced,'2027-01-19'),{payday:'2027-01-21',last:'2027-01-08',cents:3184000n,posted:true})
 })
 
 test('the list for other people leaves out the money', () => {
