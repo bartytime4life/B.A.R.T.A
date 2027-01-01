@@ -23,7 +23,7 @@ from backup import TRAINING_DB, TRAINING_TABLES
 from backup import SAFETY, safety_source, validate_safety
 from backup import PAYROLL_DB, payroll_source, validate_payroll
 from backup import SUPPORT_DB, support_source, validate_support
-from backup import PORTAL_DB, PORTAL_FILES, portal_paths, validate_portal
+from backup import PORTAL_DB, PORTAL_FILES, missing_uploads, portal_paths, validate_portal
 from backup import OWN_FOLDERS, outside, sales_home
 from backup import DATABASES, ROOTS, absolute, digest, require, separate, inventory, check, tree
 
@@ -517,6 +517,9 @@ def archive(paths, store, frozen, previous=(), previous_projects=(), *, operatio
         info = dict(format="central-live-1", utc=stamp, mode="VSS" if frozen else "SQLite online",
                     entries=entries, databases=databases, empty=empty, projects=projects,
                     drafts=draft_count, draft_status=draft_status)
+        lost_files = missing_uploads(data)
+        if lost_files:
+            info["missing_files"] = lost_files
         if central_previous is not None:
             info["central_files"] = protected
         if operations_site:
@@ -605,7 +608,7 @@ def run():
                          waiting=info["waiting"],
                          central_files=info.get("central_files", []),
                          drafts=info["drafts"], draft_status=info["draft_status"],
-                         projects=info["projects"], mode=info["mode"], result="Local backup verified", copies={})
+                         projects=info["projects"], mode=info["mode"], missing_files=info.get("missing_files", 0), result="Local backup verified", copies={})
             save(status, state)
             state["copies"] = secondary(
                 output, load(HOME / "cloud.json"), paths,

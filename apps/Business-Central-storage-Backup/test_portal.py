@@ -56,6 +56,16 @@ class Portal(unittest.TestCase):
         self.assertEqual((target / "data/portal/files/abc123").read_bytes(), b"made-up notice")
         with closing(sqlite3.connect(target / "data" / backup.PORTAL_DB)) as db:
             self.assertEqual(db.execute("SELECT count(*) FROM records").fetchone(), (2,))
+        self.assertNotIn("missing_files", info)
+        # A record whose file is gone doesn't stop the backup. The backup says how many.
+        (self.file.parent / "files/abc123").unlink()
+        with closing(sqlite3.connect(self.file)) as db, db:
+            db.execute("""INSERT INTO records VALUES('file','def456','{"id":"def456","name":"photo.png"}')""")
+        (self.file.parent / "files/def456").write_bytes(b"made-up photo")
+        package, info = live.archive(self.discover(), self.store, False)
+        self.assertEqual(info["missing_files"], 1)
+        live.unpack(package, self.home / "second")
+        (self.file.parent / "files/abc123").write_bytes(b"made-up notice")
         self.file.unlink()
         with self.assertRaisesRegex(ValueError, "databases missing"):
             live.archive(self.discover(), self.store, False, info["databases"])
