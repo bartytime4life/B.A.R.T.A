@@ -456,6 +456,8 @@ class PutBackPlan(unittest.TestCase):
         self.assertIn(f"Copy-Item -LiteralPath '{self.target / 'data/sales'}' -Destination 'C:\\Users\\Sam O''Neil\\.sales' -Recurse", text)
         self.assertIn("-NewName 'payroll.sqlite.before-recovery-20270101T000000Z'", text)
         self.assertIn("-wal, -shm or -journal", text)
+        # A single file's folder may be gone, so the plan makes it before copying the file into it.
+        self.assertIn("New-Item -ItemType Directory -Force -Path 'C:\\Users\\Sam O''Neil\\Business Suite Data\\Payroll' | Out-Null\n  Copy-Item", text)
         # Payroll's records live inside the shared folder here, so the plan says renaming it moves them too.
         self.assertIn("Renaming this folder also moves away: payroll/payroll.sqlite.", text)
         # Workflow was not in this backup.

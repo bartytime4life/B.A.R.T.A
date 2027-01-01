@@ -509,6 +509,10 @@ def plan(target, stamp):
             if held:
                 lines.append("  Renaming this folder also moves away: " + ", ".join(held) + ". Put those back after it, before any app starts.")
         else:
+            # The folder can be gone too, or not yet back after its own group was restored.
+            parent = original.rstrip("\\/")[:-len(name)].rstrip("\\/")
+            if parent and not parent.endswith(":"):
+                lines.append(f"  New-Item -ItemType Directory -Force -Path {quote(parent)} | Out-Null")
             lines.append(f"  Copy-Item -LiteralPath {quote(recovered)} -Destination {quote(original)}")
             lines.append("  If files named like it with -wal, -shm or -journal sit beside the old one, rename them the same way.")
     require(lines, "Nothing in this recovery has a known original location")
