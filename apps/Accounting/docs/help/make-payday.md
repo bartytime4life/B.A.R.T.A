@@ -37,7 +37,7 @@ Cards, loans, sales tax and anything you haven't entered aren't counted.
 
 An invoice more than 60 days late is listed last, and **Take the fewest moves** leaves it out. It also uses your own money before it asks a vendor for a favor, when either would do.
 
-Packed orders and shipments whose money would come too late are in a list of their own. They are still worth doing today.
+Packed orders and shipments that can't count for this payday are in a list of their own, with the reason: the money would come too late, the price or terms are missing, or the sale changed and Shipping & Receiving won't let the order leave. They are still worth doing today.
 
 > [!IMPORTANT]
 > A ticked move is a plan, not money. Customers and vendors still have to do their part, so check your bank before you pay anyone.

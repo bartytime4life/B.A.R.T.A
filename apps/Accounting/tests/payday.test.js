@@ -60,6 +60,11 @@ test('ignores shipments when Shipping can’t be trusted, and cash dated later',
   assert.deepEqual([p.cash,p.moves,p.later],[100n,[],[]])
 })
 
+test('never counts a packed order that Shipping would not let leave', () => {
+  const p = plan(books(),{shipping:{waiting:[{id:'SH-1',party:'Farm',terms:0,units:4,value:null,problem:'More is packed than sale DS-1 allows.'}],shipments:[]}})
+  assert.deepEqual([p.moves,p.best,p.later[0].risk],[[],[],'More is packed than sale DS-1 allows.'])
+})
+
 test('a covered payday needs no moves, and a gap too big takes every likely one', () => {
   assert.deepEqual(plan(books(),{payroll:100n}).best,[])
   const m = (id,cents,favor=false,hard=false) => ({id,cents,favor,hard})

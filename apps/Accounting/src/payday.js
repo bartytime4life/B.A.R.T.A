@@ -43,12 +43,13 @@ function paydayPlan(books,{purchasing=null,shipping=null,today,payday,payroll}) 
   const total = (list,of='balance') => list.reduce((n,d) => n+d[of],0n)
   const codes = new Set(books.accounts.filter(a => a.role === 'Cash').map(a => a.code))
   const cash = books.entries.reduce((n,e) => e.day > today ? n : e.lines.reduce((n,l) => codes.has(l.code) ? n+BigInt(l.cents) : n,n),0n)
-  const moves = [], later = [], expected = [], unknown = []
+  const moves = [], later = [], expected = [], unknown = [], habits = new Map()
   const soon = terms => terms !== null && terms !== undefined && paydayStep(today,terms) <= payday
 
   for (const d of open('invoice')) {
     if (d.due > payday) continue
-    const habit = payHabit(books,d.contact), late = Math.round((Date.parse(today)-Date.parse(d.due))/864e5)
+    if (!habits.has(d.contact)) habits.set(d.contact,payHabit(books,d.contact))
+    const habit = habits.get(d.contact), late = Math.round((Date.parse(today)-Date.parse(d.due))/864e5)
     if (late <= 0 && habit && paydayStep(d.due,Math.max(0,habit.days)) <= payday) {
       expected.push(d)
       continue
@@ -83,11 +84,12 @@ function paydayPlan(books,{purchasing=null,shipping=null,today,payday,payroll}) 
 
   const sent = shipping && !shipping.blocked ? shipping : null
   const sale = (m,terms,cents) => {
-    if (cents && soon(terms)) moves.push({...m,cents,favor:false,hard:false,risk:`${terms ? `Their terms are ${terms} days. ` : 'They pay when they get it. '}They have to pay by payday.`})
+    if (m.problem) later.push({...m,cents:null,risk:m.problem})
+    else if (cents && soon(terms)) moves.push({...m,cents,favor:false,hard:false,risk:`${terms ? `Their terms are ${terms} days. ` : 'They pay when they get it. '}They have to pay by payday.`})
     else later.push({...m,cents,risk:cents === null ? 'Ledger can’t see an agreed price.' : terms === null || terms === undefined ? 'No payment terms are set for this customer.'
       : `They have ${terms} days to pay, so it won’t help this payday.`})
   }
-  for (const s of sent?.waiting ?? []) sale({id:'pack-'+s.id,kind:'ship',shipment:s.id,title:`Send packed order ${s.id} to ${s.party ?? 'the customer'}`,
+  for (const s of sent?.waiting ?? []) sale({id:'pack-'+s.id,kind:'ship',shipment:s.id,problem:s.problem,title:`Send packed order ${s.id} to ${s.party ?? 'the customer'}`,
     why:`${s.units} ${s.units === 1 ? 'unit is' : 'units are'} packed and still here.`},s.terms,s.value === null ? null : BigInt(s.value))
   for (const s of sent?.shipments ?? []) {
     if (!s.to_invoice || s.closed || s.cancelled || s.problem) continue
@@ -183,7 +185,7 @@ function createPaydayPanel({escapeText:esc,money,decimal,go}) {
         <div class="paydayMoves"><div class="cardTop"><h3>Moves before payday</h3>${plan.best.length ? `<button type="button" class="${isBest ? '' : 'primary'}" id="paydayBest">${isBest ? 'Clear the moves' : 'Take the fewest moves'}</button>` : ''}</div>
           ${plan.moves.map(m => `<div class="move${m.hard ? ' hard' : ''}"><label class="tick"><input type="checkbox" data-move="${esc(m.id)}"${kept.on.has(m.id) ? ' checked' : ''}><span><b>${esc(m.title)}</b><small>${esc(m.why)} ${esc(m.risk)}</small></span></label>${open(m)}<b class="amount">${money(m.cents)}</b></div>`).join('') || '<p>No overdue invoices, bills or orders that could move.</p>'}
           ${chosen.length ? '<p class="paydayCopy"><button type="button" id="paydayCopy">Copy the jobs</button> <span role="status">The list names the work, never your balance.</span></p>' : ''}</div>
-        ${plan.later.length ? `<div class="paydayMoves"><h3>Worth doing today, but too late for this payday</h3>${plan.later.map(m => `<div class="move"><span><b>${esc(m.title)}</b><small>${esc(m.why)} ${esc(m.risk)}</small></span>${open(m)}<b class="amount">${m.cents === null ? '–' : money(m.cents)}</b></div>`).join('')}</div>` : ''}
+        ${plan.later.length ? `<div class="paydayMoves"><h3>Worth doing today, but can’t count for this payday</h3>${plan.later.map(m => `<div class="move"><span><b>${esc(m.title)}</b><small>${esc(m.why)} ${esc(m.risk)}</small></span>${open(m)}<b class="amount">${m.cents === null ? '–' : money(m.cents)}</b></div>`).join('')}</div>` : ''}
         <div class="paydayNotes"><p>A move counts here as soon as you tick it. In the books it counts once the payment is recorded. Prices leave out sales tax, freight and deposits.</p>${notes.map(n => `<p>${n}</p>`).join('')}</div>`
       said = `${headline}. ${under}`
       if (!typing) say()

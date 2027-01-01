@@ -70,7 +70,7 @@ def sales_and_shipments(root, returns=()):
     def shipment(key, customer, address, ago, carrier, tracking, *lines):
         found = {sale: (item, items[item][0]) for sale, _, item, _, _ in sales}
         return record("shipping", "shipment", key, "packed" if ago is None else "delivered" if ago > 3 else "shipped", kind="sale", customer=customer, vendor=None, ship_to=address,
-                      shipped_date=None if ago is None else day(ago), carrier=carrier, tracking=tracking,
+                      shipped_date=None if ago is None else day(ago), reference=next(r for s, _, _, _, r in sales if s == lines[0][0]), carrier=carrier, tracking=tracking,
                       lines=[dict(line=n, demand_signal=sale, item=found[sale][0], description=found[sale][1], qty=qty, stock_module="desk")
                              for n, (sale, qty) in enumerate(lines, 1)])
 
