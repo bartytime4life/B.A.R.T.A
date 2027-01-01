@@ -58,7 +58,8 @@ When goods ship, what they cost should move out of your stock account and into c
 
 What to know:
 
-- The cost of a unit is the standard cost Production Demand Desk holds for the product when it shares the sale: its materials and labor, or the price you set for a product you buy to sell again. It is not what the last delivery actually cost.
+- The cost of a unit is the standard cost Production Demand Desk holds for the product when it shares the sale: what its parts cost, or the price you set for a product you buy to sell again. It is not what the last delivery actually cost.
+- Labor is not in that cost. Wages reach the books when you post a payroll, and the stock account only holds what you bought, so adding labor here would count the work twice. Ask your accountant if you want labor moved into cost of goods sold.
 - Units that came back undamaged, and shipments cancelled later, show with a minus and move their cost back, at the cost they were posted at even if the standard cost has changed since. Damaged returns stay in cost of goods sold.
 - A shipment that left after the last day you chose is not on the list. It waits for a later day.
 - A line the desk shared no cost for is listed as left out. Nothing is guessed.
