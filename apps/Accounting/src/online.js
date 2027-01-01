@@ -1,6 +1,6 @@
 const page = document.querySelector('#page'), who = document.querySelector('#who')
 const esc = text => String(text ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c])
-const secret = location.hash.slice(1), mail = document.documentElement.dataset.mail
+const secret = location.hash.slice(1), {mail,signup} = document.documentElement.dataset
 const roles = {owner:'Owner',bookkeeper:'Bookkeeper',accountant:'Accountant (read-only)'}
 const roleOptions = chosen => Object.entries(roles).map(([k,v]) =>
   `<option value="${k}" ${k === chosen ? 'selected' : ''}>${v}</option>`).join('')
@@ -52,7 +52,7 @@ function signIn() {
     <label id="codeLabel" hidden>Code from your authenticator app, or a recovery code
       <input name="code" autocomplete="one-time-code" maxlength="40"></label>
     <button class="primary">Sign in</button></form>
-    <p>New to Ledger? <a href="/signup${secret ? '#'+esc(secret) : ''}">Create an account</a></p>
+    <p>New to Ledger? ${secret || signup ? `<a href="/signup${secret ? '#'+esc(secret) : ''}">Create an account</a>` : 'Ask an owner of your company for an invitation link.'}</p>
     <p class="note">Forgot your password? ${mail ? '<a href="/forgot">Reset it by email</a>' : 'Ask whoever runs this Ledger site for a reset link.'}</p>`,'narrow')
   submit(page.querySelector('form'), async data => {
     const result = await call('/auth/login',data)
@@ -68,6 +68,11 @@ function signIn() {
 }
 
 function signUp() {
+  if (!secret && !signup) {
+    page.innerHTML = card(`<h1>You need an invitation</h1><p>Ask an owner of your company for an invitation link. They make one under <b>Settings</b>.</p>
+      <p>Already have an account? <a href="/login">Sign in</a></p>`,'narrow')
+    return
+  }
   page.innerHTML = card(`<h1>Create your account</h1><form>${input('Your name','name','text','maxlength="80" autocomplete="name"')}
     ${input('Email','email','email','autocomplete="username"')}${newPassword('Password (12 or more characters)')}
     <button class="primary">Create account</button></form>
