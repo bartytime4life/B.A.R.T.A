@@ -162,6 +162,16 @@ function levelPlan(context,retry){
     if(kind==="Parts")return parts(item,qty,finish);
     if(kind==="Safety")return provide(item,qty,finish);
     const start=finish-item.lead;
+    // A product bought to sell again needs no parts and no machine, only its supplier's lead time.
+    if(!item.center){
+      if(item.tracked||supply==="firm")return fail(item.name+" awaiting supply");
+      if(!open(start))return fail(item.name+" supplier lead time");
+      const from=ledgerFor(item).causes[finish]??={};
+      from[working]??=0;
+      adjust(from,working,qty);
+      adjust(ledgerFor(item).planned,finish,qty);
+      return true;
+    }
     if(!open(start))return fail(item.name+" production lead time");
     const gate={ready:0};
     if(!parts(item,qty,start,gate))return false;
@@ -173,9 +183,11 @@ function levelPlan(context,retry){
   function fit(item,qty,finish,kind){
     let limit=qty;
     if(kind!=="Parts"&&kind!=="Safety"){
-      if(!open(finish-item.lead)){fail(item.name+" production lead time");return 0}
-      limit=Math.min(qty,Math.floor(room(item,finish-item.lead)/item.minutes));
-      if(limit<qty)blocker=item.center+" capacity";
+      if(!open(finish-item.lead)){fail(item.name+(item.center?" production lead time":" supplier lead time"));return 0}
+      if(item.center){
+        limit=Math.min(qty,Math.floor(room(item,finish-item.lead)/item.minutes));
+        if(limit<qty)blocker=item.center+" capacity";
+      }
     }
     if(!limit)return 0;
     const mark=undo.length;

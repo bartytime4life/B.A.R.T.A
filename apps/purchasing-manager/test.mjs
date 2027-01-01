@@ -1,15 +1,24 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { test } from "node:test";
-import { freePort, setup as arrivalWorkspace } from "./arrival-test-server.mjs";
+import {
+  freePort,
+  setup as arrivalWorkspace,
+  site,
+} from "./arrival-test-server.mjs";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { calculate, exportActions } from "./desk/planning.mjs";
 import { parseCSV, blank, merge, day, invoiceStatus } from "./model.mjs";
 import { guides } from "./assets/help.mjs";
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 const list = calculate(JSON.parse(readFileSync("desk/demo.json"))).actions;
 const db = blank();
 assert.equal(merge(db, parseCSV(exportActions(list))), list.length);
@@ -302,6 +311,62 @@ try {
     const settled = await state(p);
     assert.equal(settled.db.inventory[0].onHand, 9);
     assert.deepEqual(settled.db.receipts, received.db.receipts);
+  });
+  await test("take the parts of a build out of stock in one step", async (t) => {
+    const { base, po, change, password, dir } = await arrivalWorkspace(t, 10, {
+      returns: true,
+    });
+    await change({
+      type: "receive", id: po, arrival: "AV-0001", data: { q0: 10 },
+    });
+    // What the Demand Desk shares after a build that used four wheels kept here.
+    const desk = join(dir, "..", "desk"),
+      at = "2026-12-23T11:00:00.000Z";
+    const record = {
+      ...{ id: "SU-0001", status: "posted", reason: "Built 2 Cart" },
+      ...{ used_date: "2026-12-23", lines: [{ item: "WHEEL-26", qty: 4 }] },
+      ...{ updated_at: at, updated_by: "u-1" },
+    };
+    const body =
+      JSON.stringify({
+        ...{ spec: "0.2.4", site: site.site, module: "desk" },
+        ...{ type: "stock_use", id: record.id, rev: 1, at, by: "u-1", record },
+      }) + "\n";
+    mkdirSync(desk, { recursive: true });
+    writeFileSync(join(desk, "desk.stock_use.000001.jsonl"), body);
+    const files = [
+      {
+        ...{ name: "desk.stock_use.000001.jsonl", records: 1 },
+        bytes: Buffer.byteLength(body),
+        sha256: createHash("sha256").update(body).digest("hex"),
+      },
+    ];
+    writeFileSync(
+      join(desk, "manifest.json"),
+      JSON.stringify({ spec: "0.2.4", site: site.site, module: "desk", files }),
+    );
+    const p = watch(await browser.newPage());
+    t.after(() => p.close());
+    await p.goto(base + "/#Inventory");
+    await fill(p, "login", "pat");
+    await fill(p, "password", password);
+    await click(p, "Sign in");
+    // The app looks for new files from the other apps every 15 seconds.
+    for (let n = 0; n < 40 && !(await state(p)).uses; n++)
+      await p.waitForTimeout(500);
+    await p.reload();
+    await p.getByRole("heading", { name: "Used by the Demand Desk" }).waitFor();
+    await click(p, "Built 2 Cart · SU-0001");
+    await p.getByText("4 × 26 inch wheel").last().waitFor();
+    await p.getByRole("button", { name: "Take out of stock" }).click();
+    await p.locator("dialog").waitFor({ state: "hidden" });
+    const after = await state(p);
+    assert.equal(after.db.inventory[0].onHand, 6);
+    assert.deepEqual(after.uses.rows, []);
+    assert.equal(
+      await p.getByRole("heading", { name: "Used by the Demand Desk" }).count(),
+      0,
+    );
   });
   await test("find a guide and read it, even when one is slow or missing", async (t) => {
     const { base, change, password } = await arrivalWorkspace(t);

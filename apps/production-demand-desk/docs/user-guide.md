@@ -31,7 +31,8 @@ flowchart LR
 ## What each page does
 
 1. **Settings** sets weekly forecasts, strategy, engineering approval, lead times, safety quantities, minutes and capacity. Advanced JSON supports extra BOM levels, cost rates and changing the finished output. Reference components by name. The starter input is illustrative. Set stocked to false for services completed without inventory. Production and distribution templates start with stock tracking. Change the template values to match the business.
-2. **Inventory** records opening balances, issues, completions and transfers. All locations count as available. **Record a build** adds finished units and takes their parts out of stock at the same location in one step. If a part is short, nothing is posted. It cannot take out parts kept in Purchasing Manager. It lists them under **Take these parts out in Purchasing Manager**, in Overview and Inventory, until you mark them as taken out. Unlock a locked production order once its output is recorded. Fulfilling a sale never uses up parts.
+   A product you buy to sell again needs no bill of materials. Add it under **Add a product you buy to sell again**, from Purchasing Manager's items if its stock is kept there. Sales plan a purchase for it instead of a build, and it ships like any product. When Purchasing Manager keeps its stock, each shipment is listed there to take out, and a return or a cancelled shipment is listed in the desk to put back by hand.
+2. **Inventory** records opening balances, issues, completions and transfers. All locations count as available. **Record a build** adds finished units and takes their parts out of stock at the same location in one step. If a part is short, nothing is posted. It cannot take out parts kept in Purchasing Manager. It lists them under **Take these parts out in Purchasing Manager**, in Overview and Inventory, until someone takes them out there or you mark them as taken out. Unlock a locked production order once its output is recorded. Fulfilling a sale never uses up parts.
 3. **Purchasing** lets you register suppliers and prepare internal orders from MRP recommendations. Review the price, placement and arrival weeks, especially overdue suggestions. Only the remaining open quantity counts as inbound. Receiving posts stock immediately. Closing an order preserves prior receipts. No vendor message is sent.
 4. **Sales & POS** records gross sales. Fulfill partially or fully to consume remaining demand and, for stocked outputs, finished goods at a specific location. For an immediate retail sale, record fulfillment as well. Use **Change a sale** to cancel open units, record a return or correct a mistake. See [Changing a sale](#changing-a-sale). The adapter accepts new bookings only. Automatic checkout deductions are outside this version.
 5. **Overview** recalculates after changes. **Weekly planner** opens a simulation snapshot of the current desk. Return to Operations to change the saved plan.
@@ -43,7 +44,7 @@ In **Inventory → Record a build**, choose the item, location and completed qua
 For example, if each lamp uses four screws and Main holds ten, entering three lamps shows a shortage of two screws. **Use 2** fills in the smaller batch without posting anything. Check the quantity against what you actually made, then choose **Record build**. The desk rechecks local stock before posting all the movements together.
 
 - An engineer-to-order product needs approval in **Settings → Product settings**. A shared subassembly can still be built for another product that is clear to proceed.
-- For parts kept in Purchasing Manager, check the reported free stock. After the build, open each item there, choose **Record movement** and **Issue**, then choose **Taken out** in the desk. The button only clears the reminder. These parts stay outside the local limit. The preview does not reserve parts or check shift capacity.
+- For parts kept in Purchasing Manager, check the reported free stock. After the build, Purchasing Manager lists it under **Inventory → Used by the Demand Desk**. **Take out of stock** there takes all its parts out, and the desk stops asking by itself. **Taken out** in the desk only clears the reminder, for parts someone took out by hand. These parts stay outside the local limit. The preview does not reserve parts or check shift capacity.
 
 ![Checking parts for a build](img/build.png)
 
@@ -67,6 +68,18 @@ The plan starts from the desk's current week, which is Week 1 on new and existin
 Unfilled orders keep their original due week and show as late. Unsold forecast from past weeks lapses in the calculation, but your saved forecast is kept. Open purchase orders that are overdue are expected in the current week and listed in Overview until you receive, update or cancel them. A locked order that has started but not finished keeps its planned output, and its parts are treated as already issued. Post those issues in Inventory. The whole current week counts as available, even midweek.
 
 If the calendar has passed the end of the horizon, extend the horizon first. Week 1 and all past records stay in place.
+
+## Bring in many products at once
+
+A business that is moving in can add its products and what goes into them from one spreadsheet, instead of typing each one.
+
+1. Save the spreadsheet as CSV, with one row for each part of each product. Repeat the product's name on each of its rows.
+2. Use these column names: **Product**, **Unit**, **Work center**, **Minutes per unit**, **Lead weeks**, **Part**, **Per unit**, **Part cost**, **Part lead weeks** and **Part ID**. Only Product and Minutes per unit are needed. Minutes per unit is a whole number. The product's own details are read from its first row.
+3. In Settings, under **Import products and what goes into them**, choose the file or paste its rows, then choose **Import products**.
+
+A part that is already on the desk, or that Purchasing Manager keeps under the same name or item ID, needs no cost. A new part needs one. A product already on the desk is left as it is, so the same file can be imported again after adding rows. One wrong row stops the whole file and names its line. New products start with no forecast, strategy MTS and engineering pending. Check each one under **Product settings**.
+
+No file from another system has been tried with this yet.
 
 ## Plan a product family
 

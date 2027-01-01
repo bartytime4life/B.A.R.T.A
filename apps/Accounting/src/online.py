@@ -617,7 +617,8 @@ button.onclick = async () => {
             ordered = isinstance(data, dict) and (path == "/documents" and data.get("order") is not None
                                                   or path == "/payments" and data.get("existing") is None) and self.reads_orders(key)
             sent = isinstance(data, dict) and (path in ("/documents", "/shipments/close") and data.get("shipment") is not None
-                                               or path == "/credits" and data.get("returned") is not None) and self.reads_shipments(key)
+                                               or path == "/credits" and data.get("returned") is not None
+                                               or path in ("/cost-of-goods", "/cost-of-goods/prepare")) and self.reads_shipments(key)
             if path == "/import":
                 self.store.back_up(key, "safety")  # A way back even if the import can no longer be undone.
             with closing(self.store.books(key, user, label[:40])) as db:

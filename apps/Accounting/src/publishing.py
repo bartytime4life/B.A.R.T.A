@@ -27,7 +27,7 @@ else:
     import shipping
     from outbox import need, whole
 
-SPEC = "0.2.3"
+SPEC = "0.2.4"
 KIND = "vendor_invoice"
 PAYMENT = "payment"
 BUDGET = "budget"

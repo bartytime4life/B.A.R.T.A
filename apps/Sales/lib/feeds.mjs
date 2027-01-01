@@ -5,8 +5,8 @@ import { closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, read
 import { isAbsolute, join, resolve } from 'node:path';
 
 const types = {
-  purchasing: ['item', 'stock_balance', 'vendor', 'requisition', 'purchase_order', 'receipt'],
-  desk: ['demand_signal', 'material_requirement'],
+  purchasing: ['item', 'stock_balance', 'vendor', 'requisition', 'purchase_order', 'receipt', 'stock_movement'],
+  desk: ['demand_signal', 'material_requirement', 'stock_use'],
   ledger: ['customer', 'vendor_invoice', 'account', 'item_account', 'budget', 'match_result', 'payment', 'ledger_posting'],
   shipping: ['shipment', 'arrival']
 };

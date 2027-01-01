@@ -286,10 +286,13 @@ export function reconcile({ feeds, events, site, controls, books }, today, audit
   const uncosted = new Set(stock.filter(b => !costs.get(b.item)).map(b => b.item));
   const readable = available('stock_balance') && available('item');
   const valued = !inventory && kept.part && readable && !uncosted.size;
+  // A gap inside the allowed difference raises nothing, but the note still says how big it is.
+  const value = valued ? stock.reduce((n, b) => n + BigInt(b.qty) * BigInt(costs.get(b.item)), 0n) : 0n, balance = valued ? BigInt(kept.part.balance) : 0n;
+  const gap = magnitude(value - balance), larger = value > magnitude(balance) ? value : magnitude(balance);
+  const wide = gap > BigInt(limits.price_tolerance_minor_units) && gap * 100n > larger * BigInt(limits.price_tolerance_percent);
+  const close = valued && gap && !wide ? `Stock and the books differ by ${usd(gap)}, which is inside the allowed difference. ` : '';
   check('R13', [], valued ? flag => {
-    const value = stock.reduce((n, b) => n + BigInt(b.qty) * BigInt(costs.get(b.item)), 0n), balance = BigInt(kept.part.balance);
-    const gap = magnitude(value - balance), larger = value > magnitude(balance) ? value : magnitude(balance);
-    if (gap > BigInt(limits.price_tolerance_minor_units) && gap * 100n > larger * BigInt(limits.price_tolerance_percent))
+    if (wide)
       flag('medium', 'Stock value differs from the books',
         `Stock and the inventory account differ • Purchasing’s stock is worth ${usd(value)} at its item costs. Ledger’s account ${kept.part.account} holds ${balance < 0n ? '-' : ''}${usd(magnitude(balance))}.`,
         'Look for receipts that are not billed yet and stock used but not yet written off in Ledger. Then compare the item costs with the bills.');
@@ -298,7 +301,7 @@ export function reconcile({ feeds, events, site, controls, books }, today, audit
       'The dated control totals disagree.', 'Reconcile Purchasing valuation to the inventory account for the same date.');
   } : null, inventory ? '' : !kept.part ? kept.note : !readable ? 'Needs verified item and stock balance data from Purchasing.'
     : uncosted.size ? `Not compared. ${uncosted.size} stocked ${uncosted.size === 1 ? 'item has' : 'items have'} no cost in Purchasing.`
-    : 'Uses Purchasing’s item costs, not average or FIFO cost. Finished goods and quantities with part units are left out. ' + kept.note);
+    : close + 'Uses Purchasing’s item costs, not average or FIFO cost. Finished goods and quantities with part units are left out. ' + kept.note);
   const sole = new Set(valid.filter(e => e.record.sole_operator === true || e.record.sole_operator_mode === true).map(e => e.id));
   const pairs = [];
   const approvers = paid.map(p => typeof p.approved_by === 'string' && p.approved_by.trim() ? p :

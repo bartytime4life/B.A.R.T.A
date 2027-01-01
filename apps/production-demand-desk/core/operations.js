@@ -306,6 +306,8 @@ const Ops = (() => {
     const line=salesOrder(s)&&/-(\d+)$/.exec(s.id)?.[1];
     return line?s.orderReference.slice(0,-9)+" line "+line:s.id;
   }
+  // The number Purchasing Manager knows a build's parts by.
+  const useNumber=u=>"SU-"+String(u.id).padStart(4,"0");
   function balance(d,item,location){
     return sum(d.moves.filter(m=>m.item===item&&(!location||m.location===location)).map(m=>m.qty));
   }
@@ -345,6 +347,16 @@ const Ops = (() => {
       check(d.locations.includes(location),"Unknown location");
       check(balance(d,name,location)+qty>=0,"Insufficient stock of "+name+" at "+location+". It has "+balance(d,name,location)+".");
       d.moves.push({item:name,qty,location,reason,time:new Date().toISOString()});
+    }
+    // A product bought to sell again can have its stock kept in Purchasing Manager. The desk can't change
+    // that stock, so it asks for the units to be taken out there, or put back.
+    const away=name=>c.products.find(p=>p.name===name)?.stocked!==false&&!!linked(d,c.items.find(i=>i.name===name));
+    function ask(name,qty,reason){
+      d.counters??={DS:0,MR:0};
+      d.lastUsage=d.counters.SU=Math.max(d.lastUsage??0,d.counters.SU??0)+1;
+      // Purchasing Manager reads reasons of up to 250 characters, and long names can pass that.
+      (d.usage??=[]).push({id:d.lastUsage,reason:reason.slice(0,250),sale:true,...qty>0&&{back:true},location:d.locations[0],time:new Date().toISOString(),
+        parts:[{item:name,id:c.items.find(i=>i.name===name).id,qty:Math.abs(qty)}]});
     }
     switch(a.type){
       case "lock":{
@@ -397,8 +409,13 @@ const Ops = (() => {
           break;
         }
         check(c.weekStart,"Set the Week 1 Monday in Settings first.");
-        if(JSON.stringify(d.shared)===JSON.stringify(a.shared))return original;
-        d.shared=structuredClone(a.shared);
+        {
+          // Purchasing Manager says which builds' parts it has taken out, so the desk stops asking for those.
+          const taken=new Set(a.taken??[]),left=(d.usage??[]).filter(u=>!taken.has(useNumber(u)));
+          if(JSON.stringify(d.shared)===JSON.stringify(a.shared)&&left.length===(d.usage??[]).length)return original;
+          d.shared=structuredClone(a.shared);
+          if(d.usage)d.usage=left;
+        }
         break;
       case "budget":
         if(!a.budget){
@@ -435,7 +452,9 @@ const Ops = (() => {
         // Purchasing Manager keeps the stock of these, and the desk can't change it.
         const used=parts.filter(p=>p.shared&&p.needed).map(p=>({item:p.name,id:c.items.find(i=>i.name===p.name).id,qty:p.needed}));
         if(used.length){
-          d.lastUsage=(d.lastUsage??0)+1;
+          // Kept with the other permanent numbers, so a restore never hands one out again.
+          d.counters??={DS:0,MR:0};
+          d.lastUsage=d.counters.SU=Math.max(d.lastUsage??0,d.counters.SU??0)+1;
           (d.usage??=[]).push({id:d.lastUsage,reason,location:a.location,time:new Date().toISOString(),parts:used});
         }
         move(item.name,a.qty,a.location,reason);
@@ -589,6 +608,7 @@ const Ops = (() => {
             check(s&&!unassigned(s,l)&&qty<=s.filled,"Check earlier returns on "+l.signal+" and correct stock and fulfillment by hand.");
             s.filled-=qty;
             if(l.location)move(s.item,qty,l.location,id+" cancelled");
+            else if(l.away)ask(s.item,qty,id+" cancelled · "+qty+" "+s.item);
           }
           d.shipments=d.shipments.filter(s=>s!==known);
           break;
@@ -630,6 +650,10 @@ const Ops = (() => {
           check(l.qty<=saleUnits(s)-s.filled,"Only "+(saleUnits(s)-s.filled)+" of "+l.qty+" are still open on "+s.signal+".");
           s.filled+=l.qty;
           if(!c.products.find(p=>p.name===s.item).stocked)return {...source,qty:l.qty};
+          if(away(s.item)){
+            ask(s.item,-l.qty,"Shipped "+l.qty+" "+s.item+" · "+id);
+            return {...source,qty:l.qty,away:true};
+          }
           const from=a.location?[a.location]:d.locations.filter(p=>balance(d,s.item,p)>=l.qty);
           check(from.length,"No location holds "+l.qty+" of "+s.item+".");
           check(from.length===1,"Choose where "+s.item+" was taken from.");
@@ -657,6 +681,7 @@ const Ops = (() => {
             s.filled+=l.qty;
             if(l.refund)s.cancelled-=l.qty;
             if(l.location)move(s.item,-l.stocked,l.location,id+" cancelled");
+            else if(l.away)ask(s.item,-l.stocked,id+" cancelled · "+l.stocked+" "+s.item);
             (s.changes??=[]).push({type:"returnCancelled",time:new Date().toISOString(),reason:id+" was cancelled in Shipping & Receiving",qty:l.qty,shipment:known.shipment,line:l.line});
           }
           d.returns=d.returns.filter(r=>r!==known);
@@ -689,6 +714,10 @@ const Ops = (() => {
           // Damaged units never go back into stock.
           const stocked=l.qty-l.damaged_qty;
           if(!stocked||!c.products.find(p=>p.name===s.item).stocked)return {signal:s.signal,...entry};
+          if(away(s.item)){
+            ask(s.item,stocked,"Returned "+stocked+" "+s.item+" · "+id);
+            return {signal:s.signal,...entry,stocked,away:true};
+          }
           move(s.item,stocked,a.location,id);
           return {signal:s.signal,...entry,stocked,location:a.location};
         });
@@ -700,7 +729,8 @@ const Ops = (() => {
         check(s,"Unknown sale");
         check(saleUnits(s)>s.filled,"No open units on this sale");
         s.filled+=num(a.qty,1,saleUnits(s)-s.filled);
-        if(c.products.find(p=>p.name===s.item).stocked) move(s.item,-a.qty,a.location,s.source+" "+s.id);
+        if(away(s.item))ask(s.item,-a.qty,"Sold "+a.qty+" "+s.item+" · "+receiptName(s));
+        else if(c.products.find(p=>p.name===s.item).stocked) move(s.item,-a.qty,a.location,s.source+" "+s.id);
         break;
       }
       case "cancelSale": case "returnSale": case "correctSale":{
@@ -718,7 +748,8 @@ const Ops = (() => {
           entry.refund=a.refund;
           Object.assign(entry,takeReturn(d,s,entry.qty,a.shipment,a.line));
           if(a.refund)s.cancelled=(s.cancelled??0)+entry.qty;
-          if(c.products.find(p=>p.name===s.item).stocked)move(s.item,entry.qty,a.location,"Return "+s.source+" "+s.id);
+          if(away(s.item))ask(s.item,entry.qty,"Returned "+entry.qty+" "+s.item+" · "+receiptName(s));
+          else if(c.products.find(p=>p.name===s.item).stocked)move(s.item,entry.qty,a.location,"Return "+s.source+" "+s.id);
         }else{
           const before={item:s.item,week:s.week,qty:saleUnits(s),price:s.price};
           const after={item:label(a.item),week:week(a.week),qty:num(a.qty,before.qty?Math.max(1,s.filled):0),price:num(a.price)};
@@ -846,10 +877,91 @@ const Ops = (() => {
       const ratio=base?actual/base:null;
       return {name:i.name,downstream,upstream,ratio,alert:ratio===null?actual>0:ratio>=c.threshold};
     });
-    return {input,result,stats,signals,revenue,margin,inventory,committed,outstanding,proposals,labor,overtimeMinutes,
+    return {input,result,costs,stats,signals,revenue,margin,inventory,committed,outstanding,proposals,labor,overtimeMinutes,
       budgetLeft:c.budget-committed-proposals};
   }
-  return {inbound,linked,recorded,renameItem,removeItem,spares,create,change,upgrade,openDesk,analyze,balance,buildPreview,normalize,resize,supplierDrive,saleUnits,salesOrder,receiptName,returnSources,validReturnLines};
+  // Products and what goes into them, from a spreadsheet: one row for each part of each product.
+  // Returns the new setup and what it added. Products already here are left as they are.
+  const productColumns={product:["product","product name","assembly"],unit:["unit","sold by"],center:["work center","center"],
+    minutes:["minutes per unit","minutes","labor minutes"],lead:["lead weeks","weeks to make"],part:["part","component","item","material"],
+    qty:["per unit","quantity","qty","quantity per unit"],cost:["part cost","cost","unit cost"],partLead:["part lead weeks","weeks to get it"],partId:["part id","item id","sku"]};
+  function table(text){
+    const rows=[];let row=[],cell="",quoted=false;
+    for(let i=0;i<text.length;i++){
+      const ch=text[i];
+      if(quoted){
+        if(ch==='"'&&text[i+1]==='"'){cell+='"';i++;}
+        else if(ch==='"')quoted=false;
+        else cell+=ch;
+      }else if(ch==='"'&&!cell)quoted=true;
+      else if(ch===",") {row.push(cell.trim());cell="";}
+      else if(ch==="\n"||ch==="\r"){
+        if(ch==="\r"&&text[i+1]==="\n")i++;
+        row.push(cell.trim());cell="";
+        if(row.some(Boolean))rows.push(row);
+        row=[];
+      }else cell+=ch;
+    }
+    check(!quoted,"A quote in the file is never closed.");
+    row.push(cell.trim());
+    if(row.some(Boolean))rows.push(row);
+    return rows;
+  }
+  function importProducts(config,text,known=[]){
+    const c=structuredClone(normalize(config));
+    const [head=[],...body]=table(String(text??"").replace(/^\uFEFF/,""));
+    const names=head.map(h=>h.toLowerCase().replace(/[^a-z0-9]+/g," ").trim()),at={};
+    for(const [key,options] of Object.entries(productColumns)){
+      const found=names.flatMap((n,i)=>options.includes(n)?[i]:[]);
+      check(found.length<2,"Two columns could be "+options[0]+". Remove one.");
+      if(found.length)at[key]=found[0];
+    }
+    check(at.product!==undefined,"Add a column named Product.");
+    check(body.length&&body.length<=2000,"The file needs 1 to 2,000 rows under the headings.");
+    const centers=Object.keys(c.capacity),added=[],skipped=new Set(),parts=new Set(),made=new Map();
+    const amount=(value,what,line,min,max)=>{
+      // A comma only counts between groups of three digits, so 1234,56 is refused, not read as 123456.
+      const text=String(value).trim().replace(/^\$/,""),n=Number(text.replaceAll(",",""));
+      check(/^(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/.test(text)&&n>=min&&n<=max,"Line "+line+": check "+what+".");
+      return n;
+    };
+    body.forEach((row,i)=>{
+      const line=i+2,get=key=>at[key]===undefined?"":row[at[key]]??"";
+      const name=get("product").slice(0,80);
+      check(name,"Line "+line+": name the product.");
+      if(!made.has(name)&&c.products.some(p=>p.name===name)){skipped.add(name);return;}
+      check(made.has(name)||!c.items.some(j=>j.name===name),"Line "+line+": "+name+" is already a part on this desk, so it can’t also be a product.");
+      if(!made.has(name)){
+        const center=get("center")||centers[0];
+        check(centers.includes(center),"Line "+line+": there is no work center named "+center+". This desk has "+centers.join(", ")+".");
+        const item={name,center,minutes:amount(get("minutes"),"the minutes per unit",line,1,1e5),
+          lead:get("lead")?amount(get("lead"),"the lead weeks",line,0,520):1,parts:{}};
+        check(Number.isInteger(item.minutes),"Line "+line+": minutes per unit is a whole number.");
+        check(Number.isInteger(item.lead),"Line "+line+": lead weeks is a whole number.");
+        made.set(name,item);
+        c.items.push(item);
+        c.products.push({name,unit:get("unit").slice(0,20)||"each",stocked:true,forecast:Array.from({length:c.horizon},()=>0),strategy:"MTS",approved:false});
+        added.push(name);
+      }
+      const part=get("part").slice(0,80);
+      if(!part)return;
+      check(!c.products.some(p=>p.name===part),"Line "+line+": "+part+" is a product, so it can’t be a part of "+name+".");
+      check(!(part in made.get(name).parts),"Line "+line+": "+part+" is listed twice for "+name+".");
+      made.get(name).parts[part]=amount(get("qty")||"1","how many go into one",line,0.0001,1e6);
+      if(c.items.some(j=>j.name===part))return;
+      // A part Purchasing Manager already keeps brings its item ID and cost along.
+      // A part ID in the file decides, whatever else has that name.
+      const kept=known.find(k=>get("partId")?k.id===get("partId"):k.name===part);
+      check(kept||get("cost")!=="","Line "+line+": "+part+" is new, so give its cost.");
+      const lead=get("partLead")?amount(get("partLead"),"the part’s lead weeks",line,0,520):1;
+      check(Number.isInteger(lead),"Line "+line+": lead weeks is a whole number.");
+      c.items.push({name:part,...(kept?{id:kept.id}:get("partId")?{id:get("partId").slice(0,40)}:{}),
+        cost:get("cost")!==""?Math.round(amount(get("cost"),"the cost",line,0,1e9)*100):kept.cost,lead});
+      parts.add(part);
+    });
+    return {config:c,added,parts:[...parts],skipped:[...skipped]};
+  }
+  return {importProducts,inbound,linked,useNumber,recorded,renameItem,removeItem,spares,create,change,upgrade,openDesk,analyze,balance,buildPreview,normalize,resize,supplierDrive,saleUnits,salesOrder,receiptName,returnSources,validReturnLines};
 })();
 // A previous version could acknowledge a line even with no manual units.
 // Keep its record for review, but don't tell Shipping that it was fulfilled.

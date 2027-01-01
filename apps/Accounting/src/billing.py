@@ -69,6 +69,12 @@ def initialize_payments(db):
         db.execute("ALTER TABLE payments_new RENAME TO payments")
 
 
+def their_reference(db):
+    """The customer's own order number on an invoice. Older books get the column when they open."""
+    if "their_reference" not in {r["name"] for r in db.execute("PRAGMA table_info(documents)")}:
+        db.execute("ALTER TABLE documents ADD COLUMN their_reference TEXT")
+
+
 def documents(db):
     docs = {r['id']: dict(r, total=str(r['total']), tax=str(r['tax']), items=[], payments=[], credits=[]) for r in db.execute(
         """SELECT d.*, j.day, v.day void_day, o.entry IS NOT NULL opening FROM documents d
@@ -162,6 +168,7 @@ def invoice(db, key):
     if carried:
         items[0]['description'] = "Unpaid balance brought forward"
     return dict(number=doc['number'],party=doc['party'],issued=carried or doc['day'],due=doc['due'],address=doc['address'] or '',
+                their_reference=doc['their_reference'] or '',
                 email=doc['email'] or '',total=doc['total'],tax=doc['tax'],tax_name=doc['tax_name'],tax_rate=doc['tax_rate'],
                 paid=doc['paid'],credited=doc['credited'],void=bool(doc['void_entry']),
                 balance=0 if doc['void_entry'] else doc['total']-doc['paid']-doc['credited'],
@@ -252,14 +259,21 @@ def save(db, route, obj, field, amount, post, shared=None):
         invoice = kind == 'invoice'
         number, party = field(obj,'number',40), field(obj,'party',100)
         issued, due = iso(field(obj,'date',10)), iso(field(obj,'due',10))
+        theirs = obj.get('their_reference') or None
+        if theirs is not None:
+            if not invoice:
+                raise ValueError("Only an invoice has a customer order number.")
+            theirs = field(obj,'their_reference',60)
+            if any(ord(c) < 32 or ord(c) == 127 for c in theirs):
+                raise ValueError("Check the customer's order number.")
         if due < issued:
             raise ValueError("Due date cannot precede the issue date.")
         saved, lines, total, contact, taxed, rate = price(db,obj,field,amount,kind,party)
         lines['1100' if invoice else '2000'] = total if invoice else -total
         key = post(db,issued,f"{kind.title()} {number} · {party}",field(obj,'request_id',64),lines)
-        db.execute("""INSERT INTO documents(id,kind,number,party,due,total,contact,tax,tax_name,tax_rate)
-                      VALUES(?,?,?,?,?,?,?,?,?,?)""",(key,kind,number,party,due,total,contact,taxed,
-                                                     rate and rate['name'],rate and rate['rate']))
+        db.execute("""INSERT INTO documents(id,kind,number,party,due,total,contact,tax,tax_name,tax_rate,their_reference)
+                      VALUES(?,?,?,?,?,?,?,?,?,?,?)""",(key,kind,number,party,due,total,contact,taxed,
+                                                       rate and rate['name'],rate and rate['rate'],theirs))
         db.executemany("""INSERT INTO document_items(document,description,code,quantity,price,taxable,per)
                           VALUES(?,?,?,?,?,?,?)""",((key,*item) for item in saved))
         if obj.get('job') is not None:

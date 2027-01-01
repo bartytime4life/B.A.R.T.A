@@ -33,7 +33,7 @@ class Export(unittest.TestCase):
 
     def test_everything_is_there_and_adds_up(self):
         self.send("/tax-rates", dict(name="City", percent="8.25"))
-        self.send("/documents", document(tax_rate=1, party='=HYPERLINK("x")'))
+        self.send("/documents", document(tax_rate=1, party='=HYPERLINK("x")', their_reference="PO 7"))
         self.send("/payments", dict(document=1, code="1000", date="2026-01-10", amount="100", reference="-5", request_id="p"))
         self.send("/credits", dict(document=1, date="2026-01-20", code="1000", request_id="c", reason="Dégât\nline two", items=[dict(item=0, amount="50")]))
         self.send("/documents", document(kind="bill", number="B", request_id="b", items=[dict(description="Paper", code="6100", quantity="1", price="40")]))
@@ -53,6 +53,7 @@ class Export(unittest.TestCase):
         self.assertEqual([invoice[k] for k in ("Before tax", "Sales tax", "Total", "Paid less refunds", "Credited", "Balance")],
                          ["119.99", "8.25", "128.24", "74.11", "54.13", "0.00"])
         self.assertEqual(invoice["Customer"], '\'=HYPERLINK("x")')
+        self.assertEqual((invoice["Customer's order number"], "Customer's order number" in bill), ("PO 7", False))
         self.assertEqual((bill["Balance"], bill["Voided"]), ("0.00", "2026-01-21"))
         self.assertEqual(table(out["payments.csv"])[0]["Reference"], "'-5")
         self.assertEqual(table(out["credits.csv"])[0]["Reason"], "Dégât\nline two")

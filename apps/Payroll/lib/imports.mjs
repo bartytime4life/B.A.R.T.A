@@ -85,3 +85,26 @@ export function readRegister(text,result) {
       .map(k=>[k,decimal(row.get(k),k+' on line '+row.line,{negative:true})]))}
   })
 }
+
+// The year so far for people who were paid elsewhere first: one row per person, from the old system's year-to-date report.
+export const openingColumns={gross:['gross pay','gross','gross wages','total gross'],
+  fitWages:['wages for income tax','federal taxable wages','taxable wages','box 1'],
+  fit:['federal income tax','federal tax','fit','federal withholding','box 2'],
+  ssWages:['social security wages','ss wages','box 3'],ss:['social security tax','social security','ss','oasdi','box 4'],
+  medicareWages:['medicare wages','box 5'],medicare:['medicare tax','medicare','box 6'],
+  additional:['additional medicare tax','additional medicare'],
+  futaWages:['federal unemployment wages','futa wages'],sutaWages:['state unemployment wages','suta wages'],
+  state:['state income tax','state tax','sit','state withholding'],deferral:['retirement deferrals','retirement','401k','401 k'],
+  qualified:['overtime premium','qualified overtime']}
+export function readOpenings(text,people) {
+  const rows=table(text,{...who,...openingColumns},['gross'])
+  const seen=new Set()
+  return rows.map(row=>{
+    const person=match(people,row)
+    need(!seen.has(person.id),'Line '+row.line+': '+person.name+' is listed twice.')
+    seen.add(person.id)
+    // A column that is missing, or a cell left empty, counts as nothing.
+    return {employee:person.id,name:person.name,data:Object.fromEntries(Object.keys(openingColumns).map(k=>
+      [k,decimal(row.get(k),openingColumns[k][0]+' on line '+row.line)]))}
+  })
+}

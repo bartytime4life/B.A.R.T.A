@@ -1,5 +1,5 @@
 {
-  "version": "0.2.3",
+  "version": "0.2.4",
   "note": "Required fields of each record in an outbox file. Modules may add fields; readers ignore fields they do not know.",
   "common": ["id", "status", "updated_at", "updated_by"],
   "records": {
@@ -8,6 +8,10 @@
     "item": ["name", "base_unit", "tracking", "default_vendor", "standard_cost", "currency"],
     "vendor": ["name", "terms_days"],
     "stock_balance": ["item", "warehouse", "bin", "qty", "available"],
+    "stock_use": ["reason", "used_date", "lines"],
+    "stock_use_line": ["item", "qty"],
+    "stock_movement": ["kind", "reference", "moved_date", "lines"],
+    "stock_movement_line": ["item", "qty"],
     "requisition": ["requester", "lines"],
     "requisition_line": ["line", "item", "qty", "price", "currency", "mr"],
     "purchase_order": ["vendor", "requisition", "author", "approvers", "due_date", "lines"],
@@ -29,7 +33,7 @@
     "ledger_posting": ["posting_date", "memo", "lines", "approved_by", "references"]
   },
   "optional": {
-    "demand_signal": ["customer", "price", "currency", "ship_to", "order_reference", "description", "fulfilled_qty", "shipments", "returns"],
+    "demand_signal": ["customer", "price", "currency", "ship_to", "order_reference", "description", "fulfilled_qty", "shipments", "returns", "unit_cost"],
     "arrival_line": ["demand_signal", "description"],
     "shipment": ["arrival"],
     "shipment_line": ["description", "purchase_order", "po_line", "lot", "serials"],

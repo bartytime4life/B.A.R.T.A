@@ -33,6 +33,8 @@ Customers go to Accounting and to Sales, where they fill in quotes. If you don't
 
 QuickBooks Online's Product/Service List had no item codes or suppliers, so the guide asks for them.
 
+Products and what goes into them don't go through this guide. After the move, Production Demand Desk can take them from one spreadsheet: **Settings → Import products and what goes into them**.
+
 ## Do it
 
 1. On the [B.A.R.T.A page](Launcher.md), choose **Switch to B.A.R.T.A** and pick QuickBooks Online, QuickBooks Desktop or Spreadsheets. It shows which lists to export. Use the same day for every report.

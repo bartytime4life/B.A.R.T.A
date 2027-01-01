@@ -54,6 +54,13 @@ class Payroll(Books):
         self.assertEqual(app.snapshot(self.db)["payroll_sources"], [])
         self.refused(file, "already in the journal as entry #1")
 
+    def test_an_approved_payroll_can_be_posted_before_its_payday(self):
+        file = FILE.replace(FILE.splitlines()[1].split(",")[0], "2099-01-08")
+        self.post(dict(self.read(file), payroll_file=file))
+        snapshot = app.snapshot(self.db)
+        self.assertEqual([(e["day"], e["id"]) for e in snapshot["entries"]], [("2099-01-08", 1)])
+        self.assertEqual([r["entry"] for r in snapshot["payroll_sources"]], [1])
+
     def test_fills_in_one_balanced_line_for_each_account(self):
         before = list(self.db.iterdump())
         found = self.read()

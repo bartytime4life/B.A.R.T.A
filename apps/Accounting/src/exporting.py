@@ -17,7 +17,7 @@ else:
 DOCUMENTS = f"""SELECT d.id "Entry", d.number "Number", d.party "{{party}}", j.day "Issued", d.due "Due", d.total-d.tax "$Before tax",
     coalesce(d.tax_name,'') "Sales tax rate", d.tax "$Sales tax", d.total "$Total", {billing.PAID} "$Paid less refunds", {billing.CREDITED} "$Credited",
     CASE WHEN v.id IS NULL THEN d.total-{billing.PAID}-{billing.CREDITED} ELSE 0 END "$Balance", coalesce(v.day,'') "Voided",
-    CASE WHEN o.entry IS NULL THEN '' ELSE 'Yes' END "Opening balance"
+    CASE WHEN o.entry IS NULL THEN '' ELSE 'Yes' END "Opening balance"{{more}}
     FROM documents d JOIN journal j ON j.id=d.id LEFT JOIN journal v ON v.id=d.void_entry
     LEFT JOIN opening_entries o ON o.entry=d.id WHERE d.kind='{{kind}}' ORDER BY j.day,d.id"""
 
@@ -27,6 +27,9 @@ SHEETS = (
         SELECT entry "Entry", file_sha256 "SHA256 of submitted UTF-8 text",
                CASE remapped WHEN 1 THEN 'Yes' ELSE 'No' END "Missing accounts mapped"
         FROM payroll_sources ORDER BY entry"""),
+    ("cost-of-goods", "The shipped units each cost of goods entry covers", """
+        SELECT entry "Entry", shipment "Shipment", line "Line", units "Units", cents "$Cost"
+        FROM cost_sources ORDER BY entry,shipment,line"""),
     ("journal", "Every entry, with one row for each account it touches", """SELECT j.id "Entry", j.day "Date", j.memo "Description",
         l.code "Account code", a.name "Account", max(l.cents,0) "$Debit", max(-l.cents,0) "$Credit",
         CASE WHEN o.entry IS NULL THEN '' ELSE 'Yes' END "Opening balance", j.created "Recorded (UTC)"
@@ -35,8 +38,9 @@ SHEETS = (
     ("accounts", "The chart of accounts. Balances are debits less credits, for all dates", """SELECT a.code "Code", a.name "Account", a.kind "Type",
         coalesce(f.role,'') "Cash flow classification", (SELECT coalesce(sum(cents),0) FROM lines WHERE code=a.code) "$Balance"
         FROM accounts a LEFT JOIN flow_roles f ON f.code=a.code ORDER BY CAST(a.code AS INTEGER),a.code"""),
-    ("invoices", "Customer invoices and what is still owed", DOCUMENTS.format(party="Customer", kind="invoice")),
-    ("bills", "Vendor bills and what is still owed", DOCUMENTS.format(party="Vendor", kind="bill")),
+    ("invoices", "Customer invoices and what is still owed", DOCUMENTS.format(
+        party="Customer", kind="invoice", more=""", coalesce(d.their_reference,'') "Customer's order number" """)),
+    ("bills", "Vendor bills and what is still owed", DOCUMENTS.format(party="Vendor", kind="bill", more="")),
     ("items", "What each invoice and bill was for", f"""SELECT i.document "Invoice or bill entry", d.kind "Kind", d.number "Number",
         i.description "Description", i.code "Account code", {NUMBER} "Quantity", i.price "$Unit price", {AMOUNT} "$Amount",
         CASE WHEN i.taxable THEN 'Yes' ELSE '' END "Taxable" FROM document_items i JOIN documents d ON d.id=i.document ORDER BY i.document,i.rowid"""),

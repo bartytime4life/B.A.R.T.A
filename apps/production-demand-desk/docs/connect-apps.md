@@ -34,7 +34,7 @@ The desk plans production. Each of the other apps does its own part, and they sh
 | App | Gives the desk | Gets from the desk |
 | --- | --- | --- |
 | [Sales](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Sales) | Confirmed orders, through the [register connection](#orders-from-sales) | Which `DS-` number each line has, and how much is fulfilled |
-| [Purchasing Manager](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager) | [Stock, open orders, costs and vendor names](#stock-and-orders-from-purchasing-manager) for purchased parts | Material requirements to buy |
+| [Purchasing Manager](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/purchasing-manager) | [Stock, open orders, costs and vendor names](#stock-and-orders-from-purchasing-manager) for purchased parts, and which builds' parts it has taken out | Material requirements to buy, and the parts each build used |
 | [Shipping & Receiving](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving) | [Shipments and returns](#shipments-from-shipping--receiving) | Sales to ship, with customer and address |
 | [Ledger](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting) | The customer list and a [purchasing budget](#budget-from-ledger) | Agreed prices, for invoices |
 | [Operations](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations) | Nothing. It only checks the shared files | Sales and requirements to compare with the other apps |

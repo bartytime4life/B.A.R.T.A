@@ -486,6 +486,40 @@ def unpack(archive, target):
     return info
 
 
+def plan(target, stamp):
+    """Say where each recovered group came from, with the commands to put it back. Changes nothing."""
+    data = target / "data"
+    note = data / "central" / "registration.json"
+    require(note.is_file(), "This recovery has no list of original locations. Use the table in docs/suite.md")
+    sources = load(note).get("sources")
+    require(isinstance(sources, dict) and all(isinstance(v, str) for v in sources.values()), "Invalid list of original locations")
+    quote = lambda path: "'" + str(path).replace("'", "''") + "'"
+    inside = lambda child, parent: child != parent and child.lower().replace("/", "\\").startswith(parent.lower().replace("/", "\\").rstrip("\\") + "\\")
+    lines = []
+    for key in sorted(sources):
+        recovered, original = data.joinpath(*key.split("/")), sources[key]
+        if not os.path.lexists(recovered):
+            continue
+        name = re.split(r"[\\/]", original.rstrip("\\/"))[-1]
+        lines += ["", key, "  Recovered copy: " + str(recovered), "  Belongs at:     " + original,
+                  f"  Rename-Item -LiteralPath {quote(original)} -NewName {quote(name + '.before-recovery-' + stamp)}"]
+        if recovered.is_dir():
+            lines.append(f"  Copy-Item -LiteralPath {quote(recovered)} -Destination {quote(original)} -Recurse")
+            held = sorted(k for k, v in sources.items() if inside(v, original))
+            if held:
+                lines.append("  Renaming this folder also moves away: " + ", ".join(held) + ". Put those back after it, before any app starts.")
+        else:
+            # The folder can be gone too, or not yet back after its own group was restored.
+            parent = original.rstrip("\\/")[:-len(name)].rstrip("\\/")
+            if parent and not parent.endswith(":"):
+                lines.append(f"  New-Item -ItemType Directory -Force -Path {quote(parent)} | Out-Null")
+            lines.append(f"  Copy-Item -LiteralPath {quote(recovered)} -Destination {quote(original)}")
+            lines.append("  If files named like it with -wal, -shm or -journal sit beside the old one, rename them the same way.")
+    require(lines, "Nothing in this recovery has a known original location")
+    return ["Nothing has been changed. Stop the apps first, then run only the lines for what you want back.",
+            "Rename-Item fails when the old item is already gone. That is fine: go on to Copy-Item.", *lines]
+
+
 def archive(paths, store, frozen, previous=(), previous_projects=(), *, operations_site=False,
             central_previous=None):
     projects = [name for name in PROJECTS if "projects/" + name in paths]
@@ -640,7 +674,7 @@ if __name__ == "__main__":
             sys.exit(str(exc))
         sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["check", "run", "restore", "verify"])
+    parser.add_argument("action", choices=["check", "run", "restore", "verify", "plan"])
     parser.add_argument("archive", nargs="?", type=absolute)
     parser.add_argument("target", nargs="?", type=absolute)
     args = parser.parse_args()
@@ -656,6 +690,14 @@ if __name__ == "__main__":
         sys.exit(0)
     if args.action == "run":
         sys.exit(run())
+    if args.action == "plan":
+        # The first argument is the recovery folder here, not a ZIP.
+        try:
+            require(args.archive and args.archive.is_dir(), "Specify the recovery folder")
+            print("\n".join(plan(args.archive, datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"))))
+        except (OSError, ValueError) as exc:
+            sys.exit(str(exc))
+        sys.exit(0)
     require(args.archive, "Specify the archive")
     if args.action == "restore":
         require(args.target, "Specify the recovery folder")

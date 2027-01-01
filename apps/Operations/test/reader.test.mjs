@@ -173,6 +173,18 @@ test('even checksum-valid batches must meet record, envelope and revision rules'
   assert.match(readSnapshot(root).feeds.desk.issues[0], /revision/);
 });
 
+test('the parts of a build and their issue from stock are read', t => {
+  const root = folder(t);
+  const lines = [{ item: 'WHEEL-26', qty: 2 }];
+  publish(root, 'desk', [[event('desk', 'stock_use', 'SU-0001',
+    { status: 'posted', reason: 'Built 1 Bike', used_date: '2027-01-04', lines })]]);
+  publish(root, 'purchasing', [[event('purchasing', 'stock_movement', 'SU-0001',
+    { status: 'posted', kind: 'issue', reference: 'SU-0001', moved_date: '2027-01-05', lines })]]);
+  const { feeds } = readSnapshot(root);
+  assert.deepEqual([feeds.desk.state, feeds.desk.types], ['verified', ['stock_use']]);
+  assert.deepEqual([feeds.purchasing.state, feeds.purchasing.types], ['verified', ['stock_movement']]);
+});
+
 test('honor null non-stock lines and validate money, currency, receipt and damage fields', t => {
   const root = folder(t);
   const po = event('purchasing', 'purchase_order', 'PO-0012', {

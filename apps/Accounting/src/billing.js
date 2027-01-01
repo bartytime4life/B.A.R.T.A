@@ -166,7 +166,7 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
       <span>From Purchasing Manager</span></div>
       <div class="billFilters" id="shipmentFilters" hidden><input type="search" aria-label="Search shipments" placeholder="Search shipment or customer" id="shipmentSearch">
       <select id="shipmentFilter" aria-label="Shipment status">${['Open','To invoice','Partly invoiced','To credit','Check returns','Invoiced','Returned','Closed','Cancelled','All'].map(s=>option(s,s)).join('')}</select>
-      <span>From Shipping &amp; Receiving</span></div><div id="docList"></div>`
+      <span>From Shipping &amp; Receiving</span>${readOnly?'':'<button type="button" id="costOfGoods">Cost of goods sold</button>'}</div><div id="docList"></div>`
     function aging() {
       el('docList').innerHTML=`<div class="billFilters"><label>As of <input type="date" required id="agingDate" value="${today}"></label>
         <button id="agingPDF">↓ PDF</button><button id="agingCSV">↓ CSV</button></div>
@@ -248,6 +248,36 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
       show()
     }
     el('orderSearch').oninput=el('orderFilter').onchange=el('shipmentSearch').oninput=el('shipmentFilter').onchange=list
+    // What the shipped goods cost, prepared as one entry. Nothing is posted until someone chooses to.
+    async function costOfGoods(through) {
+      let found
+      try {
+        const response=await fetch('cost-of-goods/prepare',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({through})})
+        found=await response.json()
+        if (!response.ok) throw Error(found)
+      } catch(err) { found={error:err instanceof TypeError?'Ledger didn’t answer.':err.message} }
+      const pick=(name,label,list,usual)=>`<label>${label}<select name="${name}" required>${list.map(a=>
+        `<option value="${a.code}" ${a.code===usual?'selected':''}>${a.code} · ${esc(a.name)}</option>`).join('')}</select></label>`
+      const signed=cents=>BigInt(cents)<0n?'−'+money(-BigInt(cents)):money(BigInt(cents))
+      const rows=found.error?'':found.rows.length?table(['Shipment','Item','Units','Cost'],found.rows.map(r=>
+        `<tr><td>${esc(r.shipment)} line ${r.line}</td><td>${esc(r.description)}</td><td>${r.units}</td><td>${signed(r.cents)}</td></tr>`).join('')):'<p class="empty">Every shipment through this day is already covered.</p>'
+      const unknown=found.error||!found.unknown.length?'':`<p><b>Left out, because Production Demand Desk shared no cost for them:</b> ${found.unknown.map(u=>
+        esc(u.shipment)+' line '+u.line+' ('+esc(u.description)+')').join(', ')}. Set the costs there, and they show up here.</p>`
+      const can=!found.error&&found.rows.length&&found.total!=='0'
+      panel('Cost of goods sold',`<label>Shipments through<input type="date" id="costThrough" required max="${today}" value="${through}"></label>
+        ${found.error?`<p role="alert">${esc(found.error)}</p>`:`<p>Each shipment moves what its units cost from stock to cost of goods sold. Units that came back undamaged, and cancelled shipments, move it back. The costs are the desk’s standard costs. Have your accountant check the method before you rely on it.</p>
+        ${rows}${unknown}${can?`<p><b>Entry: ${signed(found.total)}</b></p>
+        ${pick('expense','Cost goes to',found.expenses,'5000')}${pick('stock','Stock comes out of',found.assets,'1200')}
+        <label>Date of the entry<input type="date" name="date" required max="9999-12-31" value="${through}"></label><p id="stockShort"></p>`:''}`}`,
+        can?'Post entry':'',fields=>['cost-of-goods',{through,total:found.total,...fields}])
+      el('costThrough').onchange=e=>{ if (e.target.value) costOfGoods(e.target.value) }
+      const stock=dialog.querySelector('[name=stock]'), short=()=>{
+        const left=BigInt(found.assets.find(a=>a.code===stock.value).balance)-BigInt(found.total)
+        el('stockShort').innerHTML=left<0n?`<b>This takes ${esc(stock.value)} to ${signed(left)}.</b> The books hold less stock than is being taken out, so some purchases may sit in another account. Check before posting.`:''
+      }
+      if (stock) { stock.onchange=short; short() }
+    }
+    if (el('costOfGoods')) el('costOfGoods').onclick=()=>costOfGoods(today)
     el('docSearch').oninput=()=>{only=null;list()}
     el('docFilter').onchange=list
     list()
@@ -294,6 +324,7 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
         <label>${estimating?'Estimate':title} number<input name="number" maxlength="40" required value="${esc(number)}"></label>
         <label>${estimating?'Date':'Issue date'}<input type="date" name="date" value="${estimating && from?from.day:today}" required></label>
         <label>${estimating?'Valid until (optional)':'Due date'}<input type="date" name="due" ${estimating?`value="${from?.expires||''}"`:'required'}></label></div>
+        ${invoice && !estimating?`<label>Customer’s order number (optional)<input name="their_reference" maxlength="60" value="${esc(order?.reference||'')}"></label>`:''}
         ${invoice?`<label>Sales tax<select name="tax_rate" id="taxRate"><option value="">No sales tax</option>${rates.map(r=>
           option(r.id,r.name+' · '+percent(r.rate))).join('')}</select><small id="taxHint">${rates.length?'':'Add a rate on the Sales tax page to charge tax.'}</small></label>`:''}
         ${jobs.length && !estimating?`<label>Job (optional)<select name="job"><option value="">None</option>${jobs.map(j=>option(j.id,j.name)).join('')}</select></label>`:''}
@@ -419,7 +450,7 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
       const undone=books.undone.filter(p=>p.document===d.id).map(p=>`<li>${money(BigInt(p.cents))} on ${dayLabel(p.day)} · ${journal(p.id,'#'+p.id)}, reversed by ${journal(p.reversal,'#'+p.reversal)}</li>`).join('')
       const credits=d.credits.map(c=>`<tr><td>${dayLabel(c.day)}</td><td>${esc(c.reason||'–')}${c.refund_entry?`<small>${money(BigInt(c.refund))} refunded · ${accountName(c.code)} · ${journal(c.refund_entry,'#'+c.refund_entry)}</small>`:''}</td>
         <td>${journal(c.id,'#'+c.id)}</td><td>${money(BigInt(c.cents))}</td></tr>`).join('')
-      panel(title+' '+d.number,`<p><b>${esc(d.party)}</b> <span class="${d.status} tag">${d.status}</span></p>
+      panel(title+' '+d.number,`<p><b>${esc(d.party)}</b> <span class="${d.status} tag">${d.status}</span>${d.their_reference?` · Their order ${esc(d.their_reference)}`:''}</p>
         ${d.void_entry?`<p>Voided ${dayLabel(d.void_day)} · ${journal(d.void_entry,'Journal #'+d.void_entry)}</p>`:''}
         <p>Issued ${dayLabel(d.day)} · Due ${dayLabel(d.due)} · ${journal(d.id,'Journal #'+d.id)}${onJob?' · Job: '+esc(onJob.name):''}</p>
         ${held.has(d.id)?`<p class="warning">${esc(deliveryNote(held.get(d.id)))}</p>`:''}

@@ -40,12 +40,32 @@ Under **Settings → Shipping & Receiving**, choose **Share customers and read s
 | **Check returns** | A return doesn't fit the shipment. Correct it in Shipping & Receiving |
 | **Cancelled** | The shipment was cancelled after it was invoiced. Void the invoice |
 
-1. Choose **Create invoice**. The form starts with what isn't invoiced yet, at the prices agreed in the sale.
+1. Choose **Create invoice**. The form starts with what isn't invoiced yet, at the prices agreed in the sale, and with the customer's own order number when the sale has one.
 2. Check each price, choose the account and sales tax, and post it.
 
 When something comes back, choose **Credit return**. Ledger fills in what was returned at the original price. For samples and free replacements, choose **No invoice needed** and give a reason.
 
 A shipment with no invoice after five days shows how long ago it left.
+
+## Cost of goods sold
+
+When goods ship, what they cost should move out of your stock account and into cost of goods sold. Otherwise profit looks too high until someone enters a journal by hand.
+
+1. On **Invoices → Shipments**, choose **Cost of goods sold**.
+2. Pick the last day to include under **Shipments through**. Ledger lists each shipment line that no entry covers yet, with its units and cost.
+3. Check **Cost goes to** and **Stock comes out of**, and the **Date of the entry**.
+4. Choose **Post entry**. Nothing is posted until you do.
+
+What to know:
+
+- The cost of a unit is the standard cost Production Demand Desk holds for the product when it shares the sale: its materials and labor, or the price you set for a product you buy to sell again. It is not what the last delivery actually cost.
+- Units that came back undamaged, and shipments cancelled later, show with a minus and move their cost back, at the cost they were posted at even if the standard cost has changed since. Damaged returns stay in cost of goods sold.
+- A shipment that left after the last day you chose is not on the list. It waits for a later day.
+- A line the desk shared no cost for is listed as left out. Nothing is guessed.
+- Each shipment line is covered once. Run it as often as you like, such as at month end. If you reverse the entry under **Journal**, its lines show here again.
+- Ledger warns you when the entry would take the stock account below zero. That usually means purchases were posted to another account.
+
+Standard cost at shipment is one of several accepted methods. Ask your accountant whether it suits your business before you rely on these figures for taxes.
 
 ## What the other apps can see
 

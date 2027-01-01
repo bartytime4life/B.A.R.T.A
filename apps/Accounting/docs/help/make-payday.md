@@ -7,7 +7,7 @@ See whether there is enough for the next payroll, and what could close the gap w
 ## Check a payday
 
 1. Open **Make payday**.
-2. Check the **Payday**, and enter the whole cost of the payroll under **Payroll and its taxes**. If you post payrolls from the Payroll app, Ledger fills in both from the last ones. Change them to match this one.
+2. Check the **Payday**, and enter the whole cost of the payroll under **Payroll and its taxes**. If you post payrolls from the Payroll app, Ledger fills in both. To get the real figures with nothing to type, [post the approved payroll](journal.md#post-a-payday-from-payroll) from Payroll's file before its payday: Ledger then shows that payday and what it costs. Otherwise it suggests both from the last payrolls, and you change them to match this one.
 3. Read the line at the top. It says whether that day is covered, and by how much.
 4. Tick the moves you would make, or choose **Take the fewest moves**. **Open** shows the invoice, bill, order or shipment behind a move.
 5. Choose **Copy the jobs** to send the work to other people. The list leaves out your balance and the payroll.

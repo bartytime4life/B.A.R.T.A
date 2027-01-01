@@ -303,7 +303,7 @@ class Publishing(unittest.TestCase):
         self.box.share_books(dict(payables=dict(difference=0), inventory=None))
         self.box.share_books(dict(shipments=dict(settled={"SH-0001": False})))
         today = str(publishing.date.today())
-        self.assertEqual(self.books_file(), dict(spec="0.2.3", site="prairie-test", module="ledger", currency="USD",
+        self.assertEqual(self.books_file(), dict(spec="0.2.4", site="prairie-test", module="ledger", currency="USD",
                          payables=dict(difference=0, as_of=today), shipments=dict(settled={"SH-0001": False}, as_of=today)))
         with patch.object(self.box, "place") as place:
             self.box.share_books(dict(payables=dict(difference=0)))

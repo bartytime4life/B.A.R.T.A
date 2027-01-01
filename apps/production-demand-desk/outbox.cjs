@@ -1,4 +1,4 @@
-// Publishes demand signals and material requirements as files Purchasing Manager, Ledger
+// Publishes demand signals, material requirements and the parts builds used as files Purchasing Manager, Ledger
 // and Shipping & Receiving can read. Format: docs/alignment/outbox.md. Every new version of a record is
 // stored with the desk change that caused it, then written out in batches, so a crash
 // or a missing folder delays a file but never loses or repeats one.
@@ -9,7 +9,7 @@ const Ops=require("./core/operations.js");
 const deskClock=require("./core/time.js");
 const {readSite,synced}=require("./dataroot.cjs");
 const spec=JSON.parse(fs.readFileSync(path.join(__dirname,"docs","alignment","CHECKSUMS.json"),"utf8")).version;
-const types=["demand_signal","material_requirement"];
+const types=["demand_signal","material_requirement","stock_use"];
 const check=(ok,message)=>{if(!ok)throw Error(message)};
 
 // What still has to be built for each open sale and forecast. Stock above the safety level, then the
@@ -20,6 +20,8 @@ function builds(data,c,clock,result){
     // A product that is not kept in stock has no build to record.
     if(c.products.find(v=>v.name===p.name)?.stocked===false)continue;
     const item=c.items.find(i=>i.name===p.name),wanted=[];
+    // A product bought to sell again is never built.
+    if(!item.center)continue;
     for(const s of data.sales)if(s.item===p.name)wanted.push({id:s.signal,week:s.week,qty:Ops.saleUnits(s)-s.filled});
     for(const f of data.forecastSignals??[])if(f.item===p.name&&f.week>=now)
       wanted.push({id:f.id,week:f.week,qty:p.demand[f.week-1]-p.orders[f.week-1],forecast:true});
@@ -47,7 +49,7 @@ function records(data){
   const c=Ops.normalize(data.config),clock=deskClock(c),now=c.currentWeek??1;
   const ids=new Map(c.items.map(i=>[i.name,i.id])),list=[],signals=new Map();
   const add=(type,id,record)=>list.push({type,id,record});
-  const {result}=Ops.analyze(data),toBuild=builds(data,c,clock,result);
+  const {result,costs}=Ops.analyze(data),toBuild=builds(data,c,clock,result);
   // The planner names the demand behind each purchase by product, week and kind.
   const cause=(id,...parts)=>{const key=JSON.stringify(parts);signals.set(key,[...signals.get(key)??[],id])};
   for(const s of data.sales){
@@ -58,6 +60,8 @@ function records(data){
       status:!units?"cancelled":s.filled>=units?"fulfilled":"confirmed",
       customer:s.customer??null,price:s.price,currency:c.currency,ship_to:s.shipTo??null,order_reference:s.orderReference??null,
       description:s.item,fulfilled_qty:s.filled,
+      // What one unit costs to make or buy today, in cents, for Ledger's cost of goods sold.
+      unit_cost:Math.round(costs.get(s.item)),
       // Shipments that fulfilled_qty already counts, so Shipping & Receiving does not count them twice.
       shipments:(data.shipments??[]).filter(v=>v.lines.some(l=>l.signal===s.signal)&&
         !v.lines.some(l=>l.signal===s.signal&&Ops.unverifiedShipmentLine(l))).map(v=>v.id),
@@ -83,6 +87,9 @@ function records(data){
       sources:[...new Set((rows.get(JSON.stringify([m.item,m.week]))??[]).flatMap(v=>signals.get(JSON.stringify(v))??[]))].sort(),status:m.status,
       // Whose stock and orders were subtracted, so Purchasing Manager does not subtract them twice.
       stock_from:Ops.linked(data,c.items.find(i=>i.name===m.item))?"purchasing":"desk"});
+  // What builds and sales used of the stock Purchasing Manager keeps. It lists them to take out in one step.
+  if(data.shared)for(const u of data.usage??[])if(!u.back)
+    add("stock_use",Ops.useNumber(u),{reason:u.reason,used_date:u.time.slice(0,10),lines:u.parts.map(p=>({item:p.id,qty:p.qty})),status:"posted"});
   return list;
 }
 

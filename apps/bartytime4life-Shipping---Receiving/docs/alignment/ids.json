@@ -1,5 +1,5 @@
 {
-  "version": "0.2.3",
+  "version": "0.2.4",
   "pattern": "^[A-Z]{2,4}-[0-9]{4,9}$",
   "rules": [
     "Each record type has its own counter in its owning module.",
@@ -9,6 +9,7 @@
   "prefixes": {
     "DS": { "record": "demand_signal", "issuer": "desk" },
     "MR": { "record": "material_requirement", "issuer": "desk" },
+    "SU": { "record": "stock_use", "issuer": "desk" },
     "PR": { "record": "requisition", "issuer": "purchasing" },
     "RFQ": { "record": "request_for_quote", "issuer": "purchasing" },
     "CT": { "record": "contract", "issuer": "purchasing" },

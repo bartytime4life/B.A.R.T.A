@@ -38,6 +38,7 @@ let backup = null,
   needs = null,
   arrivals = null,
   returns = null,
+  uses = null,
   bills = null,
   ledgerBudgets = null,
   apps = null,
@@ -208,7 +209,7 @@ async function api(path, body) {
 function accept(state) {
   if (revision > state.revision) return;
   ({ user, revision, users, roles, db, backup, shared, recovery } = state);
-  ({ needs, arrivals, returns, bills, ledgerBudgets, apps, feedVersion } =
+  ({ needs, arrivals, returns, uses, bills, ledgerBudgets, apps, feedVersion } =
     state);
   stale = false;
   document.body.classList.remove("locked");
@@ -280,7 +281,7 @@ async function save(command) {
           ),
         );
       ({ user, revision, users, roles, db, backup, shared, recovery } = latest);
-      ({ needs, arrivals, returns, bills, ledgerBudgets, apps, feedVersion } =
+      ({ needs, arrivals, returns, uses, bills, ledgerBudgets, apps, feedVersion } =
         latest);
       behind = true;
     }
@@ -1231,6 +1232,86 @@ function arrivalDetail(a) {
       (a.problem ? "<br>Correct it in Shipping &amp; Receiving." : "") +
       "</p>" +
       (o ? btn("View " + o.id, () => detail(o)) : ""),
+  );
+}
+// Parts the Demand Desk used in builds and that are still in stock here.
+function usedInBuilds() {
+  if (!uses || (!uses.rows.length && !uses.error)) return "";
+  return (
+    '<section class="card table needs"><div class="toolbar"><h2>Used by the Demand Desk</h2></div>' +
+    (uses.error
+      ? '<p class="danger">The files from the Demand Desk could not be used: ' +
+        esc(uses.error) +
+        " The list below may be out of date.</p>"
+      : "<p>The Demand Desk recorded these builds and sales. Their units are still counted in stock here.</p>") +
+    (uses.rows.length
+      ? table([
+          ["Build or sale", "Date", "Items", "Next step"],
+          uses.rows.map((u) =>
+            row(
+              [
+                esc(u.reason) + " · " + esc(u.id),
+                date(u.date),
+                esc(u.lines.map((l) => l.qty + " × " + l.name).join(", ")),
+                uses.error
+                  ? "Check shared files"
+                  : !can("Receiver")
+                    ? "Waiting"
+                    : u.lines.every((l) => l.enough)
+                      ? "Take out of stock"
+                      : "Not enough in stock",
+              ],
+              () => useDetail(u),
+            ),
+          ),
+        ])
+      : "") +
+    "</section>"
+  );
+}
+function useDetail(u) {
+  const title = u.reason + " · " + u.id;
+  if (uses.error)
+    return show(
+      title,
+      "<p>Stock changes are paused until Purchasing can verify the files from the Demand Desk.</p>",
+    );
+  if (!can("Receiver"))
+    return show(title, "<p>A Receiver or Admin can take these parts out of stock.</p>");
+  const short = u.lines.filter((l) => !l.enough);
+  show(
+    title,
+    "<ul>" +
+      u.lines
+        .map(
+          (l) =>
+            "<li>" +
+            l.qty +
+            " × " +
+            esc(l.name) +
+            (l.enough
+              ? ""
+              : l.known
+                ? " · not enough in stock"
+                : " · not in Inventory") +
+            "</li>",
+        )
+        .join("") +
+      "</ul>" +
+      (short.length
+        ? "<p>Correct the stock of the marked parts under Inventory first. If these parts were already taken out by hand, choose Already taken out.</p>"
+        : "<p>Each part leaves its usual bin first, then the other bins that hold it.</p>") +
+      (short.length
+        ? ""
+        : btn(
+            "Take out of stock",
+            () => change({ type: "buildUse", id: u.id }),
+            "",
+            "primary",
+          ) + " ") +
+      btn("Already taken out", () =>
+        change({ type: "buildUse", id: u.id, byHand: true }),
+      ),
   );
 }
 // Goods that Shipping & Receiving sent back to a vendor.
@@ -5221,7 +5302,7 @@ function listing() {
     (page === "Scorecards" ? scoreOverview() : "") +
     (page === "Valuation" ? valuationOverview() : "") +
     (page === "Counts" ? countOverview() : "") +
-    (page === "Inventory" ? stockOverview() : "") +
+    (page === "Inventory" ? usedInBuilds() + stockOverview() : "") +
     (page === "Requisitions" ? production() : "") +
     (page === "Receiving" ? atDock() + goingBack() : "") +
     (page === "Invoices"

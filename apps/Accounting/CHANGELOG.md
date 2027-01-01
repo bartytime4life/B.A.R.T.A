@@ -4,6 +4,14 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 
 ## January 2027
 
+### Cost of goods sold
+
+- **Invoices → Shipments → Cost of goods sold** prepares one entry that moves the cost of what shipped from stock to cost of goods sold, at the standard costs Production Demand Desk shares. You check it and post it. Returns and cancelled shipments move their cost back. [How it works](docs/help/orders-and-shipments.md#cost-of-goods-sold).
+
+### Make payday
+
+- **Make payday** shows the real payday and cost once the approved payroll is posted from Payroll's file, even before the payday. Nothing has to be typed. [How it works](docs/help/make-payday.md).
+
 ### Reconcile
 
 - One entry can be matched to several bank transactions, so a payroll that left the bank as separate paychecks can be reconciled. Choose **Match with others**. [How it works](docs/help/bank.md).
@@ -15,6 +23,10 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 ### Moving in
 
 - An import that only matches accounts, in books whose opening balances were typed by hand, now keeps your choices. Before, they were dropped without a word. Two accounts with the same name and type but different numbers each keep their own choice too. [How it works](docs/help/moving-in.md).
+
+### Invoices
+
+- An invoice can carry the **Customer’s order number**. It prints on the PDF as **Your order**. An invoice made from a shipment starts with the number from the sale.
 
 ## December 2026
 

@@ -1,5 +1,5 @@
 {
-  "version": "0.2.3",
+  "version": "0.2.4",
   "modules": ["desk", "purchasing", "ledger", "shipping"],
   "records": {
     "demand_signal": { "owner": "desk", "readers": ["purchasing", "ledger", "shipping"] },
@@ -9,6 +9,7 @@
     "material_requirement": { "owner": "desk", "readers": ["purchasing", "ledger"] },
     "item": { "owner": "purchasing", "readers": ["desk", "ledger", "shipping"] },
     "stock_balance": { "owner": "purchasing", "readers": ["desk", "shipping"] },
+    "stock_use": { "owner": "desk", "readers": ["purchasing"] },
     "stock_movement": { "owner": "purchasing", "readers": ["desk"] },
     "vendor": { "owner": "purchasing", "readers": ["desk", "ledger", "shipping"] },
     "requisition": { "owner": "purchasing", "readers": ["desk", "ledger"] },

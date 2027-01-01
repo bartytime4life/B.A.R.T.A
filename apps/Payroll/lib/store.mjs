@@ -6,7 +6,7 @@ import {text,date,choice,whole,decimal} from './fields.mjs'
 import {calculate,zeros,add,amounts,withheld,employerTax} from './calculate.mjs'
 import {liabilities} from './deposits.mjs'
 import {balances,leaveKinds} from './leave.mjs'
-import {readHours,readRegister,registerFields} from './imports.mjs'
+import {readHours,readRegister,registerFields,readOpenings} from './imports.mjs'
 import {csv,localDay,shift,weekday,monthEnd,weeksIn,periods,frequencies,filingStatuses,deductionKinds,timeOff} from '../public/domain.js'
 import {supported} from './tax.mjs'
 
@@ -368,6 +368,18 @@ export function openStore(file=':memory:',{today=localDay,sample=false}={}) {
       const data=Object.fromEntries(yearFields.map(k=>[k,decimal(x[k],'the amounts')]))
       run('INSERT INTO openings VALUES(?,?,?) ON CONFLICT(employee,year) DO UPDATE SET data=excluded.data',e.id,year,JSON.stringify(data))
       return year+' amounts from before for '+e.name
+    },
+    // The same amounts for everyone at once, from a file. One wrong row stops the whole file.
+    openings(x) {
+      const year=String(whole(x.year,'the year'))
+      need(supported().includes(+year),'Choose a supported year.')
+      const rows=readOpenings(x.text,all('SELECT * FROM employees WHERE archived=0'))
+      const paid=runs().filter(r=>final(r) && r.payday.startsWith(year))
+      for(const row of rows) {
+        need(!paid.some(r=>r.result.some(p=>p.employee===row.employee)),row.name+' already has a payroll in '+year+'. Amounts from before can only be entered ahead of the first one.')
+        run('INSERT INTO openings VALUES(?,?,?) ON CONFLICT(employee,year) DO UPDATE SET data=excluded.data',row.employee,year,JSON.stringify(row.data))
+      }
+      return year+' amounts from before for '+rows.length+(rows.length===1?' person':' people')
     },
     run(x,actor) {
       const s=settings(), kind=choice(x.kind,{regular:1,extra:1},'a kind of payroll')
