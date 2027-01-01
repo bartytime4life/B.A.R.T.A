@@ -265,8 +265,9 @@ export function records(db) {
         .filter((l) => l.qty),
     }));
   // Parts taken out for a build the Demand Desk shared. The desk stops asking once it reads this.
+  // The movement gets a number of its own: two apps sharing one number reads as a mix-up to Operations.
   for (const u of db.stockUses ?? [])
-    add("stock_movement", u.use, () => ({
+    add("stock_movement", u.use.replace(/^SU-/, "SM-"), () => ({
       status: "posted",
       kind: "issue",
       reference: u.use,

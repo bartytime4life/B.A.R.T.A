@@ -124,10 +124,12 @@ test("a build's parts leave stock together, once", (t) => {
   assert.deepEqual(
     told.map((r) => [r.id, r.record.kind, r.record.reference, r.record.status]),
     [
-      ["SU-0003", "issue", "SU-0003", "posted"],
-      ["SU-0001", "issue", "SU-0001", "posted"],
+      ["SM-0003", "issue", "SU-0003", "posted"],
+      ["SM-0001", "issue", "SU-0001", "posted"],
     ],
   );
+  // Operations flags a number that two apps both use, so the movement never reuses the desk's.
+  assert.ok(told.every((r) => r.id !== r.record.reference));
   const shapes = spec("records.json");
   for (const r of told) {
     for (const f of shapes.records.stock_movement)

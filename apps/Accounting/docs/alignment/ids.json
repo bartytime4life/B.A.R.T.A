@@ -10,6 +10,7 @@
     "DS": { "record": "demand_signal", "issuer": "desk" },
     "MR": { "record": "material_requirement", "issuer": "desk" },
     "SU": { "record": "stock_use", "issuer": "desk" },
+    "SM": { "record": "stock_movement", "issuer": "purchasing" },
     "PR": { "record": "requisition", "issuer": "purchasing" },
     "RFQ": { "record": "request_for_quote", "issuer": "purchasing" },
     "CT": { "record": "contract", "issuer": "purchasing" },

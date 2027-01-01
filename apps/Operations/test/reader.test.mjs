@@ -178,7 +178,7 @@ test('the parts of a build and their issue from stock are read', t => {
   const lines = [{ item: 'WHEEL-26', qty: 2 }];
   publish(root, 'desk', [[event('desk', 'stock_use', 'SU-0001',
     { status: 'posted', reason: 'Built 1 Bike', used_date: '2027-01-04', lines })]]);
-  publish(root, 'purchasing', [[event('purchasing', 'stock_movement', 'SU-0001',
+  publish(root, 'purchasing', [[event('purchasing', 'stock_movement', 'SM-0001',
     { status: 'posted', kind: 'issue', reference: 'SU-0001', moved_date: '2027-01-05', lines })]]);
   const { feeds } = readSnapshot(root);
   assert.deepEqual([feeds.desk.state, feeds.desk.types], ['verified', ['stock_use']]);

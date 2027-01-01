@@ -163,7 +163,7 @@ test("a build stops asking once Purchasing Manager has taken its parts out",asyn
   for(const qty of [1,2])row.data=Ops.change(row.data,{type:"build",item:"Bike",qty,location:"Main"});
   assert.deepEqual(row.data.usage.map(u=>[Ops.useNumber(u),u.parts]),
     [["SU-0001",[{item:"Wheel",id:"WHEEL-26",qty:2}]],["SU-0002",[{item:"Wheel",id:"WHEEL-26",qty:4}]]]);
-  put("stock_movement",{id:"SU-0001",status:"posted",kind:"issue",reference:"SU-0001",moved_date:"2027-01-04",lines:[{item:"WHEEL-26",qty:2}]});
+  put("stock_movement",{id:"SM-0001",status:"posted",kind:"issue",reference:"SU-0001",moved_date:"2027-01-04",lines:[{item:"WHEEL-26",qty:2}]});
   const keep=setInterval(()=>{},5);t.after(()=>clearInterval(keep));
   for(let i=0;i<200&&row.data.usage.length!==1;i++)await new Promise(r=>setTimeout(r,10));
   assert.deepEqual(row.data.usage.map(Ops.useNumber),["SU-0002"]);
