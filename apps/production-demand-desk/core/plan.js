@@ -19,7 +19,8 @@ function plan({items,capacity,forecast,orders,strategy,approved,policy={},calend
   for(const p of products){
     const rank=p.priority??50;
     if(!Number.isInteger(rank)||rank<1||rank>100)throw Error("Priority must be between 1 and 100.");
-    if(!index.get(p.name)?.center||roots.has(p.name)) throw Error("Each product must match a unique made item.");
+    // A product is made here, or bought to sell again. One bought to sell again has no work center and no parts.
+    if(!index.has(p.name)||roots.has(p.name)) throw Error("Each product must match a unique item.");
     if(!["MTS","MTO","ATO","ETO"].includes(p.strategy)) throw Error("Unknown strategy");
     for(const series of [p.forecast,p.orders]){
       if(!Array.isArray(series)||series.length!==horizon) throw Error("Enter "+horizon+" weeks for "+p.name);

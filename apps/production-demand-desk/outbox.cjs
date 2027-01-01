@@ -83,8 +83,8 @@ function records(data){
       sources:[...new Set((rows.get(JSON.stringify([m.item,m.week]))??[]).flatMap(v=>signals.get(JSON.stringify(v))??[]))].sort(),status:m.status,
       // Whose stock and orders were subtracted, so Purchasing Manager does not subtract them twice.
       stock_from:Ops.linked(data,c.items.find(i=>i.name===m.item))?"purchasing":"desk"});
-  // Parts a build used that Purchasing Manager keeps the stock of. It lists them to take out in one step.
-  if(data.shared)for(const u of data.usage??[])
+  // What builds and sales used of the stock Purchasing Manager keeps. It lists them to take out in one step.
+  if(data.shared)for(const u of data.usage??[])if(!u.back)
     add("stock_use",Ops.useNumber(u),{reason:u.reason,used_date:u.time.slice(0,10),lines:u.parts.map(p=>({item:p.id,qty:p.qty})),status:"posted"});
   return list;
 }

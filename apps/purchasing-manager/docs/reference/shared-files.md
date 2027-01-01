@@ -62,9 +62,9 @@ The same need is not requested twice. Requests and orders awaiting approval or i
 
 If a file is missing or was altered, the list keeps the last figures it could trust and says why. Demo workspaces do not show it.
 
-## Parts used in builds
+## Used by the Demand Desk
 
-When the desk records a build that used parts kept here, **Inventory** lists it under **Parts used in builds**. The app reads these from `outbox/desk` too. Nothing leaves stock until a Receiver or Admin opens the build and chooses **Take out of stock**, which takes all its parts or none. The app then shares that it did, and the desk stops asking for them.
+When the desk records a build that used parts kept here, **Inventory** lists it under **Used by the Demand Desk**. The app reads these from `outbox/desk` too. Nothing leaves stock until a Receiver or Admin opens the build and chooses **Take out of stock**, which takes all its parts or none. The app then shares that it did, and the desk stops asking for them.
 
 ## Bills from Ledger
 

@@ -476,16 +476,29 @@ function buildForm(made){
 }
 // Purchasing Manager keeps the stock of these parts, so someone has to take them out there.
 function usageToRecord(){
-  if(!d.usage?.length)return;
-  const a=card("Take these parts out in Purchasing Manager","These builds are recorded here, but Purchasing Manager still counts their parts as stock. Until they come out, the plan and the stock value are too high.");
-  for(const u of d.usage){
-    node(a,"h3",u.reason+" · "+new Date(u.time).toLocaleDateString());
-    table(a,["Item","Item ID","Take out"],u.parts.map(p=>[p.item,p.id,n(p.qty)]));
-    if(!viewOnly())button(a,"Taken out: "+u.reason,()=>{
-      if(confirm("Mark the parts for “"+u.reason+"” as taken out? This clears the reminder here and in Purchasing Manager. It changes no stock."))save({type:"usageRecorded",id:u.id});
-    });
+  const out=(d.usage??[]).filter(u=>!u.back),back=(d.usage??[]).filter(u=>u.back);
+  if(out.length){
+    const a=card("Take these parts out in Purchasing Manager","These builds and sales are recorded here, but Purchasing Manager still counts their units as stock. Until they come out, the plan and the stock value are too high.");
+    for(const u of out){
+      node(a,"h3",u.reason+" · "+new Date(u.time).toLocaleDateString());
+      table(a,["Item","Item ID","Take out"],u.parts.map(p=>[p.item,p.id,n(p.qty)]));
+      if(!viewOnly())button(a,"Taken out: "+u.reason,()=>{
+        if(confirm("Mark the parts for “"+u.reason+"” as taken out? This clears the reminder here and in Purchasing Manager. It changes no stock."))save({type:"usageRecorded",id:u.id});
+      });
+    }
+    node(a,"p","In Purchasing Manager, open Inventory. It lists each build and sale under Used by the Demand Desk. Choose Take out of stock there, and it leaves this list by itself.");
   }
-  node(a,"p","In Purchasing Manager, open Inventory. It lists each build under Parts used in builds. Choose Take out of stock there, and the build leaves this list by itself.");
+  if(back.length){
+    const a=card("Put these units back in Purchasing Manager","These units came back or never left, and Purchasing Manager doesn't count them yet.");
+    for(const u of back){
+      node(a,"h3",u.reason+" · "+new Date(u.time).toLocaleDateString());
+      table(a,["Item","Item ID","Put back"],u.parts.map(p=>[p.item,p.id,n(p.qty)]));
+      if(!viewOnly())button(a,"Put back: "+u.reason,()=>{
+        if(confirm("Mark “"+u.reason+"” as put back? This only clears the reminder. It changes no stock."))save({type:"usageRecorded",id:u.id});
+      });
+    }
+    node(a,"p","In Purchasing Manager, open Inventory and the item, then choose Record movement and Add.");
+  }
 }
 function inventory(){
   sharedWarning();usageToRecord();
@@ -1116,22 +1129,25 @@ function settings(){
   const planFields={strategy:["Production strategy",["MTS","MTO","ATO","ETO"],p.strategy],
     priority:["Product priority","number",p.priority??50],
     approval:["Engineering",["Pending","Approved"],p.approved?"Approved":"Pending"],
-    center:["Work center",Object.keys(c.capacity),root.center]};
+    // A product bought to sell again is not made, so it has no work center.
+    ...root.center&&{center:["Work center",Object.keys(c.capacity),root.center]}};
   weeks.forEach(w=>planFields["w"+w]=["Forecast W"+w,"number",p.forecast[w-1]]);
   const controls=form(policy,planFields,"Save plan",v=>update({...c,
-    items:c.items.map(i=>i===root?{...i,center:v.center}:i),
+    items:c.items.map(i=>i===root&&root.center?{...i,center:v.center}:i),
     products:c.products.map(q=>q!==p?q:{...p,priority:v.priority,strategy:v.strategy,approved:v.approval==="Approved",forecast:weeks.map(w=>v["w"+w])})}));
   controls.priority.min=1;controls.priority.max=100;
   const strip=node(policy,"div","","forecast");
   controls.w1.parentElement.before(strip);
   weeks.forEach(w=>strip.append(controls["w"+w].parentElement));
+  const bought=!root.center;
   const parts=c.items.filter(i=>!c.products.some(q=>q.name===i.name));
   const partFields=Object.fromEntries(parts.map((i,j)=>["part"+j,[i.name+" per unit","number",root.parts?.[i.name]??0]]));
   const bom=v=>Object.fromEntries(parts.map((i,j)=>[i.name,v["part"+j]]).filter(([,qty])=>qty>0));
   const materials=card("Bill of materials · "+p.name,"Use the same component on multiple products to share inventory and purchasing. A zero removes it here. A component no product uses stays on the desk if it has stock or orders. To take others off, use Remove under Item policies.");
-  if(parts.length)form(materials,partFields,"Save materials",v=>update({...c,items:c.items.map(i=>i===root?{...i,parts:bom(v)}:i)}));
+  if(bought)node(materials,"p",p.name+" is bought to sell again, so it has no parts. Set its cost, lead time and item ID under Item policies.");
+  else if(parts.length)form(materials,partFields,"Save materials",v=>update({...c,items:c.items.map(i=>i===root?{...i,parts:bom(v)}:i)}));
   const pick=node(materials,"div");
-  fromPurchasing(({items})=>{
+  if(!bought)fromPurchasing(({items})=>{
     const label=i=>i.id+" · "+i.name,free=items.filter(i=>!c.items.some(j=>j.id===i.id));
     if(!free.length)return;
     node(pick,"strong","From Purchasing Manager");
@@ -1142,17 +1158,36 @@ function settings(){
     });
     node(pick,"strong","Not in Purchasing Manager");
   });
-  form(materials,{name:["New purchased item"],qty:["Per unit","number",1],cost:["Cost ("+c.currency+")","money",0],lead:["Lead weeks","number",1]},"Add component",v=>update({...c,
+  if(!bought)form(materials,{name:["New purchased item"],qty:["Per unit","number",1],cost:["Cost ("+c.currency+")","money",0],lead:["Lead weeks","number",1]},"Add component",v=>update({...c,
     items:[...c.items.map(i=>i===root?{...i,parts:{...i.parts,[v.name]:v.qty}}:i),{name:v.name,cost:v.cost,lead:v.lead}]}));
   const add=card("Add product","Starts with the selected product’s material quantities. Edit them below or set them to zero for a service.");
   form(add,{name:["Product name"],unit:["Unit",null,p.unit],mode:["Fulfillment",["Stock","Service"],p.stocked?"Stock":"Service"],
-    strategy:["Strategy",["MTS","MTO","ATO","ETO"],p.strategy],center:["Center",Object.keys(c.capacity),root.center],
-    minutes:["Minutes per unit","number",root.minutes],lead:["Lead weeks","number",root.lead],...partFields},
+    strategy:["Strategy",["MTS","MTO","ATO","ETO"],p.strategy],center:["Center",Object.keys(c.capacity),root.center??Object.keys(c.capacity)[0]],
+    minutes:["Minutes per unit","number",root.minutes??1],lead:["Lead weeks","number",root.lead],...partFields},
     "Add product",v=>{
       const product={name:v.name,unit:v.unit,stocked:v.mode==="Stock",forecast:weeks.map(()=>0),strategy:v.strategy,approved:false};
       const item={name:v.name,center:v.center,minutes:v.minutes,lead:v.lead,parts:bom(v)};
       update({...c,products:[...c.products,product],items:[...c.items,item]});
     });
+  const resale=card("Add a product you buy to sell again","It is ordered, bought and shipped like any product, but never built. If Purchasing Manager keeps its stock, pick it from there.");
+  const sell=(name,more)=>update({...c,products:[...c.products,{name,unit:more.unit,stocked:true,forecast:weeks.map(()=>0),strategy:"MTS",approved:false}],
+    items:[...c.items,{name,lead:more.lead,cost:more.cost,...more.id&&{id:more.id}}]});
+  const pickResale=node(resale,"div");
+  fromPurchasing(({items})=>{
+    const label=i=>i.id+" · "+i.name,free=items.filter(i=>!c.items.some(j=>j.id===i.id));
+    if(!free.length)return;
+    node(pickResale,"strong","From Purchasing Manager");
+    form(pickResale,{item:["Item to sell again",free.map(label)],unit:["Sold by the",null,"each"],lead:["Weeks to get it","number",1]},"Add to sell again",v=>{
+      const {id,name,cost}=free.find(i=>label(i)===v.item);
+      if(c.items.some(i=>i.name===name))throw Error(name+" is already on this desk with another item ID. Set its ID to "+id+" under Item policies.");
+      sell(name,{id,cost,unit:v.unit,lead:v.lead});
+    });
+    node(pickResale,"strong","Not in Purchasing Manager");
+  });
+  form(resale,{name:["Product to sell again"],unit:["Its unit",null,"each"],cost:["Its cost ("+c.currency+")","money",0],lead:["Its lead weeks","number",1]},"Add product to sell again",v=>{
+    if(!v.name||c.items.some(i=>i.name===v.name))throw Error("Choose a unique product name");
+    sell(v.name,v);
+  });
   const supply=card("Item policies","Set lead times and safety levels. For made items, update minutes per unit. An item can be renamed or removed until it has stock, orders or sales. Set each item ID to the matching SKU in Purchasing Manager.");
   const unused=Ops.spares(c);
   for(const item of c.items){

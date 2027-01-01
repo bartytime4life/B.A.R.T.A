@@ -348,6 +348,14 @@ const Ops = (() => {
       check(balance(d,name,location)+qty>=0,"Insufficient stock of "+name+" at "+location+". It has "+balance(d,name,location)+".");
       d.moves.push({item:name,qty,location,reason,time:new Date().toISOString()});
     }
+    // A product bought to sell again can have its stock kept in Purchasing Manager. The desk can't change
+    // that stock, so it asks for the units to be taken out there, or put back.
+    const away=name=>c.products.find(p=>p.name===name)?.stocked!==false&&!!linked(d,c.items.find(i=>i.name===name));
+    function ask(name,qty,reason){
+      d.lastUsage=(d.lastUsage??0)+1;
+      (d.usage??=[]).push({id:d.lastUsage,reason,sale:true,...qty>0&&{back:true},location:d.locations[0],time:new Date().toISOString(),
+        parts:[{item:name,id:c.items.find(i=>i.name===name).id,qty:Math.abs(qty)}]});
+    }
     switch(a.type){
       case "lock":{
         check(item?.center,"Choose a made item");
@@ -596,6 +604,7 @@ const Ops = (() => {
             check(s&&!unassigned(s,l)&&qty<=s.filled,"Check earlier returns on "+l.signal+" and correct stock and fulfillment by hand.");
             s.filled-=qty;
             if(l.location)move(s.item,qty,l.location,id+" cancelled");
+            else if(l.away)ask(s.item,qty,id+" cancelled · "+qty+" "+s.item);
           }
           d.shipments=d.shipments.filter(s=>s!==known);
           break;
@@ -637,6 +646,10 @@ const Ops = (() => {
           check(l.qty<=saleUnits(s)-s.filled,"Only "+(saleUnits(s)-s.filled)+" of "+l.qty+" are still open on "+s.signal+".");
           s.filled+=l.qty;
           if(!c.products.find(p=>p.name===s.item).stocked)return {...source,qty:l.qty};
+          if(away(s.item)){
+            ask(s.item,-l.qty,"Shipped "+l.qty+" "+s.item+" · "+id);
+            return {...source,qty:l.qty,away:true};
+          }
           const from=a.location?[a.location]:d.locations.filter(p=>balance(d,s.item,p)>=l.qty);
           check(from.length,"No location holds "+l.qty+" of "+s.item+".");
           check(from.length===1,"Choose where "+s.item+" was taken from.");
@@ -664,6 +677,7 @@ const Ops = (() => {
             s.filled+=l.qty;
             if(l.refund)s.cancelled-=l.qty;
             if(l.location)move(s.item,-l.stocked,l.location,id+" cancelled");
+            else if(l.away)ask(s.item,-l.stocked,id+" cancelled · "+l.stocked+" "+s.item);
             (s.changes??=[]).push({type:"returnCancelled",time:new Date().toISOString(),reason:id+" was cancelled in Shipping & Receiving",qty:l.qty,shipment:known.shipment,line:l.line});
           }
           d.returns=d.returns.filter(r=>r!==known);
@@ -696,6 +710,10 @@ const Ops = (() => {
           // Damaged units never go back into stock.
           const stocked=l.qty-l.damaged_qty;
           if(!stocked||!c.products.find(p=>p.name===s.item).stocked)return {signal:s.signal,...entry};
+          if(away(s.item)){
+            ask(s.item,stocked,"Returned "+stocked+" "+s.item+" · "+id);
+            return {signal:s.signal,...entry,stocked,away:true};
+          }
           move(s.item,stocked,a.location,id);
           return {signal:s.signal,...entry,stocked,location:a.location};
         });
@@ -707,7 +725,8 @@ const Ops = (() => {
         check(s,"Unknown sale");
         check(saleUnits(s)>s.filled,"No open units on this sale");
         s.filled+=num(a.qty,1,saleUnits(s)-s.filled);
-        if(c.products.find(p=>p.name===s.item).stocked) move(s.item,-a.qty,a.location,s.source+" "+s.id);
+        if(away(s.item))ask(s.item,-a.qty,"Sold "+a.qty+" "+s.item+" · "+receiptName(s));
+        else if(c.products.find(p=>p.name===s.item).stocked) move(s.item,-a.qty,a.location,s.source+" "+s.id);
         break;
       }
       case "cancelSale": case "returnSale": case "correctSale":{
@@ -725,7 +744,8 @@ const Ops = (() => {
           entry.refund=a.refund;
           Object.assign(entry,takeReturn(d,s,entry.qty,a.shipment,a.line));
           if(a.refund)s.cancelled=(s.cancelled??0)+entry.qty;
-          if(c.products.find(p=>p.name===s.item).stocked)move(s.item,entry.qty,a.location,"Return "+s.source+" "+s.id);
+          if(away(s.item))ask(s.item,entry.qty,"Returned "+entry.qty+" "+s.item+" · "+receiptName(s));
+          else if(c.products.find(p=>p.name===s.item).stocked)move(s.item,entry.qty,a.location,"Return "+s.source+" "+s.id);
         }else{
           const before={item:s.item,week:s.week,qty:saleUnits(s),price:s.price};
           const after={item:label(a.item),week:week(a.week),qty:num(a.qty,before.qty?Math.max(1,s.filled):0),price:num(a.price)};

@@ -355,7 +355,7 @@ try {
     for (let n = 0; n < 40 && !(await state(p)).uses; n++)
       await p.waitForTimeout(500);
     await p.reload();
-    await p.getByRole("heading", { name: "Parts used in builds" }).waitFor();
+    await p.getByRole("heading", { name: "Used by the Demand Desk" }).waitFor();
     await click(p, "Built 2 Cart · SU-0001");
     await p.getByText("4 × 26 inch wheel").last().waitFor();
     await p.getByRole("button", { name: "Take out of stock" }).click();
@@ -364,7 +364,7 @@ try {
     assert.equal(after.db.inventory[0].onHand, 6);
     assert.deepEqual(after.uses.rows, []);
     assert.equal(
-      await p.getByRole("heading", { name: "Parts used in builds" }).count(),
+      await p.getByRole("heading", { name: "Used by the Demand Desk" }).count(),
       0,
     );
   });

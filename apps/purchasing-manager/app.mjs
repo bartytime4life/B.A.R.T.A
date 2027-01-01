@@ -1238,15 +1238,15 @@ function arrivalDetail(a) {
 function usedInBuilds() {
   if (!uses || (!uses.rows.length && !uses.error)) return "";
   return (
-    '<section class="card table needs"><div class="toolbar"><h2>Parts used in builds</h2></div>' +
+    '<section class="card table needs"><div class="toolbar"><h2>Used by the Demand Desk</h2></div>' +
     (uses.error
       ? '<p class="danger">The files from the Demand Desk could not be used: ' +
         esc(uses.error) +
         " The list below may be out of date.</p>"
-      : "<p>The Demand Desk recorded these builds. Their parts are still counted in stock here.</p>") +
+      : "<p>The Demand Desk recorded these builds and sales. Their units are still counted in stock here.</p>") +
     (uses.rows.length
       ? table([
-          ["Build", "Date", "Parts", "Next step"],
+          ["Build or sale", "Date", "Items", "Next step"],
           uses.rows.map((u) =>
             row(
               [

@@ -4,7 +4,7 @@ The newest changes come first. With the business suite installed, updates [arriv
 
 ## Not released yet
 
-- **Inventory** lists the builds the Production Demand Desk recorded, under [Parts used in builds](docs/help/inventory.md). One button takes all the parts of a build out of stock, so nobody issues them item by item.
+- **Inventory** lists the builds the Production Demand Desk recorded, under [Used by the Demand Desk](docs/help/inventory.md). One button takes all the parts of a build out of stock, so nobody issues them item by item. Products bought to sell again are listed the same way when they ship.
 - The suite's **Switch to B.A.R.T.A** guide can [bring in suppliers, items and stock](docs/help/getting-started.md#3-bring-in-your-lists) from QuickBooks or a spreadsheet. The app copies its records first, and **Undo the last guided import** takes it back.
 - An Admin can make a [recovery code](docs/help/people-and-access.md#forgotten-passwords) under **Settings** and use it to choose a new password after a lost one. Until now nobody could let the only Admin back in.
 
