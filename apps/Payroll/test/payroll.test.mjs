@@ -160,6 +160,9 @@ test('amounts from before come in from one file for everyone',()=>{
   assert.deepEqual(store.read().employees.flatMap(e=>Object.keys(e.openings)),[])
   assert.throws(()=>act('openings',{year:'2027',text:file([second,second])}),/listed twice/)
   assert.throws(()=>act('openings',{year:'2027',text:'Employee name\n'+second}),/Add a column named gross pay/)
+  // A decimal comma or odd grouping is refused, never read as a bigger number.
+  for(const bad of ['"1234,56"','"1,2,3"'])
+    assert.throws(()=>act('openings',{year:'2027',text:'Employee name,Gross pay\n"'+second+'",'+bad}),/Check gross pay on line 2/)
   act('openings',{year:'2027',text:file(names)})
   const saved=store.read().employees.find(e=>e.id===2).openings['2027']
   // Dollar signs and commas are read, and a column or cell left out counts as zero.

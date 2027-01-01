@@ -105,6 +105,6 @@ export function readOpenings(text,people) {
     seen.add(person.id)
     // A column that is missing, or a cell left empty, counts as nothing.
     return {employee:person.id,name:person.name,data:Object.fromEntries(Object.keys(openingColumns).map(k=>
-      [k,(row.get(k)??'').trim()?decimal(row.get(k).trim().replace(/^\$/,'').replaceAll(',',''),openingColumns[k][0]+' on line '+row.line):0]))}
+      [k,decimal(row.get(k),openingColumns[k][0]+' on line '+row.line)]))}
   })
 }
