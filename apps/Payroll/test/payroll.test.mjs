@@ -4,7 +4,7 @@ import {mkdtempSync,readdirSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {openStore} from '../lib/store.mjs'
-import {exportRun,exportYear,journal} from '../lib/exports.mjs'
+import {exportRun,exportDeposit,exportYear,journal} from '../lib/exports.mjs'
 import {seed} from '../lib/demo.mjs'
 import {synced,dataHome} from '../lib/home.mjs'
 import {snapshot} from '../backup.mjs'
@@ -266,7 +266,13 @@ test('tax payments are recorded against what is owed',()=>{
   assert.equal(due.due,'2027-02-16') // The 15th is Washington's Birthday.
   assert.throws(()=>act('deposit',{key:due.key,amount:due.left/100+1,day:'2027-02-10',reference:'E1'}),/up to/)
   act('deposit',{key:due.key,amount:(due.left/100).toFixed(2),day:'2027-02-10',reference:'E1'})
-  assert.equal(store.owed().find(d=>d.key===due.key).left,0)
+  const settled=store.owed().find(d=>d.key===due.key)
+  assert.equal(settled.left,0)
+  // The file has the columns Ledger reads, and lowers what the paydays added to taxes owed.
+  const id=settled.payments[0].id, file=exportDeposit(store.owed(),id,store.settings()), amount=(due.left/100).toFixed(2)
+  assert.deepEqual(parseCsv(file.text),[['Date','Description','Account code','Account','Line','Debit','Credit'],
+    ...[['2300','Payroll liabilities','Payroll tax paid',amount,''],['1000','Checking','Payment to the agency','',amount]].map(l=>['2027-02-10','Payroll tax payment: Federal income tax, Social Security and Medicare (#T'+id+')',...l])])
+  assert.throws(()=>exportDeposit(store.owed(),id+1,store.settings()),/recorded tax payment/)
 })
 test('text that looks like a formula stays text in a spreadsheet',()=>{
   assert.equal(csv([['=1+1','-5.00',-5]]),"'=1+1,-5.00,-5\r\n")

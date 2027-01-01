@@ -43,7 +43,7 @@ If you use Payroll from the Business Suite, its file fills in the entry for you.
 
 Ledger won't post the same payroll twice. If you corrected one in Payroll, download the reversal and the new payroll and post both the same way.
 
-When you pay the taxes and deductions you owe, post that as its own entry: debit 2300 Payroll liabilities and credit your bank account.
+When you pay payroll taxes yourself, record the payment in Payroll first. Then download its **Journal for Ledger** there, under Taxes, and add it the same way. For deductions you pass on, such as a retirement plan, post an entry of your own: debit 2300 Payroll liabilities and credit your bank account.
 
 ## Find an entry
 

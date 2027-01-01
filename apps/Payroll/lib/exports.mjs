@@ -1,7 +1,7 @@
 // Files for payroll services, accounting programs and the bank. Each one leaves
 // out what the receiver has no use for, and none holds a Social Security or bank number.
 import {need} from './problem.mjs'
-import {csv,plain,shift,timeOff} from '../public/domain.js'
+import {csv,plain,shift,timeOff,taxName} from '../public/domain.js'
 import {withheld,employerTax} from './calculate.mjs'
 import {accountNames} from './store.mjs'
 
@@ -43,6 +43,7 @@ function numbered(run,service) {
   return list
 }
 
+const ledgerHeader=['Date','Description','Account code','Account','Line','Debit','Credit']
 const makers={
   // One row per person. Each extra kind of hours or earnings takes another row.
   adp(run,s) {
@@ -77,7 +78,7 @@ const makers={
       ...list.map(w=>[w.row.number,w.row.name,run.start,run.end,...Object.values(w.codes).map(hours),w.bonus?plain(w.bonus):'',w.reimbursement?plain(w.reimbursement):''])]]
   },
   ledger(run,s) {
-    return ['ledger-journal-'+run.payday+'.csv',[['Date','Description','Account code','Account','Line','Debit','Credit'],
+    return ['ledger-journal-'+run.payday+'.csv',[ledgerHeader,
       ...journal(run,s.accounts).map(l=>[run.payday,title(run),l.code,l.account,l.label,l.amount>0?plain(l.amount):'',l.amount<0?plain(-l.amount):''])]]
   },
   quickbooks(run,s) {
@@ -106,6 +107,14 @@ export function exportRun(run,type,settings) {
   const [name,rows]=makers[type](run,settings)
   if(run.sole && !['adp','paychex','hours','quickbooks','xero','ledger'].includes(type)) rows.push([],['Prepared and approved by one person (sole-operator mode)'])
   return {name,text:csv(rows)}
+}
+// A tax payment settles what the paydays added to taxes owed. The number keeps two equal payments apart in Ledger.
+export function exportDeposit(owed,id,{accounts}) {
+  const tax=owed.find(d=>d.payments.some(p=>p.id===id)), paid=tax?.payments.find(p=>p.id===id)
+  need(paid,'Choose a recorded tax payment.')
+  const title='Payroll tax payment: '+taxName(tax)+' (#T'+id+')', amount=plain(paid.amount)
+  const line=(key,label,debit,credit)=>[paid.day,title,accounts[key],accountNames[key],label,debit,credit]
+  return {name:'ledger-tax-payment-'+paid.day+'-'+id+'.csv',text:csv([ledgerHeader,line('liabilities','Payroll tax paid',amount,''),line('cash','Payment to the agency','',amount)])}
 }
 export function exportYear(people,year) {
   need(people?.length,'No amounts for that year.')

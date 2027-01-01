@@ -1,4 +1,4 @@
-import {money,plain,localDay,shift,weekday,monthEnd,daysBetween,periods,frequencies,filingStatuses,deductionKinds,roles,runStates,timeOff} from './domain.js'
+import {money,plain,localDay,shift,weekday,monthEnd,daysBetween,periods,frequencies,filingStatuses,deductionKinds,roles,runStates,timeOff,taxName} from './domain.js'
 
 const $=s=>document.querySelector(s)
 const dialog=$('dialog')
@@ -195,15 +195,14 @@ function peoplePage() {
   return `<section class="panel">${table(['Person','Pay','Taxes',''],active.map(row),{empty:'Add the first person you pay.'})}</section>
     ${gone.length?`<section class="panel"><header><h2>Archived</h2></header>${table(['Person','Pay','Taxes',''],gone.map(row))}</section>`:''}`
 }
-const taxName=d=>({federal:'Federal income tax, Social Security and Medicare',futa:'Federal unemployment tax (FUTA)',suta:'State unemployment tax',state:esc(d.name??d.key.split(':')[1])+' income tax'})[d.kind]??d.key
 function taxesPage() {
   const open=data.deposits.filter(d=>d.left), done=data.deposits.filter(d=>!d.left)
   const due=d=>d.due?fmt(d.due)+(d.rush?'<small>$100,000 rule: next business day</small>':'')+(d.left>0 && d.due<data.today?'<small><b>Overdue</b></small>':''):d.kind==='state'||d.kind==='suta'?'Ask your state':'—'
   const period=d=>d.kind==='state'?d.key.split(':').at(-1):d.runs.map(i=>'#'+i).join(', ')||'Moved by a correction'
   return `<section class="panel"><header><div><h2>Still to pay</h2><small>Pay on the agency’s own site, then record the confirmation number</small></div></header>
-    ${table(['Tax','From payrolls','Due',num('Left to pay'),''],open.map(d=>[taxName(d),period(d),due(d),num(d.left<0?money(-d.left)+' credit':money(d.left)),
+    ${table(['Tax','From payrolls','Due',num('Left to pay'),''],open.map(d=>[esc(taxName(d)),period(d),due(d),num(d.left<0?money(-d.left)+' credit':money(d.left)),
       '<span class="actions">'+(d.left>0?btn('form deposit '+d.key,'Record payment','outline','deposit'):'')+(data.workflow && d.due && d.left>0?data.tasks['deposit '+d.key]?'Task #'+data.tasks['deposit '+d.key]:btn('remind deposit '+d.key,'Remind','outline'):'')+'</span>']),{empty:'No payroll taxes are owed.'})}</section>
-  <section class="panel"><header><h2>Paid</h2></header>${table(['Tax','Paid on','Confirmation',num('Amount')],data.deposits.flatMap(d=>d.payments.map(p=>[taxName(d),fmt(p.day),esc(p.reference),num(money(p.amount))])))}</section>
+  <section class="panel"><header><div><h2>Paid</h2><small>For Ledger: Journal → New entry → Fill in from Payroll</small></div></header>${table(['Tax','Paid on','Confirmation',num('Amount'),''],data.deposits.flatMap(d=>d.payments.map(p=>[esc(taxName(d)),fmt(p.day),esc(p.reference),num(money(p.amount)),btn('taxJournal '+p.id,'Journal for Ledger','outline','export')])))}</section>
   <div class="box info">Payrolls that use a payroll service’s amounts aren’t listed, because the service pays and files those taxes. If a quarter’s Form 941 total is under $2,500, you may be able to pay with the form.</div>`
 }
 function reportsPage() {
@@ -464,6 +463,7 @@ document.addEventListener('click',async event=>{
       if(action==='logout') { await act({action}) }
       else if(action==='toggle') { await act({action,login:args[0],active:args[1]==='1'}); accountPage() }
       else if(action==='export') await act({action,run:Number(args[0]),type:args[1]},'File saved to your downloads')
+      else if(action==='taxJournal') await act({action:'export',deposit:Number(args[0])},'File saved to your downloads')
       else if(action==='year') await act({action:'export',year:args[0]},'File saved to your downloads')
       else if(action==='remind') await act({action,ref:args.join(' ')},'Task added in Workflow')
       else if(action==='do') {

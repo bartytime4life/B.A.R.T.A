@@ -46,6 +46,14 @@ class Payroll(Books):
         self.post(dict(self.read(), payroll_file=FILE, posting_job=1))
         self.assertEqual([r["entry"] for r in app.snapshot(self.db)["payroll_sources"]], [1,3])
 
+    def test_a_tax_payment_lowers_what_is_owed_and_is_not_a_payroll(self):
+        file = journal(("2300", "Payroll liabilities", "613.64", ""), ("1000", "Checking", "", "613.64"), day="2026-02-17",
+                       memo='"Payroll tax payment: Federal income tax, Social Security and Medicare (#T1)"')
+        self.post(dict(self.read(file), payroll_file=file))
+        self.assertEqual({r["code"]: r["cents"] for r in self.db.execute("SELECT code,cents FROM lines")}, {"2300": 61364, "1000": -61364})
+        self.assertEqual(app.snapshot(self.db)["payroll_sources"], [])
+        self.refused(file, "already in the journal as entry #1")
+
     def test_fills_in_one_balanced_line_for_each_account(self):
         before = list(self.db.iterdump())
         found = self.read()
