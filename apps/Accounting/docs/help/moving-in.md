@@ -19,7 +19,7 @@ This works with any accounting software that exports CSV files.
    - Unpaid invoices and unpaid bills, with number, date, due date and open balance
    - Customers and vendors, if you want their contact details
 2. Choose **Import**, then **Choose files**. Enter the day the reports are for, how dates look in them, and add the files you have.
-3. Choose **Check files**. Ledger lists what it found and suggests which of your accounts each one matches. In a new company it matches common names to the accounts already there, such as “Business Checking” to 1000, Checking. Change any that are wrong, or add the account as a new one. Later imports remember what you chose.
+3. Choose **Check files**. Ledger lists what it found and suggests which of your accounts each one matches. In a new company it matches common names to the accounts already there, such as “Business Checking” to 1000, Checking. Change any that are wrong, or add the account as a new one. Later imports remember what you chose, until you undo the import you chose it in.
 4. Choose **Save and review balances**. The opening balances screen opens, already filled in.
 5. Compare it with your old trial balance, then choose **Post opening balances**.
 

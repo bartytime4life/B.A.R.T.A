@@ -16,6 +16,7 @@ import csv
 import json
 import re
 import sqlite3
+from collections import Counter
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from io import StringIO
@@ -66,6 +67,8 @@ DETAILS = ("email", "phone", "address", "terms")
 def initialize(db):
     db.execute("""CREATE TABLE IF NOT EXISTS imports(id INTEGER PRIMARY KEY, source TEXT NOT NULL, made TEXT DEFAULT CURRENT_TIMESTAMP,
                   added TEXT NOT NULL, undone INTEGER NOT NULL DEFAULT 0)""")
+    # Choices made when there was nothing new to add and no earlier import to keep them with.
+    db.execute("CREATE TABLE IF NOT EXISTS import_choices(key TEXT PRIMARY KEY, code TEXT NOT NULL)")
 
 
 def latest(db):
@@ -113,7 +116,7 @@ def source_key(name, kind):
 
 def remembered(db):
     """The account chosen for each imported one in earlier imports, the newest choice first."""
-    result = {}
+    result = {r["key"]: r["code"] for r in db.execute("SELECT key,code FROM import_choices")}
     for row in db.execute("SELECT added FROM imports WHERE undone=0 ORDER BY id"):
         result.update(json.loads(row["added"]).get("matched", {}))
     return result
@@ -146,11 +149,15 @@ def prepare(db, snapshot):
     same = starters(db, snapshot["accounts"], existing)
     kinds = {a["code"]: a["kind"] for a in existing.values() if a["code"] not in (*CONTROL.values(), opening.CLEARING)}
     chosen = {k: c for k, c in remembered(db).items() if c in kinds}
+    alike = Counter(source_key(clean(a["name"], 80), a.get("kind")) for a in snapshot["accounts"])
     for source in sorted(snapshot["accounts"], key=lambda a: (clean(a.get("code"), 20), a["name"])):
         name, code, kind, role = clean(source["name"], 80), clean(source.get("code"), 20), source.get("kind"), source.get("role")
         if not name:
             continue
         match, key = existing.get(name.casefold()), source_key(name, kind)
+        numbered = f"{key}|{code}"
+        if code and (alike[key] > 1 or numbered in chosen):
+            key = numbered  # Two accounts with the same name and type are told apart by their numbers.
         if role in CONTROL:
             totals[role] += source["cents"]
             target = CONTROL[role]
@@ -340,6 +347,8 @@ def apply(db, obj, field):
     if not (accounts or added or done) and opening.status(db):
         # Nothing to undo, so this isn't an import of its own. The last one remembers the choices.
         last = latest(db)
+        if not last:
+            db.executemany("INSERT OR REPLACE INTO import_choices VALUES(?,?)", choices.items())
         if last and choices != last["added"].get("matched"):
             db.execute("UPDATE imports SET added=? WHERE id=?",
                        (json.dumps(dict(last["added"], matched={**last["added"].get("matched", {}), **choices})), last["id"]))
