@@ -352,8 +352,10 @@ const Ops = (() => {
     // that stock, so it asks for the units to be taken out there, or put back.
     const away=name=>c.products.find(p=>p.name===name)?.stocked!==false&&!!linked(d,c.items.find(i=>i.name===name));
     function ask(name,qty,reason){
-      d.lastUsage=(d.lastUsage??0)+1;
-      (d.usage??=[]).push({id:d.lastUsage,reason,sale:true,...qty>0&&{back:true},location:d.locations[0],time:new Date().toISOString(),
+      d.counters??={DS:0,MR:0};
+      d.lastUsage=d.counters.SU=Math.max(d.lastUsage??0,d.counters.SU??0)+1;
+      // Purchasing Manager reads reasons of up to 250 characters, and long names can pass that.
+      (d.usage??=[]).push({id:d.lastUsage,reason:reason.slice(0,250),sale:true,...qty>0&&{back:true},location:d.locations[0],time:new Date().toISOString(),
         parts:[{item:name,id:c.items.find(i=>i.name===name).id,qty:Math.abs(qty)}]});
     }
     switch(a.type){
@@ -450,7 +452,9 @@ const Ops = (() => {
         // Purchasing Manager keeps the stock of these, and the desk can't change it.
         const used=parts.filter(p=>p.shared&&p.needed).map(p=>({item:p.name,id:c.items.find(i=>i.name===p.name).id,qty:p.needed}));
         if(used.length){
-          d.lastUsage=(d.lastUsage??0)+1;
+          // Kept with the other permanent numbers, so a restore never hands one out again.
+          d.counters??={DS:0,MR:0};
+          d.lastUsage=d.counters.SU=Math.max(d.lastUsage??0,d.counters.SU??0)+1;
           (d.usage??=[]).push({id:d.lastUsage,reason,location:a.location,time:new Date().toISOString(),parts:used});
         }
         move(item.name,a.qty,a.location,reason);

@@ -59,7 +59,8 @@ When goods ship, what they cost should move out of your stock account and into c
 What to know:
 
 - The cost of a unit is the standard cost Production Demand Desk holds for the product when it shares the sale: its materials and labor, or the price you set for a product you buy to sell again. It is not what the last delivery actually cost.
-- Units that came back undamaged, and shipments cancelled later, show with a minus and move their cost back. Damaged returns stay in cost of goods sold.
+- Units that came back undamaged, and shipments cancelled later, show with a minus and move their cost back, at the cost they were posted at even if the standard cost has changed since. Damaged returns stay in cost of goods sold.
+- A shipment that left after the last day you chose is not on the list. It waits for a later day.
 - A line the desk shared no cost for is listed as left out. Nothing is guessed.
 - Each shipment line is covered once. Run it as often as you like, such as at month end. If you reverse the entry under **Journal**, its lines show here again.
 - Ledger warns you when the entry would take the stock account below zero. That usually means purchases were posted to another account.

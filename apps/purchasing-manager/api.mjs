@@ -1343,6 +1343,7 @@ export async function api(req, res, path) {
             "placeOrder",
             "requestNeeds",
             "vendorReturn",
+            "buildUse",
             "csv",
             "importList",
             "switchImport",

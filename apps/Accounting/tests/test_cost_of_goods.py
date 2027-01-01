@@ -61,6 +61,22 @@ class CostOfGoods(OnlineTest):
         found = self.prepare()
         self.assertEqual([(r["units"], r["cents"]) for r in found["rows"]], [(-3, "-93000")])
 
+    def test_an_earlier_day_and_a_new_cost_change_nothing_already_posted(self):
+        self.save(self.prepare())
+        # A worksheet for a day before the shipment left is not a cancellation.
+        self.assertEqual(self.prepare("2026-01-04")["rows"], [])
+        # One comes back after the cost went up. It returns at what it was posted at, and the rest is not revalued.
+        publish(self.out, "desk", "demand_signal", sale(unit_cost=60000))
+        self.send_shipping(shipment(), back("AV-0001", 1, lines=[dict(line=1, po_line=1, demand_signal="DS-0001", item="BIKE", description="City bike",
+                                                                      qty=1, damaged_qty=0, lot=None, serials=[])]))
+        found = self.prepare()
+        self.assertEqual([(r["units"], r["cents"]) for r in found["rows"]], [(-1, "-30000")])
+        self.save(found)
+        # A worksheet for a day before that return does not put the unit back into cost of goods sold.
+        arrived = next(iter(self.prepare()["rows"]), None)
+        self.assertIsNone(arrived)
+        self.assertEqual(self.prepare("2026-01-05")["rows"], [])
+
     def test_a_sale_without_a_cost_is_listed_and_left_out(self):
         publish(self.out, "desk", "demand_signal", sale())
         found = self.prepare()
