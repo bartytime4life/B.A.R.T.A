@@ -239,6 +239,36 @@ test('demo provides the documented partial dispatch, matching materials and isol
   assert.equal((await restarted('/api/state')).body.orders.length, 8);
 });
 
+test('sales staff can add one customer by hand, and an import undo leaves it', async t => {
+  const { start } = workspace(t);
+  const client = await start();
+  const boss = client(), clerk = client(), reader = client();
+  await boss('/api/setup', manager);
+  for (const [login, role, who] of [['clerk','sales',clerk],['reader','viewer',reader]]) {
+    await boss('/api/team', { action:'add', login, role, password:'synthetic team password' });
+    await who('/api/login', { login, password:'synthetic team password' });
+  }
+  const held = async () => (await clerk('/api/state')).body.customers;
+  await reader('/api/customers', { action:'add', name:'Dune Works' }, 403);
+  await clerk('/api/customers', { action:'add', name:'' }, 400);
+  assert.deepEqual((await clerk('/api/customers', { action:'add', name:' Dune  Works ', email:'dune@example.com', terms:'Net 15' })).body, { id:'own-0-1' });
+  await clerk('/api/customers', { action:'add', name:'dune works' }, 409);
+  assert.deepEqual((await clerk('/api/customers', { action:'add', name:'Elm Yard' })).body, { id:'own-0-2' });
+  assert.deepEqual((await held()).map(c => [c.id, c.name, c.email, c.terms]), [['own-0-1','Dune Works','dune@example.com','Net 15'], ['own-0-2','Elm Yard','','']]);
+  // It can be corrected like an imported one, and it fills in a quote.
+  const [dune] = await held();
+  await clerk('/api/customers', { action:'correct', id:dune.ownId, was:dune.own, ...dune.own, phone:'555 0100' });
+  assert.equal((await held())[0].phone, '555 0100');
+  // An import that is taken back removes only what it added.
+  const row = name => ({ name, email:'', phone:'', address:'', terms:'' });
+  const customers = [row('Fir Co'), row('Dune Works')];
+  const { expect } = (await boss('/api/customers', { action:'plan', source:'Spreadsheets', customers })).body;
+  const { last } = (await boss('/api/customers', { action:'import', source:'Spreadsheets', customers, expect })).body;
+  assert.equal((await held()).length, 3);
+  await boss('/api/customers', { action:'undo', number:last.number });
+  assert.deepEqual((await held()).map(c => c.name), ['Dune Works', 'Elm Yard']);
+});
+
 test('a manager can bring in customers, bring them again, correct one and take the import back', async t => {
   const { start } = workspace(t);
   const client = await start();

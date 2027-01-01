@@ -182,6 +182,7 @@ export function buildServer(config) {
       if (post && route === '/api/customers') {
         requireThat(user.role !== 'viewer', 'Read-only access.', 403);
         if (input.action === 'correct') { customers.correct(input); return send({ ok:true }); }
+        if (input.action === 'add') return send(customers.add(input, snapshot(false).customers));
         requireThat(practice || user.role === 'manager', 'Only a manager can import customers.', 403);
         if (input.action === 'plan') {
           const plan = customers.plan(input);

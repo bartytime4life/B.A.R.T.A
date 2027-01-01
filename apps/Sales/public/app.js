@@ -244,6 +244,7 @@ function render() {
       <div class="between heading"><div><p class="muted">${esc(site?.name||'Local workspace')} · USD</p><h1>${title}</h1></div>
         <div class="row">${tool('refresh','refresh','Refresh records')}
         ${['orders','insights'].includes(page)?button('ask-list','Ask AI','','ask'):''}
+        ${canWrite() && page==='customers'?button('newCustomer','New customer','','plus'):''}
         ${canWrite() && ['orders','customers'].includes(page)?button('new','New quote','primary','plus'):''}
         ${page==='team'?button('addMember','Add member','primary','plus'):''}</div>
       </div>
@@ -580,6 +581,17 @@ function editor(o, buyer) {
   totals();
   $('input[name=customer]',drawer).focus();
 }
+function newCustomerForm() {
+  active=null;
+  panel('New customer',`<p class="muted">Kept in Sales, where it fills in quotes. If Accounting later shares a customer with the same name, its number, address and terms are used first.</p>
+    <label>Name<input name="name" maxlength="100" required></label>
+    <label>Email<input type="email" name="email" maxlength="254"></label>
+    <label>Phone<input name="phone" maxlength="60"></label>
+    <label>Address<textarea rows="2" name="address" maxlength="300"></textarea></label>
+    <label>Payment terms<input name="terms" maxlength="100" placeholder="Net 30"></label>`,
+    `${button('close','Cancel','ghost')}<button class="button primary">Add customer</button>`,'newCustomer');
+  $('input[name=name]',drawer).focus();
+}
 function customerForm(c) {
   active=c;
   panel(esc(c.name),`<p class="muted">These details are kept in Sales and fill in new quotes. ${c.id===c.ownId?'':'Accounting’s own address and terms are used first.'}</p>
@@ -690,6 +702,7 @@ async function execute(target) {
         ['What should I look at first?','Which orders need attention first, and why? Name at most five.']]
     });
     case 'new': return editor(null);
+    case 'newCustomer': return newCustomerForm();
     case 'edit': return editor(active);
     case 'print': return window.print();
     case 'copy': {
@@ -783,6 +796,12 @@ document.addEventListener('submit',e=>{
       // A customer that only Sales knows has no number in Accounting yet.
       if (input.customerId?.startsWith('own-')) input.customerId='';
       return mutate({ ...input,lines,action:active?'edit':'create',id:active?.id,version:active?.version });
+    }
+    if (form.id==='newCustomer') {
+      await api('customers',{ ...input,action:'add' });
+      drawer.close();
+      await refresh();
+      return toast('Customer added');
     }
     if (form.id==='customer') {
       await api('customers',{ ...input,action:'correct',id:active.ownId,was:active.own });

@@ -132,6 +132,7 @@ Notes and addresses are left out. The file is a report. It cannot be imported to
 **Customers** lists the active customers that Accounting shares, and any that a manager brought in with the [Switch to B.A.R.T.A guide](../../../wiki/Switch-to-BARTA.md). A customer in both places is shown once, with Accounting's number, address and terms first. **Only in Sales** marks the ones Accounting doesn't share.
 
 - **Use one:** choose **New quote** beside the name. The address is filled in.
+- **Add one by hand:** on **Customers**, choose **New customer**. Sales staff and managers can. It stays in Sales and fills in quotes. Undoing an import leaves it alone.
 - **Correct one that was brought in:** choose **Edit details**. This changes Sales only. A later import leaves your correction alone.
 - **Take the newest import back:** a manager chooses **Undo the last import**. Customers with an order, or corrected since, stay, and Sales names them.
 
