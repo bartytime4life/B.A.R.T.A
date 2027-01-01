@@ -11,6 +11,12 @@ import { NetworkError } from './network.mjs';
 export class Refused extends Error {}
 
 const keep = 4000; // Characters of output remembered for each app.
+
+// The app's own last error message, so the reason can be read without opening the stack trace under it.
+function said(output) {
+  const found = [...output.matchAll(/^(?:[A-Za-z]*Error): (.+)$/gm)].at(-1)?.[1].trim();
+  return found ? ` It said: ${found.length > 240 ? found.slice(0, 239) + '…' : found}` : '';
+}
 const suiteSettings = /^(SALES|DESK|PURCHASING|SHIPPING|OPERATIONS|WORKFLOW|LEDGER|CMMS|SAFETY|TRAINING|PAYROLL|PORTAL|SUPPORT|WF|SUITE|CENTRAL|DB|SUPPLIER|ACCOUNTING|TLS|TEAM|QBO|XERO|BARTA|MAINSPRING)_|^(PORT|DEMO_PORT|PUBLIC_ORIGIN)$/i;
 
 export class Supervisor {
@@ -83,7 +89,7 @@ export class Supervisor {
     if (!folder) return { ...row, state: 'absent', repository: repository(app) };
     const reason = this.#obstacle(app, folder);
     if (reason) return { ...row, state: 'blocked', reason };
-    if (failure) return { ...row, state: 'failed', reason: failure, output: entry.output.trim() };
+    if (failure) return { ...row, state: 'failed', reason: failure + said(entry.output), output: entry.output.trim() };
     return { ...row, state: 'stopped' };
   }
 

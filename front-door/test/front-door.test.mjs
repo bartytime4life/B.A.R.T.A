@@ -93,6 +93,20 @@ test('an app that fails says why and can be tried again', async () => {
   await supervisor.close();
 });
 
+test('an app that throws gives its own message as the reason, not only a code', async () => {
+  const app = await pretend('throw new Error("Cannot open the shared folder. Check site.json.");');
+  const quiet = await pretend('process.exit(2);');
+  const supervisor = new Supervisor({ apps: [app, quiet], parents: [work] });
+  await supervisor.start(app.id);
+  await supervisor.start(quiet.id);
+  const failed = id => until(async () => { const row = await state(supervisor, id); return row.state === 'failed' && row; });
+  const row = await failed(app.id);
+  assert.equal(row.reason, 'It stopped with an error (code 1). It said: Cannot open the shared folder. Check site.json.');
+  assert.match(row.output, /at /, 'the whole output stays available underneath');
+  assert.equal((await failed(quiet.id)).reason, 'It stopped with an error (code 2).');
+  await supervisor.close();
+});
+
 test('an app that never opens is stopped', async () => {
   const app = await pretend('setInterval(() => {}, 1000);');
   const supervisor = new Supervisor({ apps: [app], parents: [work], startLimit: 300 });
