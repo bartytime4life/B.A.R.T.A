@@ -86,7 +86,8 @@ SHEETS = (
     ("bank-statements", "Imported bank statements", """SELECT id "Statement", code "Account code", start "From", end "Through",
         opening "$Opening balance", ending "$Ending balance", coalesce(finished,'') "Reconciled (UTC)" FROM statements ORDER BY code,start"""),
     ("bank-transactions", "Bank transactions and the entry each one matched", """SELECT id "Bank transaction", statement "Statement", day "Date",
-        memo "Description", ref "Transaction ID", cents "$Amount", coalesce(entry,'') "Matched entry" FROM bank_rows ORDER BY day,id"""),
+        memo "Description", ref "Transaction ID", cents "$Amount", coalesce(entry,(SELECT lead.entry FROM bank_parts p JOIN bank_rows lead ON lead.id=p.lead
+        WHERE p.row=bank_rows.id),'') "Matched entry" FROM bank_rows ORDER BY day,id"""),
     ("opening-items", "Entries that cleared the bank before the first statement", 'SELECT statement "Statement", entry "Entry" FROM opening_items ORDER BY 1,2'),
     ("business", "Details printed on invoices", 'SELECT name "Name", address "Address", email "Email", phone "Phone", payment "How to pay" FROM letterhead'),
     ("closed-books", "The date the books are closed through", 'SELECT through "Closed through" FROM closed_books'),
@@ -95,7 +96,7 @@ SHEETS = (
 # imports only says what an import added, so that it can be undone.
 LEFT_OUT = {"audit", "imports"}
 SHOWN = {"payroll_sources", "journal", "lines", "accounts", "flow_roles", "opening_entries", "documents", "document_items", "payments", "credits", "credit_items",
-         "contacts", "tax_rates", "statements", "bank_rows", "opening_items", "letterhead", "closed_books", "estimates", "estimate_items",
+         "contacts", "tax_rates", "statements", "bank_rows", "bank_parts", "opening_items", "letterhead", "closed_books", "estimates", "estimate_items",
          "receipts", "bill_orders", "invoice_shipments", "return_credits", "closed_shipments", "reversals", "undone_payments", "jobs", "entry_jobs", "emails", "budgets"}
 
 

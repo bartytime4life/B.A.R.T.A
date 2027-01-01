@@ -28,6 +28,8 @@ Choose **Match** beside each bank transaction that is already in Ledger, such as
 
 If one bank line covers several entries, such as checks deposited together, choose **Match several** and tick them. They must add up to the bank amount.
 
+If one entry went through the bank in parts, choose **Match with others** on one of the parts, pick the entry and tick the rest. A payroll is the usual case: it is one entry, and each paycheck leaves the bank on its own. All the parts must be on the same statement. If people cash paper checks weeks later, add an account such as 2350 Paychecks to clear, a liability, and choose it in Payroll as the bank account for the journal, in its settings. Then sort each check to it as it clears. What is left there is checks nobody has cashed yet.
+
 **Undo** takes a match back.
 
 ## Sort the rest

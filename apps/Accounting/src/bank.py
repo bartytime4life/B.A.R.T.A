@@ -33,6 +33,12 @@ def initialize(db):
             row INTEGER NOT NULL REFERENCES bank_rows(id) ON DELETE CASCADE,
             entry INTEGER NOT NULL REFERENCES journal(id), PRIMARY KEY(row,entry)
         );
+        -- When one entry went through the bank in parts, such as a payroll paid in several paychecks, the entry is on the first
+        -- bank line and each of the others points to that line.
+        CREATE TABLE IF NOT EXISTS bank_parts(
+            row INTEGER PRIMARY KEY REFERENCES bank_rows(id) ON DELETE CASCADE,
+            lead INTEGER NOT NULL REFERENCES bank_rows(id) ON DELETE CASCADE
+        );
         CREATE VIEW IF NOT EXISTS bank_matches AS
             SELECT id row, statement, entry FROM bank_rows WHERE entry IS NOT NULL
             UNION ALL SELECT x.row, b.statement, x.entry FROM bank_extra x JOIN bank_rows b ON b.id=x.row;
@@ -81,6 +87,8 @@ def detail(db, s):
     index = {r['id']: r for r in rows}
     for r in db.execute("SELECT row,entry FROM bank_matches WHERE statement=? ORDER BY entry", (sid,)):
         index[r['row']]['entries'].append(r['entry'])
+    for r in db.execute("SELECT p.row,p.lead FROM bank_parts p JOIN bank_rows b ON b.id=p.row WHERE b.statement=?", (sid,)):
+        index[r['row']].update(entry=index[r['lead']]['entry'], entries=index[r['lead']]['entries'])
     first = not db.execute("SELECT 1 FROM statements WHERE code=? AND end<?", (code,s['start'])).fetchone()
     prior = {r[0] for r in db.execute("""SELECT m.entry FROM bank_matches m JOIN statements t
         ON t.id=m.statement WHERE t.code=? AND t.end<?""", (code,s['start']))}
@@ -119,7 +127,20 @@ def detail(db, s):
 def waiting(db):
     """How many transactions on each unfinished statement still need an entry."""
     return [dict(r) for r in db.execute("""SELECT s.code, count(*) waiting FROM bank_rows b JOIN statements s ON s.id=b.statement
-        WHERE s.finished IS NULL AND b.entry IS NULL GROUP BY s.code ORDER BY s.code""")]
+        WHERE s.finished IS NULL AND b.entry IS NULL AND b.id NOT IN (SELECT row FROM bank_parts) GROUP BY s.code ORDER BY s.code""")]
+
+
+def match_parts(db, state, data):
+    """Match several bank lines to the one entry they add up to."""
+    chosen, key = data['rows'], data.get('entry')
+    if not isinstance(chosen,list) or not 2 <= len(chosen) <= 200 or len({n for n in chosen if type(n) is int}) != len(chosen):
+        raise ValueError("Choose 2–200 different bank transactions.")
+    free = {r['id']:int(r['cents']) for r in state['rows'] if r['entry'] is None}
+    entry = next((int(l['cents']) for l in state['ledger'] if l['id']==key and not l['matched'] and not l['opening']),None) if type(key) is int else None
+    if entry is None or any(n not in free for n in chosen) or sum(free[n] for n in chosen) != entry:
+        raise ValueError("Select unmatched bank transactions that add up to one available entry on this account.")
+    db.execute("UPDATE bank_rows SET entry=? WHERE id=?", (key,chosen[0]))
+    db.executemany("INSERT INTO bank_parts VALUES(?,?)", ((n,chosen[0]) for n in chosen[1:]))
 
 
 def request(db, data, field=None, amount=None, post=None):
@@ -169,6 +190,8 @@ def request(db, data, field=None, amount=None, post=None):
             return sorting.waiting(db,code,state)
         elif action == 'sort':
             sorting.save(db,code,state,data,field,amount,post)
+        elif action == 'match' and 'rows' in data:
+            match_parts(db, state, data)
         elif action == 'match':
             keys = data.get('entries', [data.get('entry')])
             if not isinstance(keys,list) or not 1 <= len(keys) <= 200 or len({k for k in keys if type(k) is int}) != len(keys):
@@ -193,6 +216,9 @@ def request(db, data, field=None, amount=None, post=None):
                 db.execute("INSERT INTO opening_items VALUES(?,?)",(sid,line['id']))
         elif action == 'undo':
             row = next((r['id'] for r in state['rows'] if r['id']==data.get('row')),None)
+            part = db.execute("SELECT lead FROM bank_parts WHERE row=?", (row,)).fetchone()
+            row = part['lead'] if part else row  # The parts only add up together, so they are undone together.
+            db.execute("DELETE FROM bank_parts WHERE lead=?", (row,))
             db.execute("DELETE FROM bank_extra WHERE row=?", (row,))
             db.execute("UPDATE bank_rows SET entry=NULL WHERE id=?", (row,))
         else:
