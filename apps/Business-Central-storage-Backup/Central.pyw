@@ -174,6 +174,9 @@ def refresh():
              "Databases in last verified set: " + (", ".join(Path(p).name for p in state.get("databases", [])) or "None")]
     if state.get("waiting"):
         lines.append("No data in the shared folder yet: " + ", ".join(state["waiting"]))
+    if state.get("missing_files"):
+        lines.append(f"Employee Portal: {state['missing_files']} attached file(s) named in its records are not on this computer, "
+                     "so they are not in the backup. Restore them from an earlier backup.")
     if state.get("empty"):
         lines.append("Empty project folders: " + ", ".join(state["empty"]))
     if state.get("projects"):

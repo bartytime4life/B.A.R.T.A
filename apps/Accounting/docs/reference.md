@@ -225,7 +225,7 @@ The online edition reads these from environment variables. A Windows server keep
 | `LEDGER_DATA` | Folder for sign-ins and books. Needs a persistent disk | `data/online` |
 | `LEDGER_BACKUPS` | Folder for backups. Use a different disk from the books | `backups`, inside `LEDGER_DATA` |
 | `LEDGER_DATA_ROOT` | Folder shared with [the other apps](suite.md). Books go in `ledger` inside it, and backups in `snapshots/ledger`. `LEDGER_DATA` and `LEDGER_BACKUPS` win when set | None |
-| `LEDGER_SIGNUP` | `invite` accepts new accounts only with an invitation link | `open` |
+| `LEDGER_SIGNUP` | `invite` accepts new accounts only with an invitation link. `open` lets anyone who can reach Ledger make one | The first person makes an account, then only invited people. A server, or any copy that other computers can reach, starts with `invite` |
 | `LEDGER_HOST`, `PORT` | Listening address | `127.0.0.1`, `8766` |
 | `LEDGER_<SYSTEM>_ID`, `LEDGER_<SYSTEM>_SECRET` | App keys for [connections](connections.md) | None |
 | `LEDGER_MAIL_HOST`, `LEDGER_MAIL_USER`, `LEDGER_MAIL_PASSWORD`, `LEDGER_MAIL_FROM` | An [email service](email.md). Set all four | None |

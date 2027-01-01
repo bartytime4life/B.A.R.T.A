@@ -21,7 +21,6 @@ flowchart TD
 | What you see | Usual reason | What to do |
 | --- | --- | --- |
 | An app opens empty and asks for a first account | It looks in another folder than before | **Stop.** Don't make an account. Check its folder setting in the [list below](#where-the-records-are) |
-| Maintenance won't start from the launcher | It needs names and passwords | Open it with its own `Launch.cmd`, or set `CMMS_USERS` |
 | Operations is blocked in the launcher | No shared folder yet | [Connect the apps](../wiki/Connect-the-Apps.md) |
 | Accounting is blocked or missing Python | Python isn't set up for it | Run `Launch.cmd` in the Accounting folder once |
 | "Port in use" | A copy is already running | Close the other copy. [All ports](architecture.md#every-app-at-a-glance) |

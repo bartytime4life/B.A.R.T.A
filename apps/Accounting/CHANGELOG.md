@@ -22,6 +22,10 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 
 ## December 2026
 
+### Accounts
+
+- On your own computer, the first person makes an account and everyone after that needs an invitation from an owner. People who already have an account sign in as before. A server you run adds its first person with `add-user`, as the server guides say.
+
 ### Moving in
 
 - **Import → Undo it** takes back the newest import: its accounts, contacts, changed details and opening balances. [How it works](docs/help/moving-in.md#correct-them-later).

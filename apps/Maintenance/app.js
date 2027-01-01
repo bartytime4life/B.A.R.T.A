@@ -204,10 +204,23 @@ function maintenanceHistory() {
   }).join(''))+box('Completed work',jobs(s.jobs.filter(j=>j.done)))+box('Recent changes',s.events.slice(-60).reverse().map(e=>
     row(esc(e.actor+' · '+e.change.action),[e.day,e.change.job,e.change.asset,e.change.id,e.change.part,e.change.qty,e.change.ref,e.change.status].filter(Boolean).join(' · '))).join(''));
 }
+function people() {
+  const button=(action,login,text)=>`<button data-person="${action}" data-login="${esc(login)}">${text}</button>`;
+  const password=(key,label)=>field(key,label,'password','','minlength="14" maxlength="256" autocomplete="new-password"');
+  return heading('People','Sign-in')+(s.owner?box('Who can sign in',s.people.map(p=>row(esc(p.login)+(p.login===s.actor?' (you)':''),
+      p.active?p.owner?'Owner':'Member':'Turned off',p.login===s.actor?'':'<span>'+(p.active?
+        button(p.owner?'member':'owner',p.login,p.owner?'Make member':'Make owner')+' '+button('off',p.login,'Turn off'):button('on',p.login,'Turn on'))+'</span>')).join(''))+
+    fold('Add a person',form('people',hidden('action','add')+field('login','User name','text','','maxlength="36" autocomplete="off"')+password('password','First password (14 characters or more)'),'Add person'))+
+    (s.people.length>1?fold('Set a new password for someone',form('people',hidden('action','reset')+
+      pick('login','Person',s.people.filter(p=>p.login!==s.actor).map(p=>[p.login,p.login]))+password('password','New password (14 characters or more)'),'Set password')):'')+
+    (s.oldSetting?'<p><small>These names came from the CMMS_USERS setting. Passwords are now stored safely with the records, so you can remove that setting.</small></p>':''):'')+
+    box('Change your password',form('password',field('current','Current password','password','','autocomplete="current-password"')+password('password','New password (14 characters or more)'),'Change password'))+
+    '<small>Everyone who signs in can see and change the plant’s records. Only owners can change who signs in.</small>';
+}
 function render() {
   const [page,id]=location.hash.slice(1).split('/');
   const tab=({asset:'assets',job:'orders',new:'orders'})[page]||page||'home';
-  $('nav').innerHTML=Object.entries({home:'Overview',orders:'Work orders',assets:'Equipment',parts:'Parts',suite:'Business apps',history:'History'})
+  $('nav').innerHTML=Object.entries({home:'Overview',orders:'Work orders',assets:'Equipment',parts:'Parts',suite:'Business apps',history:'History',...(!s.demo && {people:'People'})})
     .map(([k,v])=>`<a class="${tab===k?'active':''}" href="#${k}">${v}</a>`).join('');
   $('#user').innerHTML=s.practice?'Practice copy · empty again when it stops':s.demo?'Sample plant · resets on exit':esc(s.actor)+' <button id="logout">Sign out</button>';
   const a=s.assets.find(x=>x.id===id),j=s.jobs.find(x=>x.id===id);
@@ -225,6 +238,7 @@ function render() {
     case 'undo':main.innerHTML=undoing();break;
     case 'suite':main.innerHTML=hub();break;
     case 'history':main.innerHTML=maintenanceHistory();break;
+    case 'people':main.innerHTML=s.demo?'':people();break;
     default:main.innerHTML=dashboard();
   }
 }
@@ -237,7 +251,9 @@ async function api(path,data) {
   if(r.status===401) {
     window.suiteDrafts?.stop();
     s=suite=null;$('nav').textContent=$('#user').textContent='';
-    main.innerHTML='<section class="login"><h2>Plant sign in</h2>'+form('login',field('user','Username')+field('password','Password','password'),'Sign in')+'</section>';
+    main.innerHTML=result.setup?'<section class="login"><h2>Create the first account</h2><p>Nobody has an account yet. This one will be the owner, who can add everyone else under <b>People</b>.</p>'+
+      form('setup',field('user','User name','text','','maxlength="36" autocomplete="username"')+field('password','Password (14 characters or more)','password','','minlength="14" maxlength="256" autocomplete="new-password"'),'Create account')+'</section>':
+      '<section class="login"><h2>Plant sign in</h2>'+form('login',field('user','Username','text','','autocomplete="username"')+field('password','Password','password','','autocomplete="current-password"'),'Sign in')+'</section>';
     if(path==='state') return null;
   }
   if(!r.ok) throw Error(result.error);
@@ -263,7 +279,8 @@ document.onsubmit=async e=>{
   const submit=e.submitter||f.querySelector('button');submit.disabled=true;
   try {
     if(action==='update' && p.status==='Complete' && !p.note.trim()) throw Error('Add repair notes to complete the order.');
-    if(action==='login') await api('login',p);
+    const account=['login','setup','password','people'].includes(action);
+    if(account) await api(action,p);
     else if(action==='assist') {
       const out=$('#answer');out.textContent='Reviewing locally…';
       try {out.textContent=(await api('assist',p)).answer;} catch(err){out.textContent='';throw err;}
@@ -282,7 +299,7 @@ document.onsubmit=async e=>{
     const undone=action==='switchUndo'?s?.switches.findLast(x=>x.undone && x.id===p.id):null;
     if(action==='switchImport') imported();
     if(undone) tell({undone:true});
-    if(action!=='login') message(action==='switchImport'?'Imported. Go back to the guide to compare the totals with your old system.':
+    if(!['login','setup'].includes(action)) message(action==='switchImport'?'Imported. Go back to the guide to compare the totals with your old system.':
       undone?'Import undone. '+count(undone.removed,'record')+' removed.'+(undone.kept.length?' Used or changed since, so kept: '+undone.kept.slice(0,10).join(', ')+(undone.kept.length>10?' and '+(undone.kept.length-10)+' more':'')+'.':''):
       action==='send'?'Task sent. Refresh Workflow for current status.':
       concerns.length?'Saved. Check training for '+saved.tech+': '+concerns.map(c=>c.name+' ('+c.text+')').join(', ')+'.':'Saved.');
@@ -297,6 +314,10 @@ document.onclick=async e=>{
   try {
     if(e.target.id==='print') window.print();
     if(e.target.id==='totals') {imported();message('Go back to the guide to compare the totals with your old system.');}
+    const change=e.target.dataset?.person;
+    if(change && (change!=='off' || confirm('Stop '+e.target.dataset.login+' from signing in? Their past work stays.'))) {
+      await api('people',{action:change,login:e.target.dataset.login});await load();message('Saved.');
+    }
     if(e.target.id==='logout'){window.suiteDrafts?.stop();await api('logout',{});location.reload();}
     if(e.target.id==='refresh'){
       suite=null;render();message('Checking Workflow…');
