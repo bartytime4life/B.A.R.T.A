@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 
-from src import app, bank, bankfiles
+from src import app, bank, bankfiles, exporting
 
 
 class Reconcile(unittest.TestCase):
@@ -124,6 +124,33 @@ class Reconcile(unittest.TestCase):
         self.run_bank('reopen')
         self.run_bank('discard')
         self.assertEqual(self.db.execute('SELECT count(*) FROM bank_extra').fetchone()[0],0)
+
+    def test_one_payroll_leaves_the_bank_as_several_paychecks(self):
+        self.run_bank('import', **dict(self.sample,csv='Date,Memo,Amount\n01/09/2026,Paycheck,-15\n01/09/2026,Direct deposit,-18\n01/12/2026,Paycheck 3,-13\n01/13/2026,Fee,-2',ending='-48'))
+        payroll, fee, later = self.post('2026-01-09',-46), self.post('2026-01-13',-2), self.post('2026-02-01',-46)
+        for rows, entry in (([1],payroll),([1,2],payroll),([1,2,3,3],payroll),([1,2,3],fee),([1,2,3],later),([1,2,99],payroll),('123',payroll),
+                            ([1,2,None],payroll),([1,2,3],None),([1,2,3],[payroll])):
+            with self.subTest(rows=rows, entry=entry), self.assertRaises(ValueError):
+                self.run_bank('match',rows=rows,entry=entry)
+        self.run_bank('match',rows=[2,1,3],entry=payroll)
+        d = self.run_bank('state')['detail']
+        self.assertEqual([r['entries'] for r in d['rows']],[[payroll]]*3+[[]])
+        self.assertEqual((d['cleared'],d['gap'],d['ready']),('-4600','-200',False))  # Counted once, not three times.
+        self.assertEqual(bank.waiting(self.db),[dict(code='1000',waiting=1)])
+        self.assertEqual([r['id'] for r in self.run_bank('waiting')],[4])
+        for again in (dict(row=1,entry=payroll),dict(rows=[1,4],entry=payroll),dict(row=4,entry=payroll)):
+            with self.assertRaises(ValueError):
+                self.run_bank('match',**again)
+        self.run_bank('undo',row=3)  # Any one of them undoes all of them.
+        self.assertEqual([r['entries'] for r in self.run_bank('state')['detail']['rows']],[[]]*4)
+        self.run_bank('match',rows=[1,2,3],entry=payroll)
+        self.run_bank('match',row=4,entry=fee)
+        self.run_bank('finish')
+        query = next(q for name,_,q in exporting.SHEETS if name=='bank-transactions')
+        self.assertEqual([r['Matched entry'] for r in self.db.execute(query)],[payroll]*3+[fee])
+        self.run_bank('reopen')
+        self.run_bank('discard')
+        self.assertEqual(self.db.execute('SELECT count(*) FROM bank_parts').fetchone()[0],0)
 
     def test_wrong_amount_account_date_or_reused_entry(self):
         self.run_bank('import', **self.sample)

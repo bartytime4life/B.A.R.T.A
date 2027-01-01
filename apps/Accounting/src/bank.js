@@ -3,7 +3,10 @@ function sortGroups(accounts,bank,incoming,card=false) {
   const kinds = card && incoming ? ['Asset','Expense','Liability','Equity','Revenue'] : incoming ? ['Revenue','Equity','Liability','Asset','Expense'] : ['Expense','Asset','Liability','Equity','Revenue']
   return kinds.map(kind => [kind,accounts.filter(a => a.kind === kind && a.code !== bank && !['1100','2000','3900'].includes(a.code))]).filter(g => g[1].length)
 }
-if (typeof module !== 'undefined') module.exports = {sortGroups}
+
+// Whether a bank transaction could be one part of a larger entry. Amounts are strings of cents.
+const holdsPart = (entry,part) => BigInt(entry)>0n===BigInt(part)>0n && (BigInt(part)>0n ? BigInt(entry)>BigInt(part) : BigInt(entry)<BigInt(part))
+if (typeof module !== 'undefined') module.exports = {sortGroups,holdsPart}
 
 function createBankPanel({escapeText:esc,money,table,load,record}) {
   let code, id, everyAccount, accounts, root, state, draft, version=0
@@ -149,9 +152,11 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
       const matches = candidates.get(r.cents) || []
       const linked = r.entries.map(key=>byId.get(key))
       const several = !linked.length && available.length>1 ? action('Match several','several',r.id) : ''
+      // The bank can show one entry in parts, such as a payroll paid in several paychecks.
+      const parts = !linked.length && pending.length>1 && available.some(l=>holdsPart(l.cents,r.cents)) ? action('Match with others','parts',r.id) : ''
       const control = linked.length ? `${linked.map(l=>`<button class="link" data-entry="${l.id}">${esc(entryLabel(l))}</button>`).join(' ')} ${s.finished?'':action('Undo','undo',r.id)}` :
-        matches.length ? `<select id="pick${r.id}" aria-label="Journal entry for bank row ${r.id}">${matches.length>1?option('','Choose a posting',true):''}${matches.map(l=>option(l.id,entryLabel(l),false)).join('')}</select> ${action('Match','match',r.id)}${several}` :
-        action('Create entry','record',r.id)+several
+        matches.length ? `<select id="pick${r.id}" aria-label="Journal entry for bank row ${r.id}">${matches.length>1?option('','Choose a posting',true):''}${matches.map(l=>option(l.id,entryLabel(l),false)).join('')}</select> ${action('Match','match',r.id)}${several}${parts}` :
+        action('Create entry','record',r.id)+several+parts
       return `<tr><td>${dayLabel(r.day)}</td><td>${esc(r.memo)}${r.ref?'<small>'+esc(r.ref)+'</small>':''}</td><td>${control}</td><td>${dollars(r.cents)}</td></tr>`
     }).join('')
     const adjusted = BigInt(s.ending)+BigInt(d.deposits)+BigInt(d.payments)
@@ -198,6 +203,45 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
       dialog.inert=true
       try {
         await api('match',{row:row.id,entries:chosen().map(l=>l.id)})
+        dialog.close()
+        if (current===root && current.isConnected) await refresh()
+      } catch(e) {
+        form.querySelector('[role=alert]').textContent=e instanceof TypeError?'Save unconfirmed. Refresh before retrying.':e.message
+      } finally {dialog.inert=false}
+    }
+    update()
+    dialog.showModal()
+    dialog.scrollTop=0
+  }
+
+  // Several bank lines can be one entry: a payroll is one entry, and each paycheck leaves the bank on its own.
+  function parts(row) {
+    const entries=state.detail.ledger.filter(l=>!l.matched && !l.opening && holdsPart(l.cents,row.cents))
+      .sort((a,b)=>Math.abs(Date.parse(a.day)-Date.parse(row.day))-Math.abs(Date.parse(b.day)-Date.parse(row.day)))
+    const rows=state.detail.rows.filter(r=>!r.entry && BigInt(r.cents)<0n===BigInt(row.cents)<0n)
+      .sort((a,b)=>(b.id===row.id)-(a.id===row.id) || Math.abs(Date.parse(a.day)-Date.parse(row.day))-Math.abs(Date.parse(b.day)-Date.parse(row.day)))
+    const dialog=document.querySelector('#billingDialog'), current=root
+    dialog.onclick=null
+    dialog.innerHTML=`<div class="bar"><h2>Match with others</h2><button type="button" id="shut" aria-label="Close">×</button></div>
+      <form><label>Entry in Ledger<select name="entry">${entries.map(l=>option(l.id,`#${l.id} · ${dayLabel(l.day)} · ${l.memo} · ${dollars(l.cents)}`,false)).join('')}</select></label>
+      <p>Tick every bank transaction that is part of this entry, such as each paycheck of one payroll.</p>
+      <div class="pickList">${rows.map(r=>`<label class="tick"><input type="checkbox" value="${r.id}" ${r.id===row.id?'checked':''}><span>${dayLabel(r.day)} · ${esc(r.memo)}</span><b>${dollars(r.cents)}</b></label>`).join('')}</div>
+      <p class="billTotal" aria-live="polite"></p><p role="alert"></p><footer><button class="primary">Match</button></footer></form>`
+    const form=dialog.querySelector('form'), save=form.querySelector('.primary')
+    const chosen=()=>rows.filter(r=>form.querySelector(`[value="${r.id}"][type=checkbox]`).checked)
+    const entry=()=>entries.find(l=>l.id===Number(form.elements.entry.value))
+    const update=()=>{
+      const total=chosen().reduce((n,r)=>n+BigInt(r.cents),0n), target=BigInt(entry().cents)
+      form.querySelector('.billTotal').textContent=`${dollars(total)} of ${dollars(target)}`+(total===target?'':` · Difference ${dollars(target-total)}`)
+      save.disabled=total!==target || chosen().length<2
+    }
+    form.onchange=update
+    dialog.querySelector('#shut').onclick=()=>dialog.close()
+    form.onsubmit=async event=>{
+      event.preventDefault()
+      dialog.inert=true
+      try {
+        await api('match',{rows:chosen().map(r=>r.id),entry:entry().id})
         dialog.close()
         if (current===root && current.isConnected) await refresh()
       } catch(e) {
@@ -269,6 +313,7 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
     const {do:task,key} = button.dataset
     if (task==='record') return record(code,state.detail.rows.find(r=>r.id===Number(key)))
     if (task==='several') return several(state.detail.rows.find(r=>r.id===Number(key)))
+    if (task==='parts') return parts(state.detail.rows.find(r=>r.id===Number(key)))
     if (task==='sort') return sort()
     if (task==='new') return begin()
     if (task==='cancel') return refresh()
