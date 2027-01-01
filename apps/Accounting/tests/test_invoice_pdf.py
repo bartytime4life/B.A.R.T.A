@@ -47,6 +47,21 @@ class InvoicePdf(unittest.TestCase):
         self.assertTrue(content.startswith(b"%PDF-"))
         return words, len(re.findall(rb"/Type\s*/Page\b", content))
 
+    def test_the_customers_order_number_is_kept_and_printed(self):
+        self.send("/documents", bill(their_reference=" Their PO 7 "))
+        self.send("/documents", bill("2"))
+        self.send("/letterhead", DETAILS)
+        saved = {d["number"]: d["their_reference"] for d in app.snapshot(self.db)["documents"]}
+        self.assertEqual(saved, {"1": "Their PO 7", "2": None})
+        words, _ = self.drawn(self.key())
+        self.assertIn("Your order", words)
+        self.assertIn("Their PO 7", words)
+        self.assertNotIn("Your order", self.drawn(self.key("2"))[0])
+        # A bill has no such number, and it has a length limit.
+        self.send("/documents", dict(bill("3"), kind="bill", party="Vendor", their_reference="x",
+                                    items=[dict(description="Paper", code="6100", quantity="1", price="5")]), 400)
+        self.send("/documents", bill("4", their_reference="x" * 61), 400)
+
     def test_shows_what_the_customer_owes(self):
         self.send("/tax-rates", dict(name="City", percent="8.25"))
         self.send("/contacts", dict(kind="customer", name="Birch", address="9 Oak Ave", email="b@example.com"))

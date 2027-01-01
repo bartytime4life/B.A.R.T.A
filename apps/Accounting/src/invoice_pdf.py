@@ -142,6 +142,8 @@ def render(business, invoice):
     facts = [("Number", invoice["number"], INK), ("Date" if estimate else "Issued", long_date(invoice["issued"]), INK)]
     if invoice["due"]:
         facts.append(("Valid until" if estimate else "Due", long_date(invoice["due"]), INK))
+    if invoice.get("their_reference"):
+        facts.append(("Your order", invoice["their_reference"], INK))
     if invoice["void"] or not invoice["balance"]:
         facts.append(("Status", "Void", RED) if invoice["void"] else ("Status", "Credited" if invoice["credited"] == invoice["total"] else "Paid", INK))
     y = sheet.top("ESTIMATE" if estimate else "INVOICE", facts, "FOR" if estimate else "BILL TO", invoice)

@@ -90,6 +90,7 @@ def initialize(db, accounts=STARTER, roles=None):
         mailing.initialize(db)
         importing.initialize(db)
         tax.initialize(db)
+        billing.their_reference(db)
         purchasing.initialize(db)
         shipping.initialize(db)
         # Both directions of the 50-entry journal trail must support a range lookup.

@@ -16,6 +16,10 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 
 - An import that only matches accounts, in books whose opening balances were typed by hand, now keeps your choices. Before, they were dropped without a word. Two accounts with the same name and type but different numbers each keep their own choice too. [How it works](docs/help/moving-in.md).
 
+### Invoices
+
+- An invoice can carry the **Customer’s order number**. It prints on the PDF as **Your order**. An invoice made from a shipment starts with the number from the sale.
+
 ## December 2026
 
 ### Accounts
