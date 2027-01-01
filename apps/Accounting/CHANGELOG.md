@@ -4,6 +4,10 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 
 ## January 2027
 
+### Make payday
+
+- **Make payday** shows the real payday and cost once the approved payroll is posted from Payroll's file, even before the payday. Nothing has to be typed. [How it works](docs/help/make-payday.md).
+
 ### Reconcile
 
 - One entry can be matched to several bank transactions, so a payroll that left the bank as separate paychecks can be reconciled. Choose **Match with others**. [How it works](docs/help/bank.md).

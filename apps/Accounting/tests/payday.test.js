@@ -79,6 +79,13 @@ test('suggests the next payroll from the last ones posted', () => {
   assert.deepEqual(nextPayroll(books(),'2027-01-19'),{payday:'2027-01-22',last:undefined,cents:0n})
   assert.equal(nextPayroll(books(),'2027-01-22').payday,'2027-01-22')
   assert.equal(nextPayroll(books(),'2027-01-23').payday,'2027-01-29')
+  // An approved payroll posted ahead of its payday is the real figure. A bonus paid the same day counts with it.
+  const bonus = entry(6,'2027-01-21',['6000',50000],['1000',-50000])
+  const ahead = books({entries:[pay(1,'2026-12-25'),pay(2,'2027-01-08'),pay(5,'2027-01-21'),bonus,pay(7,'2027-02-04'),pay(8,'2027-06-01')],
+    payroll_sources:[1,2,5,6,7,8].map(entry => ({entry}))})
+  assert.deepEqual(nextPayroll(ahead,'2027-01-19'),{payday:'2027-01-21',last:'2027-01-08',cents:3234000n,posted:true})
+  assert.deepEqual(nextPayroll(ahead,'2027-01-21'),{payday:'2027-02-04',last:'2027-01-21',cents:3184000n,posted:true})
+  assert.equal(nextPayroll(ahead,'2027-02-05').posted,undefined) // One more than 60 days away is not this payday.
 })
 
 test('the list for other people leaves out the money', () => {

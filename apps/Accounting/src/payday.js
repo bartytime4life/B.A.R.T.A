@@ -11,18 +11,23 @@ function payHabit(books,contact) {
   return late.length < 3 ? null : {count:late.length,days:late[Math.floor(late.length/2)]}
 }
 
-// The last payroll posted from Payroll's file suggests the next one. People check both and can change them.
+// A payroll already posted for a payday still to come says what it costs, and when. Otherwise the last one
+// posted from Payroll's file suggests the next. People check both and can change them.
 function nextPayroll(books,today) {
   const undone = new Set(books.reversals.map(r => r.entry)), expense = new Set(books.accounts.filter(a => a.kind === 'Expense').map(a => a.code))
   const from = new Set((books.payroll_sources || []).map(p => p.entry))
-  const past = books.entries.filter(e => from.has(e.id) && !undone.has(e.id) && e.day <= today).sort((a,b) => a.day < b.day ? -1 : a.day > b.day ? 1 : a.id-b.id)
+  const posted = books.entries.filter(e => from.has(e.id) && !undone.has(e.id)).sort((a,b) => a.day < b.day ? -1 : a.day > b.day ? 1 : a.id-b.id)
+  const cost = e => e.lines.reduce((n,l) => expense.has(l.code) ? n+BigInt(l.cents) : n,0n)
+  const past = posted.filter(e => e.day <= today), ahead = posted.filter(e => e.day > today && e.day <= paydayStep(today,60))
+  // Two payrolls for one payday, such as a bonus beside the regular one, are paid together.
+  if (ahead.length) return {payday:ahead[0].day,last:past.at(-1)?.day,cents:ahead.filter(e => e.day === ahead[0].day).reduce((n,e) => n+cost(e),0n),posted:true}
   const last = past.at(-1), before = past.findLast(e => e.day < last.day)
   let payday = paydayStep(today,(12-new Date(today).getUTCDay())%7) // This Friday.
   if (before) {
     const gap = (Date.parse(last.day)-Date.parse(before.day))/864e5
     for (payday = last.day; payday < today || payday === last.day;) payday = paydayStep(payday,gap)
   }
-  return {payday,last:last?.day,cents:last ? last.lines.reduce((n,l) => expense.has(l.code) ? n+BigInt(l.cents) : n,0n) : 0n}
+  return {payday,last:last?.day,cents:last ? cost(last) : 0n}
 }
 
 // The fewest moves that cover the gap. The last one is the smallest that is enough, and our own money comes before a favor.
@@ -137,7 +142,7 @@ function createPaydayPanel({escapeText:esc,money,decimal,go}) {
     if (!root.isConnected) return
     root.innerHTML = `<div class="paydayAsk"><label>Payday<input type="date" id="payday" required min="${today}" max="${paydayStep(today,60)}" value="${kept.payday}"></label>
       <label>Payroll and its taxes<input id="paydayAmount" inputmode="decimal" maxlength="13" placeholder="0.00" value="${kept.amount}"></label>
-      <p>${guess.last ? `Filled in from the payroll posted ${dayLabel(guess.last)}. Change it to this one.` : 'Copy the total cost from Payroll. Ledger doesn’t keep what you type here.'}</p></div><p id="paydaySaid" role="status"></p><div id="paydayPlan"></div>`
+      <p>${guess.posted ? `This is the payroll for ${dayLabel(guess.payday)}, as posted from Payroll’s file.` : guess.last ? `Filled in from the payroll posted ${dayLabel(guess.last)}. Change it to this one, or post this one from Payroll’s file first.` : 'Copy the total cost from Payroll, or post the approved payroll from its file first. Ledger doesn’t keep what you type here.'}</p></div><p id="paydaySaid" role="status"></p><div id="paydayPlan"></div>`
     const box = root.querySelector('#paydayPlan'), day = root.querySelector('#payday'), amount = root.querySelector('#paydayAmount')
 
     let said = '' // What a screen reader hears once the amount is typed.
