@@ -149,6 +149,29 @@ test('a reversal cancels everything and frees the period',()=>{
   assert.equal(journal(back,store.settings().accounts).reduce((n,l)=>n+l.amount,0),0)
   start({payday:'2027-01-25'})
 })
+test('amounts from before come in from one file for everyone',()=>{
+  const {act,store,start,hours,finish}=shop()
+  const names=store.read().employees.filter(e=>!e.archived).map(e=>e.name)
+  const second=store.read().employees.find(e=>e.id===2).name
+  const file=who=>'Employee name,Gross pay,Social Security wages,Medicare wages,FUTA wages,SUTA wages,Federal income tax\n'+
+    who.map(n=>'"'+n+'","$191,300.00",191300,199500,7000,14000,'+(n===second?'30000':'')).join('\n')
+  // One wrong row stops the whole file.
+  assert.throws(()=>act('openings',{year:'2027',text:file([...names,'Nobody Here'])}),/Line \d+: nobody is Nobody Here/)
+  assert.deepEqual(store.read().employees.flatMap(e=>Object.keys(e.openings)),[])
+  assert.throws(()=>act('openings',{year:'2027',text:file([second,second])}),/listed twice/)
+  assert.throws(()=>act('openings',{year:'2027',text:'Employee name\n'+second}),/Add a column named gross pay/)
+  act('openings',{year:'2027',text:file(names)})
+  const saved=store.read().employees.find(e=>e.id===2).openings['2027']
+  // Dollar signs and commas are read, and a column or cell left out counts as zero.
+  assert.deepEqual([saved.gross,saved.fit,saved.state,saved.ss],[19130000,3000000,0,0])
+  assert.equal(store.read().employees.find(e=>e.id===1).openings['2027'].fit,0)
+  const run=start()
+  hours(run)
+  const row=finish(run).result.find(r=>r.employee===2)
+  assert.deepEqual([row.ssWages,row.additionalWages,row.futaWages,row.sutaWages],[100000,150000,0,0])
+  // After a payroll, the file is refused like the form is.
+  assert.throws(()=>act('openings',{year:'2027',text:file([second])}),/already has a payroll in 2027/)
+})
 test('year-to-date amounts from before count toward the limits',()=>{
   const {act,start,hours,finish}=shop()
   act('opening',{employee:2,year:'2027',gross:'191300',ssWages:'191300',medicareWages:'199500',futaWages:'7000',sutaWages:'14000',fit:'30000'})

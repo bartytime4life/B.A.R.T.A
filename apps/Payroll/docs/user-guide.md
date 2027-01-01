@@ -16,7 +16,7 @@
    **Make a recovery code.** An owner makes one under **Account**. If you forget your password, choose **Forgot your password?** on the sign-in page and enter the code. It works once, so make a new one afterwards. Write the code down with your username and lock it away, not on this computer. Anyone who has both can sign in as you. Without a code or a second owner, nobody can let you back in.
 
 4. **People.** Add each employee, then use **Change pay** and **Change taxes**. Copy the tax details from a 2020 or later Form W-4.
-5. **Amounts from before.** If you start partway through a year, enter what each person was paid and had withheld earlier in that year. Without it, the yearly tax limits are wrong.
+5. **Amounts from before.** If you start partway through a year, enter what each person was paid and had withheld earlier in that year. Without it, the yearly tax limits are wrong. For more than a few people, choose **Import amounts from before** on **People** and give it a CSV file with one row per person: **Employee number** or **Employee name**, **Gross pay**, and the year-to-date columns your old system's report has. A column you leave out counts as zero, and one wrong row stops the whole file.
 
 6. **Time off plan** (optional), on each person's page. Enter the hours they have left, how many they earn for each regular payroll or for hours worked, and the most they can keep. Leave the balance empty in a later plan to carry it on.
 
