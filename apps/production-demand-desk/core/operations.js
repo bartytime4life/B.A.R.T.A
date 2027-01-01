@@ -876,7 +876,85 @@ const Ops = (() => {
     return {input,result,costs,stats,signals,revenue,margin,inventory,committed,outstanding,proposals,labor,overtimeMinutes,
       budgetLeft:c.budget-committed-proposals};
   }
-  return {inbound,linked,useNumber,recorded,renameItem,removeItem,spares,create,change,upgrade,openDesk,analyze,balance,buildPreview,normalize,resize,supplierDrive,saleUnits,salesOrder,receiptName,returnSources,validReturnLines};
+  // Products and what goes into them, from a spreadsheet: one row for each part of each product.
+  // Returns the new setup and what it added. Products already here are left as they are.
+  const productColumns={product:["product","product name","assembly"],unit:["unit","sold by"],center:["work center","center"],
+    minutes:["minutes per unit","minutes","labor minutes"],lead:["lead weeks","weeks to make"],part:["part","component","item","material"],
+    qty:["per unit","quantity","qty","quantity per unit"],cost:["part cost","cost","unit cost"],partLead:["part lead weeks","weeks to get it"],partId:["part id","item id","sku"]};
+  function table(text){
+    const rows=[];let row=[],cell="",quoted=false;
+    for(let i=0;i<text.length;i++){
+      const ch=text[i];
+      if(quoted){
+        if(ch==='"'&&text[i+1]==='"'){cell+='"';i++;}
+        else if(ch==='"')quoted=false;
+        else cell+=ch;
+      }else if(ch==='"'&&!cell)quoted=true;
+      else if(ch===",") {row.push(cell.trim());cell="";}
+      else if(ch==="\n"||ch==="\r"){
+        if(ch==="\r"&&text[i+1]==="\n")i++;
+        row.push(cell.trim());cell="";
+        if(row.some(Boolean))rows.push(row);
+        row=[];
+      }else cell+=ch;
+    }
+    check(!quoted,"A quote in the file is never closed.");
+    row.push(cell.trim());
+    if(row.some(Boolean))rows.push(row);
+    return rows;
+  }
+  function importProducts(config,text,known=[]){
+    const c=structuredClone(normalize(config));
+    const [head=[],...body]=table(String(text??"").replace(/^\uFEFF/,""));
+    const names=head.map(h=>h.toLowerCase().replace(/[^a-z0-9]+/g," ").trim()),at={};
+    for(const [key,options] of Object.entries(productColumns)){
+      const found=names.flatMap((n,i)=>options.includes(n)?[i]:[]);
+      check(found.length<2,"Two columns could be "+options[0]+". Remove one.");
+      if(found.length)at[key]=found[0];
+    }
+    check(at.product!==undefined,"Add a column named Product.");
+    check(body.length&&body.length<=2000,"The file needs 1 to 2,000 rows under the headings.");
+    const centers=Object.keys(c.capacity),added=[],skipped=new Set(),parts=new Set(),made=new Map();
+    const amount=(value,what,line,min,max)=>{
+      const n=Number(String(value).replace(/^\$/,"").replaceAll(",",""));
+      check(value!==""&&Number.isFinite(n)&&n>=min&&n<=max,"Line "+line+": check "+what+".");
+      return n;
+    };
+    body.forEach((row,i)=>{
+      const line=i+2,get=key=>at[key]===undefined?"":row[at[key]]??"";
+      const name=get("product").slice(0,80);
+      check(name,"Line "+line+": name the product.");
+      if(!made.has(name)&&c.products.some(p=>p.name===name)){skipped.add(name);return;}
+      check(made.has(name)||!c.items.some(j=>j.name===name),"Line "+line+": "+name+" is already a part on this desk, so it can’t also be a product.");
+      if(!made.has(name)){
+        const center=get("center")||centers[0];
+        check(centers.includes(center),"Line "+line+": there is no work center named "+center+". This desk has "+centers.join(", ")+".");
+        const item={name,center,minutes:amount(get("minutes"),"the minutes per unit",line,0.01,1e5),
+          lead:get("lead")?amount(get("lead"),"the lead weeks",line,0,520):1,parts:{}};
+        check(Number.isInteger(item.lead),"Line "+line+": lead weeks is a whole number.");
+        made.set(name,item);
+        c.items.push(item);
+        c.products.push({name,unit:get("unit").slice(0,20)||"each",stocked:true,forecast:Array.from({length:c.horizon},()=>0),strategy:"MTS",approved:false});
+        added.push(name);
+      }
+      const part=get("part").slice(0,80);
+      if(!part)return;
+      check(!c.products.some(p=>p.name===part),"Line "+line+": "+part+" is a product, so it can’t be a part of "+name+".");
+      check(!(part in made.get(name).parts),"Line "+line+": "+part+" is listed twice for "+name+".");
+      made.get(name).parts[part]=amount(get("qty")||"1","how many go into one",line,0.0001,1e6);
+      if(c.items.some(j=>j.name===part))return;
+      // A part Purchasing Manager already keeps brings its item ID and cost along.
+      const kept=known.find(k=>k.name===part||get("partId")&&k.id===get("partId"));
+      check(kept||get("cost")!=="","Line "+line+": "+part+" is new, so give its cost.");
+      const lead=get("partLead")?amount(get("partLead"),"the part’s lead weeks",line,0,520):1;
+      check(Number.isInteger(lead),"Line "+line+": lead weeks is a whole number.");
+      c.items.push({name:part,...(kept?{id:kept.id}:get("partId")?{id:get("partId").slice(0,40)}:{}),
+        cost:get("cost")!==""?Math.round(amount(get("cost"),"the cost",line,0,1e9)*100):kept.cost,lead});
+      parts.add(part);
+    });
+    return {config:c,added,parts:[...parts],skipped:[...skipped]};
+  }
+  return {importProducts,inbound,linked,useNumber,recorded,renameItem,removeItem,spares,create,change,upgrade,openDesk,analyze,balance,buildPreview,normalize,resize,supplierDrive,saleUnits,salesOrder,receiptName,returnSources,validReturnLines};
 })();
 // A previous version could acknowledge a line even with no manual units.
 // Keep its record for review, but don't tell Shipping that it was fulfilled.

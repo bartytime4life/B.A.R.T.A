@@ -69,6 +69,18 @@ Unfilled orders keep their original due week and show as late. Unsold forecast f
 
 If the calendar has passed the end of the horizon, extend the horizon first. Week 1 and all past records stay in place.
 
+## Bring in many products at once
+
+A business that is moving in can add its products and what goes into them from one spreadsheet, instead of typing each one.
+
+1. Save the spreadsheet as CSV, with one row for each part of each product. Repeat the product's name on each of its rows.
+2. Use these column names: **Product**, **Unit**, **Work center**, **Minutes per unit**, **Lead weeks**, **Part**, **Per unit**, **Part cost**, **Part lead weeks** and **Part ID**. Only Product and Minutes per unit are needed. The product's own details are read from its first row.
+3. In Settings, under **Import products and what goes into them**, choose the file or paste its rows, then choose **Import products**.
+
+A part that is already on the desk, or that Purchasing Manager keeps under the same name or item ID, needs no cost. A new part needs one. A product already on the desk is left as it is, so the same file can be imported again after adding rows. One wrong row stops the whole file and names its line. New products start with no forecast, strategy MTS and engineering pending. Check each one under **Product settings**.
+
+No file from another system has been tried with this yet.
+
 ## Plan a product family
 
 1. In Settings, resize the horizon. Extra weeks start at zero. To shorten it, first clear any later forecasts. The desk prevents shortening past recorded sales or purchases. This resizes the current period without rolling the start date forward.

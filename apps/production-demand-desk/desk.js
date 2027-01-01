@@ -1169,6 +1169,25 @@ function settings(){
       const item={name:v.name,center:v.center,minutes:v.minutes,lead:v.lead,parts:bom(v)};
       update({...c,products:[...c.products,product],items:[...c.items,item]});
     });
+  const many=card("Import products and what goes into them","For a move from a spreadsheet. Use a CSV file with one row for each part of each product. Products already on this desk are left as they are.");
+  node(many,"p","Columns: Product, Unit, Work center, Minutes per unit, Lead weeks, Part, Per unit, Part cost, Part lead weeks and Part ID. Only Product and Minutes per unit are needed. A part already on this desk or in Purchasing Manager needs no cost.");
+  const sheet=node(many,"form"),pickFile=node(node(sheet,"label","CSV file"),"input"),rows=node(node(sheet,"label","Or paste the rows"),"textarea");
+  pickFile.type="file";pickFile.accept=".csv,text/csv";pickFile.setAttribute("aria-label","Products CSV file");
+  rows.rows=6;rows.required=true;rows.placeholder="Product,Minutes per unit,Part,Per unit,Part cost";rows.setAttribute("aria-label","Product rows");
+  pickFile.onchange=async()=>{if(pickFile.files[0])rows.value=await pickFile.files[0].text()};
+  node(sheet,"button","Import products").type="submit";
+  let keptItems=[];
+  fromPurchasing(({items})=>{keptItems=items});
+  sheet.onsubmit=e=>{
+    e.preventDefault();
+    try{
+      const found=Ops.importProducts(c,rows.value,keptItems);
+      if(!found.added.length)throw Error(found.skipped.length?"Every product in the file is already on this desk.":"The file names no products.");
+      update(found.config);
+      notice("Added "+found.added.length+(found.added.length===1?" product":" products")+" and "+found.parts.length+(found.parts.length===1?" new part":" new parts")+
+        (found.skipped.length?". Left as they were: "+found.skipped.join(", "):"")+". Check each product’s work center and materials below.",true);
+    }catch(err){notice(err.message);window.scrollTo(0,0)}
+  };
   const resale=card("Add a product you buy to sell again","It is ordered, bought and shipped like any product, but never built. If Purchasing Manager keeps its stock, pick it from there.");
   const sell=(name,more)=>update({...c,products:[...c.products,{name,unit:more.unit,stocked:true,forecast:weeks.map(()=>0),strategy:"MTS",approved:false}],
     items:[...c.items,{name,lead:more.lead,cost:more.cost,...more.id&&{id:more.id}}]});
