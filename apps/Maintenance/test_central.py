@@ -59,7 +59,7 @@ class Central(unittest.TestCase):
             base = Path(tmp).resolve()
             app = base / "Maintenance-main"
             app.mkdir()
-            for name in ("server.mjs", "web.mjs", "model.mjs", "switching.mjs", "report.mjs", "bridge.mjs", "training.mjs", "qr.cjs",
+            for name in ("server.mjs", "accounts.mjs", "web.mjs", "model.mjs", "switching.mjs", "report.mjs", "bridge.mjs", "training.mjs", "qr.cjs",
                          "suite-restart.cjs", "suite-drafts.cjs", "restart-client.js", "disk-drafts.js",
                          "suite-menu.cjs", "suite-menu.js", "suite-menu.json"):
                 shutil.copyfile(ROOT / name, app / name)
