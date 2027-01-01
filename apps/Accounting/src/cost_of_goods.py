@@ -27,20 +27,26 @@ def worksheet(db, shared, through):
     """What the shipments up to a day cost and no entry covers yet. Amounts are whole cents, as text."""
     through = day(through, "the last day to include")
     sales, sent, arrivals = (shared["records"][kind] for kind in ("demand_signal", "shipment", "arrival"))
-    units = {}
+    units, later = {}, set()
     for key, shipment in sent.items():
         if shipment["kind"] != "sale":
             continue
-        left = shipment["status"] in ("shipped", "delivered") and shipment["shipped_date"] and shipment["shipped_date"] <= through
+        left = shipment["status"] in ("shipped", "delivered")
         for line in shipment["lines"]:
-            units[key, line["line"]] = line["qty"] if left else 0
+            # One that left after this day waits for a later worksheet. It is not a cancellation.
+            if left and not (shipment["shipped_date"] and shipment["shipped_date"] <= through):
+                later.add((key, line["line"]))
+            else:
+                units[key, line["line"]] = line["qty"] if left else 0
     for arrival in arrivals.values():
-        if arrival["kind"] != "customer_return" or arrival["status"] != "recorded" or not arrival["arrived_date"] or arrival["arrived_date"] > through:
+        if arrival["kind"] != "customer_return" or arrival["status"] != "recorded" or not arrival["arrived_date"]:
             continue
         for line in arrival["lines"]:
             key = arrival["shipment"], line["po_line"]
+            if arrival["arrived_date"] > through:
+                later.add(("back", *key))
             # Damaged units never go back into stock, so their cost stays where it is.
-            if units.get(key):
+            elif units.get(key):
                 units[key] = max(0, units[key] - max(0, line["qty"] - (line["damaged_qty"] or 0)))
     covered = {(r["shipment"], r["line"]): (r["units"], r["cents"]) for r in db.execute(
         """SELECT shipment,line,sum(units) units,sum(cents) cents FROM cost_sources
@@ -49,6 +55,9 @@ def worksheet(db, shared, through):
     for key in sorted(set(units) | set(covered)):
         shipment, number = key
         had, posted = covered.get(key, (0, 0))
+        # An entry may already count a return that came after this day, so leave the line as it is.
+        if key in later or (had and ("back", *key) in later):
+            continue
         now = units.get(key, 0)
         if now == had:
             continue
@@ -57,8 +66,12 @@ def worksheet(db, shared, through):
         name = str(line and (line.get("description") or line["item"]) or "")[:200]
         if not now:
             cents = -posted  # All of it comes back at what was posted, whatever the cost is today.
+        elif now < had:
+            # Part of it comes back at what those units were posted at. The rest keeps its cost.
+            cents = -((posted * (had - now) * 2 + had) // (2 * had))
         elif isinstance(cost, int) and not isinstance(cost, bool) and cost >= 0:
-            cents = now * cost - posted
+            # Only the added units take today's cost, unless nothing stands in the books for the line.
+            cents = (now - had) * cost if had > 0 else now * cost - posted
         else:
             unknown.append(dict(shipment=shipment, line=number, description=name, units=now - had))
             continue
