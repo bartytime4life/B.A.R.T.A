@@ -27,6 +27,6 @@
 > Minutes and labor are **totals so far**, not additions. Labor is typed in dollars, such as `90.00`. A finished order can't be changed.
 
 - **Works with:** It checks training records before a job, and can send tasks to Workflow and a draft to Purchasing.
-- **Roles:** Set by whoever installs it
+- **Roles:** Owner and member. Both can change every record, and owners add people under **People**
 
 **More:** [the full guide](../apps/Maintenance/docs/README.md)

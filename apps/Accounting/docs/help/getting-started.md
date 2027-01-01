@@ -20,7 +20,7 @@ A brand new business needs only the first two.
 
 ### Create your account and books
 
-1. Open the web address or link and choose **Create an account**. The password needs at least 12 characters.
+1. Open the web address or link and choose **Create an account**. The password needs at least 12 characters. After the first person, everyone else needs an invitation link from an owner.
 2. Under **Turn on two-step sign-in**, enter your password and choose **Set up**. Scan the code with your authenticator app, then save the recovery codes somewhere other than your phone.
 3. Under **Add a company**, enter the name, the type of business and what it provides. Choose **Create books**. Ledger sets up a list of accounts to match.
 

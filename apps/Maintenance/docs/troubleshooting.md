@@ -4,7 +4,8 @@
 
 | What you see | What to do |
 | --- | --- |
-| **Set CMMS_USERS with passwords of 14+ characters** | The name or password didn't fit the rules. Run **Launch.cmd** again. [The rules](install.md#the-first-sign-in) |
+| **Set CMMS_USERS with passwords of 14+ characters, or remove it** | A name or password in the setting doesn't fit [the rules](install.md#the-first-sign-in) |
+| **Set CMMS_USERS … for the first owner** | Nobody has an account, and other computers can reach this copy. Start it once with [the setting](settings.md), or create the owner account before you set `CMMS_ORIGIN` |
 | The browser can't reach the page | Is the black window still open? The address is `http://127.0.0.1:4388/`. The sample uses `4389` |
 | **EADDRINUSE** | It is already running, or another program uses the port. Open the address first. After an update it may be [running without a window](uninstall.md#stop-maintenance) |
 | **Use a private HTTPS origin** | `CMMS_ORIGIN` must start with `https://` and have no slash or path at the end |
@@ -16,7 +17,7 @@
 | Message | Why, and what to do |
 | --- | --- |
 | **Records changed. Refresh before trying again.** | Someone saved first. Copy your text, reload the page and enter it again |
-| **Sign-in failed.** | The password is the one chosen when the app was last started |
+| **Sign-in failed.** | Names count capital letters. An owner can set a new password under **People**. [If the only owner forgot theirs](install.md#a-forgotten-password) |
 | **Wait one minute.** | Too many sign-in attempts |
 | **Use the configured address.** | Open the exact address in `CMMS_ORIGIN`, or `127.0.0.1` rather than `localhost` |
 | **Add repair notes to complete the order.** | Write a note first |

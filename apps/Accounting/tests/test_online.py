@@ -156,6 +156,30 @@ class SignIn(OnlineTest):
         link = self.owner.post(self.base + "/team/invite", label="New", role="accountant")[1]
         self.assertEqual(guest.post("/auth/signup", invite=link.partition("#")[2], **form)[0], 201)
 
+    def test_first_person_then_invitations(self):
+        self.site.open_signup = "first"  # What a copy on one computer uses.
+        self.assertNotIn(b"data-signup", self.owner.get("/login")[1])
+        guest, form = Browser(self.site), dict(email="new@example.com", name="New", password=PASSWORD)
+        self.assertEqual(guest.post("/auth/signup", **form)[0], 400)
+        self.assertEqual(guest.post("/auth/login", email="new@example.com", password=PASSWORD)[0], 400)
+        # Someone who already has an account isn't affected.
+        self.assertEqual(guest.post("/auth/login", email="owner@example.com", password=PASSWORD)[0], 200)
+        link = self.owner.post(self.base + "/team/invite", label="New", role="bookkeeper")[1]
+        guest = Browser(self.site)
+        self.assertEqual(guest.post("/auth/signup", invite=link.partition("#")[2], **form)[0], 201)
+        fresh = online.Online(tenancy.Store(self.root / "fresh"), open_signup="first")
+        self.assertIn(b"data-signup", Browser(fresh).get("/login")[1])
+        self.assertEqual(Browser(fresh).post("/auth/signup", **form)[0], 201)
+        self.assertEqual(Browser(fresh).post("/auth/signup", **{**form, "email": "second@example.com"})[0], 400)
+
+    def test_who_may_sign_up(self):
+        local, server = "http://127.0.0.1:8766", "https://ledger.example.com"
+        for settings, url, expected in ((dict(), local, "first"), (dict(LEDGER_SIGNUP="mistyped"), local, "first"),
+                                        (dict(), server, False), (dict(LEDGER_HOST="0.0.0.0"), local, False),
+                                        (dict(LEDGER_SIGNUP="invite"), local, False), (dict(LEDGER_SIGNUP="open"), server, True)):
+            with self.subTest(settings, url=url):
+                self.assertEqual(online.signup_rule(lambda name, default=None: settings.get(name, default), url), expected)
+
     def test_added_user_chooses_a_password(self):
         self.site.open_signup = False
         token = self.store.add_user("pilot@example.com", "Pilot")

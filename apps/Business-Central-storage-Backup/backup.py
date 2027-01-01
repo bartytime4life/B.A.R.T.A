@@ -130,6 +130,20 @@ def validate_portal(db, uploads):
             "Missing Employee Portal uploads")
 
 
+def missing_uploads(data):
+    """How many files the Employee Portal's records name that are not in its files folder.
+
+    The backup still finishes, because the other records are worth keeping. It says so, so that someone can look."""
+    if not (data / PORTAL_DB).is_file():
+        return 0
+    with closing(sqlite3.connect((data / PORTAL_DB).as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+        try:
+            keys = db.execute("SELECT id FROM records WHERE kind='file'").fetchall()
+        except sqlite3.DatabaseError:
+            return 0  # Not a portal database. The check of the finished archive refuses it.
+        return sum(not (data / PORTAL_FILES / key).is_file() for key, in keys)
+
+
 def sales_home(home):
     # Earlier Sales versions put a longer name before "-sales". A folder with orders in it stays in use.
     found = [path.parent for path in (*home.glob(".*-sales/sales.sqlite"), home / ".sales/sales.sqlite")

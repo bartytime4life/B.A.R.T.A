@@ -48,7 +48,7 @@ Running `Install.cmd` again is safe. It never touches your books.
 | You lost your phone | Use one of your ten recovery codes. If those are gone too, whoever runs Ledger can turn two-step sign-in off for you |
 | **This company requires two-step sign-in.** | Open **All companies** and turn it on for yourself |
 | **Unknown address.** | You opened Ledger by a different address than the one it was set up with. Use `127.0.0.1` instead of `localhost`, or the server's full web address |
-| You can't create an account | This Ledger accepts only invited people. Ask an owner for an invitation link |
+| **You need an invitation** | Ledger accepts only invited people once somebody has an account. Ask an owner for a link, which they make under **Settings** |
 
 If you run Ledger on this computer and nobody can sign in, make a reset link yourself. In the Ledger folder:
 
