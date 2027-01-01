@@ -108,6 +108,7 @@ async function save(action,id=active){
     if(action.type==="create")page=0;
     await refresh(true);notice(action.editors?"Editor list saved. Check the OneDrive status under Suppliers.":duplicate?"Already recorded. No extra demand added.":"Saved · Plan recalculated",true);
     window.scrollTo(0,0);
+    return true;
   }catch(e){notice(e.message);window.scrollTo(0,0)}
 }
 function localMonday(){
@@ -1178,12 +1179,13 @@ function settings(){
   node(sheet,"button","Import products").type="submit";
   let keptItems=[];
   fromPurchasing(({items})=>{keptItems=items});
-  sheet.onsubmit=e=>{
+  sheet.onsubmit=async e=>{
     e.preventDefault();
     try{
       const found=Ops.importProducts(c,rows.value,keptItems);
       if(!found.added.length)throw Error(found.skipped.length?"Every product in the file is already on this desk.":"The file names no products.");
-      update(found.config);
+      // If the desk refuses the result, its reason stays on screen.
+      if(!await update(found.config))return;
       notice("Added "+found.added.length+(found.added.length===1?" product":" products")+" and "+found.parts.length+(found.parts.length===1?" new part":" new parts")+
         (found.skipped.length?". Left as they were: "+found.skipped.join(", "):"")+". Check each product’s work center and materials below.",true);
     }catch(err){notice(err.message);window.scrollTo(0,0)}

@@ -29,6 +29,9 @@ test("a part Purchasing Manager keeps brings its item ID and cost",()=>{
   const known=[{id:"LEG-01",name:"Leg",cost:375},{id:"TOP-9",name:"Oak top",cost:9000}];
   const found=read("Product,Minutes,Part,Qty,Part ID\nTable,90,Leg,4,\nTable,,Top,1,TOP-9\n",known);
   assert.deepEqual(found.config.items.slice(-2),[{name:"Leg",id:"LEG-01",cost:375,lead:1},{name:"Top",id:"TOP-9",cost:9000,lead:1}]);
+  // A part ID in the file decides, even when another item there has the part's name.
+  const valves=[{id:"VALVE-OLD",name:"Valve",cost:100},{id:"VALVE-NEW",name:"Valve stainless",cost:900}];
+  assert.deepEqual(read("Product,Minutes,Part,Part ID\nPump,5,Valve,VALVE-NEW\n",valves).config.items.at(-1),{name:"Valve",id:"VALVE-NEW",cost:900,lead:1});
 });
 
 test("a wrong row stops the file and says which line",()=>{
@@ -36,6 +39,8 @@ test("a wrong row stops the file and says which line",()=>{
   bad("Name,Minutes\nTable,5\n",/Add a column named Product/);
   bad("Product,Minutes per unit\n",/1 to 2,000 rows/);
   bad("Product,Minutes per unit\nTable,\n",/Line 2: check the minutes per unit/);
+  bad("Product,Minutes per unit\nTable,2.5\n",/Line 2: minutes per unit is a whole number/);
+  bad('Product,Minutes per unit\nTable,"1,2,3"\n',/Line 2: check the minutes per unit/);
   bad("Product,Minutes per unit,Work center\nTable,5,Weld\n",/Line 2: there is no work center named Weld\. This desk has Bench, Paint/);
   bad("Product,Minutes per unit,Part\nTable,5,Leg\n",/Line 2: Leg is new, so give its cost/);
   bad("Product,Minutes per unit,Part,Part cost\nTable,5,Leg,1\nTable,,Leg,1\n",/Line 3: Leg is listed twice for Table/);

@@ -920,8 +920,9 @@ const Ops = (() => {
     check(body.length&&body.length<=2000,"The file needs 1 to 2,000 rows under the headings.");
     const centers=Object.keys(c.capacity),added=[],skipped=new Set(),parts=new Set(),made=new Map();
     const amount=(value,what,line,min,max)=>{
-      const n=Number(String(value).replace(/^\$/,"").replaceAll(",",""));
-      check(value!==""&&Number.isFinite(n)&&n>=min&&n<=max,"Line "+line+": check "+what+".");
+      // A comma only counts between groups of three digits, so 1234,56 is refused, not read as 123456.
+      const text=String(value).trim().replace(/^\$/,""),n=Number(text.replaceAll(",",""));
+      check(/^(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/.test(text)&&n>=min&&n<=max,"Line "+line+": check "+what+".");
       return n;
     };
     body.forEach((row,i)=>{
@@ -933,8 +934,9 @@ const Ops = (() => {
       if(!made.has(name)){
         const center=get("center")||centers[0];
         check(centers.includes(center),"Line "+line+": there is no work center named "+center+". This desk has "+centers.join(", ")+".");
-        const item={name,center,minutes:amount(get("minutes"),"the minutes per unit",line,0.01,1e5),
+        const item={name,center,minutes:amount(get("minutes"),"the minutes per unit",line,1,1e5),
           lead:get("lead")?amount(get("lead"),"the lead weeks",line,0,520):1,parts:{}};
+        check(Number.isInteger(item.minutes),"Line "+line+": minutes per unit is a whole number.");
         check(Number.isInteger(item.lead),"Line "+line+": lead weeks is a whole number.");
         made.set(name,item);
         c.items.push(item);
@@ -948,7 +950,8 @@ const Ops = (() => {
       made.get(name).parts[part]=amount(get("qty")||"1","how many go into one",line,0.0001,1e6);
       if(c.items.some(j=>j.name===part))return;
       // A part Purchasing Manager already keeps brings its item ID and cost along.
-      const kept=known.find(k=>k.name===part||get("partId")&&k.id===get("partId"));
+      // A part ID in the file decides, whatever else has that name.
+      const kept=known.find(k=>get("partId")?k.id===get("partId"):k.name===part);
       check(kept||get("cost")!=="","Line "+line+": "+part+" is new, so give its cost.");
       const lead=get("partLead")?amount(get("partLead"),"the part’s lead weeks",line,0,520):1;
       check(Number.isInteger(lead),"Line "+line+": lead weeks is a whole number.");
