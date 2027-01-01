@@ -8,10 +8,6 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 
 - **Make payday** shows whether there is enough for the next payroll. When there isn't, it lists the moves that could cover it: orders packed and still here, late invoices, and bills or orders that could wait. Tick them to see what each one does. It reads your books and the connected apps, and changes nothing. [How it works](docs/help/make-payday.md).
 
-### Payroll taxes
-
-- **Journal → New entry → Fill in from Payroll** also reads the file Payroll now makes for each tax payment, so nobody types it twice. [How it works](docs/help/journal.md#post-a-payday-from-payroll).
-
 ## December 2026
 
 ### Moving in
@@ -28,7 +24,7 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 
 ### Payroll
 
-- **Journal → New entry → Fill in from Payroll** reads the file that the suite's new Payroll app makes for each payday. You check the entry and post it, and the same payroll can't be posted twice. [How it works](docs/help/journal.md#post-a-payday-from-payroll).
+- **Journal → New entry → Fill in from Payroll** reads the file that the suite's new Payroll app makes for each payday. You check the entry and post it, and the same payroll can't be posted twice. Since January it also reads the file Payroll makes for each tax payment. [How it works](docs/help/journal.md#post-a-payday-from-payroll).
 
 ### Unfinished forms and an assistant
 
