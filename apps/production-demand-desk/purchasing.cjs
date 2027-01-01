@@ -11,7 +11,7 @@ const spec=name=>JSON.parse(fs.readFileSync(path.join(__dirname,"docs","alignmen
 const shapes=spec("records"),statuses=spec("statuses").records,ids=spec("ids");
 const number=new RegExp(ids.pattern),sku=new RegExp(ids.other_formats.item.pattern);
 const sources={
-  purchasing:{name:"Purchasing Manager",kinds:["vendor","item","stock_balance","purchase_order"]},
+  purchasing:{name:"Purchasing Manager",kinds:["vendor","item","stock_balance","purchase_order","stock_movement"]},
   shipping:{name:"Shipping & Receiving",kinds:["shipment","arrival"]},
   ledger:{name:"Ledger",kinds:["customer"]}
 };
@@ -60,6 +60,10 @@ function check(kind,r){
   if(kind==="item"){
     need(text(r.name)&&text(r.base_unit),"the item has no name or unit");
     need(whole(r.standard_cost)&&r.standard_cost<=1e9,"the item's cost is not valid");
+  }
+  if(kind==="stock_movement"){
+    need(typeof r.reference==="string"&&number.test(r.reference)&&text(r.kind),"its kind or reference is not valid");
+    return;
   }
   if(kind==="stock_balance")need(sku.test(r.item)&&whole(r.qty)&&whole(r.available)&&r.available<=r.qty,"a quantity is not valid");
   if(kind!=="purchase_order")return;
@@ -185,7 +189,9 @@ function startPurchasing({root,desks,write,every=15000,paused=()=>false}){
     if(!row){error=null;checked=null;return}
     try{
       const found=records(),shared=select(found,row.data,site);
-      const next=Ops.change(row.data,{type:"purchasing",shared});
+      // Builds whose parts someone has taken out there.
+      const taken=found.stock_movement.filter(m=>m.kind==="issue"&&m.status==="posted").map(m=>m.reference);
+      const next=Ops.change(row.data,{type:"purchasing",shared,taken});
       if(next!==row.data)write(row,next);
       list=choices(found);
       error=null;checked=Date.now();

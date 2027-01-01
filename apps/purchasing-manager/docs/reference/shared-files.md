@@ -9,7 +9,7 @@ No app opens another's database.
 | App | What passes between them | Usual address |
 | --- | --- | --- |
 | [Sales](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Sales) | Sales shows the stock, requests and orders kept here. **Requisitions** names the sales order each production need is for. | http://127.0.0.1:4360 |
-| [Production Demand Desk](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/production-demand-desk) | The desk shares what production needs to buy. It can plan with the stock and orders kept here. | http://127.0.0.1:4387 |
+| [Production Demand Desk](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/production-demand-desk) | The desk shares what production needs to buy and the parts each build used. It can plan with the stock and orders kept here. | http://127.0.0.1:4387 |
 | [Shipping & Receiving](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/bartytime4life-Shipping---Receiving) | The dock sees orders to expect, and shares arrivals and goods sent back to vendors. | http://127.0.0.1:4340 |
 | [Ledger](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Accounting) | Ledger enters bills from orders and receipts, and shares what is due and paid, and the budgets chosen there. | http://127.0.0.1:8766 |
 | [Operations](https://github.com/bartytime4life/B.A.R.T.A/tree/main/apps/Operations) | Compares all the shared files and lists what disagrees. It changes nothing. | http://127.0.0.1:4350 |
@@ -61,6 +61,10 @@ When the Production Demand Desk publishes to the same shared data folder, **Requ
 The same need is not requested twice. Requests and orders awaiting approval or issue are subtracted from what is still to request, including automatic replenishment for the same item. An issued order counts here until the desk has planned with it. Rejecting or withdrawing a request puts the need back on the list.
 
 If a file is missing or was altered, the list keeps the last figures it could trust and says why. Demo workspaces do not show it.
+
+## Parts used in builds
+
+When the desk records a build that used parts kept here, **Inventory** lists it under **Parts used in builds**. The app reads these from `outbox/desk` too. Nothing leaves stock until a Receiver or Admin opens the build and chooses **Take out of stock**, which takes all its parts or none. The app then shares that it did, and the desk stops asking for them.
 
 ## Bills from Ledger
 

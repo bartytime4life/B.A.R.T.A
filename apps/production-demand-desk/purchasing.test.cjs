@@ -151,6 +151,24 @@ test("another currency and a desk without a calendar are refused",t=>{
   assert.throws(()=>select(read(),Ops.create(undated),site),/Week 1 Monday/);
 });
 
+test("a build stops asking once Purchasing Manager has taken its parts out",async t=>{
+  const dir=folder(t),{startPurchasing}=require("./purchasing.cjs");
+  fs.writeFileSync(path.join(dir,"site.json"),JSON.stringify(site));
+  const put=publisher(path.join(dir,"outbox","purchasing"));
+  put("item",wheel);put("stock_balance",stock(10));
+  const row={id:"a",version:1,data:Ops.change(Ops.create(config),{type:"adjust",item:"Bell",qty:5,direction:"in",location:"Main",reason:"Opening balance"})};
+  const watch=startPurchasing({root:dir,desks:()=>[row],write:(r,data)=>{r.data=data},every:10});
+  t.after(watch.close);
+  row.data=Ops.change(row.data,watch.action("a",row.data,true));
+  for(const qty of [1,2])row.data=Ops.change(row.data,{type:"build",item:"Bike",qty,location:"Main"});
+  assert.deepEqual(row.data.usage.map(u=>[Ops.useNumber(u),u.parts]),
+    [["SU-0001",[{item:"Wheel",id:"WHEEL-26",qty:2}]],["SU-0002",[{item:"Wheel",id:"WHEEL-26",qty:4}]]]);
+  put("stock_movement",{id:"SU-0001",status:"posted",kind:"issue",reference:"SU-0001",moved_date:"2027-01-04",lines:[{item:"WHEEL-26",qty:2}]});
+  const keep=setInterval(()=>{},5);t.after(()=>clearInterval(keep));
+  for(let i=0;i<200&&row.data.usage.length!==1;i++)await new Promise(r=>setTimeout(r,10));
+  assert.deepEqual(row.data.usage.map(Ops.useNumber),["SU-0002"]);
+});
+
 test("the server connects one desk, follows new files and keeps the last figures on a problem",async t=>{
   const root=folder(t),dir=path.join(root,"outbox","purchasing");
   t.mock.method(console,"error",()=>{});

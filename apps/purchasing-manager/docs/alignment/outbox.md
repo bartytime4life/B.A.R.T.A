@@ -1,6 +1,6 @@
 # Outbox
 
-Version 0.2.3. How records travel between modules.
+Version 0.2.4. How records travel between modules.
 
 ## Where
 
@@ -53,6 +53,13 @@ A reader refuses a file that is missing from the manifest, out of sequence, or w
 
 - **From a customer:** an arrival of kind `customer_return` names the `shipment` it came back from. Its `purchase_order` is null, and `po_line` is the line number on that shipment. The desk lists the arrival in `returns` of the demand signal once its `fulfilled_qty` no longer counts those units.
 - **To a vendor:** a shipment of kind `vendor_return` names the `arrival` the goods came in on. Its `demand_signal` is null, and each line names the `purchase_order` and `po_line`. Lines with `stock_module` `purchasing` leave Purchasing's stock.
+
+## Parts used in a build
+
+Version 0.2.4 adds two records, so that nobody types the parts of a build a second time.
+
+- The desk shares a `stock_use` (SU-) for each build whose parts are kept in Purchasing Manager: why, the day, and the item and quantity of each part. It changes no stock by itself. It is `cancelled` when the desk no longer asks for it.
+- When someone in Purchasing Manager takes those parts out, it shares a `stock_movement` with `kind` `issue` and the SU- number in `reference`. Its ID is that of the stock use. The desk then stops asking.
 
 ## Same files, other uses
 

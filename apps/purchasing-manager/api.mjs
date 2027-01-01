@@ -43,6 +43,7 @@ import { createOutbox, numberSuppliers } from "./outbox.mjs";
 import { checkPlanner, requestNeeds, watchNeeds } from "./needs.mjs";
 import { checkArrival, watchArrivals } from "./arrivals.mjs";
 import { settleReturn, watchReturns } from "./returns.mjs";
+import { settleUse, watchUses } from "./uses.mjs";
 import { checkBills, checkBooks, watchBills, watchBudgets } from "./bills.mjs";
 import { addresses, openNow, siblings } from "./apps.mjs";
 const sql = new DatabaseSync(database);
@@ -188,6 +189,9 @@ const arrivals =
 // What Shipping & Receiving sent back to vendors. Also only read.
 const returns =
   outboxPlace?.site && watchReturns(outboxPlace.shipping, outboxPlace.site);
+// The parts the Demand Desk used in builds. Also only read.
+const uses =
+  outboxPlace?.site && watchUses(outboxPlace.desk, outboxPlace.site);
 // The vendor bills Ledger keeps for this app's orders. Also only read.
 const bills =
   outboxPlace?.site && watchBills(outboxPlace.ledger, outboxPlace.site);
@@ -201,6 +205,7 @@ const feedVersion = () =>
     ? needs.version() +
       arrivals.version() +
       returns.version() +
+      uses.version() +
       bills.version() +
       ledgerBudgets.version()
     : 0;
@@ -209,6 +214,7 @@ if (needs)
     needs.refresh();
     arrivals.refresh();
     returns.refresh();
+    uses.refresh();
     bills.refresh();
     ledgerBudgets.refresh();
   }, 15000).unref();
@@ -813,12 +819,13 @@ function snapshot(user, desk = false) {
     needs: needs && !db.demo ? needs.view(db) : null,
     arrivals: arrivals && !db.demo ? arrivals.view(db) : null,
     returns: returns && !db.demo ? returns.view(db) : null,
+    uses: uses && !db.demo ? uses.view(db) : null,
     bills: bills && !db.demo ? bills.view(db) : null,
     ledgerBudgets: ledgerBudgets && !db.demo ? ledgerBudgets.view() : null,
     apps:
       needs && !db.demo
         ? siblings(tour ? {} : links, {
-            desk: [needs, needs.demand],
+            desk: [needs, needs.demand, uses],
             shipping: [arrivals, returns],
             ledger: [bills, ledgerBudgets],
           })
@@ -1265,6 +1272,15 @@ export async function api(req, res, path) {
             409,
           );
           msg = settleReturn(db, user, v, returns.records());
+        } else if (v.type === "buildUse") {
+          check(uses && !db.demo, "The Demand Desk has shared nothing yet.");
+          uses.refresh();
+          check(
+            !uses.error(),
+            "Check the files from the Demand Desk before adjusting stock.",
+            409,
+          );
+          msg = settleUse(db, user, v, uses.records());
         } else {
           if (postArrival) checkArrival(db, v, arrivals.records());
           if (

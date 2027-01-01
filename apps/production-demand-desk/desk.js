@@ -482,10 +482,10 @@ function usageToRecord(){
     node(a,"h3",u.reason+" · "+new Date(u.time).toLocaleDateString());
     table(a,["Item","Item ID","Take out"],u.parts.map(p=>[p.item,p.id,n(p.qty)]));
     if(!viewOnly())button(a,"Taken out: "+u.reason,()=>{
-      if(confirm("Mark the parts for “"+u.reason+"” as taken out? This only clears the reminder. It changes no stock."))save({type:"usageRecorded",id:u.id});
+      if(confirm("Mark the parts for “"+u.reason+"” as taken out? This clears the reminder here and in Purchasing Manager. It changes no stock."))save({type:"usageRecorded",id:u.id});
     });
   }
-  node(a,"p","In Purchasing Manager, open Inventory and each item, then choose Record movement and Issue. Mark the build here when its parts are out.");
+  node(a,"p","In Purchasing Manager, open Inventory. It lists each build under Parts used in builds. Choose Take out of stock there, and the build leaves this list by itself.");
 }
 function inventory(){
   sharedWarning();usageToRecord();

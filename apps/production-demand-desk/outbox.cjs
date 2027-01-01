@@ -1,4 +1,4 @@
-// Publishes demand signals and material requirements as files Purchasing Manager, Ledger
+// Publishes demand signals, material requirements and the parts builds used as files Purchasing Manager, Ledger
 // and Shipping & Receiving can read. Format: docs/alignment/outbox.md. Every new version of a record is
 // stored with the desk change that caused it, then written out in batches, so a crash
 // or a missing folder delays a file but never loses or repeats one.
@@ -9,7 +9,7 @@ const Ops=require("./core/operations.js");
 const deskClock=require("./core/time.js");
 const {readSite,synced}=require("./dataroot.cjs");
 const spec=JSON.parse(fs.readFileSync(path.join(__dirname,"docs","alignment","CHECKSUMS.json"),"utf8")).version;
-const types=["demand_signal","material_requirement"];
+const types=["demand_signal","material_requirement","stock_use"];
 const check=(ok,message)=>{if(!ok)throw Error(message)};
 
 // What still has to be built for each open sale and forecast. Stock above the safety level, then the
@@ -83,6 +83,9 @@ function records(data){
       sources:[...new Set((rows.get(JSON.stringify([m.item,m.week]))??[]).flatMap(v=>signals.get(JSON.stringify(v))??[]))].sort(),status:m.status,
       // Whose stock and orders were subtracted, so Purchasing Manager does not subtract them twice.
       stock_from:Ops.linked(data,c.items.find(i=>i.name===m.item))?"purchasing":"desk"});
+  // Parts a build used that Purchasing Manager keeps the stock of. It lists them to take out in one step.
+  if(data.shared)for(const u of data.usage??[])
+    add("stock_use",Ops.useNumber(u),{reason:u.reason,used_date:u.time.slice(0,10),lines:u.parts.map(p=>({item:p.id,qty:p.qty})),status:"posted"});
   return list;
 }
 

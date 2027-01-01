@@ -36,6 +36,7 @@ const types = [
   "requisition",
   "purchase_order",
   "receipt",
+  "stock_movement",
 ];
 
 const plain = (s) =>
@@ -262,6 +263,15 @@ export function records(db) {
           bin: l.bin ?? null,
         }))
         .filter((l) => l.qty),
+    }));
+  // Parts taken out for a build the Demand Desk shared. The desk stops asking once it reads this.
+  for (const u of db.stockUses ?? [])
+    add("stock_movement", u.use, () => ({
+      status: "posted",
+      kind: "issue",
+      reference: u.use,
+      moved_date: u.date,
+      lines: u.lines.map((l) => ({ item: sku(l.sku), qty: whole(l.qty) })),
     }));
   return { out, held };
 }

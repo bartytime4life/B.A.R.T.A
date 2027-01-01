@@ -46,6 +46,15 @@ test("a build leaves parts kept in Purchasing Manager alone",()=>{
   assert.deepEqual(cleared.moves,twice.moves,"clearing the reminder changes no stock");
   assert.throws(()=>Ops.change(cleared,{type:"usageRecorded",id:1}),/no longer on the list/);
   assert.equal(Ops.change(Ops.change(cleared,{type:"usageRecorded",id:2}),{type:"build",item:"Lamp",qty:1,location:"Main"}).usage[0].id,3);
+  // Purchasing Manager is told about each build, and the desk stops asking once the parts are out there.
+  const shared=require("./outbox.cjs").records(twice).filter(r=>r.type==="stock_use");
+  assert.deepEqual(shared.map(r=>[r.id,r.record.reason,r.record.status,r.record.lines]),
+    [["SU-0001","Built 2 Lamp","posted",[{item:"SHADE",qty:2}]],["SU-0002","Built 1 Lamp","posted",[{item:"SHADE",qty:1}]]]);
+  assert.match(shared[0].record.used_date,/^\d{4}-\d\d-\d\d$/);
+  const taken=Ops.change(twice,{type:"purchasing",shared:twice.shared,taken:["SU-0001","SU-0009"]});
+  assert.deepEqual(taken.usage.map(e=>e.id),[2]);
+  assert.deepEqual(taken.moves,twice.moves,"the desk changes no stock of its own");
+  assert.equal(Ops.change(taken,{type:"purchasing",shared:taken.shared,taken:["SU-0001"]}),taken,"nothing new is not saved again");
   // A build that uses only the desk's own parts has nothing to list.
   assert.equal(Ops.change(make(stock("Arm",5),stock("Shade",5)),{type:"build",item:"Lamp",qty:1,location:"Main"}).usage,undefined);
 });

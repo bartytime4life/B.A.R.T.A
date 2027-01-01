@@ -12,6 +12,8 @@ The bar beside each item shows its stock, what is on its way and the mark where 
 
 ![An item with its stock and open orders against the reorder point, and what was on hand each week](../images/item.png)
 
+**Parts used in builds** appears above the items when the Production Demand Desk has recorded a build that used parts kept here. Open a build and choose **Take out of stock**: all its parts leave together, each from its usual bin first. If one part is short, nothing is taken, so correct that item first. **Already taken out** clears a build whose parts someone issued by hand. Either way, the desk stops asking.
+
 **Record movement** changes stock by hand:
 
 | Movement | When to use it |

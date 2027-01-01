@@ -14,7 +14,7 @@ From the first quote to the paid invoice. Each step is done once, by the person 
 | **3. [Purchasing](Purchasing-Manager.md)**<br>Buyer | **Needed by production → Create requisition**, get approval, place the order | The order is issued |
 | **4. [Shipping](Shipping-and-Receiving.md)**<br>Dock | **Expected → Record arrival** when parts come | It has an AV number |
 | **5. Purchasing**<br>Buyer | **Receiving → Arrivals to post → Record receipt** | The parts are in stock |
-| **6. Demand Desk**<br>Planner | **Inventory → Record a build** | Finished units are in stock. The desk lists the parts to take out in Purchasing: open each item there, then **Record movement → Issue** |
+| **6. Demand Desk**<br>Planner | **Inventory → Record a build** | Finished units are in stock. Purchasing lists the build under **Inventory → Parts used in builds**: **Take out of stock** takes all its parts out |
 | **7. Shipping**<br>Dock | **To ship → Ship** | It has an SH number |
 | **8. [Accounting](Accounting.md)**<br>Bookkeeper | **Invoices → Shipments → Create invoice** | The shipment says **Invoiced** |
 | **9. [Product Support](Product-Support.md)**<br>Support | **New case** if the customer has a question later | The case is solved |

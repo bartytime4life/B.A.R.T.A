@@ -306,6 +306,8 @@ const Ops = (() => {
     const line=salesOrder(s)&&/-(\d+)$/.exec(s.id)?.[1];
     return line?s.orderReference.slice(0,-9)+" line "+line:s.id;
   }
+  // The number Purchasing Manager knows a build's parts by.
+  const useNumber=u=>"SU-"+String(u.id).padStart(4,"0");
   function balance(d,item,location){
     return sum(d.moves.filter(m=>m.item===item&&(!location||m.location===location)).map(m=>m.qty));
   }
@@ -397,8 +399,13 @@ const Ops = (() => {
           break;
         }
         check(c.weekStart,"Set the Week 1 Monday in Settings first.");
-        if(JSON.stringify(d.shared)===JSON.stringify(a.shared))return original;
-        d.shared=structuredClone(a.shared);
+        {
+          // Purchasing Manager says which builds' parts it has taken out, so the desk stops asking for those.
+          const taken=new Set(a.taken??[]),left=(d.usage??[]).filter(u=>!taken.has(useNumber(u)));
+          if(JSON.stringify(d.shared)===JSON.stringify(a.shared)&&left.length===(d.usage??[]).length)return original;
+          d.shared=structuredClone(a.shared);
+          if(d.usage)d.usage=left;
+        }
         break;
       case "budget":
         if(!a.budget){
@@ -849,7 +856,7 @@ const Ops = (() => {
     return {input,result,stats,signals,revenue,margin,inventory,committed,outstanding,proposals,labor,overtimeMinutes,
       budgetLeft:c.budget-committed-proposals};
   }
-  return {inbound,linked,recorded,renameItem,removeItem,spares,create,change,upgrade,openDesk,analyze,balance,buildPreview,normalize,resize,supplierDrive,saleUnits,salesOrder,receiptName,returnSources,validReturnLines};
+  return {inbound,linked,useNumber,recorded,renameItem,removeItem,spares,create,change,upgrade,openDesk,analyze,balance,buildPreview,normalize,resize,supplierDrive,saleUnits,salesOrder,receiptName,returnSources,validReturnLines};
 })();
 // A previous version could acknowledge a line even with no manual units.
 // Keep its record for review, but don't tell Shipping that it was fulfilled.
