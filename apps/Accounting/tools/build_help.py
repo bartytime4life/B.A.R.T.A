@@ -17,7 +17,7 @@ ONLINE = "https://github.com/bartytime4life/B.A.R.T.A/blob/main/apps/Accounting/
 PLACES = {"chart-of-accounts": "journal-chart-of-accounts", "trial-balance": "reports-trial-balance", "balance-sheet": "reports-balance-sheet",
           "income-statement": "reports-income-statement", "cash-flow": "reports-cash-flow", "reconcile": "bank"}
 ICONS = {"getting-started": "flag", "home": "house", "moving-in": "truck", "invoices": "receipt-text", "estimates": "calculator", "bills": "receipt",
-         "bank": "landmark", "reports": "chart-column", "budgets": "target", "jobs": "briefcase", "sales-tax": "percent", "contacts": "users", "journal": "book-open",
+         "bank": "landmark", "reports": "chart-column", "budgets": "target", "make-payday": "wallet", "jobs": "briefcase", "sales-tax": "percent", "contacts": "users", "journal": "book-open",
          "fixing-mistakes": "undo-2", "closing": "calendar-check", "people": "key-round", "backups": "database-backup", "orders-and-shipments": "package",
          "ask-qwen": "message-circle-question-mark", "words": "book-a", "messages": "life-buoy"}
 NOTES = dict(NOTE="Note", TIP="Tip", IMPORTANT="Important", WARNING="Warning", CAUTION="Caution")

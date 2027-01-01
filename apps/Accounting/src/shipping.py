@@ -164,7 +164,21 @@ def shipments(db, shared, today=None):
                           reference=reference, carrier=sent["carrier"], tracking=sent["tracking"], lines=lines, to_invoice=to_invoice, to_credit=to_credit,
                           returns=arrivals.get(key, []), problem=problems.get(key),
                           closed=closed or None, late=days if to_invoice and not closed and not wrong and days > INVOICE_DAYS else None))
-    return dict(shipments=found, problems=shared["problems"], blocked=bool(shared.get("shipping_problems")))
+    return dict(shipments=found, waiting=packed(db, shared), problems=shared["problems"], blocked=bool(shared.get("shipping_problems")))
+
+
+def packed(db, shared):
+    """Orders packed for a customer that haven't left. value is None unless every line has an agreed price."""
+    signals, found = shared["records"]["demand_signal"], []
+    for key, sent in shared["records"]["shipment"].items():
+        if sent["kind"] != "sale" or sent["status"] != "packed":
+            continue
+        contact, sales = customer(db, sent["customer"]), [(line, signals.get(line["demand_signal"])) for line in sent["lines"]]
+        priced = all(not sale_warning(sale, line, sent["customer"]) and sale.get("price") for line, sale in sales)
+        found.append(dict(id=key, party=contact["name"] if contact else None, terms=contact and contact["terms"],
+                          units=sum(line["qty"] for line in sent["lines"]),
+                          value=str(sum(line["qty"] * sale["price"] for line, sale in sales)) if priced else None))
+    return found
 
 
 def require_shipping(shared):

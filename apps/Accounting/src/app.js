@@ -723,7 +723,7 @@ function startLedger() {
     render()
   }})
   // period is a named one or its dates. view, filter and detail say what to show on the Invoices and Bills pages.
-  const homePanel = createHomePanel({escapeText,money,go(to,{period,columns,view,filter,detail}={}) {
+  function go(to,{period,columns,view,filter,detail}={}) {
     if (to === 'import' || to === 'opening') return $('#'+to).click()
     if (period) periods[to] = typeof period === 'string' ? presetDates(period) : {preset:'Custom',...period}
     if (columns !== undefined) $('#columns').value = columns
@@ -734,7 +734,9 @@ function startLedger() {
       $('#docFilter').onchange()
     }
     if (detail) $('#docList [data-detail="'+detail+'"]').click()
-  }})
+  }
+  const homePanel = createHomePanel({escapeText,money,go})
+  const paydayPanel = createPaydayPanel({escapeText,money,decimal,go})
   function render() {
     $('#exports').hidden = true
     download = null
@@ -761,6 +763,11 @@ function startLedger() {
     if (page === 11) {
       report = buildReport(books)
       homePanel($('#view'), books)
+      return
+    }
+    if (page === 13) {
+      report = buildReport(books)
+      paydayPanel($('#view'), books)
       return
     }
     if (page === 9) {

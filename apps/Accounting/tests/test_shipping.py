@@ -108,6 +108,21 @@ class Shipping(OnlineTest):
         self.assertEqual((status, found["problems"]), (200, []))
         return found["shipments"]
 
+    def test_lists_what_is_packed_and_still_here(self):
+        self.connect()
+        self.post("/contacts", id=1, kind="customer", name="Bike Shop", terms=0)
+        publish(self.out, "desk", "demand_signal", sale(), sale("DS-0002", price=None, currency=None))
+        unpriced = dict(line=2, demand_signal="DS-0002", item="BIKE", description="City bike", qty=1, stock_module="desk")
+        ready = shipment(status="packed", shipped_date=None)
+        mixed = shipment("SH-0002", status="packed", shipped_date=None)
+        mixed["record"]["lines"].append(unpriced)
+        self.send_shipping(ready, mixed, shipment("SH-0003"), shipment("SH-0004", status="draft", shipped_date=None),
+                           shipment("SH-0005", status="packed", shipped_date=None, kind="vendor_return", customer=None))
+        found = self.owner.get(self.base + "/shipping")[1]
+        self.assertEqual(found["waiting"], [dict(id="SH-0001", party="Bike Shop", terms=0, units=4, value="180000"),
+                                            dict(id="SH-0002", party="Bike Shop", terms=0, units=5, value=None)])
+        self.assertEqual([s["id"] for s in found["shipments"]], ["SH-0003"])
+
     def shared(self):
         """The newest version of each customer, read as the other apps would."""
         manifest, newest = json.loads((self.out / "ledger" / "manifest.json").read_text()), {}

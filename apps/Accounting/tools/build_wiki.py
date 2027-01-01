@@ -21,7 +21,7 @@ PAGES = (
                     ("docs/faq.md", "Questions and answers"))),
     ("Money in and out", (("docs/help/invoices.md", "Invoices"), ("docs/help/estimates.md", "Estimates"), ("docs/help/bills.md", "Bills"),
                           ("docs/help/bank.md", "Bank and credit card statements"))),
-    ("See how you're doing", (("docs/help/reports.md", "Reports"), ("docs/help/budgets.md", "Budgets"), ("docs/help/jobs.md", "Jobs"),
+    ("See how you're doing", (("docs/help/reports.md", "Reports"), ("docs/help/make-payday.md", "Make payday"), ("docs/help/budgets.md", "Budgets"), ("docs/help/jobs.md", "Jobs"),
                               ("docs/help/sales-tax.md", "Sales tax"))),
     ("Keep it tidy", (("docs/help/contacts.md", "Customers, vendors and 1099 totals"), ("docs/help/journal.md", "Accounts and journal entries"),
                       ("docs/help/fixing-mistakes.md", "Fixing mistakes"), ("docs/help/closing.md", "Closing the books"),

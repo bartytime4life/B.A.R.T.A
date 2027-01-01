@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from datetime import timedelta
 from pathlib import Path
 from threading import Thread
 
@@ -30,7 +31,7 @@ from src import twostep
 OUT = draw.OUT / "app"
 WIDTH, HEIGHT, SCALE = 1280, 860, 1.5
 PAGES = {"Home": 11, "Chart of accounts": 0, "Journal": 1, "Trial balance": 2, "Balance sheet": 3, "Income statement": 4, "Cash flow": 5, "Reconcile": 6,
-         "Invoices": 7, "Bills": 8, "Contacts": 9, "Sales tax": 10, "Budgets": 12}
+         "Invoices": 7, "Bills": 8, "Contacts": 9, "Sales tax": 10, "Budgets": 12, "Make payday": 13}
 
 
 def new_page(browser, assistant=False, **looks):
@@ -92,6 +93,15 @@ def invoice(page):
     page.wait_for_selector("dialog[open] .sums")
 
 
+def make_payday(page):
+    """A payroll that is more than the bank holds, with two moves ticked."""
+    go(page, "Make payday")
+    page.fill("#payday", (demo.demo_site.TODAY + timedelta(7)).isoformat())
+    page.fill("#paydayAmount", "18,400.00")
+    page.locator(".move input").nth(0).check()
+    page.locator(".move input").nth(1).check()
+
+
 def ask(page):
     """The assistant, with the lines of one order and a question about them."""
     go(page, "Bills", "Orders")
@@ -125,7 +135,7 @@ SHOTS = {
     "new-invoice": (new_invoice, 1.16), "invoice": (invoice, 1.2), "owes": (lambda p: go(p, "Invoices", "Who owes you"), 1), "estimates": (lambda p: go(p, "Invoices", "Estimates"), 1),
     "shipments": (lambda p: go(p, "Invoices", "Shipments"), 1.1), "bills": (lambda p: go(p, "Bills", docFilter="Unpaid"), 1),
     "orders": (lambda p: go(p, "Bills", "Orders"), 1.1), "ask": (ask, 1), "contacts": (lambda p: go(p, "Contacts"), 1), "jobs": (lambda p: go(p, "Contacts", "Jobs"), 1),
-    "contractors": (lambda p: go(p, "Contacts", "1099 totals"), 1), "tax": (lambda p: go(p, "Sales tax"), 1.08), "budgets": (lambda p: go(p, "Budgets"), 1.05),
+    "contractors": (lambda p: go(p, "Contacts", "1099 totals"), 1), "tax": (lambda p: go(p, "Sales tax"), 1.08), "budgets": (lambda p: go(p, "Budgets"), 1.05), "make-payday": (make_payday, 1.1),
     "settings": (settings, 1.16), "import": (moving_in, 1), "start": (new_company, 1), "help": (lambda p: p.goto(p.url.split("/c/")[0] + "/help#bank"), 1)}
 
 
