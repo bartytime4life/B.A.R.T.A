@@ -174,6 +174,8 @@ test('apps that need something first explain it', () => {
   const ask = (id, env) => catalog.find(app => app.id === id).blocked({ env, demo: false, folder: work });
   assert.match(ask('maintenance', {}), /password/);
   assert.ok(!ask('maintenance', { CMMS_USERS: '{}' }));
+  writeFileSync(join(work, 'accounts.mjs'), '');
+  assert.ok(!ask('maintenance', {}));
   assert.match(ask('operations', {}), /shared folder/);
   assert.ok(!ask('operations', { OPERATIONS_DATA_ROOT: work }));
 });

@@ -6,7 +6,7 @@ Maintenance is for one plant and a small team who trust each other.
 | --- | --- |
 | Where do records go? | They stay on the computer that runs the app. There are no trackers, ads or cloud accounts |
 | Who can reach it? | Only that computer, until you add [a private HTTPS address](install.md#use-it-from-phones-and-other-computers) |
-| Who can see what? | Everyone who signs in can see and change everything. There are no roles |
+| Who can see what? | Everyone who signs in can see and change every record. Only **owners** can add people or turn them off |
 | How long does a sign-in last? | Eight hours, or until the app restarts |
 | Is the database encrypted? | No. Turn on disk encryption, and limit who can use the account |
 
@@ -14,15 +14,16 @@ Maintenance is for one plant and a small team who trust each other.
 
 - Refuses requests that come from another address or another website.
 - Accepts passwords of 14 or more characters only, and slows down after 30 sign-in attempts in a minute.
-- Keeps passwords in memory. They are not written to the database or its history.
+- Keeps a salted scrypt hash of each password with the records, never the password. Backups contain the hashes too.
+- Signs a person out everywhere when their password changes or an owner turns them off.
 - Makes exported notes safe to open in a spreadsheet, so a note can't run as a formula.
 
 ## What you should do
 
-- Run it under its own Windows or Linux account. **Launch.cmd** lets anyone who can use that account choose a new password and open the records.
-- Keep `CMMS_USERS`, `WF_PASSWORD` and `CMMS_TRAINING_PASSWORD` out of files you share.
+- Run it under its own Windows or Linux account. Anyone who can use that account can open the files, or [set a new password](install.md#a-forgotten-password).
+- If you still have `CMMS_USERS`, [remove it](install.md#if-you-already-use-cmms_users) after the first start. Keep `WF_PASSWORD` and `CMMS_TRAINING_PASSWORD` out of files you share.
 - Protect backups and CSV exports like the records themselves. Neither is encrypted.
-- To remove someone's access, change `CMMS_USERS` and restart.
+- To remove someone's access, choose **Turn off** under **People**. If they are also in `CMMS_USERS`, take them out of it.
 - Keep it off the public internet.
 
 ## Local AI

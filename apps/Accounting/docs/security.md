@@ -39,7 +39,7 @@ People see only the companies they created or were invited to. Each company's bo
 - **Guessing is slowed down.** After 10 wrong tries in 15 minutes for one person, sign-in pauses for that person.
 - **Sessions** last 14 days. Changing a password or turning on two-step sign-in ends the others.
 - **Invitations** work once and expire after 7 days. **Password reset** links work once and expire after an hour.
-- **Sign-up can be closed**, so only invited people can make an account. The server guides do this from the start.
+- **Only invited people can make an account**, after the first person on your own computer. On a server, whoever runs it adds the first person too. `LEDGER_SIGNUP=open` [lets anyone in](reference.md), so leave it out unless you want that.
 
 ## Between the browser and Ledger
 

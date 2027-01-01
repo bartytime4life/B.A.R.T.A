@@ -79,7 +79,8 @@ export const catalog = [
     folders: ['Maintenance'], entry: 'server.mjs', title: /^Maintenance/,
     live: { args: ['server.mjs'], port: 4388 }, sample: { args: ['server.mjs', '--demo'], port: 4389 },
     portSetting: 'CMMS_PORT', originSetting: 'CMMS_ORIGIN',
-    blocked: ({ env, demo }) => !demo && !env.CMMS_USERS &&
+    // Versions without their own accounts need the setting.
+    blocked: ({ env, demo, folder }) => !demo && !env.CMMS_USERS && !existsSync(join(folder, 'accounts.mjs')) &&
       'It asks for a user name and password when it starts. Open it with its own Launch.cmd, or set CMMS_USERS.',
   },
   {

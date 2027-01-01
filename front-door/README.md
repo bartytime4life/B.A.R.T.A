@@ -77,7 +77,6 @@ A confirmed sale stays visible if units still need packing, are packed but await
 - **Keep the B.A.R.T.A window open.** Closing it closes the apps you started from it. On Windows, stopping an app ends it at once, so save your work first.
 - **Apps opened another way are left alone.** B.A.R.T.A shows them as running, but you close them where you opened them.
 - **Some apps need something first.** With your own records:
-  - Maintenance asks for a user name and password at startup. Open it with its own `Launch.cmd`, or set `CMMS_USERS`.
   - Operations needs the [shared folder](../apps/Business-Central-storage-Backup/docs/suite.md#apps-that-share-a-folder). The foot of the page says whether your apps share one.
   - Accounting needs its `Launch.cmd` run once to set up Python.
   - Demand Desk is left to its own tray icon if you installed that.

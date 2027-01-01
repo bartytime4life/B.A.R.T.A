@@ -11,7 +11,7 @@ import secrets
 import sqlite3
 import threading
 import time
-from contextlib import closing, contextmanager, suppress
+from contextlib import closing, contextmanager, nullcontext, suppress
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -199,11 +199,18 @@ class Store:
         if blocked:
             raise Throttled("Too many attempts. Wait 15 minutes and try again.")
 
+    def allows(self, signup, db=None):
+        """Whether someone without an invitation may make an account. "first" means only while nobody has one."""
+        if signup != "first":
+            return bool(signup)
+        with closing(self.directory()) if db is None else nullcontext(db) as found:
+            return not found.execute("SELECT 1 FROM users LIMIT 1").fetchone()
+
     def register(self, email, name, password, invite=None, open_signup=True):
         email, password = clean_email(email), hash_password(clean_password(password))
         name = app.field(dict(name=name), "name", 80)
         with self.change() as db:
-            if not open_signup and not self.find_invite(db, invite):
+            if not self.allows(open_signup, db) and not self.find_invite(db, invite):
                 raise ValueError("Ask a company owner for an invitation link.")
             if db.execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone():
                 raise ValueError("That email already has an account. Sign in instead.")

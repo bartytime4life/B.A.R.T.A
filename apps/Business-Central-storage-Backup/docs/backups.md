@@ -34,6 +34,7 @@ Once a month, [practice a recovery](recovery.md#recover-to-a-new-folder).
 | **Ready for first backup** | Nothing has been saved yet |
 | **Running** | Wait |
 | **Local backup verified** | A new ZIP was made, unpacked and checked |
+| **Employee Portal: … attached file(s) … are not on this computer** | The backup was made, but the portal's records name files that are gone from its `files` folder. Put them back from an earlier backup, then back up again |
 | **Failed: …** | No new ZIP. The older ones are untouched. [Look up the message](troubleshooting.md) |
 | **Verified in sync folder** | The second copy is complete on this PC. It may still be uploading |
 
