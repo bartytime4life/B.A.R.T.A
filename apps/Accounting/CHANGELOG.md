@@ -8,6 +8,10 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 
 - **Make payday** shows whether there is enough for the next payroll. When there isn't, it lists the moves that could cover it: orders packed and still here, late invoices, and bills or orders that could wait. Tick them to see what each one does. It reads your books and the connected apps, and changes nothing. [How it works](docs/help/make-payday.md).
 
+### Moving in
+
+- An import that only matches accounts, in books whose opening balances were typed by hand, now keeps your choices. Before, they were dropped without a word. Two accounts with the same name and type but different numbers each keep their own choice too. [How it works](docs/help/moving-in.md).
+
 ## December 2026
 
 ### Moving in

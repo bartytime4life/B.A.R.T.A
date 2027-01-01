@@ -92,8 +92,8 @@ SHEETS = (
     ("closed-books", "The date the books are closed through", 'SELECT through "Closed through" FROM closed_books'),
 )
 # The change history names people and is in the backups, which only owners can download.
-# imports only says what an import added, so that it can be undone.
-LEFT_OUT = {"audit", "imports"}
+# imports only says what an import added, so that it can be undone. import_choices only says which account each imported one belongs to.
+LEFT_OUT = {"audit", "imports", "import_choices"}
 SHOWN = {"payroll_sources", "journal", "lines", "accounts", "flow_roles", "opening_entries", "documents", "document_items", "payments", "credits", "credit_items",
          "contacts", "tax_rates", "statements", "bank_rows", "opening_items", "letterhead", "closed_books", "estimates", "estimate_items",
          "receipts", "bill_orders", "invoice_shipments", "return_credits", "closed_shipments", "reversals", "undone_payments", "jobs", "entry_jobs", "emails", "budgets"}

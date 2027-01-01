@@ -136,6 +136,30 @@ Total,,,,,350.00
             self.assertEqual(app.act(self.db, "/import", choice)[:2], (True, 201))
             self.assertEqual(self.files(accounts=data)["accounts"][0]["target"], code)
 
+    def test_choices_are_kept_when_the_opening_balances_were_typed_by_hand(self):
+        data = "Account,Type,Debit,Credit\nRiver Bank,Bank,500,\nOwner money,Equity,,500\n"
+        _, balances = review(self.files(accounts="Account,Type,Debit,Credit\nChecking,Bank,500,\nOwner funds,Equity,,500\n"))
+        balances["lines"] = [dict(code="1000", debit="500.00", credit=""), dict(code="3000", debit="", credit="500.00")]
+        self.assertEqual(app.act(self.db, "/opening", balances)[:2], (True, 201))
+        targets = lambda: {a["name"]: a["target"] for a in self.files(accounts=data)["accounts"]}
+        keys = {a["name"]: a["key"] for a in self.files(accounts=data)["accounts"]}
+        for bank in ("1010", "1000"):  # The newest choice counts.
+            only = dict(accounts=[], contacts=[], matched=[dict(key=keys["River Bank"], code=bank), dict(key=keys["Owner money"], code="3000")])
+            self.assertEqual(app.act(self.db, "/import", only)[:2], (True, 201))
+            self.assertEqual(targets(), {"River Bank": bank, "Owner money": "3000"})
+        self.assertIsNone(importing.latest(self.db))  # Nothing was added, so there is nothing to undo.
+
+    def test_accounts_with_the_same_name_and_type_keep_their_own_choices(self):
+        data = "Number,Account,Type,Balance\n7100,Repairs,Expense,40\n7300,Repairs,Expense,60\n"
+        found = self.files(accounts=data)["accounts"]
+        self.assertEqual(len({a["key"] for a in found}), 2)
+        choice = dict(accounts=[], contacts=[], matched=[dict(key=a["key"], code=code) for a, code in zip(found, ("6000", "6200"))])
+        self.assertEqual(app.act(self.db, "/import", choice)[:2], (True, 201))
+        again = lambda text: {a["cents"]: a["target"] for a in self.files(accounts=text)["accounts"]}
+        self.assertEqual(again(data), {4000: "6000", 6000: "6200"})
+        # One of them was closed in the other system. The one that is left keeps its choice.
+        self.assertEqual(again("Number,Account,Type,Balance\n7100,Repairs,Expense,45\n"), {4500: "6000"})
+
     def test_accounts_that_share_a_name_stay_apart_when_their_types_differ(self):
         data = "Number,Account,Type,Balance\n1011,Business Checking,Bank,900\n6011,Business Checking,Expense,20\n"
         found = self.files(accounts=data)
