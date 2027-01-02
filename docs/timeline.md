@@ -4,7 +4,7 @@ The suite began on the evening of December 21, 2026, as one planning app. Four d
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/graphics/timeline-dark.svg">
-  <img alt="How the suite was built, December 21 to 30, 2026. Ten days with their commit counts and milestones, from the first planner to the build now waiting to be published." src="images/graphics/timeline-light.svg" width="100%">
+  <img alt="How the suite was built, December 21 to 30, 2026. Ten days with their commit counts and milestones, from the first planner to a build that waited as a draft." src="images/graphics/timeline-light.svg" width="100%">
 </picture>
 
 <details>
@@ -21,7 +21,7 @@ The suite began on the evening of December 21, 2026, as one planning app. Four d
 | Dec 27 | 52 | **Planning tools for Workflow.** Executive Command Center, recovery plans and Business Time Machine. The old repositories are no longer needed. |
 | Dec 28 | 44 | **Builds 199 and 212.** Both are published. Fixes follow for Payroll after a clock change, and for going back a Workflow version. |
 | Dec 29 | 56 | **Switch to B.A.R.T.A, and new documents.** A guide brings lists and opening balances in from other software. The records backup runs on Linux too. The wiki opens. |
-| Dec 30 | 47 | **A made-up business from first order to payday.** Its books balance. Build 322 waits as a draft, and Build 212 is still the published one. |
+| Dec 30 | 47 | **A made-up business from first order to payday.** Its books balance. Build 322 waited as a draft that day, and Build 212 was still the published one. |
 
 Counted on `main` at [`1a9bbf93`](https://github.com/bartytime4life/B.A.R.T.A/tree/1a9bbf938dc25bb093b8d98804e6c28c38e19c13), by the date each commit was written, in Chicago time. 904 of the 1,392 are not merges. The count includes the history of the fourteen older repositories.
 </details>
@@ -49,6 +49,10 @@ Every change to an app now installs, backs up and recovers the suite on Windows 
 Payroll keeps working after the computer's clock was wrong, and Workflow can go back a version ([110](https://github.com/bartytime4life/B.A.R.T.A/pull/110)). The records backup also runs on Linux ([111](https://github.com/bartytime4life/B.A.R.T.A/pull/111)). The documentation was rebuilt, and the [wiki](https://github.com/bartytime4life/B.A.R.T.A/wiki) opened ([113](https://github.com/bartytime4life/B.A.R.T.A/pull/113)).
 
 [Switch to B.A.R.T.A](../wiki/Switch-to-BARTA.md) began with QuickBooks and spreadsheets ([149](https://github.com/bartytime4life/B.A.R.T.A/pull/149)), and then learned to bring customers into Sales, and machines, spare parts and inspections into their own apps ([182](https://github.com/bartytime4life/B.A.R.T.A/pull/182), [183](https://github.com/bartytime4life/B.A.R.T.A/pull/183), [184](https://github.com/bartytime4life/B.A.R.T.A/pull/184)). Accounting can follow a figure back to its entries ([155](https://github.com/bartytime4life/B.A.R.T.A/pull/155), [181](https://github.com/bartytime4life/B.A.R.T.A/pull/181)). On December 30 a made-up business went through the whole suite, from its old lists to a payday. On December 30, none of this was in a published build yet. The [release page](https://github.com/bartytime4life/B.A.R.T.A/releases) shows the newest one.
+
+### December 31 to January 2: a month on made-up books, then Build 401
+
+Accounting gained **Make payday**, a page that shows whether the bank covers the next payroll ([196](https://github.com/bartytime4life/B.A.R.T.A/pull/196)). On January 1 a made-up business was walked through a whole month twice, from moving in to restoring a backup on an empty machine. What broke was fixed the same day: builds take their parts out of stock in one step, a product bought to sell again can be ordered and shipped, Accounting prepares a cost of goods entry for a person to post, Payroll imports amounts from earlier in the year, and the backup says when a linked file is missing ([202](https://github.com/bartytime4life/B.A.R.T.A/pull/202), [215](https://github.com/bartytime4life/B.A.R.T.A/pull/215), [216](https://github.com/bartytime4life/B.A.R.T.A/pull/216), [217](https://github.com/bartytime4life/B.A.R.T.A/pull/217), [218](https://github.com/bartytime4life/B.A.R.T.A/pull/218)). [Build 401](https://github.com/bartytime4life/B.A.R.T.A/releases/tag/suite-401-1-79d8d2926c) was published on January 2, 2027, and carries everything above.
 
 ## In numbers, up to December 30, 2026
 

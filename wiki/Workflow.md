@@ -47,7 +47,7 @@ They calculate from the figures you give them. Nobody has compared them with a r
 
 ## See what a job earned
 
-In a build newer than 212, the order journal shows an approved order beside its job in Accounting. Open the job to see each entry number, then look that number up in Accounting. A later correction there can change the result. **Since review** shows what moved between two reviews.
+In Build 401 or newer, the order journal shows an approved order beside its job in Accounting. Open the job to see each entry number, then look that number up in Accounting. A later correction there can change the result. **Since review** shows what moved between two reviews.
 
 ## Good to know
 

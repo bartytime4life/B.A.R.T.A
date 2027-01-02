@@ -3,7 +3,7 @@
 Bring your customers, suppliers, items, stock and opening balances from the software you use now. You practice first, and one step takes it back.
 
 > [!IMPORTANT]
-> This guide needs a build newer than 212, the published one. If the B.A.R.T.A page has no **Switch to B.A.R.T.A** button, your build is older.
+> This guide needs Build 401 or newer. If the B.A.R.T.A page has no **Switch to B.A.R.T.A** button, your build is older.
 >
 > No business has switched with this yet. Keep your old system open, and compare the totals before you rely on it.
 

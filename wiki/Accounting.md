@@ -22,7 +22,7 @@
 
 ## Follow a figure back
 
-These need a build newer than 212. [Which build do I have?](Update-the-Suite.md#check-that-it-worked)
+These need Build 401 or newer. [Which build do I have?](Update-the-Suite.md#check-that-it-worked)
 
 | To | Do this |
 | --- | --- |

@@ -17,7 +17,7 @@ Some apps have a small assistant that explains or words things. It runs on your 
 
 In Operations, a check also has a button that fills in its explanation for Ask Qwen. Payroll, Employee Portal, Compliance & Safety, Training and the launcher have no assistant.
 
-**Ask B.A.R.T.A.** in Accounting's journal is different. It is a list of seven ready-made questions, such as "Which invoices are overdue?", and the app works out each answer from the open books. No model is involved. It isn't in the published Build 212 yet.
+**Ask B.A.R.T.A.** in Accounting's journal is different. It is a list of seven ready-made questions, such as "Which invoices are overdue?", and the app works out each answer from the open books. No model is involved. It needs Build 401 or newer.
 
 ## What it can't do
 
