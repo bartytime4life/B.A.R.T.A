@@ -123,7 +123,7 @@ Choose **Start all**. Accounting also needs [Python set up once](docs/install-an
 3. Open **Start > Business Suite > Connect the apps** before you open the others.
 4. Open **Start > Business Suite > B.A.R.T.A** and choose **Start all**.
 
-This installs the published build, 212. The code here is newer. [What it adds](docs/roadmap.md#built-since-build-212-not-yet-published).
+This installs the published build, 401. [What it added](docs/roadmap.md#added-in-build-401).
 
 The [step-by-step guide](wiki/Install-the-Suite.md) shows each screen's questions and how to check your first backup.
 

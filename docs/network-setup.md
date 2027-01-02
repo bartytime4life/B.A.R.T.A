@@ -1,7 +1,7 @@
 # Local addresses and ports
 
 > [!NOTE]
-> This setup is newer than the published Build 212. Until a later build is published, it works only from [the source](install-and-update.md#run-it-from-source).
+> This setup needs Build 401 or newer.
 
 Business Suite can keep one private address book for each installation. It does not reserve a LAN address or change the network. Localhost (`127.0.0.1`) is the default and only listening address provided by this setup.
 

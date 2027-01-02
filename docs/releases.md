@@ -47,6 +47,7 @@ flowchart TD
 | [91](https://github.com/bartytime4life/B.A.R.T.A/releases/tag/suite-91-1-cdb18397cc) | December 25, 2026, 4:31 PM | |
 | [199](https://github.com/bartytime4life/B.A.R.T.A/releases/tag/suite-199-1-1fb44a856c) | December 28, 2026, 12:46 PM | |
 | [212](https://github.com/bartytime4life/B.A.R.T.A/releases/tag/suite-212-1-b41357e175) | December 28, 2026, 5:11 PM | |
+| [401](https://github.com/bartytime4life/B.A.R.T.A/releases/tag/suite-401-1-79d8d2926c) | January 2, 2027, 12:18 AM | Switch to B.A.R.T.A, Make payday and [the rest of this list](roadmap.md#added-in-build-401) |
 
 The [release page](https://github.com/bartytime4life/B.A.R.T.A/releases) always has the newest list. Build numbers count every run of the job, so most numbers were never published.
 

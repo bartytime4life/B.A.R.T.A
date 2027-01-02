@@ -2,7 +2,7 @@
 
 This is young software. Use this page to decide what to try yourself before you rely on it. Checked against the code, tests and releases on December 31, 2026.
 
-**Two versions matter.** PCs run the published build, [Build 212](https://github.com/bartytime4life/B.A.R.T.A/releases/tag/suite-212-1-b41357e175) from December 28, 2026. The code here is newer, and this page describes the code. [What isn't in a published build yet](roadmap.md#built-since-build-212-not-yet-published).
+**Two versions matter.** PCs run the published build, [Build 401](https://github.com/bartytime4life/B.A.R.T.A/releases/tag/suite-401-1-79d8d2926c) from January 2, 2027. This page describes the code, which can be newer. [What Build 401 added](roadmap.md#added-in-build-401). Nobody has installed Build 401 by hand on a Windows PC yet.
 
 ## Proven by a test you can repeat
 
@@ -26,7 +26,7 @@ This is young software. Use this page to decide what to try yourself before you 
 | --- | --- |
 | **A person's sign-off on recovering all apps together** | The [acceptance checklist](../apps/Business-Central-storage-Backup/docs/suite-recovery-acceptance.md) is still open |
 | **Payroll with real employees** | Nobody has paid people from it, and no tax professional has reviewed it. No file has been uploaded to ADP, Paychex, Gusto, QuickBooks or Xero |
-| **Switching from other software** | The practice import passed with six real Excel exports from QuickBooks Online's sample company, on December 29, 2026. No business has switched with it. QuickBooks Desktop, CSV files from QuickBooks and every other system are untested with real exports. So are the steps for Sales customers, machines, spare parts and inspections. The guide isn't in a published build yet |
+| **Switching from other software** | The practice import passed with six real Excel exports from QuickBooks Online's sample company, on December 29, 2026. No business has switched with it. QuickBooks Desktop, CSV files from QuickBooks and every other system are untested with real exports. So are the steps for Sales customers, machines, spare parts and inspections. The guide is in the published build since Build 401 |
 | **Product Support on a real desk** | It has only been used with sample cases |
 | **Real bank files, email services and carriers** | Tested with stand-ins and sample files, including UPS WorldShip and FedEx Ship Manager |
 | **How good the assistant's answers are** | Never measured |

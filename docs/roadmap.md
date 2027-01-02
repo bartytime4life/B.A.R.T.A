@@ -16,7 +16,7 @@ It isn't finished. No business has done any of this yet, and nobody outside the 
 
 | Label | Meaning |
 | --- | --- |
-| **Working today** | In the published build, [Build 212](https://github.com/bartytime4life/B.A.R.T.A/releases/tag/suite-212-1-b41357e175). It may still lack proof from real use |
+| **Working today** | In the published build, [Build 401](https://github.com/bartytime4life/B.A.R.T.A/releases/tag/suite-401-1-79d8d2926c). It may still lack proof from real use |
 | **Being built** | The code is in this repository, but not in a published build |
 | **Only an idea** | No code yet |
 
@@ -28,8 +28,8 @@ What stands between today and one business trying it under supervision.
 
 | What | Label | Who it helps | Why it matters | Depends on |
 | --- | --- | --- | --- | --- |
-| **Publish the work done since Build 212** | Being built | Everyone | [The list below](#built-since-build-212-not-yet-published) reaches no PC until then | The owner |
-| **Switch with a real export** from QuickBooks Desktop, a CSV file or another system | Being built | A business moving in | Only Excel files from QuickBooks Online's sample company have been tried | A business willing to share a test export. The published build |
+| **Update a real Windows PC to Build 401** | Working today | Everyone | [What it added](#added-in-build-401) has been installed by automatic checks only, not by a person | The owner's PC |
+| **Switch with a real export** from QuickBooks Desktop, a CSV file or another system | Working today | A business moving in | Only Excel files from QuickBooks Online's sample company have been tried | A business willing to share a test export |
 | **One real order through every app** ([116](https://github.com/bartytime4life/B.A.R.T.A/issues/116)) | Working today | Sales, the dock, the bookkeeper | A made-up order works. A real one brings surprises | A business to try it |
 | **A person recovers the whole suite and signs it off** ([115](https://github.com/bartytime4life/B.A.R.T.A/issues/115)) | Working today | The owner | A lost computer is the worst day. So far only automatic checks and a rehearsal on Linux have done it | A separate Windows account or PC |
 | **Install and remove it by hand** on Windows 10 and 11 ([122](https://github.com/bartytime4life/B.A.R.T.A/issues/122)) | Working today | Whoever sets it up | A script has done it on a clean Windows Server. Nobody has followed the guide on a normal PC | Two spare Windows PCs |
@@ -109,9 +109,11 @@ Useful, but a first business can do without it.
 
 These were on older lists of ideas, and are done.
 
-**Working today, in Build 212:** one front door for thirteen apps, one repository, releases the owner approves, a recovery code in most apps, sign-in for the injury log, Ask AI in Sales and Product Support, IT Helpdesk and Marketing & Advertising with their records in the backup, and Workflow's planning tools.
+**Working since Build 212:** one front door for thirteen apps, one repository, releases the owner approves, a recovery code in most apps, sign-in for the injury log, Ask AI in Sales and Product Support, IT Helpdesk and Marketing & Advertising with their records in the backup, and Workflow's planning tools.
 
-### Built since Build 212, not yet published
+### Added in Build 401
+
+Published on January 2, 2027.
 
 | What | Pull requests |
 | --- | --- |
@@ -121,5 +123,14 @@ These were on older lists of ideas, and are done.
 | **Job costs from an approved payroll** | [160](https://github.com/bartytime4life/B.A.R.T.A/pull/160) |
 | **Records backup on Linux** | [111](https://github.com/bartytime4life/B.A.R.T.A/pull/111) |
 | **Fixes** for Payroll after a clock change, going back a Workflow version, costs typed in dollars in Maintenance, parts to take out after a build, and two dead ends on a first order | [110](https://github.com/bartytime4life/B.A.R.T.A/pull/110), [173](https://github.com/bartytime4life/B.A.R.T.A/pull/173), [174](https://github.com/bartytime4life/B.A.R.T.A/pull/174), [180](https://github.com/bartytime4life/B.A.R.T.A/pull/180) |
+| **Make payday** in Accounting: whether the bank covers the next payroll, using a payroll posted from Payroll's file | [196](https://github.com/bartytime4life/B.A.R.T.A/pull/196), [215](https://github.com/bartytime4life/B.A.R.T.A/pull/215) |
+| **Stock kept in one place:** a build takes its parts out of Purchasing's stock in one step | [215](https://github.com/bartytime4life/B.A.R.T.A/pull/215), [216](https://github.com/bartytime4life/B.A.R.T.A/pull/216) |
+| **A product bought to sell again** can be planned, bought and shipped | [215](https://github.com/bartytime4life/B.A.R.T.A/pull/215) |
+| **Cost of goods sold:** Accounting prepares one entry from shipments, which a person posts. An accountant has not checked it | [215](https://github.com/bartytime4life/B.A.R.T.A/pull/215), [217](https://github.com/bartytime4life/B.A.R.T.A/pull/217) |
+| **Payroll amounts from earlier in the year,** one CSV file for everyone | [215](https://github.com/bartytime4life/B.A.R.T.A/pull/215) |
+| **Products and parts from a CSV file** in the Demand Desk, and **New customer** in Sales | [215](https://github.com/bartytime4life/B.A.R.T.A/pull/215) |
+| **The backup says when a linked file is missing,** and a plan shows where recovered folders go | [202](https://github.com/bartytime4life/B.A.R.T.A/pull/202), [215](https://github.com/bartytime4life/B.A.R.T.A/pull/215) |
+| **The B.A.R.T.A page shows an app's own message** when it fails to start | [218](https://github.com/bartytime4life/B.A.R.T.A/pull/218) |
+| **Fixes** to imports in the Switch guide, and to accounts in Maintenance and Accounting's online edition | [197](https://github.com/bartytime4life/B.A.R.T.A/pull/197), [198](https://github.com/bartytime4life/B.A.R.T.A/pull/198), [199](https://github.com/bartytime4life/B.A.R.T.A/pull/199), [200](https://github.com/bartytime4life/B.A.R.T.A/pull/200), [201](https://github.com/bartytime4life/B.A.R.T.A/pull/201), [215](https://github.com/bartytime4life/B.A.R.T.A/pull/215) |
 
 **Next:** [what is proven, and what isn't](status.md).
